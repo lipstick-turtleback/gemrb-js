@@ -57,7 +57,7 @@ import {
 	sanitizeItem,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
-import { ieStrRef, isStar, resRefEquals } from "../ie_types.js";
+import { ieStrRef, isStar, resRefEquals, signedStat } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, error, log as Log, logData } from "../Logging/Logging.js";
 import {
@@ -1321,7 +1321,9 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			const xp = actor.getStat(IE.IE_XPVALUE);
+			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
+			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
@@ -1349,9 +1351,12 @@ export const actionLinksBatch = [
 	[
 		"addexperiencepartyglobal",
 		(sender, action, runtime) => {
-			const xp =
+			// Actions.cpp:3000 — `ieDword xp = CheckVariable(…)` converted at
+			// `Game::ShareXP(int xp, …)` (Game.cpp:1228), so the sign is written here.
+			const xp = signedStat(
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
-				0;
+					0,
+			);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
@@ -1904,7 +1909,9 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			const xp = actor.getStat(IE.IE_XPVALUE);
+			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
+			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004

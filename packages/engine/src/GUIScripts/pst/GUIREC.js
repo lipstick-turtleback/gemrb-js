@@ -701,7 +701,7 @@ export function openLevelUpWindow(svc) {
 		window.getControl(CID_LEVELUP.CLASS),
 		tableGetValue(tables?.ClassText, classRow, "LOWER") ?? "", // :958 — an int strref (CHU-63)
 	);
-	window.getControl(CID_LEVELUP.AC)?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+	window.getControl(CID_LEVELUP.AC)?.setText(String(stat(pc, IE.IE_ARMORCLASS))); // :962 — GetPlayerStat
 
 	// :964–979 — the multiclass variables, overridden for TNO (fighter, mage, thief)
 	const multi = isMultiClassed(pc, 1, tables, svc?.gameType === "iwd2");
@@ -859,7 +859,8 @@ export function openLevelUpWindow(svc) {
 
 		// :1092–1097 — the multiclass THAC0 uses the primary class's level
 		thac0 = getThac0(svc, secondClass, primNextLevel);
-		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+		// :1096 — `GemRB.GetPlayerStat (pc, IE_TOHIT, 1)`: the BASE stat (UI-INT-4)
+		if (thac0 < stat(pc, IE.IE_TOHIT, 1)) thac0Updated = true;
 	}
 
 	// :1100–1115 — the five saving throws
@@ -870,8 +871,10 @@ export function openLevelUpWindow(svc) {
 	window.getControl(CID_LEVELUP.SAVE_SPELL)?.setText(String(savThrows[4]));
 
 	// :1117–1126 — both HP pools as they will stand after the level
-	const finalCurHP = pc.getStat(IE.IE_HITPOINTS) + hpGained;
-	const finalMaxHP = pc.getStat(IE.IE_MAXHITPOINTS) + hpGained;
+	// :1117–1118 — `GemRB.GetPlayerStat`, so a downed member's -4 stays -4 instead
+	// of printing 4294967292 (found-issues UI-INT-3)
+	const finalCurHP = stat(pc, IE.IE_HITPOINTS) + hpGained;
+	const finalMaxHP = stat(pc, IE.IE_MAXHITPOINTS) + hpGained;
 	window.getControl(CID_LEVELUP.HP)?.setText(String(finalCurHP));
 	window.getControl(CID_LEVELUP.HP_MAX)?.setText(String(finalMaxHP));
 

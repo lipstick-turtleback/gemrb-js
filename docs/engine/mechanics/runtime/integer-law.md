@@ -92,6 +92,34 @@ of the gate table, in `npm run check`) fails when:
 Both lists are ratchets: they may only shrink. The _comparison_ rule needs no
 gate because storage already makes it correct.
 
+## 4b. Where the value is wider than the field
+
+Three shapes recur once the cast is at the right seam; each is C++'s own rule, not a
+convenience:
+
+- **A narrow field truncates on store.** `Item.Usages[k]` is an `ieWord`
+  (`Inventory.h:152`), `Actor.Timers.lastRested` is a `tick_t` (`unsigned long`,
+  `Actor.h:319`) and `slot.Weight` is an `int` (`Inventory.h:156`). A write to each
+  keeps exactly what C++ keeps: `& 0xffff` for the first, zero-extension of an
+  unsigned-32 estimate for the second, a sign for the third (UI-INT-6/7). A field
+  that is _narrower_ than its source is where a "harmless" missing mask shows up.
+- **A cast placed before an operator is not the same cast.** `-(int) GetStat(x)` is
+  not `-(GetStat(x))`: the first is a small negative number, the second is a
+  4.29 e9 one, and a later `if (x < 0) x = 0` clamp turns the second into the
+  _maximum_ of the range (UI-INT-1, `Actor.cpp:7020`).
+- **`int` op `unsigned` is unsigned.** `Frame.x / ratio` (`Video.cpp:237–238`),
+  `GameTime / hour_sec` (`SaveGameIterator.cpp:74`) and `gameTime - lastRested`
+  (`Actor.cpp:3188`) are all unsigned divisions/subtractions even though their
+  operands read as "the small number minus the big one". Reading the _declarations_
+  of both operands is the only way to know; a probe that assumes `int` will
+  "prove" a defect that is not there (the fatigue candidate that way).
+
+A label is the last place this shows: `GemRB.GetPlayerStat` narrows above
+`0x80000000` (`GUIScript.cpp:6132`) and every page that prints a stat goes through
+it — the six inventory/record labels that read the raw array printed
+`4294967290` for a −6 (UI-INT-5), and the PST level-up page added its HP gain to
+the pattern instead of the number (UI-INT-3).
+
 ## 5. What is deliberately **not** the law
 
 - **"Convert everything to signed on import."** That is not C++'s behaviour and

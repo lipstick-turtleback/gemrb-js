@@ -2,6 +2,25 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T17:18Z · Gameplay mechanics and the UI — six more sweeps
+
+[Audit](archive/audits/audit-mechanics-ui-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1718z--gameplay-mechanics-and-the-ui--six-more-sweeps-ui-int-111).
+
+The owner asked for the same sweep applied to gameplay mechanics and the UI. Six
+read-only readers found two reachable defects and nine latent ones; one candidate
+P2 (the fatigue phase) was **disproven** when its type was checked against
+`Game.h:124` and `Interface.h:109`. The two reachable rows:
+
+- **UI-INT-1 (P2)** — `getCombatDetails` negated the `ieDword` pattern where
+  `Actor.cpp:7020` writes `-(int) GetStat(IE_PHYSICALSPEED)`, so the shipped −2
+  AttackSpeedModifier (SPWM104/SPWM145/SPWM191, and `SPWM145` is in the wild-surge
+  table) inverted into the fastest possible opening attack.
+- **UI-INT-3 (P2)** — the PST level-up page added the gained HP to the raw
+  `getStat(IE_HITPOINTS)`, so a downed member with banked XP printed
+  "Current HP 4294967292" where `pst/GUIREC.py:1117` prints `-4`.
+
+No row is open.
+
 ## 2026-12-15T18:20Z · The integer law — six sweeps, and one rule instead of per-site casts
 
 [Audit](archive/audits/audit-integer-law-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1820z--the-integer-law--six-sweeps-and-one-rule).

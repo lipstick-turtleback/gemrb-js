@@ -4020,7 +4020,9 @@ export const PY_BINDINGS = Object.freeze({
 			return null;
 		}
 		const identified = (si.Flags & IE_INV_ITEM.IDENTIFIED) !== 0;
-		let price = Math.trunc((item.Price * store.SellMarkup) / 100);
+		// :7707 — `int price = item->Price * store->SellMarkup / 100;`: both factors
+		// are `ieDword`, so the product wraps mod 2^32 before the division (UI-INT-8).
+		let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100);
 		price *= si.Usages[0];
 		if (price < 1) price = 1; // :7002 "is this correct?"
 		return {

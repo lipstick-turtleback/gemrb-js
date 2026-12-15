@@ -591,8 +591,12 @@ export class Video extends Plugin {
 		const fmt = PixelFormat.rgba32Bit();
 		const small = this.createSprite(scaledFrame, new Uint8Array(pixels.buffer), fmt);
 		if (small) {
-			small.Frame.x = Math.trunc(sprite.Frame.x / ratio);
-			small.Frame.y = Math.trunc(sprite.Frame.y / ratio);
+			// Video.cpp:236–237 — `Frame.x` is `int` and `ratio` `unsigned int`, so the
+			// division is UNSIGNED: a negative offset folds to a huge positive and the
+			// scaled picture is drawn off-screen. Reproduced, not "fixed" (rule 11);
+			// unreachable on shipped data (portrait/icon frame origins are 0).
+			small.Frame.x = Math.trunc((sprite.Frame.x >>> 0) / ratio) | 0;
+			small.Frame.y = Math.trunc((sprite.Frame.y >>> 0) / ratio) | 0;
 		}
 		return small;
 	}

@@ -43,6 +43,22 @@ test("SpriteGetPixelSum averages the ratio×ratio block in gamma-10 (:243–268)
 	}
 });
 
+test("UI-INT-11: a negative frame offset divides UNSIGNED (:236–237, rule 11)", () => {
+	// `small->Frame.x = sprite->Frame.x / ratio;` is an `int / unsigned int`
+	// division, so C++ folds a negative origin to a huge positive and the scaled
+	// picture is drawn off-screen. Unreachable on shipped data (portrait and icon
+	// frame origins are 0), reproduced faithfully rather than "fixed".
+	const video = makeVideo();
+	const spr = makeSprite(4, 4, { r: 1, g: 2, b: 3, a: 255 });
+	spr.Frame.x = -3;
+	spr.Frame.y = -3;
+	const small = video.spriteScaleDown(spr, 2);
+	assert.ok(small);
+	assert.equal(small.Frame.x, Math.trunc((-3 >>> 0) / 2) | 0, "(-3 >>> 0) / 2 folded");
+	assert.equal(small.Frame.y, small.Frame.x);
+	assert.ok(small.Frame.x > 0, "the fold makes it positive, as upstream does");
+});
+
 test("SpriteScaleDown halves the frame and re-anchors it (:219–240)", () => {
 	const video = makeVideo();
 	const spr = makeSprite(4, 4, { r: 120, g: 60, b: 200, a: 255 });

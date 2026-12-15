@@ -173,7 +173,7 @@ export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = fal
 		return raceIndex === null ? null : (t.Races.getRowName(raceIndex) ?? null);
 	}
 	// GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1): the BASE stat, not modified
-	const raceId = race !== -1 ? race : (actor.Base?.[IE.IE_RACE] ?? actor.getStat(IE.IE_RACE));
+	const raceId = race !== -1 ? race : (actor.getBase?.(IE.IE_RACE) ?? actor.getStat(IE.IE_RACE)); // UI-INT-10 — the field is BaseStats
 	const raceIndex = t.Races.findTableValue("ID", raceId);
 	if (raceIndex < 0) return null;
 	return t.Races.getRowName(raceIndex);

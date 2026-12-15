@@ -65,6 +65,7 @@ import {
 	isStar,
 	RESREF_SIZE,
 	resRefEquals,
+	signedStat,
 	statArray,
 	variableEquals,
 } from "../ie_types.js";
@@ -6715,7 +6716,12 @@ export class Actor extends Movable {
 			stars = 1;
 		wi.profdmgbon = this.services.gameData?.getWSpecialBonus?.(1, stars) ?? 0;
 		dmg += wi.profdmgbon;
-		let spd = -this.getStat(IE.IE_PHYSICALSPEED);
+		// Actor.cpp:7020 — `speed = -(int) GetStat(IE_PHYSICALSPEED);`: the cast is
+		// written BEFORE the negation, so a stored -2 (a slower opening attack) adds
+		// +2 to the initiative factor. Negating the pattern instead gave -4294967294,
+		// which the `spdfactor < 0` clamp below (:7460) turned into the fastest
+		// possible attack (found-issues UI-INT-1).
+		let spd = -signedStat(this.getStat(IE.IE_PHYSICALSPEED));
 		// only bg2 wspecial.2da has this column, but all have 0 as the default
 		spd += this.services.gameData?.getWSpecialBonus?.(2, stars) ?? 0;
 		// racial enemies suffer 4hp more in all games

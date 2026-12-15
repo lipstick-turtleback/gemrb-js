@@ -519,7 +519,7 @@ export class Inventory {
 					slot.Weight = 0;
 					continue;
 				}
-				slot.Weight = itm.Weight;
+				slot.Weight = itm.Weight | 0; // Inventory.cpp:152 — `ieDword` into `int Weight` (Inventory.h:156)
 				freeItem(itm, slot.ItemResRef, false); // Inventory.cpp:154
 				// some items can't be dropped once picked up (BG2 portal key)
 				if (!(slot.Flags & IE_INV_ITEM.MOVABLE)) {
