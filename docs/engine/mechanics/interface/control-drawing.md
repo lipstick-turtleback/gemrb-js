@@ -169,6 +169,33 @@ drives the redraw loop. `IsOpaque` (cpp:350–367): fully opaque picture
 (`hasTransparency() === false`) with an image, or an opaque current animation
 frame.
 
+### Green edges on scaled icons
+
+`Button::SetPicture` divides the picture width by the button width and rounds
+up to an integer scale factor (`Button.cpp:598–614`). A keyed palette entry
+keeps its RGB values when the iterator sets its alpha to zero
+(`Pixels.cpp:170–184`). GemRB averages each channel independently
+in the gamma conversion tables (`Video.cpp:217–268`). A block containing both
+transparent green and visible artwork therefore produces a partly opaque
+green edge. Item flags play no role.
+
+On BG2:EE, `GUIW10` window 8, control 0 is 52 pixels wide. The ordinary
+Battle Axe (`AX1H01`) uses a 56×44 `IAX1H01` frame with green at key 0.
+Before the fix, scaling it to 28×22 gave pixel (22, 0) RGBA
+(21, 225, 21, 135). Counting nonzero-alpha pixels whose green exceeds both
+red and blue by more than 25 gave zero before scaling and 88 afterward.
+
+**Port deviation (owner directive 2026-12-15, ICON-SCALE-1).** IESDP
+`bam_v1.htm` (palette) specifies full transparency at index 0 and NearInfinity
+`BamV1Decoder.java:810–821` clears the transparent entry. To honor the actual
+color key without changing palette reads, `Video.spriteGetPixelSum` weights
+linear RGB by each sample's alpha and divides by total alpha. A block with
+zero coverage yields transparent black. The original gamma tables and output
+alpha calculation stay intact. The same scaled frame now has zero green
+pixels by that measure. Verified with six ordinary axes rendered through
+the SDL driver in the stock loot window and covered by
+`video-sprite-scale-down.test.js`.
+
 ## Button::DrawLabel (Button.cpp:243–312)
 
 - No text → return. Missing font → log once and return (port addition, rule 12;

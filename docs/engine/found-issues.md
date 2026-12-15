@@ -2,6 +2,10 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T11:58Z · Green edges on ordinary Battle Axe icons
+
+[ICON-SCALE-1](found-issues-archive.md#2026-12-15t1158z--green-edges-on-ordinary-battle-axe-icons) was fixed in the [shared sprite scaler](mechanics/interface/control-drawing.md#green-edges-on-scaled-icons).
+
 ## 2026-12-15T08:05Z · Agannazar's Scorcher and the casting glows drew their travel sprite unblended
 
 [Projectiles → travel blending](mechanics/magic/projectiles.md#travel-blending--the-pro-flags-reach-the-pop-and-line-shapes-lineblend-1-owner-directive-2026-12-15) · `projectile-draw.test.js` · fixed in the round that found it, so the row is in the [verification history](found-issues-archive.md).

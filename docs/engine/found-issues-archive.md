@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-15T11:58Z · Green edges on ordinary Battle Axe icons
+
+| id           | severity | subsystem · port location           | oracle cite                               | finding                                                                                                                                                | status                                               |
+| ------------ | -------- | ----------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| ICON-SCALE-1 | P3       | GUI · `core/Video/Video.js:361–386` | `Pixels.cpp:170–184`, `Video.cpp:243–268` | [Scaled button pictures](mechanics/interface/control-drawing.md#green-edges-on-scaled-icons) reproduce upstream color bleed in the BG2:EE loot window. | fixed 2026-12-15 (`video-sprite-scale-down.test.js`) |
+
 ## 2026-12-15T08:05Z · Projectile travel blending (the scorcher's black bar) — the row fixed in the round that found it
 
 [Open findings](found-issues.md) · [Projectiles → travel blending](mechanics/magic/projectiles.md#travel-blending--the-pro-flags-reach-the-pop-and-line-shapes-lineblend-1-owner-directive-2026-12-15) · [decisions](decisions.md) 2026-12-15.

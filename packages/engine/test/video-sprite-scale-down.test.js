@@ -64,3 +64,30 @@ test("Invalid ratio is refused with a logged error, never divided (:246 assert)"
 	assert.equal(video.spriteScaleDown(spr, 0), null);
 	assert.equal(video.spriteScaleDown(spr, 1.5), null);
 });
+
+test("SpriteScaleDown excludes the palette key from edge colors (ICON-SCALE-1)", () => {
+	const video = makeVideo();
+	const palette = {
+		getColorAt: (i) => (i === 0 ? { r: 0, g: 255, b: 0, a: 255 } : { r: 255, g: 0, b: 0, a: 255 }),
+	};
+	const sprite = new Sprite2D(
+		new Region(0, 0, 4, 2),
+		Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0),
+		PixelFormat.paletted8Bit(palette, true, 0),
+		4,
+	);
+	const small = video.spriteScaleDown(sprite, 2);
+	assert.deepEqual([...small.pixels], [255, 0, 0, 135, 0, 0, 0, 0]);
+});
+
+test("SpriteScaleDown weights linear RGB by partial coverage and preserves GemRB alpha", () => {
+	const video = makeVideo();
+	const sprite = makeSprite(2, 2, { r: 255, g: 0, b: 0, a: 255 });
+	sprite.pixels.set([0, 0, 255, 85, 0, 0, 255, 85], 8);
+	const { r, g, b, a } = video.spriteGetPixelSum(sprite, 0, 0, 2);
+	const gamma = video.Gamma10toGamma22;
+	assert.deepEqual(
+		[r, g, b, a],
+		[gamma[191], 0, gamma[63], gamma[Math.floor((255 + video.Gamma22toGamma10[85]) / 2)]],
+	);
+});
