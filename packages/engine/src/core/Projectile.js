@@ -281,6 +281,29 @@ export const PTF = Object.freeze({
 	TIMELESS: 0x4000,
 });
 
+/**
+ * The .pro travel blenders (Projectile.h TravelData::PTF_TRANS/PTF_BLEND/PTF_TRANS_BLEND) as
+ * blit flags — upstream's own mapping from Projectile.cpp:1988–1996.
+ *
+ * Port deviation (owner directive 2026-12-15, AGENTS.md rule 25; LINEBLEND-1): upstream inlines
+ * that mapping *after* the POP and LINE branches have already returned (:1971–1987), so a popping
+ * or line projectile is drawn unblended whatever its data declares, and its smoke-ringed art
+ * stamps an opaque near-black rectangle. The retail data relies on the mapping: `SCORCHER.PRO`
+ * (Agannazar's Scorcher) is a line projectile with TravelFlags 640, and the eight casting-glow
+ * projectiles (`CGABJURA`, `CGALTERA`, `CGCONJUR`, `CGDIVINA`, `CGENCHAN`, `CGILLUSI`,
+ * `CGINVOCA`, `CGNECROM`) pop with TravelFlags 128. Nine of the install's 243 `.pro` files are
+ * affected, and no other one declares a blender. Both shapes now get the flags their file asks
+ * for, nothing is defaulted — a .pro with TravelFlags 0 still draws unblended, exactly as
+ * upstream. Row LINEBLEND-1 in docs/engine/found-issues-archive.md.
+ */
+function travelBlend(travelFlags, flags) {
+	let f = flags;
+	if (travelFlags & PTF.TRANS) f |= BlitFlags.ONE_MINUS_DST;
+	if (travelFlags & PTF.BLEND) f |= BlitFlags.DST;
+	if (travelFlags & PTF.TRANS_BLEND) f |= BlitFlags.SRC;
+	return f;
+}
+
 /** ConeShape (Projectile.h:147–152). */
 export class ConeShape {
 	constructor() {
@@ -1845,6 +1868,8 @@ export class Projectile {
 	/** DrawLine (Projectile.cpp:1850–1870) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawLine(vp, face, flag) {
 		const game = this.services.getGame?.();
+		// `flag` already carries the .pro's travel blenders — drawTravel applies them before this
+		// branch (LINEBLEND-1), which upstream does not (Projectile.cpp:1976–1987 vs :1988–1996).
 		let f = flag;
 		let frame;
 		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) {
@@ -1918,12 +1943,13 @@ export class Projectile {
 			if (applied) f = applied.flags;
 		}
 		if (this.light) this.draw(this.light, pos, BlitFlags.NONE, tint2);
+		// LINEBLEND-1: the .pro's travel blenders reach every shape, not just the sprite below.
 		if (this.ExtFlags & PEF.POP) {
-			this.drawPopping(face, pos, f, tint2);
+			this.drawPopping(face, pos, travelBlend(this.travelData.flags, f), tint2);
 			return;
 		}
 		if (this.ExtFlags & PEF.LINE) {
-			this.drawLine(viewport, face, f);
+			this.drawLine(viewport, face, travelBlend(this.travelData.flags, f));
 			return;
 		}
 		if (this.shadowAnim[face]) {
@@ -1931,9 +1957,7 @@ export class Projectile {
 			this.draw(frame, pos, f, tint2);
 		}
 		pos.y -= this.ZPos;
-		if (this.travelData.flags & PTF.TRANS) f |= BlitFlags.ONE_MINUS_DST;
-		if (this.travelData.flags & PTF.BLEND) f |= BlitFlags.DST;
-		if (this.travelData.flags & PTF.TRANS_BLEND) f |= BlitFlags.SRC;
+		f = travelBlend(this.travelData.flags, f);
 		if (this.ExtFlags & PEF.PILLAR) {
 			// draw all frames simultaneously on top of each other
 			for (let i = 0; i < this.Aim; i++) {

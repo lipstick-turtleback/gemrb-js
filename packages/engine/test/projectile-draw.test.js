@@ -168,3 +168,80 @@ test("DrawingRegion: zero-size base, ZPos offset, child/travel/shadow expansion 
 	// children (500,500,20,20), travel anim at Pos (100,200,4,4), shadow at Pos+ZPos, light at Pos+ZPos
 	assert.deepEqual([r.x, r.y, r.w, r.h], [100, 190, 420, 330]);
 });
+
+// LINEBLEND-1 (owner directive 2026-12-15, rule 25): the .pro travel blenders reach every
+// travel shape. Upstream inlines the mapping after the POP/LINE branches return
+// (Projectile.cpp:1971–1987 vs :1988–1996), so SCORCHER.PRO (line, TravelFlags 640) and the
+// CG* casting-glow projectiles (popping, TravelFlags 128) were painted unblended.
+function travelCtx(extFlags, travelFlags, extra = {}) {
+	const blits = [];
+	const frame = { format: { Bpp: 1 }, Frame: { x: 0, y: 0, w: 4, h: 4 } };
+	const anim = { nextFrame: () => frame, lastFrame: () => frame, animArea: new Region(0, 0, 4, 4) };
+	const ctx = {
+		ExtFlags: extFlags,
+		Orientation: 0,
+		NewOrientation: 0,
+		Pos: new Point(100, 200),
+		Origin: new Point(0, 0),
+		Destination: new Point(500, 500),
+		ZPos: 10,
+		bend: 0,
+		state: ProjectileState.TRAVELLING,
+		tint: { r: 255, g: 255, b: 255, a: 255 },
+		travelData: { flags: travelFlags, anim: { 0: anim } },
+		path: [{ point: { x: 120, y: 210 } }, { point: { x: 160, y: 240 } }],
+		shadowAnim: {},
+		light: null,
+		children: [],
+		drawSpark: 0,
+		draw: Projectile.prototype.draw,
+		drawPopping: Projectile.prototype.drawPopping,
+		drawLine: Projectile.prototype.drawLine,
+		services: {
+			getGame: () => null,
+			videoDriver: { blitGameSpriteWithPalette: (_s, _pal, p, f) => blits.push({ p, f }) },
+		},
+		...extra,
+	};
+	return { ctx, blits, frame };
+}
+
+test("drawLine: LINE gets the declared travel blenders, one blit per path node (LINEBLEND-1)", () => {
+	const { ctx, blits } = travelCtx(16384 /* PEF.LINE */, PTF.TRANS | PTF.BLEND);
+	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
+	assert.equal(blits.length, 2, "one blit per path node (Projectile.cpp:1865–1869)");
+	for (const blit of blits) {
+		assert.ok(blit.f & BlitFlags.ONE_MINUS_DST, "PTF.TRANS reaches the line (:1988–1989)");
+		assert.ok(blit.f & BlitFlags.DST, "PTF.BLEND reaches the line (:1991–1992)");
+		assert.ok(blit.f & BlitFlags.BLENDED, "draw() still adds BLENDED (:2104)");
+	}
+	assert.deepEqual(
+		blits.map((b) => [b.p.x, b.p.y]),
+		[
+			[120, 200],
+			[160, 230],
+		],
+		"node position minus the viewport origin and ZPos (:1864)",
+	);
+});
+
+test("drawPopping: POP gets the declared travel blenders (LINEBLEND-1)", () => {
+	const { ctx, blits } = travelCtx(0x20000 /* PEF.POP */, PTF.TRANS);
+	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
+	assert.equal(blits.length, 1, "the pop sequence draws once per frame (:1924–1940)");
+	assert.ok(blits[0].f & BlitFlags.ONE_MINUS_DST, "PTF.TRANS reaches the pop sprite (:1988–1989)");
+	assert.ok(blits[0].f & BlitFlags.BLENDED);
+});
+
+test("drawTravel: a .pro with TravelFlags 0 stays unblended (nothing is defaulted)", () => {
+	const { ctx, blits } = travelCtx(16384 /* PEF.LINE */, 0);
+	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
+	assert.equal(blits.length, 2);
+	for (const blit of blits) {
+		assert.equal(
+			blit.f & (BlitFlags.ONE_MINUS_DST | BlitFlags.DST | BlitFlags.SRC),
+			0,
+			"no invented blend flags",
+		);
+	}
+});

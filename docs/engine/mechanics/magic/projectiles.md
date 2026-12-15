@@ -377,6 +377,50 @@ Area extensions are **ported** (r1219, verified r1468):
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
   `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`, plus both gates).
 
+### Travel blending — the `.pro` flags reach the pop and line shapes (LINEBLEND-1, owner directive 2026-12-15)
+
+The travel block's `flags` (`.pro` @0x100) are the author's own blenders
+(`Projectile.h` `TravelData::PTF_TRANS 0x80`, `PTF_BLEND 0x200`,
+`PTF_TRANS_BLEND 0x280`). Upstream maps them to blit flags —
+`ONE_MINUS_DST` (additive), `DST`, `SRC` — at `Projectile.cpp:1988–1996`, and
+that code sits **after** the `PEF_POP` (`:1971–1974`) and `PEF_LINE`
+(`:1976–1987`) branches have returned. Both shapes are therefore drawn with the
+flags they were passed and the file's request is dropped; a `.pro` that asks for
+blending on a pop or a line gets none. (When the resolved flags carry both
+`TRANS` and `BLEND`, `setTextureBlendMode` keeps `SRC` —
+`SDL20Video.cpp:590–611`.)
+
+Retail data depends on the mapping. A census over the install's `chitin.key`
+plus its 243 `.pro` records finds exactly nine files with a travel blender on one
+of those two shapes, and no others:
+
+| `.pro`                 | shape  | `TravelFlags` | asks for        |
+| ---------------------- | ------ | ------------- | --------------- |
+| `SCORCHER`             | `LINE` | 640 (`0x280`) | `SRC`           |
+| `CGABJURA` …`CGNECROM` | `POP`  | 128 (`0x80`)  | `ONE_MINUS_DST` |
+
+`SCORCHER` is Agannazar's Scorcher (`projectl.ids` 0x006C, `bam1` = `SPSCORCH`);
+the eight `CG*` records (`CGABJURA`, `CGALTERA`, `CGCONJUR`, `CGDIVINA`,
+`CGENCHAN`, `CGILLUSI`, `CGINVOCA`, `CGNECROM`) are the casting-glow projectiles.
+The art makes the
+omission visible: it is a lit sprite on a near-black smoke ring, authored to be
+blended, so unblended it stamps hard black rectangles — the owner's live report,
+and the reason this is a deviation rather than a curiosity.
+
+**The port deviates (rule 25).** `core/Projectile.js` keeps upstream's mapping
+verbatim and in one place (`travelBlend`), and gives it to the `PEF_POP` and
+`PEF_LINE` shapes as well, so the sprite, the shadow and the line nodes all get
+the flags the file asks for. Nothing is defaulted: a `.pro` with `TravelFlags 0`
+still draws unblended, exactly as upstream, and every other shape's flag
+sequence is unchanged (the mapping still happens where upstream does it, after
+the shadow sprite). `found-issues` row LINEBLEND-1,
+[decisions](../../decisions.md) 2026-12-15, A/B renders against AR0411 in the
+round's `grb-tmp` artifacts.
+
+- Pinned by `projectile-draw.test.js`: a `LINE` `.pro` gets its three blenders
+  and its node positions from the real record, a `POP` one gets them, and
+  `TravelFlags 0` stays unblended.
+
 Known gaps (display-side, host seams per rule 5):
 
 - BAM/trail playback, VVC lights, `ProHeights`/ZPos offsets, palette gradients,
