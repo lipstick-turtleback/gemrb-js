@@ -639,6 +639,48 @@ import calls it for an empty local table using the area's resref
 (`AREImporter.cpp:1581–1593`).
 KAPUTZ table import and its own default-value call remain pending.
 
+### Active engine: loading a second save (reload)
+
+`Interface::LoadGame` is written for a _running_ engine: it clears the token
+dictionary (`Interface.cpp:2505`), builds a fresh `Calendar` (`:2507`), deletes
+`CachePath` unless `KeepCache` (`:2509`), installs the selected slot's
+`SaveGameAREExtractor` (`:2533`), loads the GAM into a **new** `Game` and only
+then swaps — `game = std::move(newGame)`, `worldmap = std::move(newWorldmap)`
+(`:2519`) — with `ambientManager->Reset()` right before the swap (`:2604–2605`)
+and `UpdateActorConfig()` after the new Game exists (`:2583`). Failure leaves the
+old game untouched (`goto cleanup`).
+
+The port keeps **one** Game object: boot, `actorServices.game`, `fxctx.game`, the
+script runtime and the save manager hold it by reference, so a literal swap would
+leave half the engine on a discarded object. The equivalent end state is reached
+in place:
+
+- `Game#reset()` (`core/Game.js`) re-runs the constructor body (`#initGame`) after
+  `Scriptable#resetScriptableState()`; the field set has one home, so a reset
+  cannot drift from construction. `globalID` is kept — it is the process-wide
+  handle (`Scriptable.cpp:29`).
+- `boot.resetForLoad()` runs LoadGame's prologue over the Interface-owned stores:
+  `tokens.clear()`, a fresh calendar, a fresh `SaveGameAREExtractor`, and the
+  previous SAV's extracted resource source, which the port itself splices into
+  `searchPath` (`boot.js`, one source per load) — upstream purges `CachePath`
+  instead.
+- Both `loadSavedGame` and `loadCampaignTemplate` call it, so loading twice in one
+  engine equals loading once: the roster (campaign NPCs included, once), gold,
+  locals and tokens are those of a fresh boot of the same slot, and the reloaded
+  game can be saved again. `GAMImporter.importGame`'s empty-game check is kept as
+  an invariant that proves the reset happened.
+- `Interface::QuitGame`'s `game.reset()` (`:2491`) is the same call but its
+  `gameReset` seam stays unsupplied: the host returns to the start screen in
+  the same page, and that hand-off is pinned as a live-session one by
+  `apps/game/hud-entergame.test.js` (`found-issues` row `M1-GAMERESET`,
+  narrower: the engine side now exists).
+
+Deviation: a load that fails mid-way leaves an _empty_ game rather than the
+previous one, because the reset happens before the import — logged as FATAL,
+never half-loaded ([decisions](../../decisions.md) 2026-12-16, rows RELOAD-1…3 in
+the [verification history](../../found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys)).
+Pins: `r2092-reload.test.js`, `r2092-reload-ee.test.js`.
+
 ## Debug save transfer (host tooling, port addition)
 
 The browser host can also take a save **out of the browser**: Debug drawer → World → **Export**

@@ -11,6 +11,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { getAmbientManager } from "../src/core/Interface.js";
 import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { parseSav } from "../src/plugins/SAVImporter/SAVImporter.js";
 
@@ -108,7 +109,24 @@ test("r1347 EE: save → parse → reboot → load restores party, area, locals 
 				),
 			),
 		);
+	// M3 (r2092): Interface.cpp:2604–2605 — "rarely caused crashes while loading, so stop the
+	// ambients" runs right before the loaded objects are published, so a load cannot leave the
+	// previous game's ambient bed playing under the loading screen.
+	const ambient = getAmbientManager();
+	assert.ok(ambient, "the boot installs an ambient manager even with the null sound driver");
+	let ambientResets = 0;
+	const originalReset = ambient.reset.bind(ambient);
+	ambient.reset = () => {
+		ambientResets++;
+		return originalReset();
+	};
 	await next.loadSavedGame({ gam: pick(/\.gam$/i), sav: pick(/\.sav$/i) });
+	ambient.reset = originalReset;
+	assert.equal(
+		ambientResets,
+		1,
+		"LoadGame stops the ambients before the swap (Interface.cpp:2604–2605)",
+	);
 	assert.equal(next.game.partyGold, 777, "gold restored from the EE GAM");
 	assert.equal(next.game.pcs.length, 1, "party restored");
 	assert.equal(next.game.currentArea, "AR0602", "current area restored");

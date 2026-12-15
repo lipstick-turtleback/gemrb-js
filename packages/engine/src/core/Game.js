@@ -142,6 +142,17 @@ export class Game extends Scriptable {
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
+		this.#initGame(services);
+	}
+
+	/**
+	 * A fresh Game's field set (Interface.cpp:2730–2800). Kept as one method because
+	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
+	 * Game instance — every service, actor and the script runtime hold it by reference —
+	 * where upstream *replaces* the object (`game = std::move(newGame)`,
+	 * Interface.cpp:2519; `game.reset()`, :2491). Port addition, decisions.md 2026-12-16.
+	 */
+	#initGame(services) {
 		// Interface.cpp:2730–2800. Resource-free games may configure inventory manually.
 		const slots = services.gameData?.loadTable?.("slottype", true);
 		this.slotTable =
@@ -261,6 +272,22 @@ export class Game extends Scriptable {
 				this.npclevels.push(row);
 			}
 		}
+	}
+
+	/**
+	 * Interface::QuitGame's `game.reset()` (Interface.cpp:2491) and Interface::LoadGame's
+	 * `game = std::move(newGame)` (:2519), as an in-place re-initialization: every holder of
+	 * `game` (the boot services, each actor's `services.game`, the script runtime, the save
+	 * manager) keeps its reference, so a quit or a second load can never leave half the
+	 * engine pointing at a discarded object. `resetScriptableState()` restores the Scriptable
+	 * half (scripts, locals, action queue, position) exactly as a freshly constructed Game
+	 * would have it. The time *table* stays injected (`services.time`, the gametime.2da
+	 * struct) — LoadGame keeps it too; it replaces the calendar object instead, which boot's
+	 * `resetForLoad` does.
+	 */
+	reset() {
+		this.resetScriptableState();
+		this.#initGame(this.services);
 	}
 
 	/** FindPlayer / InStore / InParty (Game.cpp:161–169,239–258). */

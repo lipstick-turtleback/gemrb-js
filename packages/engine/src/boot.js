@@ -5758,16 +5758,7 @@ export async function bootEngine({
 			get: () => getCurrentWorldMap(game),
 		});
 		// Interface::calendar (Interface.cpp:2519, Calendar.cpp:14–30), over months.2da
-		const months = gameData.loadTable("months", true);
-		script.runtime.calendar = new Calendar({
-			loadTable: () =>
-				months
-					? Array.from({ length: months.getRowCount() }, (_, i) => ({
-							days: months.queryFieldSigned(i, 0),
-							name: months.queryFieldAsStrRef?.(i, 1) ?? 0,
-						}))
-					: null,
-		});
+		script.runtime.calendar = makeCalendar();
 		game.services.scriptRuntime = script.runtime;
 		// Game.cpp:69–72 installs Interface::GlobalScript (canonical store in
 		// Interface.js; default BALDUR, Interface.h:370). Runtime construction needs
@@ -7852,6 +7843,8 @@ export async function bootEngine({
 	setSaveGameIterator(saveGames);
 	// the archive of the running save; CompressSave copies its entries the cache doesn't replace
 	let runningSave = null;
+	// The resource source a loaded SAV was extracted into (one per load, see resetForLoad).
+	let saveSource = null;
 	const logAs = (level, owner, message) =>
 		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message);
 	/** Game.cpp:812–816 and SaveGameIterator.cpp:390–396 share Interface::SwapoutArea. */
@@ -8129,8 +8122,9 @@ export async function bootEngine({
 		mapRef2 = "",
 		versionOverride = GAMVersion.GemRB,
 	) {
-		if (game.maps.length || game.pcs.length || game.npcs.length)
-			throw new Error("Campaign template requires a fresh game");
+		// Interface::LoadGame's prologue (:2500–2520): the running game is replaced, not
+		// loaded on top of (found-issues RELOAD-1…3, r2092).
+		resetForLoad();
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
@@ -8152,6 +8146,9 @@ export async function bootEngine({
 		const options = { saveAsOriginal: config.SaveAsOriginal, versionOverride };
 		const currentArea = party.length ? loadedGameArea(gam) : null;
 		requireActiveLoad("campaign");
+		// Interface.cpp:2604–2605 — "rarely caused crashes while loading, so stop the
+		// ambients" right before the objects are swapped (found-issues M3, r2092).
+		getAmbientManager()?.reset?.();
 		// GAMImporter.cpp:172–192 — a base GAM may contain an authored party.
 		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
 		else importCampaignTemplate(game, gam, actors, options);
@@ -8174,8 +8171,10 @@ export async function bootEngine({
 		{ gam: gamBytes, sav: savBytes, wmp: wmpBytes },
 		versionOverride = GAMVersion.GemRB,
 	) {
-		if (game.maps.length || game.pcs.length || game.npcs.length)
-			throw new Error("Save loading requires a fresh game");
+		// Interface::LoadGame's prologue (:2500–2520): a second load replaces the running
+		// game exactly like the first one — the guard here used to refuse it outright, so the
+		// host had to reload the page to load at all (found-issues RELOAD-1, r2092).
+		resetForLoad();
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
 		validateGamParty(gam.party);
@@ -8222,6 +8221,9 @@ export async function bootEngine({
 		]);
 
 		requireActiveLoad("save");
+		// Interface.cpp:2604–2605 — stop every ambient before the new game is published; the
+		// previous game's bed otherwise plays under the loading screen (found-issues M3, r2092).
+		getAmbientManager()?.reset?.();
 		importSavedGame(game, gam, party, actors, currentArea, {
 			saveAsOriginal: config.SaveAsOriginal,
 			versionOverride,
@@ -8230,6 +8232,7 @@ export async function bootEngine({
 		// SaveStore) replace the saved ones. The SAV source sits right behind the cache.
 		const searchPath = scheduler.rm.searchPath;
 		searchPath.splice(searchPath.findIndex((s) => s.getDescription() === "Cache") + 1, 0, source);
+		saveSource = source;
 		runningSave = archive;
 		game.services.saveGameAREExtractor = extractor;
 		cache.clearSavedResourceLookups();
@@ -8238,6 +8241,56 @@ export async function bootEngine({
 		tlkImporter.overrideTlk = auxiliary;
 		publishWorldMap(newWorldMap);
 		return gam;
+	}
+
+	/**
+	 * Interface::LoadGame's prologue (Interface.cpp:2500–2520) applied to the running engine.
+	 * Upstream builds a *new* Game, WorldMap and Calendar and swaps them in at the end
+	 * (`game = std::move(newGame)`, :2519); the port keeps one Game object, so the same
+	 * all-or-none end state is reached by re-initializing that object before the import. Every
+	 * per-game store Interface itself owns is reset here for the same reason, so a second load
+	 * starts from exactly the state a fresh boot has. Without it a reload ran on top of the
+	 * previous game — stale `<TOKEN>`s, the old calendar, the old SAV's resources first in the
+	 * search path — and the importer's fresh-game guard tripped (found-issues RELOAD-1…3).
+	 */
+	function resetForLoad() {
+		tokenDictionary.clear(); // :2505 — tokens.clear()
+		// :2519 — game = std::move(newGame), in place (Game#reset; the port keeps the identity)
+		game.reset();
+		// :2507 — calendar = std::make_unique<Calendar>()
+		if (script?.runtime) script.runtime.calendar = makeCalendar();
+		// :2533 — saveGameAREExtractor = SaveGameAREExtractor(sg); the importer replaces it
+		// again with the selected slot's extractor, so this only clears the dead game's.
+		game.services.saveGameAREExtractor = new SaveGameAREExtractor();
+		dropSaveSource();
+	}
+
+	/**
+	 * Port addition: the extracted SAV source is one per load and belongs to the game that
+	 * loaded it. Upstream extracts into `CachePath` and deletes that tree instead
+	 * (`Interface.cpp:2509`); a JS source object leaves with the game, or the next load
+	 * would serve the previous save's ARE tables (found-issues RELOAD-3).
+	 */
+	function dropSaveSource() {
+		if (!saveSource) return;
+		const path = scheduler.rm.searchPath;
+		const index = path.indexOf(saveSource);
+		if (index >= 0) path.splice(index, 1);
+		saveSource = null;
+	}
+
+	/** Interface::calendar over months.2da (Interface.cpp:2519, Calendar.cpp:14–30). */
+	function makeCalendar() {
+		const months = gameData.loadTable("months", true);
+		return new Calendar({
+			loadTable: () =>
+				months
+					? Array.from({ length: months.getRowCount() }, (_, i) => ({
+							days: months.queryFieldSigned(i, 0),
+							name: months.queryFieldAsStrRef?.(i, 1) ?? 0,
+						}))
+					: null,
+		});
 	}
 
 	/** LoadGame publishes only to the Interface that ran it (Interface.cpp:2607–2609). */

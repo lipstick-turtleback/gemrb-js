@@ -299,6 +299,19 @@ export class Scriptable {
 		}
 
 		this.Type = type;
+		this.resetScriptableState();
+	}
+
+	/**
+	 * The field set a *fresh* Scriptable of `this.Type` carries (Scriptable.cpp's ctor).
+	 * `Game#reset` reuses it, because the port keeps one Game instance where upstream
+	 * destroys the object and constructs another (`game.reset()`, Interface.cpp:2491;
+	 * `game = std::move(newGame)`, :2519). One home for the fields, so a reset cannot
+	 * drift from the constructor. `globalID` is deliberately kept: it is the process-wide
+	 * handle (Scriptable.cpp:29) that identifies this object for its whole lifetime.
+	 */
+	resetScriptableState() {
+		const type = this.Type;
 		this.WaitCounter = 0;
 		this.scriptTimers = new Map();
 		this.triggers = [];
@@ -311,7 +324,7 @@ export class Scriptable {
 		this.Pos = new Point(0, 0);
 		this.SMPos = new SearchmapPoint(0, 0);
 		// Scriptable.h:292 — the floating-text queue owned by every scriptable.
-		this.overHead = new OverHeadText(this, services);
+		this.overHead = new OverHeadText(this, this.services);
 		this.BBox = new Region();
 		this.DialogName = ieStrRef.INVALID;
 		this.CurrentActionState = 0;

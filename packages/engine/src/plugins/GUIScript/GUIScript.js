@@ -1418,6 +1418,12 @@ export function setItemIcon(
 			if (picture) btn.stackPicture(picture);
 			setpicture = false;
 		}
+	} else if (which === 3) {
+		// GUIScript.cpp:6535–6539 — `case 2` falls through to `case 3`, whose whole job is
+		// `setpicture = false`: the stacked description icons stay on the button. Treating 3
+		// as unported fell through to `btn.setPicture(null)` and wiped them.
+		setpicture = false;
+		picture = null;
 	} else if (which >= 6) {
 		const eh = item.getExtHeader(which - 6);
 		if (eh) picture = gs.gameData.getAnySprite(eh.UseIcon, -1, 0, true);

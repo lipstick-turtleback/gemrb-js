@@ -169,3 +169,41 @@ test("UpdateInventorySlot: an unknown item is refused and logged, leaving the pi
 	assert.equal(btn.flags & ButtonFlags.PICTURE, 0, "the picture flag stays off");
 	assert.equal(btn.tooltip, "", "and no tooltip was set");
 });
+
+// r2092 — GUIScript.cpp:6535–6539: `case 2` stacks the four description frames and *falls
+// through* to `case 3`, whose whole body is `setpicture = false; Picture = nullptr;`. Type 3
+// therefore keeps what type 2 stacked; the port used to treat 3 as unported and wipe it.
+test("SetItemIcon: type 3 keeps the description icons type 2 stacked (GUIScript.cpp:6535–6539)", () => {
+	const drawn = [];
+	const item = {
+		ItemResRef: "SW1H01",
+		ItemIcon: "ISW1H01",
+		DescriptionIcon: "DSW1H01",
+		ItemName: 100,
+		getItemName: () => "Long Sword",
+	};
+	const gs = {
+		getString: (ref) => `<${ref}>`,
+		gameData: {
+			getItem: () => item,
+			getAnySprite: (ref, _x, which) => {
+				drawn.push([ref, which]);
+				return sprite(ref, which);
+			},
+		},
+	};
+	const btn = slotButton();
+	setItemIcon(gs, btn, "SW1H01", 2);
+	assert.equal(btn.pictureList.length, 4, "type 2 stacks the four description frames");
+	assert.deepEqual(
+		drawn.filter(([ref]) => ref === "DSW1H01").map(([, which]) => which),
+		[0, 1, 2, 3],
+	);
+	setItemIcon(gs, btn, "SW1H01", 3);
+	assert.equal(
+		btn.pictureList.length,
+		4,
+		"type 3 is a no-op on the picture (`setpicture = false`), not a clear",
+	);
+	assert.equal(btn.flags & ButtonFlags.PICTURE, ButtonFlags.PICTURE, "the picture flag stays on");
+});

@@ -1096,8 +1096,8 @@ export class AreaMap extends Scriptable {
 						else if (info.entered(actor)) this.useExit(actor, info, game);
 					}
 				}
-				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
-				// a no-op until positional playback lands (boot plan: sounds skipped)
+				// Play the PST specific enter sound (Map.cpp:637–640) — the spatial audio
+				// seam is live, so the info point's own EnterWav plays on its channel.
 				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Map.cpp:638)
 				if (enteredTrap)
 					this.services.playSound?.(

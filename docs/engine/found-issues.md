@@ -2,6 +2,33 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T01:10Z · Save/load reload path, records window, item icons, GUI hotkeys
+
+[Audit](archive/audits/audit-round6-reload-stubs-2026-12-15.md) · [save/load law](mechanics/persistence/save-files.md#active-engine-loading-a-second-save-reload) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows plus `M3` are in the [verification history](found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys).
+
+The owner reported that a **second** game load breaks — "something gets not initialized
+correctly or initialized 2 times", with Imoen leaving the party. The audit found the cause in
+the load path itself, not in the roster: `loadSavedGame`/`loadCampaignTemplate` refused to run
+on a live game (`"… requires a fresh game"`), while `Interface::LoadGame` **replaces** the
+running objects (`game = std::move(newGame)`, `Interface.cpp:2519`). Nothing in the port could
+therefore make a Game "fresh again", which is also why `Interface::QuitGame`'s `game.reset()`
+(`:2491`) had no supplier (`M1-GAMERESET`). The load half is fixed by one mechanism: `Game#reset()`
+re-initializes the single Game instance in place, and `boot.resetForLoad()` runs LoadGame's
+whole prologue over the Interface-owned stores (tokens, calendar, ARE extractor, the previous
+save's extracted resource source). A second load now produces exactly the game a fresh boot of
+that slot produces — same roster (Imoen included, once), same gold, no stale `<TOKEN>`s — and
+the reloaded game saves normally. `SetItemIcon` type 3 wiping the description icons, the records window's
+`LastPC` holding the party slot and the unclamped reputation are the remaining rows. Retention came back clean with
+measurements (see the audit's "verified clean" list); its one confirmed finding duplicates the
+open `KEYS-FOCUS-2`, and the per-tick allocations are a GC-churn note, not a leak.
+
+**These rows stay open** — recorded, not silently dropped:
+
+| id           | sev | port location                                  | oracle cite          | finding                                                                                                                                                                                                                                                                                                                                                                                          | status |
+| ------------ | --- | ---------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| KEYS-FOCUS-2 | P4  | `core/GUI/Button.js:298`, window-teardown path | `Button.cpp:34–47`   | Global hotkey callbacks are never unregistered: `Button` has no `dispose()`, so every window ever opened keeps one `EventMgr.hotKeys` closure that retains Button → Window → control tree (re-measured r2092: 40 windows → `0x49:40`). Fix is a `dispose()` called from `destroyClosedWindows`.                                                                                                  | open   |
+| M1-GAMERESET | P4  | `boot.js` `pumpQuitGame`, `Interface.quitGame` | `Interface.cpp:2491` | `Game#reset()` now exists (r2092) and the _load_ path uses it, but the quit seam stays unsupplied: the host returns to the start screen in the same page (`GemRB.QuitGame` + `SetNextScript("Start")`), and `hud-entergame.test.js` pins that hand-off as a live-session one, so supplying the seam needs the start screen to re-initialize the session first (a host round, not an engine one). | open   |
+
 ## 2026-12-15T23:20Z · Party formation/follow, script triggers, music, movies, animation, modal states
 
 [Audit](archive/audits/audit-formation-triggers-music-movies-anim-modal-2026-12-15.md) · [formation law](mechanics/world/movement-and-pathfinding.md) · [audio](mechanics/presentation/audio.md) · [movies](mechanics/presentation/movies.md) · the fixed rows live in the [verification history](found-issues-archive.md#2026-12-15t2320z--party-formationfollow-script-triggers-music-movies-animation-modal-states).
@@ -35,12 +62,10 @@ settled.
 
 **These rows are open** — recorded, not fixed:
 
-| id           | sev | port location                                                 | oracle cite               | finding                                                                                                                                                                                                                                | status |
-| ------------ | --- | ------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| ACTION-REG-1 | P4  | `core/GameScript/ActionLinks.js` (`runfollow`)                | `GameScript.cpp:922`      | The oracle binds `runfollow` to `RunAwayFrom` (its own `RunFollow` is registered nowhere); the port binds `RunFollow`. Inert: no classic action list carries the token, so this is a recorded deviation, not a fix.                    | open   |
-| M1-GAMERESET | P4  | `boot.js` (`pumpQuitGame`), `Interface.quitGame`              | `Interface.cpp:2491`      | M1's audio half is fixed; upstream's `game.reset()` is a `std::unique_ptr` reset and boot holds `const game`, so the Game survives a quit and the seam logs its absence (rule 12). A holding cell would be the fix.                    | open   |
-| M3           | P4  | `boot.js` load body (`loadSavedGame`, `loadCampaignTemplate`) | `Interface.cpp:2604–2605` | Upstream runs `ambientManager->Reset()` before a load; the port has no ambient step, so the previous game's bed plays under the loading screen and survives a failed load. Source-confirmed missing; a headless load did not complete. | open   |
-| PST-SAVE-7   | P4  | `GUIScripts/iwd2/GUIREC.js` kill-share row                    | `iwd2/GUIREC.py:893–906`  | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills.                                                                                       | open   |
+| id           | sev | port location                                  | oracle cite              | finding                                                                                                                                                                                                             | status |
+| ------------ | --- | ---------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| ACTION-REG-1 | P4  | `core/GameScript/ActionLinks.js` (`runfollow`) | `GameScript.cpp:922`     | The oracle binds `runfollow` to `RunAwayFrom` (its own `RunFollow` is registered nowhere); the port binds `RunFollow`. Inert: no classic action list carries the token, so this is a recorded deviation, not a fix. | open   |
+| PST-SAVE-7   | P4  | `GUIScripts/iwd2/GUIREC.js` kill-share row     | `iwd2/GUIREC.py:893–906` | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills.                                                                    | open   |
 
 ## 2026-12-15T21:40Z · Stores and trade, world time, info points, keyboard focus, PST/IWD2 saves, scripted actions
 

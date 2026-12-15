@@ -280,6 +280,8 @@ function getStatColor(actor, stat) {
 	return ColorGreen;
 }
 
+// GUIREC.py:210–212 — LastPC holds the *actor*, not its party slot: two different
+// characters can share a slot (a swap-out/swap-in), and the sheet must follow the actor.
 let recordsLastPC = null;
 
 /** UpdateRecordsWindow (GUIREC.py:88–215): button eligibility, portrait, labels,
@@ -390,8 +392,8 @@ export function updateRecordsWindow(window, svc) {
 	// the gender block (GUIREC.py:203–208): 7198 male, 7199 female.
 	window.getControl(0x10000011)?.setText(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199));
 
-	if (recordsLastPC !== pc.InParty) {
-		recordsLastPC = pc.InParty;
+	if (recordsLastPC !== pc) {
+		recordsLastPC = pc;
 		updateActorDescription(window, pc, svc);
 	}
 }
@@ -433,7 +435,7 @@ function initRecordsWindow(window, svc) {
 	bindRecordsWindow(window, pc, svc);
 	window.getControl(45)?.setColor?.(new Color(215, 215, 215, 255), COLOR_TYPE.INITIALS); // GUIREC.py:69–70
 	updateActorDescription(window, pc, svc);
-	recordsLastPC = pc.InParty;
+	recordsLastPC = pc;
 }
 
 /** GetClassTitles (GUIREC.py:283–397): the class/level/XP header of the record
@@ -622,13 +624,15 @@ function getPartyReputation(pc, svc) {
 
 /** GetReputation (GUIREC.py:659–666): reptxt row + the numeric value. */
 function getReputation(repvalue, svc) {
+	// GUIREC.py:660–665 — the value is clamped *before* both the row lookup and the printed
+	// number, so a reputation of 21+ reads as "Heroic (20)", never "(21)".
+	const clamped = Math.min(repvalue, 20);
 	const table = svc.gameData?.loadTable?.("reptxt");
 	if (!table) {
 		Log(LogLevel.WARNING, "GUIREC", "GetReputation: reptxt table missing");
-		return `(${repvalue})`;
+		return `(${clamped})`;
 	}
-	const clamped = Math.min(repvalue, 20);
-	return `${svc.getString?.(table.queryFieldAsStrRef(clamped, 0)) ?? ""} (${repvalue})`;
+	return `${svc.getString?.(table.queryFieldAsStrRef(clamped, 0)) ?? ""} (${clamped})`;
 }
 
 /** GetSkills (GUIREC.py:475–504): thief skills gated by GetValidSkill, the BG2
