@@ -2,6 +2,31 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T00:00Z · Rendering, audio, game state, magic, animation, text
+
+[Audit](archive/audits/audit-render-audio-text-2026-12-16.md) · [Lighting law](mechanics/presentation/lighting.md#0-the-tint-is-a-copy) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-16t0000z--rendering-audio-game-state-magic-animation-text--six-more-sweeps-rndtxtmagaud).
+
+Six areas the earlier sweeps had not opened. One P1, one P2, one P3, two P4s:
+
+- **RND-1 (P1)** — `Map::GetLighting` returns its `Color` **by value** and
+  `ApplyGlobalTint(Color&, …)` modulates it in place, but the port handed out the
+  lightmap palette entry itself, so every drawn `NoShadow` area animation and every
+  ground pile multiplied that cell once per frame: at dusk and night the cell
+  decayed `255,255,255 → 170,31,31 → …` toward black, permanently, and
+  `GetLightLevel` read the same value. Reachable in ordinary play (15 of 19 sampled
+  areas are `OUTDOOR|DAYNIGHT` and ship NoShadow animations and piles). No fixture
+  could see it — each one's `applyGlobalTint` stub returns a fresh object.
+- **TXT-1 (P2)** — the PST container and float-menu tooltips took the
+  unidentified-name fallback only when `ItemNameIdentified === -1`; the field is a
+  raw `ieDword`, so the test never fired and 74 of 730 shipped PST:EE items showed a
+  blank tooltip instead of their name.
+- **MAG-1 (P3)** — a negative spell level threw where the oracle's `unsigned int
+level` answers 0/null; reachable only from a mod or a raised XP cap.
+- **RND-2, AUD-1 (P4)** — a `std::min<uint8_t>` truncation and an integer-division
+  `GetLengthMs`, both unreachable on shipped data.
+
+No row is open.
+
 ## 2026-12-15T17:18Z · Gameplay mechanics and the UI — six more sweeps
 
 [Audit](archive/audits/audit-mechanics-ui-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1718z--gameplay-mechanics-and-the-ui--six-more-sweeps-ui-int-111).

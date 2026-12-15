@@ -27,6 +27,28 @@ nowhere (rule 25).
 - Weather is a probability triple in the ARE header plus a global "what is falling" state on the
   `Game`; the engine rolls once per area entry and once to pick rain vs snow (§4).
 
+## 0. The tint is a copy
+
+`Color Map::GetLighting(…) const` **returns by value** (`Map.h:437`), and that is
+load-bearing rather than incidental: `Game::ApplyGlobalTint(Color& tint, BlitFlags&)`
+(`Game.cpp:2227–2239`) takes the tint by reference and, when `COLOR_MOD` is already
+set, modulates it **in place** through `ShaderTint` (`Pixels.h:120–125`).
+`AreaAnimation::Draw` (`AreaAnimation.h:84`) likewise takes `Color tint` by value.
+So the lightmap palette entry is read, copied, and the copy is what decays — never
+the palette.
+
+Two draw sites depend on it (`Map.cpp:1000–1004` for `NoShadow` area animations,
+`:1086–1087` for ground piles): both start from the lightmap colour and both have
+`COLOR_MOD` set, so both mutate the tint they are given. In the port the palette
+entry is a shared `Color` object (`Palette.getColorAt` returns `this.colors[pos]`),
+so `getLighting` must hand out a copy — `Map.js` does, and the copy is why a
+NoShadow torch anim stays the same colour after a hundred frames. Before r2088 it
+did not: at dusk and night every drawn animation and pile re-multiplied the cell,
+`255,255,255 → 170,31,31 → …` toward black, permanently, and `GetLightLevel` read
+the same poisoned cell (found-issues RND-1). A pinning test needs a **mutating**
+`applyGlobalTint` stub; the fixtures that return a fresh `{tint, flags}` cannot see
+this class at all.
+
 ## 1. The lightmap colour (`Map::GetLighting`)
 
 `Map::GetLighting(p)` (`Map.cpp:2288–2292`, declared `Map.h:437`) is the value every other law on
@@ -81,7 +103,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:727–739`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:740–750`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3435` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one

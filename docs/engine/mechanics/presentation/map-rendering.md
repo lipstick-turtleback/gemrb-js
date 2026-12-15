@@ -335,7 +335,7 @@ agree. One frame, in this order, with what each step costs:
 7. `DrawOverheadText()` **after** the fog, with the source comment saying so (`:1172–1173`),
    `oldGameTime = gametime` (`:1175`), and the debug wall polygons last (`:1178–1180`).
 
-The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2264–2524`,
+The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2275–2535`,
 its own numbered comments 1–7), and the frame is pinned end to end by
 [`map-rendering.test.js`](../../../tests/presentation/map-rendering.test.js), which asserts the
 driver-visible order — reticle, wall polygon, weather, fog, overhead text — as one vector. What is

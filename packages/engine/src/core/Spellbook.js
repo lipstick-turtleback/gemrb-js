@@ -242,7 +242,10 @@ export class Spellbook {
 
 	/** GetKnownSpellsCount (Spellbook.cpp:353–360). */
 	getKnownSpellsCount(type, level) {
-		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
+		// spells[type][-1] and threw (found-issues MAG-1)
+		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
 		return this.spells[type][level].knownSpells.length;
 	}
 
@@ -276,7 +279,10 @@ export class Spellbook {
 		// (type, level, real) overload
 		const level = levelOrReal;
 		const real = maybeReal ?? false;
-		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
+		// spells[type][-1] and threw (found-issues MAG-1)
+		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
 		if (real) {
 			let count = 0;
 			for (const m of this.spells[type][level].memorizedSpells) if (m.Flags) count++;
@@ -297,13 +303,19 @@ export class Spellbook {
 
 	/** GetKnownSpell (Spellbook.cpp:552–561). */
 	getKnownSpell(type, level, index) {
-		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return null;
+		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
+		// spells[type][-1] and threw (found-issues MAG-1)
+		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return null;
 		return this.spells[type][level].knownSpells[index] ?? null;
 	}
 
 	/** GetMemorizedSpell (Spellbook.cpp:619–629). */
 	getMemorizedSpell(type, level, index) {
-		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return null;
+		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
+		// spells[type][-1] and threw (found-issues MAG-1)
+		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return null;
 		return this.spells[type][level].memorizedSpells[index] ?? null;
 	}
 
@@ -787,7 +799,10 @@ export class Spellbook {
 
 	/** GetMemorizableSpellsCount (Spellbook.cpp:736–744). */
 	getMemorizableSpellsCount(type, level, bonus = false) {
-		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
+		// spells[type][-1] and threw (found-issues MAG-1)
+		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
 		const sm = this.spells[type][level];
 		return bonus ? sm.SlotCountWithBonus : sm.SlotCount;
 	}

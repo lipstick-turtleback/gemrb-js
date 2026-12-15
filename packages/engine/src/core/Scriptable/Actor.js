@@ -6312,7 +6312,10 @@ export class Actor extends Movable {
 		if (!this.renderable) return; // PST:EE SetRenderable (PSTEE-16): animation and effects hidden
 		if (!this.drawingRegion().intersectsRegion(vp)) return;
 		// explored or visibilitymap (bird animations are visible in fog); 0 means opaque
-		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT], 255);
+		// Actor.cpp:8689 — `std::min<uint8_t>(Modified[IE_TRANSLUCENT], 255)` converts
+		// both operands BEFORE comparing, so the stat truncates mod 256 and then clamps
+		// (300 → 44 → alpha 211); a plain clamp made 300 invisible (RND-2).
+		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT] & 0xff, 255);
 		const State = this.Modified[IE.IE_STATE_ID];
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)

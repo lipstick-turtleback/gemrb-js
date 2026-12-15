@@ -274,7 +274,11 @@ export class AcmReader {
 	/** GetLengthMs (SoundMgr.h:29–35) — ((samples / channels) * 1000) / sampleRate. */
 	getLengthMs() {
 		if (!this.channels || !this.sampleRate) return 0;
-		return ((this.samples / this.channels) * 1000) / this.sampleRate;
+		// SoundMgr.h:29–35 — `((samples / channels) * 1000) / sampleRate` with a
+		// `size_t`, a `uint8_t` and a `uint32_t`: two TRUNCATING integer divisions.
+		// The siblings already floor (SoundMgr.js:46, OGGReader.js:171); this one
+		// returned a fraction (AUD-1).
+		return Math.trunc((Math.trunc(this.samples / this.channels) * 1000) / this.sampleRate);
 	}
 
 	getChannels() {

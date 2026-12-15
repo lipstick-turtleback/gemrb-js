@@ -449,7 +449,13 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 
 		if (!item) {
 			Log(LogLevel.WARNING, "Container", "SetItemButton: no ITM {}", slot.ItemResRef);
-		} else if (!identified || item.ItemNameIdentified === -1) {
+		} else if (
+			!identified ||
+			// Container.py:286 + GUIScript.cpp:9127–9130 — `(signed) GetItemName(false)`:
+			// the field is a raw ieDword, so an INVALID name reads 0xFFFFFFFF and the
+			// `=== -1` test only fires with the cast (found-issues TXT-1).
+			(item.ItemNameIdentified | 0) === -1
+		) {
 			setViewTooltip(svc.gs, button, item.ItemName);
 		} else {
 			setViewTooltip(svc.gs, button, item.ItemNameIdentified);

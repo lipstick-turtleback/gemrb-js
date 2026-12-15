@@ -155,9 +155,13 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
 RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
-  non-priority requests play on any free channel, else SDL_mixer steals the
-  oldest (`Mix_PlayChannel`, tracked in `channelMap` with `finishedCallback`
-  cleanup, `ChannelManager.cpp:31,39–52,61`). Port: the same 24+1 allocator in
+  non-priority requests play on any free channel and **_fail_ when none is free**
+  — `Mix_PlayChannel(-1, …)` searches from `reserved_channels` and returns −1, it
+  does not steal (`Mix_PlayChannel`, tracked in `channelMap` with
+  `finishedCallback` cleanup, `ChannelManager.cpp:31,39–52,61`); the earlier
+  wording here said "steals the oldest" and was wrong (r2088 re-read the mixer).
+  A channel is only reused after its finished callback has erased it. Port: the
+  same 24+1 allocator in
   `plugins/SDLAudio/ChannelManager.js`, driven from `SDLAudioBackend.init()`
   (`Mix_AllocateChannels(24)` + `Mix_ReserveChannels(1)`).
 - **Fade law:** `StopLooping` = `Mix_FadeOutChannel(channel, 1000)` and releases

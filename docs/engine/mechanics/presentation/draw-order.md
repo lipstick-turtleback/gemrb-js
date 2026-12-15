@@ -238,7 +238,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9538–9606`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9541–9609`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -329,7 +329,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
-  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2574–2600`), which only
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2585–2611`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,

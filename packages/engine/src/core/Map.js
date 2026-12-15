@@ -718,10 +718,21 @@ export class AreaMap extends Scriptable {
 		return this.tileProps?.queryElevation?.(tilePos) ?? 0;
 	}
 
-	/** GetLighting (Map.cpp:2288–2292) — the lightmap color at a point. */
+	/**
+	 * GetLighting (Map.cpp:2288–2292) — the lightmap color at a point.
+	 *
+	 * `Color GetLighting(…) const` returns a `Color` BY VALUE (Map.h:437), and the
+	 * palette entry behind it must never be written: `ApplyGlobalTint(Color&, …)`
+	 * (Game.cpp:2227) takes a reference to the caller's copy and `ShaderTint`
+	 * modulates it in place, so handing out the live entry let every drawn NoShadow
+	 * area animation and every pile multiply the map's palette cell once per frame —
+	 * dusk and night decayed it toward black, permanently (found-issues RND-1).
+	 */
 	getLighting(p) {
 		const tilePos = new SearchmapPoint(p);
-		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
+		const c = this.tileProps?.queryLighting?.(tilePos);
+		if (!c) return new Color(255, 255, 255, 255);
+		return new Color(c.r, c.g, c.b, c.a);
 	}
 
 	/** GetLightLevel (Map.cpp:3436–3445) — perceived brightness (0-100). Upstream returns

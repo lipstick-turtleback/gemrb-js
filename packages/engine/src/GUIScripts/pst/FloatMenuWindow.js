@@ -494,7 +494,9 @@ export function updateFloatMenuItem(svc, pc, i, weapons) {
 			button.setText(String(slotItem.Usages0)); // :362–363
 		else button.setText(""); // :364–365
 		// :366–369 — an unidentified name falls back to the unidentified strref.
-		const ref = item?.ItemNameIdentified === -1 ? item?.ItemName : item?.ItemNameIdentified;
+		// FloatMenuWindow.py:366 + GUIScript.cpp:9127–9130: the name is the signed-ladder
+		// fallback, so the INVALID pattern needs the cast (found-issues TXT-1).
+		const ref = (item?.ItemNameIdentified | 0) === -1 ? item?.ItemName : item?.ItemNameIdentified;
 		if (ref !== undefined) setViewTooltip(gs, button, ref);
 		button.setAction(ControlAction.Click, (btn) => selectItem(svc, btn)); // :371
 		button.setState(ButtonState.ENABLED); // :372

@@ -20,7 +20,7 @@ are separate state, `memorizeSpell` respects the slot limit, and
 `haveSpell(resref, flags)` walks the memorized copies — a copy whose usable
 flag is clear does not count, and `HS_DEPLETE` spends it (the "does
 `HaveSpell` ignore the flag" question this page used to raise is answered by
-the flag argument itself, `core/Spellbook.js:389–406`; `Spellbook.cpp:281–301`).
+the flag argument itself, `core/Spellbook.js:401–418`; `Spellbook.cpp:281–301`).
 Casting depletes through the same code (`depleteSpell`, sorcerer level
 pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
