@@ -77,9 +77,8 @@ mountDebugDrawer();
 mountSettingsMenu();
 mountRangeReadouts();
 
-/** Top-bar "View" popover (index.html #settings-menu): zoom, shader, volume. Host chrome
- * only — each control keeps its own id binding. Closes on Escape, outside click, or the
- * toggle; game hotkeys never fire while a control inside has focus. */
+/** Host settings for zoom, shaders and sound. Close on Escape, focus leaving the
+ * controls, an outside click or a second press of the toggle. */
 function mountSettingsMenu() {
 	const menu = document.getElementById("settings-menu");
 	const toggle = document.getElementById("settings-toggle");
@@ -90,14 +89,16 @@ function mountSettingsMenu() {
 	const setOpen = (open) => {
 		menu.hidden = !open;
 		toggle.setAttribute("aria-expanded", String(open));
-		toggle.classList.toggle("on", open);
 	};
 	toggle.addEventListener("click", () => setOpen(menu.hidden));
 	document.addEventListener("pointerdown", (e) => {
 		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
 	});
-	menu.addEventListener("keydown", (e) => {
-		if (e.key === "Escape") {
+	toggle.parentElement.addEventListener("focusout", (e) => {
+		if (e.relatedTarget && !toggle.parentElement.contains(e.relatedTarget)) setOpen(false);
+	});
+	toggle.parentElement.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !menu.hidden) {
 			setOpen(false);
 			toggle.focus();
 		}
@@ -140,7 +141,6 @@ function mountDebugDrawer() {
 	const apply = () => {
 		drawer.hidden = !st.open;
 		toggle.setAttribute("aria-expanded", String(st.open));
-		toggle.classList.toggle("on", st.open);
 		for (const b of drawer.querySelectorAll("[data-dtab]")) {
 			const on = b.dataset.dtab === st.tab;
 			b.classList.toggle("on", on);
@@ -911,7 +911,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 	}
 	setStatus(pregame ? "start menu…" : "dev entry…");
-	emptyEl.style.display = "none";
+	emptyEl.hidden = true;
 	let entry;
 	try {
 		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
@@ -925,7 +925,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!entry || keyboard.signal.aborted) {
 			preparedHud.manager.dispose();
 			eng.cache.dispose();
-			if (!keyboard.signal.aborted) emptyEl.style.display = "";
+			if (!keyboard.signal.aborted) emptyEl.hidden = false;
 		}
 	}
 	if (keyboard.signal.aborted) return;
@@ -1842,7 +1842,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	drawWorld();
 
-	emptyEl.style.display = "none";
+	emptyEl.hidden = true;
 	setStatus(
 		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
@@ -2151,7 +2151,7 @@ function offerImport(label) {
 					),
 			});
 			setStatus(
-				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “▶ Play”`,
+				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “Play copy”`,
 			);
 			importButton.hidden = true;
 		} catch (err) {
@@ -2176,7 +2176,7 @@ async function offerImported() {
 	const latest = imports[0];
 	if (!latest) return;
 	playImportedButton.hidden = false;
-	playImportedButton.textContent = "▶ Play";
+	playImportedButton.setAttribute("aria-label", `Play browser copy of ${latest.label}`);
 	playImportedButton.title = `Play from browser copy: ${latest.label} — ${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
 	playImportedButton.onclick = () =>
 		boot(
@@ -2186,9 +2186,12 @@ async function offerImported() {
 		).catch(reportBootFailure);
 }
 
-document.getElementById("pick").addEventListener("click", async () => {
+async function openGameFolder() {
 	if (!("showDirectoryPicker" in window)) {
-		setStatus("File System Access unavailable — use ?game=<url>");
+		const message =
+			"Folder access unavailable. Use Chrome or Edge on desktop, or open ?game=<url>.";
+		mainLogger.warning("Host", message);
+		setStatus(message);
 		return;
 	}
 	try {
@@ -2206,7 +2209,9 @@ document.getElementById("pick").addEventListener("click", async () => {
 	} catch (err) {
 		if (err?.name !== "AbortError") reportBootFailure(err);
 	}
-});
+}
+document.getElementById("pick").addEventListener("click", openGameFolder);
+document.getElementById("start-folder").addEventListener("click", openGameFolder);
 
 const startupParams = new URLSearchParams(location.search);
 const gameUrl = startupParams.get("game");

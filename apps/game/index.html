@@ -10,24 +10,29 @@
 	</head>
 	<body>
 		<header id="topbar">
-			<div class="brand"><h1>GemRB<span>.js</span></h1></div>
-			<div id="status" role="status" aria-live="polite">Choose a game folder to start.</div>
-			<div class="toolbar">
+			<div class="brand">
+				<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+					<path d="M16 1 29 9 25 22 16 31 7 22 3 9Z M3 9l13 5 13-5M16 1l-6 10 6 20 6-20Z"/>
+				</svg>
+				<h1>GemRB<span>.js</span></h1>
+			</div>
+			<fieldset class="toolbar" aria-label="Game files">
+				<button id="pick" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Open folder</span></button>
+				<button id="play-imported" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span class="lbl">Play copy</span></button>
+				<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy to browser</span></button>
+				<button id="load-game" type="button" disabled title="Load game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load</span></button>
+				<button id="save-game" type="button" disabled title="Save game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbl">Save</span></button>
+			</fieldset>
+			<div id="status" role="status" aria-live="polite">No game open</div>
+			<fieldset class="toolbar tools" aria-label="Game tools">
+				<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span class="lbl">Random hero</span></button>
 				<label class="field" title="Area — reloads with a debug party in the chosen area">
 					<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
 					<span class="field-label">Area</span>
-					<select id="areas" disabled><option>—</option></select>
+					<select id="areas" aria-label="Debug party area" disabled><option>—</option></select>
 				</label>
-				<div class="tb-group">
-					<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span class="lbl">Hero</span></button>
-					<button id="pick" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Open</span></button>
-					<button id="play-imported" type="button" class="primary" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span class="lbl">Play</span></button>
-					<button id="load-game" type="button" disabled title="Load game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load</span></button>
-					<button id="save-game" type="button" disabled title="Save game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbl">Save</span></button>
-					<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy</span></button>
-				</div>
 				<div class="menu">
-					<button id="settings-toggle" type="button" class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" title="View &amp; sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">View</span></button>
+					<button id="settings-toggle" type="button" class="icon-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="View &amp; sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
 					<div id="settings-menu" class="popover" role="dialog" aria-label="View and sound settings" hidden>
 						<h3>View</h3>
 						<label class="row" title="Map zoom (GameControl::SetScalePercent; GemRB clamps the view scale to 25–160%)"><span>Zoom</span><select id="zoom" disabled>
@@ -42,16 +47,18 @@
 					</div>
 				</div>
 				<button id="debug-toggle" type="button" class="icon-btn" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg><span class="lbl">Debug</span><kbd>`</kbd></button>
-			</div>
+			</fieldset>
 		</header>
 		<main id="stage" aria-label="Game viewport">
 			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
 
 			<div id="empty">
-				<div>
-					<h2>Start your game</h2>
-					<p>Open your original Infinity Engine game folder.</p>
-					<p class="muted">The game starts with its own intro and main menu.<br>Use Debug tools for a test party or another area.</p>
+				<div class="welcome">
+					<div class="ornament" aria-hidden="true">✦</div>
+					<h2>Open your game</h2>
+					<p>Choose the original game folder containing <code>chitin.key</code>.</p>
+					<button id="start-folder" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Choose game folder</span></button>
+					<p class="hint">Your files stay on this device.</p>
 				</div>
 			</div>
 			<aside id="debug-drawer" aria-label="Debug tools" hidden>
