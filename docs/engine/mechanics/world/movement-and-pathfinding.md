@@ -93,34 +93,30 @@ StepTime, modal reset and comment timing still arrive through engine
 services. Worker request lifecycle and stale-result trimming remain
 follow-up ports (`Actor.cpp:5310–5384`, `Movable.cpp:585–615,648–696`).
 
-The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`.
-It was first written for the retired `@grb/sim`, so its "sync port" side notes
-describe that port; the engine's `core/Scriptable/Movable.js` follows the
-upstream states directly.
+The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`. It
+was first written for the retired `@grb/sim` and twice described guards upstream
+does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
+branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
+name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
+never by the step time). The port's `core/Map.js:1042` gates and
+`core/Scriptable/Movable.js` step states are the truth below.
 
 ```
-DoStepForActor(actor, ticks):
-  if actor->lastTickStep == ticks: return    # shared stamp this tick
-  actor->lastTickStep = ticks
-  skip if Immobile / off-map / dead / STATE_CANTMOVE
-  actor->updatePath()                        # revalidate if path blocked
-  actor->DoStep(ticks)
+DoStepForActor(actor, time):
+  walkScale = actor->GetSpeed()              # 1500 / movementRate (Actor.cpp:5343–5356)
+  skip if Immobile / walkScale == 0 / off-map / !ValidTarget(GA_NO_DEAD)   # Map.cpp:680–683
+  if !(GetBase(IE_STATE_ID) & STATE_CANTMOVE): actor->DoStep(walkScale, time)   # :685–687
+                                             # (no per-tick stamp: every caller
+                                             # already steps each actor once)
 
-DoStep(ticks):
-  if movementState != Moving: return         # GemRB async states; sync port:
-                                             # just "have path / not"
-  speed = actor->GetSpeed() = 1500 / movementRate   # inverted (Actor.cpp:5343–5356: 1500 / movementRate)
-  if speed == 0: hold stance, keep path       # zero speed (Movable.cpp:330)
-  stepTime  = gamedata->GetStepTime()        # BG2 gemrb.ini StepTime = 566
-  if stepTime == 0: Stop(); return           # areas without walking anims
-  if no path:
-      if (ticks % 15) == 0: WalkTo(Destination, requestedGoalDistance)  # retry
-      return
-  while at-current-node: AdvancePastReachedStep()   # idx++; frac=0 (new leg);
-                                                    # if path end: finish/Stop
+DoStep(walkScale, time):
+  if !path: return                           # async window: park until the first
+                                             # result lands (Movable.cpp:363–366)
+  while Pos == currentStep.point:            # Movable.cpp:368–375 — nodes underfoot
+      if !AdvancePastReachedStep(): return   # idx++; frac=0 (new leg); path end → finish/Stop
   step = path.currentStep
   dx = step.x - (Pos.x + stepFractionX);  dy = step.y - (Pos.y + stepFractionY)
-  ScaleDeltas(dx, dy, stepTime / speed)              # §3
+  ScaleDeltas(dx, dy, GetStepTime() / walkScale)     # Movable.cpp:388, §3
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
   # collision lookahead along the step:

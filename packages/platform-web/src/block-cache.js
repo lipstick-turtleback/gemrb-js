@@ -72,10 +72,16 @@ class BlockCache {
 			const block = this.#block(source, b, size, fetchRange);
 			const from = pos - b * BLOCK_SIZE;
 			const n = Math.min(length - done, block.length - from);
+			// A request running past EOF leaves `n` at 0 once `pos` reaches `size`;
+			// without this guard `done` never advances (rule 21). The callers bound
+			// their reads, so this only protects a future one (found-issues HOST-2).
+			if (n <= 0) break;
 			out.set(block.subarray(from, from + n), done);
 			done += n;
 		}
-		return out;
+		// a short tail, exactly like the single-block `slice` above (Uint8Array.slice
+		// clamps at EOF) — the read never pads with invented zero bytes.
+		return done === length ? out : out.subarray(0, done);
 	}
 
 	clear() {

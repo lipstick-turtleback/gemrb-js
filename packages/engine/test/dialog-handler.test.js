@@ -240,6 +240,10 @@ test("option scanning is descending, rechecks a textless Continue, and publishes
 	]);
 	assert.equal(handler.dialogChoose(99), false);
 	assert.ok(handler.dlg);
+	// Py_NoneAsInt (GUIScript.cpp:3924) is an out-of-range option too: no transition,
+	// dialog untouched — this is what a missing DialogOption must reach (:379–382).
+	assert.equal(handler.dialogChoose(-12345), false);
+	assert.ok(handler.dlg);
 });
 
 test("final transitions drain prior work, queue dialogue actions, write the journal and restore views", () => {

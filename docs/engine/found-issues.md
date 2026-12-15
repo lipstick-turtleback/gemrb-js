@@ -2,6 +2,31 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T19:18Z · GUI dispatch and flow, host adapters, pathfinding, save round trip, dialog, chargen
+
+[Audit](archive/audits/audit-gui-flow-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1918z--gui-dispatch-and-flow-host-adapters-pathfinding-save-round-trip-dialog-chargen-guidlgcghost).
+
+Six readers opened areas the four integer audits had left untouched. Two rows
+were reachable in ordinary play and both are interaction bugs, not maths:
+
+- **GUI-1 (P2)** — `Window::DispatchEvent` retargets a null hit to the window
+  before `DispatchMouseUp` (`Window.cpp:582–584`); the port retargeted the press
+  and passed the raw null on the release, so every window that proxies its events
+  to a control (**36** `window.setEventProxy(...)` sites in `GUIScripts/`) got the
+  press without the release, and a press that tracked the window could never
+  complete. One `upTarget` now feeds all four uses.
+- **DLG-1 (P3)** — a missing `DialogOption` is Python None (`Py_NoneAsInt`,
+  `GUIScript.cpp:3924`), which `DialogChoose(unsigned)` refuses (`DialogHandler.cpp:405–407`);
+  the port wrote −2, the "close" code, so End on a state with no options ended the
+  dialogue. One shared `PY_NONE_AS_INT` now owns the value for all three GUIWORLDs
+  and the boot door.
+
+The rest are a chargen state gap (CG-1: the race page opened with nothing
+selected), three host defects that hid or hung a diagnostic path (HOST-1…3), and
+one stale mechanics section (DOC-1). Pathfinding and the save round trip came back
+**clean** — a 2080-case pathfinder differential with 0 mismatches and 16
+oracle-explained save-field diffs. No row is open.
+
 ## 2026-12-16T00:00Z · Rendering, audio, game state, magic, animation, text
 
 [Audit](archive/audits/audit-render-audio-text-2026-12-16.md) · [Lighting law](mechanics/presentation/lighting.md#0-the-tint-is-a-copy) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-16t0000z--rendering-audio-game-state-magic-animation-text--six-more-sweeps-rndtxtmagaud).

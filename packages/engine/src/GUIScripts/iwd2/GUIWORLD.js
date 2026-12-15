@@ -18,6 +18,7 @@
 
 import { ButtonFlags } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
+import { PY_NONE_AS_INT } from "../../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
@@ -169,7 +170,9 @@ function installButton(svc, window, strref, caller) {
 
 /** `GemRB.SetVar("DialogChoose", GemRB.GetVar("DialogOption"))` — the shared call. */
 function selectOption(svc) {
-	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption", -2) ?? -2);
+	// A missing option is Python None → Py_NoneAsInt, not the -2 "close" code
+	// (found-issues DLG-1; see GUIWORLD.js).
+	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption") ?? PY_NONE_AS_INT);
 }
 
 /** A missing GemRB binding is a logged refusal (rule 12). */

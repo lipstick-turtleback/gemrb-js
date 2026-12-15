@@ -9,6 +9,7 @@
 
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { PY_NONE_AS_INT } from "../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -107,7 +108,11 @@ export function DialogEnded(svc) {
  * — select the option without closing the window (avoids flicker; the next state
  * may reuse it). The pump reads DialogChoose on its next tick (Interface.cpp:1929). */
 export function CloseContinueWindow(svc) {
-	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption", -2) ?? -2);
+	// GUIWORLD.py:71 — a missing DialogOption is Python None, and
+	// `GemRB.SetVar("DialogChoose", None)` stores Py_NoneAsInt (−12345), which
+	// DialogHandler.cpp:406 refuses. -2 is the "close" code: writing it closed the
+	// dialogue on End where GemRB does nothing (found-issues DLG-1).
+	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption") ?? PY_NONE_AS_INT);
 }
 
 /** OpenContinueMessageWindow (GUIWORLD.py:93–105): the Continue button. */

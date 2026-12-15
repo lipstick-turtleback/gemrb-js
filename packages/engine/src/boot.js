@@ -86,6 +86,7 @@ import { DF_FREEZE_SCRIPTS } from "./core/GUI/GameControlDefs.js";
 import {
 	getScriptingView,
 	getWindow as getScriptWindow,
+	PY_NONE_AS_INT,
 	setGuiDictionary,
 } from "./core/GUI/GUIScriptInterface.js";
 import { Label } from "./core/GUI/Label.js";
@@ -6319,7 +6320,6 @@ export async function bootEngine({
 	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
 	// inside the GUI variable dictionary. Both facades (guiScriptSvc and guiScript) read
 	// it, so it is declared once, above them.
-	const PY_NONE_AS_INT = -12345;
 
 	/** GetIniText — the `gem-<INIConfig>` text GUIOPTExtra lists (GUIOPTExtra.py:110–113).
 	 * Upstream parses it with Python's configparser after `GemRB.SaveConfig ()`; the port
@@ -8819,12 +8819,12 @@ export async function bootEngine({
 		/** Dialog panel responses (the GUIWORLD.py DialogChoose variable writes). */
 		chooseDialogOption: (index) => dialogDictionary.set("DialogChoose", index),
 		continueDialog: () =>
-			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
+			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? PY_NONE_AS_INT),
 		// GUIWORLD.py:69–103: both End and Continue select DialogOption.
 		// A final transition can carry actions (eg. Imoen's JoinParty), so
 		// closing the window directly would discard authored state changes.
 		closeDialogChoice: () =>
-			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
+			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? PY_NONE_AS_INT),
 		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235).
 		 * Update in place so the GlobalTimer's captured viewport reference stays live. */
 		setViewportRegion: (r) => {

@@ -16,7 +16,7 @@
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { getScriptingView } from "../../core/GUI/GUIScriptInterface.js";
+import { getScriptingView, PY_NONE_AS_INT } from "../../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { WindowPosition } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
@@ -97,7 +97,9 @@ export function dialogEnded(_svc) {
  * @param {object} svc the GUI-script facade
  */
 export function closeContinueWindow(svc) {
-	const option = svc.getVar?.("DialogOption") ?? 0; // :46
+	// :46 — a missing DialogOption is Python None, i.e. Py_NoneAsInt (−12345), which
+	// DialogHandler.cpp:406 refuses; 0 would run transition 0 (found-issues DLG-1).
+	const option = svc.getVar?.("DialogOption") ?? PY_NONE_AS_INT;
 	svc.setVar?.("DialogChoose", option);
 }
 

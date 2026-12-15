@@ -175,6 +175,36 @@ re-converts per view). Drag origin (`dragOrigin`) is stored screen; capture
 release reconverts screen→local so a dragged control gets the pressed-space
 point.
 
+### A null hit is retargeted to the window — for both halves of a click
+
+`Window::DispatchEvent`'s `default` arm retargets a **null** hit to the window
+itself before the per-event dispatch (`Window.cpp:582–584`), and only
+`MouseMove`/`MouseScroll` have their own retargets (`:558–577`). Everything else —
+press, release, touch — therefore reaches `DispatchMouseDown`/`DispatchMouseUp`
+(`:395–398`, `:403–419`) with a non-null target. Three consequences are
+load-bearing:
+
+- **A proxied window sees both halves.** `View::MouseUp` runs the `HandleEvent`
+  macro, which forwards straight to `eventProxy->OnMouseUp` when a proxy is
+  installed (`View.cpp:664–684`); `View::SetEventProxy` resolves proxy chains at
+  set time (`:67–74`). 36 `window.setEventProxy(...)` installs in `GUIScripts/`
+  (the inventory description pane, the load/save lists, the journal, the
+  kit/class/race pages, the IWD2 record sheets) rely on the window forwarding
+  _both_ the press and the release to their scroll bar or text area.
+- **`trackingView == target` can hold for a window.** A press that hit no control
+  tracks the window (`:398`), so the release's first arm
+  (`if (trackingView == target || trackingView->TracksMouseDown())`,
+  `:410–412`) fires `Window::MouseUp` rather than falling through.
+- **The disabled-absorb branch is about the _hit_.** `:585–588` returns early only
+  when the retargeted target is a real disabled view; a window release is never
+  absorbed by it. The port models this as `upTarget !== this && upTarget.isDisabled()`.
+
+The port passes the retargeted `upTarget = target ?? this` to all four uses
+(the disabled test, `AcceptsDragOperation`, the tracking compare and the final
+`MouseUp`) — passing the raw null instead was **GUI-1**, and it broke the proxy
+half silently, because a proxy that never hears a release looks exactly like one
+the player is still holding.
+
 `EventMgr` updates the shared cursor position before invoking event taps
 (`EventMgr.cpp:279–282,308–323`). `DrawMouse` and the hover refresh after
 reordering read that same position, including while a window owns pointer

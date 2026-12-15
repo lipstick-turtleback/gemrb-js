@@ -56,7 +56,7 @@ before other code (eg. CreatePlayer) depending on it".
 
 ## 2. What the port does today and where it differs
 
-### 2.1 The engine side — `bootEngine` (`packages/engine/src/boot.js:2725`)
+### 2.1 The engine side — `bootEngine` (`packages/engine/src/boot.js:2726`)
 
 One function, and its order is upstream's:
 

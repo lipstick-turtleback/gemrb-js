@@ -739,11 +739,18 @@ export class Window extends ScrollView {
 				this.hoverView = target;
 				return inside || Boolean(tracking);
 			case EventType.MouseUp: {
+				// Window.cpp:582–584 — a null hit is retargeted to the window BEFORE
+				// DispatchMouseUp, which is load-bearing twice: the release still reaches
+				// the window (and its eventProxy), and `trackingView == target` succeeds
+				// when the press tracked the window itself (a panel click). Comparing the
+				// raw null instead skipped both (found-issues GUI-1: the Container
+				// window's proxy never closed it on a panel click).
+				const upTarget = target ?? this;
 				// DispatchEvent's first switch (Window.cpp:585–588) absorbs a disabled
 				// target BEFORE DispatchMouseUp's drag test (:404–407) — the release
 				// over a disabled target can complete no drop. A tracked control that
 				// became disabled is still reset (port-side cancel unwind).
-				if (target?.isDisabled()) {
+				if (upTarget !== this && upTarget.isDisabled()) {
 					if (tracking?.isDisabled()) this.cancelPointerTracking();
 					return true;
 				}
@@ -753,11 +760,11 @@ export class Window extends ScrollView {
 				// (DispatchEvent, Window.cpp:582–584), so nothing here assumes a control.
 				if (
 					this.drag &&
-					this.drag.dragView !== target &&
-					target?.acceptsDragOperation?.(this.drag)
+					this.drag.dragView !== upTarget &&
+					upTarget.acceptsDragOperation?.(this.drag)
 				) {
-					this.drag.dropView = target;
-					target.completeDragOperation?.(this.drag);
+					this.drag.dropView = upTarget;
+					upTarget.completeDragOperation?.(this.drag);
 				} else if (tracking) {
 					// Window.cpp:410–412 — `if (trackingView == target ||
 					// trackingView->TracksMouseDown()) trackingView->MouseUp(...)`.
@@ -768,7 +775,7 @@ export class Window extends ScrollView {
 					// panes, a scrollview): the control never got its MouseUp, so its
 					// dictionary value was never written and its Click action never ran
 					// (found-issues 13: the spellbook level tabs did nothing).
-					if (!tracking.isDisabled() && (tracking === target || tracking.tracksMouseDown()))
+					if (!tracking.isDisabled() && (tracking === upTarget || tracking.tracksMouseDown()))
 						this.#dispatchMouse(tracking, "onMouseUp", pos, event);
 					// Port addition (kept from the earlier port, now that it no longer
 					// swallows the dispatch): several cases fire nothing upstream — a
@@ -777,10 +784,8 @@ export class Window extends ScrollView {
 					// pressed until the next hover. Unwind the press; no action fires.
 					else this.cancelPointerTracking();
 				} else {
-					// Window.cpp:413–414 — no tracking view: dispatch to the target under
-					// the cursor (the window itself when the release is outside every
-					// control).
-					this.#dispatchMouse(target, "onMouseUp", pos, event);
+					// Window.cpp:413–414 — no tracking view: the (retargeted) hit takes it.
+					this.#dispatchMouse(upTarget, "onMouseUp", pos, event);
 				}
 				// Window.cpp:417–418 — `drag = NULL` runs the operation's "destructor"
 				// (the DragDropSource/DragDropDest actions, then the source's
