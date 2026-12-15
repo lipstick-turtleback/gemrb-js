@@ -61,7 +61,7 @@ before other code (eg. CreatePlayer) depending on it".
 One function, and its order is upstream's:
 
 1. **Release the previous Interface** — `destroyInterface()` and then the previous boot's
-   resource cache (`boot.js:2753–2756`). Upstream tears the same objects down in `~Interface`
+   resource cache (`boot.js:2754–2757`). Upstream tears the same objects down in `~Interface`
    (`Interface.cpp:676–699`: `winmgr`, `worldmap`, the audio services, `gamedata`, the cache
    tree); the port needs the same release because hosts boot again in the same realm.
 2. **The first plugin** — `registerPngPlugin({ compression })` (`:2755`): without it
@@ -127,7 +127,7 @@ open by design and one is gated:
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
 (`boot.js:8115`) refuses a session that already holds a game — "Save loading requires a fresh game"
 (`boot.js:8119–8120`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
-the flag pump drops the queued follow-up actions (`boot.js:8252–8253`). In GemRB, `LoadGame` swaps the
+the flag pump drops the queued follow-up actions (`boot.js:8310–8311`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
 a quick-load with no restart — meets the refusal. Ledger BO-7.

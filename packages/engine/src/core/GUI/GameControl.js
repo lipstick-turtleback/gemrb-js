@@ -1066,15 +1066,26 @@ export class GameControl extends View {
 		}
 	}
 
-	/** GetFormationOffset (GameControl.cpp:131–135) — verified, unit-tested (gamecontrol-formation.test.js). */
+	/** GetFormationOffset (GameControl.cpp:131–135) — verified, unit-tested (gamecontrol-formation.test.js).
+	 * `Point` is returned **by value** upstream, and `Actor::FollowOffset` is a value member
+	 * (`Actor.h:502`), so the caller gets its own point: handing out the cached row's object
+	 * let `FollowObjectFormation` store a table slot in `FollowOffset`, and the next
+	 * `FollowOffset.invalidate()`/`.x=/.y=` (`Actions.cpp:7157,7179,7219–7220`) rewrote the
+	 * engine-wide `formatio` row for every later group move (found-issues PF-1, r2091). */
 	getFormationOffset(formation, pos) {
 		const table = formationRow(this.services, formation);
-		const p = Math.min(pos, (table.length || 10) - 1); // FORMATIONSIZE
-		return table[p] ?? new Point(0, 0);
+		// `uint8_t pos` (`GameControl.cpp:131`) narrows the ieDword action field before the clamp.
+		const p = Math.min(pos & 0xff, (table.length || 10) - 1); // FORMATIONSIZE
+		const offset = table[p];
+		return offset ? new Point(offset.x, offset.y) : new Point(0, 0);
 	}
 
-	/** GetFormationPoint (GameControl.cpp:137–229) — verified, unit-tested (r1597-formation-timing-tables.test.js): integer Points, as upstream (RotatePoint truncates). */
-	getFormationPoint(origin, pos, angle, exclude) {
+	/** GetFormationPoint (GameControl.cpp:137–229) — verified, unit-tested (r1597-formation-timing-tables.test.js): integer Points, as upstream (RotatePoint truncates).
+	 * The angle is a C `float_t` and reaches `RotatePoint` (cos/sin) as a float sum twice
+	 * (GameControl.cpp:153,213), so every sum here goes through float32; keeping it in double
+	 * rounded the angle differently and moved slots by up to 1 px (found-issues PF-3, r2091).
+	 * `exclude` defaults to an empty list, as GameControl.h:111 does. */
+	getFormationPoint(origin, pos, angle, exclude = []) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
 		const radius = 18; // 36 diameter copied from make_formation.py
@@ -1084,7 +1095,7 @@ export class GameControl extends View {
 		const stepVec = new Point(0, 0);
 		const direction = pos % 2 === 0 ? 1 : -1;
 		// correct for the innate orientation of the points
-		const a = angle + Math.PI / 2;
+		const a = Math.fround(angle + Math.PI / 2);
 		let vec;
 		if (pos < FORMATIONSIZE) {
 			// rotate formation around (0,0)
@@ -1104,14 +1115,14 @@ export class GameControl extends View {
 		const start = vec;
 		const nextDest = () => {
 			// sweep a pi arc a radius away, oriented by direction; grow the radius each sweep
-			stepAngle += (Math.PI / 4 / (step + 1)) * direction;
+			stepAngle = Math.fround(stepAngle + Math.fround((Math.PI / 4 / (step + 1)) * direction));
 			if (stepAngle > Math.PI || stepAngle < -Math.PI) {
 				step++;
 				stepAngle = 0.0;
 				if (stepVec.y !== 0) stepVec.y += radius;
 				else stepVec.x += radius * direction;
 			}
-			const rotated = rotatePoint(stepVec, a + stepAngle);
+			const rotated = rotatePoint(stepVec, Math.fround(a + stepAngle));
 			rotated.y = Math.trunc(rotated.y * 0.75); // isometric projection
 			return new Point(origin.x + start.x + rotated.x, origin.y + start.y + rotated.y);
 		};

@@ -216,3 +216,25 @@ The three `playGameMovie` branches above are **not pinned**: `playGameMovie` is 
 means lifting the seam into an exported factory —
 `makePlayGameMovie({ makeMoviePlayer, interfacePlayMovie, … })`, which a test then calls with a
 stub `makeMoviePlayer` to assert `-1` and the pending skip.
+
+## 6. Round 2091 — the double buffer, the played-once gate and the fade (first sweep)
+
+- **`CopyFrame` presents `gstData.back_buf1`, not "the frame".** `RenderFrame` swaps `back_buf1`/
+  `back_buf2` on every `MVE_VIDEO_DELTA_FRAME` (`MVEPlayer.cpp:419–423`), so the frame just decoded
+  lives at _alternating_ halves and `CopyFrame` blits whichever half the pointer names
+  (`MVEPlayer.cpp:187`). A view pinned at byte 0 therefore shows half A's older content every other
+  frame — half rate with ghosted deltas. `presentedPixels()` derives the plane from the live
+  `back_buf1` (a `guint16*`, so the byte base is `back_buf1 * 2` for both RGB555 and RGBPAL8). Reach:
+  classic BG2/BG1/IWD/PST and mods — no EE install ships a `.mve` (0 of 62 574 BG2:EE resources).
+- **`GemRB.PlayMovie(resref[, flag])` is a _gate_, not a call** (`GUIScript.cpp:4216–4220`):
+  `ind = GetDictionary().Get(resref, 0); if (flag) ind = 0; if (!ind) ind = PlayMovie(resref); return
+ind`. `Interface.playMovie` writes the marker on success (`Interface.cpp:2244–2246`); nothing read
+  it, so `GUIOPT`'s CREDITS button replayed on every click. One exported `playMovieBinding` in
+  `core/Interface.js` owns the law and boot's `playGameMovie` delegates to it.
+- **`Stop()` clears the fade** so an early skip leaves no black screen (`MoviePlayer.cpp:96–101`).
+  The port's arm read `services.windowManager` (never injected) and wrote `.FadeColor` for the
+  `fadeColor` member — dead code that threw when wired. `Interface.playMovie` now hands the player the
+  window manager it owns for its own modal window (`:2222–2226`), and `stop()` clears `fadeColor.a`.
+- Movies **play once by dictionary**, so a second `PlayMovie` answers 1 without opening a player, and
+  `flag` forces a replay. Subtitles, the `mvesnd` override, music/ambient stop-restart and the cutscene
+  flag are unchanged (`Interface.cpp:2107–2248`).

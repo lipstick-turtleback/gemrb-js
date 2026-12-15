@@ -759,8 +759,16 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InParty / InPartyAllowDead (Triggers.cpp:331–338)
-	["inparty", inParty(false), 0],
+	// InParty / InPartyAllowDead (Triggers.cpp:326–338) — `inparty` passes the game's own
+	// IN_PARTY_ALLOWS_DEAD feature (`Triggers.cpp:328`), which is 1 for every game except BG2
+	// (`globals.js:96`, "all except bg2"); a dead PC therefore keeps `InParty(Myself)` true and
+	// their AI/dialog blocks keep running there. Found-issues TRG-1, r2091.
+	[
+		"inparty",
+		(sender, trigger, runtime) =>
+			inParty(runtime.hasFeature(GFFlags.IN_PARTY_ALLOWS_DEAD))(sender, trigger, runtime),
+		0,
+	],
 	// PartyScriptsActive() (PST:EE 0x40FC). Port deviation (PSTEE-16, owner directive 2026-12-14,
 	// AGENTS.md rule 25): IESDP lists it undescribed; every use guards a party member's AI script
 	// (PCMORTE, PCANNAH, …: InParty(Myself) PartyScriptsActive() ActionListEmpty()), so it reads the

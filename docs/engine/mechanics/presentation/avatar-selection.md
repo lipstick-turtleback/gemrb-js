@@ -73,7 +73,7 @@ Post-load merges, in GemRB's order:
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8884–8911`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8887–8914`,
   `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -155,7 +155,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9954–9977`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9957–9980`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
@@ -314,9 +314,13 @@ chosen (`SetupColors(type)`, `CharAnimations.cpp:496–583` — the branch ends 
   (`:535–548`), named from the row in three forms (`:536–542`):
   `"{Base4}_{pal2}"` in general, `"{Base4}_{pal2}{c}"` for a `NINE_FRAMES`
   avatar where `c` is `'1' + UnderType(type)` as a character, and
-  `"{Base4}{pal2}B"` for `MFIE` (upstream's "hack for magic golems"). **Not
-  ported** — the BG2 demo census contains only `0` and `1` for visible
-  creatures, so this branch is unreachable there (deviation).
+  `"{Base4}{pal2}B"` for `MFIE` (upstream's "hack for magic golems"). The port
+  carries all three forms (`core/CharAnimations.js`, the `SetupColors` arm).
+  It is **reachable on the primary target**: 32 of the 341 vendored `bg2ee`
+  avatar rows carry a PALETTE other than `0`/`1` — `MDR1` (GR/AQ/BL/BR/MC/PU),
+  `MDOG`, `MBER`, `MSLI`, `MWLF`, `MGHL`, `MSPI`, `MBAS`, `MDOP` — and the six
+  dragon palettes ship as `MDR1_GR1.BMP` … `MDR1_PU1.BMP` (r2091 audit; the
+  earlier "not ported / unreachable" note here was wrong on both counts).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
   palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
 (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars

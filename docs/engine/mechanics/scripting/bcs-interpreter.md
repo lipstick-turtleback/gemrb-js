@@ -1443,3 +1443,32 @@ storage, `GetValue` case-insensitivity, backward prefix `FindString`,
 `AddSymbol` spelling), `batch41-projectileserver.test.js`
 (`GetProjectileByName` case-insensitivity), `r1448-scripttables-too-high.test.js`
 and `script-tables.test.js` (rendered symbol strings).
+
+## 21. `inparty` and `IN_PARTY_ALLOWS_DEAD` (round 2091)
+
+`InParty` has three arguments upstream: the trigger handler forwards
+`core->HasFeature(GFFlags::IN_PARTY_ALLOWS_DEAD)` and only `InPartyAllowDead` passes `true`
+(`Triggers.cpp:326–338`):
+
+```cpp
+int GameScript::InParty(Scriptable* Sender, const Trigger* parameters) {
+    return InParty(Sender, parameters, core->HasFeature(GFFlags::IN_PARTY_ALLOWS_DEAD));
+}
+```
+
+The flag is documented "all except bg2" (`globals.h:109`, value 70 in `globals.js:96`) and is 1 for
+`how`, `iwd`, `iwd2`, `pst`, `bg1` and `pstee` — i.e. six of the ten game types, two of them stated
+targets. With `allowDead` true the whole guard is skipped, and it is **one** guard:
+
+```cpp
+//don't allow dead, don't allow maze and similar effects
+if (!allowdead && (!act->ValidTarget(GA_NO_DEAD) || act->GetStat(IE_AVATARREMOVAL) != 0)) return 0;
+```
+
+so a dead PC _and_ an avatar-removed one stay party members on those games. The port had
+`inParty(false)` hard-coded, which made `InParty(Myself)` false for a dead PC everywhere — the guard
+that PST:EE's `0200ANNA`, `0202TRG1` and 32 more scripts gate their next block on (106 rows;
+
+BG:EE 3 340 rows in 90 scripts; BG2:EE unaffected). The handler now passes the feature, and
+`inpartyallowdead` keeps `true`. Pinned in `test/r2091-inparty-feature.test.js`, including the
+object-arm (`objectParameter` names the target; otherwise the sender is tested, `:301–309`).

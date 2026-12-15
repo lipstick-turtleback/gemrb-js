@@ -3629,12 +3629,6 @@ export const PY_BINDINGS = Object.freeze({
 		if (!VideoDriver) return null;
 		return wm.getScreenshotPreview(VideoDriver);
 	},
-	/** SoftEndPL (GUIScript.cpp:3841–3846) — MusicMgr::End. Audio is the port's
-	 * no-op seam (boot-plan: sounds skipped), so the request is logged, not played. */
-	SoftEndPL: () => {
-		Log(LogLevel.MESSAGE, "GUIScript", "SoftEndPL: music is a no-op seam in this port");
-		return null;
-	},
 	/** VerbalConstant (GUIScript.cpp:3689–3712) — the sound-set entry to speak;
 	 * out-of-range slots are refused (:6050–6052). */
 	VerbalConstant: (gs, globalID, index) => {
@@ -4743,6 +4737,7 @@ export const PY_BINDINGS = Object.freeze({
 	HasResource: "hasResource",
 	LoadGame: "loadGame",
 	LoadMusicPL: "loadMusicPL",
+	SoftEndPL: "softEndPL",
 	LoadTable: "loadTable",
 	MoveToArea: "moveToArea",
 	PlayMovie: "playMovie",

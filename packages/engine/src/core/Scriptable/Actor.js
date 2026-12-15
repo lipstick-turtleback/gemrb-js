@@ -5899,8 +5899,11 @@ export class Actor extends Movable {
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js). */
-	commandActor(action, clearPath) {
+	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js).
+	 * `clearPath` defaults to true (`Actor.h:729`), so a one-argument call stops the walk in
+	 * progress: the action-bar cast/use/talk and ConsolidatedLoot seams passed one argument and
+	 * left the character sliding to its old destination (found-issues PF-2, r2091). */
+	commandActor(action, clearPath = true) {
 		this.clearActions(); // stop what you were doing
 		if (clearPath) this.clearPath(true);
 		this.addAction(action); // now do this new thing

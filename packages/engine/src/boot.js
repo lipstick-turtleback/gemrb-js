@@ -210,6 +210,7 @@ import {
 	mouseScrollSpeed,
 	PauseFlags,
 	PauseState,
+	playMovieBinding,
 	QuitFlags,
 	quitGame,
 	readItemServices,
@@ -6317,39 +6318,44 @@ export async function bootEngine({
 
 	let pendingMovie = null;
 	function playGameMovie(ref, flags) {
-		const override = guiHooks.windowServices?.playMovie;
-		if (override) return override(ref, flags);
-		if (!makeMoviePlayer) {
-			Log(LogLevel.DEBUG, "Interface", "Movie playback is unavailable for {}", ref);
-			return -1;
-		}
-		if (pendingMovie) {
-			Log(LogLevel.DEBUG, "Interface", "Already playing a movie; skipping {}", ref);
-			return -1;
-		}
-		const play = () =>
-			interfacePlayMovie(ref, {
-				config,
-				gamedata: gameData,
-				music: getMusicMgr(),
-				ambientManager: getAmbientManager(),
-				makeMoviePlayer,
-				// the platform time seam (rule 14): MoviePlayer's steady_clock stand-in
-				getMicroseconds: () => Math.round(getMilliseconds() * 1000),
-				gameControl: coreGameControl,
-				windowManager: guiHooks.windowManager,
-				video,
-				saveConfig: guiHooks.windowServices?.saveConfig,
-			});
-		const result = play();
-		if (result?.then) {
-			const task = result.finally(() => {
-				if (pendingMovie === task) pendingMovie = null;
-			});
-			pendingMovie = task;
-			return task;
-		}
-		return result;
+		// GemRB.PlayMovie (GUIScript.cpp:4216–4220): the played-once gate around the call.
+		// Interface.playMovie writes the marker (Interface.cpp:2244–2246); nothing read it
+		// before r2091, so GUIOPT's CREDITS button replayed on every click (found-issues MOVIE-2).
+		return playMovieBinding(dictionary, ref, flags, (movieRef) => {
+			const override = guiHooks.windowServices?.playMovie;
+			if (override) return override(movieRef, flags);
+			if (!makeMoviePlayer) {
+				Log(LogLevel.DEBUG, "Interface", "Movie playback is unavailable for {}", movieRef);
+				return -1;
+			}
+			if (pendingMovie) {
+				Log(LogLevel.DEBUG, "Interface", "Already playing a movie; skipping {}", movieRef);
+				return -1;
+			}
+			const play = () =>
+				interfacePlayMovie(movieRef, {
+					config,
+					gamedata: gameData,
+					music: getMusicMgr(),
+					ambientManager: getAmbientManager(),
+					makeMoviePlayer,
+					// the platform time seam (rule 14): MoviePlayer's steady_clock stand-in
+					getMicroseconds: () => Math.round(getMilliseconds() * 1000),
+					gameControl: coreGameControl,
+					windowManager: guiHooks.windowManager,
+					video,
+					saveConfig: guiHooks.windowServices?.saveConfig,
+				});
+			const result = play();
+			if (result?.then) {
+				const task = result.finally(() => {
+					if (pendingMovie === task) pendingMovie = null;
+				});
+				pendingMovie = task;
+				return task;
+			}
+			return result;
+		});
 	}
 
 	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
@@ -6654,6 +6660,17 @@ export async function bootEngine({
 					return;
 				}
 				music.hardEnd();
+			},
+			/** GemRB.SoftEndPL (GUIScript.cpp:3841–3846) — `core->GetMusicMgr()->End()`, the
+			 * fade-out through the playlist's exit segment (MUSImporter.cpp:161–173). It was a
+			 * logged no-op until r2091 (found-issues M2), while its siblings were wired. */
+			softEndPL: () => {
+				const music = getMusicMgr();
+				if (!music) {
+					Log(LogLevel.DEBUG, "GUIScript", "SoftEndPL: no music manager");
+					return;
+				}
+				music.end();
 			},
 			/** GemRB.UpdateVolume (GUIScript.cpp:7963–7975) — type 1 music, 2 ambients,
 			 * 3 (the default) both, through the MusicLoop and AmbientMgr stores. */
@@ -8303,6 +8320,13 @@ export async function bootEngine({
 					gameControl: coreGameControl,
 					runGUI: (m, f) => runGUIScript(m, f),
 				}), // :2478 full law
+			// :2481–2484 — the ingame music is HardEnd'ed *before* the game dies, the ambient
+			// gate closes and the music loop stops (also kills sounds, :2486–2490). None of the
+			// three seams was supplied before r2091, so a quit left the area track playing over
+			// the main menu and its ambients allocated (found-issues M1).
+			music: getMusicMgr(),
+			ambientManager: getAmbientManager(),
+			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
 			worldmapReset: () => setWorldMap(null), // :2492
 			timer, // :2497 GSUpdate(true)

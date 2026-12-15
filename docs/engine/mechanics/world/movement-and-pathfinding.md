@@ -760,3 +760,42 @@ the "read it against upstream" method is what to keep doing:
 Still unmined: `Test_Movement.cpp` / `TestGameMap.h` (live-game fixture),
 `Test_SaveGame.cpp` (real data), and `Test_DataStream.cpp` / `Test_2DAImporter.cpp`
 need their `tests/resources/` fixtures.
+
+## 10. Formation, follow and the group move (round 2091)
+
+First sweep of this area (no prior audit). The oracle has **no** `MoveGroup`/`GroupAction`; the live
+machinery is `GameControl::CommandSelectedMovement` + `GetFormationPoint(s)` + `CreateMovement`
+(`GameControl.cpp:2134–2452`), and `Formations::GetFormation` is a process-global table built from
+`formatio.2da` (`GameControl.cpp:41–88`).
+
+Laws the port now carries (all pinned in `test/r2091-formation-follow.test.js` /
+`test/gamecontrol-formation.test.js`):
+
+- **The table row is read, never handed out.** `Point GameControl::GetFormationOffset(size_t,
+uint8_t)` returns **by value** (`:131–135`) and `Actor::FollowOffset` is a value member
+  (`Actor.h:502`). Returning the cached row's `Point` let `FollowObjectFormation` (action 215) store a
+  table slot in `FollowOffset`, so the next `FollowOffset.invalidate()` / `.x=/.y=` write
+  (`Actions.cpp:7157,7179,7219–7220`) edited the engine-wide row for the rest of the session — on the
+  shipped `BALDUR.gam` formation (`formations=[6,8,1,9,5]`) member 2 ended 20 px off its slot. One
+  `new Point(o.x, o.y)` per call is the whole fix. Same class as RND-1 (`Color Map::GetLighting`).
+- **`pos` is a `uint8_t`.** The clamp is `std::min<uint8_t>(pos, FORMATIONSIZE - 1)` (`:133`), so the
+  `ieDword` action field narrows first: `260 → 4 → slot 4`, `-1 → 255 → slot 9`.
+- **The angle is `float_t` all the way to `cos`/`sin`.** `angle += M_PI_2` on a float (`:153`) and
+  `RotatePoint(stepVec, angle + stepAngle)` with a float `stepAngle` (`:213`) — every sum is float32,
+  worth ±1 px on a slot. `getFormationPoint` therefore `Math.fround`s the three sums.
+- **`CommandActor(Holder<Action>, bool clearPath = true)`** (`Actor.h:729`, `:3808–3812`): a
+  one-argument call clears the path in progress. The action-bar cast/use/talk, `TriggerWalkTo` and
+  `ConsolidatedLoot` pass one argument and rely on that default — without it the character keeps
+  sliding to its old destination after a cast issued mid-walk.
+- **`exclude` defaults to an empty list** (`GameControl.h:111`).
+
+Verified clean here, do not re-audit: the `GetFormationPoint` structure (radius 18, `maxStep` 4, the
+`0.75` projection, the arc sweep), `DrawFormation`/`InitFormation`, `MakeSelection`/`SelectionRect`,
+the `0 - = 7 8 9` selection keys, `Game.selectActor`/`swapPCs`/`reversePCs`, `Movable.stop`,
+`Actor.setLeader`, `moveNearerTo`, and `Map.resolveEntrance`'s facing spread (63 real entrances, 0
+mismatches vs `Map.cpp:322–330`). The formation **table content** is the data's, not the engine's:
+the loaded `formatio.2da` equals the vendored text cell for cell (240/240).
+
+Known deviation, recorded in the ledger as `ACTION-REG-1`: the oracle binds the `runfollow` token to
+`RunAwayFrom` and registers its own `RunFollow` nowhere (`GameScript.cpp:922`); the port binds
+`runfollow` to `RunFollow`. Inert — no classic action list carries the token.

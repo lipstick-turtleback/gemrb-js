@@ -373,7 +373,9 @@ export class MVEPlayer extends MoviePlayer {
 		// too, and the decoders' explicit store check is what refuses it (rule 21).
 		this.gstData.max_block_offset = ((this.gstData.height - 7) * this.gstData.width - 8) >>> 0;
 
-		// The blittable pixels: RGB555 reads 16-bit samples, RGBPAL8 reads bytes.
+		// The blittable pixels: RGB555 reads 16-bit samples, RGBPAL8 reads bytes. This is the
+		// buffer *base* only — CopyFrame takes the view at the live `back_buf1` (see below),
+		// because RenderFrame alternates halves on every delta frame (MVEPlayer.cpp:419–423).
 		this.framePixels =
 			this.movieFormat === BufferFormat.RGB555
 				? new Uint16Array(
@@ -384,6 +386,20 @@ export class MVEPlayer extends MoviePlayer {
 				: this.videoBackBuffer;
 
 		return FrameResult.OK; // :173
+	}
+
+	/** The pixels `gstData.back_buf1` points at (MVEPlayer.cpp:187: `CopyPixels(…, back_buf1, …)`).
+	 * A `guint16*` into the back buffer, so the byte base is `back_buf1 * 2` for both formats. */
+	presentedPixels() {
+		const base = this.gstData.back_buf1 * 2;
+		if (this.movieFormat === BufferFormat.RGB555) {
+			return new Uint16Array(
+				this.videoBackBuffer.buffer,
+				this.videoBackBuffer.byteOffset + base,
+				this.gstData.width * this.gstData.height,
+			);
+		}
+		return this.videoBackBuffer.subarray(base, base + this.gstData.width * this.gstData.height);
 	}
 
 	/** CopyFrame (MVEPlayer.cpp:179–190). */
@@ -420,10 +436,12 @@ export class MVEPlayer extends MoviePlayer {
 			);
 		}
 
-		// :205–210 — CopyPixels(Region, back_buf1, nullptr, &palette)
+		// :205–210 — CopyPixels(Region, back_buf1, nullptr, &palette). The half comes from the
+		// live `back_buf1`, not from a view pinned at byte 0: RenderFrame swaps the halves on
+		// every delta frame (:419–423), so a pinned view presented the *previous* frame's half.
 		videoBuffer.copyPixels(
 			new Region(dX, dY, this.gstData.width, this.gstData.height),
-			this.framePixels ?? this.videoBackBuffer,
+			this.presentedPixels(),
 			null,
 			this.palette,
 		);

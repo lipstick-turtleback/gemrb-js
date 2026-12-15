@@ -2,6 +2,46 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T23:20Z · Party formation/follow, script triggers, music, movies, animation, modal states
+
+[Audit](archive/audits/audit-formation-triggers-music-movies-anim-modal-2026-12-15.md) · [formation law](mechanics/world/movement-and-pathfinding.md) · [audio](mechanics/presentation/audio.md) · [movies](mechanics/presentation/movies.md) · the fixed rows live in the [verification history](found-issues-archive.md#2026-12-15t2320z--party-formationfollow-script-triggers-music-movies-animation-modal-states).
+
+Six first sweeps. Three P2s, and two of them are **shape** bugs rather than arithmetic:
+
+- **PF-1**: `GameControl::GetFormationOffset` returns `Point` **by value** (`GameControl.cpp:131–135`)
+  and `Actor::FollowOffset` is a value member (`Actor.h:502`). The port handed out the cached
+  `formatio` row's own `Point`, so `FollowObjectFormation` (215) stored a table slot in
+  `FollowOffset`, and the next `invalidate()` / `.x=/.y=` write (`Actions.cpp:7157,7179,7219–7220`)
+  rewrote the engine-wide row: on the shipped formation member 2 then walked 20 px off its slot for
+  the rest of the session. Reachable from `movetoobjectfollow` (180) and `protectobject` (87) too.
+- **TRG-1**: `inparty` was hard-coded to `InParty(…, false)`; the oracle passes
+  `HasFeature(IN_PARTY_ALLOWS_DEAD)` (`Triggers.cpp:328`), which is 1 for how/iwd/iwd2/pst/bg1/pstee.
+  A dead PC therefore kept `InParty(Myself)` false in six of the ten game types, stopping the AI and
+  dialog blocks that gate on it (PST:EE ships 106 rows in 34 scripts).
+- **M1**: quitting ran **no** audio teardown — boot passed none of the `music`/`ambientManager`/
+  `musicLoop` seams `Interface::QuitGame` needs (`Interface.cpp:2481–2490`), so the area track kept
+  playing over the main menu and the abandoned area's 32 ambient sources stayed allocated.
+
+The rest are narrow: the formation angle lost its float32 step (PF-3, ±1 px), `GetFormationOffset`
+clamped the raw number instead of its `uint8_t` (PF-4), `Actor::CommandActor` lost its
+`clearPath = true` default so a cast/talk issued mid-walk left the character sliding (PF-2), the MVE
+player presented the wrong half of its double buffer (MOVIE-1, classic engines only), `GemRB.PlayMovie`
+lost its played-once gate and its `flag` (MOVIE-2), `MoviePlayer::Stop`'s fade reset was dead
+(MOVIE-3), `GemRB.SoftEndPL` was a logged no-op (M2), the PST load arm skipped the protagonist's scan
+range (PST-SAVE-5), the PST envelope over-counted the familiar block (PST-SAVE-6), and three
+docs/comments were wrong about what is ported (AS-1/AS-2/AS-3). Modal states and conditions came back
+clean with counts (104/104 state constants, 27/27 `SetModal` sites, 72 assertions) and are recorded as
+settled.
+
+**These rows are open** — recorded, not fixed:
+
+| id           | sev | port location                                                 | oracle cite               | finding                                                                                                                                                                                                                                | status |
+| ------------ | --- | ------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| ACTION-REG-1 | P4  | `core/GameScript/ActionLinks.js` (`runfollow`)                | `GameScript.cpp:922`      | The oracle binds `runfollow` to `RunAwayFrom` (its own `RunFollow` is registered nowhere); the port binds `RunFollow`. Inert: no classic action list carries the token, so this is a recorded deviation, not a fix.                    | open   |
+| M1-GAMERESET | P4  | `boot.js` (`pumpQuitGame`), `Interface.quitGame`              | `Interface.cpp:2491`      | M1's audio half is fixed; upstream's `game.reset()` is a `std::unique_ptr` reset and boot holds `const game`, so the Game survives a quit and the seam logs its absence (rule 12). A holding cell would be the fix.                    | open   |
+| M3           | P4  | `boot.js` load body (`loadSavedGame`, `loadCampaignTemplate`) | `Interface.cpp:2604–2605` | Upstream runs `ambientManager->Reset()` before a load; the port has no ambient step, so the previous game's bed plays under the loading screen and survives a failed load. Source-confirmed missing; a headless load did not complete. | open   |
+| PST-SAVE-7   | P4  | `GUIScripts/iwd2/GUIREC.js` kill-share row                    | `iwd2/GUIREC.py:893–906`  | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills.                                                                                       | open   |
+
 ## 2026-12-15T21:40Z · Stores and trade, world time, info points, keyboard focus, PST/IWD2 saves, scripted actions
 
 [Audit](archive/audits/audit-stores-time-input-saves-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · [integer law](mechanics/runtime/integer-law.md) · eight rows were fixed in the round that found them and live in the [verification history](found-issues-archive.md#2026-12-15t2140z--stores-and-trade-world-time-info-points-keyboard-focus-pstiwd2-saves-scripted-actions).
@@ -26,8 +66,6 @@ with a stat id (PST-SAVE-1), and the save layer hard-coded `BALDUR` where GemRB 
 | TRADE-STORES-6     | P3     | `GUISTORE.js:814–816`                                                    | `GUISTORE.py:1226–1227`                           | `SellSum`'s `Price *= Purchased` factor is keyed on the left store being a container instead of the open right-hand `Bag`, so two-window bag mode pays one item's price for N.                                                                                               | open   |
 | TRADE-STORES-7     | P4     | `StoreSession.js` bag branch of `#sell`                                  | `GUIScript.cpp:7582–7596`                         | The container deposit path skips the `Expired`/`RESELLABLE` vanish rule the shop branch implements; the port is the kinder side.                                                                                                                                             | open   |
 | PST-SAVE-2         | **P1** | `plugins/CREImporter` (no `CRE V2.2` reader/writer)                      | `CREImporter.cpp:452–471,1846–1850`               | IWD2 saves cannot be loaded or written at all (embedded `CRE V2.2` party records). A whole importer, not a cast — the honest disposition is open.                                                                                                                            | open   |
-| PST-SAVE-5         | P3     | `plugins/GAMImporter` PST load arm                                       | `GAMImporter.cpp:186–188`                         | The PST `VOODOO_VISUAL_RANGE = (14 + LEVELFIGHTER) * 2` for TNO is missing, so the visual range stays at the boot value 34 instead of 30+.                                                                                                                                   | open   |
-| PST-SAVE-6         | P4     | `GAMImporter.js` `gamStoredFileSize`                                     | `GAMImporter.cpp:645–651`                         | The familiar block is sized 400 + 260 for PST where upstream sizes only the 260-byte bestiary; latent (only a `> 0` test reads it).                                                                                                                                          | open   |
 | PST-SAVE-7         | P4     | `GUIScripts/iwd2/GUIREC.js` kill-share row                               | `iwd2/GUIREC.py:893–906`                          | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills.                                                                                                                             | open   |
 | KEYS-FOCUS-2       | P4     | `core/GUI/Button.js` `unregisterHotKey`, `WindowManager.destroyViewTree` | `Button.cpp:28–37`                                | A destroyed window never unregisters its buttons' global hotkeys, so the EventMgr table grows one dead closure per closed window (rule 21 retention).                                                                                                                        | open   |
 | WORLDTIME-REST-1   | P4     | `core/Scriptable/Actor.js:1612–1616`                                     | `Actor.cpp:9322–9326`                             | Partial-rest detox skips the `/ intoxcon` when the rate is 0 and uses `hours*25`; identical for every positive rate, divergent only for a malformed table.                                                                                                                   | open   |

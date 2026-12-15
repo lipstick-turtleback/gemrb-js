@@ -22,10 +22,12 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { MAX_QSLOTS, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
+import { Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { GAMVersion } from "../../core/versions.js";
+import { IE } from "../../includes/ie_stats.js";
 import { putActor as putCreature } from "../CREImporter/CREImporter.js";
 
 /** Import (GAMImporter.cpp:28–64): the GAM signatures this BG2 importer accepts. */
@@ -135,12 +137,13 @@ function importGame(
 		if (!party[index]) throw new Error(`Party creature ${record.creResRef} is missing`);
 	}
 	// LoadGame (GAMImporter.cpp:70–80): saving in the original version needs the loaded one.
-	if (saveAsOriginal) {
-		game.version =
-			versionOverride !== GAMVersion.GemRB
-				? versionOverride
-				: (gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? game.version);
-	}
+	// The record's own version is what upstream compares against throughout (`newGame->version`),
+	// so resolve it once here rather than reading the mutable saved-as field.
+	const loadedVersion =
+		versionOverride !== GAMVersion.GemRB
+			? versionOverride
+			: (gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? game.version);
+	if (saveAsOriginal) game.version = loadedVersion;
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
 	game.formations = [...gam.formations];
@@ -174,6 +177,13 @@ function importGame(
 		restoreGamActor(actor, record);
 		actor.setPersistent(record.partyOrder + 1);
 		game.joinParty(actor, record.selected ? JP_SELECT : 0);
+		// GAMImporter.cpp:184–188 — PST's "weird visual range": the protagonist (SPECIFIC 2)
+		// resets the *global* scan range from his fighter level, the same expression
+		// `GemRB.SetCreatureStat(IE_LEVELFIGHTER)` writes (GUIScript.cpp:…). Without it the
+		// range keeps the PST default 34 (Interface.cpp:1593–1596) instead of 30+.
+		if (loadedVersion === GAMVersion.PST && actor.getStat(IE.IE_SPECIFIC) === 2) {
+			Scriptable.VOODOO_VISUAL_RANGE = (14 + actor.getStat(IE.IE_LEVELFIGHTER)) * 2;
+		}
 	}
 	for (const [index, record] of gam.npcs.entries()) {
 		const actor = npcs[index];
@@ -1459,7 +1469,13 @@ export function serializeGam(game) {
 	// familiar block at all, so the journal table ends the file's addressable sections and
 	// PutGame's `if (FamiliarsOffset) PutFamiliars` (:1217) skips it.
 	const familiarOffset = bg ? 0 : cursor;
-	if (!bg) cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
+	if (!bg) {
+		// :645–654 — the size runs bestiary first, then the 400-byte familiar table, and PST
+		// takes **neither** the table nor its fill: PutFamiliars returns right after the
+		// bestiary for PST (:1164–1171), so accounting 400 there over-reports the envelope.
+		if (getBeastsIni()) cursor += BESTIARY_SIZE;
+		if (layoutVersion !== GAMVersion.PST) cursor += FAMILIAR_SIZE;
+	}
 	// :649–660 — FamiliarsOffset2 is the cursor after the familiar block. BG2/ToB/IWD put their
 	// saved-location table there; IWD2 puts one unknown dword there instead ("the original engine
 	// cannot load this saved game" without it, :692–696) and stores HOFMode in SavedLocOffset,

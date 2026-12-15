@@ -142,17 +142,17 @@ test("every METH_NOARGS row takes no script argument — the flag and the port a
 	const tally = (kind) => [...shape.values()].filter((value) => value === kind).length;
 	assert.deepEqual(
 		[tally("inline"), tally("bare"), tally("alias")],
-		[11, 3, 12],
-		"11 inline arrows, 3 bare references and 12 facade aliases",
+		[10, 3, 13],
+		"10 inline arrows, 3 bare references and 13 facade aliases",
 	);
-	// Of the eleven arrows, three declare no parameter at all and eight name the facade; both
+	// Of the ten arrows, two declare no parameter at all and eight name the facade; both
 	// shapes are arity 0 for the script, and the page quotes the split.
 	const declared = [...shape]
 		.filter(([, kind]) => kind === "inline")
 		.map(([name]) => PY_BINDINGS[name].length);
 	assert.deepEqual(
 		[declared.filter((n) => n === 0).length, declared.filter((n) => n === 1).length],
-		[3, 8],
-		"three `() => …` and eight `(gs) => …`",
+		[2, 8],
+		"two `() => …` and eight `(gs) => …`",
 	);
 });

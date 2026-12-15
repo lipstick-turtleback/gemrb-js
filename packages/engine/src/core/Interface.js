@@ -4145,6 +4145,25 @@ export function playingMovie(moviePlayer) {
 	return false;
 }
 
+/**
+ * GemRB.PlayMovie's binding law (GUIScript.cpp:4216–4220): a movie the config dictionary
+ * already marks as played does not replay, and the call answers the marker. `flag` forces one
+ * replay (`if (flag) ind = 0`). Interface.playMovie writes the marker on success
+ * (Interface.cpp:2244–2246), so the pair is what makes CREDITS play once.
+ *
+ * @param {{get: (name: string, fallback?: unknown) => unknown}} dictionary
+ * @param {string} movieRef
+ * @param {unknown} flag
+ * @param {(ref: string) => unknown} play the PlayMovie call itself
+ * @returns {unknown} the marker when skipped, else whatever `play` answered
+ */
+export function playMovieBinding(dictionary, movieRef, flag, play) {
+	let played = Number(dictionary?.get?.(movieRef, 0) ?? 0);
+	if (flag) played = 0;
+	if (played) return played;
+	return play(movieRef);
+}
+
 /** PlayMovie (Interface.cpp:2107–2248): the full law. `*` refuses (Interface.cpp:2109); the
  * `mvesnd` table overrides the movie and its sound (Interface.cpp:2114–2127); music hard-end,
  * ambients deactivate, speech stops (Interface.cpp:2130–2138); the player comes from the
@@ -4197,6 +4216,10 @@ export function playMovie(movieRef, seams = {}) {
 		if (typeof moviePlayer.services.getMicroseconds !== "function" && seams.getMicroseconds) {
 			moviePlayer.services.getMicroseconds = seams.getMicroseconds;
 		}
+		// Interface.cpp:2222–2226 owns the window manager here, and MoviePlayer::Stop
+		// (MoviePlayer.cpp:96–101) resets its fade so an early skip leaves no black screen;
+		// without the handle that arm is dead (found-issues MOVIE-3, r2091).
+		moviePlayer.services.windowManager ??= seams.windowManager ?? getWindowManager();
 	}
 	if (!moviePlayer) {
 		Log(LogLevel.ERROR, "Interface", `PlayMovie: cannot open movie '${actualMovieRef}'`); // Interface.cpp:2141–2143
