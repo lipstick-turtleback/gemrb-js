@@ -2,6 +2,14 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T08:05Z · Agannazar's Scorcher and the casting glows drew their travel sprite unblended
+
+[Projectiles → travel blending](mechanics/magic/projectiles.md#travel-blending--the-pro-flags-reach-the-pop-and-line-shapes-lineblend-1-owner-directive-2026-12-15) · `projectile-draw.test.js` · fixed in the round that found it, so the row is in the [verification history](found-issues-archive.md).
+
+Reported from a live BG2:EE session: the scorcher drew as a chain of hard black rectangles instead of a translucent flame line. **LINEBLEND-1 (P2)** is not the art, the palette or the backend: a `.pro` travel block carries the author's own blenders and upstream maps them at `Projectile.cpp:1988–1996`, _after_ the `PEF_POP` (`:1971–1974`) and `PEF_LINE` (`:1976–1987`) branches have returned, so both shapes were drawn with the flags they were handed and the file's request was dropped; a lit sprite authored on a near-black smoke ring then stamps an opaque rectangle. The port now gives both shapes `travelBlend(this.travelData.flags, f)` and defaults nothing. No row is open.
+
+Swept for the same class in the same round, so do not re-audit: the oracle's core has exactly four sources of a data-declared blend mode — `Projectile.cpp:1988–1996` (travel flags), `ScriptedAnimation.cpp:612` (`IE_VVC_BLENDED`), `AreaAnimation.cpp:154` and `GUI/Button.cpp:191` (`Animation::Flags::BlendBlack`) — and all four map to the same `BlitFlags` in the port (`Projectile.js`, `ScriptedAnimation.js:603`, `AreaAnimation.js:200`, `Button.js:471`); the transparency flags themselves (`PEF_HALFTRANS`, `IE_VVC_TRANSPARENT`/`TINT`/`SEPIA`, `APP_HALFTRANS` at `Actor.js:6336`, `AreaAnimation.transparency`) are parsed from the data and applied; and a `.pro` census over all four installs finds the same class only where already fixed — BG2:EE 9 records, BG:EE the same 9, IWD:EE 10 (`IDPRO109` is its scorcher, `SUNRAYX` a pop), PST:EE 0.
+
 ## 2026-12-15T00:20Z · Scrolled message-pane text left a ghost trail of the previous frames
 
 [Window drawing → the erase law](mechanics/interface/window-drawing.md#the-erase-law--a-repaint-rebuilds-the-window-layer) · `gui-window-erase.test.js` · fixed in the round that found it, so the row is in the [verification history](found-issues-archive.md).
