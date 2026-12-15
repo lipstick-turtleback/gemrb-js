@@ -451,6 +451,7 @@ look for X". The ones to know by heart:
 | [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                                              |
 | [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                                                  |
+| [`porting-ruleset.md`](docs/engine/verification/porting-ruleset.md)                   | the round procedure: family sweep, pins, records, verification ladder, definition of done (rule 27)                                                   |
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
@@ -484,3 +485,17 @@ look for X". The ones to know by heart:
       `npm run check:ie-numbers` (row 31 of the gate table, just before
       `verify-status`) holds the two mechanically visible shapes at ratchets that only
       fall.
+
+27. **Continue by the porting ruleset — sweep the class, prove it, retire the
+    old law.** (owner directive, 2026-12-15) Every porting, fix, audit and UI
+    round follows
+    [`docs/engine/verification/porting-ruleset.md`](docs/engine/verification/porting-ruleset.md):
+    read the oracle declaration and callers; fix the whole defect family in the
+    same round and close a candidate list with a disposition for every hit; pin
+    the boundary with a test; update the mechanics page, decisions, ledger and
+    manifest in the same commit; and remove any superseded workaround, helper or
+    stale prose rather than leaving two laws alive. "Checked clean" requires the
+    method, sample and counts — never a spot check. A green edit is not done
+    until the full verification ladder in the ruleset (targeted tests, `npm
+test`, `npm run check`, `npm run build:web`, demo/data where present) has
+    run with visible output and the slice is committed with its `Totals:` line.
