@@ -4262,6 +4262,13 @@ export async function bootEngine({
 		// reasons, SaveGameIterator.cpp:453–545) vanished. Early all-pass until the
 		// canonical FeedbackLevel store is wired below (Actor.cpp:1574–1575).
 		hasFeedback: () => true,
+		// core->HasFeature (Interface.h:389; core-> is Interface) — both on-screen-text limbs gate on
+		// GFFlags::ONSCREEN_TEXT (DisplayMessage.cpp:378,395), and the only game whose
+		// gemrb.ini sets it is PST (unhardcoded/pst/gemrb.ini:136). The bag carried no
+		// reader, so the centred banner (SetDisplayText, wired above) and the floating
+		// object text could never run: every "lost an item"/"inventory full"/"door
+		// locked" line went to the log instead (MWD-3).
+		hasFeature: (flag) => interfaceHasFeature(flag),
 	});
 	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
 	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)
@@ -7177,11 +7184,12 @@ export async function bootEngine({
 		getMilliseconds,
 		gameControl,
 		game,
-		time: {
-			ticksPerSec: timeStruct.defaultTicksPerSec,
-			fade_default: timeStruct.fade_default,
-			fade_reset: timeStruct.fade_reset,
-		},
+		// GlobalTimer.cpp:111 divides by `core->Time.ticksPerSec`, the **live** struct member
+		// that ApplyMaximumFrameRate writes (Interface.cpp:473–478). Passing the constant
+		// `defaultTicksPerSec` froze the clock at 15 ticks/s while the frame gate below read
+		// the live value, so any "Maximum Frame Rate" above 30 ran the loop but not GameTime
+		// (CLK12-1). Share the struct itself — it carries ticksPerSec/fade_default/fade_reset.
+		time: timeStruct,
 		windowManager: { fadeColor: { a: 0 } },
 	});
 	// Actions.cpp:562–572,1152–1158,2004–2012 — MoveViewPoint/Fade/ScreenShake send

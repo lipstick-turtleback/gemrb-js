@@ -165,6 +165,17 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
   fallback changes nothing about what a glyph looks like.
 
+**`PrintColors` copies its colours (MWD-2, r2102).** Upstream declares `Color fg; Color bg;` as
+**value** members and copies in the constructor (`Font.h:82–88`). The port aliased the caller's
+`Color`, so a fading caller wrote through to whatever object it was handed — and `GetColor` hands out
+a **reference into** the `colors.2da` map (`GameData.cpp:564–571`). `OverHeadMsg::Draw` fades
+(`OverHeadText.cpp:163–166`), so one overhead line permanently dimmed that GUI colour: measured 254
+after the first fade, 154 later, and every later floating line for that owner type painted at the
+last alpha. `PrintColors` now copies both colours, exactly like the value members; pinned by
+`r2102-round12-pins.test.js` (the cache entry keeps its alpha while the printed copy fades). Test
+assertions that compared colours with `assert.equal` were asserting the port's aliasing and now
+compare with `Color#equals`.
+
 ## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
 
 Ported in `core/GUI/TextSystem/Font.js`; pinned by

@@ -261,7 +261,8 @@ test("WorldMapControl DrawSelf: MOS at origin-Pos, icon flags/tints, then captio
 	const r2y = 3 - 20 + (40 - 1); // 22
 	assert.deepEqual(print.r.origin, new Point(r2x + Math.trunc((20 - ts.w) / 2), r2y + 10));
 	assert.deepEqual(print.r.size, ts);
-	assert.equal(print.colors.fg, control.hoverAnim.current);
+	// PrintColors copies its colours (Font.h:82–88), so the tint is equal, not the same object
+	assert.ok(print.colors.fg.equals(control.hoverAnim.current));
 	assert.ok(print.colors.bg.equals(MAPTXT_COLOR));
 });
 

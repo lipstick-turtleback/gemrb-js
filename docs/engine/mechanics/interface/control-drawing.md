@@ -347,6 +347,24 @@ HUD window anchors (GUIScript `SetWindowPos` rows, not host layout): OptionsWin
 is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
 (Window.cpp:515).
 
+## Options-window laws the control wiring follows (r2102)
+
+Three statements of `InitOptionsWindow`/`OpenQuitMsgWindow` are about the **window stack**, not a
+control, and each was missing (found by the round-12 audit, all fixed):
+
+- `Container.CloseContainerWindow()` is the **first** statement of `InitOptionsWindow`
+  (`GUIScripts/GUIOPT.py:35`). Opening Options over a non-modal loot window closes the chest first;
+  without it the chest stayed open, `MSGWIN`/`ACTWIN` stayed hidden and the close sound never played
+  (**GUIOPT-1**). `GUIScripts/pst/GUIOPT.js` already had the call.
+- `OpenQuitMsgWindow` returns early while the module-level `QuitMsgWindow` is set
+  (`GUIOPT.py:483–484`). Without the guard, Options → _Quit Game_ followed by the AskAndExit hotkey
+  stacked a second confirmation on the first (**GUIOPT-2**); `CloseQuitMsgWindow` clears the handle
+  so the next request still opens (`:517–525`).
+- `OptRadio`'s first argument is the press **action**, not a help strref: the three `BitsPerPixel`
+  radios pass `DisplayHelpBPP` (which writes 17205 into `OPTHELP`) with `focusedText = 17205` and
+  `defaultText = 18038` (`GUIOPT.py:153–155,180–182`; `GUIOPTControls.py:51,64`). Passing only the
+  texts left a chosen depth showing the generic page help (**GUIOPT-3**).
+
 ## Gameplay Options controls — GUIOPT window 8
 
 The ids below are the _script's_ contract — upstream hard-codes them in the shared

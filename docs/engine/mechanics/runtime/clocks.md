@@ -111,6 +111,16 @@ GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/
 
 The dialogue row describes a direct Update call or a changed flag. A stable freeze bit at GameLoop entry takes the earlier Freeze path. Ordinary dialogue with the bit clear permits world updates. Likewise cutscene mode alone is insufficient to infer the flag. RealTime does not advance on every rendered frame.
 
+**The timer reads the live struct, not a snapshot (CLK12-1, r2102).** `GlobalTimer::UpdateViewport`
+divides by `core->Time.ticksPerSec` (`core/GlobalTimer.cpp:111`), the **same** member
+`ApplyMaximumFrameRate` writes (`core/Interface.cpp:473–478`). The port's boot passed
+`defaultTicksPerSec` — the constant 15 — into the timer while the frame gate in the same loop read
+the live `TimeStruct`, so a "Maximum Frame Rate" above 30 released `GameLoop` faster than the clock
+ticked: 60 gave 15 ticks/s instead of 30, 45 gave 15 instead of 22, and a 90-tick round took 6 s of
+wall clock instead of 3 (an 8-hour rest 40 min instead of 20). The boot now hands the `TimeStruct`
+itself, which is why every clock test that hard-codes `ticksPerSec: 15` never saw it. Pinned by
+`r2102-round12-pins.test.js`.
+
 **RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:3971`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.

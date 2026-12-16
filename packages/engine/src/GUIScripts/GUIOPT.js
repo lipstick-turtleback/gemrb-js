@@ -15,6 +15,7 @@ import {
 	tableGetValue,
 	textAreaSetOptions,
 } from "../plugins/GUIScript/GUIScript.js";
+import { closeContainerWindow } from "./Container.js";
 import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
@@ -86,6 +87,11 @@ const AUTO_PAUSE = [
 
 /** InitOptionsWindow (GUIOPT.py:32–101) — every game but PST (pst/GUIOPT.py). */
 export function bindOptionsWindow(window, svc) {
+	// GUIOPT.py:35 — `Container.CloseContainerWindow()` is the **first** statement, so a
+	// loot window that is still up closes (chest window, MSGWIN/ACTWIN hidden, close
+	// sound) before the options frame appears. The port skipped it, leaving the chest open
+	// underneath the new page (GUIOPT-1). pst/GUIOPT.js:103 already had it.
+	closeContainerWindow(svc);
 	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
 	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
@@ -172,15 +178,24 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
+/** GUIOPT.py:30 — the module-level `QuitMsgWindow` handle. Upstream returns early while
+ * it is set (`:483–484`), so a second AskAndExit (Options → Quit Game, then the hotkey)
+ * cannot stack a second dialog on the first (GUIOPT-2). */
+let quitMsgWindow = null;
+
 /** OpenQuitMsgWindow (GUIOPT.py:480–516, called via RunFunction from
  * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
 export function openQuitMsgWindow(svc) {
+	if (quitMsgWindow) return; // GUIOPT.py:483–484
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
+	quitMsgWindow = window;
 	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
-	// quit dialog closes, whatever the choice.
+	// quit dialog closes, whatever the choice, and the handle is cleared so the next
+	// request opens a fresh dialog.
 	const closeQuitMsg = () => {
+		quitMsgWindow = null;
 		window.close();
 		svc.gs?.setVar?.("AskAndExit", 0);
 	};
@@ -383,6 +398,10 @@ export function openVideoOptions(svc) {
 				help: 18038,
 				variable: "BitsPerPixel",
 				value,
+				// GUIOPT.py:153–155 → `DisplayHelpBPP` (:180–182): pressing a depth radio
+				// puts 17205 into OPTHELP. `help` (18038) is the page's default text, so
+				// without the action the specific explanation never appeared (GUIOPT-3).
+				action: () => svc.GetView?.("OPTHELP")?.setText(svc.getString(17205)),
 			});
 		}
 	}

@@ -10,7 +10,7 @@
 import { LogLevel } from "../../Logging/Logger.js";
 import { log as Log } from "../../Logging/Logging.js";
 import { Point, Region, Size } from "../../Region.js";
-import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
+import { Color, ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
 import { PixelFormat } from "../../Video/Pixels.js";
 
@@ -32,11 +32,24 @@ export const IE_FONT_ALIGN_MIDDLE = 0x20;
 export const IE_FONT_SINGLE_LINE = 0x40;
 export const IE_FONT_NO_CALC = 0x80;
 
+/**
+ * Copy one colour the way a C++ value member does (Font.h:82–88: `Color fg; Color bg;`,
+ * `PrintColors(const Color& fg, const Color& bg) : fg(fg), bg(bg)`). A caller that fades a
+ * `PrintColors` (OverHeadText.cpp:163–166) must not reach the shared `colors.2da` cache
+ * entry `GetColor` hands out (`GameData.cpp:564–571` returns a reference into the map):
+ * upstream's copy is what keeps the fade local (MWD-2, the same class as DM-1).
+ * @param {Color|null} c
+ * @returns {Color|null}
+ */
+function copyColor(c) {
+	return c && typeof c.packed === "function" ? new Color(c.packed()) : c;
+}
+
 /** PrintColors (Font.h:86–92) — fg + bg colors for colored glyph draws. */
 export class PrintColors {
 	constructor(fg, bg = null) {
-		this.fg = fg;
-		this.bg = bg;
+		this.fg = copyColor(fg);
+		this.bg = copyColor(bg);
 	}
 }
 

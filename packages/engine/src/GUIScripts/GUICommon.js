@@ -10,6 +10,7 @@ import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { ColorWhite } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
@@ -650,14 +651,16 @@ export function isWarrior(actor, svc, tables = null) {
 }
 
 /** Gain (GUICommon.py:132–134) — announce a new special ability. ColorWhite is
- * upstream's own FIXME colour. */
+ * upstream's own FIXME colour, passed as a **Color** (`GemRB.DisplayString(infostr,
+ * ColorWhite)`), not as a packed number: `DisplayString` has two overloads and the
+ * `GUIColors` one would read `0xffffffff` as an ordinal (MWD-1). */
 export function gain(infostr, ability, svc) {
 	svc.SetToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
 	if (!svc.displayString) {
 		Log(LogLevel.ERROR, "GUICommon", "Gain: no DisplayString service for {}", infostr);
 		return;
 	}
-	svc.displayString(infostr, 0xffffffff);
+	svc.displayString(infostr, ColorWhite);
 }
 
 /** ResolveClassAbilities (GUICommon.py:137–156) — the chargen AddClassAbilities. */

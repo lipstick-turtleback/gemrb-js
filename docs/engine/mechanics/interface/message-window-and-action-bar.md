@@ -362,6 +362,29 @@ fails, the single retry fails, and the pane keeps its authored height instead of
 wrong art. All six lines, with their order and levels, are pinned verbatim in
 [the seam test](../../../tests/interface/message-window-and-action-bar.seams.test.js).
 
+## On-screen text, the two colour overloads, and the drop/level-up lines (r2102)
+
+`DisplayMessage`'s entry points take a colour in **two** C++ types — a `GUIColors` ordinal and a
+`const Color&` (`core/DisplayMessage.cpp:201–205` and `:262–265`; `DisplayMessage.h:120,122`) — and C++
+resolves them by type. The port keeps one JS entry (`displayStringRef`) that branches on
+`typeof color === "number"`, so the two arms are distinguishable only by convention: **an ordinal is
+a number, a colour is a `Color` object.** `GUICommon.gain` (the chargen/level-up "you have gained a
+special ability" line, `GUICommon.py:132–134`) passed the literal `0xffffffff` where upstream passes
+`ColorWhite`; the number was read as an ordinal, `getColorName(4294967295)` answered `""`, and the
+cache miss for `""` is `ColorRed` (`GameData.cpp:566–570`) — the announcement painted refusal-red
+(**MWD-1**, fixed r2102). Anything that ports a Python call passing a `Color` constant must import
+the constant, not spell its packed value.
+
+Both on-screen-text limbs gate on `core->HasFeature(GFFlags::ONSCREEN_TEXT)`
+(`DisplayMessage.cpp:378` for the floating object text, `:395` for the centred banner), and only PST
+sets `OnScreenText = 1` (`unhardcoded/pst/gemrb.ini:136`). The production `DisplayMessage` bag in
+`boot.js` carried `hasFeedback` but no `hasFeature`, so on PST every "lost an item", "inventory
+full, item dropped" and "can't save here" reason went to the message log instead of the centred
+`GameControl::SetDisplayText` banner, and "door locked"/"container locked"/pickpocket results never
+floated over the object — while the `setDisplayText` seam and the banner renderer
+(`core/GUI/GameControl.js` ≡ `GameControl.cpp:611–621`) both existed for the dead branch
+(**MWD-3**, fixed r2102; the bag now passes `hasFeature`).
+
 ## Gap: a live dialogue resize
 
 The test drives the ported script with a synthetic window and a fake
