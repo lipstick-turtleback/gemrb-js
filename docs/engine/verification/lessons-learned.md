@@ -1752,7 +1752,13 @@ lockDifficulty, …)` (`:56–57`), `GetPlayerStat`'s local `int64_t → int32_t
   binding-local narrowing becomes an explicit cast on the first line, with the header
   cite (`rule 26`: the cast is written where C++ writes it). In an audit, grep the
   headers for the family (`grep -n "ieWord\|(int " core/**/*.h`), then check each
-  parameter against the port's entry, not only the arithmetic inside. A seam that
+  parameter against the port's entry, not only the arithmetic inside. The sweep is mechanical:
+  extract every oracle declaration whose parameters name `ieWord`/`ieByte` (52 in this tree),
+  match the port's definitions through the PascalCase→camelCase name (82), filter out the name
+  collisions the port owns (`draw`, `print`, `getResource`…), and give every survivor a
+  reachability verdict — round 35's run left 18 candidates and 0 reachable, which is a _result_
+  (recorded, with the table, in `audits/audit-round35-parameter-casts-2026-12-16.md`), not a hole.
+  A seam that
   hands engine code a "stat read" must hand it _the binding's_ read
   (`GetPlayerStat`), never a lookalike (`GetCreatureStat`) — the difference between
   them is exactly the narrowing.

@@ -2,6 +2,16 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T14:05Z · Round 35 — the `ieWord`/`ieByte` parameter family, swept (no open rows)
+
+[Audit](archive/audits/audit-round35-parameter-casts-2026-12-16.md) · probe `grb-tmp/round35/sweep-params.mjs` · [verification history](found-issues-archive.md) · [decisions](decisions.md) 2026-12-16
+
+The family round 34c found by accident, swept on purpose: **52** oracle declarations name an `ieWord`/`ieByte` parameter, **82** port definitions answer to the same names, **76** carry no narrowing in their first lines, and after removing **58** name collisions (the port's own `draw`/`print`/`getResource`/`tryPickLock`-style overloads) **18 are the same law** — every one of them latent, none with a demonstrated reachable divergence. The full candidate table with a disposition per row is in the audit; no code changed, so no rows.
+
+### Verified clean in round 35 (one line each, so a later round need not re-audit)
+
+- **The 18 `ieWord`/`ieByte` parameter sites** — `GetProficiency`/`GetArmorWeightClass`/the quick-slot trio, the journal group bytes, `SetEquipped`/`SetEquippedSlot`/`AddSlotItemRes`, `IsProjectileUnique`/`AddMapNote`, the four particle `ieByte` setters, `SetupCone`/`CreateAnimations`, `CreateEffect`'s timing, `StartRainOrSnow`, the tooltip margins and `UseCharge`: each bound measured or read, none reachable from shipped data (the largest shipped ITM has **3** extended headers over 475 ITMs counted, so no `Header` ordinal can approach a word).
+
 ## 2026-12-16T13:20Z · Round 34, level-up lane — the THAC0 row namespace and three dead game arms (no open rows)
 
 [Audit](archive/audits/audit-round34-levelup-2026-12-16.md) · pins [`r2128-round34d-levelup-pins.test.js`](../../packages/engine/test/r2128-round34d-levelup-pins.test.js) · [progression](mechanics/characters/progression.md) · [decisions](decisions.md) 2026-12-16 · all seven rows (`LVL34-1`…`LVL34-7`) are in the [verification history](found-issues-archive.md#2026-12-16t1320z--round-34-level-up-lane--the-thac0-row-namespace-and-three-dead-game-arms-moved-from-the-live-ledger-rule-18).
