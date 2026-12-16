@@ -14,12 +14,14 @@
 // button and a trained non-thief a dead one.
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as Links from "../src/core/GameScript/ActionLinks.js";
+import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import {
 	CONFIGURABLE_ACTION_HANDLERS,
 	canUseActionButton,
 } from "../src/GUIScripts/ActionsWindow.js";
-import { IE } from "../src/index.js";
+import { Actor, IE } from "../src/index.js";
 
 /** A pc whose class levels and skills can be set independently, as the two arms need. */
 function mkPc({ levels = {}, skills = {} } = {}) {
@@ -87,4 +89,38 @@ test("LC-F3: Dance and the quick-spell slots are not configurable actions", () =
 	// The quick-spell and dance actions are real actions, so a configure-mode click performs them.
 	assert.equal(CONFIGURABLE_ACTION_HANDLERS.QSpell1Pressed, undefined);
 	assert.equal(CONFIGURABLE_ACTION_HANDLERS.DancePressed, undefined);
+});
+
+test("PARTY-AI-ACTIONS-2: the unbound EE names fall through to the dispatcher's unknown arm", () => {
+	// GameScript.cpp:2285–2290 — an id with no action installs `NoAction`, logs
+	// `Unknown Action: <id> <name>` once and releases the current action. The port bound these
+	// three as silent no-ops, so no log line ever appeared (rule 12).
+	const names = new Set(
+		Object.values(Links)
+			.filter(Array.isArray)
+			.flat()
+			.filter((e) => Array.isArray(e) && typeof e[0] === "string")
+			.map(([name]) => name),
+	);
+	for (const name of ["continuegame", "disableai", "waitforvoicechannel"]) {
+		assert.equal(names.has(name), false, `${name} stays unbound, as in the oracle table`);
+	}
+	// The dispatcher keeps its arm: an unknown id logs once and then answers from NoAction.
+	const logs = [];
+	const rt = new ScriptRuntime({ log: (level, message) => logs.push([level, message]) });
+	rt.actions = [null];
+	rt.getActionName = () => "ContinueGame()";
+	const sender = new Actor({});
+	let released = 0;
+	sender.releaseCurrentAction = () => released++;
+	rt.executeAction(sender, { actionID: 0, objects: [] });
+	rt.executeAction(sender, { actionID: 0, objects: [] });
+	// The first use releases inside the unknown arm (GameScript.cpp:2289); the second runs the
+	// installed NoAction and then the dispatcher's own release (:2296–2304) — twice, as upstream.
+	assert.equal(released, 2, "each dispatch releases, once from each arm");
+	assert.equal(
+		logs.filter(([, m]) => /Unknown Action: 0 ContinueGame/.test(m)).length,
+		1,
+		"one line, not one per use",
+	);
 });

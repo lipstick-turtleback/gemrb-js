@@ -40,6 +40,13 @@ const ACCEPTED = [
 	{ match: /Bad signature \(/u, doc: "Bad signature" },
 	{ match: /Couldn't assign function to action: /u, doc: "Couldn't assign function" },
 	{ match: /Couldn't assign function to override action: /u, doc: "Couldn't assign function" },
+	// r2126 (PARTY-AI-ACTIONS-2): an id the table leaves unbound is answered by the instant-flag and
+	// actsleep passes with one line each; documented in the same known-issues row as the assignment
+	// failures, which is where the unbound name comes from.
+	{
+		match: /(?:instant|actsleep) action \d+ \(.*\) doesn't exist, ignoring/u,
+		doc: "doesn't exist, ignoring",
+	},
 	{ match: /Ignoring key /u, doc: "Ignoring key" },
 ];
 

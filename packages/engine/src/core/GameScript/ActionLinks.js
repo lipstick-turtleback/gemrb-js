@@ -851,13 +851,12 @@ export const actionLinksBatch = [
 	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
-	// IESDP: ContinueGame clears the "Last Save" in baldur.lua — host/menu state, nothing in-engine.
-	["continuegame", () => {}, 0],
-	// IESDP: DisableAI toggles creature scripts for the target; cutscene logic already
-	// suppresses them, so there is no extra engine state to flip.
-	["disableai", () => {}, 0],
-	// No voice channel is modelled (audio is a host seam): the channel is always ready.
-	["waitforvoicechannel", () => {}, 0],
+	// `continuegame`, `disableai` and `waitforvoicechannel` are **not** in the oracle's action
+	// table, and upstream's answer to an unbound id is not silence: `GameScript.cpp:2285–2290`
+	// installs `NoAction`, logs `Unknown Action: <id> <name>` once, releases the current action
+	// and never speaks again. Three silent `() => {}` bindings swallowed that (PARTY-AI-ACTIONS-2),
+	// so they are gone and the dispatcher's own unknown-action arm (`GameScript.js`) answers —
+	// the same arm, with the same once-per-action memory.
 	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
 	// GemRB leaves action 471 unbound (Actions.cpp:7951, only a comment), so this is our own
 	// binding; it takes PlaySound's speech limb (:1937–1939).

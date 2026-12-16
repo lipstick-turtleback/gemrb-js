@@ -68,7 +68,7 @@ function unboundRows(lines) {
 	return rows.sort();
 }
 
-test("stock BG2:EE leaves exactly the four upstream-unbindable rows unbound", {
+test("stock BG2:EE leaves exactly the upstream-unbindable rows unbound", {
 	skip,
 }, async () => {
 	const { rt, lines } = await bootCapture();
@@ -84,13 +84,21 @@ test("stock BG2:EE leaves exactly the four upstream-unbindable rows unbound", {
 	// lost handler family (a dropped registration, a broken template expansion) trips.
 	const actions = rt.actions.filter(Boolean).length;
 	const triggers = rt.triggers.filter(Boolean).length;
-	assert.ok(actions >= 395, `bound actions ${actions} (>= 395)`);
+	// r2126: 392, not 395 — `continuegame` (406), `disableai` (390) and `waitforvoicechannel` (470)
+	// are unbound again, so the dispatcher's unknown-action arm answers them as upstream does
+	// (PARTY-AI-ACTIONS-2). The floor only falls when a binding is deliberately retired.
+	assert.ok(actions >= 392, `bound actions ${actions} (>= 392)`);
 	assert.ok(triggers >= 244, `bound triggers ${triggers} (>= 244)`);
 
 	// W17-S6-09: printFunction prints the symbol whole — fmt's width equals the paren index,
 	// so it never truncates and the parameter list stays (GameScript.cpp:1323–1331).
 	assert.deepEqual(unboundRows(lines), [
 		"action:37:followpath()",
+		// r2126: the three names BG2:EE declares and the oracle's table lacks are unbound again,
+		// so the loader reports them exactly as upstream does (PARTY-AI-ACTIONS-2).
+		"action:390:disableai(o:object*,i:disable*boolean)",
+		"action:406:continuegame(i:state*boolean)",
+		"action:470:waitforvoicechannel()",
 		"override action:399:applyspellpointres(p:target*,s:spellname*)",
 		"override action:399:applyspellpointres(p:target*,s:spellname*)",
 		"override action:93:leaveareaname(o:target*)",

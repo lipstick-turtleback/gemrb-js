@@ -503,7 +503,12 @@ The port's `executeAction` logs `Unknown Action: <id> <name>`
 (`GameScript.js:641`) with the same two fields: `getActionName` is the linked
 table's `symbolOf` (`ScriptTables.js:436`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
-`undefined` (ledger BCS-WARN-1, fixed wave 14).
+`undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
+the id.** Three names absent from the oracle's table — `continuegame`, `disableai` and
+`waitforvoicechannel` — were bound as silent `() => {}` no-ops, which suppressed both the
+warning and the `NoAction` install; they are unbound again and answer here (`PARTY-AI-ACTIONS-2`,
+r2126). A binding is a decision to speak for the oracle, so a port extension for a name the oracle
+lacks has to say so in code and in the ledger.
 
 Tests: [the dispatch pin](../../../tests/scripting/bcs-interpreter.dispatch.test.js)
 covers the name-from-the-linked-table limb, the once-per-id warning and the
