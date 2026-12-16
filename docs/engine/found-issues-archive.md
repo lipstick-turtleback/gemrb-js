@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T17:15Z · Round 44 — FOG21-F2 fixed: the fog masks are sized from the WED's cell counts (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round44-fog-map-size-2026-12-16.md) · pins [`r2138-round44-fog-map-size.test.js`](../../packages/engine/test/r2138-round44-fog-map-size.test.js) · [fog of war](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-16 · with the seeding removed the retail-disc pin fails on AR0602 (`155x114 !== 155x113`) and on the boundary cell (`true !== false`); on the fixed tree 18/18 shipped areas match `WED cells × 2 + 1`, AR0602's mask holds 17 515 cells (2 190 B packed) and `exploreTile(FogPoint(5,113))` is refused.
+
+| FOG21-F2 | P3 | `boot.js` hands `AreaMap` an empty `TileMap`; `Map` falls back to the searchmap size for the fog masks | `Map.cpp:711–717` (`FogMapSize`); `AREImporter.cpp:1620–1624` | `ExploredBitmap.GetSize() != FogMapSize()`: 7 of 16 sampled BG2:EE areas drift one row (AR0602 155×114 vs 155×113), and `exploreTile(FogPoint(5,113))` answers true where the oracle answers false. Fix shape: give the Map's chase a real `TileMap` at load (the empty one is the defect), then re-measure the mask sizes; do not patch the fog arithmetic. | fixed r2138 (re-measured: 8 of 18 areas drifted one row; `loadMapResource` now seeds the TileMap's counts from the area's day WED before `AreaMap` is built, `overlayCellCounts` = `TileMap.cpp:125–132`; 38/38 points green) |
+
 ## 2026-12-16T16:40Z · Round 43 — SL39-F3 disproven: the area-animation order flip is `Map::AddAnimation`'s tie-break (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · measured on the retail install over three load cycles: the live order equals a transcription of `Map.cpp:1588–1598` applied to the ARE's own record order in every cycle, the shipped AR0602 file order is not height-sorted, and the equal-height runs flip once per load and back again (period 2) — the oracle's own insertion tie-break, drawn in the same order by `Map.cpp:987–1019`.

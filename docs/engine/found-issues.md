@@ -24,6 +24,27 @@ items, a re-equip after removal, and the counted claim).
 slot) were still open then; all three are closed now (rounds 41, 43 and 42 — see the
 [verification history](found-issues-archive.md)).
 
+## 2026-12-16T17:15Z · Round 44 — FOG21-F2 fixed: the fog masks are sized from the WED's cell counts
+
+[Audit](archive/audits/audit-round44-fog-map-size-2026-12-16.md) · pins [`r2138-round44-fog-map-size.test.js`](../../packages/engine/test/r2138-round44-fog-map-size.test.js) · [fog of war](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1715z--round-44--fog21-f2-fixed-the-fog-masks-are-sized-from-the-weds-cell-counts-moved-from-the-live-ledger-rule-18) as **fixed r2138** (rule 18).
+
+`Map::FogMapSize` (`Map.cpp:711–717`) is `TMap->XCellCount * 2 + largefog` in both axes,
+and those counts are the WED overlays' `max(w)`/`max(h)` (`TileMap.cpp:125–132`).
+`AREImporter::GetMap` therefore builds the TileMap **before** the Map
+(`AREImporter.cpp:1443`) — the port built an empty one here and filled it in
+`changeMapTerrain` afterwards, so the map constructor's searchmap fallback decided the mask
+size. Re-measured on the retail install: **8 of 18 shipped areas were one fog row too
+tall** (AR0602 155×114 vs 155×113, AR0800, AR1100, AR1600, AR2000, AR2400, AR2600, AR4500),
+`exploreTile(FogPoint(5, 113))` answered true where the oracle has no row 113, and AR0602's
+explored mask held 17 670 cells instead of 17 515.
+
+The fix keeps the law in one place — `overlayCellCounts(wed)` is that `max`, and
+`loadMapResource` reads the area's **day** WED (`record.header.wedResRef || name`, exactly
+`AREImporter.cpp:1441`) to seed the TileMap it constructs. `changeMapTerrain` still clears
+and re-adds the overlays (`TileMap.cpp:25–29` keeps the counts), so a night WED cannot
+shrink the mask. No fog arithmetic was touched. After the fix the same probe is 38/38 and
+every live mask equals `WED cells × 2 + 1`.
+
 ## 2026-12-16T16:40Z · Round 43 — SL39-F3 disproven: the area-animation order flip is `Map::AddAnimation`'s tie-break
 
 [Audit](archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1640z--round-43--sl39-f3-disproven-the-area-animation-order-flip-is-mapaddanimations-tie-break-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
@@ -183,10 +204,9 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 [Audit](archive/audits/audit-round21-audio-fog-modals-2026-12-16.md) · [audio](mechanics/presentation/audio.md) · [fog](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-17 · six fixed rows are in the [verification history](found-issues-archive.md#2026-12-17t0715z--round-21--audio-fog-of-war-the-modal-stances-moved-from-the-live-ledger-rule-18).
 
-| id       | sev | port location                                                                                          | oracle cite                                                                 | finding                                                                                                                                                                                                                                                                                                                                                      | status                |
-| -------- | --- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| FOG21-F2 | P3  | `boot.js` hands `AreaMap` an empty `TileMap`; `Map` falls back to the searchmap size for the fog masks | `Map.cpp:711–717` (`FogMapSize`); `AREImporter.cpp:1620–1624`               | `ExploredBitmap.GetSize() != FogMapSize()`: 7 of 16 sampled BG2:EE areas drift one row (AR0602 155×114 vs 155×113), and `exploreTile(FogPoint(5,113))` answers true where the oracle answers false. Fix shape: give the Map's chase a real `TileMap` at load (the empty one is the defect), then re-measure the mask sizes; do not patch the fog arithmetic. | open                  |
-| AUD-F3   | P4  | `MUSImporter.js` (truncated playlist)                                                                  | `MUSImporter.cpp` keeps the old buffer and fabricates the remaining entries | Documented deviation (`r1626 MP-D2`); unchanged this round.                                                                                                                                                                                                                                                                                                  | open — deviation kept |
+| id     | sev | port location                         | oracle cite                                                                 | finding                                                     | status                |
+| ------ | --- | ------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------- |
+| AUD-F3 | P4  | `MUSImporter.js` (truncated playlist) | `MUSImporter.cpp` keeps the old buffer and fabricates the remaining entries | Documented deviation (`r1626 MP-D2`); unchanged this round. | open — deviation kept |
 
 ## 2026-12-17T09:40Z · Round 20 — a kept deviation and two open rows
 

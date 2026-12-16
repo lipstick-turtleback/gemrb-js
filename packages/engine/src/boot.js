@@ -1197,7 +1197,12 @@ import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
 import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
-import { getDoorIndices, getTileMap, parseWed } from "./plugins/WEDImporter/WEDImporter.js";
+import {
+	getDoorIndices,
+	getTileMap,
+	overlayCellCounts,
+	parseWed,
+} from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -5314,6 +5319,16 @@ export async function bootEngine({
 			const record = cache.peekArea(name);
 			// AREImporter.cpp:370–431 — the WED before the doors (GetDoorIndices :913).
 			const doorWed = preloadWed(record, name);
+			// AREImporter.cpp:1443 — GetMap opens the *day* WED and builds the TileMap
+			// before the Map, because Map::FogMapSize (`Map.cpp:711–717`) is
+			// `TMap->XCellCount * 2 + largefog` and those counts are the WED overlays' max
+			// (`TileMap.cpp:125–132`). An empty TileMap made the ctor guess from the searchmap:
+			// 8 of 18 shipped areas got one fog row too many and `exploreTile` accepted a cell
+			// the oracle reports out of bounds (FOG21-F2, r2138). Night art is *not* consulted
+			// here — upstream switches WEDs in ChangeMap after the masks exist.
+			const wedCells = overlayCellCounts(
+				cache.peekWed(record?.header?.wedResRef || name) ?? doorWed,
+			);
 			const map = importArea(record, {
 				gameData,
 				wed: doorWed,
@@ -5328,7 +5343,11 @@ export async function bootEngine({
 				// heap containers here; fog/pathfinding use the searchmap, not this.
 				// core->config.UseAsLibrary (TileMap.cpp:228): library mode keeps an emptied pile,
 				// because the area is a template rather than live play (wave-17 S2-03).
-				tileMap: new TileMap({ services: { useAsLibrary: Boolean(config.UseAsLibrary) } }),
+				tileMap: new TileMap({
+					services: { useAsLibrary: Boolean(config.UseAsLibrary) },
+					XCellCount: wedCells.w,
+					YCellCount: wedCells.h,
+				}),
 				mapServices: {
 					gameControl,
 					// Scriptable.cpp:830, Spell.cpp:298 — non-actors also use the core projectile server.
