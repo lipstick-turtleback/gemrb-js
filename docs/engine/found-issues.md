@@ -2,6 +2,21 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T21:55Z · Round 57, party-roster lane — a failed load costs the player the party, and two loads in flight keep the first
+
+[Audit](archive/audits/audit-round57-party-roster-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [boot order](mechanics/runtime/boot-order.md) · [decisions](decisions.md) 2026-12-16 · the real load path executed headlessly on BG2:EE (54 assertion points, 47 matched), with the oracle side a line-by-line transcription because no C++ binary is buildable here.
+
+The roster itself is faithful — three loads of one slot identical (`1c58cb4ae9136e7e`, 6 PCs, 17 NPCs), and the adversarial matrix (party-order gap, order 7, zero order, a record in both arrays, a party of 7, a dead PC, a shared external CRE) matches the oracle model. What is not faithful is what a load does when it **fails** or when it is asked for **twice**: the port destroys the running game before it knows the load can complete, and `GemRB.LoadGame` is wired to the immediate loader instead of upstream's queue, so the second request dies silently and the first slot wins.
+
+| PR57-1 | P1 | `boot.js:8440–8468` (`resetForLoad`), `:8308`, `:8363`; `core/Game.js` `reset` | `Interface.cpp:2507–2620` (`newGame` published only at `:2607–2608`; `cleanup:` keeps the old `game`) | The live game is reset _before_ the load can fail, so a truncated GAM / missing WMP / missing area leaves `pcs=0, npcs=0, maps=0` with no EnterGame; the in-game loop also passes no `loadFailed` seam, so only the pre-game path tells the host. Measured on a GAM with 64 bytes chopped. | open |
+| PR57-2 | P3 | `boot.js:8365` | `GAMImporter.cpp:174–189`; `Game.cpp:305` | An invented `if (!gam.party.length) throw "Saved game has no party"` refuses a save the oracle loads (an empty `PCs` is a no-op) — and, through PR57-1, the refusal happens after the running game is already gone. | open |
+| PR57-3 | P3 | `core/Game.js:1889` | `Game.cpp:306` | `ConsolidateParty` has no progress clause, so a save with two records claiming one slot (or `InParty = 0`) spins: 226–314 M iterations in 4 s on both sides. Faithful, but it is where a bound belongs. | open |
+| PR57-4 | P4 | `plugins/GAMImporter/GAMImporter.js:251,270` | `GAMImporter.cpp:179`; `Game.cpp:498–500` | The viewed area is picked from the raw record's `PartyOrder`; the oracle compares the **post-join** `InParty`. Measured: `partyOrder = 0xffff` + `npcAreaViewed = 0xffff` gives AR0601 where the oracle falls back to `STARTARE` (AR0602). | open |
+| PR57-5 | P5 | `plugins/GAMImporter/GAMImporter.js:131–132` | n/a (port addition) | The "fresh game" guard is the only thing preventing a double import — a good addition, recorded so no later round cleans it away. | open — recorded |
+| PR57-6 | P5 | `core/Game.js` `addNPC` | `Game.cpp:446` | `AddNPC` never de-dupes by name, so a PC and an NPC can both be "Imoen"; identical to the oracle. | open — recorded |
+| PR57-7 | P2 | `boot.js:6896` (`loadGame: pumpLoadGame`) | `GUIScript.cpp:324–331`; `Interface.cpp:2500–2504,845–851` | `GemRB.LoadGame` is the immediate loader, not upstream's queue: two requests run concurrently on the same in-place game, the second is rejected inside the binding with no message, and the roster ends up as the _first_ slot — measured A (3 members) winning over B (4 members). Upstream replaces the queued holder: last request wins, one load at a time. | open |
+| PR57-8 | P4 | `apps/game/main.js:961` | n/a (host) | The host caches `const party = eng.game.pcs`; a load replaces the array, so the host keeps the pre-load one. | open |
+
 ## 2026-12-16T21:20Z · Round 57 — load idempotence: no sibling of the ARE effect-queue growth, but a dead decode and a hotkey that appends
 
 [Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · three loads of one slot in one engine (278-leaf signature), three save→load cycles against a fresh engine, all 36 area actors × 512 stat words, and every byte of the slot's three files.
