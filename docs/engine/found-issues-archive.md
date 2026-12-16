@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T22:25Z · Round 57, party-roster lane — PR57-1 and PR57-2 fixed: a load is all-or-none (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round57-party-roster-2026-12-16.md) · pins [`r2151-round57-party-roster.test.js`](../../packages/engine/test/r2151-round57-party-roster.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · restoring the old order turns the pins red on both: a slot cut to 64 bytes costs the session its roster, and a GAM with no PC records is refused.
+
+| PR57-1 | P1 | `boot.js:8440–8468` (`resetForLoad`), `:8308`, `:8363`; `core/Game.js` `reset` | `Interface.cpp:2507–2620` (`newGame` published only at `:2607–2608`; `cleanup:` keeps the old `game`) | The live game is reset _before_ the load can fail, so a truncated GAM / missing WMP / missing area leaves `pcs=0, npcs=0, maps=0` with no EnterGame; the in-game loop also passes no `loadFailed` seam, so only the pre-game path tells the host. Measured on a GAM with 64 bytes chopped. | fixed r2151 |
+| PR57-2 | P3 | `boot.js:8365` | `GAMImporter.cpp:174–189`; `Game.cpp:305` | An invented `if (!gam.party.length) throw "Saved game has no party"` refuses a save the oracle loads (an empty `PCs` is a no-op) — and, through PR57-1, the refusal happens after the running game is already gone. | fixed r2151 |
+
 ## 2026-12-16T21:40Z · Round 57 — LI57-1 and LI57-5 fixed: the load's dead area decode and a hotkey seam that appended (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · pins [`r2150-round57-load-idempotence.test.js`](../../packages/engine/test/r2150-round57-load-idempotence.test.js) · [save files](mechanics/persistence/save-files.md) · [boot order](mechanics/runtime/boot-order.md) · [decisions](decisions.md) 2026-12-16 · restoring the old code turns the pins red on both: a bare `parseAreEntities(` reappears at statement position in `boot.js`, and two attaches bind two Ctrl+Space callbacks.

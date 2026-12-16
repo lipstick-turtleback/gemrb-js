@@ -747,11 +747,22 @@ in place:
   `apps/game/hud-entergame.test.js` (`found-issues` row `M1-GAMERESET`,
   narrower: the engine side now exists).
 
-Deviation: a load that fails mid-way leaves an _empty_ game rather than the
-previous one, because the reset happens before the import — logged as FATAL,
-never half-loaded ([decisions](../../decisions.md) 2026-12-16, rows RELOAD-1…3 in
-the [verification history](../../found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys)).
-Pins: `r2092-reload.test.js`, `r2092-reload-ee.test.js`.
+**A load is all-or-none** (r2151, PR57-1). Upstream builds the replacement in a
+`unique_ptr` and publishes it only at `Interface.cpp:2607–2608`; `cleanup:`
+(`:2618–2620`) logs and leaves the old `game` alive. The port has one Game in place, so the
+equivalence is **order**: every read that cannot be poisoned by the outgoing session (GAM
+decode, SAV parse, the WMP, the area's presence) happens _before_ `resetForLoad()`, and only
+then does the destructive prologue run — the previous SAV source is dropped and the saved
+lookups cleared before any cache-mediated read. A truncated GAM, a missing WMP or a missing
+area therefore costs the _load_, not the player's party: measured on a slot whose GAM was cut
+to 64 bytes, the session keeps its roster, area and purse, the console says
+`Unable to load game.`, and the engine still saves afterwards. The `!gam.party.length` refusal
+that used to sit in front of the import is gone: upstream imports nothing for an empty `PCs`
+(`GAMImporter.cpp:174–189`) and `ConsolidateParty` is a no-op at size 0 (`Game.cpp:305`), so
+such a save loads as the NPC roster it carries (PR57-2). Both arms also now report a mid-session
+failure to the host: the in-game `HandleFlags` loop carries the same `loadFailed` seam the
+pre-game one already had. Pins: `r2151-round57-party-roster.test.js` (both laws, on the retail
+disc), plus the reload law's `r2092-reload.test.js` / `r2092-reload-ee.test.js`.
 
 **The load decodes no area** (r2150, LI57-1). `Interface::LoadGame` opens GAM, SAV and WMP and decodes
 the _roster_; the active ARE is first read by `Game::ChangeMap` (`Game.cpp:847–854`) when the game control

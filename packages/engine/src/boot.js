@@ -7731,6 +7731,9 @@ export async function bootEngine({
 				enterGame: runEnterGame,
 				resetTimer,
 				guiscript: guiScriptEngine, // Interface.cpp:889–893
+				// The in-game load needs the same failure boundary the pre-game one has: the
+				// host must hear that a mid-session load died (PR57-1), not just the console.
+				loadFailed: guiHooks.entryFailed,
 			},
 			guiSeams: dialogGuiBehaviourSeams(),
 			gameLoopSeams: { game, gameControl, timer },
@@ -8303,12 +8306,17 @@ export async function bootEngine({
 		mapRef2 = "",
 		versionOverride = GAMVersion.GemRB,
 	) {
-		// Interface::LoadGame's prologue (:2500–2520): the running game is replaced, not
-		// loaded on top of (found-issues RELOAD-1…3, r2092).
-		resetForLoad();
+		// Interface::LoadGame is all-or-none (`Interface.cpp:2523–2620`: the new Game is built in a
+		// `unique_ptr` and published only at `:2607–2608`; `cleanup:` keeps the old one). The port
+		// keeps one Game in place, so it reads everything that can fail *first* and resets at the
+		// end — a missing GAM, a bad CRE or a missing WMP now costs the load, not the running
+		// session (PR57-1, rule 27).
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
+		// The GAM decoded, so the campaign exists; the actor reads below go through the cache
+		// and need the reset first (PR57-1).
+		resetForLoad();
 		const [party, actors] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),
@@ -8357,15 +8365,19 @@ export async function bootEngine({
 		{ gam: gamBytes, sav: savBytes, wmp: wmpBytes },
 		versionOverride = GAMVersion.GemRB,
 	) {
-		// Interface::LoadGame's prologue (:2500–2520): a second load replaces the running
-		// game exactly like the first one — the guard here used to refuse it outright, so the
-		// host had to reload the page to load at all (found-issues RELOAD-1, r2092).
-		resetForLoad();
+		// Interface::LoadGame is all-or-none: the replacement is built in a `unique_ptr` and
+		// published only at `Interface.cpp:2607–2608`, and `cleanup:` (`:2618–2620`) leaves the
+		// old game alive. The port keeps one Game in place, so the destructive prologue
+		// (`resetForLoad`) waits until every read that can fail has succeeded — otherwise a
+		// truncated GAM, a missing WMP or a missing area cost the player the whole party
+		// (PR57-1). A second load still replaces the running game (found-issues RELOAD-1…3).
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
-		if (!gam.party.length) throw new Error("Saved game has no party");
 		// No party-slot validation: GAMImporter.cpp:341,460 imports what the data holds and
 		// Game::ConsolidateParty (Game.cpp:304–318) repairs the numbering on EnterGame. The
-		// port's hard refusal rejected saves GemRB loads (R15-5, r2105).
+		// port's hard refusal rejected saves GemRB loads (R15-5, r2105) — and an empty `PCs`
+		// is not a refusal either: `GAMImporter.cpp:174–189` imports nothing and
+		// `ConsolidateParty`'s loop is a no-op at size 0 (`Game.cpp:305`), so a GAM with no PC
+		// records loads as the NPC roster it carries (PR57-2).
 		// Port addition (debugging aid): what is being restored.
 		logger.message(
 			"SaveGame",
@@ -8397,6 +8409,14 @@ export async function bootEngine({
 		// decodes the *roster*; the active ARE is first read by `Game::ChangeMap` when the
 		// game control enters (:847–854). A bare `parseAreEntities(...)` used to sit here and
 		// threw its result away — 0.71 ms of a 210 ms load on AR0602 (LI57-1, rule 21).
+		// Every read above is archive-local and cannot be poisoned by the outgoing session;
+		// from here on the reads go through the cache/search path, so the prologue must run
+		// first — it drops the previous SAV source and clears the saved lookups (PR57-1).
+		if (!gam.party.length) {
+			// Not a refusal: the roster is the NPC list (PR57-2).
+			logger.message("SaveGame", "Saved game carries no PC records; loading its NPC roster");
+		}
+		resetForLoad();
 		const [party, actors, auxiliary] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),
