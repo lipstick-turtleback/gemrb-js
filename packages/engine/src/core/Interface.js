@@ -33,7 +33,7 @@ import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
 import { Control, ControlType, INVALID_VALUE } from "./GUI/Control.js";
-import { EventMgr } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
+import { EventMgr, EventType, GEM_MOD } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
 import { DF, GameControl, ScreenFlags } from "./GUI/GameControl.js";
 import { globalColorCycle } from "./GUI/GUIAnimation.js";
 import {
@@ -4080,9 +4080,60 @@ export function createTooltip(displaymsg) {
 }
 
 /** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested (interface-handleflags.test.js). */
+/** The EventMgr the ctor's console hotkey is registered on (LI57-5). */
+let interfaceHotKeyOwner = null;
+
 export function setNextScript(script) {
 	nextScript = String(script);
 	quitFlag |= QuitFlags.CHANGESCRIPT;
+}
+
+/**
+ * The Interface ctor's Ctrl+Space console hotkey (Interface.cpp:660–671):
+ * `EventMgr::RegisterHotKeyCallback(ToggleConsole, ' ', GEM_MOD_CTRL)` on KeyDown.
+ *
+ * Upstream's EventMgr is a static singleton, so the constructor registers exactly
+ * one callback in the process's life. The port's EventMgr belongs to the host and
+ * the host attaches it on every boot, so a repeated attach used to *append* a
+ * second identical callback (LI57-5): two toggles per press, three after the third
+ * attach. The registration is therefore pinned to the instance it was made on — a
+ * repeat for the same instance is a no-op, and a different instance takes it over
+ * (unregister, then register), which is what "one static EventMgr" means here.
+ *
+ * @param {object|null} events the host's EventMgr (needs registerHotKeyCallback)
+ * @param {(module: string, fn: string) => unknown} [runConsole] `guiscript->RunFunction`
+ * @returns {boolean} whether the hotkey is registered on `events`
+ */
+export function registerInterfaceHotKeys(events, runConsole = null) {
+	if (typeof events?.registerHotKeyCallback !== "function") return false;
+	if (interfaceHotKeyOwner?.events === events) return true; // already on this instance
+	if (interfaceHotKeyOwner) {
+		// A new instance replaced the old one: move the callback, never duplicate it.
+		interfaceHotKeyOwner.events?.unRegisterHotKeyCallback?.(
+			interfaceHotKeyOwner.cb,
+			0x20 /* ' ' */,
+			GEM_MOD.CTRL,
+		);
+		interfaceHotKeyOwner = null;
+	}
+	const toggleConsole = (event) => {
+		if (event.type !== EventType.KeyDown) return false;
+		runConsole?.("Console", "ToggleConsole");
+		return true;
+	};
+	if (!events.registerHotKeyCallback(toggleConsole, 0x20 /* ' ' */, GEM_MOD.CTRL)) {
+		// RegisterHotKeyCallback refuses keys below 0x20 — ' ' is accepted, so a false
+		// here means the host's EventMgr refused for its own reason (rule 12).
+		Log(LogLevel.ERROR, "Interface", "Ctrl+Space console hotkey was refused by the EventMgr");
+		return false;
+	}
+	interfaceHotKeyOwner = { events, cb: toggleConsole };
+	return true;
+}
+
+/** Test seam (rule 8): forget the attached EventMgr without touching its table. */
+export function resetInterfaceHotKeys() {
+	interfaceHotKeyOwner = null;
 }
 
 /**

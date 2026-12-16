@@ -250,6 +250,24 @@ constructions in a full load, 0/40 areas carrying a spawn INI), and `UpdateHappi
 guarded by `if (!actor.Ticks) return` while every loaded actor has `Ticks = 0`. The remaining fifteen are a
 GUI script, chargen, a script action or an opcode effect.
 
+## The ctor's console hotkey registers once per EventMgr (r2150)
+
+`Interface::Interface` arms Ctrl+Space for `Console.ToggleConsole` on KeyDown
+(`Interface.cpp:665–671`) on `EventMgr`, which upstream is a **static** — the constructor therefore
+registers exactly one callback in the process's life, and `EventMgr::RegisterHotKeyCallback`
+(`EventMgr.cpp:328–339`) appends to a `std::vector` per key without a duplicate check because nothing
+ever calls it twice for the same key. The port turned that line into a public seam the host calls when it
+attaches its own EventMgr (`boot.js`, `registerInterfaceHotKeys`), and since the host attaches on every
+boot and every reload, two attaches bound **two identical callbacks** — measured 1 then 2, both calls
+returning `true` — so one Ctrl+Space press would have run `Console.OnLoad`'s toggle twice.
+
+The seam is now pinned to the instance it was made on, in `core/Interface.js`: a repeat for the same
+EventMgr is a no-op, and a _different_ EventMgr takes the callback over (unregister from the old one
+first). That is this port's spelling of "one static EventMgr"; `EventMgr` itself keeps upstream's
+append-without-dedupe, because the duplicate was never the mechanism's fault. Pinned in
+`r2150-round57-load-idempotence.test.js` (one callback on repeated attach, KeyDown consumed, KeyUp not,
+the callback moving with the instance).
+
 ## Quitting returns to a reset Game, and the death window needs a computed window pack (r2117)
 
 - `Interface::QuitGame` (`Interface.cpp:2476–2496`) stops the cutscene, hard-ends the music, stops the

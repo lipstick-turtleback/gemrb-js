@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T21:40Z · Round 57 — LI57-1 and LI57-5 fixed: the load's dead area decode and a hotkey seam that appended (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · pins [`r2150-round57-load-idempotence.test.js`](../../packages/engine/test/r2150-round57-load-idempotence.test.js) · [save files](mechanics/persistence/save-files.md) · [boot order](mechanics/runtime/boot-order.md) · [decisions](decisions.md) 2026-12-16 · restoring the old code turns the pins red on both: a bare `parseAreEntities(` reappears at statement position in `boot.js`, and two attaches bind two Ctrl+Space callbacks.
+
+| LI57-1 | P5 | `boot.js:8395–8401` | `Interface.cpp:2507–2620` (`LoadGame` decodes no area); `Game.cpp:847–854` | The load decodes the saved ARE's entity sections with `parseAreEntities` and throws the result away: 0.708 ms of a 210.6 ms load on AR0602, ~190 records of garbage, and nothing warmed (the decoder is pure, the SAV fetch caches nothing). | fixed r2150 |
+| LI57-5 | P4 | `boot.js:8849–8860` → `core/GUI/EventMgr.js:396–406` | `Interface.cpp:665–671`; `EventMgr.cpp:328–339` | The ctor's Ctrl+Space registration became a public seam the host calls on every attach, and `RegisterHotKeyCallback` appends — two attaches bind two identical callbacks (measured 1 then 2, both returning `true`). Upstream's EventMgr is static, so the ctor registers once in the process's life. | fixed r2150 |
+
 ## 2026-12-16T20:45Z · Round 56 — SVLW56-1…5 and GCI56-1 fixed: the save/load windows and the mouse double-click counter (moved from the live ledger, rule 18)
 
 [Save/load audit](archive/audits/audit-round56-saveload-window-2026-12-16.md) · [game control audit](archive/audits/audit-round56-gamecontrol-input-2026-12-16.md) · pins [`r2149-round56-saveload-window.test.js`](../../packages/engine/test/r2149-round56-saveload-window.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · restoring the old code turns the pins red on all six: the PS:T detail window throws on a control's `focus()`, the save page strides six portraits per row whatever the cap, Cancel leaves "save and quit" in the game, an IWD2 save loses its version, an empty save directory logs at ERROR, and the mouse counter does not wrap.

@@ -76,7 +76,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
-import { EventMgr, EventType, GEM_MOD } from "./core/GUI/EventMgr.js";
+import { EventMgr } from "./core/GUI/EventMgr.js";
 import {
 	GameControl,
 	getFormation as getFormationFromTable,
@@ -189,6 +189,7 @@ import {
 	querySlotEffects as interfaceQuerySlotEffects,
 	querySlotFlags as interfaceQuerySlotFlags,
 	querySlotType as interfaceQuerySlotType,
+	registerInterfaceHotKeys as interfaceRegisterHotKeys,
 	resetActionBar as interfaceResetActionBar,
 	roll as interfaceRoll,
 	setCurrentContainer as interfaceSetCurrentContainer,
@@ -8392,13 +8393,10 @@ export async function bootEngine({
 			source.getResource(currentArea, areaType)?.data ??
 			scheduler.getBytesSync(currentArea, areaType);
 		if (!areaBytes) throw new Error(`Saved area ${currentArea}.are not found`);
-		parseAreEntities(
-			areaBytes,
-			parseAre({ name: currentArea, bytes: areaBytes }, { hasFeature: hf }),
-			{
-				hasFeature: hf,
-			},
-		);
+		// No area decode here: `Interface::LoadGame` (:2507–2620) opens GAM, SAV and WMP and
+		// decodes the *roster*; the active ARE is first read by `Game::ChangeMap` when the
+		// game control enters (:847–854). A bare `parseAreEntities(...)` used to sit here and
+		// threw its result away — 0.71 ms of a 210 ms load on AR0602 (LI57-1, rule 21).
 		const [party, actors, auxiliary] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),
@@ -8851,12 +8849,10 @@ export async function bootEngine({
 				Log(LogLevel.ERROR, "Interface", "registerInterfaceHotKeys: no EventMgr to register on");
 				return false;
 			}
-			const toggleConsole = (event) => {
-				if (event.type !== EventType.KeyDown) return false;
-				runGUIScript("Console", "ToggleConsole");
-				return true;
-			};
-			return events.registerHotKeyCallback(toggleConsole, 0x20 /* ' ' */, GEM_MOD.CTRL);
+			// One registration per EventMgr instance (LI57-5, `registerInterfaceHotKeys` in
+			// core/Interface.js): the host attaches its EventMgr on every boot, and a repeat
+			// used to append a second Ctrl+Space callback to the same key.
+			return interfaceRegisterHotKeys(events, (module, fn) => runGUIScript(module, fn));
 		},
 		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297). */
 		setGameplayOption,

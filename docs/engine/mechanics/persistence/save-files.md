@@ -753,6 +753,15 @@ never half-loaded ([decisions](../../decisions.md) 2026-12-16, rows RELOAD-1…3
 the [verification history](../../found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys)).
 Pins: `r2092-reload.test.js`, `r2092-reload-ee.test.js`.
 
+**The load decodes no area** (r2150, LI57-1). `Interface::LoadGame` opens GAM, SAV and WMP and decodes
+the _roster_; the active ARE is first read by `Game::ChangeMap` (`Game.cpp:847–854`) when the game control
+enters, after `QF_ENTERGAME`. The port had a bare `parseAreEntities(areaBytes, parseAre(...))` at the end
+of `loadSavedGame` whose result was thrown away — a pure decode of the saved area (0.7 ms of a 210.6 ms
+load on AR0602, ~190 records) that warmed nothing, since the decoder has no cache and the SAV fetch
+caches no bytes. It is gone; the `if (!areaBytes) throw` guard above it stays, because the same bytes are
+read for real when the map loads. Pinned in `r2150-round57-load-idempotence.test.js` (no statement in
+`boot.js` may call `parseAreEntities` and drop the result).
+
 ### The load window's door: AbandonGame first (SVL-1)
 
 Upstream's load button never loads. `LoadGamePress` picks the slot's `SaveGame`,

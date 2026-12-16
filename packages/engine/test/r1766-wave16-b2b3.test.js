@@ -247,9 +247,23 @@ test("W16-S1-03/05/06 the Interface-ctor laws have a live call site in boot", as
 		/pathFinderScheduler: new PathFinderScheduler\(\{\n\t\t\tmode: config\.PathfinderMainThreadMode/,
 		"Interface.cpp:673 — the scheduler starts with the configured mode",
 	);
+	// Interface.cpp:665–671 — Ctrl+Space toggles the console. Since r2150 the registration
+	// itself lives in core/Interface.js (`registerInterfaceHotKeys`, one per EventMgr
+	// instance so a re-attach cannot append a second callback), and boot's facade hands it
+	// the GUI-script runner. Both halves are asserted; the behavioural pin is
+	// `r2150-round57-load-idempotence.test.js`.
 	assert.match(
 		boot,
-		/registerHotKeyCallback\(toggleConsole, 0x20 \/\* ' ' \*\/, GEM_MOD\.CTRL\)/,
+		/return interfaceRegisterHotKeys\(events, \(module, fn\) => runGUIScript\(module, fn\)\);/,
+		"Interface.cpp:665–671 — boot's facade reaches the ctor's console hotkey",
+	);
+	const coreInterfaceLaw = readFileSync(
+		new URL("../src/core/Interface.js", import.meta.url),
+		"utf8",
+	);
+	assert.match(
+		coreInterfaceLaw,
+		/events\.registerHotKeyCallback\(toggleConsole, 0x20 \/\* ' ' \*\/, GEM_MOD\.CTRL\)/,
 		"Interface.cpp:665–671 — Ctrl+Space toggles the console",
 	);
 	const host = readFileSync(new URL("../../../apps/game/gui-window.js", import.meta.url), "utf8");
