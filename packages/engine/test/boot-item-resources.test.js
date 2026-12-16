@@ -61,11 +61,15 @@ test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3517–3546
 	assert.equal(store.getOwnerID(), 7);
 	// Interface.cpp:3534 — opening the store sets BARTER_PC (set once, not updated
 	// when changing PC); PortraitWindow.SetIcons (:335) keys the shopping icon on it.
+	// Interface.cpp:3534 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())` is the int
+	// overload (`Game::SelectedSingle`, a party slot), which is the same number the selected
+	// actor's `InParty` holds (party20-F1, r2110).
 	assert.equal(
 		eng.guiScript.getVar("BARTER_PC"),
-		eng.game.getSelectedPCSingle()?.InParty ?? 0,
-		"SetCurrentStore sets BARTER_PC to the pcID (:3534)",
+		eng.game.selectedSingle,
+		"SetCurrentStore sets BARTER_PC to the party slot (:3534)",
 	);
+	assert.equal(eng.game.getSelectedPCSingle()?.InParty, eng.game.selectedSingle);
 	rt.closeCurrentStore();
 	assert.equal(eng.guiScript.getVar("BARTER_PC"), 0, "CloseCurrentStore clears it (:3514)");
 	const { defineStringUnion } = await import("../src/core/GameScript/ActionParams.js");

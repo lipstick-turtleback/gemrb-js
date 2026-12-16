@@ -66,7 +66,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/TTFImporter/TTFFont.cpp` | **22.5%** | 99% | 198 |
 | `core/System/VFS.cpp` | **26.7%** | 55% | 777 |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **33%** | 99% | 165 |
-| `core/PathFinder.cpp` | **46.7%** | 99% | 1,034 |
+| `core/PathFinder.cpp` | **47.1%** | 99% | 1,034 |
 | `plugins/SDLVideo/SDL20Video.cpp` | **47.9%** | 90% | 1,121 |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 56% | 8,677 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 51% | 3,372 |

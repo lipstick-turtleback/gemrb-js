@@ -59,7 +59,8 @@ test("SetCurrentStore keeps the same store, saves the old one (:3518–3525)", (
 		getStore: (ref) => stores[String(ref).toLowerCase()] ?? null,
 		saveStore: (s) => saved.push(s?.Name ?? null),
 	};
-	const game = { getSelectedPCSingle: () => 7 };
+	// Interface.cpp:3534 reads the **int** overload (`Game::SelectedSingle`).
+	const game = { selectedSingle: 7, getSelectedPCSingle: () => 7 };
 	setCurrentStore("chest", 0, { gamedata, game });
 	assert.equal(getCurrentStore().Name, "CHEST");
 	assert.equal(getDictionary().get("BARTER_PC"), 7); // armed at open (:3533)

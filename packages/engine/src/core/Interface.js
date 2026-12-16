@@ -1364,7 +1364,11 @@ export function setCurrentStore(resName, owner = 0, { gamedata = null, game = nu
 		varsStore.set("BARTER_PC", 0); // Interface.cpp:3529–3532
 		return null;
 	}
-	varsStore.set("BARTER_PC", game?.getSelectedPCSingle?.() ?? 0); // Interface.cpp:3533–3534
+	// Interface.cpp:3534 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())`: the **int**
+	// overload, i.e. `Game::SelectedSingle` (a party slot), not the Actor. Storing the actor
+	// object left `PortraitWindow`'s `=== pcID` compare permanently false, so the bartering
+	// portrait icon (155) could never appear (party20-F1, r2110).
+	varsStore.set("BARTER_PC", game?.selectedSingle ?? 0);
 	if (owner) currentStore.setOwnerID?.(owner); // Interface.cpp:3535–3537
 	return currentStore;
 }

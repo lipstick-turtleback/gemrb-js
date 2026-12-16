@@ -799,3 +799,20 @@ the loaded `formatio.2da` equals the vendored text cell for cell (240/240).
 Known deviation, recorded in the ledger as `ACTION-REG-1`: the oracle binds the `runfollow` token to
 `RunAwayFrom` and registers its own `RunFollow` nowhere (`GameScript.cpp:922`); the port binds
 `runfollow` to `RunFollow`. Inert — no classic action list carries the token.
+
+## The 15-second guard and the order of the early returns (r2110)
+
+`FindPath` abandons a search that has run for more than 15 s, checked every 25 iterations
+(`PathFinder.cpp:430–442`). Two port-only details were wrong and are pinned by
+`r2110-round20-pins.test.js`:
+
+- the iteration counter advanced **inside** the clock ternary, so on a host without the
+  `GetMilliseconds` seam the counter never moved and the bound was inert (measured: with the clock
+  0 nodes and an abandoned search, without it 17 nodes). It now advances unconditionally, and a
+  missing clock logs a warning (rule 12) — the loop is still finite because every popped cell is
+  marked closed;
+- the off-map source return sat before the "can't fit in destination" test (`:326–335` is the
+  other way round), so an off-map source skipped that DEBUG line.
+
+The search itself matched the oracle node-for-node over 909 probes and 208,000 queue buckets,
+including the tie-break; step cost is 256 ortho / 362 diagonal, `scaleDeltas` 2 px x / 1.5 px y.

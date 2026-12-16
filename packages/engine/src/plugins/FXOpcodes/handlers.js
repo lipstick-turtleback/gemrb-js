@@ -1863,40 +1863,53 @@ function fxSetCharmed(owner, target, fx, ctx) {
 		playercharmed = !!fx.DiceSides;
 	}
 
+	// FXOpcodes.cpp:1196–1250 — the display sits **above** each `case 100N` label ("intentional
+	// fallthrough"), so Parameter2 = 1000…1005 prints nothing at all; IESDP op005 lists the six
+	// as "no Feedback". The port had merged `case N` with `case 100N`, so every 100N charm also
+	// printed Charmed/DireCharmed/Controlled (C-F1, r2110).
+	const display = (str) => {
+		if (fx.FirstApply) ctx.displayConstantStringName?.(str, GUIColors.WHITE, target);
+	};
 	switch (fx.Parameter2) {
 		case 0: // charmed (neutral after charm)
+			display(HCStrings.Charmed);
+			break;
 		case 1000:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			break;
 		case 1: // charmed (hostile after charm)
+			display(HCStrings.Charmed);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
 		case 1001:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 2: // dire charmed (neutral after charm)
+			display(HCStrings.DireCharmed);
+			break;
 		case 1002:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			break;
 		case 3: // dire charmed (hostile after charm)
+			display(HCStrings.DireCharmed);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
 		case 1003:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 4: // controlled by cleric
+			display(HCStrings.Controlled);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			target.setSpellState(OpcodeParams.SS_DOMINATION);
+			break;
 		case 1004:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Controlled, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			target.setSpellState(OpcodeParams.SS_DOMINATION);
 			break;
 		case 5: // thrall
+			display(HCStrings.Charmed);
+			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
+			STAT_SET(target, IE.IE_THRULLCHARM, 1);
+			return FX_RESULT.PERMANENT;
 		case 1005:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
 			STAT_SET(target, IE.IE_THRULLCHARM, 1);
 			return FX_RESULT.PERMANENT;

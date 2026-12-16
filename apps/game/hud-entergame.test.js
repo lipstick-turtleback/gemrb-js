@@ -620,7 +620,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(reform.getControl(2).isVisible(), true, "the current third member is shown");
 	assert.ok(reform.getControl(2).picture, "the companion slot has game portrait art");
 	assert.equal(reform.getControl(3).isVisible(), false, "the empty slot is hidden");
-	assert.equal(reform.getControl(6).isVisible(), false, "the last empty slot is also hidden");
+	// PartyReform.py:41–43 hides the FIRST empty slot and breaks: the later slots keep whatever
+	// state the window had (visible by the CHU default), which the port used to overwrite
+	// (party20-F2, r2110).
+	assert.equal(reform.getControl(6).isVisible(), true, "only the first empty slot is hidden");
 	assert.equal(reform.getControl(15).isDisabled(), true, "the exported hero cannot be removed");
 	click(reform, 2);
 	assert.equal(reform.getControl(2).borders[0].enabled, true);

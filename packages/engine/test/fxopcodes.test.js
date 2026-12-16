@@ -6681,3 +6681,30 @@ test("CurrentHPModifier special heals: lay on hands / wholeness of body / renewa
 	assert.equal(heal(5), 28, "cleric level × 2");
 	assert.equal(heal(6), 10, "unknown special type heals nothing");
 });
+
+test("C-F1: State:Charmed's 1000-series parameters print nothing (FXOpcodes.cpp:1196–1250)", () => {
+	// The oracle's display sits ABOVE each `case 100N` label ("intentional fallthrough"), and
+	// IESDP op005 lists 1000…1005 as "no Feedback". The port merged the two labels, so every
+	// 100N charm also printed Charmed/DireCharmed/Controlled (C-F1, r2110).
+	const shown = [];
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		getCasterObject: () => null,
+		hasFeature: () => false,
+		displayConstantStringName: (msg) => shown.push(msg),
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Charmed");
+	const run = (param2) => {
+		shown.length = 0;
+		const a = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_ENEMY });
+		a.fxqueue = { countEffects: () => 1, getEffectOrder: () => 1 };
+		desc.fn(a, a, fx({ Parameter2: param2, FirstApply: 1 }));
+		return shown.slice();
+	};
+	assert.equal(run(0)[0], HCStrings.Charmed, "Parameter2 0 still prints Charmed");
+	assert.equal(run(2)[0], HCStrings.DireCharmed, "and 2 prints DireCharmed");
+	assert.equal(run(4)[0], HCStrings.Controlled, "and 4 prints Controlled");
+	for (const param2 of [1000, 1001, 1002, 1003, 1004, 1005])
+		assert.deepEqual(run(param2), [], `${param2} is silent`);
+});

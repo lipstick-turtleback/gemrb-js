@@ -28,6 +28,20 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-17T05:20Z · Round 20 — party membership, movement, the high-traffic opcodes (moved from the live ledger, rule 18)
+
+Party/roster (76 assertions), pathfinding and formation (**11,772**, 909 path searches node-for-node
+identical) and 29 opcode handlers (2,235): **14,083 assertions, 17 mismatches, 1 P2, 1 P3, 8 P4**.
+Audit [`archive/audits/audit-round20-party-movement-effects-2026-12-16.md`](archive/audits/audit-round20-party-movement-effects-2026-12-16.md).
+
+| id         | Sev    | Port location                                  | Oracle cite                             | Finding                                                                                                                                                                                                  | Status                                               |
+| ---------- | ------ | ---------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| C-F1       | **P2** | `plugins/FXOpcodes/handlers.js` `fxSetCharmed` | `FXOpcodes.cpp:1196–1250`; IESDP op005  | The merged `case N`/`case 100N` labels made Parameter2 1000…1005 print Charmed/DireCharmed/Controlled; upstream's display sits above the `case 100N` labels, so those six print nothing ("no Feedback"). | fixed r2110 (pinned in `fxopcodes.test.js`)          |
+| party20-F1 | P3     | `core/Interface.js` `setCurrentStore`          | `Interface.cpp:3534` (the int overload) | `BARTER_PC` stored the **Actor object**, so `PortraitWindow`'s `=== pcID` never matched and the bartering portrait icon (155) could never appear.                                                        | fixed r2110 (pinned by `r2110-round20-pins.test.js`) |
+| party20-F2 | P4     | `GUIScripts/PartyReform.js`                    | `PartyReform.py:41–43`                  | The port hid every slot past the party size where upstream hides the first empty slot and **breaks** (measured `[3,4,5,6]` vs slot 3).                                                                   | fixed r2110                                          |
+| LANEB-F1   | P4     | `core/PathFinder.js`                           | `PathFinder.cpp:432–442`                | The 15 s guard's counter lived inside the clock ternary, so without a clock it never advanced (measured: clock → 0 nodes, no clock → 17).                                                                | fixed r2110                                          |
+| LANEB-F2   | P4     | `core/PathFinder.js`                           | `PathFinder.cpp:326–335`                | The off-map source return preceded the "can't fit in destination" test, skipping the DEBUG line.                                                                                                         | fixed r2110                                          |
+
 ## 2026-12-17T03:40Z · Round 19 — doors and travel, attack rounds, the character sheets (moved from the live ledger, rule 18)
 
 Doors/travel (128 assertions), attack rounds/THAC0 (336,033) and the record/portrait/inventory

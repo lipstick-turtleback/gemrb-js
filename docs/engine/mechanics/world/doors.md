@@ -138,7 +138,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
   `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
   `RadiusFixupEntry` (`PathFinder.h:200–210`) composes the same rules a second time for a circle
-  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:597–611`), pinned by
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:616–629`), pinned by
   [`doors.fixup.test.js`](../../../tests/world/doors.fixup.test.js) against a recomputation of
   the three rules, not against the port's own constants.
 - **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not
@@ -371,7 +371,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
   `core/GUI/GameControl.js:2468`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4698`), not a sim concept (rule 5: sim is model).
+  `core/Interface.js:4702`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 
