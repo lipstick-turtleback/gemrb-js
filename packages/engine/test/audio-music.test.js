@@ -192,7 +192,10 @@ test("Start: unmatched loop leaves plNext unset; sequential wraps (:141–158)",
 	// entry0: loop="MX0001" matches entry1 (:146–151)
 	importer.start();
 	assert.equal(importer.plNext, 1, "loop tag points at entry 1");
-	assert.deepEqual(played, ["PL/PLMX0000"], "bg2 name mangling (:250–253)");
+	// AUD-F2 (r2111): `PlayMusic` takes an `ieVariable` (MUSImporter.h:44), whose CMP is
+	// `strnicmp` — so "MX0000" matches the **iwd** arm, not the bg2 fallback the old
+	// expectation pinned (case-sensitive `startsWith`).
+	assert.deepEqual(played, ["mx0000/MX0000"], "ieVariable BeginsWith is case-insensitive");
 	assert.equal(importer.isPlaying(), true);
 	// sequential case: entry0 loop empty → next wraps (:152–155)
 	const { importer: imp2 } = importerStub({
@@ -213,7 +216,9 @@ test("PlayNext: sequential advance, end→-1, then the pending playlist restart 
 	importer.openPlaylist("PL.mus");
 	importer.start(); // plPos 0, plNext 1 (loop law)
 	importer.playNext(); // plays MX0001 (:210)
-	assert.deepEqual(played, ["PL/PLMX0000", "PL/PLMX0001"]);
+	// only the "mx0000" prefix is an iwd path; MX0001 still takes the bg2 fallback, but the
+	// prefix match itself is case-insensitive (AUD-F2, r2111).
+	assert.deepEqual(played, ["mx0000/MX0000", "PL/PLMX0001"]);
 	// entry1 has no loop → playlist[plNext].PLEnd check (:219): plNext was 1, entry1 PLEnd=""
 	// → plNext = plPos+1 = 2 → wrap 0 (:222–224)
 	assert.equal(importer.plNext, 0, "wrap after last entry");
@@ -229,7 +234,7 @@ test("PlayNext: sequential advance, end→-1, then the pending playlist restart 
 	imp2.openPlaylist("PL.mus");
 	imp2.start();
 	assert.equal(imp2.switchPlayList("NEW.mus", false), 0);
-	assert.deepEqual(p2, ["PL/PLMX0000", "mx9000/mx9000"]);
+	assert.deepEqual(p2, ["mx0000/MX0000", "mx9000/mx9000"]);
 	assert.equal(imp2.isPlaying(), true);
 });
 

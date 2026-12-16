@@ -5626,7 +5626,14 @@ export const actionLinksBatch = [
 		"enablefogdither",
 		(sender, action, runtime) => {
 			const gc = runtime.gameControl;
-			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) | 0x1800;
+			// `GameControl::DebugFlags` is a **static** upstream (GameControl.h) and every reader
+			// here takes the static too (`mapDebugFlags()`, boot's `getDebugFlags`,
+			// `Map.isVisible/isExplored`). Writing the instance field left the toggle inert:
+			// measured static 0 while the action set 0x1800 (FOG21-F1, r2111).
+			if (gc) {
+				gc.debugFlags = (gc.debugFlags ?? 0) | 0x1800;
+				gc.constructor.DebugFlags = gc.debugFlags;
+			}
 		},
 		0,
 	],
@@ -5635,7 +5642,10 @@ export const actionLinksBatch = [
 		"disablefogdither",
 		(sender, action, runtime) => {
 			const gc = runtime.gameControl;
-			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) & ~0x1800;
+			if (gc) {
+				gc.debugFlags = (gc.debugFlags ?? 0) & ~0x1800;
+				gc.constructor.DebugFlags = gc.debugFlags;
+			}
 		},
 		0,
 	],

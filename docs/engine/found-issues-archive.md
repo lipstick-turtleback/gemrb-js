@@ -28,6 +28,21 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-17T07:15Z · Round 21 — audio, fog of war, the modal stances (moved from the live ledger, rule 18)
+
+Music and channels (241 assertions), fog/exploration (**249,119**) and the modal stances (4,594,
+0 mismatched): **253,954 assertions, 16 mismatches, 2 P2, 4 P3, 4 P4**. Audit
+[`archive/audits/audit-round21-audio-fog-modals-2026-12-16.md`](archive/audits/audit-round21-audio-fog-modals-2026-12-16.md).
+
+| id       | Sev    | Port location                                                         | Oracle cite                                               | Finding                                                                                                                                                                                                            | Status                                               |
+| -------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| AUD-F1   | **P2** | `boot.js` `playSound` (named-channel arm)                             | `GUIScript.cpp:3752–3777`                                 | The named channel ran the **speech** source with the Dialog preset and passed an object where a channel name is parsed, so the volume fell to the fallback: measured 89 vs the oracle's 128 at `Volume Voices`=70. | fixed r2111 (pinned by `r2111-round21-pins.test.js`) |
+| FOG21-F1 | **P2** | `core/GameScript/ActionLinks.js` `enablefogdither`/`disablefogdither` | `Actions.cpp:7345–7353`; static `GameControl::DebugFlags` | The actions wrote the instance field while every reader takes the static, so the fog toggle was inert (measured static 0, instance 0x1800).                                                                        | fixed r2111 (same pin)                               |
+| AUD-F2   | P3     | `plugins/MUSImporter/MUSImporter.js`; `core/Map.js` `silentAreas`     | `MUSImporter.cpp:264–270` (`strnicmp`)                    | Case-sensitive `startsWith` where the oracle folds case; six measured divergences, latent on all 307 shipped `.mus` files.                                                                                         | fixed r2111                                          |
+| LC-F1    | P3     | `GUIScripts/ActionsWindow.js` `modal()`                               | `ActionsWindow.py:801–806`, `:822–828`                    | A modal press must end with `SetActionLevel (UAW_STANDARD)`; the port left the bar on the pressed button's row.                                                                                                    | fixed r2111                                          |
+| LC-F2    | P3     | `ActionsWindow.js` — closure vs module `setActionLevel`               | `ActionsWindow.py` `SetActionLevel`                       | Two copies of one function disagreed: only the module export cleared `SettingButtons`.                                                                                                                             | fixed r2111                                          |
+| FOG21-F3 | P4     | `FXOpcodes/handlers.js` ExploreModifier comment                       | `effects.ids`; `FXOpcodes.cpp:320`, `:7338`               | The comment cited op 0x126; ExploreModifier is 0x10c.                                                                                                                                                              | fixed r2111 (comment)                                |
+
 ## 2026-12-17T05:20Z · Round 20 — party membership, movement, the high-traffic opcodes (moved from the live ledger, rule 18)
 
 Party/roster (76 assertions), pathfinding and formation (**11,772**, 909 path searches node-for-node

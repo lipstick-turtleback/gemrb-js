@@ -299,11 +299,13 @@ export class MUSImporter extends MusicMgr {
 	/** PlayMusic(const ResRef&) (MUSImporter.cpp:242–262). */
 	#playMusicName(name) {
 		let fName;
-		if (name.startsWith("mx9000")) {
+		// MUSImporter.cpp:264–270 — `strnicmp`, i.e. case-insensitive (AUD-F2, r2111).
+		const lower = name.toLowerCase();
+		if (lower.startsWith("mx9000")) {
 			fName = `mx9000/${name}`; // :244–246 (iwd2)
-		} else if (name.startsWith("mx0000")) {
+		} else if (lower.startsWith("mx0000")) {
 			fName = `mx0000/${name}`; // :247–249 (iwd)
-		} else if (!name.startsWith("SPC")) {
+		} else if (!lower.startsWith("spc")) {
 			// :250–253 (bg2) — file = PLName + name, path = PLName/file
 			fName = `${this.plName}/${this.plName}${name}`;
 		} else {
@@ -333,7 +335,11 @@ export class MUSImporter extends MusicMgr {
 
 	/** IsCurrentPlayList (MUSImporter.cpp:276–280) — ignores the ".mus" suffix. */
 	isCurrentPlayList(name) {
-		return name.startsWith(this.plName) && name.length - 4 === this.plName.length; // :267–268
+		// :267–268 — `strnicmp(name, plName, len)`; both sides fold case (AUD-F2, r2111).
+		return (
+			name.toLowerCase().startsWith(this.plName.toLowerCase()) &&
+			name.length - 4 === this.plName.length
+		);
 	}
 
 	#musicLoop() {

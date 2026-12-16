@@ -2126,7 +2126,7 @@ function fxExperience(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_explore_modifier (op 0x126, FXOpcodes.cpp:7339).
+// fx_explore_modifier (op 0x10c in effects.ids — 0x126 is ExistanceDelayModifier; FXOpcodes.cpp:320, :7338; FOG21-F3, r2111).
 function fxExplore(_o, target, fx) {
 	if (fx.Parameter2) STAT_SET(target, IE.IE_EXPLORE, fx.Parameter1);
 	else STAT_SET(target, IE.IE_EXPLORE, 1);

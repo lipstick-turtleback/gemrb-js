@@ -7362,15 +7362,23 @@ export async function bootEngine({
 				false,
 				true,
 			),
-		/** GemRB.PlaySound (GUIScript.cpp:3738–3751) — preview speech uses the
-		 * character channel and replaces the previous preview. */
-		playSound: (ref, channel) =>
-			channel
-				? audioSvc.playback.playSpeech(
-						ref,
-						audioSettings.configPresetDialog(getChannelByName(channel)),
-					)
-				: audioSvc.playback.play(ref, audioSettings.configPresetScreenAction(SFXChannel.GUI)),
+		/** GemRB.PlaySound (GUIScript.cpp:3752–3777) — the named channel builds its preset
+		 * with `ConfigPresetScreenAction(channel)` (or `ConfigPresetByChannel` when a position
+		 * is given) and plays through **Play**, not the speech source. The port ran the speech
+		 * source with the Dialog preset and handed the raw object into a channel-name
+		 * parameter, so the channel volume collapsed to the `>= COUNT` fallback (AUD-F1, P2,
+		 * r2111: measured 89 vs the oracle's 128 at Volume Voices=70). */
+		playSound: (ref, channel, pos = null) => {
+			let config = audioSettings.configPresetScreenAction(SFXChannel.GUI);
+			if (channel) {
+				const index = getChannelByName(channel);
+				config =
+					pos && (pos.x || pos.y)
+						? audioSettings.configPresetByChannel(index, pos)
+						: audioSettings.configPresetScreenAction(index);
+			}
+			return audioSvc.playback.play(ref, config);
+		},
 		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
 		// the user-profile dir and the file write (platform filesystem boundary).
 		writeCharacter: writeCharacterExport,

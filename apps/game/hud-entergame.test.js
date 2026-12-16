@@ -410,11 +410,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(eng.getString(mage.getVerbalConstant(Verbal.Bio)), "Mage's custom biography");
 	assert.equal(hud.manager.modalWindow()?.windowId, 17);
 	const playback = getAudioPlayback();
-	const playSpeech = playback.playSpeech.bind(playback);
+	// `GemRB.PlaySound (sound, CHAN_CHAR1, 0, 0, SND_SPEECH)` plays through `Play`, not the
+	// speech source (GUIScript.cpp:3752–3777; the SND_SPEECH flag only stops speech when the
+	// reference is None). Spying on `playSpeech` pinned the port's old DIVERGENT path
+	// (AUD-F1, r2111).
+	const play = playback.play.bind(playback);
 	const previews = [];
-	playback.playSpeech = (ref, config, interrupt) => {
+	playback.play = (ref, config) => {
 		previews.push(ref);
-		return playSpeech(ref, config, interrupt);
+		return play(ref, config);
 	};
 	mage.setSoundFolder("Male1");
 	const openVoicePicker = () => {
@@ -446,7 +450,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(mage.getSoundFolder(), "Female1");
 	assert.equal(openVoicePicker().getControl(5).queryText(), "Female1");
 	click(hud.manager.modalWindow(), 11);
-	playback.playSpeech = playSpeech;
+	playback.play = play;
 	const openScriptPicker = () => {
 		click(customize, 3);
 		const window = hud.manager.modalWindow();

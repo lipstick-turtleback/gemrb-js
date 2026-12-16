@@ -313,6 +313,10 @@ export function bindActionsWindow(win, svc) {
 		// that names a channel; :792 and :840 pass none (GUIScript.cpp:3715–3790's
 		// `playSound(ref, channel, x, y, flags)`), and search/dance play nothing at all.
 		if (sound) svc.playSound?.(sound, channel);
+		// ActionsWindow.py:801–806/:822–828 — every modal press ends with
+		// `SetActionLevel (UAW_STANDARD)` before the redraw, so the bar returns to its first row
+		// (the port left it on whatever row the button lived in; LC-F1, r2111).
+		setActionLevel(UAW.STANDARD);
 		refresh();
 	};
 	const assignQuickSpell = (which) => {
@@ -1349,6 +1353,10 @@ export function bindActionsWindow(win, svc) {
 	function setActionLevel(level) {
 		vars.set("ActionLevel", level);
 		if (level !== UAW.STANDARD) return;
+		// ActionsWindow.py's `SetActionLevel`: entering the standard level also clears
+		// `SettingButtons` and resets the row (the module export in this file already does the
+		// first half; this closure — the one the bar itself calls — dropped it; LC-F2, r2111).
+		vars.set("SettingButtons", 0);
 		setTopIndex(0);
 		qSpellSlot = null;
 		abilitySlot = 0xffff;

@@ -3173,7 +3173,7 @@ export class AreaMap extends Scriptable {
 	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		const scriptName = this.getScriptName();
-		if (silentAreas.has(scriptName)) {
+		if (silentAreas.has(scriptName.toLowerCase())) {
 			// already gave up on this one; avoid reloading master area every script update
 			musicMgr?.end?.();
 			return;
@@ -3198,7 +3198,7 @@ export class AreaMap extends Scriptable {
 			const lastMasterArea = game?.getMap?.(game.lastMasterArea, false);
 			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
 			poi = this.services.getMusicPlaylist?.(pl) ?? "";
-			if (isStar(poi)) silentAreas.add(scriptName);
+			if (isStar(poi)) silentAreas.add(scriptName.toLowerCase());
 		}
 		if (isStar(poi)) {
 			// ease off the music if possible; playlists without exit segment are forcefully ended
