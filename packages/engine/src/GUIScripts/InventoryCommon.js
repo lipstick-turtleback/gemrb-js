@@ -663,8 +663,17 @@ export function openItemAmountWindow(svc, button, ground) {
 	}
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
-	if (!(item?.MaxStackAmount > 1 && entry.Usages0 > 1)) return;
-	stackAmount = entry.Usages0; // :696–699
+	// :694–695 — "is it stackable at all?" returns *before* StackAmount is read, so this exit
+	// owes no repaint.
+	if (!(item?.MaxStackAmount > 1)) return;
+	stackAmount = entry.Usages0; // :697–700
+	// :701–703 — a stack of one is not split, but the emergency drop above may have changed
+	// the slot, so this exit *does* redraw it (DRAG22-F3: the port folded both tests into one
+	// and skipped the UpdateSlot).
+	if (stackAmount <= 1) {
+		updateSlot(svc, pc, slot - 1);
+		return;
+	}
 	// InventoryCommon.py:705 — the item amount window lives in the GUIINV pack.
 	const window = svc.loadWindow(4, "GUIINV");
 	itemAmountWindow = window;
@@ -673,15 +682,9 @@ export function openItemAmountWindow(svc, button, ground) {
 	const icon = window.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(gs, icon, entry.ItemResRef);
-	const displayIcon = window.getControl(7);
-	if (displayIcon && item.DescriptionIcon) {
-		displayIcon.setFlags(
-			ButtonFlags.NO_IMAGE | (svc.isEE ? 0 : ButtonFlags.CENTER_PICTURES),
-			BitOp.OR,
-		);
-		displayIcon.setState(ButtonState.LOCKED);
-		setItemIcon(gs, displayIcon, entry.ItemResRef, 2);
-	}
+	// The split window has no description icon: upstream touches only controls 0, 6, 4, 3, 2, 1
+	// here, and the DescriptionIcon paint belongs to the *item info* window (:1062, ported
+	// below). The port painted it here too, an invented extra graphic (r2112 DRAG22-F2).
 	const edit = window.getControl(6);
 	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
 	// :722–724 — IWD2 is the only game whose amount field is 40×40.

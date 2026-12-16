@@ -77,6 +77,33 @@ cover item rewards, quest hand-ins, creation, and destruction.
 [Containers and treasure](../world/containers.md) ·
 [Scripted inventory transfer rules](../scripting/bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-1238)
 
+## Dragging and dropping
+
+A drop is `DropDraggedItem (pc, slot)` (`GUIScript.cpp:9443–9615`): `-1` any equippable
+slot, `-2` the ground pile, `-3` the first free inventory slot, else the GUI slot
+number. The slot's **type** is `int Slottype = core->QuerySlotType(Slot)`
+(`:9485`, `:9499`) — an `int` local over an `ieDword` accessor
+(`Interface.h:516`), so the shipped `slottype.2da`'s `-1` on every backpack row stays
+`-1`. That one value decides three arms: the cursed-weapon refusal is skipped for it
+(`:9530`), `Slottype == SLOT_ITEM` (the unidentified-item gate) cannot fire, and
+`Interface::CanUseItemType` answers `SLOT_INVENTORY` for it (`Interface.cpp:2929–2931`).
+Keeping the raw `0xFFFFFFFF` broke exactly those three and made backpack-to-backpack
+drags of potions and misc items impossible (`DRAG22-F1`, r2112; the law is
+[the integer law](../runtime/integer-law.md) §4b).
+
+Nothing else gates a slide between two backpack slots: there is no encumbrance or
+can't-carry refusal in any drop path, a full inventory answers `ASI_FAILED` with
+`InventoryFull` and **keeps** the item on the cursor (`GUIScript.cpp:9599–9607`), dropping onto a
+full stack swaps instead of merging, and `Escape` does not cancel a drag — closing
+the inventory is the cancel (it force-drops into the pack, then onto the ground).
+
+The split dialog (`InventoryCommon.py:671–751`) has two early exits with different
+debts: a non-stackable item returns before anything was read (`:694–695`), while a
+stackable item holding one unit still owes `UpdateSlot (pc, UsedSlot-1)` for the
+emergency drop that just ran (`:701–703`). It paints only controls 0, 6, 4, 3, 2 and 1
+— there is no description icon in it; that belongs to the item info window (`:1062`).
+[Containers and treasure](../world/containers.md) · [Pins](../../../../packages/engine/test/r2112-round22-pins.test.js)
+
 ## Consuming an item
 
 Resolve the chosen ITM ability and its target before consuming the item.

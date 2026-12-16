@@ -4308,9 +4308,14 @@ export class Actor extends Movable {
 				dmg = this.getBase(IE.IE_HITPOINTS) - dmg; // :4328 — sets HP to the given value
 				break;
 			case MOD_TYPE.PERCENT: {
-				// :4329 — stat_t (ieDword) * int wraps mod 2^32 before the /100 trunc (r1389 law)
+				// :4329 — `damage = GetStat(IE_MAXHITPOINTS) * damage / 100;` with both sides in
+				// 32-bit arithmetic: the ieDword stat promotes the int to unsigned, the product
+				// wraps mod 2^32 and only then is the unsigned result divided. Math.imul gives
+				// that same low 32 bits (double precision would round the product first —
+				// r2112 SAVE22-F1), and `>>> 0` reads them unsigned for the division.
 				const maxHP = this.getStat(IE.IE_MAXHITPOINTS);
-				dmg = Math.trunc(((maxHP * dmg) >>> 0) / 100);
+				const product = Math.imul(maxHP, dmg) >>> 0;
+				dmg = Math.trunc(product / 100);
 				break;
 			}
 			default:

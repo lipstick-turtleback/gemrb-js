@@ -114,6 +114,16 @@ convenience:
   Adding the raw pattern turned `BRAC11.ITM`'s −5 into +4294967291 and a 4-point hit
   into a chunking blow (M-12). Read the out-parameter's declared type before writing
   the add — the cast belongs there, not on a downstream clamp.
+- **A local declared `int` is a cast site, even when nothing about the source looks
+  signed.** `int Slottype = core->QuerySlotType(Slot)` (`GUIScript.cpp:9485`, `:9499`)
+  turns the `ieDword` `-1` of every backpack row of the shipped `slottype.2da` into
+  `-1`; keeping `0xFFFFFFFF` made `slottype == -1` false, so three downstream arms
+  took the wrong branch — the cursed-weapon gate at `:9530` (skipped for `-1`),
+  `Slottype == SLOT_ITEM` at `:9543`, and `Interface::CanUseItemType`'s
+  "inventory takes anything" shortcut (`Interface.cpp:2929–2931`). No potion or misc
+  item could be dragged between backpack slots at all (DRAG22-F1, a measured P1).
+  The port writes the cast once at the assignment (`| 0`, the same shape as
+  `getSlotType` at `:1134` ↔ `GUIScript.cpp:5673`), never per use.
 - **`int` op `unsigned` is unsigned.** `Frame.x / ratio` (`Video.cpp:237–238`),
   `GameTime / hour_sec` (`SaveGameIterator.cpp:74`) and `gameTime - lastRested`
   (`Actor.cpp:3188`) are all unsigned divisions/subtractions even though their

@@ -1252,7 +1252,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * SpellCast (Scriptable.cpp:1346–1423) — the common cast-start: resolve
+	 * SpellCast (Scriptable.cpp:1346–1414) — the common cast-start: resolve
 	 * level/header, compute the casting time (mental speed, casting-speed
 	 * modifier cap), apply the casting glow and the casting feature block,
 	 * clear the one-shot force-surge, re-arm comments. Returns the duration

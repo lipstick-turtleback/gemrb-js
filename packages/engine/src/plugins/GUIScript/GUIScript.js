@@ -944,13 +944,16 @@ export function dragItem(gs, actor, slot, count = 0, type = 0) {
 /**
  * GemRB.DropDraggedItem (GUIScript.cpp:9443–9615): put the cursor item into `slot` (GUI slot
  * number), or -1 any equippable slot, -2 the ground pile, -3 any inventory slot.
- * @returns {number} ASI result (0 failed, 1 partial, 2 success, 3 swapped)
+ * @returns {number|null} ASI result (0 failed, 1 partial, 2 success, 3 swapped), or `null`
+ *   when nothing is on the cursor — `Py_RETURN_NONE` at GUIScript.cpp:9450–9452.
  */
 export function dropDraggedItem(gs, actor, slot) {
 	const dragged = getDraggedItem(gs.gameData);
 	if (!dragged) {
+		// :9450–9452 — `if (!core->GetDraggedItem()) { Py_RETURN_NONE; }`: the binding
+		// answers None, not 0 (the log is a rule-12 port addition).
 		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
-		return ASI.FAILED;
+		return null;
 	}
 	// GUIScript.cpp:9454–9458 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
 	// clears the temporary contents, not the whole MSGWIN history. The port called an
@@ -986,7 +989,13 @@ export function dropDraggedItem(gs, actor, slot) {
 			break;
 		default:
 			Slot = slots.querySlot(slot);
-			slottype = slots.querySlotType(Slot);
+			// GUIScript.cpp:9485 `int Slottype, Effect;` → :9499 assigns the ieDword
+			// QuerySlotType answer to an int, so the shipped slottype.2da's `-1` (every
+			// backpack row) stays **-1**. Kept as `0xFFFFFFFF` it reads as "an equip slot
+			// with every bit set": the cursed gate at :9530 stopped being skipped and
+			// CanUseItemType lost its `-1 → SLOT_INVENTORY` shortcut, so potions and misc
+			// items could not be dragged between backpack slots at all (r2112 DRAG22-F1).
+			slottype = slots.querySlotType(Slot) | 0;
 			effect = slots.querySlotEffects(Slot);
 	}
 	// too far away?

@@ -161,6 +161,8 @@ The [scan procedure and exclusions](../../archive/audits/audit-saving-throws-202
 No sampled record had multiple ordinary save bits or a nonzero word at +0x2e. The dice gate can still set a half marker at runtime. In BG2:EE SPWI213 index 0 has opcode 39, mask 4 and bonus +2. SPWI304 index 1 has opcode 12, mask 0x01000001 and bonus zero. Both have resistance 1. The latter selects just the spell die.
 
 The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving.
+
+Round 22 re-measured the whole damage path against the oracle — **240,236 assertions, one mismatch** (a `MOD_PERCENT` product-width corner in `Actor::Damage`, unreachable with shipped data; `SAVE22-F1`, fixed in r2112) — including `GetSavingThrow`'s entire stat space (238,841 cases), the save-for-half / evasion / improved-evasion ladder, magic resistance ahead of the save (step 5 before step 6, and a resisted `Sequencer:Activate` still reaching the save), the resistance ordering, the `maximum_values` clamp on save and resist stats (negatives included) and the `Resource`/`VariableName` union alias through the EFF v2 reader. [Audit](../../archive/audits/audit-round22-casting-drag-saves-2026-12-16.md) · [Pins](../../../../packages/engine/test/r2112-round22-pins.test.js)
 [The chain test](../../../tests/combat/saving-throws.chain.test.js) pins the modifier
 build and the school adjustment with literal totals: the replace / multiply / add
 modes (including the `−1 × 100 → 42 949 671` unsigned wrap), the `ieWord(school)`

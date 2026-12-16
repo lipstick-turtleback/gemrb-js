@@ -232,7 +232,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4724–4727`, the 6/7/8 cases at `:4724–4736`), so the flip
+  (`Actor.js:4729–4732`, the 6/7/8 cases at `:4724–4736`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
   (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -246,7 +246,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
 A report that _Leather Armor_ "Armor Class: 8" must be wrong beside _Mail of the Dead +2_
 "Armor Class: 3" is a reading of AD&D's **descending** armor class: lower is better, so the mail
 (3) beats the leather (8). The window prints the ITM's `ItemDescIdentified` strref verbatim
-(`InventoryCommon.py:244` → `InventoryCommon.js:917`), and BG2:EE's `dialog.tlk` carries those
+(`InventoryCommon.py:244` → `InventoryCommon.js:920`), and BG2:EE's `dialog.tlk` carries those
 two strings exactly (`LEAT01`/`VISLEAT1`: "Armor Class: 8 (10 vs. piercing and missile) … Weight:
 15"; `CHAN03`: "Armor Class: 3 (1 vs. slashing, 5 vs. crushing) … Weight: 10"). The numbers agree
 with the effect records — `LEAT01` equips `p2=16 p1=8` plus `p1=-2` on missile/piercing (⇒ 10 vs
@@ -378,8 +378,8 @@ Port answers:
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
   (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5683`)
-  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2035`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4409–4511`, `Rest.js:39`, `ScriptLinks.js:393–395`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2044`) each take `>>> 0` first.
+  The HP paths that already folded (`Actor.js:4414–4516`, `Rest.js:39`, `ScriptLinks.js:393–395`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
