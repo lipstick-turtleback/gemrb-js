@@ -88,6 +88,10 @@ test("the GUI script assigns the aggregate total, so a refusal is still paid for
 	const body = source.slice(start, end);
 	assert.match(body, /const endGold = [^;]*session\.store\.IDPrice \* toID\.length;/u);
 	assert.match(body, /if \(endGold < 0\) \{/u, "the aggregate refusal is the only gate");
-	assert.match(body, /svc\.game\.partyGold = endGold;/u, "GameSetPartyGold (EndGold) in the loop");
+	assert.match(
+		body,
+		/gameSetPartyGold\(svc, endGold\);/u,
+		"GameSetPartyGold (EndGold) in the loop",
+	);
 	assert.doesNotMatch(body, /addGold\(/u, "the GUI must not debit per item as well");
 });

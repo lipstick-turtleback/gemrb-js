@@ -41,6 +41,7 @@ import {
 	buttonSetPicture,
 	controlSetColor,
 	dropDraggedItem,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getPlayerStat,
@@ -315,7 +316,7 @@ export function refreshInventoryWindow(window, svc) {
 	set(0x1000003c, getPlayerStat(pc, IE.IE_MAXHITPOINTS)); // :183 — GetPlayerStat narrows
 
 	// :187–189 — party gold.
-	set(0x1000003e, svc.gs.getGame()?.partyGold ?? 0);
+	set(0x1000003e, gameGetPartyGold({ game: svc.gs.getGame() }));
 
 	// :191–195 — the class title is clastext's LOWER cell, which is a strref
 	// (Control_SetText resolves ints through core->GetString, GUIScript.cpp:1344).

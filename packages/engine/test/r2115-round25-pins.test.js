@@ -186,5 +186,5 @@ test("TIM25-F4/F5, SPAWN-R25-F4, CLK25-05/06: the corrected cites are in place",
 	);
 	const clocks = source("docs/engine/mechanics/runtime/clocks.md");
 	assert.doesNotMatch(clocks, /`Game\.js:777,828`/u, "the stale day/night cites are gone");
-	assert.match(clocks, /`Game\.js:803–806`/u);
+	assert.match(clocks, /`Game\.js:807–810`/u);
 });

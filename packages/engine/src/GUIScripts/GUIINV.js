@@ -17,6 +17,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import {
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getPlayerStat,
@@ -238,7 +239,7 @@ export function refreshInventoryWindow(window, svc) {
 	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.
 	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
 	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
-	set(0x10000040, svc.gs.getGame().partyGold); // party gold
+	set(0x10000040, gameGetPartyGold({ game: svc.gs.getGame() })); // GemRB.GameGetPartyGold (:180)
 	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
 	for (const [id, stat] of [
 		[62, IE.IE_MAJOR_COLOR],

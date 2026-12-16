@@ -34,6 +34,7 @@ import { Point, Size } from "../core/Region.js";
 import {
 	changeContainerItem,
 	controlSetColor,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getSlotItem,
@@ -109,7 +110,7 @@ export function updateContainerWindow(svc = boundSvc) {
 	if (encCtx.isPST) setEncumbranceLabels(window, 54, null, pc, svc.getFont, encCtx);
 	else setEncumbranceLabels(window, 0x10000045, 0x10000046, pc, svc.getFont, encCtx);
 
-	window.getControl(0x10000036)?.setText(String(svc.gs.getGame().partyGold));
+	window.getControl(0x10000036)?.setText(String(gameGetPartyGold({ game: svc.gs.getGame() })));
 
 	// Container.py:38 — GetContainer(0) uses the first selected PC anyway.
 	container = getContainer(svc.gs, null, 0);

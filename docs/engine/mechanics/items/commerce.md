@@ -85,6 +85,23 @@ the remaining gold is the arithmetic result, never "clamped to what you had". Th
 (public since r2107, when all three remaining `addGold` sites moved onto it — `STORE17-F1`).
 The port's `GUISTORE.js` scripts reach it through the session, so one function owns the law.
 
+**The purse has one representation: the ieDword bit pattern.** `PartyGold` is a `Uint32Array`-shaped
+number everywhere it is stored — `Game#addGold` narrows its `int add` at entry, sums in int32, clamps
+at 0 and stores `>>> 0` (`Game.cpp:1414–1426`), the two container-transfer arms are plain ieDword
+sums (`GUIScript.cpp:6973`, `:6997`), `DestroyPartyGold` reads the **signed** value into
+`int gold` (`Actions.cpp:2901`) while `TakePartyGold` keeps the unsigned one (`:2910`), and the rest
+of the action family goes through `AddGold`. Narrowing happens only where C++ writes the cast, and
+it happens on the way **out** of the bindings: `GameGetPartyGold` returns `int Gold =
+game->PartyGold` (`GUIScript.cpp:4881`), so every label, compare and debit in the GUI pages prints
+the signed value. That is why `GUIScripts/**` must reach the purse **only** through
+`gameGetPartyGold`/`gameSetPartyGold`: a page reading `game.partyGold` directly is a second law with
+the opposite sign. Before r2142 the port had both spellings live — a `gold | 0` writer, three raw
+`+=` writers and a raw reader — so a purse above 2^31 answered `PartyGold(…)`, `PartyGoldGT/LT` and
+`SystemVariable(SYSV_PARTYGOLD)` against the wrong pattern (round-48 `MONEY48-2/3`, latent: the
+largest shipped sale credits 24 750 gp and the only 10^9-price item is carried by no shipped
+resource). Pinned by `r2142-round48-party-gold.test.js`, whose last case fails the day a GUI page
+touches the field again.
+
 The **container deposit** shares the shop arm's vanish rule (`GUIScript.cpp:7588–7593`): the
 item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it into the store —
 "well, it shouldn't be sold at all, but if it is here it will vanish!!!". The selected bit is

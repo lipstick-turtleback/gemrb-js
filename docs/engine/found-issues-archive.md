@@ -28,6 +28,16 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T21:40Z · Round 48 — MONEY48-2…6 fixed: the purse holds the ieDword bit pattern (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round48-timers-money-groundpiles-2026-12-16.md) · pins [`r2142-round48-party-gold.test.js`](../../packages/engine/test/r2142-round48-party-gold.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · with the old writers restored the pin fails on 1 701 single-op-grid points and on 4 of 11 patterns after a real `parseGam`; measured latent — the largest shipped sale credits 24 750 gp, the largest purchase charges 1 237 500 gp, and `GODBOW`'s 10^9 price sits in 0 of 4 953 shipped resources, so crossing 2^31 needs ≈ 87 000 max-value sales.
+
+| MONEY48-2 | P3 | `GUIScript.js:3549`, `:1366`, `:1393`; `ActionLinks.js:6540` (writers) vs `StatTriggerLinks.js:1993–2003` (readers) | `Game.h:257` `ieDword PartyGold`; `Triggers.cpp:3044–3060` | The purse had two live representations, so after a signed write `PartyGold`, `PartyGoldGT/LT` and `SystemVariable(SYSV_PARTYGOLD)` compared the wrong bit pattern (470 `PartyGoldLT` + 478 `PartyGoldGT` + 114 `PartyGold` + 105 `SystemVariable` mismatches; `setPartyGold(-5)` → oracle `PartyGold(4294967291)=1`, port `0`). | fixed r2142 |
+| MONEY48-3 | P3 | `plugins/GUIScript/GUIScript.js:1750` (`gameGetPartyGold`) | `GUIScript.cpp:4881` `int Gold = game->PartyGold;` | The binding returned the raw field where C++ narrows it, so every purse label printed `4294967291` where GemRB prints `-5` (117 + 117 grid mismatches, 4 of 11 after a real load). Narrowing restored; every `GUIScripts/` page now reads through the binding, which the pin enforces by scanning the tree. | fixed r2142 |
+| MONEY48-4 | P3 | `core/Game.js:349–351` (`addGold`) | `Game.cpp:1414–1426` | `void AddGold(int add)` narrows its parameter and sums in int32 before `std::max(0, …)`; the port took an un-narrowed `add` and clamped the unwrapped JS sum (20/112 bit-pattern mismatches, 7/280 through `pcf_gold`). | fixed r2142 |
+| MONEY48-5 | P5 | `core/GameScript/ActionLinks.js:941` (`DestroyPartyGold`) | `Actions.cpp:2901` `int gold = …->PartyGold;` | The missing narrowing makes a ≥2^31 purse subtract where C++ credits. | fixed r2142 |
+| MONEY48-6 | P5 | `plugins/GUIScript/GUIScript.js:4145–4146` (`GetStoreItem`) | `GUIScript.cpp:7707` `int price = …` | The `int price` cast and the `price *= si->Usages[0]` product were un-narrowed; 88/88 real stock rows agree, so latent only. | fixed r2142 |
+
 ## 2026-12-16T19:10Z · Round 46 — INV-8 fixed and measured latent: the `Disabled` strref is unsigned (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md) · pins [`r2140-round46-inv8-strref-sentinel.test.js`](../../packages/engine/test/r2140-round46-inv8-strref-sentinel.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · with the old `str !== -1` guard restored the INVALID case fails; the census of 4 515 shipped ITM/SPL files (35 884 effects) finds zero uses of opcodes 260/261/299, so the arm is latent on BG2:EE.

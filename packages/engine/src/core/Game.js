@@ -343,11 +343,15 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** AddGold (Game.cpp:1414–1427) — clamp at 0, then the GotGold/LostGold feedback. */
+	/** AddGold (Game.cpp:1414–1429) — `ieDword PartyGold = std::max(0, signed(PartyGold) + add)`
+	 * with an `int add`: the parameter narrows at entry, the sum wraps in int32, the clamp is at 0
+	 * and the field keeps the bit pattern (rule 26 — the purse is an `ieDword`, Game.h:257). */
 	addGold(add) {
-		if (!add) return;
+		const add32 = add | 0; // void Game::AddGold(int add)
+		if (!add32) return;
 		const old = this.partyGold;
-		this.partyGold = Math.max(0, (this.partyGold | 0) + add);
+		const sum = ((old | 0) + add32) | 0; // signed(PartyGold) + add, in int
+		this.partyGold = Math.max(0, sum) >>> 0; // std::max(0, …) into the ieDword field
 		const displaymsg = this.services.displaymsg;
 		if (old < this.partyGold) {
 			displaymsg?.displayConstantStringValue(

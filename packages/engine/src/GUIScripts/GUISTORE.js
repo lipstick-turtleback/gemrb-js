@@ -33,6 +33,8 @@ import {
 	getRighthandStore as bindingsGetRighthandStore,
 	loadRighthandStore as bindingsLoadRighthandStore,
 	controlSetColor,
+	gameGetPartyGold,
+	gameSetPartyGold,
 	setAnimation,
 	setItemIcon,
 	setSpellIcon,
@@ -547,7 +549,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 		const stock = session.stockView();
 		win.getControl(0x10000002).setText(storeTitleText(svc, getString, store.StoreName) ?? "");
 		win.getControl(0x10000027).setText(pc.getName());
-		win.getControl(0x10000023).setText(String(session.game.partyGold));
+		win.getControl(0x10000023).setText(String(gameGetPartyGold(session)));
 		steal.setState(selected && hasRoom ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 		for (const side of [0, 1]) {
 			for (let i = 0; i < rows; i++) {
@@ -873,7 +875,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	function transact(side) {
 		const pc = storePC(svc).pc;
 		const chosen = getSelection(side);
-		if (!bag && side === 0 && total(0) > session.game.partyGold) {
+		if (!bag && side === 0 && total(0) > gameGetPartyGold(session)) {
 			showError("gold");
 			return;
 		}
@@ -897,7 +899,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				// `Game::AddGold`: no GotGold/LostGold float and no clamp (STORE17-F1, r2107).
 				if (side || result.ok)
 					session.setPartyGold(
-						session.game.partyGold + (side ? subtotal(side, row) : -subtotal(side, row)),
+						gameGetPartyGold(session) + (side ? subtotal(side, row) : -subtotal(side, row)),
 					);
 				if (!result.ok) failure ??= result.reason;
 			}
@@ -932,7 +934,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			.getControl(0x10000003)
 			.setText(storeTitleText(svc, getString, session.store.StoreName) ?? "");
 		win.getControl(0x1000002e).setText(storePC(svc).pc.getName());
-		win.getControl(0x1000002a).setText(String(session.game.partyGold));
+		win.getControl(0x1000002a).setText(String(gameGetPartyGold(session)));
 		for (const side of [0, 1]) {
 			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;
 			// buying also needs a free backpack slot per selected entry. From the inventory
@@ -1312,7 +1314,7 @@ function updateStoreIdentifyLabels(win, svc, bag) {
 	win
 		.getControl(0x10000005)
 		.setText(bag ? svc.getString(bag.StoreName) : (pc?.getName?.() ?? pc?.Name ?? ""));
-	win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
+	win.getControl(0x10000001).setText(String(gameGetPartyGold(svc)));
 }
 
 /** bindStoreIdentifyWindow (GUISTORE.py:470–509 init, :1385–1450 redraw,
@@ -1431,7 +1433,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			const flags = eligible(pc, item, session);
 			return flags & F.Select && flags & F.ID;
 		});
-		const endGold = (svc.game?.partyGold ?? 0) - session.store.IDPrice * toID.length;
+		const endGold = gameGetPartyGold(svc) - session.store.IDPrice * toID.length;
 		if (endGold < 0) {
 			Log(LogLevel.DEBUG, "GUISTORE", "Identify: insufficient gold for {} item(s)", toID.length);
 			showStoreError(svc, getString(storeStrrefs(svc).idtoocostly));
@@ -1461,7 +1463,8 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			// assigning the absolute total `gold - IDPrice * len(toID)` the precheck
 			// validated. It is not a per-item debit, so an item whose identify refused is
 			// still paid for (ST-21).
-			if (svc.game) svc.game.partyGold = endGold;
+			if (svc.game)
+				gameSetPartyGold(svc, endGold); // :1483
 			else {
 				Log(LogLevel.ERROR, "GUISTORE", "IdentifyPressed: no game to charge for slot {}", index);
 			}
@@ -1621,7 +1624,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 		const store = session.store;
 		const title = storeTitleText(svc, getString, store.StoreName);
 		if (title !== null) win.getControl(0x10000000).setText(title);
-		win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
+		win.getControl(0x10000001).setText(String(gameGetPartyGold(svc)));
 
 		const pc = storePC(svc).pc;
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
@@ -1692,7 +1695,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 			update();
 			return;
 		}
-		const gold = svc.game?.partyGold ?? 0;
+		const gold = gameGetPartyGold(svc);
 		const price = realCurePrice(cure, pc, svc);
 		if (gold < price) {
 			showStoreError(svc, getString(storeStrrefs(svc).spelltoocostly));
@@ -1828,7 +1831,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		return Number.isFinite(value) ? value : 0;
 	};
 	const setAmount = (amount) => {
-		const max = svc.game?.partyGold ?? 0;
+		const max = gameGetPartyGold(svc);
 		let number = Number.isFinite(amount) ? amount : 0;
 		if (number < 0) number = 0;
 		else if (number > max) number = max;
@@ -1845,10 +1848,10 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	function update() {
 		const title = storeTitleText(svc, getString, session.store.StoreName);
 		if (title !== null) win.getControl(0x10000007).setText(title);
-		win.getControl(0x10000008).setText(String(svc.game?.partyGold ?? 0));
+		win.getControl(0x10000008).setText(String(gameGetPartyGold(svc)));
 		// int("0"+text) tolerates empty/garbage entries the way upstream does.
 		let donation = queryInteger();
-		const gold = svc.game?.partyGold ?? 0;
+		const gold = gameGetPartyGold(svc);
 		if (donation > gold) {
 			donation = gold;
 			field.setText(String(gold));
@@ -1875,7 +1878,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		const chance = Math.min(factor * donation, 100);
 		const text = svcInner.GetRumour?.(chance, session.store.RumoursTemple ?? "") ?? -1;
 		// GUISTORE.py:1822 — `GemRB.GameSetPartyGold (gold - donation)` (STORE17-F1, r2107).
-		session.setPartyGold((svcInner.game?.partyGold ?? 0) - donation);
+		session.setPartyGold(gameGetPartyGold(svcInner) - donation);
 		const good = increaseReputation(svcInner, donation);
 		if (textarea) {
 			textarea.appendText(
@@ -2001,7 +2004,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 	function update() {
 		const title = storeTitleText(svc, getString, session.store.StoreName);
 		if (title !== null) titleLabel?.setText(title);
-		goldLabel?.setText(String(svc.game?.partyGold ?? 0));
+		goldLabel?.setText(String(gameGetPartyGold(svc)));
 		const top = Number(svc.getVar?.("TopIndex") ?? 0);
 		for (const [i, button] of rowButtons.entries()) {
 			if (!button) continue;
@@ -2304,7 +2307,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		if (portwin) portwin.setDisabled(true); // :938–940
 		const title = storeTitleText(svc, getString, session.store.StoreName);
 		if (title !== null) titleLabel?.setText(title);
-		goldLabel?.setText(String(svc.game?.partyGold ?? 0));
+		goldLabel?.setText(String(gameGetPartyGold(svc)));
 		const index = svc.getVar?.("RentIndex");
 		// Synchronize the authored radios after a scripted RentIndex write.
 		// SetVar does not redraw the controls bound through SetVarAssoc.
@@ -2342,7 +2345,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 			);
 			return;
 		}
-		const gold = svcInner.game?.partyGold ?? 0;
+		const gold = gameGetPartyGold(svcInner);
 		if (gold < price) {
 			showStoreError(svcInner, getString(storeStrrefs(svcInner).roomtoocostly)); // roomtoocostly
 			return;

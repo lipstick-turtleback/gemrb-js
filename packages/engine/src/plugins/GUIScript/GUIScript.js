@@ -1363,7 +1363,9 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		}
 		sound = overrideSound(gs, si.ItemResRef, IS_DROP);
 		if (res !== -1) {
-			game.partyGold += res; // it is gold!
+			// `game->PartyGold += res` on an ieDword (GUIScript.cpp:6973) — no narrow, no feedback
+			// message (unlike AddGold) and the sum wraps at 32 bits (rule 26).
+			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
 			const added = actor.inventory.addSlotItem(si, SLOT_ONLYINVENTORY);
 			if (added !== ASI.SUCCESS) container.addItem(si); // put it back
@@ -1390,7 +1392,8 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		sound = overrideSound(gs, si.ItemResRef, IS_GET);
 		actor.reinitQuickSlots();
 		if (res !== -1) {
-			game.partyGold += res; // it is gold!
+			// GUIScript.cpp:6997 — same ieDword sum as the withdraw arm above.
+			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
 			container.addItem(si); // Container::AddItem refreshes pile ground icons
 		}
@@ -1743,11 +1746,25 @@ export function gameGetFormation(gs, which = -1) {
 }
 
 /**
- * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `Game::GetPartyGold`, which equally reads as
- * 0 before a game exists (`pst/MessageWindow.py:109` prints it into the dialog pane).
+ * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `int Gold = game->PartyGold;`: the binding
+ * **narrows** the ieDword purse to `int`, which is why every GUI page prints a negative purse for
+ * a pattern above 2^31. It equally reads as 0 before a game exists
+ * (`pst/MessageWindow.py:109` prints it into the dialog pane).
  */
 export function gameGetPartyGold(gs) {
-	return gs.game?.partyGold ?? 0;
+	return (gs.game?.partyGold ?? 0) | 0;
+}
+
+/**
+ * GemRB.GameSetPartyGold (GUIScript.cpp:4900–4915) — `PARSE_ARGS("i|i")` narrows the argument to
+ * `int`, then either `AddGold(Gold)` or `PartyGold = Gold`, which is an int→ieDword conversion:
+ * the field keeps the bit pattern (rule 26).
+ */
+export function gameSetPartyGold(gs, gold, flag = 0) {
+	if (!gs.game) return scriptError("GameSetPartyGold", "no game");
+	if (flag) gs.game.addGold?.(gold | 0);
+	else gs.game.partyGold = gold >>> 0;
+	return null;
 }
 
 /**
@@ -3542,13 +3559,8 @@ export const PY_BINDINGS = Object.freeze({
 	GetSelectedSize: (gs) => gs.game?.selected?.length ?? 0,
 	/** GameGetPartyGold (GUIScript.cpp:4877–4887) — see the exported helper. */
 	GameGetPartyGold: gameGetPartyGold,
-	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — flag adds instead of assigning. */
-	GameSetPartyGold: (gs, gold, flag = 0) => {
-		if (!gs.game) return scriptError("GameSetPartyGold", "no game");
-		if (flag) gs.game.addGold?.(gold);
-		else gs.game.partyGold = gold | 0;
-		return null;
-	},
+	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — see the exported helper. */
+	GameSetPartyGold: (gs, gold, flag = 0) => gameSetPartyGold(gs, gold, flag),
 	/** GameGetFormation (GUIScript.cpp:4931–4953) — see the exported helper. */
 	GameGetFormation: gameGetFormation,
 	/** GameSetFormation (GUIScript.cpp:4966–4990). */
@@ -4142,8 +4154,11 @@ export const PY_BINDINGS = Object.freeze({
 		const identified = (si.Flags & IE_INV_ITEM.IDENTIFIED) !== 0;
 		// :7707 — `int price = item->Price * store->SellMarkup / 100;`: both factors
 		// are `ieDword`, so the product wraps mod 2^32 before the division (UI-INT-8).
-		let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100);
-		price *= si.Usages[0];
+		// `int price = item->Price * store->SellMarkup / 100;` — the ieDword product wraps, the
+		// division is unsigned, and the result narrows into an `int` (GUIScript.cpp:7707).
+		let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100) | 0;
+		// `price *= si->Usages[0];` — int arithmetic, so the product wraps at 32 bits too.
+		price = Math.imul(price, si.Usages[0]) | 0;
 		if (price < 1) price = 1; // :7002 "is this correct?"
 		return {
 			ItemResRef: si.ItemResRef,

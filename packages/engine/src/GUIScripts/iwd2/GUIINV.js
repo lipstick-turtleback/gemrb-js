@@ -25,6 +25,7 @@ import { Size } from "../../core/Region.js";
 import { IE } from "../../includes/ie_stats.js";
 import {
 	controlSetVarAssoc,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getPlayerPortrait,
@@ -318,7 +319,7 @@ export function refreshInventoryWindow(svc) {
 	window.getControl(0x10000038)?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS))); // :197–199 — GetPlayerStat
 	window.getControl(0x10000039)?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS))); // :201–203
 	window.getControl(0x1000003a)?.setText(String(getPlayerStat(pc, IE.IE_MAXHITPOINTS))); // :205–207 — GetPlayerStat
-	window.getControl(0x10000040)?.setText(String(svc.gs.getGame()?.partyGold ?? 0)); // :209–211
+	window.getControl(0x10000040)?.setText(String(gameGetPartyGold({ game: svc.gs.getGame() }))); // :209–211
 	// :213–230 — the four swatches read the BASE stat and keep the low byte.
 	for (const [id, stat] of [
 		[62, IE.IE_MAJOR_COLOR],

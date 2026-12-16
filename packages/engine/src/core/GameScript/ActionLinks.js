@@ -938,7 +938,9 @@ export const actionLinksBatch = [
 		(_sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			let gold = game.partyGold;
+			// Actions.cpp:2901 — `int gold = core->GetGame()->PartyGold;`: the *signed* value, so a
+			// purse above 2^31 reads negative and the compare/add below run the other way (rule 26).
+			let gold = game.partyGold | 0;
 			if (gold > action.int0Parameter) gold = action.int0Parameter;
 			game.addGold(-gold);
 		},
@@ -6537,7 +6539,9 @@ export const actionLinksBatch = [
 			if (res !== -1) {
 				// it is gold and we got the party pool
 				if (scr.isInExtendedParty()) {
-					runtime.matching.game.partyGold += res;
+					// Actions.cpp:6388 — `core->GetGame()->PartyGold += res;` on an ieDword: the sum
+					// wraps at 32 bits (rule 26). The action deliberately skips AddGold's message.
+					runtime.matching.game.partyGold = (runtime.matching.game.partyGold + res) >>> 0;
 				} else {
 					scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) + res);
 				}
