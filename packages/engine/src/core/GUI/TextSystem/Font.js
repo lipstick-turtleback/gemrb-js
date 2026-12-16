@@ -391,10 +391,12 @@ export class Font {
 		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
-			// `ieWord chrW = curGlyph.size.w` (:551) — a 16-bit unsigned advance, so the kerning
-			// subtraction wraps like the C++ and a glyph narrower than its left kerning becomes a
-			// huge step instead of a negative one (the same `& 0xffff` stringSize keeps at :377).
-			let chrW = g.size.w;
+			// `ieWord chrW = curGlyph.size.w;` (:551) — a 16-bit unsigned advance on **every**
+			// iteration, so both the first glyph's width and the kerning subtraction wrap like the
+			// C++ (the same `& 0xffff` stringSize keeps at :377). The port truncated only inside the
+			// `i > 0` branch, leaving the first glyph at full width where upstream wraps at 65536
+			// (TA28-5, r2118).
+			let chrW = g.size.w & 0xffff;
 			if (i > 0) {
 				chrW =
 					(chrW - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) & 0xffff;

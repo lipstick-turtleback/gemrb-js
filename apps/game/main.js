@@ -24,10 +24,8 @@ import {
 	getFogRenderer,
 	getMusicLoop,
 	getWindowManager,
-	getWindowPack,
 	getWorldMapNames,
 	HCStrings,
-	hasWideScreenMod,
 	IE,
 	isBG2OrEE,
 	LOG_LEVEL,
@@ -846,16 +844,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
 	});
 	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
-	const hudPack = getWindowPack({
-		width: canvas.width,
-		height: canvas.height,
-		isAnyEE: eng.isEE,
-		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
-		// GUICommon.py:44 — upstream asks GameCheck.HasWideScreenMod() itself; the engine
-		// facade answers it from weidu.log through boot's readTextFile seam (wave-17 S6-10),
-		// so the host computes no policy of its own.
-		hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc()),
-	});
+	// GUICommon.GetWindowPack (GUICommon.py:21–53) is the engine's law: the same pack the GUIScripts
+	// ask their facade for is the one this CHU loader opens, so the host computes no policy of its
+	// own (it used to pass `isAnyEE: eng.isEE` alone, which asked PST:EE for a GUIW10 it does not
+	// ship — no HUD at all; WP28-2, r2118).
+	const hudPack = eng.getWindowPack();
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
 	// Interface::Init (Interface.cpp:1086–1092, Video::SetEventMgr Video.cpp:166–171): the

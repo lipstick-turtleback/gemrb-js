@@ -47,7 +47,10 @@ export class ScrollBar extends Control {
 		// Init (ScrollBar.h:70–83): expand to fit the widest image.
 		const width = Math.max(this.frame.w, ...frames.map((sprite) => sprite?.Frame.w ?? 0));
 		this.setFrameSize({ w: width, h: this.frame.h });
-		this.setValueRange(0, this.sliderPxRange());
+		// ScrollBar.h:70–83 — `SetValueRange(0, SliderPxRange())` takes a `value_t`, so the int the
+		// helper computes narrows the unsigned way: a bar shorter than its own chrome gets
+		// 4294967287, not -9 (TA28-1, r2118).
+		this.setValueRange(0, this.sliderPxRange() >>> 0);
 	}
 
 	setImages(images) {
@@ -112,7 +115,13 @@ export class ScrollBar extends Control {
 	 * `.y` unconditionally are upstream's own FIXME (:144, :162). */
 	axisPosFromValue() {
 		if (this.max <= this.min) return new Point();
-		const xy = Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
+		// ScrollBar.cpp:44 — `Round(...)`: `std::round` moves a half **away from zero**, where
+		// `Math.round` sends it to +∞, so a bar shorter than its chrome drew its thumb one pixel off
+		// at the negative half (TA28-2, r2118).
+		const raw = (this.sliderPxRange() / (this.max - this.min)) * this.value;
+		// `int xy = round(...)` (ScrollBar.cpp:79) — `round(-0.0)` is `-0.0` in JS but the
+		// assignment to `int` has no negative zero, so the narrowing is part of the law.
+		const xy = (Math.sign(raw) * Math.round(Math.abs(raw))) | 0;
 		return this.state & SLIDER_HORIZONTAL ? new Point(xy, 0) : new Point(0, xy);
 	}
 
@@ -134,7 +143,20 @@ export class ScrollBar extends Control {
 
 	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
 	scrollBySteps(steps) {
-		this.setValue(this.value + steps * this.stepIncrement);
+		// ScrollBar.cpp:86–92 — `int val = GetValue() + (steps * StepIncrement);` then
+		// `value_t clamped = Clamp<int>(val, range.first, range.second);`. The template's
+		// parameters are **int**, so both range endpoints narrow before the clamp
+		// (`globals.h:263–266`, `std::max(lower, std::min(n, upper))`): a bar whose range still is
+		// `BindDictVariable`'s default `(0, value_t max)` (`Control.h:169`, `Control.cpp:24`)
+		// narrows its upper bound to -1, `Clamp<int>(v, 0, -1)` answers 0 for every argument, and an
+		// arrow press on such a bar collapses the value to 0 instead of stepping. Reachable from
+		// shipped scripts — `iwd2/GUIREC.py:448` and `iwd2/SPParty.py:38` bind `TopIndex` on a bar
+		// no ScrollView re-ranges — so the port reproduces it (TA28-3, r2118).
+		const value = ((this.getValue() | 0) + steps * this.stepIncrement) | 0;
+		const [lower, upper] = this.getValueRange();
+		const lo = lower | 0;
+		const hi = upper | 0;
+		this.setValue(Math.max(lo, Math.min(value, hi)) >>> 0);
 	}
 
 	/** ScrollUp (ScrollBar.cpp:94–97) — up is -1 step. */
@@ -225,15 +247,17 @@ export class ScrollBar extends Control {
 	onMouseDown(point) {
 		if (point.x < 0 || point.x > this.frame.w) return false;
 		const upHeight = this.getFrameHeight(ScrollBarImage.UpUnpressed);
+		// ScrollBar.cpp:169–178 — the press branches are `State |= UP_PRESS; ScrollUp(); return
+		// true;` and its mirror: no repaint of their own. The only redraw comes from `SetValue`
+		// (`Control.cpp:124–130`) when the value actually moves, so pressing an arrow that cannot
+		// move the bar repaints nothing upstream (TA28-4, r2118 — the port added one MarkDirty each).
 		if (point.y <= upHeight) {
 			this.state |= UP_PRESS;
-			this.markDirty();
 			this.scrollUp();
 			return true;
 		}
 		if (point.y >= this.frame.h - this.getFrameHeight(ScrollBarImage.DownUnpressed)) {
 			this.state |= DOWN_PRESS;
-			this.markDirty();
 			this.scrollDown();
 			return true;
 		}

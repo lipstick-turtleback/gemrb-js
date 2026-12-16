@@ -938,8 +938,15 @@ export function exportCreature(actor, services = {}) {
 	cre.moraleRecovery = byte(base[IE.IE_MORALERECOVERYTIME]);
 	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back (not for PST, :2263)
 	// GemRB always holds the CRE's script names; without a script runtime the loaded names stand in.
-	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map(
-		(slot, i) => actor.getScript(slot, true) || (actor.creScripts?.[i] ?? ""),
+	// A slot whose name is `None` is *not* held: `Scriptable::SetScript` skips it
+	// (Scriptable.cpp:133–138, "NONE is an 'invalid' script name, seldom used to reset the slot"),
+	// so `Actor::GetScript(idx, true)` answers "" for it and `PutHeader` writes eight NULs
+	// (CREImporter.cpp:2271–2275). The `creScripts` fallback used to restore the literal name and the
+	// port wrote `None` where the oracle writes blanks — 799/810 BG2:EE, 375/400 BG1:EE,
+	// 348/400 IWD:EE creatures (CRE-27-2, r2118).
+	const heldScript = (ref) => (ref && String(ref).toUpperCase() !== "NONE" ? ref : "");
+	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map((slot, i) =>
+		heldScript(actor.getScript(slot, true) || (actor.creScripts?.[i] ?? "")),
 	);
 
 	if (isPst) {

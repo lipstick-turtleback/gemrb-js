@@ -22,6 +22,7 @@ import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.j
 import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
 import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { setPvrzPageSource } from "../plugins/PVRZImporter/PVRZImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
@@ -40,6 +41,7 @@ import {
 	getScriptingView,
 	getViews,
 	getWindow,
+	setGuiDictionary,
 	setLabelFeatureProvider,
 	viewAddAlias,
 } from "./GUI/GUIScriptInterface.js";
@@ -71,6 +73,7 @@ import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { CFGCache, Verbal } from "./Scriptable/Actor.js";
 import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { ScriptEngine } from "./ScriptEngine.js";
 import { Spellbook } from "./Spellbook.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
@@ -5043,4 +5046,19 @@ export function destroyInterface() {
 	tooltipBackgroundStore = null;
 	timers.length = 0;
 	setTimerClock(null);
+	// PluginMgr::RunCleanup (PluginMgr.cpp:63–68), which upstream runs once at exit (GemRB.cpp:59).
+	// The port re-boots in one realm, so the teardown is the analogue: importers keep module-level
+	// caches (ITMImporter's lazy proftype rows capture the caller's `loadTable` closure, which
+	// reaches the whole boot scope) and nothing released them — one boot's closure pinned every
+	// later boot's graph, 68.7 MB heap + 124.9 MB ArrayBuffers measured on BG2:EE (CACHE28-1, r2118).
+	PluginMgr.Get().runCleanup();
+	// The four statics a boot installs through a seam and never removes: the label feature provider
+	// (setWindowManager), the GUI dictionary (setGuiDictionary), ScriptEngine's scripting refs and
+	// the PV​RZ page source. Upstream's equivalents are process statics destroyed with the Interface
+	// (~Interface, Interface.cpp:676–699), so a teardown must clear them or boot 2 inherits boot 1's
+	// WindowManager, Game and scheduler (CACHE28-4/5/7, r2118).
+	setLabelFeatureProvider(null);
+	setGuiDictionary(new Map());
+	ScriptEngine.GUIDict.clear();
+	setPvrzPageSource(null);
 }

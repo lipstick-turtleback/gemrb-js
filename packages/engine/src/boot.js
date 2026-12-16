@@ -2063,7 +2063,7 @@ export function createResourceCache(
 			])
 				m.clear();
 			avatarRows = null;
-			// GameData::factory (Factory.h:31, `GetFactoryObject`/`AddFactoryObject`) memoises one
+			// GameData::factory (Factory.h:24,29, `AddFactoryObject`/`GetFactoryObject` over `fobjects`) memoises one
 			// object per distinct BAM/BMP, and upstream never releases it because the process ends.
 			// The port re-boots in one page, so the teardown must let go: measured on BG2:EE after
 			// a 40-area sweep, 182 AnimationFactory objects were still reachable here holding 55 MB
@@ -6153,10 +6153,9 @@ export async function bootEngine({
 	 * stack (WindowManager + pack) arrives through guiHooks; scripting aliases
 	 * resolve first, exactly like the Python GetView. */
 	function dialogGuiSvc() {
-		return {
+		const svc = {
 			...(guiHooks.windowServices ?? {}),
 			windowManager: guiHooks.windowManager ?? null,
-			windowPack: guiHooks.windowPack ?? (() => ""),
 			getView: (name, id = 0) =>
 				getScriptingView(name, id) ?? guiHooks.windowServices?.getView?.(name, id) ?? null,
 			/** GemRB.GetAreaInfo (GUIScript.cpp:12699–12711) — the current area resref plus
@@ -6319,10 +6318,6 @@ export async function bootEngine({
 			 * scripting side holds actor handles, so the slot form is accepted too. */
 			getPCStats: (which) => guiScript.GetPCStats?.(guiScript, which) ?? null,
 			maxPartySize: dictionary.get("MaxPartySize") ?? 6, // GameCheck.py:13
-			/** GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot by
-			 * the host that owns the CHU pack (apps/game publishes it through
-			 * guiHooks.windowPack); an empty pack means "not resolved yet". */
-			getWindowPack: () => guiHooks.windowPack?.() ?? "",
 			// GameCheck.py:13–78 game-family flags. Some scripts read the plain fields
 			// (`svc.isIWD2` in Clock.js:30, `svc.isBG2OrEE` in MenuWindow.js:199) while
 			// others call the GameCheck functions over `svc.gameType` — both are derived
@@ -6334,6 +6329,15 @@ export async function bootEngine({
 			// install-level flags above.
 			isTOB: gameCheckIsTOB(guiFamilyFlagsProbe()),
 		};
+		// GUICommon.GetWindowPack (GUICommon.py:21–53): the pack is the *script* law, computed from
+		// this facade's own SV_WIDTH/SV_HEIGHT + HasResource, exactly as the Python reads the globals.
+		// A host that opened a specific pack overrides it (apps/game pins the pack its CHU loader
+		// used); the seam used to be the ONLY answer, so a host-less boot fed "" to every pack site
+		// and the death window never loaded (WP28-1, r2118).
+		const pack = () => guiHooks.windowPack?.() || GUICommonGui.windowPack(svc);
+		svc.windowPack = pack;
+		svc.getWindowPack = pack;
+		return svc;
 	}
 
 	/**
@@ -7091,6 +7095,12 @@ export async function bootEngine({
 			 * upstream returns. */
 			canLevelUp: (actor) => Boolean(actor && canLevelUp(actor, gameData, classTables).can),
 		};
+		// GUICommon.GetWindowPack (GUICommon.py:21–53) for the scripts that run against this facade
+		// (MessageWindow, PartyReform, Container, GUICommonWindows:25): the same law, the same host
+		// override as dialogGuiSvc (WP28-1, r2118).
+		const packForFacade = () => guiHooks.windowPack?.() || GUICommonGui.windowPack(svc);
+		svc.windowPack = packForFacade;
+		svc.getWindowPack = packForFacade;
 		// The Python module surface the C++ method table registers
 		// (GUIScript.cpp:12811–13136): every binding is reachable under its own name.
 		// Wave 18 W18-S5-03: four binding reads (`gs.keyMap`, `gs.runKeymapFunction`,
@@ -8658,6 +8668,18 @@ export async function bootEngine({
 		// host queues a SaveGame holder, then drains flags each frame.
 		queueLoadGame,
 		pumpFlags,
+		/** GUICommon.GetWindowPack (GUICommon.py:21–53) for the host: the same pack the scripts ask
+		 * their facade for, so the CHU loader and the GUIScripts cannot disagree (WP28-1, r2118). */
+		getWindowPack: () => GUICommonGui.windowPack(guiScriptSvc()),
+		/** The whole teardown a re-boot performs (`~Interface` + the resource cache), for a host that
+		 * closes the game without booting another one — a browser tab that goes back to the picker.
+		 * Upstream never needs it (the process ends); before this accessor the only way to release a
+		 * boot's graph was to start another boot (CACHE28-6, r2118). Idempotent. */
+		dispose() {
+			activeResourceCache?.dispose?.();
+			activeResourceCache = null;
+			destroyInterface();
+		},
 		/** Drop the armed start script (Interface.cpp:408) — headless harnesses only (tests,
 		 * soak probes); see Interface.js clearNextScript. Hosts use armDevStart. */
 		clearNextScript: interfaceClearNextScript,

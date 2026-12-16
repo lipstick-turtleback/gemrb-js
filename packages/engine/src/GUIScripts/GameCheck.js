@@ -191,8 +191,16 @@ export function hasCA(svc) {
  * like every other engine path, hosts map it to their separator.
  */
 export function hasMod(svc, modName) {
-	const gamePath = svc?.getSystemVariable?.(SV_GAMEPATH) ?? "";
-	const weiduLogPath = `${gamePath}/weidu.log`;
+	// GemRB.GetSystemVariable(SV_GAMEPATH) answers the path or, when it is unset, the int 0
+	// (GUIScript.cpp:9690–9696) — `os.path.join(0, "weidu.log")` raises upstream, so the port names
+	// the miss and keeps the InterfaceConfig default "." (InterfaceConfig.h:38).
+	const raw = svc?.getSystemVariable?.(SV_GAMEPATH);
+	const gamePath = typeof raw === "string" && raw.length ? raw : null;
+	if (gamePath === null && raw !== 0 && raw !== undefined) {
+		Log(LogLevel.WARNING, "GameCheck", "HasMod: SV_GAMEPATH is not a path ({})", raw);
+	}
+	const base = gamePath ?? ".";
+	const weiduLogPath = `${base}/weidu.log`;
 	const readTextFile = svc?.readTextFile;
 	if (!readTextFile) {
 		Log(

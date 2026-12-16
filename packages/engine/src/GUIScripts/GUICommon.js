@@ -14,9 +14,18 @@ import { ColorWhite } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, getPlayerStat, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, getPlayerStat, SV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import {
+	hasWideScreenMod,
+	isAnyEE,
+	isBG1,
+	isBG2OrEE,
+	isHOW,
+	isIWD1,
+	isIWD2,
+	isPST,
+} from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
 import { getRace as getIwd2RaceRow } from "./iwd2/IDLUCommon.js";
 import { learnSpellCopies } from "./Spellbook.js";
@@ -50,16 +59,12 @@ export function setSaveDir(svc) {
 }
 
 /**
- * GetWindowPack (GUICommon.py:21–71) — pick the GUIW* CHU window pack by screen
- * size and resource presence. GemRB reads SV_WIDTH/SV_HEIGHT from the video
- * driver (GUIScript.cpp:7481–7494 → VideoDriver::GetWidth/Height); our engine
- * has no video driver, so the host passes its screen dimensions through the
- * `width`/`height` params (port seam, docs/engine/decisions.md). `hasChu` is
- * the HasResource("GUIW##", RES_CHU, 1) seam — GameData::exists silent
- * (ResourceManager.cpp:120–163). PST/BG1's pack choice in GetWindowPack
- * (GUICommon.py:20–48) and the
- * widescreen-mod branch (:42–46) are ported but boot only supports BG2, so
- * the game checks arrive as flags the host derives from the game type.
+ * GetWindowPack's pure core (GUICommon.py:21–71) — pick the GUIW* CHU window pack from a screen
+ * size, the game family and the packs the install ships. `windowPack(svc)` below is the law as the
+ * scripts call it; this form exists so the branch table can be driven directly by a test.
+ * @param {{width: number, height: number, isPST?: boolean, isBG1?: boolean, isAnyEE?: boolean,
+ *   hasWideScreenMod?: boolean, hasChu: (ref: string) => boolean}} args
+ * @returns {string} the pack resref
  */
 /**
  * GetAbilityBonus (GUICommon.py:95–97) — the AD&D ability modifier: `Ability // 2 - 5`.
@@ -96,12 +101,47 @@ export function getWindowPack({
 		if (height >= 1500 && hasChu("GUIW20")) return "GUIW20";
 		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
 		if (height >= 768 && width > 1200 && hasChu("GUIW13")) return "GUIW13";
-		return "GUIW10";
+		// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118). Upstream returns
+		// "GUIW10" unconditionally here (GUICommon.py:58–59), but PST:EE ships no GUIW10 — its packs
+		// are GUIWORLD and GUIW08 (chitin.key; GemRB's own unhardcoded/pst/guiw08.chu) — so
+		// `GameCheck.IsAnyEE()` sends PST:EE to a pack that does not exist and the HUD load fails
+		// outright. Guarding the fallback with the same HasResource probe the two branches above use
+		// answers GUIWORLD for PST:EE and is unchanged for every BG:EE/BG2:EE install.
+		return hasChu("GUIW10") ? "GUIW10" : defaultPack;
 	}
 	if (height >= 768 && hasChu("GUIW10")) return "GUIW10"; // GUICommon.py:62–63
 	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65
 	// fallback to the smallest resolution (GUICommon.py:68)
 	return defaultPack;
+}
+
+/**
+ * GetWindowPack (GUICommon.py:21–53) as the GUIScripts call it: `GemRB.GetSystemVariable(SV_WIDTH/
+ * SV_HEIGHT)`, `GameCheck.IsPST/IsBG1/IsAnyEE`, `GameCheck.HasWideScreenMod` and
+ * `GemRB.HasResource(pack, RES_CHU, 1)`. The Python reads these globals directly; the port reads
+ * them off the facade (`svc`), so a host-less boot answers the same pack a hosted one does — the
+ * `guiHooks.windowPack ?? ""` seam it used to read answered `""` whenever no host was attached,
+ * which is not nullish, so the `?? "GUIW"` fallback could never fire and GUIWORLD's window 17 (the
+ * death screen) failed to load (WP28-1, r2118).
+ * @param {object} svc the GUIScript facade
+ * @returns {string} the pack resref
+ */
+export function windowPack(svc) {
+	// GUIScript.cpp:9657–9697 — SV_WIDTH/SV_HEIGHT are the ints in InterfaceConfig; a value the port
+	// cannot answer stays on the InterfaceConfig default (640×480), and `| 0` is the C int.
+	const sv = (index, fallback) => {
+		const value = svc?.getSystemVariable?.(index);
+		return Number.isFinite(value) ? value | 0 : fallback;
+	};
+	return getWindowPack({
+		width: sv(SV.Width, 640),
+		height: sv(SV.Height, 480),
+		isPST: isPST(svc),
+		isBG1: isBG1(svc),
+		isAnyEE: isAnyEE(svc),
+		hasWideScreenMod: hasWideScreenMod(svc),
+		hasChu: (ref) => Boolean(svc?.hasResource?.(ref, SClassID.IE_CHU_CLASS_ID, 1)),
+	});
 }
 
 /**

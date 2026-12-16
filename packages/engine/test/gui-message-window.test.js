@@ -82,10 +82,28 @@ test("GetWindowPack: EE screen-size ladder", () => {
 	assert.equal(ee(1920, 1080, "GUIW13"), "GUIW13");
 	// h≥768 && w>1200 → GUIW13; at w≤1200 the same GUIW13 is skipped.
 	assert.equal(ee(1366, 768, "GUIW13"), "GUIW13");
-	assert.equal(ee(1024, 768, "GUIW13"), "GUIW10");
-	// Below the 13/19 gates (or without the art) EE always lands on GUIW10.
-	assert.equal(ee(800, 600), "GUIW10");
-	assert.equal(ee(1024, 767, "GUIW13"), "GUIW10");
+	assert.equal(ee(1024, 768, "GUIW13", "GUIW10"), "GUIW10");
+	// Below the 13/19 gates (or without the art) EE lands on GUIW10.
+	assert.equal(ee(800, 600, "GUIW10"), "GUIW10");
+	assert.equal(ee(1024, 767, "GUIW13", "GUIW10"), "GUIW10");
+	// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118): upstream's last EE
+	// branch names GUIW10 whether the install ships it or not, which sends PST:EE (GUIWORLD +
+	// GUIW08 only) to a pack that does not exist and the HUD load fails. The fallback is guarded
+	// by the same HasResource probe the branches above use, so an install without GUIW10 gets its
+	// family default — GUIWORLD for PST, GUIW for the rest — and every real BG:EE/BG2:EE/IWD:EE
+	// install is unchanged.
+	assert.equal(ee(800, 600), "GUIW");
+	assert.equal(ee(800, 600, "GUIWORLD"), "GUIW");
+	assert.equal(
+		getWindowPack({
+			width: 800,
+			height: 600,
+			isAnyEE: true,
+			isPST: true,
+			hasChu: hasChu("GUIWORLD"),
+		}),
+		"GUIWORLD",
+	);
 });
 
 /** Non-EE chain (GUICommon.py:53–71): GUIW10 @768 → GUIW08 @600 → default. */

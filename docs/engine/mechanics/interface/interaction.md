@@ -465,3 +465,26 @@ Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both 
   value after it, which is a different law twice. 17 slider sites share `optSlider`, and
   `gameplayOptionDefaults` now agrees with the vendored `unhardcoded/shared/defaults.ini`
   (OPT-27-1/2). The Hotkeys stub is one function (`GUIOPT.py:528–531`), not two (OPT-27-4).
+
+## The window pack and the scroll bar's value law (r2118)
+
+- **The pack is chosen by the script, from the screen and the install.** `GUICommon.GetWindowPack()`
+  (`GUICommon.py:21–53`) reads `SV_WIDTH`/`SV_HEIGHT`, `GameCheck.IsPST/IsBG1/IsAnyEE`,
+  `HasWideScreenMod()` and `HasResource(pack, RES_CHU, 1)`, and returns `GUIW20` (h≥1500) → `GUIW19`
+  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
+  `GUIW08` @600 → the family default (`GUIWORLD` for PST, `GUIW` otherwise); a wide-screen-modded
+  non-BG1/PST install always takes `GUIW10`. The port now answers this from both GUI facades
+  (`GUICommon.windowPack(svc)`), so a host-less boot resolves the same pack a hosted one does, and the
+  host asks the engine (`eng.getWindowPack()`) instead of computing its own. **One deviation, marked
+  and ledgered:** the EE arm's final `GUIW10` is guarded by the same `HasResource` probe as the
+  branches above it, because PST:EE ships only `GUIWORLD` and `GUIW08` — unguarded, PST:EE called
+  `LoadWindow` on a pack that does not exist and had no HUD at all (WP28-2).
+- **A scroll bar's range and value are `value_t`, and `Clamp<int>` narrows before clamping.**
+  `Init` stores `SliderPxRange()` through `SetValueRange(0, …)` as an unsigned value (a bar shorter
+  than its chrome gets 4294967281, not −15); `AxisPosFromValue` uses `std::round`'s
+  away-from-zero tie rule; and `ScrollBySteps` narrows **both** range endpoints to `int` before the
+  clamp (`ScrollBar.cpp:88–91`, `globals.h:263–266`), so a bar still on `BindDictVariable`'s default
+  `(0, value_t max)` collapses to 0 rather than stepping. The press branches of `OnMouseDown` issue no
+  repaint of their own — the only redraw comes from `SetValue` when the value actually moves
+  (`Control.cpp:124–130`). `Font::StringSizeWidth` truncates **every** glyph advance to `ieWord`
+  (`Font.cpp:551`), the first one included (TA28-1…5).

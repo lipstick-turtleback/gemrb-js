@@ -76,10 +76,15 @@ driver dimensions** — in the browser that is the SDL window's size, which
 and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
-`GUIW08`/`GUIW`. The host passes `canvas.width/height` (the backing store the
-SDL window set, i.e. the video mode) plus `gameData.exists(name, IE_CHU_CLASS_ID)`
-as the probe seam (`apps/game/main.js:848–857`), so a demo disc lacking
-`GUIW13/19/20` lawfully falls to `GUIW10`.
+`GUIW08`/`GUIW`. The port answers the same ladder in one place,
+`GUICommon.windowPack(svc)` (`GUIScripts/GUICommon.js`): it reads `SV_Width`/
+`SV_Height` off the facade (InterfaceConfig's `640`/`480` initialisers behind
+the video mode the host set) and probes with the facade's own `hasResource(ref,
+IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
+`GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
+its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
+one function (`eng.getWindowPack()`, `apps/game/main.js:851`), so the CHU loader
+and the GUIScripts cannot disagree.
 
 ## Message-window background (MWinBG)
 

@@ -823,3 +823,13 @@ Three write-side laws that only a re-save shows, each pinned in `r2117-round27-p
   was declared and read but never given. Before that, quitting kept the roster and a `No`
   `protagonistMode`, which disables the _next_ session's `EveryoneDead` check — a load after a quit
   inherited a party-invalid state (GO-27-1).
+
+## A reader-side memory must not overrule a writer-side skip (r2118)
+
+`Scriptable::SetScript` deliberately does not hold a script named `NONE`/`None`
+(`Scriptable.cpp:133–138`), so `Actor::GetScript(idx, empty=true)` answers `""` for such a slot and
+`PutActor` writes eight NULs (`CREImporter.cpp:2271–2275`). The port kept the file's names in
+`actor.creScripts` as a stand-in for a missing script runtime and let that fallback restore the
+literal name, so a re-save wrote `None` where the oracle writes blanks — 799 of 810 BG2:EE, 375 of 400
+BG1:EE and 348 of 400 IWD:EE creatures (CRE-27-2). The fallback still stands in for a _real_ name; it
+now filters the skipped one.

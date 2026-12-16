@@ -18,6 +18,7 @@ import { GFFlags } from "../../core/globals.js";
 import { IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC, ITMExtHeader, Item, PROJ } from "../../core/Item.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { PluginMgr } from "../../core/PluginMgr.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
@@ -82,6 +83,16 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 
 let proficiencyRows = [];
 let proficiencyLoader = null;
+
+// The lazy proftype.2da cache keeps the caller's `loadTable` closure, and in a boot that closure
+// reaches the whole engine scope (Game, GameData, the script runtime). Upstream's statics are plain
+// ints and `PLUGIN_CLEANUP(Cleanup)` releases them through `PluginMgr::RunCleanup()`
+// (GemRB.cpp:59); the port's PluginMgr had the hook and no registrations, so one boot's closure
+// pinned every later boot's graph (CACHE28-1, r2118).
+PluginMgr.Get().registerCleanup(() => {
+	proficiencyRows = [];
+	proficiencyLoader = null;
+});
 
 /** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested (itm-decode.test.js). */
 function getProficiency(itemType, loadTable) {

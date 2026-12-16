@@ -25,7 +25,7 @@ function isEmptyResRef(resRef) {
 /** Factory (Factory.h:18–33). */
 export class Factory {
 	constructor() {
-		this.fobjects = []; // Factory.h:31 (vector<object_t>)
+		this.fobjects = []; // Factory.h:29 (std::vector<object_t> fobjects)
 	}
 
 	/** AddFactoryObject (Factory.cpp:9–12). */

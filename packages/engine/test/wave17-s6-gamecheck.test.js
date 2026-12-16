@@ -96,10 +96,13 @@ test("W17-S6-10: a real boot wires readTextFile and the host asks the engine for
 		"the GUI-script facade supplies the seam in a production boot",
 	);
 	assert.match(boot, /export function createLooseTextReader\(filesystem\)/);
+	// r2118 (WP28-1): the host no longer computes the pack at all — it asks the engine, whose own
+	// law (`GUICommon.windowPack`) reads the wide-screen answer from the facade.
 	const host = source("apps/game/main.js");
+	assert.match(host, /const hudPack = eng\.getWindowPack\(\);/, "the host asks the engine");
 	assert.match(
-		host,
-		/hasWideScreenMod: hasWideScreenMod\(eng\.guiScriptSvc\(\)\)/,
-		"GUICommon.py:44 — the host asks the engine instead of defaulting to false",
+		source("packages/engine/src/GUIScripts/GUICommon.js"),
+		/hasWideScreenMod: hasWideScreenMod\(svc\)/,
+		"GUICommon.py:44 — the pack law asks GameCheck through the facade",
 	);
 });

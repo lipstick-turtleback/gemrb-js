@@ -4,7 +4,7 @@
 // SCREENTEXT-27-1/2  OverHeadText reads the live `core->Time` (ticksPerSec / defaultTicksPerSec /
 //                    ticks2Ms) instead of a hard-coded 15, and its Ticks2Ms fallback wraps like
 //                    `Interface.h:116`'s `unsigned int`.
-// CACHE-27-F2/F5     `dispose()` releases the previous boot's `GameData::factory` (Factory.h:31);
+// CACHE-27-F2/F5     `dispose()` releases the previous boot's `GameData::factory` (Factory.h:29);
 //                    `memoSizes()` makes the memo bounds observable.
 // OPT-27-1/2/4       a slider's `Control_SetVarAssoc` quantises and writes back
 //                    (GUIScript.cpp:1876–1880, Slider.cpp:84–90); `gameplayOptionDefaults` agrees
@@ -109,7 +109,7 @@ test("SCREENTEXT-27-2: the Ticks2Ms fallback wraps like an unsigned int", () => 
 // ---- CACHE-27-F2/F5: teardown releases the Factory registry --------------------------------
 
 test("CACHE-27-F2: dispose() empties the GameData Factory it was attached", () => {
-	// Factory.h:31 `std::vector<FactoryObject*> fobjects` — upstream never releases it because the
+	// Factory.h:29 `std::vector<object_t> fobjects` — upstream never releases it because the
 	// process ends; the port re-boots in one page, so dispose() must (CACHE-27-F2).
 	const cache = createResourceCache({
 		scheduler: { getBytesSync: () => null, hasSync: () => false },

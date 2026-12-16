@@ -44,10 +44,21 @@ test("GetSystemVariable reports the InterfaceConfig attributes by index", () => 
 	assert.equal(getSystemVariable(-1, services), -1);
 	// TouchInputEnabled is the EventMgr static (interface read, not config).
 	assert.equal(getSystemVariable(SV.Touch, { ...services, touchInput: () => false }), 0);
-	// An InterfaceConfig that never loaded still answers with the type's empty value.
-	assert.equal(getSystemVariable(SV.Width, { config: {} }), 0);
-	assert.equal(getSystemVariable(SV.GamePath, { config: {} }), "");
-	assert.equal(getSystemVariable(SV.INIConfig, {}), "");
+	// An InterfaceConfig that never loaded answers its own member initialisers (InterfaceConfig.h:
+	// Bpp 32 :83, Width 640 :70, Height 480 :71, GamePath "." :38), and an unset PATH answers the
+	// int 0 — `if (path.length()) PyString else PyLong(value)` (GUIScript.cpp:9690–9696), never "".
+	assert.equal(getSystemVariable(SV.Bpp, { config: {} }), 32);
+	assert.equal(getSystemVariable(SV.Width, { config: {} }), 640);
+	assert.equal(getSystemVariable(SV.Height, { config: {} }), 480);
+	assert.equal(getSystemVariable(SV.GamePath, { config: {} }), ".");
+	assert.equal(getSystemVariable(SV.SavePath, { config: {} }), 0);
+	assert.equal(getSystemVariable(SV.INIConfig, {}), 0);
+	// A configured path is the string, and the numeric ids narrow to the C int.
+	assert.equal(
+		getSystemVariable(SV.GamePath, { config: { GamePath: "C:/games/bg2" } }),
+		"C:/games/bg2",
+	);
+	assert.equal(getSystemVariable(SV.Width, { config: { Width: 0xffffffff } }), -1);
 });
 
 test("boot's GUI-script service exposes GetSystemVariable from engine state", async () => {
@@ -62,11 +73,14 @@ test("boot's GUI-script service exposes GetSystemVariable from engine state", as
 	assert.ok(eng.config.Width > 0);
 	assert.equal(svc.getSystemVariable(SV.Width), eng.config.Width);
 	assert.equal(svc.getSystemVariable(SV.Height), eng.config.Height);
-	assert.equal(svc.getSystemVariable(SV.Bpp), eng.config.Bpp ?? 0);
-	assert.equal(svc.getSystemVariable(SV.GamePath), eng.config.GamePath ?? "");
-	assert.equal(svc.getSystemVariable(SV.SavePath), eng.config.SavePath ?? "");
-	assert.equal(svc.getSystemVariable(SV.UnhardcodedPath), eng.config.GemRBUnhardcodedPath ?? "");
-	assert.equal(svc.getSystemVariable(SV.INIConfig), eng.getINIConfig());
+	// InterfaceConfig's defaults (InterfaceConfig.h:83, :38) and the int-0 arm for an unset path
+	// (GUIScript.cpp:9690–9696) — a host-less boot answers "." here, which is what makes
+	// GameCheck.HasMod's `./weidu.log` probe resolvable at all (WP28-6, r2118).
+	assert.equal(svc.getSystemVariable(SV.Bpp), eng.config.Bpp ?? 32);
+	assert.equal(svc.getSystemVariable(SV.GamePath), eng.config.GamePath ?? ".");
+	assert.equal(svc.getSystemVariable(SV.SavePath), eng.config.SavePath || 0);
+	assert.equal(svc.getSystemVariable(SV.UnhardcodedPath), eng.config.GemRBUnhardcodedPath || 0);
+	assert.equal(svc.getSystemVariable(SV.INIConfig), eng.getINIConfig() || 0);
 	EventMgr.TouchInputEnabled = true;
 	try {
 		assert.equal(svc.getSystemVariable(SV.Touch), 1);

@@ -131,7 +131,11 @@ test("the host bags carry no member that shadows an engine GUI-script binding", 
 	const host = stripComments(read("apps/game/gui-window.js"));
 	const bindings = stripComments(read("packages/engine/src/plugins/GUIScript/GUIScript.js"));
 
-	const facade = memberNames(objectBody(boot, "const svc = {"));
+	// Two facades carry a `const svc = {` literal (the dialog one, r2118); the GUI-script facade
+	// the bindings install onto is the one inside `guiScriptSvc`.
+	const facade = memberNames(
+		objectBody(boot.slice(boot.indexOf("function guiScriptSvc()")), "const svc = {"),
+	);
 	const pyBindings = memberNames(objectBody(bindings, "const PY_BINDINGS = Object.freeze({"));
 	// A parser that silently stops matching would make the test vacuous.
 	assert.ok(facade.size > 80, `the facade parser found its members (${facade.size})`);

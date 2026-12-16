@@ -2645,24 +2645,37 @@ export const SV = Object.freeze({
  * @returns {number|string} the value, or -1 when the index is unknown
  */
 export function getSystemVariable(index, services) {
+	// GUIScript.cpp:9657–9697. `int value = 0; path_t path;` and the tail is
+	// `if (path.length()) return PyString(path); else return PyLong(value);` — so the four PATH ids
+	// answer the path when it is set and the **int 0** when it is not (never ""), while the numeric
+	// ids answer InterfaceConfig's own defaults: Bpp 32, Width 640, Height 480 (InterfaceConfig.h:83,
+	// :70–72) and GamePath "." (:38). The port answered `config.Bpp ?? 0`, `?? 0` for the size and
+	// `""` for every unset path, which made `GameCheck.hasMod` build "/weidu.log" (an absolute path
+	// that cannot resolve), so `HasWideScreenMod` was hard false and the whole wide-screen branch of
+	// `GetWindowPack` was unreachable (WP28-6/7/8/9, r2118).
 	const config = services.config ?? {};
+	const int = (value, fallback) => (Number.isFinite(value) ? value | 0 : fallback);
+	const path = (value) => {
+		const text = typeof value === "string" ? value : "";
+		return text.length ? text : 0;
+	};
 	switch (index) {
 		case SV.Bpp:
-			return config.Bpp ?? 0;
+			return int(config.Bpp, 32);
 		case SV.Width:
-			return config.Width ?? 0;
+			return int(config.Width, 640);
 		case SV.Height:
-			return config.Height ?? 0;
+			return int(config.Height, 480);
 		case SV.GamePath:
-			return config.GamePath ?? "";
+			return path(config.GamePath ?? ".");
 		case SV.Touch:
 			return services.touchInput?.() ? 1 : 0;
 		case SV.SavePath:
-			return config.SavePath ?? "";
+			return path(config.SavePath);
 		case SV.INIConfig:
-			return services.getINIConfig?.() ?? "";
+			return path(services.getINIConfig?.());
 		case SV.UnhardcodedPath:
-			return config.GemRBUnhardcodedPath ?? "";
+			return path(config.GemRBUnhardcodedPath);
 		default:
 			return -1;
 	}
