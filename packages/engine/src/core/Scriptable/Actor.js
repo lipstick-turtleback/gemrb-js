@@ -5947,7 +5947,9 @@ export class Actor extends Movable {
 	/** CopyPortrait (Actor.cpp:6478–6485) — verified, unit-tested (gui-partyreform.test.js). */
 	copyPortrait(which) {
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
-		if (portrait === "none") return null; // skip our fallback
+		// `ResRef("none")` compares caseless (ie_types.h, fixed-size strnicmp): the shipped CREs
+		// spell it "None", so the `=== "none"` this replaces never fired (SL39-F4 re-measure).
+		if (resRefEquals(portrait, "none")) return null; // skip our fallback
 		const im = portrait && this.services.gameData?.services.getImageMgr?.(portrait);
 		return im?.getSprite2D?.() ?? null;
 	}

@@ -23,6 +23,23 @@ items, a re-equip after removal, and the counted claim).
 `SL39-F2` (unapplied `zoomLevel`), `SL39-F3` (area-animation order) and `SL39-F4` (no portraits in a
 slot) stay open below.
 
+## 2026-12-16T20:20Z · Round 42 — SL39-F4 disproven: the saved portraits are gated on the video driver
+
+[Audit](archive/audits/audit-round42-save-portraits-2026-12-16.md) · pins [`r2136-round42-save-portraits-pins.test.js`](../../packages/engine/test/r2136-round42-save-portraits-pins.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
+
+Re-measured on the same retail install: with a `Video` driver installed (what `Interface::InitVideo`
+does at boot, and what the browser host supplies), `copyPortrait(true)` answers a sprite and the slot
+carries `PORTRT0.bmp` (13 830 B, the source portrait's own size). Headless the image importers
+answer null for _every_ image — `BMPImporter.getSprite2D` needs `VideoDriver` — so the round-39
+probe measured its harness, not the save path. The row's second half (`BALDUR.bmp` 0 bytes) is the
+caller's: upstream writes the preview sprite `GemRB.SaveGame(…, preview)` receives, and the GUI
+passes one through `gamePreview`.
+
+One real divergence turned up while measuring and is fixed: `Actor.copyPortrait` compared the
+portrait resref case-sensitively (`portrait === "none"`), so the `Actor.cpp:6481` "skip our
+fallback" guard never fired on the shipped `"None"` spelling. It now goes through `resRefEquals`,
+pinned.
+
 ## 2026-12-16T19:05Z · Round 41 — SL39-F2 closed: the loaded zoom is applied on entry
 
 [Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1905z--round-41--the-loaded-ee-zoom-is-applied-on-entry-moved-from-the-live-ledger-rule-18) (rule 18).
@@ -45,10 +62,9 @@ A read-only lane drove the port's real save/load path and diffed every persisted
 consolidated report is committed (rule 20) before any fix; the probes stay gitignored under
 `grb-tmp/round39/saveload/`.
 
-| id      | sev | port location                                                                                | oracle cite                                                   | finding                                                                                                                                                                                                                                                                                          | status |
-| ------- | --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| SL39-F3 | P4  | `plugins/AREImporter/AREImporter.js:514–548`/`:843–866`, `core/Map.js:1954–1977`             | `AREImporter.cpp:1184–1222`/`:2282–2314`, `Map.cpp:1587–1600` | A load→save round trip permutes the area-animation table (AR0602: 30 records; the fresh-map order equals save A, a reloaded order does not — equal-height groups reverse), which changes blit/draw order. Mechanism not isolated (suspect the second `parseAreEntities` at `boot.js:8348–8355`). | open   |
-| SL39-F4 | P4  | `plugins/SaveGameIterator/SaveGameIterator.js:718–726`, `core/Scriptable/Actor.js:5948–5953` | `SaveGameIterator.cpp:421–435`, `Actor::CopyPortrait`         | Saved slots contain no `PORTRTn.bmp`, so a reloaded game has no load-screen portraits: a real 2-PC party slot holds only `BALDUR.bmp`/`.gam`/`.sav`, and `copyPortrait(true)` answers null for both members.                                                                                     | open   |
+| id      | sev | port location                                                                    | oracle cite                                                   | finding                                                                                                                                                                                                                                                                                          | status |
+| ------- | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| SL39-F3 | P4  | `plugins/AREImporter/AREImporter.js:514–548`/`:843–866`, `core/Map.js:1954–1977` | `AREImporter.cpp:1184–1222`/`:2282–2314`, `Map.cpp:1587–1600` | A load→save round trip permutes the area-animation table (AR0602: 30 records; the fresh-map order equals save A, a reloaded order does not — equal-height groups reverse), which changes blit/draw order. Mechanism not isolated (suspect the second `parseAreEntities` at `boot.js:8348–8355`). | open   |
 
 ## 2026-12-16T14:40Z · Round 36 — the IWD2 journal's date arithmetic (no open rows)
 

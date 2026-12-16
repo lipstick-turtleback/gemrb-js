@@ -657,6 +657,23 @@ and a fresh game's default 100 resets a control left zoomed by the previous sess
 Pinned on the retail disc by
 [`r2135-round39-f2-zoom-roundtrip.test.js`](../../../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js)
 (save 150 → load → control 150 → save → 150; before the fix the reload answered 100).
+A save also carries one `PORTRT<i>.bmp` per party member
+(`SaveGameIterator.cpp:428–442`: `Actor::CopyPortrait(true)` → the small portrait's
+sprite, written at its true size) plus the area preview under the game's resref
+(`:445–447`, the sprite `GemRB.SaveGame(…, preview)` receives — the GUI passes
+`gamePreview`, `WindowManager.cpp:756–762`; a caller that passes none gets an empty
+file, as upstream does). The load screen reads both back through
+`SaveGame.getPortrait`/`getPreview` (`SaveGameIterator.cpp:131–150`).
+
+**Harness rule:** the image importers build their sprites through the video driver
+(`BMPImporter.js:245–267` asks `services.videoDriver ?? VideoDriver`), and `VideoDriver`
+is installed only by `Interface::InitVideo` (`Interface.cpp:1086`). A headless boot has
+none, so `CopyPortrait`/`GetPreview` answer null there — an engine test that expects
+portrait or preview bytes must install a `Video` stub with `createSprite` (what the
+browser host's driver is), or it measures the harness. That is exactly how
+[SL39-F4](../../found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18)
+was mis-read; [`r2136-round42-save-portraits-pins.test.js`](../../../../packages/engine/test/r2136-round42-save-portraits-pins.test.js)
+pins both halves.
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
 `ignoredFields` (`GAMImporter.cpp:497,873`).
 

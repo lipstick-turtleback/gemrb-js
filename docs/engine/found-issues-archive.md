@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T20:20Z · Round 42 — SL39-F4 disproven: the saved portraits are gated on the video driver (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round42-save-portraits-2026-12-16.md) · pins [`r2136-round42-save-portraits-pins.test.js`](../../packages/engine/test/r2136-round42-save-portraits-pins.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · both halves are pinned: with a `Video` stub the slot carries `PORTRT0.bmp` at the source portrait's size and `SaveGame.getPortrait(0)` answers a sprite; without one `copyPortrait` answers null, no file is written and the boot logs "No Video Driver Available".
+
+| SL39-F4 | P4 | `plugins/SaveGameIterator/SaveGameIterator.js:718–726`, `core/Scriptable/Actor.js:5948–5953` | `SaveGameIterator.cpp:428–442`, `Actor::CopyPortrait` | Saved slots contain no `PORTRTn.bmp`, so a reloaded game has no load-screen portraits: a real 2-PC party slot holds only `BALDUR.bmp`/`.gam`/`.sav`, and `copyPortrait(true)` answers null for both members. | disproven (round 42: the video driver is the gate — `PORTRT0.bmp` 13 830 B with one, none without) |
+
 ## 2026-12-16T19:05Z · Round 41 — the loaded EE zoom is applied on entry (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · with the `setScalePercent` line commented out the retail-disc pin fails on `100 !== 150`; on the fixed tree it passes, and the control's clamp (25…160, `GameControl.cpp:2904–2907`) is pinned beside it.
