@@ -37,7 +37,18 @@ Biography opens `GUICG:23` from the final review. It replaces control 3
 with an editable NORMAL-font text area, prefilled from `BIO` or string 15882. Clear empties and refocuses the editor. Done updates `BIO`;
 Escape and Cancel discard edits. Both paths return to final review.
 Campaign finalization writes a custom biography to string 62016 and
-uses the stock biography for an empty token.
+uses the stock biography for an empty token. The stock numbers are **per install**,
+because a strref is data: the oracle hardcodes one set (`GUIRECCommon.py:318`
+biography 33347, `:345–349` Clear `IsBG2OrEE ? 34881 : 18622`, `:355` Revert 2240,
+`bg2/CharGenEnd.py:104–110`), and BG1:EE's own `dialog.tlk` moved all three —
+**33347 is the literal string `placeholder` there**, 34881 is empty, 2240 is a gate
+guard's speech, while 24415 / 24412 / 24193 are the biography, `clear` and `revert`.
+The port therefore answers the install's numbers (`isBGEE` → 24415/24412/24193;
+everything else → the oracle's), a recorded rule-25 deviation proven by reading both
+retail TLKs (CGR14-4, r2141; pin `r2141-round47-biography-strrefs.test.js`,
+[audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md)). IWD2 is
+the one game whose stock text is a table row (`bios.2da`, `GUIRECCommon.py:312–316`,
+`revertBiographyRef`).
 `GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–147`.
 
 The first-step Import button opens the `GUICG:24` source chooser. Import
