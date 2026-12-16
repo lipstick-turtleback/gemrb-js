@@ -11,7 +11,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Size } from "../core/Region.js";
-import { isBG1, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isIWD2, isPST, portraitsPerRow } from "./GameCheck.js";
 import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
 /** bg2/bg2ee chapter names, indexed by the CHAPTER game variable (GUISAVE.py:26). */
@@ -121,6 +121,7 @@ export function bindSaveWindow(
 		gameType,
 		getGameVar,
 		getToken,
+		maxParty = 6,
 		onSave,
 		onDelete,
 		onSlotsChanged,
@@ -128,10 +129,13 @@ export function bindSaveWindow(
 ) {
 	let slots = saves;
 	const { rows: ROW_COUNT, offset, strs } = layout;
-	// GUISAVE.py:76–79,145–146 — the portrait block strides by `min(6, MAX_PARTY_SIZE)`,
-	// where MAX_PARTY_SIZE is the `MaxPartySize` variable (GameCheck.py:13), not a constant 6
-	// (SVL-2, r2104).
-	const stride = Math.min(6, Number(getGameVar?.("MaxPartySize") ?? 6) || 6);
+	// GUISAVE.py:76–79,145–146 — the portrait block strides by `min(6, MAX_PARTY_SIZE)`, where
+	// MAX_PARTY_SIZE is `GemRB.GetVar ("MaxPartySize")` — the **GUI dictionary**
+	// (`GameCheck.py:13`, published at `Interface.cpp:316`), not a GAM global and not the constant
+	// 6. The old `getGameVar("MaxPartySize")` read the GAM variable store, which answers 0 on a
+	// real save, so `Number(0) || 6` pinned the stride at six whatever the configured party size
+	// (SVL-2's r2104 fix held on the load side only — SVLW56-2).
+	const stride = maxParty;
 	const gameCheck = { gameType };
 	const gameDate = (save) =>
 		saveTime(gameCheck, save, {
@@ -264,9 +268,11 @@ export function openSaveWindow(svc) {
 	const quitAfterSave = Number(svc.gs?.getVar?.("QuitAfterSave") ?? 0) === 1;
 	window.setEventHandler(WindowAction.Closed, () => {
 		gameWin?.setDisabled(wasDisabled);
-		// CloseSaveWindow (GUISAVE.py:311–318) consumes the GUI flag. Defer
-		// quitting to the successful save callback so Cancel only closes.
-		svc.gs?.setVar?.("QuitAfterSave", 0);
+		// CloseSaveWindow (GUISAVE.py:310–318) honours the flag on **every** close — Cancel
+		// included — and does not clear it (GUIOPT.py:446–447 clears it on a plain save). The
+		// window closes *before* ConfirmedSaveGame writes (:185–193), so upstream quits and then
+		// saves; the port closes here and then calls onSave, the same order (SVLW56-3).
+		if (quitAfterSave) returnToStart(svc);
 	});
 	const layout = saveLayout(svc);
 	bindSaveWindow(window, {
@@ -275,6 +281,8 @@ export function openSaveWindow(svc) {
 		loadWindow: (id) => svc.loadWindow(id, "GUISAVE"),
 		preview,
 		layout,
+		// `GameCheck.py:13` reads the GUI dictionary; `portraitsPerRow` is that lookup's one home.
+		maxParty: portraitsPerRow(svc),
 		gameType: svc.gameType,
 		getGameVar: (name) => svc.GetGameVar?.(name) ?? 0,
 		getToken: (name) => svc.GetToken?.(name) ?? null,
@@ -283,9 +291,12 @@ export function openSaveWindow(svc) {
 			// before saving. TopWindowClosed then restores pause and gameplay input.
 			closeTopWindow(svc);
 			try {
+				// GemRB_SaveGame (GUIScript.cpp:4348–4350) sets `game->version` from the layout's
+				// `sav_version` when it is positive; 0 (BG2/BG2:EE/PST) leaves the game's own
+				// version untouched (SVLW56-4).
+				if (layout.savVersion > 0 && svc.game) svc.game.version = layout.savVersion;
 				const result = await svc.saveGame(slot, name, screenshot);
-				if (quitAfterSave && (result === GEM_OK || result === true)) returnToStart(svc);
-				else if (quitAfterSave)
+				if (quitAfterSave && !(result === GEM_OK || result === true))
 					Log(LogLevel.WARNING, "GUISAVE", "Save and Quit did not save '{}'", name);
 			} catch (error) {
 				Log(LogLevel.ERROR, "GUISAVE", "Could not save '{}': {}", name, error);

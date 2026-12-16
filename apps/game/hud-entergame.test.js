@@ -1101,9 +1101,13 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		return previewSprite;
 	};
 	click(openSaveAndQuit(), 34);
-	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 0, "cancel disarms Save and Quit");
-	assert.notEqual(exitTarget(), "Start", "cancelling Save and Quit leaves the campaign");
+	// CloseSaveWindow honours QuitAfterSave on **every** close and never clears it
+	// (GUISAVE.py:308–318; the Cancel button is bound to the same function, :55). Only
+	// OpenSaveMsgWindow clears it, for a plain save (GUIOPT.py:446–447).
+	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 1, "the arm survives the close");
+	assert.equal(exitTarget(), "Start", "cancelling Save and Quit returns to Start too");
 	key(GEM_KEY.ESCAPE);
+	clearExit();
 	const confirmSaveAndQuit = (name) => {
 		click(openSaveAndQuit(), 26);
 		const confirm = hud.manager.modalWindow();
@@ -1111,18 +1115,21 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		click(confirm, 7);
 	};
 	confirmSaveAndQuit("Before exiting");
-	assert.notEqual(exitTarget(), "Start", "the running session remains until the save commits");
+	// ConfirmedSaveGame closes the page *before* it writes (GUISAVE.py:185–195), so the
+	// deferred quit — `QuitGame` only sets QF_QUITGAME (GUIScript.cpp:377–381) — is
+	// already armed when the writer runs.
+	assert.equal(exitTarget(), "Start", "the quit is armed before the write");
 	saveOutcome.resolve(false);
 	await saveOutcome.promise;
-	assert.notEqual(exitTarget(), "Start", "a failed write keeps the session open");
+	assert.equal(exitTarget(), "Start", "an armed quit is not undone by a failed write");
 	saveOutcome = Promise.withResolvers();
+	clearExit();
 	confirmSaveAndQuit("After retry");
 	assert.deepEqual(savedNames, ["Before exiting", "After retry"]);
 	assert.equal(captures, 3, "the Options path captures a preview when the list opens");
-	clearExit();
+	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 	saveOutcome.resolve(true);
 	await saveOutcome.promise;
-	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 
 	click(hud.menuWin, 7);
 	const quitOptions = getScriptingView("GUIOPT", 2);

@@ -501,7 +501,11 @@ export class EventMgr {
 						e.time <= this.lastMouseDown + this.DCDelay &&
 						withinRadius(this.mouseRepeatPos, pos, MOUSE_CLICK_RADIUS)
 					) {
-						this.mouseRepeatCount++;
+						// `static unsigned char repeatCount` (EventMgr.cpp:252,265,276): the counter
+						// wraps at 255, so the 256th press in a row stores 0 and the 257th 1 —
+						// exactly the keyboard branch above (`& 0xff` is the `unsigned char` store;
+						// GCI56-1, r2149).
+						this.mouseRepeatCount = (this.mouseRepeatCount + 1) & 0xff;
 					} else {
 						this.mouseRepeatCount = 1;
 					}

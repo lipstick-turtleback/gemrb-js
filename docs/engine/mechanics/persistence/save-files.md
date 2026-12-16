@@ -539,9 +539,26 @@ actual browser storage transaction (`GUISAVE.py:175–197,308–319`,
 `GUICommonWindows.py:130–167`).
 
 Save and Quit captures the same game-window preview as a direct save.
-Cancel clears `QuitAfterSave`. The start-screen transition follows a
-successful write (`GUIOPT.py:459–476`, `GUISAVE.py:187–197,308–319`).
+`QuitAfterSave` is honoured on **every** close of the save window, Cancel
+included: `CloseSaveWindow` closes, then quits and hands over to `Start` when the
+flag is set (`GUISAVE.py:308–317`), and only GUIOPT's plain save clears the flag
+(`GUIOPT.py:446–447`). `ConfirmedSaveGame` closes the window _before_ it writes
+(`:185–193`), so the quit happens first and the write still lands. The port's old
+rule — clear the flag on close and quit only after a successful write — was a
+deviation that left "save and quit" + Cancel in the game (`SVLW56-3`, r2149).
 The browser waits for the storage transaction before navigating.
+
+Three smaller laws from the same lane (round 56, r2149). `GemRB.SaveGame`'s third
+argument is the GAM version and upstream applies it under a guard —
+`if (Version > 0) game->version = Version` (`GUIScript.cpp:4349–4351`) — so IWD2's
+`GUISAVE.py:186` (`sav_version` 22, `versions.h:15`) is passed through while BG2's
+and PST's 0 leaves the loaded game's version alone (`SVLW56-4`). The PS:T detail
+window's `Edit.Focus ()` is `View_Focus` → `Window::SetFocused`
+(`GUIScript.cpp:2352–2364`): a _control_ has no `focus()`, so the port's
+`edit?.focus()` threw on every save-row click and the window never opened
+(`SVLW56-1`). And an **empty save directory is not an error**: `VFS.h:179`'s
+`operator bool` is "has entries", so `SaveGameIterator` returns silently and the
+port says why at `DEBUG` (`SVLW56-5`).
 
 The browser captures the world preview at one fifth the canvas dimensions
 when the menu opens, before any save controls are drawn. GemRB captures the
@@ -759,7 +776,12 @@ The same window's layout has a variable-derived stride (`SVL-2`): the portrait
 block is `min(6, MAX_PARTY_SIZE)` cells wide, from the `MaxPartySize` variable
 (`GUISAVE.py:76–79,145–146`; `GUILOAD.py:55–56,95–97`; `GameCheck.py:13`), not a
 constant 6 — a party cap of 1–5 shifted every row's portraits out of their CHU
-cells. And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
+cells. **One reader serves all four windows**: `portraitsPerRow(svc)`
+(`GameCheck.js`) over `maxPartySize`, which reads the GUI dictionary. The save
+page spent round 42's fix reading the _GAM_ variable store, whose answer is 0, and
+`Number(0) || 6` then pinned the stride at six; the PST and IWD2 loaders used a
+module constant (`SVLW56-2`, r2149 — measured: with `MaxPartySize = 4` the save
+page filled six cells per row). And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
 keeps the frame's x/y), never the area preview (`GUISAVE.py:80–82`;
 `GUIClasses.py:112–116`) — building a `Region(0,0,21,21)` instead collapsed all
 30 cells and the previews into a 21×21 stack at the window origin (`SVL-3`).

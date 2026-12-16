@@ -23,7 +23,7 @@ import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
-import { MAX_PARTY_SIZE } from "../GameCheck.js";
+import { portraitsPerRow } from "../GameCheck.js";
 import { setSaveDir } from "../GUICommon.js";
 import { StartLoadScreen } from "./LoadScreen.js";
 
@@ -61,8 +61,8 @@ const STR_CONFIRM = 28639;
 const LABEL_NAME = 0x10000004;
 const LABEL_DATE = 0x10000008;
 
-/** `min(6, MAX_PARTY_SIZE)` — the portrait stride of the row (:50–51, :107–108). */
-const PORTRAITS_PER_ROW = Math.min(6, MAX_PARTY_SIZE);
+/* `min(6, MAX_PARTY_SIZE)` — the row's portrait stride (:50–51, :107–108) — comes from
+ * `portraitsPerRow(svc)`: the GUI dictionary, not a module constant (SVLW56-2). */
 
 /** A control that the pack does not author: logged, then skipped (rule 12). */
 function missingControl(id, where) {
@@ -81,6 +81,7 @@ export function scrollBarPress(svc) {
 		Log(LogLevel.ERROR, "pst/GUILOAD", "ScrollBarPress: the load window is not open");
 		return;
 	}
+	const portraitsPerRowCount = portraitsPerRow(svc);
 	const pos = svc.getVar?.("TopIndex") || 0; // :75 — GetVar("TopIndex") or 0
 	for (let i = 0; i < ROW_COUNT; i++) {
 		const actPos = pos + i; // :77
@@ -102,8 +103,8 @@ export function scrollBarPress(svc) {
 		loadWindow.getControl(FIRST_PREVIEW + i)?.setPicture(game ? game.getPreview() : null);
 
 		// :107–114 — the row's six portraits; upstream skips ids the pack does not author.
-		for (let j = 0; j < PORTRAITS_PER_ROW; j++) {
-			const button = loadWindow.getControl(FIRST_PORTRAIT + i * PORTRAITS_PER_ROW + j);
+		for (let j = 0; j < portraitsPerRowCount; j++) {
+			const button = loadWindow.getControl(FIRST_PORTRAIT + i * portraitsPerRowCount + j);
 			if (!button) continue; // :109–110
 			button.setPicture(game ? game.getPortrait(j) : null);
 		}
@@ -214,6 +215,7 @@ export function deleteGamePress(svc) {
  * @returns {object|null} the window, or null when it could not be built
  */
 export function onLoad(svc) {
+	const portraitsPerRowCount = portraitsPerRow(svc);
 	loadWindow = svc.loadWindow?.(WINDOW_ID, WINDOW_PACK); // :23
 	if (!loadWindow) {
 		Log(LogLevel.ERROR, "pst/GUILOAD", "OnLoad: GUILOAD window 0 is unavailable");
@@ -264,8 +266,8 @@ export function onLoad(svc) {
 		}
 
 		// :49–55 — four rows of six portraits, all locked and picture-only.
-		for (let j = 0; j < PORTRAITS_PER_ROW; j++) {
-			const button = loadWindow.getControl(FIRST_PORTRAIT + i * PORTRAITS_PER_ROW + j);
+		for (let j = 0; j < portraitsPerRowCount; j++) {
+			const button = loadWindow.getControl(FIRST_PORTRAIT + i * portraitsPerRowCount + j);
 			if (!button) continue; // :52–53
 			button.setState(ButtonState.LOCKED);
 			button.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);

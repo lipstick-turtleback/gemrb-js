@@ -232,8 +232,10 @@ export class SaveGameIterator {
 		}
 		const entries = new DirectoryIterator(root);
 		if (!entries.valid()) {
-			// Port addition (rule 12): GemRB returns silently here.
-			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save game directory '{}'", root);
+			// Port addition (rule 12): GemRB returns silently here (`VFS.h:179`'s operator bool is
+			// "has entries"). An empty save directory is the normal state of a fresh install and of
+			// a game whose last save was deleted, so it is not an error (SVLW56-5).
+			Log(LogLevel.DEBUG, "SaveGameIterator", "The save game directory '{}' is empty", root);
 			return false;
 		}
 

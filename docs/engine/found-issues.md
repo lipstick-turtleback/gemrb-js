@@ -2,24 +2,6 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-16T23:05Z · Round 56 — the save and load windows: five laws the windows spelled themselves
-
-[Audit](archive/audits/audit-round56-saveload-window-2026-12-16.md) · [the game control's mouse law](archive/audits/audit-round56-gamecontrol-input-2026-12-16.md) · pins [`r2149-round56-saveload-window.test.js`](../../packages/engine/test/r2149-round56-saveload-window.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · six findings from round 56's two lanes (save/load windows, the game control's mouse law), all fixed in the same round.
-
-The 1198 real-data points found the windows right almost everywhere — the slot model, both grids, the
-confirm dialog and what a save writes matched value by value (1191/1198). The seven mismatches are two
-laws each window spelled for itself: the PST detail window's focus call (a control has no `focus()`),
-and the save page's portrait stride (read from the GAM variable store instead of the GUI dictionary).
-Three more were recorded from the same lane's reading: `QuitAfterSave`, IWD2's `sav_version`, and an
-`ERROR` line for an empty save directory.
-
-| SVLW56-1 | P2 | `GUIScripts/pst/GUISAVE.js:404` | `pst/GUISAVE.py:244`; `GUIScript.cpp:2352–2364` | `edit?.focus()` on a **Control** threw a TypeError — controls have no `focus()`, only `Window` does — so every PST:EE save-row click raised instead of opening the detail window (measured 3×). | open |
-| SVLW56-2 | P3 | `GUIScripts/GUISAVE.js:134`; `pst/GUILOAD.js:65`; `iwd2/GUILOAD.js:65` | `GUISAVE.py:76–79`; `GUILOAD.py:55–56`; `GameCheck.py:13` | The portrait stride came from `getGameVar("MaxPartySize")` — the GAM variable store, which answers 0 — and `Number(0) \|\| 6` pinned it at six; with `MaxPartySize = 4` the save page filled six portrait cells per row (measured 4 mismatches) and the PST/IWD2 loaders used a module constant. | open |
-| SVLW56-3 | P5 | `GUIScripts/GUISAVE.js:264–269` | `GUISAVE.py:308–317`; `GUIOPT.py:446–447` | `QuitAfterSave` was cleared on any close and honoured only after a successful save, so "save and quit" + Cancel stayed in the game where upstream quits to Start; the flag is cleared by GUIOPT's plain save, not by CloseSaveWindow. | open |
-| SVLW56-4 | P5 | `GUIScripts/GUISAVE.js:39,46,60` | `GUISAVE.py:186`; `GUIScript.cpp:4349–4351` | `savVersion` (IWD2 = 22) was declared and never passed to the write, where `GemRB_SaveGame` sets `game->version` when the version is positive. | open |
-| GCI56-1 | P4 | `core/GUI/EventMgr.js:504` (`mouseRepeatCount`) | `EventMgr.cpp:252,265,276` | The mouse double-click counter is a plain number, so the 256th press inside `DCDelay` stores 256 where upstream's `unsigned char` stores 0 (measured: `got 256 want 0`, `got 257 want 1`). Unreachable from shipped content, and `repeats == 2` agrees either way; the keyboard branch's twin was KEY30-3. | open |
-| SVLW56-5 | P5 | `core/SaveGameIterator.js:233–238` | `VFS.h:179` | An empty save directory — the normal state of a fresh install and of a game whose last save was deleted — logged at `ERROR`; upstream's `operator bool` makes it a silent early return. | open |
-
 ## 2026-12-16T22:10Z · Round 54 — the options window: one value, one store
 
 [Audit](archive/audits/audit-round53-options-2026-12-16.md) · pins [`r2147-round54-options.test.js`](../../packages/engine/test/r2147-round54-options.test.js) · [`gui-options.test.js`](../../packages/engine/test/gui-options.test.js) · [decisions](decisions.md) 2026-12-16 · nine findings, six fixed in the same round, one kept as a recorded deviation, two kept open as P5 latent differences.

@@ -401,7 +401,10 @@ export function openSaveDetailWindow(svc) {
 
 	checkSaveName(svc); // :242
 	win.displayModal(ModalShadow.Gray); // :243
-	edit?.focus(); // :244 — ShowModal would happily reset the focus
+	// :244 — `Edit.Focus ()` is `View_Focus` (`GUIScript.cpp:2352–2365`), which calls
+	// `Window::SetFocused`. A *control* has no `focus()` (only `Window` does), so the old
+	// `edit?.focus()` threw a TypeError and the detail window never opened (SVLW56-1).
+	if (edit) win.setFocused(edit);
 	return win;
 }
 

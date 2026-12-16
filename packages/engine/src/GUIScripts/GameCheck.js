@@ -28,6 +28,18 @@ export function maxPartySize(svc) {
 	return svc?.getVar?.("MaxPartySize") ?? MAX_PARTY_SIZE;
 }
 
+/**
+ * `min(6, MAX_PARTY_SIZE)` — the portrait block's stride in the save and load windows
+ * (`GUISAVE.py:76–79`, `GUILOAD.py:55–56`). One home, because the save page, the load page and the
+ * PST/IWD2 variants each spelled it themselves and two of them read a constant instead
+ * (SVLW56-2, r2149).
+ * @param {object} svc the GUI-script facade
+ * @returns {number} the stride
+ */
+export function portraitsPerRow(svc) {
+	return Math.min(6, Number(maxPartySize(svc)) || 0);
+}
+
 function gameType(svc) {
 	return svc?.gameType ?? "";
 }
