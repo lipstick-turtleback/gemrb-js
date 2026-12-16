@@ -13,6 +13,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DisplayMessage, STRREF_INVALID } from "../src/core/DisplayMessage.js";
+import { ColorBlack } from "../src/core/RGBAColor.js";
 import { Game, HCStrings, IE, RestChecks } from "../src/index.js";
 
 /** A real DisplayMessage whose string table answers `refs` (row → TLK ref). */
@@ -149,4 +150,32 @@ test("r2099/R-02: the repeat branch uses HEALING_REST_FULL through the same over
 	g.restParty(RestChecks.NoCheck, -1, 2);
 	assert.ok(casts >= 2, "the internal repeat loop ran");
 	assert.ok(lines.includes("str42000"), `the full-heal line prints (got ${JSON.stringify(lines)})`);
+});
+
+test("REST30-1: a strings.2da cell of -1 never reaches the message pane", () => {
+	// The data path R-02's own pin could not see: BG2:EE ships rows 193/194 as -1, so the cell the
+	// importer hands back is *signed* while `ieStrRef` is unsigned. `Game.cpp:1937` resolves the ref
+	// first and `DisplayMessage.cpp:203` returns on INVALID — no `displayString` call at all.
+	const cell = (value) => ({
+		loadTable: (name) =>
+			name === "strings"
+				? {
+						queryFieldAsStrRef: () => value,
+						queryField: () => "0",
+						queryDefault: () => "0",
+					}
+				: null,
+		getString: () => "",
+	});
+	for (const value of [0xffffffff, -1]) {
+		// `Table.queryFieldAsStrRef` is `queryFieldUnsigned` (`TableMgr.h:72–77`), so the real cell is
+		// 4294967295; `-1` is the other spelling a stub or a caller can produce.
+		const lines = [];
+		const dm = new DisplayMessage(cell(value));
+		dm.getColor = () => ColorBlack;
+		dm.displayString = (text) => lines.push(text);
+		assert.equal(dm.getStringReference(HCStrings.HealingRest), value, "the cell as read");
+		dm.displayStringRef(dm.getStringReference(HCStrings.HealingRest), 1, 0);
+		assert.deepEqual(lines, [], `no blank line for ${value}`);
+	}
 });

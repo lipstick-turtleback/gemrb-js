@@ -30,7 +30,20 @@ import { log as Log } from "./Logging/Logging.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 
-export const STRREF_INVALID = -1; // ieStrRef::INVALID
+/**
+ * `ieStrRef::INVALID` — **the unsigned value** (`ieDword(-1)`, `ie_types.h:35–100`). A strref reaches
+ * the port from four places that disagree about JS's sign: a 2DA cell (`queryFieldAsStrRef`, unsigned),
+ * a hardcoded constant, a caller that writes `-1`, and a test stub. C++ has no such disagreement
+ * (`ieStrRef` is unsigned), so every guard reads through `isInvalidStrRef` instead of comparing (REST30-1:
+ * BG2:EE's `strings.2da` rows 193/194 are `-1`, the table stored 4294967295, the old `-1` guard never
+ * fired and every rest appended a blank line to the message window — `DisplayMessage.cpp:201–205`).
+ */
+export const STRREF_INVALID = 0xffffffff;
+
+/** Whether a strref is `ieStrRef::INVALID`, in either JS sign. */
+export function isInvalidStrRef(value) {
+	return value >>> 0 === STRREF_INVALID;
+}
 
 /** FeedbackType (Interface.h:243–253) — the HasFeedback bitmask. */
 export const FT = Object.freeze({
@@ -183,7 +196,7 @@ export class DisplayMessage {
 
 	/** HasStringReference (DisplayMessage.cpp:127–137). */
 	hasStringReference(idx) {
-		return this.SRefs.get(idx, null) !== STRREF_INVALID;
+		return !isInvalidStrRef(this.SRefs.get(idx, null));
 	}
 
 	/** GetAllColors (DisplayMessage.cpp:236–245) — colors.2da row names. */
@@ -318,7 +331,7 @@ export class DisplayMessage {
 
 	/** DisplayStringName(ieStrRef, color, speaker, flags) (DisplayMessage.cpp:343–348, 364–367). */
 	displayStringNameRef(str, color, speaker, flags = 0) {
-		if (str === STRREF_INVALID) return;
+		if (isInvalidStrRef(str)) return;
 		this.displayStringName(this.services.getString?.(str, flags) ?? "", color, speaker);
 	}
 
@@ -327,7 +340,7 @@ export class DisplayMessage {
 	 * Color overload. Every script call site passes the enum (Actions.cpp:305, 2632), so
 	 * without the conversion `format()` would call `packed()` on a number. */
 	displayStringRef(stridx, color, flags = 0) {
-		if (stridx === STRREF_INVALID) return;
+		if (isInvalidStrRef(stridx)) return;
 		const resolved = typeof color === "number" ? this.getColor(color) : color;
 		this.displayString(this.services.getString?.(stridx, flags) ?? "", resolved, null);
 	}

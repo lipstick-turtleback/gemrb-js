@@ -15,7 +15,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
-import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
+import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
@@ -924,7 +924,7 @@ export class Game extends Scriptable {
 		const tokens = this.services.getTokenDictionary?.(); // core->GetTokenDictionary()
 		tokens?.set("HOUR", String(hours));
 		// this would be bad
-		if (hoursMsg === STRREF_INVALID || restedMsg === STRREF_INVALID) return;
+		if (isInvalidStrRef(hoursMsg) || isInvalidStrRef(restedMsg)) return;
 		tokens?.set("DURATION", displaymsg.services.getString?.(hoursMsg, 0) ?? "");
 		displaymsg.displayString(
 			displaymsg.services.getString?.(restedMsg, 0) ?? "",

@@ -147,5 +147,13 @@ the pattern instead of the number (UI-INT-3).
   `Item.cpp:19–29`), flags and usability bitmasks are shifted across bit 31, and
   offsets/counts are compared with `count >= 0 && count < n`. Signing them would
   break the sentinels and the bounds checks while fixing nothing.
-- **"Normalize on read."** A reader that folds hides the difference from the next
-  reader; only the storage and the explicit cast are allowed to change a value.
+- **"Compare a strref against `-1`."** `ieStrRef` is unsigned, so C++'s `INVALID` is
+  `0xFFFFFFFF` and every guard must read the _pattern_: a `strings.2da` cell arrives through
+  `Table.queryFieldAsStrRef` = `queryFieldUnsigned` (`TableMgr.h:72–77`) as `4294967295`, a caller
+  or a stub may hand back `-1`, and a `=== -1` test sees only the second. One helper,
+  `isInvalidStrRef(v)` = `(v >>> 0) === STRREF_INVALID` with `STRREF_INVALID = 0xffffffff`
+  (`core/DisplayMessage.js`), sits behind the four guards (`displayStringRef`,
+  `displayStringNameRef`, `hasStringReference`, `Game`'s rest summary) — REST30-1: the old `-1`
+  comparison let BG2:EE's `-1` rows through and every rest appended a blank line to the message
+  window. `CREImporter` normalises the _actor_ verbal-constant table to `-1`
+  on import (`CREImporter.js`), which is why `getVerbalConstant`'s own sentinel stays signed.
