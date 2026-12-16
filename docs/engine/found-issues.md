@@ -8,6 +8,11 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 Found by sweeping the port for truncating divisions under `GUIScripts/` (the Python-sourced layer, where `//` must floor) and comparing each hit with its oracle line: the IWD2 journal was the **second home** of the law round 33 fixed in bg2 — `Math.trunc` where Python floors, JS `%` where Python's remainder is non-negative. `HOUR 0` instead of `23` for a negative tick count. P4, same reachability as `JRN30-1`; fixed, pinned, and the mechanics page now names both homes.
 
+The same round checked two further instrument families and found nothing, so a later round need not re-run them:
+
+- **Every `(signed)`/`(int)` stat read in the oracle** — 9 sites (`GetStat`/`GetBase`/`GetSafeStat` at `Actor.cpp:2842,3301,4467,7020,7531,7534,7700,10872,10876`) plus the 6 `(signed) BaseStats[]`/`Modified[]` reads: each port site already casts (`| 0`, `signedStat`, `Math.imul`), measured by grepping the oracle for the cast and reading the port's counterpart.
+- **The slot matrix and its alias law** — `SlotTable` (`Interface.js:100–190`) against `Interface.cpp:2730–2800` line by line: the `slotEffects == 100` alias test, the `i = row` re-assignment that writes an alias row's columns into _itself_, the always-written `slot` field and the effects-driven `Inventory` slot registration all match; no divergence.
+
 ## 2026-12-16T14:05Z · Round 35 — the `ieWord`/`ieByte` parameter family, swept (no open rows)
 
 [Audit](archive/audits/audit-round35-parameter-casts-2026-12-16.md) · probe `grb-tmp/round35/sweep-params.mjs` · [verification history](found-issues-archive.md) · [decisions](decisions.md) 2026-12-16

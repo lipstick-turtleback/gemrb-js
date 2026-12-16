@@ -38,6 +38,19 @@ Mirror the bg2 fix in the IWD2 module: `Math.floor` where the oracle writes `//`
 writes `int(...)` (`days`, `year`). The date math moves into an exported `getGameTime` — the bg2
 module's shape — so the law is pinned directly instead of through a window.
 
+## Two more families checked in the same round (clean)
+
+- **`(signed)`/`(int)` stat reads**: the oracle casts `GetStat`/`GetBase`/`GetSafeStat` at 9
+  sites (`Actor.cpp:2842,3301,4467,7020,7531,7534,7700,10872,10876`) and `BaseStats[]`/
+  `Modified[]` at 6 — every port counterpart already narrows (`| 0`, `signedStat`, `Math.imul`),
+  read site by site: the Improved Haste switch, the saving throw, the min-HP clamp, the physical
+  speed negation, both critical-hit-bonus reads, the resistance read and the two luck reads.
+- **The slot matrix and the alias law**: `SlotTable` (`core/Interface.js:100–190`) against
+  `Interface.cpp:2730–2800` line by line — the `slotEffects == 100` alias test, the `i = row`
+  re-assignment (which writes an alias row's columns into _itself_, an upstream quirk the port
+  keeps), the always-written `slot` field and the effects-driven `Inventory` registration all
+  match. No divergence.
+
 ## Not measured
 
 - A live IWD2 install: `_blobs_/` carries BG2:EE only, so the vectors below come from the oracle
