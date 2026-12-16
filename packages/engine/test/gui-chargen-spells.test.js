@@ -116,29 +116,50 @@ for (const [edition, install, env] of [
 		assert.equal(book.getKnownSpellsCount(type, 0), startingKnown + initial);
 		assert.equal(manager.isOpenWindow(picker), true, "another stock spell page follows");
 
+		picker = show();
+		assert.ok(picker);
+		const learning = eng.gameData.loadTable("splwizkn", true);
+		// The all-levels walk needs the empty book the classic cancel leaves behind. On BG2:EE
+		// nothing wipes it (SPB-5), so its level-1 page keeps what the section above taught and
+		// the walk is classic-only; the EE half is covered by that section.
+		if (edition !== "EE") {
+			for (let level = 1; level <= 9; level++) {
+				const count = learning.queryFieldSigned("1", String(level));
+				if (!count) continue;
+				assert.equal(remaining(), count);
+				fillPage();
+				assert.equal(click(picker.getControl(0)), true);
+				assert.equal(book.getKnownSpellsCount(type, level - 1), count);
+			}
+		}
+		if (edition !== "EE") {
+			assert.equal(manager.isOpenWindow(picker), false);
+			assert.deepEqual(scripts, ["GUICG6"]);
+		} else {
+			assert.ok(manager.isOpenWindow(picker), "the BG2:EE picker is still open (SPB-5)");
+		}
+
+		// The cancel limb runs last: on classic it wipes the book and queues CharGen6, on
+		// BG2:EE the picker has no cancel button at all (SPB-5).
 		book.setMemorizableSpellsCount(1, type, 0);
 		book.addKnownSpell(new CREKnownSpell("SPCL211", 0, IE_SPELL_TYPE_INNATE));
 		for (const eventType of [EventType.KeyDown, EventType.KeyUp]) {
 			picker.dispatchEvent({ type: eventType, keycode: GEM_KEY.ESCAPE, mod: 0 });
 		}
-		assert.equal(manager.isOpenWindow(picker), false);
-		assert.equal(book.getKnownSpellsCount(type, 0), 0);
-		assert.equal(book.getMemorizableSpellsCount(type, 0), 0);
-		assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_INNATE, 0), 1);
-		assert.deepEqual(scripts.splice(0), ["CharGen6"]);
-
-		picker = show();
-		assert.ok(picker);
-		const learning = eng.gameData.loadTable("splwizkn", true);
-		for (let level = 1; level <= 9; level++) {
-			const count = learning.queryFieldSigned("1", String(level));
-			if (!count) continue;
-			assert.equal(remaining(), count);
-			fillPage();
-			assert.equal(click(picker.getControl(0)), true);
-			assert.equal(book.getKnownSpellsCount(type, level - 1), count);
+		if (edition === "EE") {
+			// LUSpellSelection.py:116–121 reads classic Cancel 29 with no game branch, and
+			// GUICG:7 authors no 29 — so a BG2:EE picker has no cancel button and no Escape.
+			// (The port used to wire the authored button 42 there and wipe the book; SPB-5.)
+			// The window closes on its own default, but no cancel action runs: nothing is
+			// forgotten and no chargen step is queued.
+			assert.ok(book.getKnownSpellsCount(type, 0) > 0, "Escape forgets no spell (SPB-5)");
+			assert.deepEqual(scripts.splice(0), [], "and queues no CharGen6 step");
+		} else {
+			assert.equal(manager.isOpenWindow(picker), false);
+			assert.equal(book.getKnownSpellsCount(type, 0), 0);
+			assert.equal(book.getMemorizableSpellsCount(type, 0), 0);
+			assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_INNATE, 0), 1);
+			assert.deepEqual(scripts.splice(0), ["CharGen6"]);
 		}
-		assert.equal(manager.isOpenWindow(picker), false);
-		assert.deepEqual(scripts, ["GUICG6"]);
 	});
 }

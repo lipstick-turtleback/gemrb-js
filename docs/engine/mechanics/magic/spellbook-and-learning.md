@@ -347,15 +347,15 @@ quick-button/Records fixture; neither exists yet, and the `.py` itself is never
 executed by this tree. Treat their cites as unverified until such a pass reads
 them against the oracle the way the `Actor::LearnSpell` table above now is.
 
-## The picker's chargen limbs — five open defects (round 8, SPB-1…5)
+## The picker's chargen limbs — five defects, fixed in r2096 (SPB-1…5)
 
 The spell-selection UI (`GUIScripts/LUSpellSelection.py` ↔
 `GUIScripts/LUSpellSelection.js`) was audited with the shipped `GUICG.chu` in hand
 (read-only boot of BG2:EE, window 7 parsed, 13 ids resolved). `core/Spellbook.js`
 came back clean — 44 probe assertions over 10 function groups, 0 mismatches, and
 every cast-slot/casting-stance path read line by line — and so did
-`Actor::LearnSpell` and the scribing helpers. **Five UI defects are open**, all
-measured against real data and all P3/P4, none caught by the 24 existing pins:
+`Actor::LearnSpell` and the scribing helpers. **Five UI defects** were found, all
+measured against real data and all P3/P4, none caught by the 24 pins as they stood:
 
 - **SPB-1 (P3).** `UpdateScrollBar` (:228) compares the spell count against
   `ButtonCount` (24) **+ `ExtraSpellButtons()`** (:686 — one outside chargen, zero
@@ -379,9 +379,10 @@ measured against real data and all P3/P4, none caught by the 24 existing pins:
   the port's `ee ? 42` was an invention presented as upstream's, and control 42 is a
   real button that wiped every known spell and jumped to `CharGen6`.
 
-They are recorded here and in `found-issues.md` as **open**: the fix needs a chargen
-test scene that registers a `GUICG` window with the ScriptEngine (so `getWindow(0,
-"GUICG")` resolves and `positionCharGenWin` runs) — the audit's probes drive the real
-CHU, but the suite still has no headless scene for `openSpellsWindow(…, { chargen:
-true })`, and rule 8 wants the pin before the change. Do not "fix" one of the five
-without it.
+All five are fixed and pinned by `r2096-spellbook-chargen.test.js`, a scene that registers a
+`GUICG` main window with the `ScriptEngine` (so `getWindow(0, "GUICG")` resolves and
+`positionCharGenWin` runs), authors only the ids the shipped CHU really has, and drives
+`openSpellsWindow(…, { chargen: true })` — the headless chargen scene the round-8 audit said was
+missing. Three of its four cases fail against the pre-r2096 code (`SPB-1` scrollbar hidden at 25
+spells, `SPB-4` control 40 resolved, `SPB-2/3` the never-learned entry pressable and the wrong
+hint), so the law is exercised rather than asserted.

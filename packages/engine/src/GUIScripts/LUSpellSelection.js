@@ -189,7 +189,11 @@ export function openSpellsWindow(
 	// :63–65 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
 	const enhance = !ee && !iwd2;
-	let scrollbar = window.getControl(ee ? 40 : 1000);
+	// :45/:136 — 1000 everywhere except BG2:EE's *level-up* limb, which reassigns 40. A
+	// chargen therefore finds no scrollbar at all: upstream's `GetControl(1000)` is null and
+	// `UpdateScrollBar` returns at :226–227, while the port used to take the authored GUICG:7
+	// control 40 (a ScrollBar with range [0,279]) and scroll a grid upstream cannot (SPB-4).
+	let scrollbar = window.getControl(ee && !chargen ? 40 : 1000);
 	if (enhance) {
 		// LUSpellSelection.py:143–149 adds the last icon and scrollbar in classic.
 		const template = createScrollbarTemplate(
@@ -236,6 +240,9 @@ export function openSpellsWindow(
 		const { spells, selected, memo, points } = page;
 		for (let i = 0; i < buttons.length && i + offset < spells.length; i++) {
 			const { type } = spells[i + offset];
+			// A memorisation page marks only what it offers: a never-learned button was
+			// disabled by :343–349 before ShowSelectedSpells ran, so it keeps that state (SPB-2).
+			if (page.memoizing && !page.learned?.has(spells[i + offset].ref)) continue;
 			const picked = page.memoizing ? memo.has(i + offset) : selected.has(i + offset);
 			const state = picked
 				? ButtonState.SELECTED
@@ -347,6 +354,17 @@ export function openSpellsWindow(
 				setViewFlags(button, ButtonFlags.NO_IMAGE); // LUSpellSelection.py:347–349
 				continue;
 			}
+			// :343–349 — the memorisation page only offers what the learn pass put in
+			// `SpellBook`; every other button is disabled, imageless and unpressable, so a spell
+			// that was never learned cannot spend the single memorisation point and then
+			// memorise nothing on Done (`HasSpell(...) == -1`, :412) — SPB-2.
+			if (page.memoizing && !page.learned?.has(entry.ref)) {
+				button.setState(ButtonState.DISABLED);
+				button.setTooltip("");
+				button.setAction(ControlAction.Click, null);
+				setViewFlags(button, ButtonFlags.NO_IMAGE);
+				continue;
+			}
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			button.setTooltip(svc.getString(entry.spell.SpellName));
 			button.setAction(ControlAction.Click, () => choose(index));
@@ -366,7 +384,8 @@ export function openSpellsWindow(
 		// LUSpellSelection.py:372,472 — the remaining-points token; the memorisation
 		// pane and the picker share it through the TLK dictionary.
 		svc.SetToken?.("number", String(page.points));
-		hint.setText(svc.getString(17250));
+		// :373 (ShowKnownSpells) vs :473 (ShowSpells) — the two pages carry different hints.
+		hint.setText(svc.getString(page.memoizing ? 17253 : 17250));
 		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {
@@ -380,16 +399,16 @@ export function openSpellsWindow(
 		const count = pages[pageIndex].spells.length;
 		if (scrollbar) {
 			scrollbar.setAction(ControlAction.ValueChange, null);
-			// UpdateScrollBar (:225–244) counts from upstream's `ButtonCount` (24, or IWD2's 30),
-			// not from the drawn buttons: the 25th slot the EE/GUI builds add is not part of it,
-			// which is why the level-up limb subtracts one before dividing by the five-wide row.
-			const base = iwd2LevelUp ? 30 : 24;
-			const extra = count - base;
+			// UpdateScrollBar (:225–244): `ButtonCount` is 24 in every game and
+			// `ExtraSpellButtons()` (:683–689) adds one only outside chargen, so a chargen page
+			// scrolls at 25 spells. The old code compared against the *drawn* count (25, IWD2's
+			// 30), which left a 25-spell chargen page with `max == 0`: its last spell was
+			// unreachable (SPB-1). `extraCount` is measured from `ButtonCount` (never from the
+			// threshold), and the level-up step is the five-wide row even on IWD2's six-wide grid.
+			const extra = count - 24;
 			let max = 0;
-			if (count > buttonCount) {
-				max = chargen
-					? Math.ceil(extra / columnCount) + 1
-					: Math.ceil((extra - 1) / columnCount) + 1;
+			if (count > 24 + ((enhance || ee) && !chargen ? 1 : 0)) {
+				max = chargen ? Math.ceil(extra / 6) + 1 : Math.ceil((extra - 1) / 5) + 1;
 			}
 			scrollbar.setVisible(max > 0);
 			scrollbar.setValueRange(0, max);
@@ -424,6 +443,9 @@ export function openSpellsWindow(
 		// :331–336 — ShowKnownSpells refetches the list, and it passes the same `Class` the
 		// learn page did (IWD2 has no other way to name the book's list)
 		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), 1, svc, classId);
+		// `SpellBook` (:331–336) is carried into the memorisation pass by ResRef, not by index:
+		// the refetch returns the same spells, but the learn page had already filtered some out.
+		const learned = new Set([...level1.selected].map((i) => level1.spells[i]?.ref).filter(Boolean));
 		pages.length = 0;
 		pages.push({
 			level: 1,
@@ -432,6 +454,7 @@ export function openSpellsWindow(
 			points: 1 + level1.bonus,
 			bonus: level1.bonus,
 			spells,
+			learned,
 			selected: new Set(),
 		});
 		pageIndex = 0;
@@ -512,8 +535,12 @@ export function openSpellsWindow(
 		closeAndContinue();
 	});
 	if (chargen) {
-		// LUSpellSelection.py:113–126 uses classic Cancel 29. BG2:EE places it at 42.
-		const cancel = window.getControl(ee ? 42 : 29);
+		// :116–121 — the oracle reads classic Cancel **29** and has no game branch; a null
+		// control is falsy, so on a BG2:EE chargen (which authors no 29) upstream enables no
+		// cancel button and no Escape at all. The port's `ee ? 42` was an invention presented
+		// as upstream's, and control 42 is a real authored button: pressing it wiped every
+		// known spell and jumped to CharGen6 (SPB-5). Retired to the oracle's id.
+		const cancel = window.getControl(29);
 		cancel?.setDisabled(false);
 		cancel?.setText(svc.getString(13727));
 		cancel?.setHotKey(GEM_KEY.ESCAPE);

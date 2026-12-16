@@ -204,15 +204,18 @@ test("r1670: BG1 chargen learns the pick, then enters the memorisation pass (:24
 	assert.equal(log.closed, false, "the window stays open for the memorisation pass");
 	assert.equal(get(0x1000001b).text, "1", "one memorisation pick for a generalist");
 	assert.equal(get(0x10000000).text, "Memorise spells", "the title switches (:336–338)");
-	// ShowKnownSpells lists the whole level-1 list again (:331–336) and ShowSelectedSpells
-	// then marks every button by school (:536–542), so all three are pickable.
-	assert.ok(get(2).handler && get(3).handler, "the refreshed list is clickable");
+	// ShowKnownSpells lists the whole level-1 list again (:331–336) but only the spells the
+	// learn pass put in `SpellBook` are enabled — SPWI101 here, not SPWI102/103 (:343–349).
+	assert.equal(typeof get(2).handler, "function", "the learned spell stays pickable");
+	assert.equal(get(3).handler, null, "a never-learned spell is unpressable (:343–349)");
+	assert.equal(get(4).handler, null, "and so is the next one");
 
-	// An unknown spell memorises nothing: MemoBook stays 0 and Done skips it (:253–256).
-	get(3).handler();
-	assert.equal(get(0x1000001b).text, "0", "the pick is spent on the unknown spell");
+	// The point goes to the learned spell; upstream's "unknown spell memorises nothing"
+	// branch (:253–256) is unreachable now that such a button cannot be pressed.
+	get(2).handler();
+	assert.equal(get(0x1000001b).text, "0", "the memorisation point is spent");
 	get(0).handler();
-	assert.deepEqual(log.memorized, [], "a spell the actor does not know is skipped");
+	assert.equal(log.memorized.length, 1, "the learned spell memorises");
 	assert.equal(log.closed, true);
 
 	// A second run picks the spell that WAS learned and memorises it.
