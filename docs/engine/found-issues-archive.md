@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T18:20Z · Round 45 — TRADE-STORES-6 verified and pinned: the row-sum law has one home (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round45-bag-sell-sum-2026-12-16.md) · pins [`r2139-round45-bag-sell-sum.test.js`](../../packages/engine/test/r2139-round45-bag-sell-sum.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · the fix itself landed in r2107 (STORE17-F5); this round extracted `storeRowSubtotal` out of the window closure so the four branches can be exercised (11/11 points) and re-ran the store-window family (56/56).
+
+| TRADE-STORES-6 | P3 | `GUISTORE.js:814–816` | `GUISTORE.py:1226–1227` | `SellSum`'s `Price *= Purchased` factor is keyed on the left store being a container instead of the open right-hand `Bag`, so two-window bag mode pays one item's price for N. | fixed r2107, pinned r2139 |
+
 ## 2026-12-16T17:15Z · Round 44 — FOG21-F2 fixed: the fog masks are sized from the WED's cell counts (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round44-fog-map-size-2026-12-16.md) · pins [`r2138-round44-fog-map-size.test.js`](../../packages/engine/test/r2138-round44-fog-map-size.test.js) · [fog of war](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-16 · with the seeding removed the retail-disc pin fails on AR0602 (`155x114 !== 155x113`) and on the boundary cell (`true !== false`); on the fixed tree 18/18 shipped areas match `WED cells × 2 + 1`, AR0602's mask holds 17 515 cells (2 190 B packed) and `exploreTile(FogPoint(5,113))` is refused.

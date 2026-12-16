@@ -91,14 +91,21 @@ item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it i
 cleared only inside that guard. The port's bag arm added unconditionally until r2097
 (`TRADE-STORES-7`); pinned by `r2097-store-gold.test.js`.
 
-Two rows stay open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
+One row stays open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
 (r1920): upstream pays `GetRealPrice("buy")` even when the left store is a container, so
-stuffing an item into a bag mints its price, and the port deliberately pays 0. **TRADE-STORES-6**
-was the sell-sum multiplier: upstream applies `Price *= Slot['Purchased']` only when
-`Bag = GemRB.GetStore(STORE_BAG)` (`GUISTORE.py:441`, `:1226–1227`) — the _righthand_ bag — is
-the open pane. The port's `getRighthandStore()` is that mirror, and since r2107 `subtotal` keys
-on it rather than on `session.store.isBag()` (`STORE17-F5`), so an ordinary container that is
-merely open no longer inflates the quoted sale.
+stuffing an item into a bag mints its price, and the port deliberately pays 0.
+
+**The row sums are one function** (`storeRowSubtotal`, `GUIScripts/GUISTORE.js`, pinned by
+`r2139-round45-bag-sell-sum.test.js`) — `GUISTORE.py:1210–1234` in four branches: with an
+inventory window open both sums count **1 per selected row**; otherwise the left side is
+`GetRealPrice("sell") * Purchased` floored to `Purchased`, the right side `GetRealPrice("buy")`
+multiplied by `Purchased` **only while `Bag = GemRB.GetStore(STORE_BAG)`**
+(`GUISTORE.py:441`, `:1226–1227`) — the _righthand_ bag, never the pane the store opened on —
+and a row flagged `SHOP_ID` on the sell side is worth exactly 1. The port's
+`getRighthandStore()` is that mirror; keying the multiplier on `session.store.isBag()` was
+`TRADE-STORES-6` (fixed r2107 as `STORE17-F5`, pinned r2139), so an ordinary container that is
+merely open no longer inflates the quoted sale and a multi-unit sale into an open bag pays
+every unit.
 
 Three store laws landed with the same round and are pinned by `r2107-round17-pins.test.js` and
 `store-session.test.js`:

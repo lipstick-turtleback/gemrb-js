@@ -675,6 +675,42 @@ function setupBorders(btn, svc) {
 const BAG_CLOSE_HINT = 24892;
 const BAG_CLOSE = 37452;
 
+/**
+ * One row's contribution to BuySum/SellSum — GUISTORE.py:1210–1234, the only money law on
+ * this pane. `qty` is `Slot['Purchased']`, `bagOpen` is upstream's `Bag`
+ * (`GemRB.GetStore(STORE_BAG)`, :441 — the **righthand** store, not the current one),
+ * `salePrice`/`purchasePrice` are `GetRealPrice("sell"|"buy")` from the store session and
+ * `needsIdentification` is the row's SHOP_ID flag.
+ *
+ * In an inventory window both sums are row counters, not money (:1216–1219, :1223–1226);
+ * otherwise the left side is `sell * qty` floored to `qty` (:1220–1222) and the right side
+ * `buy`, multiplied by `qty` only while a bag is open (:1226–1227), with an un-identified
+ * row worth exactly 1 (:1232–1234). Kept here as one function so the packing/flooring/
+ * SHOP_ID branches have a pin of their own (TRADE-STORES-6, r2139).
+ *
+ * @param {{ side: 0 | 1 | boolean, qty: number, inventory?: boolean, bagOpen?: boolean,
+ *   purchasePrice?: number, salePrice?: number, needsIdentification?: boolean }} row
+ * @returns {number}
+ */
+export function storeRowSubtotal({
+	side,
+	qty,
+	inventory = false,
+	bagOpen = false,
+	purchasePrice = 0,
+	salePrice = 0,
+	needsIdentification = false,
+}) {
+	if (inventory) return 1; // :1216–1219, :1223–1226
+	if (!side) {
+		const price = purchasePrice * qty;
+		return price <= 0 ? qty : price; // :1220–1222
+	}
+	let price = salePrice; // :1227–1231
+	if (bagOpen) price *= qty; // :1226–1227
+	return needsIdentification ? 1 : price; // :1232–1234
+}
+
 export function bindStoreShoppingWindow(win, footer, svc) {
 	resetStorePC(); // a freshly opened pane seeds the shopper, so the first focus cannot fire a reset
 	// GUISTORE.py:195 — `Store` is the module global; no store member is read off the svc
@@ -802,21 +838,17 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	 * worth exactly 1. Getting this wrong is invisible on the label (it blanks in inventory
 	 * mode) but decides when BUY/SELL enable and what `BuyPressed`'s gold gate compares to.
 	 */
-	const subtotal = (side, row) => {
-		const qty = selected[side].get(row.entry);
-		if (inventory) return 1; // :1216–1219, :1223–1226
-		if (!side) {
-			const price = session.purchasePrice(row.entry) * qty;
-			return price <= 0 ? qty : price; // :1220–1222
-		}
-		let price = session.salePrice(row.entry); // :1227–1231
-		// :1226–1227 multiplies by `Purchased` when **Bag** — the *righthand* store
-		// (`GemRB.GetStore(STORE_BAG)`, :441), not the current one. Keying it on
-		// `session.store.isBag()` paid one unit for a multi-unit sale into an open bag and
-		// applied a multiplier in the one layout upstream never reaches (STORE17-F5, r2107).
-		if (getRighthandStore()) price *= qty;
-		return row.needsIdentification ? 1 : price; // :1232–1234
-	};
+	const subtotal = (side, row) =>
+		storeRowSubtotal({
+			side,
+			qty: selected[side].get(row.entry),
+			inventory,
+			// :1226–1227's `Bag` is the righthand store (STORE17-F5, r2107)
+			bagOpen: Boolean(getRighthandStore()),
+			purchasePrice: side ? 0 : session.purchasePrice(row.entry),
+			salePrice: side ? session.salePrice(row.entry) : 0,
+			needsIdentification: Boolean(row.needsIdentification),
+		});
 	const total = (side) => getSelection(side).reduce((sum, row) => sum + subtotal(side, row), 0);
 	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238–1239)
 	const freeSlots = () => svc.GetSlots(storePC(svc).pc, SLOT.INVENTORY, -1).length;
