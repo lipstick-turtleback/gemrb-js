@@ -464,7 +464,7 @@
 				"packages/engine/test/r1457-map-note-strref.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"depthPercent": 59.5,
+			"depthPercent": 59.2,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
