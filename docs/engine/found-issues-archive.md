@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T18:36Z · Round 52 — QSLOT50-3, QSLOT50-5 and MW50-5 fixed (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2145-round52-static-row-and-colors.test.js`](../../packages/engine/test/r2145-round52-static-row-and-colors.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · restoring the old code turns the pin red on all three: the static stops taking a class row, a class with no `OtherGUIButtons` entry inherits nothing instead of the last row, the colour fallback is black and silent, and `modal.2da` is read silenced.
+
+| QSLOT50-3 | P4 | `core/Scriptable/Actor.js:7825` | `Actor.cpp:9985` `ActionButtonRow& myrow = DefaultButtons` | The oracle binds a _reference_, so a class row clobbers the file static and later `InitButtons(cls >= classcount)` inherits it; the port rebinds a local. 96 of 115 shipped `IE_CLASS` values are above `classcount` 22; four slots differ. | open |
+| QSLOT50-5 | P4 | `core/Scriptable/Actor.js:11648` | `Actor.cpp:1636`; `GameData.h:142` | `loadTable("modal")` is called `silent = true`, so an install without `modal.2da` gets six empty modal states and no log line (rule 12). | open |
+| MW50-5 | P4 | `core/DisplayMessage.js:219` | `GameData::GetColor` fallback | An absent colour seam answers `ColorBlack` silently where the unknown-row fallback is `ColorRed`; nothing is logged (rule 12). | open |
+
 ## 2026-12-17T02:10Z · Round 51 — QSLOT50-1/2 and MW50-1/2/3 fixed (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2144-round51-bar-log-sentinels.test.js`](../../packages/engine/test/r2144-round51-bar-log-sentinels.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · restoring the old code turns the pin red on all five: a disabled-drawn slot stops taking presses, `unshiftBookType(0xfe)` answers 7 instead of 1, the history trim becomes a spent one-shot, `getStringReference(-1)` answers `undefined` and `GetString(-1)` reads the alternate TLK.

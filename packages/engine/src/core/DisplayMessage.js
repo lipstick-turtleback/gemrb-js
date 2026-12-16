@@ -27,7 +27,7 @@ import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
-import { Color, ColorBlack } from "./RGBAColor.js";
+import { Color, ColorBlack, ColorRed } from "./RGBAColor.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 
 /**
@@ -173,6 +173,8 @@ export class StrRefs {
 export class DisplayMessage {
 	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
 	#noDictionarySeam = false;
+	/** The missing-`getColor` report fires once per instance (round-50 MW50-5). */
+	#noColorSeam = false;
 
 	constructor(services = {}) {
 		this.services = services;
@@ -219,9 +221,23 @@ export class DisplayMessage {
 		return this.GUIColorNames[color] ?? "";
 	}
 
-	/** GetColor (DisplayMessage.cpp:257–260). */
+	/** GetColor (DisplayMessage.cpp:257–260) — `gamedata->GetColor(GetColorName(color))`, whose
+	 * unknown-row answer is **red** (`GameData.cpp:564–571`), not black. The port answered
+	 * `ColorBlack` whenever the seam was absent or answered nothing, in both cases silently
+	 * (round-50 MW50-5). */
 	getColor(color) {
-		return this.services.getColor?.(this.getColorName(color)) ?? ColorBlack;
+		if (!this.services.getColor) {
+			if (!this.#noColorSeam) {
+				this.#noColorSeam = true;
+				Log(
+					LogLevel.WARNING,
+					"DisplayMessage",
+					"GetColor has no color seam; every color reads red",
+				);
+			}
+			return ColorRed;
+		}
+		return this.services.getColor(this.getColorName(color)) ?? ColorRed;
 	}
 
 	/** GetSpeakerColor (DisplayMessage.cpp:151–192) — the speaker's major color.

@@ -7818,23 +7818,31 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** InitButtons (Actor.cpp:9978–9999) — verified, unit-tested (small-leaf-batch.test.js). */
+	/** InitButtons (Actor.cpp:9978–9999) — verified, unit-tested (small-leaf-batch.test.js).
+	 *
+	 * `ActionButtonRow& myrow = DefaultButtons;` (`:9985`) is a **reference**, not a copy: a class row
+	 * is assigned *into* the file static, so every later `InitButtons` that finds no row of its own
+	 * keeps the previous class's bar. The port rebound a local and left the static pristine, which
+	 * made a monster's bar differ from the oracle's in four slots (round-50 QSLOT50-3; 96 of the 115
+	 * distinct shipped `IE_CLASS` values are above `classcount`). */
 	initButtons(cls, forced) {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
-		let myrow = DefaultButtons;
 		const classcount = this.services.classcount ?? 0;
+		let source = null;
 		if (cls >= classcount) {
 			for (const otherButtons of this.services.otherGUIButtons ?? []) {
 				if (cls === otherButtons.clss) {
-					myrow = otherButtons.buttons;
+					source = otherButtons.buttons;
 					break;
 				}
 			}
 		} else {
-			myrow = (this.services.guiBTDefaults ?? [])[cls] ?? DefaultButtons;
+			source = (this.services.guiBTDefaults ?? [])[cls] ?? null;
 		}
-		this.setActionButtonRow(myrow);
+		// `myrow = …` on the reference — the static itself takes the row
+		if (source) for (let i = 0; i < GUIBT_COUNT; i++) DefaultButtons[i] = source[i];
+		this.setActionButtonRow(DefaultButtons);
 	}
 
 	/** InitRound (Actor.cpp:6814–6850) — verified, unit-tested (r1557-actor-round-cluster.test.js; COMBAT round log restored per rule 12, Actor.cpp:6843). */
@@ -11645,7 +11653,10 @@ export function readModalStates(gameData) {
 		aoe_spell: 0,
 		repeat_msg: 0,
 	}));
-	const table = gameData?.loadTable("modal", true);
+	// `gamedata->LoadTable("modal")` (Actor.cpp:1636) is *not* silent (`GameData.h:142` defaults
+	// `silent` false), so a missing table logs there and answers six empty states here (round-50
+	// QSLOT50-5, rule 12).
+	const table = gameData?.loadTable("modal");
 	if (!table) return states;
 	if (table.getRowCount() > MODAL_COUNT) {
 		Log(LogLevel.ERROR, "Actor", "Found new modal state in data! Nothing will happen.");

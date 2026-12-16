@@ -267,6 +267,32 @@ inactive dual class keeps its buttons. The port used levels for both, so an untr
 showed a live Stealth button, a trained non-thief a dead one, and IWD2's Search was refused to
 every character without thief or shaman levels (`LC-F4`, 6 of 9 measured cases).
 
+### Where the row comes from: `DefaultButtons` is a static, and `InitButtons` writes through it (r2145)
+
+`Actor::InitButtons` (`core/Scriptable/Actor.cpp:9978–9999`) fills `PCStats->QSlots[0…GUIBT_COUNT)` from
+one of three sources, in this order:
+
+- `cls >= classcount` → the matching `OtherGUIButtons[i].buttons` row, if any;
+- otherwise → `GUIBTDefaults[cls]` (the `guibtbut.2da` row; see the id sets above);
+- and it returns early when `PCStats->QSlots[0] != 0xff` unless `forced` (`Actor.cpp:9983–9985`).
+
+The line that matters is `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:9987`). It is a **reference**, so
+the assignment below it (`myrow = …`, `Actor.cpp:9988–9997`) writes _through_ into the file static before
+`SetActionButtonRow(myrow)` (`Actor.cpp:9998`) copies the row into the actor (`:9081–9086`). Two consequences the
+port had to reproduce, and now pins:
+
+- after any `InitButtons`, `DefaultButtons` itself holds the row that was just loaded;
+- a later `InitButtons(cls)` whose class matches **nothing** leaves `myrow` pointing at the static, so the
+  actor inherits the last row written — not a reset, not its compile-time value.
+
+`SetActionButtonRow` copies, so the actor's `QSlots` is a snapshot: a later write to the static does not
+move an actor that already has its row. [Pins](../../../../packages/engine/test/r2145-round52-static-row-and-colors.test.js)
+
+The same round closed two silent paths on this page's other surface: an unknown `colors.2da` row (or no
+colour seam at all) answers **`ColorRed`** (`GameData.cpp:564–571`), the failure colour, not black — and
+`modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1636`, `GameData.h:142`), so an
+install without it logs and still gets six defaulted modal states.
+
 ## Drawing and clipping
 
 - `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf` when the view

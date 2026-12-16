@@ -21,6 +21,7 @@ import {
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
 import { Point, Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
 import { SaveGameAREExtractor } from "../src/core/SaveGameAREExtractor.js";
 import { SrcVector } from "../src/core/SrcMgr.js";
 import { PosixFile } from "../src/core/Streams/PosixFile.js";
@@ -106,6 +107,10 @@ test("r1650 W10-UIC-3: displayString writes target.overHead even when a host sin
 	const msg = new DisplayMessage({
 		// no message label / textareas: fall through to the overhead path
 		displayMessage: (text, color, target) => seen.push({ text, color, target }),
+		// A colour seam, so this pin keeps its subject: the *routing* writes no log. A missing seam
+		// now reports once per instance (`GameData.cpp:564–571` answers red, rule 12 — MW50-5), and
+		// that warning is pinned by r2145-round52-static-row-and-colors.test.js.
+		getColor: () => new Color(255, 255, 255, 255),
 	});
 	const overHead = {
 		text: "",
