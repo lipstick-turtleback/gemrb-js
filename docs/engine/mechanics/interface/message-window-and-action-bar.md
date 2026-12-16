@@ -163,6 +163,32 @@ The port keeps the whole state machine (`core/GUI/TextArea.js:557–639`,
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
+### Round-50 measurements on this page's two surfaces
+
+A read-only audit drove both halves against transcriptions of `DisplayMessage.cpp`, `TextArea.cpp`,
+`ActionsWindow.py` and `Button.cpp` on a real BG2:EE boot (1 596 155 points; [audit](../../archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md)).
+Measured clean and now recorded rather than assumed: the pane's scroll offset (400/400 over the
+authored `GUIW10` window 12, 790×120, `LineHeight` 13), its colour table (662/662), the
+`RESOLVE_TAGS`/sound flag words, `SetFlags(OP_SET)`, the button table and the whole modal matrix
+(79 513 points), `ReinitQuickSlots` and the slot table (42 018) and the button-id → action map
+(6 974).
+
+Five rows are open against the same data. `QSLOT50-1`: `ActionsWindow.py:1308–1314` writes a
+button's state **and then** `SetDisabled(False)`, because `Button.cpp:321–322` gates the press on the
+flag while the state only decides the drawing — the port kept the state write alone, so a slot drawn
+`IE_GUI_BUTTON_DISABLED` never takes a press (the whole common arm: Cast/Innate for non-casters, Use,
+Bardsong, Turn Undead, thief skills). `QSLOT50-2`: `unshiftBookType` reads the **highest** set bit
+where Python's `bin(v)[::-1].index("1")` reads the lowest, so with `QuickSpellBookType[0]` defaulting
+to `0xff` (`PCStatStruct.h:144`) a loaded party's first quick-spell button opens the wizard book.
+`MW50-1`: `TrimHistory` is armed with `Interface.h:739`'s `repeats = -1` upstream and `0` here, so
+the oracle's repeating timer trims within 500 ms of a dialogue ending while the port's spent one-shot
+leaves 120 lines standing. `MW50-4`: the host sink fires even with no label, no inventory area, no
+message area and no target, where `DisplayMessage.cpp:209–234` writes nothing. `MW50-5`: an absent
+colour seam answers black where `GameData::GetColor`'s unknown-row fallback is red, and logs nothing.
+The disproven premise worth keeping: the log does **not** cap at 100 lines while it fills — every
+append re-arms the 500 ms timer, so 400 messages 132 ms apart trim zero times and settle at exactly
+1 300 px afterwards, in both engines.
+
 ## The action bar: twelve slots, and the controls around them
 
 Win 3 is a twelve-slot action row: `GUIBT_COUNT = 12` (`GUIScripts/ActionsWindow.py:26`) and
