@@ -158,7 +158,7 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:557–639`,
+The port keeps the whole state machine (`core/GUI/TextArea.js:557–643`,
 `GUIScripts/MessageWindow.js:196–203`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
@@ -173,18 +173,26 @@ authored `GUIW10` window 12, 790×120, `LineHeight` 13), its colour table (662/6
 (79 513 points), `ReinitQuickSlots` and the slot table (42 018) and the button-id → action map
 (6 974).
 
-Five rows are open against the same data. `QSLOT50-1`: `ActionsWindow.py:1308–1314` writes a
-button's state **and then** `SetDisabled(False)`, because `Button.cpp:321–322` gates the press on the
-flag while the state only decides the drawing — the port kept the state write alone, so a slot drawn
-`IE_GUI_BUTTON_DISABLED` never takes a press (the whole common arm: Cast/Innate for non-casters, Use,
-Bardsong, Turn Undead, thief skills). `QSLOT50-2`: `unshiftBookType` reads the **highest** set bit
-where Python's `bin(v)[::-1].index("1")` reads the lowest, so with `QuickSpellBookType[0]` defaulting
-to `0xff` (`PCStatStruct.h:144`) a loaded party's first quick-spell button opens the wizard book.
-`MW50-1`: `TrimHistory` is armed with `Interface.h:739`'s `repeats = -1` upstream and `0` here, so
-the oracle's repeating timer trims within 500 ms of a dialogue ending while the port's spent one-shot
-leaves 120 lines standing. `MW50-4`: the host sink fires even with no label, no inventory area, no
-message area and no target, where `DisplayMessage.cpp:209–234` writes nothing. `MW50-5`: an absent
-colour seam answers black where `GameData::GetColor`'s unknown-row fallback is red, and logs nothing.
+Four defects the same audit found are fixed (round 51, `r2144`). `QSLOT50-1`:
+`ActionsWindow.py:1308–1314` writes a button's state **and then** its press gate, because
+`Button::SetState` derives the flag from the state (`Button.cpp:321–322`) and BG1's disabled frames
+are the saturated pressed ones — one helper (`applyActionButtonState`) now owns both halves, so a slot
+drawn `IE_GUI_BUTTON_DISABLED` still takes its press (the whole common arm: Cast/Innate for
+non-casters, Use, Bardsong, Turn Undead, thief skills). `QSLOT50-2`: `unshiftBookType` reads the
+**lowest** set bit like Python's `bin(v)[::-1].index("1")`, so with `QuickSpellBookType[0]` defaulting
+to `0xff` (`PCStatStruct.h:144`) a loaded party's first quick-spell slot is the priest book.
+`MW50-1`: the history trim is armed with `Interface.h:739`'s repeating `-1`; the repeat is what
+survives a dialogue, because `TrimHistory` returns _before_ `ClearHistoryTimer` while
+`dialogBeginNode` is set. `MW50-2`/`MW50-3`: `HCStrings` is an `index_t` = `uint32_t`
+(`TableMgr.h:35`), so `-1` is an out-of-range read answering `ieStrRef::INVALID`, and `GetString`'s
+`ALTREF` branch no longer lets `-1 & ALTREF` route the sentinel to `dialogf.tlk`.
+
+Still open from the same audit: `QSLOT50-3` (the `ActionButtonRow&` static), `QSLOT50-4` (`ieByte` book
+type), `QSLOT50-5` (`modal.2da` loaded silent) and `MW50-5` (the colour fallback). `MW50-4` is a
+**kept deviation**, not a defect: the host sink fires where upstream's if-chain writes nothing, which
+is how a host shows early-boot narration before `MsgSys` exists — the round-50 finding was that the
+comment called it an observation of the engine state, and it now says what it is.
+
 The disproven premise worth keeping: the log does **not** cap at 100 lines while it fills — every
 append re-arms the 500 ms timer, so 400 messages 132 ms apart trim zero times and settle at exactly
 1 300 px afterwards, in both engines.

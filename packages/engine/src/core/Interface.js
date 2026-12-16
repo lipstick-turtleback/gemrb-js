@@ -1908,7 +1908,10 @@ export function getString(strref, options, seams = getStringSeams ?? {}) {
 	if (hasFeature?.(GFFlags.ALL_STRINGS_TAGGED)) {
 		opts |= STRING_FLAGS.RESOLVE_TAGS;
 	}
-	if (strings2 && strref !== ieStrRef.INVALID && strref & ieStrRef.ALTREF) {
+	// `str != ieStrRef::INVALID` in the *unsigned* spelling: a JS `-1` is the same sentinel and
+	// `-1 & ALTREF` is truthy, so the signed compare sent GetString(-1) to dialogf.tlk where the
+	// oracle reads the main table (round-50 MW50-3, the fifth sentinel case).
+	if (strings2 && !isInvalidStrRef(strref) && strref & ieStrRef.ALTREF) {
 		return strings2.getString(strref, flags | opts);
 	}
 	return getStringFrom(strref, flags | opts);

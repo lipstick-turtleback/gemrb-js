@@ -598,8 +598,12 @@ export class TextArea extends Control {
 			const currHeight = this.contentHeight();
 			if (currHeight > heightLimit) {
 				const lines = Math.floor((currHeight - heightLimit) / this.lineHeight());
-				// :455–459 — the trim runs after 500ms, once
-				this.historyTimer = setTimer(() => this.trimHistory(lines), 500, 0);
+				// :455–459 — `core->SetTimer(TrimHistory, 500)` takes Interface.h:739's
+				// `repeats = -1`, i.e. **every 500 ms until TrimHistory itself clears it** — the
+				// repeat is the mechanism that survives a dialogue: TrimHistory returns at once
+				// while `dialogBeginNode` is set (:429–435) *before* ClearHistoryTimer, so a
+				// one-shot fired inside a conversation is spent and never trims (round-50 MW50-1).
+				this.historyTimer = setTimer(() => this.trimHistory(lines), 500);
 			}
 		}
 		if (text.length) {

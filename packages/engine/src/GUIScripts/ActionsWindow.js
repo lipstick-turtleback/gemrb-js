@@ -64,7 +64,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG1, isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -130,12 +130,31 @@ function usableMemoCount(pc, bookType, resRef) {
 	return count;
 }
 
-/** UnshiftBookType (ActionsWindow.py:1670–1671) — lowest set bit position. */
-function unshiftBookType(value) {
-	let v = value;
+/** ActionsWindow.py:1308–1314 — the state write *and* the `Disabled` flag. `Button::SetState`
+ * gates the press on the flag (`Button.cpp:321–322`: `SetDisabled(state == State::DISABLED)`), so
+ * the Python immediately **overrides** it after every state write. BG1 goes the other way: its
+ * disabled frames in guibtbut are the pressed, saturated ones, so it draws UNPRESSED and gates the
+ * press on the flag instead. The port kept only the state write, which left every slot drawn
+ * DISABLED unpressed — the whole common arm (round-50 QSLOT50-1). */
+export function applyActionButtonState(gs, btn, state) {
+	if (isBG1(gs) && state === ButtonState.DISABLED) {
+		btn.setState(ButtonState.UNPRESSED);
+		btn.setDisabled(true);
+	} else {
+		btn.setState(state);
+		btn.setDisabled(false);
+	}
+}
+
+/** UnshiftBookType (ActionsWindow.py:1670–1671) — `bin(v)[::-1].index("1")`, i.e. the position
+ * of the **lowest** set bit: 0 for 0xff, 1 for 0xfe. The port counted shifts to the *highest* bit,
+ * so with `QuickSpellBookType[0]` defaulting to 0xff (`PCStatStruct.h:144`) a loaded party's first
+ * quick-spell slot read as a wizard slot (round-50 QSLOT50-2). */
+export function unshiftBookType(value) {
+	let v = value >>> 0;
 	let i = 0;
-	while (v > 1) {
-		v >>= 1;
+	while (v && !(v & 1)) {
+		v >>>= 1;
 		i++;
 	}
 	return i;
@@ -981,7 +1000,7 @@ export function bindActionsWindow(win, svc) {
 				if (bookType > 0) bookType = unshiftBookType(bookType);
 				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
 			}
-			btn.setState(state);
+			applyActionButtonState(gs, btn, state);
 			// ActionsWindow.py:1315–1317 — border 1 is written only for actions below
 			// ACT_IWDQSPELL (so the IWD2 custom actions 50/60/70/80 keep their own
 			// artwork) and never for the quick-spell slots (SetQSpellBtn owns those).

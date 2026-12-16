@@ -137,28 +137,33 @@ export class StrRefs {
 		return true;
 	}
 
-	/** Get (DisplayMessage.cpp:79–111) — PST personalized strings. */
+	/** Get (DisplayMessage.cpp:79–111) — PST personalized strings. `HCStrings idx` is an
+	 * `index_t` = `uint32_t` (`TableMgr.h:35`), so an argument of `-1` is a huge unsigned value,
+	 * the `idx < HCStrings::count` test fails and the answer is `ieStrRef::INVALID`. The port
+	 * compared the signed JSON number, which kept `-1` inside the table and answered `undefined`
+	 * — and made `hasStringReference(-1)` true (round-50 MW50-2, the fourth sentinel case). */
 	get(idx, speaker) {
-		if (idx < HCStrings.count) {
-			if (this.flags[idx] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
-				return this.table[idx];
+		const key = idx >>> 0; // HCStrings::index_t is uint32_t
+		if (key < HCStrings.count) {
+			if (this.flags[key] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
+				return this.table[key];
 			}
 			const specific = speaker.getStat?.(IE.IE_SPECIFIC);
-			if (this.flags[idx] === -1) {
-				if (specific === 2) return this.table[idx]; // TNO
-				if (specific === 8) return this.extraRefs.get(idx)[0]; // Annah
-				return this.extraRefs.get(idx)[1]; // anyone else
+			if (this.flags[key] === -1) {
+				if (specific === 2) return this.table[key]; // TNO
+				if (specific === 8) return this.extraRefs.get(key)[0]; // Annah
+				return this.extraRefs.get(key)[1]; // anyone else
 			}
 			// flags mode 1 and 2: PC index → personalized feedback offset.
 			const spec2offset = [0, 7, 5, 6, 4, 3, 2, 1];
 			let pcOffset;
 			if (specific >= 2 && specific <= 9) pcOffset = spec2offset[specific - 2];
-			else if (this.flags[idx] === 2) pcOffset = spec2offset.length;
+			else if (this.flags[key] === 2) pcOffset = spec2offset.length;
 			else pcOffset = 6; // Ignus fallback
 			// DisplayMessage.cpp:108 — `return ieStrRef(int(table[idx]) + pcOffset);`: the int
 			// conversion then the ieStrRef (uint32) wrap, so an INVALID row (-1) lands on a
 			// small strref instead of a JS double (W19-S3-04).
-			return ((this.table[idx] | 0) + pcOffset) >>> 0;
+			return ((this.table[key] | 0) + pcOffset) >>> 0;
 		}
 		return STRREF_INVALID;
 	}
@@ -306,12 +311,18 @@ export class DisplayMessage {
 		}
 
 		// :229–231 — the engine's own overhead-message state, always updated first.
-		// r1648 W10-UIC-3: the invented `services.displayMessage` sink used to be
-		// consulted *before* this line with an early return, so a host that supplied
-		// it never got an OverHeadText at all. The sink survives as an observation
-		// of the state upstream just wrote (rule 13/14: hosts project, they never
-		// stand in for the mechanism).
+		// r1648 W10-UIC-3: the invented `services.displayMessage` sink used to be consulted
+		// *before* this line with an early return, so a host that supplied it never got an
+		// OverHeadText at all.
 		if (target?.overHead) target.overHead.setText(text); // :229–231
+		// **Port deviation, recorded (rule 13/25; pinned by r1466-displaystring-routing).** Upstream's
+		// if-chain has no else: with no label, no inventory area, no message area and no target it
+		// writes nothing at all. The host sink still receives the line, and that is deliberate — the
+		// sink is how a host shows early-boot narration before the authored message window exists
+		// (`MessageWindow.py` aliases `MsgSys:0` only when the window loads). It is *not* an
+		// observation of "the state upstream just wrote" (round-50 MW50-4 read this comment and
+		// expected silence); it is a host-facing projection the host opts into by supplying the
+		// hook. Once `MsgSys` exists, the routing above returns first and the sink never fires.
 		this.services.displayMessage?.(text, color, target);
 	}
 
