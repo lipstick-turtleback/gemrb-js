@@ -313,3 +313,48 @@ Reproduce any of them with
 `GRB_MEM_GUARDED=1 node --max-old-space-size=1024 grb-tmp/round39/saveload/<file>.mjs`
 (rule 22; each run is a few seconds and writes only into a scratch root under
 `grb-tmp/round39/saveload/root-*`, removed by the probe's `finally`).
+
+---
+
+## Addendum, round 40 — SL39-F1 diagnosed to the line
+
+The growth is not the writer: it is the **load** re-applying every equipped item's equipping
+effects on top of the queue the CRE already carries. Measured with `addSlotEffects`/`addEffects`
+wrapped during one load (`grb-tmp/round39/saveload/r1-why.mjs`):
+
+```
+Inventory.equipItem            (Inventory.js:1905)  <- Actor.setMap (Actor.js:3450)
+  <- AreaMap.initActors (Map.js:3068) <- Game.loadMap (Game.js:2086)
+Inventory.setEquippedSlot      (Inventory.js:2068)  <- Actor.setEquippedQuickSlot (Actor.js:9711)
+  <- Actor.setMap (Actor.js:3455) <- AreaMap.initActors (Map.js:3068)
+```
+
+for the mephit's three items (`Immcloud`, `REGHP1`, `S1-2`). The seven duplicated records are
+**verbatim copies** of the seven the CRE already holds — five `op267` (`Parameter1` 14665, 41616,
+40979, 40969, 41495) and two `op101` (`Parameter2` 134, 216), all `TimingMode 1`, `Duration 0`
+(`grb-tmp/round39/saveload/r3-fx.mjs`, decoded with the engine's own `decodeCreEffect`). The
+duplication is exactly one application per load, which is why the size grows linearly
++1 848 B (+7 × 264 B) rather than doubling.
+
+**The oracle has the same call sequence**, so this is not a missing guard on the port side alone:
+
+| step                                                                       | oracle                                                       | line                    |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------- |
+| every area load re-sets the map on each actor                              | `Map::InitActors` → `actor->SetMap(this)`                    | `Map.cpp:1717–1727`     |
+| `SetMap` runs the equipping block once per actor lifetime                  | `if (effinit) { if (InternalFlags & IF_GOTAREA) return; … }` | `Actor.cpp:5080–5104`   |
+| for every non-weapon, non-fist slot: `inventory.EquipItem(Slot)`           |                                                              | `Actor.cpp:5110–5124`   |
+| `EquipItem` applies the item's equipping block                             | `if (effect) AddSlotEffects(slot)`                           | `Inventory.cpp:1064`    |
+| `AddSlotEffects` appends `itm->GetEffectBlock(...)` with no duplicate test |                                                              | `Inventory.cpp:173–196` |
+
+So a GemRB binary loading the same area would grow the same way unless its `Effect::Persistent`
+filter drops those records at _write_ time — and they are persistent (`TimingMode 1`,
+`Duration 0`), which is why they are in the shipped, retail-authored CRE at all. **The open
+question needs a GemRB run to settle** (no C++ build exists in this checkout), and the two
+candidate dispositions are:
+
+1. **Faithful**: leave the growth (it is GemRB's own behaviour).
+2. **Proven deviation (rule 25)**: skip re-applying a slot's equipping block when the actor came
+   from a save whose queue already holds those identical records, and record the deviation with
+   this measurement.
+
+Neither is a code change to make on a guess, so SL39-F1 stays **open** with this diagnosis attached.
