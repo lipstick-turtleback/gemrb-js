@@ -145,14 +145,17 @@ test("every METH_NOARGS row takes no script argument — the flag and the port a
 		[10, 3, 13],
 		"10 inline arrows, 3 bare references and 13 facade aliases",
 	);
-	// Of the ten arrows, two declare no parameter at all and eight name the facade; both
-	// shapes are arity 0 for the script, and the page quotes the split.
+	// Of the ten arrows, one declares no parameter at all and nine name the facade; both
+	// shapes are arity 0 for the script, and the page quotes the split. Round 38 moved
+	// CloseRighthandStore from `() =>` to `(gs) =>`: upstream's row is METH_NOARGS
+	// (GUIScript.cpp:12825), but its body saves the open bag through `gamedata->SaveStore`
+	// (:6707), and the port's `gs` is how that store is reached (STORE17-F10).
 	const declared = [...shape]
 		.filter(([, kind]) => kind === "inline")
 		.map(([name]) => PY_BINDINGS[name].length);
 	assert.deepEqual(
 		[declared.filter((n) => n === 0).length, declared.filter((n) => n === 1).length],
-		[2, 8],
-		"two `() => …` and eight `(gs) => …`",
+		[1, 9],
+		"one `() => …` and nine `(gs) => …`",
 	);
 });

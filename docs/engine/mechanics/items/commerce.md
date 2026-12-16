@@ -131,9 +131,15 @@ The free price is **not** the defect the row's first half claimed: bags are the 
 stores the game ships (47 of BG2:EE's 172 `STO`s, all `BAG*`, `sellMarkup = buyMarkup = 0`), and a
 bag is only ever opened in that inventory mode.
 
+**The right-hand store is one variable.** `static Store* rhstore` (`GUIScript.cpp:100`) is set by
+`LoadRighthandStore` (`:6677–6690`), saved and cleared by `CloseRighthandStore` (`:6705–6710`, its `gamedata->SaveStore(rhstore)`
+at `:6707`), and the scripts read the same object through `GemRB.GetStore(STORE_BAG)`
+(`GUISTORE.py:36`, `:441`). The port kept a copy in the GUI script beside the binding module's own,
+so a bag loaded by one was invisible to the other and closing never saved it; round 38 (r2131,
+`STORE17-F10`) deleted the script's copy and exported the binding module's three functions.
+
 Still open in the ledger for this page: **TRADE-STORES-4** (the recorded deviation on the deposit
-price) and **STORE17-F10** (two module-level righthand-store statics). `STORE17-F8`'s bag-deposit
-predicate is closed by `ST26-1` (r2116), described below.
+price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), described below.
 
 ## Identification, theft, and drinks
 

@@ -28,6 +28,28 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T15:30Z · Round 38 — the two righthand-store homes (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round38-righthand-store-2026-12-16.md) · pins [`r2131-round38-righthand-store-pins.test.js`](../../packages/engine/test/r2131-round38-righthand-store-pins.test.js) · [commerce](mechanics/items/commerce.md) · [bindings](mechanics/interface/guiscript-bindings.md) · [decisions](decisions.md) 2026-12-16 · the new pin file cannot even import against the pre-fix tree (the shared getter did not exist); on the fixed tree all seven cases pass.
+
+The row named the shape exactly: two module-level variables for one engine static. Measured on
+both layers against one `gameData` stub — 4 points, 0 matched before the fix: the script layer could
+not see a bag the bindings loaded (`null` vs `BAG06`), a bag the script loaded was not the one the
+bindings saved, and the bindings' `CloseRighthandStore` never saved the bag at all
+(`GUIScript.cpp:6707` had been left out of the port). The GUI script's variable is gone; its
+three helpers are the binding module's exported functions.
+
+| id          | sev | port location                                                                                                                       | oracle cite                                                       | finding                                                                                                                                                                                                                                                                                                                                                                                                                    | status      |
+| ----------- | --- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| STORE17-F10 | P4  | `plugins/GUIScript/GUIScript.js` module `rhStore` **and** `GUIScripts/GUISTORE.js` module `rhstore` (each loaded/closed separately) | `GUIScript.cpp:6684–6689` — one `Interface`-owned righthand store | Two statics can disagree about whether a bag is open: the GUI script's copy drives the pane and the binding's copy drives `ChangeStoreItem`/`GetStore`, so a bag opened or closed through one path leaves the other stale. Fix shape: keep the binding's copy as the single home, export a getter for the script layer (as `getRighthandStore` already does), then delete the second variable and its two mutation points. | fixed r2131 |
+
+### Verified clean in the same round
+
+- **`GetStore(STORE_BAG)`'s reader set** — the eight righthand reads in the port
+  (`GetStoreItem`, `SetPurchasedAmount`, `ChangeStoreItem`, `IsSelectedStoreItem`, …) all go
+  through the one `rhStore` variable and answer the same object the scripts see; the row's
+  "two statics" was the only split.
+
 ## 2026-12-16T13:16Z · Round 37 — the container store's purchase arm, re-read and closed (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round37-container-store-purchase-2026-12-16.md) · pins [`r2130-round37-bag-purchase-pins.test.js`](../../packages/engine/test/r2130-round37-bag-purchase-pins.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · six of the ten pins fail with the pre-fix `StoreSession` restored, and all ten pass on the fixed tree.

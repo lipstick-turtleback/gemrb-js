@@ -24,8 +24,9 @@ The second table exists only to implement `GUIClass.py` ("Internal module for Ge
 metaclasses", `GUIScript.cpp:13125–13128`). No name appears in both, so the union is 278
 distinct names, and that — not 279 — is the number the port must match. The flags column is
 `METH_VARARGS` on 253 rows and `METH_NOARGS` on 26. A `METH_NOARGS` row receives no argument from
-the script, and none of the port's 26 asks for one: 11 are inline arrows that declare no script
-argument (8 as `(gs) => …`, 3 as `() => …`), 3 are bare references and 12 are facade aliases. The
+the script, and none of the port's 26 asks for one: 10 are inline arrows that declare no script
+argument (9 as `(gs) => …`, 1 as `() => …` — `gs` is the facade, not a script argument), 3 are
+bare references and 13 are facade aliases. The
 split is pinned against the oracle's flag column in
 [the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js).
 
@@ -38,7 +39,7 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3048–4909`) is one frozen
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3071–4929`) is one frozen
 object with 278 keys, and `installPythonBindings` (`:4831–4839`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 

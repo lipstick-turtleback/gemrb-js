@@ -2869,6 +2869,29 @@ const storeActionBits = {
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
+/** GemRB_LoadRighthandStore (GUIScript.cpp:6677–6690) — the *argument* is the store to load;
+ * a different store already open is saved to the cache first. The one home for upstream's
+ * `rhstore`: the GUI scripts read it through `getRighthandStore` (round 38, STORE17-F10). */
+export function loadRighthandStore(gs, resref) {
+	const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
+	if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
+	rhStore = store ?? rhStore;
+	return rhStore;
+}
+
+/** GemRB_CloseRighthandStore (GUIScript.cpp:6705–6710): save it to the cache, then unload.
+ * The save is upstream's (`gamedata->SaveStore(rhstore)`), and the port skipped it until
+ * round 38. */
+export function closeRighthandStore(gs) {
+	if (rhStore) gs?.gameData?.saveStore?.(rhStore); // SaveStore(nullptr) is a no-op
+	rhStore = null;
+}
+
+/** The open right-hand store, or null — `GemRB.GetStore(STORE_BAG)` (GUISTORE.py:441). */
+export function getRighthandStore() {
+	return rhStore;
+}
+
 /** RectFromPy (GUIScript.cpp) — a (x, y, w, h) tuple or {x,y,w,h} record. */
 function regionFromRect(r) {
 	if (Array.isArray(r)) return new Region(r[0] ?? 0, r[1] ?? 0, r[2] ?? 0, r[3] ?? 0);
@@ -4160,18 +4183,15 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 	/** LoadRighthandStore (GUIScript.cpp:6677–6690) — the two-window container view's
-	 * second store (upstream's `rhstore` static). */
+	 * second store (upstream's `rhstore` static). The work lives in `loadRighthandStore`
+	 * so the GUI scripts can drive the same one store (round 38, STORE17-F10). */
 	LoadRighthandStore: (gs, resref) => {
-		// GUIScript.cpp:6677–6692 — the *argument* is the store to load; the port read a
-		// TextScreen off the area instead and ignored what the caller asked for.
-		const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
-		if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
-		rhStore = store ?? rhStore;
+		loadRighthandStore(gs, resref);
 		return null;
 	},
-	/** CloseRighthandStore (GUIScript.cpp:6705–6710). */
-	CloseRighthandStore: () => {
-		rhStore = null;
+	/** CloseRighthandStore (GUIScript.cpp:6705–6710): save it, then unload. */
+	CloseRighthandStore: (gs) => {
+		closeRighthandStore(gs);
 		return null;
 	},
 	/** SetPurchasedAmount (GUIScript.cpp:7348–7385) — clamped to the stock, and the
