@@ -287,8 +287,17 @@ const INVALID_STRREF = 0xffffffff;
  */
 export function exportGame(game, services) {
 	const { hasEEEffects = false, width = 640, height = 480, useAsLibrary = false } = services;
-	const putActor = services.putActor ?? ((actor) => putCreature(actor, services));
-	const hasFeature = services.hasFeature ?? (() => false);
+	// Upstream has one global `core->HasFeature` (CREImporter.cpp:1988–1994 MAGICBIT,
+	// :2052–2055 the EE portrait, EFFImporter.cpp:54–64 FixSaveFlags), so the writer answers it
+	// from the game when the caller injects no bag — the same resolution `exportArea` does
+	// (AREImporter.js:648). Without it `exportCreature` fell back to `() => false` and a
+	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
+	// from the ARE/CHR path at `0x3B` (small portrait), the IWD magical⇄undroppable remap was
+	// skipped and FixSaveFlags took the non-EE branch (CRE-27-1, r2117).
+	const hasFeature = services.hasFeature ?? game.svc?.().hasFeature ?? (() => false);
+	// ... and the CRE writer needs the resolved one, not just the injected one.
+	const putActor =
+		services.putActor ?? ((actor) => putCreature(actor, { ...services, hasFeature }));
 	const newVersion = game.version;
 	// PutActor (GAMImporter.cpp:887, :906, :957, :1015) — IWD2 and GemRB write the extended PCStats.
 	const extended = newVersion === GAMVersion.IWD2 || newVersion === GAMVersion.GemRB;

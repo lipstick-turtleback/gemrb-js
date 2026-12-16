@@ -38,16 +38,21 @@ import { openSaveWindow } from "./GUISAVE.js";
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
 	Tooltips: 50,
-	"Mouse Scroll Speed": 10,
+	// unhardcoded/shared/defaults.ini:367 — the shipped default is 15, not the 10 this
+	// table used to carry (OPT-27-2, r2117).
+	"Mouse Scroll Speed": 15,
 	"Keyboard Scroll Speed": 64,
-	"Difficulty Level": 0,
+	// unhardcoded/shared/defaults.ini:352 — "Core Rules" is 3, and a fresh game starts there
+	// (Actor.js:301's Difficulty.Hard note is the same value).
+	"Difficulty Level": 3,
 	"Always Dither": 0,
 	Gore: 0,
 	Infravision: 1,
 	Weather: 1,
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
-	"Auto Pause Center": 0,
+	// unhardcoded/shared/defaults.ini:343 — centring is on by default.
+	"Auto Pause Center": 1,
 	"Effect Text Level": 126,
 	"GUI Feedback Level": 5,
 	"Locator Feedback Level": 2,
@@ -247,11 +252,6 @@ function optHelp(svc, window, textId, strref) {
 	return svc;
 }
 
-/** OpenHotkeyOptionsWindow (GUIOPT.py:528–531) remains an authored button and a logged TODO. */
-function openHotkeyOptions() {
-	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
-}
-
 /** OpenGameplayOptionsWindow (GUIOPT.py:292–344). Changes take effect as controls move. */
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
@@ -336,7 +336,7 @@ export function openGameplayOptions(svc) {
 	}
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
 	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs.
-	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptions);
+	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptionsWindow); // GUIOPT.py:528–531 stub
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });

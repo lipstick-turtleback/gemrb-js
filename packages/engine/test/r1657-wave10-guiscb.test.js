@@ -19,6 +19,7 @@ import test from "node:test";
 import { bootEngine } from "@grb/engine";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { MapNoteState } from "../src/core/GUI/MapControl.js";
 import { Slider } from "../src/core/GUI/Slider.js";
@@ -158,13 +159,19 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 		win.addSubview(control);
 	}
 	const options = { "Mouse Scroll Speed": 20, Tooltips: 50 };
+	// The fake store must be the engine dictionary: `Control_SetVarAssoc`/`Slider::UpdateState`
+	// (GUIScript.cpp:1863–1880, Slider.cpp:84–90) set the knob from `core->GetDictionary()`, and
+	// the two `setGameplayOption` calls above wrote THIS boot's dictionary — so the knob starts
+	// at the live 40, not at the test's 20, unless the test installs its own (OPT-27-1, r2117).
+	setGuiDictionary(new Map(Object.entries(options)));
 	openGameplayOptions({
 		loadWindow: () => win,
 		getString: (ref) => `[${ref}]`,
 		gs: { gameData: { getFactoryResource: () => null } },
-		getOption: (name) => options[name] ?? gameplayOptionDefaults[name],
+		getOption: (name) => getGuiDictionary().get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => {
 			options[name] = value;
+			getGuiDictionary().set(name, value);
 			eng.setGameplayOption(name, value);
 		},
 		saveConfig() {},

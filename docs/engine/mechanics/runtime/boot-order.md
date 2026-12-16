@@ -249,3 +249,22 @@ structurally reachable on a load are double-gated on retail BG2:EE — `IniSpawn
 constructions in a full load, 0/40 areas carrying a spawn INI), and `UpdateHappiness`'s `leaveParty` is
 guarded by `if (!actor.Ticks) return` while every loaded actor has `Ticks = 0`. The remaining fifteen are a
 GUI script, chargen, a script action or an opcode effect.
+
+## Quitting returns to a reset Game, and the death window needs a computed window pack (r2117)
+
+- `Interface::QuitGame` (`Interface.cpp:2476–2496`) stops the cutscene, hard-ends the music, stops the
+  ambients, then `game.reset()` + `worldmap.reset()`, `SetNextScript("Start")` only when
+  `BackToMain`, and `GSUpdate(true)`. The port's `quitGame` seam list was complete except the Game
+  reset: `gameReset` was declared, read at `Interface.js:1480`, and **never supplied by any caller**
+  (`grep -rn gameReset packages/engine/src` = 3 hits, all inside `Interface.js`). A quit therefore left
+  the dead session's Game alive — roster, area graph and `protagonistMode` (a `No` from a game over
+  disables the next session's `EveryoneDead`) — where upstream has no Game object at all. The flag pump
+  now supplies `Game#reset`, the port's in-place analogue of `game = nullptr` / `std::move(newGame)`
+  (GO-27-1).
+- The death window asks for a **window pack computed from the screen**: `GUIWORLD.py:125` reads
+  `GUICommon.GetWindowPack()`, which picks `GUIW20`/`GUIW19`/`GUIW13`/`GUIW10`/`GUIW08` from
+  `SV_HEIGHT`/`SV_WIDTH` + `HasResource` and defaults to `GUIW` (`GUICommon.py:20–71`). The port asks a
+  host seam instead, and a host-less boot answers `""` — not nullish, so `?? "GUIW"` never fires and
+  window 17 fails to load (no death screen, no reload button). The shipped host supplies the pack, so
+  the defect is host-mitigated; the faithful fix is to port `GetWindowPack` into
+  `GUIScripts/GUICommon.js` and delete the seam (GO-27-2, open).

@@ -1198,13 +1198,26 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(hud.manager.modalWindow(), retryPrompt, "a refused load returns to confirmation");
 	assert.equal(retryPrompt.getControl(0).isDisabled(), false);
-	assert.equal(eng.game.getCurrentArea(), area);
+	// AbandonGame destroyed the running session before the load was requested: upstream's
+	// `GemRB.QuitGame()` → `QuitFlag = QF_QUITGAME` → `Interface::QuitGame` → `game.reset()`
+	// (GUILOAD.py:112–114, Interface.cpp:2491), so there is no area to come back to — the refused
+	// load leaves the prompt over a reset session, which is the closest a JS engine can be to
+	// upstream's `game == nullptr` (GO-27-1, r2117).
+	assert.equal(eng.game.getCurrentArea(), null, "the abandoned session holds no area");
 	navigation = Promise.withResolvers();
 	click(retryPrompt, 0);
 	updateTimers(Date.now() + 1);
 	assert.deepEqual(loadRequests, [loadSlots[1], loadSlots[1]]);
 	navigation.resolve(true);
 	await navigation.promise;
+	// The navigation is the host's stub, not a real load: upstream's `LoadGame` rebuilds the game
+	// (`game = std::move(newGame)`, Interface.cpp:2608), so put the same cast back for the second
+	// half of this test instead of leaving the abandoned session empty (GO-27-1, r2117).
+	for (const pc of [fighter, mage]) eng.game.joinParty(pc);
+	eng.game.selectActor(fighter, true, 1);
+	// the *same* AreaMap, not a re-loaded copy: the second half below pokes its script array
+	eng.game.addMap(area);
+	eng.game.getMap("AR0601", true);
 
 	retryPrompt.close();
 	key(GEM_KEY.ESCAPE);

@@ -802,3 +802,24 @@ Retired premises: there is no `core/SaveGameMgr/` (`SaveGame`'s accessors live i
 `SaveGameIterator.cpp:113–172`); `SaveGame::Date` is the preview `.bmp`'s mtime, not the GAM's clock;
 a null preview writes a **0-byte** `.bmp` and the slot still lists; and `joinParty` re-orients the
 actor to 0, so the writer is innocent of the orientation value.
+
+## What a save writes that the reader restored (r2117)
+
+Three write-side laws that only a re-save shows, each pinned in `r2117-round27-pins.test.js`:
+
+- **One feature table for every CRE writer arm.** Upstream answers `core->HasFeature` from one global
+  (`CREImporter.cpp:843,1988–1994,2052–2055`); the port passes it as a service, and the GAM path never
+  supplied it, so `exportCreature` fell back to `() => false` and GAM-embedded characters came out
+  EE-off: 31 of 810 BG2:EE creatures differed from the ARE/CHR serialization at `0x3B` (the small
+  portrait's last character), the IWD `IE_INV_ITEM_MAGICAL ↔ UNDROPPABLE` remap was skipped and
+  `FixSaveFlags` took the non-EE arm. `exportGame` now resolves the bag from `game.svc().hasFeature`
+  (the same fallback `exportArea` uses) and forwards it to the CRE writer (CRE-27-1).
+- **The info point's dialog refs follow `ResRef::IsASCII()`.** `AREImporter.cpp:688–694` gates the
+  record's `Dialog`/`EnterWav` on "no byte ≥ 0x80" (`CString.h:301–304`), not on printable ASCII, so a
+  control byte is a legal name: 24 PST:EE regions keep their authored dialog, and a save now writes the
+  79 `EnterWav` + 77 `Dialog` fields the port used to blank (WT-27-1).
+- **A quit leaves no session behind.** `Interface::QuitGame` drops the Game (`Interface.cpp:2491`); the
+  port's in-place analogue is `Game#reset`, and the flag pump now supplies the `gameReset` seam that
+  was declared and read but never given. Before that, quitting kept the roster and a `No`
+  `protagonistMode`, which disables the _next_ session's `EveryoneDead` check — a load after a quit
+  inherited a party-invalid state (GO-27-1).

@@ -1966,6 +1966,10 @@ export function createResourceCache(
 	// avatars/stances/bloodclr ladder (CharAnimations.cpp:58 LoadTable("avatars")):
 	// game overrides first, else GemRB's vendored unhardcoded tables (search path order).
 	let avatarRows = null;
+	// The GameData this cache serves (attached right after it is constructed). `dispose()`
+	// runs on the *next* boot from `activeResourceCache`, where no boot-local reaches the
+	// previous GameData, so the cache holds it (CACHE-27-F2, r2117).
+	let gameDataRef = null;
 	function loadAvatarRows() {
 		if (avatarRows) return avatarRows;
 		const texts = {};
@@ -2059,6 +2063,19 @@ export function createResourceCache(
 			])
 				m.clear();
 			avatarRows = null;
+			// GameData::factory (Factory.h:31, `GetFactoryObject`/`AddFactoryObject`) memoises one
+			// object per distinct BAM/BMP, and upstream never releases it because the process ends.
+			// The port re-boots in one page, so the teardown must let go: measured on BG2:EE after
+			// a 40-area sweep, 182 AnimationFactory objects were still reachable here holding 55 MB
+			// heap + 115 MB of ArrayBuffers, and `dispose()` did not touch them
+			// (CACHE-27-F2, r2117). The `bamFactories` memo above only bounds the layer in front.
+			if (gameDataRef?.factory?.fobjects?.length) gameDataRef.factory.fobjects.length = 0;
+			gameDataRef = null;
+		},
+		/** Port addition (rule 12/16 support): hand `dispose()` the GameData whose Factory
+		 * (`GameData.h:239`) holds every BAM/BMP factory object of this boot. */
+		attachGameData(gd) {
+			gameDataRef = gd ?? null;
 		},
 		setSearchmap: (ref, sm) => remember(searchmaps, upper(ref), sm ?? null),
 		// The host may install the searchmap it composed with the floor (night variant);
@@ -2082,6 +2099,24 @@ export function createResourceCache(
 			remember(searchmaps, key, sm);
 			return sm;
 		},
+		/** Port addition (rule 21 observability, CACHE-27-F5): the memo caps this boot enforces,
+		 * so a test can prove the bound instead of counting reads. `MEMO_LIMIT` is the per-map
+		 * cap above (`remember`); the returned sizes are live. */
+		memoSizes: () => ({
+			tables: tables.size,
+			parsed: parsed.size,
+			areas: areas.size,
+			searchmaps: searchmaps.size,
+			ids: ids.size,
+			pros: pros.size,
+			bcs: bcs.size,
+			dlgs: dlgs.size,
+			vvcs: vvcs.size,
+			bamFactories: bamFactories.size,
+			weds: weds.size,
+			tilesets: tilesets.size,
+			limit: MEMO_LIMIT,
+		}),
 		prefetchItem: async (ref) => loadItem(ref),
 		peekItem: loadItem,
 		prefetchSpell: async (ref) => loadSpell(ref),
@@ -3960,6 +3995,8 @@ export async function bootEngine({
 	// EffectRef accessor (createGameDataServices) can now resolve through it — the IWD1
 	// `ZZ*` weapon bonuses (r1690 W10-PLG-13b).
 	gameData.services.setEffectRefResolver((effectRef) => registry.resolveEffect(effectRef));
+	// `dispose()` runs from the next boot, where this GameData is unreachable (CACHE-27-F2).
+	cache.attachGameData(gameData);
 	const characterDefaults = new CoreSettings();
 	const characterConfig = {
 		...config,
@@ -8473,6 +8510,15 @@ export async function bootEngine({
 			ambientManager: getAmbientManager(),
 			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
+			// :2491 `game.reset()` — the seam exists in Interface.js:1476 but no caller supplied it,
+			// so quitting to the main menu kept the dead session's Game alive: the roster,
+			// `protagonistMode` (a No from a game over disables the next session's
+			// EveryoneDead check, Game.cpp:1543–1573) and the area graph. Upstream has no Game
+			// object at all after this line; the port's in-place analogue is Game#reset
+			// (Interface.cpp:2608's `game = std::move(newGame)` uses the same call on a load).
+			gameReset: () => {
+				gameRef.game?.reset?.();
+			},
 			worldmapReset: () => setWorldMap(null), // :2492
 			timer, // :2497 GSUpdate(true)
 		});

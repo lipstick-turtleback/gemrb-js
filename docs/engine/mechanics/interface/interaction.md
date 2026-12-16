@@ -441,3 +441,27 @@ Nothing else can drop a portrait: the leave path — sheet → Reform Party → 
 `GemRB.LeaveParty` → `Game::LeaveParty` — matches the oracle end to end (74/74 roster, 75/76 reform,
 75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
 `portrait.2da` swap) cannot fire from the party bar.
+
+## Overhead text runs on the live clock, and the option sliders quantise (r2117)
+
+Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both pinned in
+`r2117-round27-pins.test.js`:
+
+- **A floating string's lifetime scales with the frame rate.** `OverHeadText::SetText`'s queue gap is
+  `(150 + 30·lines) · TicksPerSec / DefaultTicksPerSec` (`OverHeadText.cpp:51`) and the display
+  start is `core->Time.Ticks2Ms(gameTime)` (`:140`), i.e. `ticks·1000/DefaultTicksPerSec` in an
+  `unsigned int` (`Interface.h:116`). The port's `OverHeadText.svc()` hard-coded `ticksPerSec = 15`, so
+  with any non-default Maximum Frame Rate a string lived 1800 ms instead of the clock's
+  `1800·ticksPerSec/15` (3600 ms at 60 fps), the PST anti-overlap gap never scaled, and an out-of-range
+  tick count did not wrap. It now reads the live clock and keeps 15 only as the fallback
+  (SCREENTEXT-27-1/2).
+- **A slider option is `factor · knob`, written back on bind.** `Control_SetVarAssoc`
+  (`GUIScript.cpp:1863–1880`) binds, then for a slider runs `UpdateState(value)` and stores
+  `factor · GetPosition()` (`Slider.cpp:84–90`). `UpdateState` divides by the factor and **keeps the
+  knob where it is when the step exceeds `KnobStepsCount`** — so a config value past `steps·factor`
+  persists a value derived from the current knob, not the config value. Opening Gameplay Options on
+  BG2:EE therefore writes `Keyboard Scroll Speed = 0` (64 with 11 steps and factor 5); that is upstream's
+  own wart and the port keeps it. The page used to clamp into range before the bind and restore the raw
+  value after it, which is a different law twice. 17 slider sites share `optSlider`, and
+  `gameplayOptionDefaults` now agrees with the vendored `unhardcoded/shared/defaults.ini`
+  (OPT-27-1/2). The Hotkeys stub is one function (`GUIOPT.py:528–531`), not two (OPT-27-4).

@@ -1126,9 +1126,12 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // Layout-preserving: parse decodes the fixed header, the eleven section
 // table entries and the six section arrays, keeping every uninterpreted
 // byte (reserved blocks, string-ref table, script-name block, opaque effect
-// entries) verbatim, so serializeCre(parseCre(x)) is byte-identical for
-// every classic CRE. Verified against all 3154 CREs in the BG2 demo's
-// Creature.bif (GRB_TEST_DATA=1 suite).
+// entries) verbatim, so serializeCre(parseCre(x)) is byte-identical for every
+// classic CRE whose resref fields hold no bytes after their NUL. Verified on all 3154 CREs of the
+// BG2 demo's Creature.bif (GRB_TEST_DATA=1) and on 810 BG2:EE + 400 IWD:EE creatures; **not** on
+// BG1:EE, where 30 of 400 differ for exactly that reason — a resref like `02 00 08 00 … ` decodes
+// to the same name and the trailing junk is dropped, as upstream's WriteResRef does
+// (DataStream.h:42; CRE-27-4, r2117).
 //
 // Engine-side transforms are deliberately NOT applied here (they belong to
 // the actor/fx layer and would break byte-identical round-trips):
@@ -1739,7 +1742,8 @@ export function parseCre({ name, bytes }) {
 }
 
 /**
- * Serialize a CRE; with no edits this is byte-identical to the input.
+ * Serialize a CRE; with no edits this is byte-identical to the input when every resref field
+ * terminates cleanly (BG1:EE has 30/400 records that do not — see the module header, CRE-27-4).
  *
  * @param {Cre} cre
  * @returns {Uint8Array}
