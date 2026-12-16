@@ -187,6 +187,20 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
   reports distance `-1` (`:2864–2867`). The `TravelTime` tooltip prints the same number
   (`GUI/WorldMapControl.cpp:247–251`).
 - **Arrival** writes the visited bit through the same `SetAreaStatus` path as §4.
+- **The `CT_GO_CLOSER` block runs first.** `MoveToNewArea` writes `game->WorldMapArea` and performs the
+  autosave (`Map.cpp:266–278`) **before** it looks at the roster (`:335–354`), so a travel that
+  dispatches nothing still moved the party's world-map position and saved. The port's early "no
+  eligible actors" refusal skipped both (r2146 WMT52-3); the report now happens at the end of the
+  walk, where upstream leaves it.
+- **`GetDistance` on an unsized table.** `Distances` is only resized for a non-`NONE` direction
+  (`WorldMap.cpp:253–255`, `:265`), so upstream reads out of bounds and has no defined answer. The
+  port answers the `-1` sentinel rather than a JS `undefined`, which `GUIMACommon` would then
+  multiply into `AdvanceTime(NaN)` (r2146 WMT52-2).
+- **The `TravelTime` tooltip is an `HCStrings` read, not a TLK one.** `core->GetString(HCStrings::TravelTime)`
+  (`WorldMapControl.cpp:247`) resolves the enum **ordinal** through `strings.2da`
+  (`DisplayMessage.cpp:113–125`); on BG2:EE row 184 is TLK 23084 = "Traveling Hours", while the raw
+  TLK 184 is a dialogue line. The control takes the `getHCString` seam for it, the same one
+  `GUI/GameControl.js` uses for `SetDisplayText` (r2146 WMT52-1).
 
 ## 6. The port's mapping
 

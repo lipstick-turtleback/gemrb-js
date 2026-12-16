@@ -1555,13 +1555,20 @@ export class GameData {
 			const count = table.getRowCount();
 			this.itemUse = [];
 			for (let i = 0; i < count; i++) {
-				let which = table.queryFieldUnsigned(i, 4);
+				// `QueryFieldUnsigned<ieByte>` (`GameData.cpp:982–984`) → `strtounsigned<ieByte>`
+				// (`globals.h:195–207`), which **clamps** — so a `-1` cell is 255, not 4 294 967 295.
+				// 255 is load-bearing: `ResolveTableValue`'s `if (mcol == 0xff) row = stat`
+				// (`Actor.cpp:10127–10131`) is how PST's faction/specific rows index the table by the
+				// stat value itself (round-52 USE52-1). The STAT column is a `static_cast<ieByte>` of
+				// TranslateStat (`:981`), so a name that does not resolve is stat 255, not 0xffffffff
+				// — which `getStat` answers 0 for, letting every actor through (USE52-2).
+				let which = table.queryFieldUnsigned(i, 4, 8);
 				if (which !== 1) which = 0; // limiting to 0 or 1 to avoid crashes
 				this.itemUse.push({
-					stat: translateStat(table.queryField(i, 0), this.services),
+					stat: translateStat(table.queryField(i, 0), this.services) & 0xff,
 					table: table.queryField(i, 1),
-					mcol: table.queryFieldUnsigned(i, 2),
-					vcol: table.queryFieldUnsigned(i, 3),
+					mcol: table.queryFieldUnsigned(i, 2, 8),
+					vcol: table.queryFieldUnsigned(i, 3, 8),
 					which,
 				});
 			}

@@ -130,6 +130,26 @@ the `USER/STRREF/FLAG` keep-table read by `ReadUsedItems` (`GUIScript.cpp:7758`)
 which is what decides whether a used container item survives.
 [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js) · [Use-item round](../../archive/audits/audit-round23-items-quickslots-ai-scenes-2026-12-16.md)
 
+### `itemuse.2da`: byte columns, and the one sentinel that matters (r2146)
+
+The usability table is a positional vector (`GetItemUse`, `GameData.cpp:962–993`) whose four numeric
+columns are **`ieByte` reads**, not 32-bit ones: `QueryFieldUnsigned<ieByte>` (`:982–984`) goes
+through `strtounsigned<ieByte>` (`includes/globals.h:195–207`), which **clamps**. A `-1` cell is
+therefore 255, and 255 is load-bearing — `ResolveTableValue`'s `if (mcol == 0xff) { row = stat }`
+(`Actor.cpp:10127–10131`) is how PST's `FACTION`/`SPECIFIC` rows index the table by the stat value
+itself. The STAT column is `static_cast<ieByte>(TranslateStat(...))` (`:981`), so a name that does not
+resolve is stat **255** (a real, different stat) rather than `0xffffffff`, which `getStat` would log
+and answer 0 for — a row that then passes for everyone. `which` is limited to 0/1 (`:989–991`).
+
+On the use path, `Item::GetEffectBlock`'s first act is `EffectQueue::OverrideTarget` (`Item.cpp:76–78`
+→ `EffectQueue.cpp:2332–2338`), which reads the **process-wide** opcode table, so every caller has it;
+the port injects it as `opcodeFlags`, and all three paths (equipping, spell, item use) now pass it.
+
+The combat round a use spends comes from `core->Time.attack_round_size` (`Actor.cpp:9513`, `:9525`,
+`:9852`, `:9876`), which is a 2DA cell (`ATTACK_ROUND`/`DURATION`, `Interface.cpp:907`) with no
+upstream default; the port's `6` is a marked fallback and a missing seam is reported once per actor.
+[Pins](../../../../packages/engine/test/r2146-round53-itemuse-and-worldmap.test.js)
+
 ## The item-cache reference law
 
 `GameData::GetItem` hands out a **reference-counted** `Item*` (`core/Cache.h:38`,

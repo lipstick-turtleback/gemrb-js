@@ -529,11 +529,18 @@ export class WorldMap {
 		this.encounterArea = -1;
 	}
 
-	/** GetDistance (WorldMap.cpp:483–490). */
+	/** GetDistance (WorldMap.cpp:483–490).
+	 *
+	 * `Distances` is sized by `calculateDistances` only for a non-`NONE` direction
+	 * (`:252–256`, `:265`), so an unsized table upstream is an out-of-bounds read with no defined
+	 * answer to copy. The port answered a JS `undefined`, which `GUIMACommon` then multiplied into
+	 * `AdvanceTime(NaN)` (round-52 WMT52-2), so an unsized table answers the `-1` sentinel here:
+	 * every caller already reads "blocked" for that value. */
 	getDistance(areaName) {
 		const { entry, index } = this.getAreaIndex(areaName);
-		if (entry) return this.Distances[index];
-		return -1;
+		if (!entry) return -1;
+		if (this.Distances.length === 0) return -1;
+		return this.Distances[index];
 	}
 
 	/** UpdateAreaVisibility (WorldMap.cpp:492–511). */

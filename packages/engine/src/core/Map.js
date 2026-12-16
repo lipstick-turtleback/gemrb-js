@@ -1181,16 +1181,11 @@ export class AreaMap extends Scriptable {
 			);
 			return false;
 		};
-		// Port addition: a stale GUI request can arrive after everyone has left,
-		// while this is still the active map. Refuse before world-map writes or saving.
-		if (
-			destination &&
-			movingRoster &&
-			!game.pcs.some((member) => eligible(member, false)) &&
-			!game.npcs.some((member) => eligible(member, true))
-		) {
-			return noActors();
-		}
+		// Oracle order: the `CT_GO_CLOSER` block runs **before** anything looks at the roster
+		// (`Map.cpp:266–278`), so the world-map position and the autosave move even when the walk
+		// below dispatches nothing. A pre-check here returned first and lost both (round-52
+		// WMT52-3); the "nobody eligible" report belongs at the end of the walk, where upstream's
+		// own `ActorCount` guard leaves it.
 		if (travel & CT.GO_CLOSER) {
 			const entry = game.services.getWorldMap?.()?.findNearestEntry(newArea);
 			if (entry) game.worldMapArea = entry.AreaName;

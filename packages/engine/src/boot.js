@@ -3882,6 +3882,12 @@ export async function bootEngine({
 			casterLevel: 10, // miscrule ITEM_CASTERLEVEL (read below once gameData exists)
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
+			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2332–2339`) reads the
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1412`)
+			// and spell (`Scriptable.js:1365`) paths already pass the seam; the item path did not,
+			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
+			// (round-52 USE52-3).
+			opcodeFlags: (op) => registry.getOpcodeFlags(op),
 		},
 		// --- feedback (DisplayMessage seams; the FT_* types are Interface.h:243–252, FT in DisplayMessage.js) ---
 		hasFeedback: () => true, // the harness wants all combat feedback
@@ -4802,7 +4808,7 @@ export async function bootEngine({
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,
 				// core->GetString(HCStrings) for SetDisplayText's overload (GameControl.cpp:2882–2885)
-				getHCString: (idx) => hcString(idx),
+				getHCString: hcString,
 				hasFeature: hf,
 				// CheckVariable (GSUtils.cpp:1803) — GameControl.cpp:2212 reads
 				// `CheckVariable(pc, "AR0500_Visited", "GLOBAL")`, the PST global-travel key.
@@ -6520,6 +6526,12 @@ export async function bootEngine({
 		getPlt: cache.peekPlt,
 		getPalette256: palettes256At,
 		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
+		/** `core->GetString(HCStrings)` (`Interface.cpp:1376–1379`) — the ordinal is a row of
+		 * `strings.2da`, never a TLK strref (`DisplayMessage.cpp:112–125`). Every control that
+		 * shows a constant string needs this name, not the raw `getString` (round-52 WMT52-1:
+		 * `WorldMapControl`'s travel-time tooltip printed TLK 184, a Nalia line, where the row
+		 * resolves to "Traveling Hours"). */
+		getHCString: hcString,
 	};
 
 	/**

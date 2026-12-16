@@ -719,8 +719,11 @@ test("a mounted travel region moves the party through the real LeaveArea script 
 		false,
 		"the active map has not switched yet, but its party has already left",
 	);
-	assert.equal(game.worldMapArea, "", "a stale request must not retarget the world map");
-	assert.equal(autosaves, 0, "a stale request must not autosave");
+	// `Map.cpp:266–278` runs the `CT_GO_CLOSER` block **before** the roster walk, so even a stale
+	// request has already moved the world-map position and written the autosave; only the dispatch
+	// is refused. The port used to skip both, an unrecorded addition (round-52 WMT52-3).
+	assert.equal(game.worldMapArea, "AR3000", "the CT_GO_CLOSER write happens before the walk");
+	assert.equal(autosaves, 1, "and so does the autosave");
 });
 
 test("CreateMovement discards completed preparation after the facade switches games", async () => {

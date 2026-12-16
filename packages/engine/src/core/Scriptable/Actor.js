@@ -1307,6 +1307,28 @@ export function resolveNonCriticalAttack({
 	return roll + rollMod > (reverseToHit ? toHit : defense);
 }
 
+/** `core->Time.attack_round_size` for any actor-shaped object — the orbit of seven call sites that
+ * used to write `services.attackRoundSize ?? 6` and swallow the fallback (round-52 USE52-4). It is a
+ * module function because several pins drive `Actor.prototype` methods on duck-typed actors that
+ * carry only `services`; the `Actor` method above is the discoverable spelling. */
+export function attackRoundSizeOf(actor) {
+	const seam = actor.services?.attackRoundSize;
+	if (seam != null) return seam;
+	const time = actor.svc?.().getTime?.()?.attack_round_size;
+	if (time != null) return time;
+	if (!noAttackRoundSizeWarned) {
+		noAttackRoundSizeWarned = true;
+		Log(
+			LogLevel.WARNING,
+			"Actor",
+			"no attackRoundSize seam; the round falls back to the port's 6 ms",
+		);
+	}
+	return 6;
+}
+
+let noAttackRoundSizeWarned = false;
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -1691,6 +1713,15 @@ export class Actor extends Movable {
 		for (let i = 0; i < 4; i++) {
 			this.setupQuickSlot(i + 16 /* ACT_WEAPON1 */, Inventory.getWeaponSlotFromQuick(i), 0);
 		}
+	}
+
+	/** `core->Time.attack_round_size` — the combat round in ms (`Interface.h:107`, filled from the
+	 * 2DA cell `ATTACK_ROUND`/`DURATION` at `Interface.cpp:907`), so upstream has **no** default to
+	 * copy. The port's `6` is a marked fallback for a boot that never wired the seam; every read used
+	 * to take it silently (round-52 USE52-4), so the seven sites share this one accessor and a
+	 * missing seam is reported once per actor (rule 12). */
+	attackRoundSize() {
+		return attackRoundSizeOf(this);
 	}
 
 	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10461–10473) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
@@ -8228,7 +8259,7 @@ export class Actor extends Movable {
 		}
 		if (
 			!this.Timers.roundStart ||
-			(gameTime - this.Timers.roundStart) >>> 0 > (this.services.attackRoundSize ?? 6) // Actor.cpp:7367 — ieDword sub wraps
+			(gameTime - this.Timers.roundStart) >>> 0 > attackRoundSizeOf(this) // Actor.cpp:7367 — ieDword sub wraps
 		) {
 			this.initRound(gameTime);
 		}
@@ -8304,7 +8335,7 @@ export class Actor extends Movable {
 			// -3: k/2 hardcoded to 6; -1 for the difference in rolls (original rolled 0-5)
 			spdfactor = Math.max(0, Math.min(spdfactor + this.luckyRoll(1, 6, -4, LR.NEGATIVE), 10));
 			// Actor.cpp:7465 — the unsigned product wraps before integer division.
-			const initiative = Math.imul(this.services.attackRoundSize ?? 6, spdfactor) >>> 0;
+			const initiative = Math.imul(attackRoundSizeOf(this), spdfactor) >>> 0;
 			const divisor = Math.imul(this.attacksperround, 10) >>> 0;
 			this.Timers.nextAttack = (Math.floor(initiative / divisor) + gameTime) >>> 0;
 			// we can still attack this round if we have a speed factor of 0
@@ -10762,7 +10793,7 @@ export class Actor extends Movable {
 		// Actor.cpp:7982 — ieDword sub wraps, then unsigned % before the int narrowing
 		const roundFraction =
 			((gameTime - (this.Modal.LastApplyTime ?? 0)) >>> 0) %
-			this.getAdjustedTime(this.services.attackRoundSize ?? 6);
+			this.getAdjustedTime(attackRoundSizeOf(this));
 		// iwd2 has autosearch, also useful for dayblindness; apply about every second
 		if (
 			this.InParty &&
@@ -10882,7 +10913,7 @@ export class Actor extends Movable {
 		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9848
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			this.AuraCooldown = attackRoundSizeOf(this);
 			return false;
 		}
 		// item is depleted for today (CHG_DAY=3, Item.h:98)
@@ -10907,7 +10938,7 @@ export class Actor extends Movable {
 			projectileAnim = which.ProjectileAnimation;
 		}
 		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = attackRoundSizeOf(this);
 		this.resetCommentTime();
 		if (!pro) return false;
 		pro.setCaster?.(
@@ -10984,7 +11015,7 @@ export class Actor extends Movable {
 		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9509
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			this.AuraCooldown = attackRoundSizeOf(this);
 			return false;
 		}
 		// item is depleted for today (CHG_DAY=3, Item.h:98)
@@ -10998,7 +11029,7 @@ export class Actor extends Movable {
 			this.services.itemServices ?? {},
 		);
 		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = attackRoundSizeOf(this);
 		this.resetCommentTime();
 		if (pro) {
 			pro.setCaster?.(
