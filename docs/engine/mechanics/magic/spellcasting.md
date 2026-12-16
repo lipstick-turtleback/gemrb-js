@@ -185,7 +185,7 @@ a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 The executable opcode set is the
 [handler registry](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js): a decoded
 effect runs only when a descriptor exists for its number, and the port logs the opcode it skipped
-when none does (`core/EffectQueue.js:1221`). The registry's shape, the descriptor flags and the
+when none does (`core/EffectQueue.js:1222`). The registry's shape, the descriptor flags and the
 opcode tables are [effects.md](effects.md)'s; how much of the retail corpus that covers is a
 measurement, so this page points at [port-status.md](../../port-status.md) instead of quoting a
 number.

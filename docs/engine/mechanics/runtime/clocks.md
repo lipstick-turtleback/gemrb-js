@@ -66,9 +66,9 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8244`      |
 | The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8262–8264` |
 | Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8100,8105` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:777,828`    |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:645`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:978`        |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:804,867`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:672`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1013`       |
 | Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1811`       |
 | Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1679`       |
 | Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1719–1744`  |
@@ -79,8 +79,13 @@ runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, whe
 side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1012–1014` for the hour-crossing effects and `:1027–1031` for the tileset
+`Game.js:1052–1058` for the hour-crossing effects and `:1084–1087` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
+
+`IsDay` (`Game.js:803–806` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
+`GetGlobalTint` (`Game.js:1423–1441`, the hour at `:1437` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
+`>20 || <4` as dusk. `GameControl.cpp` has **no** hour logic at all — its only clock
+statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1053`).
 
 ### Save and load
 
@@ -218,3 +223,36 @@ if (gates.join("") !== "1011001001" || s.world !== 4 || s.real !== 8) throw Erro
 ```
 
 See [time and schedule tests](../../../../packages/engine/test/r1615-timestruct-schedule.test.js), [viewport snapshots](../../../../packages/engine/test/globaltimer-viewport-aliasing.test.js) and [timer wrap tests](../../../../packages/engine/test/r1373-iedword-timer-wrap.test.js).
+
+## The `DayNight` action computes in `int`, and tileset flips belong to the importer (r2115)
+
+`GameScript::DayNight` (`Actions.cpp:5505–5512`) reads
+
+```text
+int delta = int0Parameter * Time.hour_size - GameTime % day_size;
+if (delta < 0) delta += day_size;
+AdvanceTime(delta, false);
+```
+
+so the product is an `unsigned int`, the difference narrows to a signed `int` **before** the `< 0` test,
+and `AdvanceTime(unsigned int)` converts that `int` straight back to the ieDword it adds
+(`Game.cpp:1429`). Exact JS arithmetic agrees for every hour parameter `0..23` (216 measured cases) and
+for `|param| ≤ 477 218`, then diverges: the first product above `2^31` is `477 219 * 4500`, and the port
+booked 2 147 485 500 ticks where the oracle ends at 2 147 593 500 — one `day_size` apart (`CLK25-01`). The
+port now writes `(Math.imul(int0Parameter, hourSize) - (GameTime % daySize)) | 0`.
+
+`Map::ChangeMap` assigns `DayNight` **only** inside its night-failure fallback (`Map.cpp:3456–3464`); on
+the success path the importer sets it (`AREImporter.cpp:413`). The port assigned it unconditionally, so a
+failed **day** tileset load still flipped the flag — and the flag is exactly what the
+`(DayNight == day_or_night) && GetTileMap()` early-out tests, so the next call would skip a load that never
+happened (`CLK25-02`).
+
+`SCHEDULE_MASK` (`includes/globals.h:158`) now has one home, `scheduleMask` in
+`packages/engine/src/core/Core.js`; `AmbientMgr` used to inline the same expression (`CLK25-04`). The mask
+carries the half-hour offset, so `GameTime 0` sits in **hour 4** (bit 16), not hour 0.
+
+Two proprietary-looking quirks stay as they are, recorded so a later round does not "fix" them: the
+journal's date divides game time by 4500 and calls the quotient hours (`GUIJRNL.py:108–111`) while the
+clock dial divides by 300 seconds (`Clock.py:48`), and the rest-message suppressor stores a tick count in
+a _seconds_ field, so `PrepareDuration` multiplies it again and the effect lives 90 s rather than 6 s
+(`Game.cpp:1963–1965`). Both are reproduced verbatim.

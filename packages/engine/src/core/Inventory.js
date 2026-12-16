@@ -538,6 +538,18 @@ export class Inventory {
 	/** GetSlotItem (Inventory.cpp:894–900). */
 	getSlotItem(slot) {
 		if (slot >= this.Slots.length) invalidSlot(slot);
+		// Inventory.cpp:894–900 takes an `ieDword`, so a negative JS slot is a huge unsigned
+		// index and upstream's `InvalidSlot` is fatal. The port keeps `SLOT_FIST`/`SLOT_MAGIC`
+		// as -1 (Inventory.cpp:30) and `equipItem` relies on `undefined` there, so this arm is
+		// a documented deviation — named once per call, never silent (rule 12, C-R25-4, r2115).
+		if (slot < 0) {
+			Log(
+				LogLevel.WARNING,
+				"Inventory",
+				"GetSlotItem: negative slot {} (port deviation; upstream InvalidSlot is fatal)",
+				slot,
+			);
+		}
 		return this.Slots[slot];
 	}
 

@@ -208,3 +208,26 @@ pick law itself is §2's, pinned by
   state in Pick mode. `TryUnlock` (`Container.cpp:168–173`) returns true when
   already unlocked and otherwise delegates with `removeKey=false`; opening a
   container never consumes its key.
+
+## A slot index is unsigned (r2115)
+
+`Inventory::GetSlotItem` takes an `ieDword` (`Inventory.cpp:894–900`), so a negative index is a huge
+unsigned one and the answer is `[[noreturn]] InvalidSlot` (`:45–49`) — a fatal, logged error, not
+`undefined`. `GemRB.GetContainerItem` guards the **upper** bound only (`GUIScript.cpp:6836`), so a negative
+index reaches that fatal upstream.
+
+The port cannot follow it all the way: `SLOT_FIST` and `SLOT_MAGIC` are `-1` on both sides
+(`Inventory.cpp:30`), and the port's `equipItem` relies on `getSlotItem(-1)` answering `undefined` to mean
+"nothing equipped". So the two arms stay a **documented deviation** and now name themselves on every call
+(rule 12): `GetSlotItem: negative slot …` and `GetContainerItem: negative index …`. No shipped GUI script
+can pass a negative index (all 12 oracle call sites pass `i + TopIndex`), so this is about not hiding a
+caller's bug rather than about a live symptom (`C-R25-1`, `C-R25-4`).
+
+Measured clean in the same round: the heap/container laws 37/37 on 817 real items,
+`ChangeContainerItem` 16/16, the loot window 44/44 over 5 authored CHU packs (ground 3×2 controls 0–5,
+backpack 2×2 controls 10–13, scrollbars 50–54, gold label `0x10000036`, both row formulas for
+`ItemCount 0…40` and `LeftIndex 3…8`), `MoveContainerContents` 6/6 (it drains in reverse), the pile law
+1,380 grid points twice, and save/reopen over 42 chests and 286 areas with 0 mismatches. Two premises are
+worth retiring: containers have **no** slot count and **no** weight or size gate (the answer is always
+`ASI_SUCCESS`), and there is **no** Take All control — quick loot is `GemRB.ConsolidateLoot` on action-bar
+button 63.

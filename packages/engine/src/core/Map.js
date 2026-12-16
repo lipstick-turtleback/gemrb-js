@@ -1572,11 +1572,16 @@ export class AreaMap extends Scriptable {
 		if (this.DayNight === dayOrNight && this.tileMap) return false;
 		const ok = this.services.changeMapTileset?.(this, dayOrNight);
 		if (!ok && !dayOrNight) {
-			// Map.cpp:3460–3462 — invalid night lightmap, fall back to day lightmap
+			// Map.cpp:3456–3464 — invalid night lightmap, fall back to day lightmap. On the
+			// success path `DayNight` belongs to the importer (AREImporter.cpp:413, the port's
+			// changeMapTerrain in boot.js) and the fallback assigns the *requested* flag, so a
+			// failed **day** load must leave it untouched — assigning it here unconditionally
+			// defeated the `(DayNight == day_or_night) && GetTileMap()` early-out above
+			// (CLK25-02, r2115).
 			log(LogLevel.WARNING, "Map", "Invalid night lightmap, falling back to day lightmap.");
 			this.services.changeMapTileset?.(this, true);
+			this.DayNight = dayOrNight;
 		}
-		this.DayNight = dayOrNight;
 		return true;
 	}
 
@@ -1673,7 +1678,14 @@ export class AreaMap extends Scriptable {
 			if (spawn) potentialSpawns.add(spawn);
 		}
 		if (explored) this.updateFogSoundEffects();
-		for (const spawn of potentialSpawns) this.triggerSpawn(spawn);
+		// Map.cpp:3116–3118 walks a `std::set<Spawn*>`, i.e. pointer order — authored order
+		// for sequentially allocated spawns, and independent of which actor was scanned
+		// first. A JS Set iterates in insertion (actor) order, which handed the two dice
+		// rolls of one fog pass to the wrong points whenever the two orders differed
+		// (SPAWN-R25-F2, r2115).
+		for (const spawn of this.spawns) {
+			if (potentialSpawns.has(spawn)) this.triggerSpawn(spawn);
+		}
 	}
 
 	/** SpawnCreature (Map.cpp:2819–2866). The budget and count are shared by the spawn point. */
@@ -2035,9 +2047,10 @@ export class AreaMap extends Scriptable {
 		// GemRB default-constructs then assigns; the JS Spawn ctor is record-based,
 		// so seed it with the same fields (Map.cpp:2447–2456).
 		const sp = new Spawn({ name, pos: p, creatures });
-		sp.Name = name;
-		sp.Pos = p;
-		sp.Creatures = creatures;
+		// Upstream has a single `Name`, `MakeVariable`'d in the field (Map.cpp:2551), which the
+		// ctor already does. The port also wrote an upstream-styled `Name`/`Pos`/`Creatures`
+		// that nothing reads: two homes for one name, and the wrong one for any future caller
+		// (SPAWN-R25-F3, r2115).
 		this.spawns.push(sp);
 		return sp;
 	}

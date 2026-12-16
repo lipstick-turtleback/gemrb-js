@@ -1089,7 +1089,7 @@ Three of those rows are dead, and not by accident of the port: rows 16, 17 and 1
 result to `condition` (`:6603`, `:6608`, `:6612`) while the other trigger rows assign to `entry`, and
 the per-frame arm then _overwrites_ `condition` with `entry != nullptr` (`:6653`) — so a stored
 contingency on `Die()`, `Died([ANYONE])` or `TurnedBy([ANYONE])` can never fire, however true the
-trigger is. All three are kept verbatim (the port matches at `handlers.js:4609–4619`); the pin below
+trigger is. All three are kept verbatim (the port matches at `handlers.js:4611–4621`); the pin below
 asserts the silence rather than the intent, so "fixing" it shows up as a failing test.
 
 "Every round" is a **modulo on the caster's own clock**, not a timer: an actor uses
@@ -1106,7 +1106,7 @@ own distance is compared with `WithinPersonalRange`, and a failure displays
 `HCStrings::ContingencyFail` and skips that one spell (`:6678–6687`). `GOTHIT`'s screenshot-worthy
 quirk is in rows 8/9 above: they compute `nearest` and then range-test `actor`, the _selected_ cast
 target, while row 14 tests `nearest`. Both are kept verbatim in the port
-(`plugins/FXOpcodes/handlers.js:4575–4606`), because "fixing" either silently changes when a
+(`plugins/FXOpcodes/handlers.js:4577–4608`), because "fixing" either silently changes when a
 contingency fires.
 
 Op 234 (`:6722–6745`) is the editor trigger, in this order: cutscene mode refuses
@@ -1131,7 +1131,7 @@ The sequencer trio mirrors it with two asymmetries worth knowing:
   `FX_DURATION_JUST_EXPIRED` (`:7217`).
 
 `ContingencyFail`, `ContingencyDupe` and `SequencerDupe` are the three messages this family owns;
-the port keeps all three (`handlers.js:4664`, `:4803`, `:4069`).
+the port keeps all three (`handlers.js:4666`, `:4803`, `:4069`).
 
 [`effects.contingency.test.js`](../../../tests/magic/effects.contingency.test.js) pins the 22
 `COND_*` ids as literals, the `Parameter1` selector, the three HP thresholds with a `maxhp` that
@@ -1223,7 +1223,7 @@ differently numbered `Protection:Spell2` record and number `Protection:Spell3` t
 GemRB binds names to numbers through each game's `effects.ids` (`EffectQueue.cpp:65–119`), so one
 handler serves different ids per game and the same id means different handlers — the port mirrors that
 with per-game tables (`packages/engine/src/data/unhardcoded/{bg2,bg2ee,iwd}.js`), which is also why its
-`handlers.js:3702` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
+`handlers.js:3704` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
 
 What the display half still cannot show headlessly: the text itself. `DisplayStringName` and
 `DisplayConstantStringName` go through the host's message service, so the pin asserts the _decision_
@@ -1252,7 +1252,7 @@ and memorisation go) and **61** an 8-character one (the known entry only). Secon
 
 The shipped data uses arm 0 (977 records), arm 1 (17) and the value 3 (17 records), which is not a
 `case` and therefore falls into `default` — the C++ switch has arms 1 and 2 only, so 3 behaves as 0.
-Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2846–2899`) with one
+Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2848–2901`) with one
 deliberate difference: arm 1 is bounded by `countSpells + 1` and a 1024-attempt ceiling (rule 21),
 because upstream's `do {} while` trusts `HaveSpell` to go false; arm 2 keeps the `0xFFFFFFFF`
 residue. Its comment on that function says "_op 0x93_", which is `Spell:Learn` (147);
@@ -1296,7 +1296,7 @@ then applies two guards that a reader of the opcode table alone would miss:
   phase argument is a lock switch, not a timer: `locked = !phase` (`:8128`), so op 50's explicit **phase
   0 locks the slot** and any later call with a nonzero phase is refused while it is locked (`:8127`),
   whereas the pulse ops pass no phase (`-1`) and so write and unlock. A stored phase past `2 * speed`
-  wraps to 0 (`:8134`). The port comment at `handlers.js:2634` says "unlocks"; the oracle says lock.
+  wraps to 0 (`:8134`). The port comment at `handlers.js:2636` says "unlocks"; the oracle says lock.
 - every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
   and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
   `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
@@ -1361,5 +1361,28 @@ case-insensitive `find` over the install directory returns nothing. `ReadResRefT
 vector stays empty, so on this install **every one of the 1132 records takes the `Unhandled Type` arm and
 no spell-hit animation is ever played**. The opcode is live only on a game that ships the table; that
 divergence is the game's data, not the port's code — the port mirrors the oracle line for line
-(`handlers.js:3082–3107`). A pin can assert the four arms and the spawn arguments with a synthetic table
+(`handlers.js:3084–3109`). A pin can assert the four arms and the spawn arguments with a synthetic table
 (it does, below); it cannot assert the art.
+
+## A high word read out of `Parameter2` is a logical shift (r2115)
+
+`Parameter2` is an `ieDword`. Where an opcode's _high word_ is a count, a die size or a stat type, the
+oracle writes `ieDword x = fx->Parameter2 >> 16` — an unsigned shift. A JS `>>` sign-extends, so with bit 31
+set the port got a **negative** value where upstream got a large positive one: the power-word stun and sleep
+durations became `GameTime + negative` and expired the same tick, and `fxSetStat` fed a negative MOD_TYPE
+into the stat dispatch (`TIM25-F1…F3`, `FXOpcodes.cpp:6003`, `:6251`, `:8134`). All three now shift with
+`>>> 16`. The remaining `>> 16` sites in the file are immune for a reason worth remembering: four mask with
+`& 0xff`, and `fxDispelEffects`'s `switch` reaches the same `default` (`case 0`) arm either way.
+
+Reachability, measured over **every effect of every SPL and ITM row in retail BG2:EE** (4,515 records,
+43,326 effects): **0** carry bit 31, and **0** carry a timing mode out of range. The family is latent on
+shipped data and still wrong; rule 26 asks for the cast where C++ writes it, not for a value that happens
+to be small.
+
+The same census is the timing law's denominator: all 31 timing modes against their six static tables
+(231/231), the `ApplyEffect` timing block 14,241/14,241, expiry frame by frame for 14 modes × 18 durations
+× 2 start times comparing _both_ the gone-frame and the handler-run count (1,008/1,008), save/load
+persistence 1,708, the two strip sweeps 224/224 and sequencer/contingency 4,393/4,393 — 66,879 assertions
+with **zero** mismatches. Three upstream quirks are reproduced deliberately: the apply switch masks
+`& 0xff` while `RemoveExpiredEffects`/`IsLive` do not (so an ABSOLUTE-flagged mode is `Invalid` there), a
+Duration-type handler still runs on its expiry frame, and the library un-expire path.

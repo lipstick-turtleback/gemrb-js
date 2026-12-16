@@ -100,3 +100,34 @@ without the flag staying 199), the 32-source-character cut before the
 whitespace strip, `NextSpawn` starting at 0 regardless of the record,
 creatures copied rather than aliased, and the empty-list guard filing
 nothing while still retiring the point.
+
+## The fog pass triggers points in authored order, and a spawn has one name (r2115)
+
+`Map::UpdateFog` collects the points a sighted actor is standing near into a
+`std::set<Spawn*>` and then walks it (`Map.cpp:3095`, `:3116–3118`). A `std::set` of pointers iterates in
+**pointer order**, which for sequentially allocated spawns is authored order and — the part that matters —
+does **not** depend on which actor was scanned first. The port collected the same points in a JS `Set`,
+whose order is insertion (actor-scan) order, so two points triggered in one fog pass consumed each other's
+dice: `TriggerSpawn` rolls `RAND(0,99)` and then `RAND(0, size−1)` for the creature, so the roll decides
+_which point spawns what_. The port now walks `map.spawns` and triggers the ones the pass selected
+(`SPAWN-R25-F2`).
+
+The name law is worth stating once because a lane filed it as a defect and the oracle disproves it:
+`AREImporter::GetSpawnPoint` reads the 32-byte field with `ReadVariable` (right-trim only, `:1008`), but
+`Map::AddSpawn` immediately normalises it with `MakeVariable` (`Map.cpp:2551`), and `MakeVariable`
+(`ie_types.h:198–211`) drops **every** whitespace character — `"Spawn Point 1"` becomes `"SpawnPoint1"` on
+both sides, and `PutSpawns` writes that already-normalised name back (`AREImporter.cpp:2171`). A script's
+`SpawnPtActivate("Spawn Point 1")` therefore resolves on neither side; the authored name is not
+addressable in either engine. What _was_ wrong is that `Map.addSpawn` also wrote an upstream-styled
+`Name`/`Pos`/`Creatures` trio that nothing reads — two homes for one name, and the wrong one for any future
+caller (`SPAWN-R25-F3`, now removed).
+
+## What the round-25 audit measured clean
+
+1,324 ARE resources with 607 spawn points (8,498 field comparisons, 0 mismatches), `spawngrp.2da`
+(3 tables, 156 groups, 468 comparisons), `TriggerSpawn` + `SpawnCreature` **8,698** assertions over 2,916
+synthetic combinations plus 1,821 real-point cases, the rest-interrupt path over 3,921 real rest headers,
+`UpdateSpawns`/`SpawnsAlive` over 96 state combinations, and the dice (`RNG.js` ↔ `RNG.h`) over 2,502
+assertions — 2,000 golden stream draws and 100/100 coverage of the draw range over 200,000 draws.
+`restenemy.2da` and `spawn.2da` do not exist: rest encounters come from the ARE's embedded `RestHeader`
+(`AREImporter.cpp:1525`) and groups only from `spawngrp.2da` (`Map.cpp:61`).

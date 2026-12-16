@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:349–357`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1380–1397`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1392–1414`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).
@@ -377,8 +377,8 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5683`)
-  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2047`) each take `>>> 0` first.
+  (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5685`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2050`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4414–4516`, `Rest.js:39`, `ScriptLinks.js:393–395`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see

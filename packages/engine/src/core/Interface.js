@@ -5021,6 +5021,19 @@ export function destroyInterface() {
 	groundCircleBam.fill(null);
 	groundCircleScale.fill(0);
 	for (const row of groundCircles) row.fill(null);
+	// Interface.h:400–402 — the three palette stores, and Interface.h:358 `moviePlayer`, are
+	// *members*: a fresh Interface starts empty. Without these a boot that never asked for a
+	// palette kept the previous boot's rows, and a boot that ended mid-movie handed its dead
+	// player to the next one (RB-R25-2/RB-R25-3, r2115).
+	palettes16 = [];
+	palettes32 = [];
+	palettes256 = [];
+	currentMoviePlayer = null;
+	// Interface.h:366 — `int EventFlag = EF_CONTROL` is a *member initialiser*, so a new
+	// Interface starts at EF_CONTROL. Boot 2 used to inherit boot 1's pending flags (a stale
+	// EF_SELECTION made its first HandleEvents repaint the portraits and the action bar), the
+	// one thing a re-boot did not re-initialise (RB-R25-1, r2115).
+	eventFlagValue = EventFlags.CONTROL;
 	itemDragDummy = null;
 	quitFlag = QuitFlags.NORMAL;
 	nextScript = "";

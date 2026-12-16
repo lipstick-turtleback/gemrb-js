@@ -1194,7 +1194,8 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				// EffectQueue.cpp:1249 is `error(...)` — FATAL + throw, not a recoverable log:
+				// EffectQueue.cpp:1223 is `error(...)` — FATAL + throw, not a recoverable log
+				// (:1249 is the tobex stacking guard):
 				// the effect pipeline cannot continue with an unknown delay type.
 				logError(
 					"EffectQueue",

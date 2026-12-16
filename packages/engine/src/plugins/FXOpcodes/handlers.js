@@ -1764,15 +1764,17 @@ function fxPowerWordSleep(owner, target, fx, ctx) {
 	let limit = 20;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	const stat = target.getStat(fx.Parameter2 & 0xffff);
-	let x = fx.Parameter2 >> 16; // rounds
+	let x = fx.Parameter2 >>> 16; // rounds — ieDword >> 16 is logical (FXOpcodes.cpp:6251, TIM25-F2)
 	if (!x) x = 5;
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	const gameTime = coreGameTime(ctx);
 	const roundSize = ctx.time?.round_size ?? 0;
 	fx.Duration = gameTime + x * roundSize;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
-	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794),
-	// NOT "State:Sleep" — on bg2/bg2ee that name is unbound (resolve → -2).
+	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794), NOT
+	// "State:Sleep". Both `State:Helpless` and `State:Sleep` are bound in the bg2 and bg2ee
+	// effect tables (`effects.ids:41`, both to 0x27), so the resolve succeeds either way;
+	// the name is what matters, not a fallback (TIM25-F5, r2115).
 	fx.Opcode = ctx.resolveEffect("State:Helpless");
 	if (!ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter2 = 0;
 	return fxSetUnconscious(owner, target, fx, ctx);
@@ -1817,7 +1819,7 @@ function fxPowerWordStun(owner, target, fx, ctx) {
 	let limit = 90;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	let stat = target.getStat(fx.Parameter2 & 0xffff);
-	const x = fx.Parameter2 >> 16; // dice sides
+	const x = fx.Parameter2 >>> 16; // dice sides — logical, not sign-extending (FXOpcodes.cpp:6003, TIM25-F1)
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	// delay is 1dx/2dx/3dx depending on the current stat
 	stat = Math.trunc((stat * 3 + limit - 1) / limit);
@@ -2472,7 +2474,7 @@ const DAMAGE_MOD_MAP = [4, 2, 9, 3, 1, 8, 6, 5, 10, 7, 11, 12, 13];
 /** fxSetStat (FXOpcodes.cpp:8128–8155). */
 function fxSetStat(owner, target, fx, ctx) {
 	let stat = fx.Parameter2 & 0x0000ffff;
-	const type = fx.Parameter2 >> 16;
+	const type = fx.Parameter2 >>> 16; // ieDword >> 16 logical, then narrowed to ieWord (FXOpcodes.cpp:8134, TIM25-F3)
 	if ((stat > 255 && stat < 387) || stat > 400) return FX_RESULT.NOT_APPLIED;
 	if (stat === 400) {
 		stat = IE.IE_ENCUMBRANCE;

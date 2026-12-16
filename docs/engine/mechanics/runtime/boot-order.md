@@ -99,17 +99,17 @@ as a missing file.
 
 ### 2.2 The host side — `main.js`, `boot-entry.js`, `dev-entry.js`
 
-`boot()` (`apps/game/main.js:392`) calls `bootEngine`, then `bootEntry`
+`boot()` (`apps/game/main.js:394`) calls `bootEngine`, then `bootEntry`
 (`apps/game/boot-entry.js`, imported at `main.js:202`) turns the URL params into one of five
 entries, in this precedence: `?save=` → save, `?debug=1` → debug party, `?hero=random` → the
 BG2 chargen shortcut (BG2-family games only), `?chargen=0` → the provisional fighter,
 everything else → `pregame` (the game's own start flow). `apps/game/boot-entry.test.js` pins
 the precedence. `pregame` is the only branch the host can refuse: `if (pregame && !eng.hasStartFlow())`
-throws by name (`main.js:894–900`, D6). Every other branch arms the dev recipe
-(`eng.armDevStart`, `main.js:901–915`), and all five then run the **one** pre-game loop,
-`runCharGenScreen` (`main.js:920`), which resolves when `QF_ENTERGAME` has been handled. Only
+throws by name (`main.js:896–902`, D6). Every other branch arms the dev recipe
+(`eng.armDevStart`, `main.js:903–917`), and all five then run the **one** pre-game loop,
+`runCharGenScreen` (`main.js:922`), which resolves when `QF_ENTERGAME` has been handled. Only
 after it resolves does the host compose and prefetch the entered area, call `changeMap`/`getMap`
-and start the game frame loop (`main.js:1984–2087`). The party is built inside the DevSetup
+and start the game frame loop (`main.js:1986–2089`). The party is built inside the DevSetup
 recipe (`apps/game/dev-entry.js:190–191`), not by the host boot.
 
 So three of the six divergences this page first listed are fixed, one is still open, one is
@@ -118,15 +118,15 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                              |
 | --- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2783`); `r2282-dev-start.test.js`                                 |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:902`, `boot.js:8586–8589`), and `clearNextScript` survives only for headless drivers (D5) |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8428`)              |
-| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1984–2087`                                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8589–8591` (`clearNextScript`, "hosts use armDevStart")                                                                     |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:894–900`, `boot.js:8614`)                                                       |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:904`, `boot.js:8587–8590`), and `clearNextScript` survives only for headless drivers (D5) |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8429`)              |
+| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1986–2089`                                                                         |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8590–8592` (`clearNextScript`, "hosts use armDevStart")                                                                     |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:896–902`, `boot.js:8615`)                                                       |
 
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
-(`boot.js:8164`) refuses a session that already holds a game — "Save loading requires a fresh game"
-(`boot.js:8168–8169`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
+(`boot.js:8165`) refuses a session that already holds a game — "Save loading requires a fresh game"
+(`boot.js:8169–8170`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
 the flag pump drops the queued follow-up actions (`Interface.js:3943–3944`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
@@ -218,3 +218,34 @@ Rules for every entry:
    becomes the async area-readiness seam only. Pin: frame 1 runs `Start.OnLoad`,
    and the area loads only after `QF_ENTERGAME`.
 5. **Retire `hasStartFlow`** per pack as classic iwd `Start` lands.
+
+## A re-boot returns every `Interface` member to its member initialiser (r2115)
+
+Upstream's `Interface` is an object with member initialisers (`Interface.h:324–326`, `:358`, `:366`), so a
+new one starts empty, without a movie player, and with `EventFlag = EF_CONTROL`. The port's boot order
+represents the object with module-level stores plus `destroyInterface()` (step 0 of the next boot), and its
+contract is that the stores return to their constructed state. Three did not:
+
+- `EventFlag` (`Interface.h:366`). A boot that ended with flags pending handed them to the next boot:
+  measured `4253` → `4253` across boot 2 instead of `1`, i.e. a stale `EF_SELECTION` (128) bit. Boot 2's
+  first `HandleEvents` then ran `SelectionChanged`, `UpdateAnimation`, `PortraitWindow.UpdatePortraitWindow`
+  and `ActionsWindow.UpdateActionsWindow` from boot 1's leftovers. This is the one piece of state a browser
+  re-boot did **not** re-initialise, and the reason the owner's "the second load is broken" report had a
+  real smell behind it (`RB-R25-1`).
+- The three palette stores (`Interface.h:400–402`) and `moviePlayer` (`Interface.h:358`) were left as the
+  previous boot had them (RB-R25-2/3).
+
+The round also censused the whole lifecycle so a later audit does not have to: 98 module-level mutable
+bindings across the 21 files a boot touches, 28 carriers measured at runtime across two boots in one
+process (27 equal, the `EventFlag` one the exception), 12/12 game-state fields identical after a boot-1 load
+and a boot-2 load, one logger writer per boot with no doubled lines, 21 listener registrations and 0
+leaking, and a teardown order of `abort` → `activeTeardown()` → `__grbBoot.close()` all before the new
+engine exists.
+
+**Nothing can remove a party member on a load or a re-boot.** Of the 18 call sites that can shrink the
+roster in either tree, only three definitions exist (`leaveParty`, `delPC`, `delNPC`) and the two that are
+structurally reachable on a load are double-gated on retail BG2:EE — `IniSpawn.initialSpawn`'s
+`while getPartySize > 1` needs `HasFeature(SPAWN_INI)` and `bg2ee.js` sets `SpawnIni = 0` (0 IniSpawn
+constructions in a full load, 0/40 areas carrying a spawn INI), and `UpdateHappiness`'s `leaveParty` is
+guarded by `if (!actor.Ticks) return` while every loaded actor has `Ticks = 0`. The remaining fifteen are a
+GUI script, chargen, a script action or an opcode effect.

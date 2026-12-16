@@ -13,7 +13,7 @@ import { RAND } from "../RNG.js";
 
 // Ambient flags (Ambient.h:16–21).
 export const IE_AMBI_ENABLED = 1; // :16
-export const IE_AMBI_LOOPING = 2; // :14 — "useless: if unset, the original looped the sound only when the game isn't paused" (:17 comment)
+export const IE_AMBI_LOOPING = 2; // :17 — "useless: if unset, the original looped the sound only when the game isn't paused"
 export const IE_AMBI_MAIN = 4; // :18 — ignore origin/radius
 export const IE_AMBI_RANDOM = 8; // :19 — random selection instead of sequential
 export const IE_AMBI_HIMEM = 16; // :20 — skip on low-mem systems

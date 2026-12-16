@@ -20,7 +20,7 @@
 // services.loadSoundResource. Silent upstream returns are logged ONCE per kind
 // (rule 12 port additions, r1626 EA-D2) — per-frame steady-state paths must not spam.
 
-import { distance } from "../Core.js";
+import { distance, scheduleMask } from "../Core.js";
 import { getAudioDrv, getAudioSettings, getAudioSpatialMonitor } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -346,9 +346,9 @@ export class AmbientMgr {
 		const game = this.services.game?.() ?? null; // :181 DI
 		let timeslice = 0; // :182
 		if (game?.time?.getHour) {
-			// SCHEDULE_MASK(game->GameTime) (:184, includes/globals.h:158 — half-hour offset)
-			const hour = game.time.getHour((game.gameTime - Math.trunc(game.time.hour_size / 2)) >>> 0);
-			timeslice = 1 << hour;
+			// SCHEDULE_MASK(game->GameTime) (:184, includes/globals.h:158 — half-hour offset).
+			// The mask's one home is Core.js scheduleMask (CLK25-04, r2115).
+			timeslice = scheduleMask(game.gameTime, game.time);
 		} else {
 			// r1684 W10-PLG-17 (rule 12): upstream always has a GameTime, so the mask
 			// (:184) is never 0. Without the DI seam it stays 0, and `appearance & 0`

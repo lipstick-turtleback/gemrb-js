@@ -6840,9 +6840,10 @@ export async function bootEngine({
 				return true;
 			},
 			// GemRB.CreateCreature (GUIScript.cpp:10004–10026): spawn at the given point,
-			// else around the caller. Port note: Map::SpawnCreature returns the new
-			// ScriptID upstream while the port's Map.spawnCreature returns the spawn
-			// count, and the only in-tree caller of the value is PST's Maze.py.
+			// else around the caller. The value is Map::SpawnCreature's return — the spawned
+			// creature's GlobalID, 0 when nothing spawned (Map.cpp:2866, ScriptID at :2911) —
+			// and Map.spawnCreature returns exactly that; the only in-tree caller of the
+			// value is PST's Maze.py (SPAWN-R25-F4, r2115).
 			createCreature: (pc, ref, px = -1, py = -1) => {
 				const map = game.getCurrentArea?.();
 				if (!map) {

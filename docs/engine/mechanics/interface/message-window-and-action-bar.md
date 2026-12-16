@@ -71,14 +71,14 @@ resize law below, not the CHU/geometry code.
 
 `GUICommon.GetWindowPack` resolves the GUI window name from the **video
 driver dimensions** — in the browser that is the SDL window's size, which
-`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:409–426`,
+`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:411–428`,
 `getStats().screenSize`), not the CSS size of the stage —
 and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
 `GUIW08`/`GUIW`. The host passes `canvas.width/height` (the backing store the
 SDL window set, i.e. the video mode) plus `gameData.exists(name, IE_CHU_CLASS_ID)`
-as the probe seam (`apps/game/main.js:846–855`), so a demo disc lacking
+as the probe seam (`apps/game/main.js:848–857`), so a demo disc lacking
 `GUIW13/19/20` lawfully falls to `GUIW10`.
 
 ## Message-window background (MWinBG)
@@ -227,7 +227,7 @@ all — the port's `setQSlotBtn` now takes the row's action and returns both
   (`Video.cpp:148–158`). Upstream has no resize path at all — `Interface::InitVideo` opens
   the driver once (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
   viewport. **The port has the same shape today:** one display at the video mode
-  (`apps/game/main.js:409–417` creates it at 1024×768), the engine's `Video` seam exposes no
+  (`apps/game/main.js:411–419` creates it at 1024×768), the engine's `Video` seam exposes no
   `resize` member at all (`packages/engine/src/core/Video/Video.js`), and every pane is drawn
   into that one frame buffer by `WindowManager.drawWindows`. The per-pane canvas display that
   once made this a host responsibility — each pane its own `Video`, needing
@@ -235,7 +235,7 @@ all — the port's `setQSlotBtn` now takes the row's action and returns both
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
   (`platform-web/src/sdl-video.js:158` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:426` asks `if (video.resize)` before calling one. So a grown pane cannot
+  `apps/game/main.js:428` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.

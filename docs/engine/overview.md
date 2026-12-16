@@ -290,7 +290,7 @@ that registry rather than a bare map: `OpcodeRegistry` binds `EffectDesc` rows
 into an `Opcodes[MAX_EFFECTS]` table from effects.ids
 (`packages/engine/src/core/OpcodeRegistry.js:111–145`, `init`), and
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
-(`packages/engine/src/core/EffectQueue.js:1210`).
+(`packages/engine/src/core/EffectQueue.js:1211`).
 
 The twelve `FX_DURATION_*` constants (`core/Effect.h:33–45`, `MAX_TIMING_MODE` = 12) — eleven usable modes 0–10 plus the internal `JUST_EXPIRED` 11 — decide when
 an effect is applied, how long it lives and what it becomes at expiry (0 limited,
@@ -384,7 +384,7 @@ This is GemRB's biggest _architectural deviation_ from the original engine
 (where the GUI was native, script-driven by `GUIEDIT`/`CHU`/`TURBO`-like
 mechanisms). For the port: widgets + game controls in JS, the CHU/CHUv2 GUI
 layout tables parsed as data, and the Python layer replaced by direct JS — the
-`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2962`) carries one plain
+`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2965`) carries one plain
 function per distinct name of those tables, so a GUIScript that calls an
 unbound name fails at the call site rather than in a Python runtime. The row
 counts, the duplicated row and the name-set equality in both directions are

@@ -1295,7 +1295,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// DayNight (Actions.cpp:5505–5513) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
+	// DayNight (Actions.cpp:5505–5512) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -1303,7 +1303,13 @@ export const actionLinksBatch = [
 			if (!game) return;
 			const hourSize = game.time.hour_size;
 			const daySize = game.time.day_size ?? 24 * hourSize;
-			let delta = action.int0Parameter * hourSize - (game.gameTime % daySize);
+			// Actions.cpp:5507 — `int delta = int0Parameter * Time.hour_size - GameTime %
+			// day_size`: the product is an `unsigned int` and the difference narrows to a
+			// signed `int` *before* the `< 0` test. Exact JS arithmetic first diverges at
+			// |param| = 477219 (the product passes 2^31), where the oracle's negative
+			// narrowed delta gains a day and the port's did not (CLK25-01, r2115). `| 0`
+			// is that narrowing, `Math.imul` the 32-bit product.
+			let delta = (Math.imul(action.int0Parameter, hourSize) - (game.gameTime % daySize)) | 0;
 			if (delta < 0) delta += daySize;
 			game.advanceTime(delta, false);
 		},

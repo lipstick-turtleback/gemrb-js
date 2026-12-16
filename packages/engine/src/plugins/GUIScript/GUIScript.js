@@ -1230,7 +1230,20 @@ export function getContainerItem(gs, actor, index) {
 		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!container) return scriptError("GetContainerItem", "No current container!");
-	if (index < 0 || index >= container.inventory.getSlotCount()) return null;
+	if (index >= container.inventory.getSlotCount()) return null; // GUIScript.cpp:6836
+	// GUIScript.cpp:6836 guards the upper bound only, and a negative `index` reaches
+	// Inventory::GetSlotItem(ieDword) → InvalidSlot, which is fatal upstream. The port must
+	// answer `None` (a GUI script cannot be crashed by a bad index) and name the caller's bug
+	// instead of folding it into the silent `None` arm (rule 12, C-R25-1, r2115).
+	if (index < 0) {
+		Log(
+			LogLevel.WARNING,
+			"GUIScript",
+			"GetContainerItem: negative index {} (upstream InvalidSlot is fatal)",
+			index,
+		);
+		return null;
+	}
 	const ci = container.inventory.getSlotItem(index);
 	const item = gs.gameData.getItem(ci.ItemResRef, true);
 	if (!item) {

@@ -387,7 +387,16 @@ export function closeContainerWindow(svc = boundSvc) {
 	setGameGUIHidden(svc.gs.getGame(), hideOnClose);
 
 	// play the closing sound if applicable
+	// Container.py:236 uses LoadTable("containr") (noerror = 0), so a missing table aborts
+	// the rest of CloseContainerWindow; the port logs and continues, because a close must
+	// still restore the panes. Rule 12: the refusal is named (C-R25-6, r2115).
 	const table = svc.gs?.gameData?.loadTable?.("containr", true) ?? null;
+	if (!table)
+		Log(
+			LogLevel.WARNING,
+			"Container",
+			"CloseContainerWindow: no containr.2da; CLOSE sound skipped (Container.py:236 raises)",
+		);
 	const row = container?.Type;
 	const rowName = table?.getRowName?.(row);
 	const sound = rowName != null ? table.queryField(rowName, "CLOSE") : undefined;

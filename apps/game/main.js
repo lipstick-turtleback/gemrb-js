@@ -374,7 +374,9 @@ function cleanupSprites() {
 // Dedup'd missing-resource diagnostics: silent marker fallbacks hid broken art
 // (e.g. AR0604 girl/boy bodies). Warn once per unique resource so the dev console
 // surfaces missing sprites/animations without per-frame spam.
-// The set is cleared per area (cleanupSprites) so each area re-reports its gaps.
+// The set is cleared per area (cleanupSprites) so each area re-reports its gaps, and
+// at each boot, so a second Open re-reports what the first one already did instead of
+// inheriting its suppression (RB-R25-5, r2115).
 const warnedResources = new Set();
 const warnMissing = (msg) => {
 	if (warnedResources.has(msg)) return;
