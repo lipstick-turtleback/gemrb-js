@@ -15,6 +15,7 @@ import { Point, Region, Size } from "../Region.js";
 import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed, ColorWhite } from "../RGBAColor.js";
 import { ScriptEngine } from "../ScriptEngine.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { trimString } from "../Strings/String.js";
 import {
 	ControllerButton,
 	GEM_MOD,
@@ -417,7 +418,11 @@ export class View {
 
 	/** SetTooltip (View.cpp:658–662) — TrimString for proper vertical alignment. */
 	setTooltip(string) {
-		this.tooltip = String(string ?? "").trim();
+		// SetTooltip (View.cpp:? / View.h:251) → `TrimString` over WHITESPACE_STRING
+		// (`"\n\t\r "`, String.h:21–25): JS's `String.trim` also strips NBSP, VT, FF, EN QUAD and the
+		// BOM, which upstream keeps (TT30-4, r2122 — unreachable from shipped TLK text, 0/207 198
+		// entries, and from the 24 literal script calls, but a different string is a different law).
+		this.tooltip = trimString(String(string ?? ""));
 	}
 
 	/** TooltipText (View.h:251) — the string WindowManager shows after its delay. */

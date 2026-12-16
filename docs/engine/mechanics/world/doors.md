@@ -232,8 +232,8 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:1040–1041`), which queues `PickLock([-1])` or
-`RemoveTraps([-1])` (`:2134`).
+(`GameControl.js:2804–2820`), which queues `PickLock([-1])` or
+`RemoveTraps([-1])` (`:2813`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
 

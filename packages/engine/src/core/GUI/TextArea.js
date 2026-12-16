@@ -146,6 +146,16 @@ export class SpanSelector extends ContentContainer {
 		}
 	}
 
+	/**
+	 * CanLockFocus (TextArea.h:111) — **`false`**: the option rows are a click target, never the
+	 * keyboard focus holder. Inheriting `ContentContainer`'s answer let a click on the dialog
+	 * option margin move the focus to the selector, and the following typed character went nowhere:
+	 * a TextInput is dispatched to `keyView` and the selector has no text target (KEY30-2, r2122).
+	 */
+	canLockFocus() {
+		return false;
+	}
+
 	/** SpanSelector::SizeChanged (TextArea.cpp:78–100) — after a resize, re-lay the
 	 * option rows inside the margins and grow the selector to cover them. The
 	 * rows stack from the margin origin (`SetFrame(r)` with h=0 lets each OptSpan

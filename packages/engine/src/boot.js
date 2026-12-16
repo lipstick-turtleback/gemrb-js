@@ -8589,7 +8589,10 @@ export async function bootEngine({
 	setTooltipFontResRef(tooltipFontRef);
 	let tooltipBackground = null;
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
-	if (tooltipBackRef) {
+	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
+	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
+	// same rule the Start script and the fog renderer already follow (`boot.js:2847`, `boot.js:3056`).
+	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {
 			const center = anim.getFrame(0, 0);

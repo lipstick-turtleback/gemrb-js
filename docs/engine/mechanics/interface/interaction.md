@@ -286,7 +286,7 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 `SetCursor(nullptr)`.
 
 `DrawTooltip` (`:531–586`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
-(:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
+(:538–540); `ToolTipDelay` applies **only while the text is empty** (:543); the `DS_TOOLTIP`
 sound plays once per reset, after stopping the previous handle and only when the text is non-empty
 (:557–568, pinned in [the engine's tooltip-sound test](../../../../packages/engine/test/r1486-tooltip-sound.test.js));
 then the position is clamped with
@@ -301,10 +301,18 @@ an 18×10 text gives `halfW = 25`, `halfH = 16`, so a hint at the top-left corne
 bottom-right lands at `(screen.w − 25, screen.h − 16)`, and on a screen narrower than
 `2 · halfW` the `hi < lo` case yields `lo` because `Clamp` is `max(lo, min(n, hi))`
 (`includes/globals.h:263–266`). The same file pins the three draw-side laws that make the
-hint readable: the 500 ms `ToolTipDelay` applies **only while the text is empty** (so the
-first paint is exactly at `TooltipTime + 500`, and a redraw with the text already up is
-immediate), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no arrow while
-`TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes back.
+hint readable: `ToolTipDelay` applies **only while the text is empty** (so the first paint is
+exactly at `TooltipTime + delay`), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no
+arrow while `TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes
+back. Two corrections the probes measured (**TT30-2/3**, r2122): **the delay is not 500 ms** — it is
+`Interface::ApplyTooltipDelay` (`Interface.cpp:4259–4276`, applied at `:479`): `Tooltips × 25` for
+everything but PST (`× 21`, and `0 → 0`), with the highest setting meaning _never_;
+a real BG2:EE boot with `Tooltips` 50 therefore waits **1250 ms**. And the constant does **not** only
+gate the first hint: the text is sticky, because `DrawTooltip` re-arms `TooltipTime` only while a press
+is held and the hint only changes when `TooltipTime` does — measured `t=1380` painting `T1` while `T2`
+was already hovered, a press at `t=1390` refreshing to `T2`, nothing-hovered keeping it at `t=1400`,
+and a press at `t=1410` clearing it. Upstream behaves the same, so the stickiness is the law, not a
+bug (and it is what makes an F1–F16 `Button::TooltipText` readable at all).
 
 The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
 hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,
@@ -320,8 +328,35 @@ and `setText` re-arms the unroll through `background->Reset()` (`:98–99`, `:22
 The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
 `hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
 `Tooltip` strref and an equipped item's `tooltips.2da` entry (`ItemMgr.h:29 tooltipTable`,
-`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
-world-space actor tooltip exists anywhere upstream.**
+`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **A
+world-space actor hint does exist** — `GameControl::TooltipText` (`GameControl.cpp:1189–1254`) builds
+`Name\nHP/MaxHP` (or `Name\n<injured>` for a wounded creature) and is reachable because
+`Interface.cpp:879` parents the game control on the game window, so `Window::TooltipText` asks it while
+the pointer is over the world. The port implements it; measuring it was TT30-1's whole finding (12
+assertions, the doc said otherwise).
+
+### Who may hold the keyboard
+
+`Window::DispatchKey` sends a key to `keyView` and then to the window's event proxy
+(`Interface.cpp:878–882`), so **the focus answer of a view is a routing decision**, not a cosmetic flag:
+a view that cannot lock focus is not a key target at all. Two overrides carry the whole of it, and both
+are one line upstream:
+
+- **`GameControl::CanLockFocus()` is `return true`, unconditionally** (`GameControl.h:138`). The base
+  view answers `!(flags & (IgnoreEvents|Disabled))` (`View.cpp:643–648`), and entering a dialog or a
+  cutscene _sets_ `IgnoreEvents` (`GameControl.cpp:2706,2786`) — so a port that inherits the base answer
+  drops the world view's focus exactly when the world must keep it: Space stops pausing, `=`/digits stop
+  selecting, and ESC falls through to `Window::OnKeyPress`'s arm that hides the game window (KEY30-1,
+  r2122).
+- **`SpanSelector::CanLockFocus()` is `false`** (`TextArea.h:111`). The dialog option rows are a click
+  target; letting them lock the focus means a click on the option _margin_ takes the keyboard, and the
+  next typed character is dispatched to a view with no text target (KEY30-2, r2122).
+
+`EventMgr`'s repeat counter is `static unsigned char` (`EventMgr.cpp:190`), so a held key's
+`e.repeats` wraps 255 → 0 → 1 and the hotkey chain re-fires every 256 presses (KEY30-3, r2122). The
+live hotkey law is `RegisterHotKeyCallback`/`UnRegisterHotKeyCallback` plus `WindowManager::HotKey`;
+`Interface::KeyPressed`, `WindowManager::OnSpecialKeyPress` and `EventMgr::RegisterKeyPressCallback` do
+not exist in this master (disproved by measurement, round 32).
 
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no

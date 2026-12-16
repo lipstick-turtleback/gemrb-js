@@ -266,6 +266,19 @@ export class GameControl extends View {
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
 
+	/**
+	 * CanLockFocus (GameControl.h:138) — **`return true` unconditionally.** The base view answers
+	 * `!(flags & (IgnoreEvents|Disabled))` (`View.js:185`), and entering a dialog or a cutscene sets
+	 * `IgnoreEvents` (`GameControl.cpp:2706,2786`), so the world view lost the focus in exactly the
+	 * moments it must keep it: with `keyView` null and no `gameWin` event proxy
+	 * (`Interface.cpp:878–882`) `DispatchKey` reached neither `GameControl::OnKeyPress` nor the
+	 * hotkeys, so Space stopped pausing, `=`/digits stopped selecting and ESC fell through to
+	 * `Window::OnKeyPress`'s arm that hides the game window (KEY30-1, r2122).
+	 */
+	canLockFocus() {
+		return true;
+	}
+
 	/** GameControl (GameControl.cpp:100–134) — always-run default, a fresh target mode
 	 * and the empty battle-UI state. */
 	constructor(frame = new Region(), services = {}) {

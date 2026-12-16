@@ -19,7 +19,7 @@ so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
 tracking arrows, the hover marker and the on-screen display text come after
 (`GUI/GameControl.cpp:581–620`), and in GemRB.js they are the engine's too:
 `GameControl.drawSelf` issues them through the video seam
-(`core/GUI/GameControl.js:865–905`) — the host receives them, it does not draw
+(`core/GUI/GameControl.js:878–926`) — the host receives them, it does not draw
 them. Pinned by
 [the engine-seam test](../../../tests/presentation/draw-order.engine-seam.test.js).
 
@@ -263,7 +263,7 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2703`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired (`apps/game/main.js:1778–1780`). Tab's HP-ratio/name fill is
-`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:710–725`, pinned by
+`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:724–738`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6264`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
 `GameControl.js:1875–1878`).
