@@ -7942,16 +7942,20 @@ export async function bootEngine({
 				getMilliseconds,
 				log: logAs,
 			}),
-		writeGame: (folder) =>
-			writeGame(folder, game, {
+		writeGame: (folder) => {
+			const screen = engineScreenSize();
+			return writeGame(folder, game, {
 				gameNameResRef,
 				hasEEEffects: gamOptions.enhancedEdition,
 				scalePercent: coreGameControl.getScalePercent(),
+				width: screen.width,
+				height: screen.height,
 				hasFeature: hf,
 				// PutActor's IWD/IWD2 name limb, core->GetMBString (GAMImporter.cpp:983–985)
 				getMBString: (strref) => getString(strref, STRING_FLAGS.STRREFOFF),
 				log: logAs,
-			}),
+			});
+		},
 	});
 	Object.assign(saveGames.services, {
 		canSave: () =>
@@ -9040,13 +9044,13 @@ export async function bootEngine({
 		},
 		/** Dialog panel responses (the GUIWORLD.py DialogChoose variable writes). */
 		chooseDialogOption: (index) => dialogDictionary.set("DialogChoose", index),
-		continueDialog: () =>
-			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? PY_NONE_AS_INT),
-		// GUIWORLD.py:69–103: both End and Continue select DialogOption.
-		// A final transition can carry actions (eg. Imoen's JoinParty), so
+		// GUIWORLD.py:69–72 has exactly one law here — `SetVar("DialogChoose",
+		// GetVar("DialogOption"))` — so both seams call the ported `CloseContinueWindow`
+		// instead of restating it: three homes for one line is how two of them drift apart
+		// (DLG26-3, r2116). A final transition can carry actions (eg. Imoen's JoinParty), so
 		// closing the window directly would discard authored state changes.
-		closeDialogChoice: () =>
-			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? PY_NONE_AS_INT),
+		continueDialog: () => GUIWORLDGui.CloseContinueWindow({ dictionary: dialogDictionary }),
+		closeDialogChoice: () => GUIWORLDGui.CloseContinueWindow({ dictionary: dialogDictionary }),
 		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235).
 		 * Update in place so the GlobalTimer's captured viewport reference stays live. */
 		setViewportRegion: (r) => {

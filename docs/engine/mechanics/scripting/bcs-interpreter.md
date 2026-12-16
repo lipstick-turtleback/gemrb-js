@@ -359,7 +359,7 @@ families the host.
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
   (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
-  (`StatTriggerLinks.js:1521–1523` for `HPPercent`). Pinned in
+  (`StatTriggerLinks.js:1533–1546` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
   empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
   10 % HP answers 0 for the missing name and 1 for the empty one.
@@ -397,7 +397,7 @@ activation laws out of GemRB produced the map-level spec
   (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. So the unit is a 16×12 px
   tile, not a pixel: `Range(4)` reaches five tiles (80 px on x, 60 px on y) and
   `Range(0)` still accepts a target one tile out, because the bound is 1. Port:
-  `core/GameScript/StatTriggerLinks.js:682–713`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
+  `core/GameScript/StatTriggerLinks.js:682–718`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
   The retired sim used Manhattan px and always-≤; the law replaced both (this
   alone kills the phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3285`) rides `GemRB::Schedule(mask,
@@ -1472,3 +1472,25 @@ that PST:EE's `0200ANNA`, `0202TRG1` and 32 more scripts gate their next block o
 BG:EE 3 340 rows in 90 scripts; BG2:EE unaffected). The handler now passes the feature, and
 `inpartyallowdead` keeps `true`. Pinned in `test/r2091-inparty-feature.test.js`, including the
 object-arm (`objectParameter` names the target; otherwise the sender is tested, `:301–309`).
+
+## Two numeric laws the trigger sweep re-derived (r2116)
+
+**`Range`'s bound is an `int` product.** `Triggers.cpp:1576` writes
+`(int0Parameter + 1) * (int0Parameter + 1)`, so it wraps: `int0 = 65535` gives a bound of **0**, not
+4 294 836 224 (`R26-T1`). Unreachable in stock content — 4,751 `Range` instances with `int0` 1…75 —
+and wrong anyway.
+
+**`Difficulty` adds in `ieDword`.** `ieDword diff = …Get("Difficulty Level")` then `diff + 1`
+(`:3581`, `:3592`, `:3599`); with the dictionary at `0xFFFFFFFF` the oracle compares 0 and the port
+compared 4 294 967 296. The INI value is 0…5, so it needs a mod to matter (`R26-T2`).
+
+The rest of the trigger surface measured clean over **4,221** assertions: 300 trigger slots / 263
+`trigger.ids` rows bound identically on both sides (0 id mismatch, 0 flag drift, 0 `FindLink` ordering
+divergence, 4 rows unbindable on _both_), 117/117 `object.ids` filters, 17 IDS-field enumeration
+cases plus composed two-slot chains and 18 stored-object selectors, and 57 trigger bodies over 1,541
+cases including the `TF_SAVED` `SetLastTrigger` gate (60 of 269 ids), `SeeCore`'s direct
+`LastSeen/LastMarked/LastTrigger` write and the block re-entry law. In-lane triggers are 91,958 of
+173,315 instances across 4,358 shipped BCS files.
+
+One premise is worth keeping dead: `[NEAREST]` with no count is empty on both sides
+(`Matching.cpp:202–206`), so a finding that the port resolves it differently had nothing to resolve.

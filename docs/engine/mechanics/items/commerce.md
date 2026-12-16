@@ -172,3 +172,33 @@ donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)
+
+## A container store answers the whole acceptability mask (r2116)
+
+`GemRB.IsValidStoreItem` calls `Store::AcceptableItemType` for **every** store type
+(`GUIScript.cpp:7248`), and that function's PC-side gates are themselves conditional on
+`Type < StoreType::BG2Cont` (`Store.cpp:107`) — which is why a container needs no special arm. The
+port gave a bag `Sell` alone, so a bag's stock row lost the **ID** bit (the identify rule
+`SHOP_ID ⇒ 1 gp` never fired there), the **Steal** bit (`canSteal` was always false) and the **Buy**
+bit (`STORE17-F8` / `ST26-1`). A full bag is not `None` either: `:7263–7265` answers
+`(ret | Capacity) & ~Sell`, so the caller still sees `Capacity`.
+
+Measured clean in the same round, over **1,333,749** assertions: the price chain
+(`getRealPrice` + `FindStoreItem` + `GetCharismaBonus` + the `repmodst` row) on 7 real stores × 437
+rows × 2 modes × 8 reputations × CHA 1..25 — 112,882/112,883 (the one exception is `ST26-2`, below);
+the stack/charge basis 976,170/976,170 over every stock row of all 172 BG2:EE stores plus BG1:EE,
+IWD:EE and PST:EE; the STO import 45,128 + 40,370 by byte decode (version arms V1.0 and V1.1 — V9.0
+has no data here); the STO write round trip 67,031 with 172/172 stores re-parsing identically; and
+the eligibility law 26,160 cells.
+
+Recorded, not defects: `ST26-2` (the port re-picks the highest-CHA member per quote where
+`GUISTORE.py:424–431` picks `BestCharmer` once when the window opens — a 600 gp difference on one
+row after a mid-shopping charisma change), `ST26-3` (the STO `Expired` word is parsed but read by
+neither engine), and `ST26-4` (depositing into a container pays 0 gp where upstream credits the
+buy-mode quote — the recorded `TRADE-STORES-4` deviation).
+
+Two premises worth retiring: `Store::Init`/`GetBuyPrice`/`GetSellPrice`/`BuyItem`/`SellItem`/
+`StealItem` exist in **neither** tree, and the whole price law lives in `GUISTORE.py`, not
+`Store.cpp`; there is no `MaxBuyable`/`MaxSellable` either — the caps are `Capacity`,
+`AmountInStock`, `InfiniteSupply` and party gold, and `repmodst.2da` is one row of 20 columns with
+`Default 1000`, so the reputation term is a constant ×10 at every reachable reputation.

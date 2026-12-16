@@ -704,7 +704,12 @@ function rangeTrigger(sender, trigger, runtime) {
 			senderPos = new SearchmapPoint(sender.Pos);
 	}
 	const distance = squaredDistance(senderPos, new SearchmapPoint(scr.Pos));
-	const bound = (trigger.int0Parameter + 1) * (trigger.int0Parameter + 1);
+	// Triggers.cpp:1576 — `(int0Parameter + 1) * (int0Parameter + 1)` is an `int` product, so it
+	// wraps; JS doubles do not (int0 65535 → bound 0 upstream, 4 294 836 224 here). Unreachable
+	// in stock content (4,751 Range instances, int0 1…75) and still the oracle's arithmetic
+	// (R26-T1, r2116).
+	const reach = trigger.int0Parameter + 1;
+	const bound = Math.imul(reach, reach) | 0;
 	if (diffCore(distance, bound, trigger.int1Parameter)) {
 		sender.setLastTrigger(TRIGGER.range, scr.getGlobalID());
 		return 1;
@@ -931,7 +936,9 @@ export const statTriggerLinks = [
 	[
 		"difficulty",
 		(_sender, trigger, runtime) => {
-			const diff = (runtime.matching.game?.difficulty ?? 0) + 1;
+			// Triggers.cpp:3581–3587 — `ieDword diff` then `diff + 1`, an unsigned add
+			// (R26-T2, r2116). The dictionary value is 0..5, so this only wraps on a mod.
+			const diff = ((runtime.matching.game?.difficulty ?? 0) + 1) >>> 0;
 			// hack for compatibility: mode 0 means EQUALS
 			const mode = trigger.int1Parameter || DiffMode.EQUALS;
 			return diffCore(diff, trigger.int0Parameter >>> 0, mode) ? 1 : 0;
@@ -941,13 +948,13 @@ export const statTriggerLinks = [
 	[
 		"difficultygt",
 		(_sender, trigger, runtime) =>
-			(runtime.matching.game?.difficulty ?? 0) + 1 > trigger.int0Parameter >>> 0 ? 1 : 0,
+			((runtime.matching.game?.difficulty ?? 0) + 1) >>> 0 > trigger.int0Parameter >>> 0 ? 1 : 0,
 		0,
 	],
 	[
 		"difficultylt",
 		(_sender, trigger, runtime) =>
-			(runtime.matching.game?.difficulty ?? 0) + 1 < trigger.int0Parameter >>> 0 ? 1 : 0,
+			((runtime.matching.game?.difficulty ?? 0) + 1) >>> 0 < trigger.int0Parameter >>> 0 ? 1 : 0,
 		0,
 	],
 	// HotKey (Triggers.cpp:3287–3290)

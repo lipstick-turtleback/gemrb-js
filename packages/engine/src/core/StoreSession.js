@@ -276,11 +276,11 @@ export class StoreSession {
 			return StoreActionFlags.None;
 		}
 		const F = StoreActionFlags;
-		if (this.store.isBag()) {
-			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.depositServices)
-				? StoreActionFlags.None
-				: F.Sell;
-		}
+		// GUIScript.cpp:7248 calls Store::AcceptableItemType for *every* store type, and that
+		// function's pc-side gates are themselves conditional on `Type < StoreType::BG2Cont`
+		// (Store.cpp:107) — so a container store needs no special arm. The port used to answer a
+		// bag with `Sell` alone, dropping ID/Steal/Buy: a bag's stock row could never be
+		// identified (so `SHOP_ID ⇒ 1 gp` never fired there) and never stolen (ST26-1, r2116).
 		let ret = this.store.acceptableItemType(
 			it.ItemType,
 			creItem.Flags,

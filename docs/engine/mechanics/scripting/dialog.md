@@ -465,3 +465,30 @@ references RMODREP as resource metadata. No corresponding dispatch rule
 was located in WeiDU. The runtime evidence comes from GemRB and the
 port's [lookups](../../../../packages/engine/src/core/GameScript/GSUtils.js)
 and [actor update](../../../../packages/engine/src/core/Scriptable/Actor.js).
+
+## One home for the continue law, and the function the block belongs to (r2116)
+
+`CloseContinueWindow` is one line — `SetVar("DialogChoose", GetVar("DialogOption"))`
+(`GUIWORLD.py:69–72`) — and the port had three copies of it: the ported GUI script and two `boot.js`
+seams (`continueDialog`, `closeDialogChoice`). They agreed, including the missing-key case
+(`Py_NoneAsInt` = −12345, which `DialogHandler.cpp:406` refuses), but three homes for one line is how
+two of them drift apart; both seams now call the ported function (`DLG26-3`).
+
+The dialog-start block in `GUIWORLD.js` named `DialogHandler::BeginDialog`, which does not exist —
+the block is `DialogHandler::InitDialog` (`DialogHandler.cpp:112–127`, the
+`ToggleViewsEnabled(false, "NOT_DLG")` at `:112` and the `DF_IN_DIALOG|DF_FREEZE_SCRIPTS` write at
+`:117–126`), and `BeginDialog` is the free function in `GSUtils.cpp:1109` (`DLG26-1`). A second span
+started on a blank line (`:419`, the code is `:420–431`, `DLG26-2`).
+
+The lane's measurement is the useful part: **2,014,106 assertions, 0 mismatches** — 20,838 synthetic
+over 15 families (reply-list shapes, the `Order` walk over all 256 tuples, `DialogChoose` with
+`-1/-2/-12345/0/N/past-end`, the end bookkeeping, the journal flag/group matrix, the pump's 48
+scenarios, the second-actor-mid-dialog arms, the reply action queue's `IF_NOINT` suppression, the
+external link resolution, and INTERACT.2DA's 2,800 cells × every roll outcome) plus **every DLG in all
+four installs** (5,208 DLGs, 79,571 states, 154,823 transitions, three answer modes) and a whole-game
+soak of 2,884 dialogs with 0 dialog-attributable errors.
+
+Premises retired: there is no `GUIScripts/GUIDLG.py` (the dialog window is `GUIWORLD.py:20–105`);
+INTERACT.2DA is a talker×target grid of one-character codes, not a level-and-reaction band table; the
+dialog writes `objects.LastTalker` and never `LastHitter`; there is no `num_replies` (the count is
+`DialogState::transitionsCount`) and no dialog `ST_*` states.

@@ -235,9 +235,12 @@ for (let i = 0; i < 10; i++) {
 				i === 0 ? m.xthNearestEnemyOf(t, -1, f) : m.xthNearestEnemyOf(t, i, f, true),
 		],
 		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
-		// upstream quirk kept: fourth/fifth/eighth "mygroupoftype" rows map to
-		// EighthNearestEnemyOfType (GameScript.cpp:1130,1131,1133 copy-paste); the rest use
-		// the real MyGroupOfType helper.
+		// Upstream binds the three "mygroupoftype" rows of the fourth/fifth/eighth families to
+		// *EnemyOfType helpers — FourthNearestEnemyOfType (GameScript.cpp:1152),
+		// FifthNearestEnemyOfType (:1145) and EighthNearestEnemyOfType (:1131), each with its own
+		// ordinal — while every other family uses the real MyGroupOfType helper. The port passes
+		// `i`, so it reproduces the binding; the earlier comment's "all map to Eighth" was wrong
+		// and hid which function each row names (R26-T3, r2116).
 		[
 			`${ord}nearestmygroupoftype`,
 			(s, t, f, m) =>

@@ -4286,15 +4286,24 @@ export const PY_BINDINGS = Object.freeze({
 			return fn(pc, ...rest.slice(1, 11));
 		}
 		const num = (v) => Number(v) | 0;
-		const mode = (v) => num(v) || DiffMode.GREATER_OR_EQUALS;
+		// GUIScript.cpp:10238 (and :10243, :10252, :10257) test the PyObject *pointer*: an
+		// absent op means GREATER_OR_EQUALS, but a present 0 is `DiffMode::LESS_OR_EQUALS`. The
+		// port's `num(v) || GREATER_OR_EQUALS` collapsed the two, so an iwd2 "stat <= value"
+		// requirement was read as "stat >= value" (GS-2, r2116). Shipped featreq.2da uses only
+		// `*`/1/2 today, which is why nothing caught it.
+		const mode = (v) => (v === undefined || v === null ? DiffMode.GREATER_OR_EQUALS : num(v));
 		const s1 = Number(callback) | 0;
-		const [v1, s2, v2, s3, v3, s4, v4, op1, op2, op3, op4] = rest.map(num);
+		const [v1, s2, v2, s3, v3, s4, v4] = rest.slice(0, 7).map(num);
+		const op1 = mode(rest[7]);
+		const op2 = mode(rest[8]);
+		const op3 = mode(rest[9]);
+		const op4 = mode(rest[10]);
 		let ret = true;
-		if (s1 || v1) ret = diffCore(actor.getBase(s1), v1, mode(op1));
-		if (s2 || v2) ret = ret || diffCore(actor.getBase(s2), v2, mode(op2));
+		if (s1 || v1) ret = diffCore(actor.getBase(s1), v1, op1);
+		if (s2 || v2) ret = ret || diffCore(actor.getBase(s2), v2, op2);
 		if (!ret) return 0;
-		if (s3 || v3) ret = diffCore(actor.getBase(s3), v3, mode(op3));
-		if (s4 || v4) ret = ret || diffCore(actor.getBase(s4), v4, mode(op4));
+		if (s3 || v3) ret = diffCore(actor.getBase(s3), v3, op3);
+		if (s4 || v4) ret = ret || diffCore(actor.getBase(s4), v4, op4);
 		return ret ? 1 : 0;
 	},
 

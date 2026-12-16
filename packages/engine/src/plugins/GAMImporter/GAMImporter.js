@@ -286,7 +286,7 @@ const INVALID_STRREF = 0xffffffff;
  *   scalePercent?: number, width?: number, height?: number }} services
  */
 export function exportGame(game, services) {
-	const { hasEEEffects = false, width = 640, height = 480 } = services;
+	const { hasEEEffects = false, width = 640, height = 480, useAsLibrary = false } = services;
 	const putActor = services.putActor ?? ((actor) => putCreature(actor, services));
 	const hasFeature = services.hasFeature ?? (() => false);
 	const newVersion = game.version;
@@ -371,7 +371,11 @@ export function exportGame(game, services) {
 			area: (ac.AreaName ?? "").toUpperCase(),
 			pos: { x: ac.Pos.x, y: ac.Pos.y },
 			// not UseAsLibrary: better for higher resolutions (GAMImporter.cpp:879–886)
-			viewPos: { x: ac.Pos.x - Math.trunc(width / 2), y: ac.Pos.y - Math.trunc(height / 2) },
+			// `if (config.UseAsLibrary) WritePoint(ignoredFields.viewPos) else Pos − config/2`
+			// (GAMImporter.cpp:872–878).
+			viewPos: useAsLibrary
+				? (ac.ignoredFields?.viewPos ?? { x: 0, y: 0 })
+				: { x: ac.Pos.x - Math.trunc(width / 2), y: ac.Pos.y - Math.trunc(height / 2) },
 			modalState: ac.Modal.State,
 			quickData: quick.build(),
 			// GAMImporter.cpp:977–985 — BG1/BG2/PST store the name only when the CRE has none;
@@ -531,6 +535,11 @@ function restoreGamActor(actor, record) {
 	actor.TalkCount = record.talkCount;
 	actor.Modal.State = record.modalState;
 	actor.setModalSpell(record.modalState, "");
+	// GetActor (:872–873) keeps the record's ViewPos in `ignoredFields.viewPos` so a
+	// `UseAsLibrary` re-save writes it back; the port parsed the field and dropped it
+	// (SV-3, r2116). The writer reads it in the `UseAsLibrary` arm below.
+	actor.ignoredFields ??= {};
+	actor.ignoredFields.viewPos = record.viewPos ?? { x: 0, y: 0 };
 	actor.reinitQuickSlots(); // GetActor reinitializes CRE quick slots before installing GAM PCStats.
 	actor.PCStats = readPCStats(record);
 }
@@ -1593,6 +1602,12 @@ export function serializeGam(game) {
 		writePoint(w.resRef(location.area), location.pos);
 	// PutSavedLocations (:686–697) — "iwd2 has a single 0 dword here (at the end of the file)".
 	if (iwd2) w.u32(0);
-	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
+	// PutPlaneLocations (:716–725) runs only `if (PPLocOffset)`, and PutGame sets that offset only
+	// for BG2/ToB (:669–674) — the header still carries the count (:834–835). Writing the table
+	// unconditionally made a BG/IWD/IWD2/PST save 12 bytes per entry longer than upstream's
+	// (SV-2, r2116). No reader reaches the table without the offset (`:298`).
+	if (planeOffset) {
+		for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
+	}
 	return w.build();
 }

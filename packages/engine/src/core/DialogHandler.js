@@ -457,8 +457,9 @@ export class DialogHandler {
 			return false;
 		}
 		this.emit({ type: "state", index, target });
-		// DialogHandler.cpp:419–431: the NPC line, speaker portrait, and the
-		// dialog-start scroll anchor are applied on the message text area.
+		// DialogHandler.cpp:420–431: the NPC line, speaker portrait, and the
+		// dialog-start scroll anchor are applied on the message text area (the span starts on
+		// MarkDialogStart; the line above it is blank and belongs to the previous block).
 		const ta = this.getMessageTextArea();
 		if (ta) {
 			ta.markDialogStart();

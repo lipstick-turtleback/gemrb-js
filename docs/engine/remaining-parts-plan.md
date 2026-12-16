@@ -1750,8 +1750,8 @@ The order follows AGENTS.md "Default target and sequencing".
    same per-game-type lookup IWD2 got (GFF-1).
 2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
    `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
-   Interface.h:465–468), the read (`GAMImporter.js:1108–1115`, GAMImporter.cpp:281–287) and the write
-   with the PST early-return shape (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js`
+   Interface.h:465–468), the read (`GAMImporter.js:1117–1124`, GAMImporter.cpp:281–287) and the write
+   with the PST early-return shape (`GAMImporter.js:1341–1348`, PutFamiliars :1163–1186). `gam.test.js`
    already pins the round trip and — importantly — the fact that upstream's own reader starts four
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
@@ -2138,7 +2138,7 @@ next wave what to skip.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
     defines. The census disproves it: `guiScriptSvc()` (`boot.js:5948`) is followed by
-    `installPythonBindings(svc)` (`GUIScript.js:4575`), which installs **every** `GemRBMethods[]` row
+    `installPythonBindings(svc)` (`GUIScript.js:4584`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
     `GetCombatDetails` as functions. The failure is the opposite direction, and 3× larger: **70 names

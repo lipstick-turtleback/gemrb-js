@@ -286,7 +286,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1132–1140`).
+  halves (`GAMImporter.js:1141–1149`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed
@@ -773,3 +773,32 @@ names (`CREImporter.cpp:545–547,619–632`). The game's naming binding
 populates both names and marks the character exportable
 (`GUIScript.cpp:5497–5509`). The stock Records test reads back the CHR
 and the edited biography and reopens the list to verify the new entry.
+
+## The GAM's ViewPos and plane table: two arms the writer must respect (r2116)
+
+`PutActor` writes the actor's ViewPos as `Pos − config.Width/2, Pos − config.Height/2` unless
+`core->config.UseAsLibrary`, in which case it writes `ac->ignoredFields.viewPos` back unchanged
+(`GAMImporter.cpp:872–878`). The port's `writeGame` bag omitted both dimensions, so `exportGame`'s
+640×480 default wrote `{2680,1760}` where the oracle writes `{2360,1640}` for `Pos {3000,2000}` at
+1280×720 — on **every record of every save** (`SV-1`). The same round restored the reader half: the
+record's ViewPos is kept in `ignoredFields.viewPos` so a `UseAsLibrary` re-save round-trips it
+(`SV-3`, `:872–873`).
+
+`PutPlaneLocations` runs only `if (PPLocOffset)`, and `PutGame` sets that offset only for BG2/ToB
+(`:669–674`) while the header still carries the count (`:834–835`). Writing the table
+unconditionally made a BG/IWD/IWD2/PST save 12 bytes per entry longer than upstream's file (`SV-2`);
+no reader reaches the table without the offset (`:298`).
+
+Measured clean on a real BG2:EE save created headlessly through the port, 256 of 265 assertions: the
+SAV structure (all four corrupt-archive refusals, ARE-retention offsets), the GAM envelope (every
+header offset equal to the section it addresses, stride 0x160, every `CREOffset`, `GetStoredFileSize`
+== 68,308 bytes on disk), the six layout signatures, the whole PCStats quick block write→read, the
+400-byte familiar block and `FamiliarsOffset2`, slot metadata (name, id, folder, prefix, date,
+portrait count, preview gate), quicksave/autosave rules, `LoadGame`'s bookkeeping (28/28: `SaveAllStores`
+first, `LoadProgress [10,15,20,70]`, token clear, calendar, ambient reset before the swap), the
+`SavedExtension` family, the quicksave aging set across five saves, and the STO/ARE/WMP payloads.
+
+Retired premises: there is no `core/SaveGameMgr/` (`SaveGame`'s accessors live in
+`SaveGameIterator.cpp:113–172`); `SaveGame::Date` is the preview `.bmp`'s mtime, not the GAM's clock;
+a null preview writes a **0-byte** `.bmp` and the slot still lists; and `joinParty` re-orients the
+actor to 0, so the writer is innocent of the orientation value.

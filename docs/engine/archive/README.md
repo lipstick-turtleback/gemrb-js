@@ -98,6 +98,7 @@ first:
 - [Rounds 574–823](decisions/rounds-574-823.md)
 - [Rounds 824–893](decisions/rounds-824-893.md)
 - [Rounds 894–937 and early core absorption](decisions/rounds-894-937-and-core-absorption.md)
+- [2026-12-14, waves eighteen to thirty](decisions/2026-12-14-waves-eighteen-to-thirty.md)
 - [Early boot](decisions/early-boot.md)
 - [2026-11-17 to 2026-11-18](decisions/2026-11-17-to-18.md)
 - [2026-11-19](decisions/2026-11-19.md)

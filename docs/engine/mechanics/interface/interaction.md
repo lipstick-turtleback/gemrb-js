@@ -414,3 +414,30 @@ queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
 a live area and an input device; `docs/tests/world/doors.md`'s test pins the
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
+
+## The portrait pane re-derives its slots every refresh (r2116)
+
+`GUIPortraitWindowUpdate` walks `GetPortraitButtons(Window)` **on every call**
+(`PortraitWindow.py:385`), and that walk is what _creates_ the generated slots: when the party is
+larger than the six authored controls, `GetPortraitButtons` appends `controlId 1000+i` buttons for
+the rest, up to `MaxPartySize` (`:96–140`; the config is clamped to 1..10 at
+`InterfaceConfig.cpp:178–179`). The port captured the button list once, when the pane was bound, so a
+party that grew past six afterwards never got slots 6…9: no picture, no HP overlay, no status icons,
+and **no way to select those members from the bar at all** (`PORT26-PT-1`). The pane now re-derives
+the list each refresh and runs the one-time setup per button through a `WeakSet`, so the actions and
+anchors are bound exactly once and a new slot appears on the first refresh after the party grows.
+
+Two neighbouring laws from the same round: the blood overlay is set through
+`Button.SetHorizontalOverlay`, whose binding clamps its argument to `[0,1]` before the call
+(`GUIScript.cpp:2452–2457`) — with `hp > maxHP` the port stored clip 2 and
+`Button::SetHorizontalOverlay`'s `Clipping > clip` restart test (`Button.cpp:671`) restarted the tint
+animation every refresh (`PORT26-PT-2`). And the port keeps one documented deviation:
+`PortraitWindow.py:387` tests only `pcID > GetPartySize()`, while the port also requires a resolvable
+actor, because a roster with an `InParty` hole (`Game::DelPC`, `Game.cpp:259–274`, splices without
+renumbering) makes upstream draw a blank slot and then raise `Actor not found` from `GetPlayerName`
+(`PORT26-PT-3`).
+
+Nothing else can drop a portrait: the leave path — sheet → Reform Party → Remove → confirm →
+`GemRB.LeaveParty` → `Game::LeaveParty` — matches the oracle end to end (74/74 roster, 75/76 reform,
+75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
+`portrait.2da` swap) cannot fire from the party bar.

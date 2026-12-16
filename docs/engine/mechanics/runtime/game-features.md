@@ -166,3 +166,25 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 | EfficientORTrigger off in every column | The script interpreter still evaluates subsequent triggers inside a successful OR block. An implementation using short-circuit Boolean expressions can lose side effects.                                                                      |
 
 Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–897`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
+
+## A feature flag is read live, never cached in a field (r2116)
+
+`TextArea`'s four `GFFlags::DIALOGUE_SCROLLS` arms (`TextArea.cpp:254`, `:326`, `:348`, `:647`) each
+call `core->HasFeature`, so the port asks the canonical feature set at each use. It used to keep a
+`dialogueScrolls` field that nothing wrote: `GFFlags.DIALOGUE_SCROLLS` had **zero** references in
+`packages/engine/src` while `unhardcoded/pst/gemrb.ini` sets `DialogueScrolls = 1`, so PST and PST:EE
+took BG2's arm at all four sites — a speaker portrait was installed (and the text container shifted
+right by its width, `TextArea.cpp:300–306`) and the options block scrolled without the 500 ms
+animation instead of to `dialogScrollTarget`/`dialogBeginNode` (`GS-1`). Two tests armed the field by
+hand, which is exactly why the wiring was never noticed; they now arm the feature set.
+
+The same round swept the flag surface for parity and found it clean: the `GFFlags` enum 91 names +
+values + `count`, the 91-key `game_flags` ini table, both games' `gemrb.ini` vendored
+**byte-identical**, and the enabled set per profile 92/92 for iwd2 and pst. `pstee` and `iwdee` are
+port-only profiles with no oracle directory to compare, and their measured sets are recorded.
+
+Two more defects from this round's game-specific lane are the same shape — a value's _type_ or its
+_presence_ decided by truthiness: `CheckFeatCondition`'s op default tested the value where
+`GUIScript.cpp:10238` tests the pointer (a present `0` is `LESS_OR_EQUALS`, not `GREATER_OR_EQUALS`;
+shipped `featreq.2da` only uses `*`/1/2, so it was latent), and `ModalFeat` was transcribed with 8 of
+its 16 `PCStatStruct.h:78–97` names.

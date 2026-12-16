@@ -8,8 +8,8 @@
 // End GemRB port metadata
 
 import { GUIColors } from "../DisplayMessage.js";
-import { BitOp } from "../globals.js";
-import { getDisplayMessage, setTimer } from "../Interface.js";
+import { BitOp, GFFlags } from "../globals.js";
+import { getDisplayMessage, hasFeature, setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
@@ -307,9 +307,6 @@ export class TextArea extends Control {
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
 		this.dialogScrollTarget = -1;
-		// GFFlags::DIALOGUE_SCROLLS seam (TextArea.cpp:326) — a game-feature flag
-		// the game setup injects; BG2:EE leaves it false, PST sets it true.
-		this.dialogueScrolls = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -506,6 +503,19 @@ export class TextArea extends Control {
 			);
 		}
 		return new Region(0, 0, cr.w + cr.x, 0);
+	}
+
+	/**
+	 * `core->HasFeature(GFFlags::DIALOGUE_SCROLLS)` — upstream asks it at every use
+	 * (TextArea.cpp:254, :326, :348, :647), so the port asks the canonical feature set rather
+	 * than keeping a field. The field this replaced was never written by the game setup, so
+	 * PST and PST:EE took BG2's arm at all four sites: a speaker portrait was installed and the
+	 * text container shifted right by its width, and `UpdateScrollview` scrolled without the
+	 * 500 ms animation instead of to `dialogScrollTarget`/`dialogBeginNode` (GS-1, r2116).
+	 * @returns {boolean} true on a game whose profile sets `DialogueScrolls = 1` (pst/pstee)
+	 */
+	get dialogueScrolls() {
+		return hasFeature(GFFlags.DIALOGUE_SCROLLS);
 	}
 
 	/** SetSpeakerPicture (TextArea.cpp:252–265) — PST's DIALOGUE_SCROLLS gate

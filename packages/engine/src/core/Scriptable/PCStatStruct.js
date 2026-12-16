@@ -85,6 +85,14 @@ export const ModalFeat = Object.freeze({
 	ARTERIAL: 5,
 	HAMSTRING: 6,
 	RAPIDSHOT: 7,
+	ES_8: 8,
+	ES_9: 9,
+	ES_10: 10,
+	ES_11: 11,
+	ES_12: 12,
+	ES_13: 13,
+	ES_14: 14,
+	ES_15: 15,
 	count: 16,
 });
 

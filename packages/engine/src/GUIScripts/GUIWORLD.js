@@ -72,9 +72,11 @@ export function OpenDialogButton(id, svc) {
 
 /** DialogStarted (GUIWORLD.py:44–56): force-close any top/container window,
  * reveal the GUI, mark the screen as dialog, and open the continue button.
- * Side columns are DISABLED by DialogHandler::BeginDialog
- * (DialogHandler.cpp:112 — ToggleViewsEnabled(false, "NOT_DLG")), the upstream
- * law; no visibility deviation here. */
+ * Side columns are DISABLED by `DialogHandler::InitDialog` (`DialogHandler.cpp:112–127` — the
+ * `ToggleViewsEnabled(false, "NOT_DLG")` at `:112` and the `DF_IN_DIALOG|DF_FREEZE_SCRIPTS`
+ * write at `:117–126`), the upstream law; no visibility deviation here. There is no
+ * `DialogHandler::BeginDialog` — `BeginDialog` is the free function in `GSUtils.cpp:1109`
+ * (DLG26-1, r2116). */
 export function DialogStarted(svc) {
 	closeTopWindow(svc);
 	closeContainerWindow(svc);

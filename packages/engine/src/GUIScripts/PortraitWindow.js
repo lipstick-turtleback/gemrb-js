@@ -355,7 +355,13 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	if (svc.getVar?.("Old Portrait Health") || !isIWD2) {
 		// :61–64 the blood overlay on a living, non-dead actor
 		if (hp >= 1 && !dead) {
-			button.setHorizontalOverlay(ratio, new Color(0x70, 0, 0, 0xff), new Color(0xf7, 0, 0, 0xff));
+			// GUIScript.cpp:2452–2457 — the `Button.SetHorizontalOverlay` binding clamps its
+			// argument to [0,1] before the call, so a `hp > maxHP` refresh stores clip 1, not 2.
+			// The pixels are the same either way (Button.cpp:162–166 clamps again), but
+			// `SetHorizontalOverlay`'s `Clipping > clip` restart test (:671) fired on the port
+			// and restarted the tint animation (PORT26-PT-2, r2116).
+			const clip = Math.min(1, Math.max(0, ratio));
+			button.setHorizontalOverlay(clip, new Color(0x70, 0, 0, 0xff), new Color(0xf7, 0, 0, 0xff));
 		}
 	} else {
 		// :66–71 the IWD2 hp bar: GUIHITPT frame `band` (SetBAM = SetPicture of
@@ -558,9 +564,23 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 		}
 	}
 
-	const buttons = getPortraitButtons(win, svc);
-	for (const button of buttons)
-		setupPortraitButton(button, button.value, svc, statesFont, needcontrols);
+	// PortraitWindow.py:385 re-derives the slot list on **every** refresh
+	// (`for Button in GetPortraitButtons(Window)`), and that loop is what creates the
+	// `controlId 1000+i` slots when `MaxPartySize > 6` and the party grows after the pane was
+	// bound. Capturing the list once meant members 7–10 never got a portrait — no picture, no HP
+	// overlay, no way to select them from the bar (PORT26-PT-1, r2116). Setup runs once per
+	// button: it binds actions and anchors, which are not per-frame work.
+	const boundButtons = new WeakSet();
+	const currentButtons = () => {
+		const list = getPortraitButtons(win, svc);
+		for (const button of list) {
+			if (boundButtons.has(button)) continue;
+			setupPortraitButton(button, button.value, svc, statesFont, needcontrols);
+			boundButtons.add(button);
+		}
+		return list;
+	};
+	currentButtons();
 
 	const windowViews = () => ({
 		store: svc.getView?.("WIN_STORE") ?? null,
@@ -574,11 +594,17 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 		const single = getSingleSelection();
 		const size = partySize();
 		const views = windowViews();
-		for (const button of buttons) {
+		for (const button of currentButtons()) {
 			const pcID = button.value;
 			const actor = svc.game?.findPC(pcID) ?? null;
 			// UpdatePortraitWindow (PortraitWindow.py:376–388) visibility rules.
 			const dead = Boolean(actor) && Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			// PortraitWindow.py:387 tests only `pcID > GetPartySize()`. The port also requires a
+			// resolvable actor: a roster with an `InParty` hole (`Game::DelPC`, Game.cpp:259–274,
+			// splices without renumbering) would draw a blank slot and then raise
+			// "Actor not found" from GetPlayerName upstream, so hiding it is the marked
+			// deviation (PORT26-PT-3, r2116). Only `GemRB.CreatePlayer`'s 0x8000 overwrite path
+			// can build such a roster, and no party bar is on screen then.
 			let visible = Boolean(actor) && pcID <= size;
 			if (visible && single && single !== actor && views.store && views.inventory) visible = false; // a bag is open in the inventory
 			if (visible && dead && views.store && !views.heal) visible = false; // dead in a store
