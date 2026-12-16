@@ -218,6 +218,21 @@ assigned inventory slot holds nothing (`:1399–1402`). Every other arm ends at
 all — the port's `setQSlotBtn` now takes the row's action and returns both
 (`QSLOT23-F2`). [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js)
 
+**Which presses the configure row captures is a per-handler fact, not a bar-wide mode** (r2126).
+Most `Action*Pressed` handlers test `GetVar("SettingButtons")` and save the clicked action
+(`:756`, `:811–830`, `:861–863`, `:1013–1016`), but `ActionDancePressed` (`:877–882`) and
+`ActionQSpellPressed` (`:596–601`) do **not**: in the configure row a left click still dances and
+still casts, and only a quick spell's _right_ press opens the configuration (`:603–611`). The port
+wrapped all of them, so those four saved instead of performing (`LC-F3`). The set now lives in one
+exported table (`CONFIGURABLE_ACTION_HANDLERS`) so the next handler is a decision, not a default.
+
+**`CanUseActionButton` asks two different questions** (`:1405–1432`). IWD2 tests the _skills_ —
+`IE_STEALTH + IE_HIDEINSHADOWS` for Stealth, `IE_LOCKPICKING + IE_PICKPOCKET` for Thieving, and
+`1` for Search because everyone may try — while the other games test class **levels** so an
+inactive dual class keeps its buttons. The port used levels for both, so an untrained IWD2 thief
+showed a live Stealth button, a trained non-thief a dead one, and IWD2's Search was refused to
+every character without thief or shaman levels (`LC-F4`, 6 of 9 measured cases).
+
 ## Drawing and clipping
 
 - `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf` when the view

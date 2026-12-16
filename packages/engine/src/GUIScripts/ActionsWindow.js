@@ -163,9 +163,45 @@ function hasAnyActiveCasterLevel(pc) {
 }
 
 /** CanUseActionButton (ActionsWindow.py:1405–1427) — BG2 uses class levels. */
-function canUseActionButton(pc, btnType) {
-	let capability = 0;
-	if (btnType === ACT.STEALTH) {
+/**
+ * The `Action*Pressed` handlers `ActionsWindow.py` guards with `GetVar("SettingButtons")`: in
+ * configure mode they save the clicked action instead of performing it (`:756`, `:811–830`,
+ * `:861–863`, `:1013–1016`, …).
+ *
+ * `ActionDancePressed` (`:877–882`) and `ActionQSpellPressed` (`:596–601`) are deliberately **not**
+ * in this table: upstream leaves them unguarded, so in configure mode they still dance and still
+ * cast, and only a quick spell's *right*-press opens the configuration (`:603–611`). Wrapping them
+ * made a left click save the action instead of performing it (LC-F3).
+ */
+export const CONFIGURABLE_ACTION_HANDLERS = Object.freeze({
+	StealthPressed: ACT.STEALTH,
+	SearchPressed: ACT.SEARCH,
+	ThievingPressed: ACT.THIEVING,
+	TamingPressed: ACT.TAMING,
+	WildernessPressed: ACT.WILDERNESS, // :861–863
+	UseItemPressed: ACT.USE,
+	CastPressed: ACT.CAST,
+	InnatePressed: ACT.INNATE,
+	BardSongPressed: ACT.BARDSONG,
+	SkillsPressed: ACT.SKILLS, // :1013–1016
+});
+
+export function canUseActionButton(pc, btnType, svc = null) {
+	// ActionsWindow.py:1405–1432 — the default is -1, and the two arms ask different questions.
+	let capability = -1;
+	if (isIWD2(svc)) {
+		// IWD2 tests the *skills*, because its own GetSkill checks train them (:1408–1414);
+		// everyone may search. The port asked for class levels here too, so an untrained IWD2
+		// thief showed a live Stealth button and a trained non-thief showed a dead one (LC-F4).
+		if (btnType === ACT.STEALTH) {
+			capability = pc.getStat(IE.IE_STEALTH) + pc.getStat(IE.IE_HIDEINSHADOWS);
+		} else if (btnType === ACT.THIEVING) {
+			capability = pc.getStat(IE.IE_LOCKPICKING) + pc.getStat(IE.IE_PICKPOCKET);
+		} else if (btnType === ACT.SEARCH) {
+			capability = 1; // everyone can try to search
+		}
+	} else if (btnType === ACT.STEALTH) {
+		// levels, not skills, so an inactive dual class keeps its buttons (:1419–1427)
 		capability =
 			pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.MONK) + pc.getClassLevel(IS.RANGER);
 	} else if (btnType === ACT.THIEVING) {
@@ -708,22 +744,7 @@ export function bindActionsWindow(win, svc) {
 	// ActionsWindow.py checks GetVar("SettingButtons") inside each configurable
 	// Action*Pressed and saves the action instead of performing it (:756–1000).
 	// Central wrap of the handlers map keeps the port's dispatch table intact.
-	const savedActionByHandler = {
-		StealthPressed: ACT.STEALTH,
-		SearchPressed: ACT.SEARCH,
-		ThievingPressed: ACT.THIEVING,
-		TamingPressed: ACT.TAMING,
-		WildernessPressed: ACT.WILDERNESS, // :861–863
-		DancePressed: ACT.DANCE,
-		UseItemPressed: ACT.USE,
-		CastPressed: ACT.CAST,
-		InnatePressed: ACT.INNATE,
-		BardSongPressed: ACT.BARDSONG,
-		QSpell1Pressed: ACT.QSPELL1,
-		QSpell2Pressed: ACT.QSPELL2,
-		QSpell3Pressed: ACT.QSPELL3,
-		SkillsPressed: ACT.SKILLS, // :1013–1016
-	};
+	const savedActionByHandler = CONFIGURABLE_ACTION_HANDLERS;
 	for (const [key, action] of Object.entries(savedActionByHandler)) {
 		const orig = handlers[key];
 		if (!orig) continue;
@@ -859,14 +880,14 @@ export function bindActionsWindow(win, svc) {
 			if (pc.getStat(IE.IE_TURNUNDEADLEVEL) < 1) state = ButtonState.DISABLED;
 			else if (modalState === Modal.TurnUndead) state = ButtonState.SELECTED;
 		} else if (action === ACT.STEALTH) {
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 			else if (modalState === Modal.Stealth) state = ButtonState.SELECTED;
 		} else if (action === ACT.SEARCH) {
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
 		} else if (action === ACT.THIEVING) {
 			// ActionsWindow.py:1514–1517 — only the disabled check; no Pick-mode SELECTED.
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 		} else if (action === ACT.DANCE) {
 			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
 		} else if (action === ACT.TAMING) {
