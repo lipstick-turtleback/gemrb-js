@@ -43,7 +43,9 @@ import {
 	getSlotType,
 	hasSpecialItem,
 	hasSpecialSpell,
+	ITM_ACTIONS,
 	isDraggingItem,
+	itemFunction,
 	PY_BINDINGS,
 	setBAM,
 	setItemIcon,
@@ -232,13 +234,12 @@ function identifyItemWindow(svc, pc, entry, nativeSlot) {
 	window.displayModal(ModalShadow.Gray);
 }
 
-/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of GemRB.GetItem(). */
-export const ITM_ACTIONS = Object.freeze({
-	DRINK: 1, // potions
-	READ: 2, // scrolls
-	STUFF: 4, // containers
-	SELECT: 8, // items with more abilities
-});
+/**
+ * `ITM_ACTIONS` and `itemFunction` now live in the binding module, beside the `GemRB.GetItem`
+ * dict builder that reads them (round 39, `INV-36`: one home per law). Re-exported here for
+ * the script-side readers that predate the dict.
+ */
+export { ITM_ACTIONS, itemFunction };
 
 /** InventoryCommon.py:462–466: only mages and some bards learn spells from scrolls. */
 function scrollLearnerClass(pc) {
@@ -1153,43 +1154,6 @@ function cycleDisplayItem(svc, slot, direction) {
 		slot,
 		direction,
 	);
-}
-
-/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
- * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
- * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
- * `gs.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
- * (GUIScript.cpp:9181); an unresolved ref keeps opcode -1, so the scroll stays unread —
- * upstream's own behavior before the table binds. */
-export function itemFunction(gs, item, resref = item?.Name ?? "") {
-	let function_ = 0;
-	let spell = null;
-	if (gs.itemTypes.checkItemType(item, SLOT.SCROLL)) {
-		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
-		const headers = item.extHeaders;
-		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
-			const learn = gs.resolveEffect?.("Spell:Learn") ?? -1;
-			const feature = headers[1].features[0];
-			if (feature.Opcode === learn) {
-				function_ |= ITM_ACTIONS.READ;
-				spell = feature.Resource;
-			}
-		}
-	} else if (item.extHeaders.length > 1) {
-		function_ |= ITM_ACTIONS.SELECT;
-	}
-	if (gs.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
-	if (
-		gs.itemTypes.checkItemType(item, SLOT.BAG) &&
-		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
-		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
-		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
-		// left CAN_STUFF off for every real item (FA-58).
-		gs.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
-	) {
-		function_ |= ITM_ACTIONS.STUFF;
-	}
-	return { function: function_, spell };
 }
 
 /** The PST per-party-member strref offsets (InventoryCommon.py:920–926). */

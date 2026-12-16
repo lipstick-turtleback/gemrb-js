@@ -30,6 +30,21 @@ bare references and 13 are facade aliases. The
 split is pinned against the oracle's flag column in
 [the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js).
 
+## `GemRB.GetItem` publishes a dict, never the Item
+
+`GemRB_GetItem` (`GUIScript.cpp:9115–9201`) builds a `PyDict` of **23** names — the strref pair for
+name and description (both `(signed)` casts), the resrefs (`ItemIcon`, `DescIcon`, `BrokenItem`),
+`MaxStackAmount`, `Dialog`, `DialogName`, `Price`, `Type`, `AnimationType`, `Exclusion`, `LoreToID`,
+`Enchantment`, `MaxCharge` (the _last_ header's `Charges`, because the per-header loop overwrites the
+key), `UsabilityBitmask`, `KitUsability`, the `Tooltips`/`Locations` tuples, `Function`, and `Spell`
+only for a copyable scroll. It then frees the reference (`:9200`), so a script cannot hold the item
+at all. The port's seam returned the cached `Item` until r2132, which is why window closures kept
+engine objects alive (`INV-36`); `getItemDict` now builds the same dict and `svc.getItem` answers it,
+while the engine-side seams (`actorServices.getItem`, the store session's pricing `getItem`) keep the
+live object — they stand in for C++ callers, not for scripts. The `Function`/`Spell` law
+(`:9164–9202`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
+its two script-side callers.
+
 ## One row is duplicated
 
 `GetSprite` is registered twice in a row (`GUIScript.cpp:12934–12935`), both times

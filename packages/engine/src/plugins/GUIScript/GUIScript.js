@@ -4975,3 +4975,128 @@ function callAlias(svc, name, impl, args) {
 	}
 	return fn.apply(svc, args);
 }
+
+/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of `GemRB.GetItem()`'s
+ * `Function`. Moved out of `GUIScripts/InventoryCommon.js` in round 39 so the dict builder
+ * and the scripts share one table (INV-36). */
+export const ITM_ACTIONS = Object.freeze({
+	DRINK: 1, // potions
+	READ: 2, // scrolls
+	STUFF: 4, // containers
+	SELECT: 8, // items with more abilities
+});
+
+/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
+ * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
+ * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
+ * `gameData.services.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
+ * (GUIScript.cpp:9181, wired from the opcode registry at boot); an unresolved ref keeps
+ * opcode -1, so the scroll stays unread — upstream's own behavior before the table binds. */
+export function itemFunction(seams, item, resref = item?.Name ?? "") {
+	// `seams` is whichever object holds the two laws this needs: the engine-side GUIScript
+	// bag (boot's `guiScript`, which carries `resolveEffect` directly) or the script facade
+	// (`svc`, which reaches the same resolver through `gameData.services`). Both are real
+	// seams; the Gamedata one is the resolver's own home (boot wires it at
+	// `setEffectRefResolver`).
+	const resolveRef = (ref) =>
+		seams.resolveEffect?.(ref) ?? seams.gameData?.services?.resolveEffect?.(ref) ?? -1;
+	let function_ = 0;
+	let spell = null;
+	if (seams.itemTypes.checkItemType(item, SLOT.SCROLL)) {
+		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
+		const headers = item.extHeaders;
+		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
+			const learn = resolveRef("Spell:Learn");
+			const feature = headers[1].features[0];
+			if (feature.Opcode === learn) {
+				function_ |= ITM_ACTIONS.READ;
+				spell = feature.Resource;
+			}
+		}
+	} else if (item.extHeaders.length > 1) {
+		function_ |= ITM_ACTIONS.SELECT;
+	}
+	if (seams.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
+	if (
+		seams.itemTypes.checkItemType(item, SLOT.BAG) &&
+		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
+		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
+		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
+		// left CAN_STUFF off for every real item (FA-58).
+		seams.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
+	) {
+		function_ |= ITM_ACTIONS.STUFF;
+	}
+	return { function: function_, spell };
+}
+
+/**
+ * GemRB.GetItem (GUIScript.cpp:9115–9201) — the **dict** the scripts read, not the engine's
+ * live `Item`. Upstream builds a `PyDict` of the fields below, takes the `Function` bits,
+ * and then frees the reference (`gamedata->FreeItem(item, resref, false)`); a script can
+ * never hold the item itself. The port handed the cached `Item` out instead, so every GUI
+ * window kept engine objects alive (the ledger's `INV-36`) and could see fields the oracle
+ * never publishes.
+ *
+ * `Tooltips`/`Locations` are the per-header tuples; `MaxCharge` is the last header's charge
+ * count (the loop overwrites it per header, `:9157–9159`).
+ *
+ * @param {object} gs the GUIScript facade
+ * @param {string} resRef
+ * @returns {object|null} the dict, or null when the item is missing (upstream logs
+ *   "Cannot get item {}!" at MESSAGE and returns None)
+ */
+export function getItemDict(gs, resRef) {
+	const ref = String(resRef ?? "").toUpperCase();
+	const item = gs.gameData?.getItem?.(ref, true) ?? null;
+	if (!item) {
+		Log(LogLevel.MESSAGE, "GUIScript", "Cannot get item {}!", ref);
+		return null;
+	}
+	const signed = (value) => value | 0; // (signed) casts on the strref/desc fields
+	const tooltips = [];
+	const locations = [];
+	let maxCharge = 0;
+	for (const header of item.extHeaders ?? []) {
+		tooltips.push(header.Tooltip);
+		locations.push(header.Location);
+		maxCharge = header.Charges;
+	}
+	// The facade that reaches `GemRB.GetItem` carries `gameData`/`itemTypes` but no
+	// effect-ref resolver, and the Function bits need one (`EffectQueue::ResolveEffect`,
+	// GUIScript.cpp:9181). `gameData.services.resolveEffect` is that resolver's one home
+	// (boot wires it from the opcode registry), so the dict works from any facade.
+	const { function: functionBits, spell } = itemFunction(
+		{ itemTypes: gs.itemTypes, gameData: gs.gameData },
+		item,
+		ref,
+	);
+	const dict = {
+		ItemName: signed(item.getItemName?.(false) ?? item.ItemName ?? -1),
+		ItemNameIdentified: signed(item.getItemName?.(true) ?? item.ItemNameIdentified ?? -1),
+		ItemDesc: signed(item.getItemDesc?.(false) ?? item.ItemDesc ?? -1),
+		ItemDescIdentified: signed(item.getItemDesc?.(true) ?? item.ItemDescIdentified ?? -1),
+		ItemIcon: item.ItemIcon ?? "",
+		DescIcon: item.DescriptionIcon ?? "",
+		BrokenItem: item.ReplacementItem ?? "",
+		MaxStackAmount: item.MaxStackAmount ?? 0,
+		Dialog: item.Dialog ?? "",
+		DialogName: signed(item.DialogName ?? -1),
+		Price: item.Price ?? 0,
+		Type: item.ItemType ?? 0,
+		AnimationType: item.AnimationType ?? "",
+		Exclusion: item.ItemExcl ?? 0,
+		LoreToID: item.LoreToID ?? 0,
+		Enchantment: item.Enchantment ?? 0,
+		MaxCharge: maxCharge,
+		UsabilityBitmask: item.UsabilityBitmask ?? 0,
+		KitUsability: item.KitUsability ?? 0,
+		Tooltips: tooltips,
+		Locations: locations,
+		Function: functionBits,
+	};
+	if (spell != null) dict.Spell = spell;
+	// gamedata->FreeItem(item, resref, false) (:9200) — the dict owns nothing of the cache.
+	gs.gameData?.freeItem?.(item, ref, false);
+	return dict;
+}

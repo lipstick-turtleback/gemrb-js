@@ -537,7 +537,7 @@ import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
-import { getCreatureStat } from "./plugins/GUIScript/GUIScript.js";
+import { getCreatureStat, getItemDict } from "./plugins/GUIScript/GUIScript.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 import { NullSound } from "./plugins/NullSound/NullSound.js";
 import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
@@ -6229,7 +6229,11 @@ export async function bootEngine({
 				}
 				return guiGetSlotItem(this, actor, slot, Boolean(translated));
 			},
-			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
+			// GemRB.GetItem (GUIScript.cpp:9115–9201) — the scripts get the oracle's **dict**,
+			// never the engine's cached Item (`INV-36`, round 39). The engine-side seams
+			// (`actorServices.getItem`, the store session's pricing `getItem`) keep the live
+			// object: they are C++ callers, not scripts.
+			getItem: (ref) => getItemDict(svc, ref),
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),
 			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
