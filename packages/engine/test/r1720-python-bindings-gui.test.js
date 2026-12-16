@@ -675,6 +675,10 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 		getReputationMod: (which) => (which === 8 ? 100 : which === 4 ? 2 : 0),
 		checkSpecialSpell: (ref, actor) => (ref === "SPWISH01" && actor ? 1 : 0),
 		getItem: (ref) => (ref === "SW1H01" ? { resref: ref } : null),
+		// ChangeStoreItem's purchase sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107) reads the
+		// item's DROP sound through OverrideSound → getItemSound (GUIScript.cpp:6865–6882).
+		getItemSound: () => null,
+		freeItem() {},
 	};
 	const actor = fakeActor({
 		validTarget: (flags, self) => flags === 7 && self === actor,
@@ -1405,6 +1409,9 @@ test("ChangeStoreItem / IsValidStoreItem / StealFailed reach the store through I
 		hasFeature: (f) => f === 49, // GFFlags.STEAL_IS_ATTACK
 		gameData: {
 			getItem: () => ({ Price: 10, ItemType: 5, MaxStackAmount: 0, extHeaders: [] }),
+			// the buy's DROP sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107)
+			getItemSound: () => null,
+			freeItem() {},
 			getReputationMod: () => -2,
 			getStore: () => store,
 		},

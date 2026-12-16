@@ -81,7 +81,9 @@ drink at `:1925`, the cure at `:1939`. `GameSetPartyGold`'s default arm is a bar
 silent in the message window. Buy a sword, sell a gem, rent a room — no gold line appears, and
 the remaining gold is the arithmetic result, never "clamped to what you had". The port used
 `addGold` at six store paths until r2097 and printed a gold float on every one of them
-(`TRADE-STORES-5`); `StoreSession#setGold` is now the port's `GameSetPartyGold` arm.
+(`TRADE-STORES-5`); `StoreSession#setPartyGold` is now the port's `GameSetPartyGold` arm
+(public since r2107, when all three remaining `addGold` sites moved onto it — `STORE17-F1`).
+The port's `GUISTORE.js` scripts reach it through the session, so one function owns the law.
 
 The **container deposit** shares the shop arm's vanish rule (`GUIScript.cpp:7588–7593`): the
 item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it into the store —
@@ -92,10 +94,29 @@ cleared only inside that guard. The port's bag arm added unconditionally until r
 Two rows stay open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
 (r1920): upstream pays `GetRealPrice("buy")` even when the left store is a container, so
 stuffing an item into a bag mints its price, and the port deliberately pays 0. **TRADE-STORES-6**
-is the sell-sum multiplier: upstream applies `Price *= Slot['Purchased']` only when
-`Bag = GemRB.GetStore(STORE_BAG)` — the _righthand_ bag — is the open pane, and the port keys it
-on the left store being a container because it has no `GetStore(STORE_BAG)` mirror at all
-(`grep STORE_BAG` over `packages/engine/src` → 0 real hits).
+was the sell-sum multiplier: upstream applies `Price *= Slot['Purchased']` only when
+`Bag = GemRB.GetStore(STORE_BAG)` (`GUISTORE.py:441`, `:1226–1227`) — the _righthand_ bag — is
+the open pane. The port's `getRighthandStore()` is that mirror, and since r2107 `subtotal` keys
+on it rather than on `session.store.isBag()` (`STORE17-F5`), so an ordinary container that is
+merely open no longer inflates the quoted sale.
+
+Three store laws landed with the same round and are pinned by `r2107-round17-pins.test.js` and
+`store-session.test.js`:
+
+- **Identify is unconditional.** `ChangeStoreItem(…, ID)` marks the item and answers
+  `ASI_SUCCESS` with no test for an already-identified item and none for the store's `ID` flag
+  (`GUIScript.cpp:7541–7552`); that flag only enables the footer button (`:7098–7099`). The port
+  had both extra refusals, so a scripted identify answered differently from its binding
+  (`STORE17-F4`).
+- **A purchase plays the item's DROP sound.** `:7527–7531` copies the resref before the transfer
+  frees the item, then `OverrideSound(…, IS_DROP)` + `PlaySpeech(…, GUI)`. It was skipped under a
+  comment claiming the audio seam was missing (`STORE17-F3`).
+- **`GemRB.GetStore` publishes four service rates** — `Depreciation`, `SellMarkup`, `BuyMarkup`,
+  `StealFailure` (`GUIScript.cpp:7170–7173`; `STORE17-F9`).
+
+Still open in the ledger for this page: **STORE17-F2** (a container store's purchase arm prices at
+0 and reports a partial add as success) and **STORE17-F8** (the bag-deposit action flags use a
+different predicate than `AcceptableItemType`).
 
 ## Identification, theft, and drinks
 
@@ -105,7 +126,7 @@ on the left store being a container because it has no `GetStore(STORE_BAG)` mirr
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1379`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1397`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
@@ -145,7 +166,7 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1824`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1843`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
 (`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,

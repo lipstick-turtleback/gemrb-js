@@ -88,7 +88,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
-import { RAND } from "../../core/RNG.js";
+import { RAND, roll } from "../../core/RNG.js";
 import {
 	Actor,
 	Modal,
@@ -3613,13 +3613,12 @@ export const PY_BINDINGS = Object.freeze({
 		Log(level, owner, "{0}", String(message ?? ""));
 		return null;
 	},
-	/** Roll (GUIScript.cpp:4572–4577) — core->Roll: `Dice` rolls of `Size`, plus
-	 * `Add` (dice are 1-based, so RAND(1, Size)). */
-	Roll: (_gs, dice, size, add) => {
-		let total = add;
-		for (let i = 0; i < dice; i++) total += RAND(1, size);
-		return total;
-	},
+	/** Roll (GUIScript.cpp:4572–4577) — `core->Roll` itself, so the four arms of
+	 * `Interface.cpp:2250–2265` hold here too: `dice < 1` and `size < 1` answer `Add`,
+	 * `dice > 100` answers `Add + dice*size/2`, else one RAND(1, Size) per die. This
+	 * binding used to re-implement only the looping arm, so a scripted `Roll(0, 6, 3)`
+	 * returned 3+noise instead of 3 (R17-TH-03, r2107 — one law, `core/RNG.js`). */
+	Roll: (_gs, dice, size, add) => roll(dice, size, add),
 	/** SetTimer (GUIScript.cpp:12362–12377) — Interface::SetTimer (Interface.cpp:4232). */
 	SetTimer: (_gs, handler, interval = 0, repeats = -1) => {
 		if (typeof handler !== "function")
@@ -4150,10 +4149,35 @@ export const PY_BINDINGS = Object.freeze({
 		if (!actor) return scriptError("ChangeStoreItem", "Actor not found", String(globalID));
 		const action = actint >>> 0;
 		const session = storeSessionFor(gs, store);
-		const res =
-			action & StoreActionFlags.Select
-				? session.changeSelectedStoreItem(actor, slot, action ^ StoreActionFlags.Select, rhStore)
-				: session.changeStoreItem(actor, slot, action, rhStore);
+		const isSelect = (action & StoreActionFlags.Select) !== 0;
+		// GUIScript.cpp:7518–7531 — the resref is copied *before* the transfer frees the
+		// item, and the inventory DROP sound plays after a successful buy/steal taken from
+		// the store pane (a sell or a bag transfer is silent). Omitting it left every
+		// purchase silent while the code claimed "needs the audio seam; skipped with
+		// movies/sounds" — both are ported (STORE17-F3, r2107).
+		const buying =
+			!isSelect &&
+			!rhStore &&
+			(action === StoreActionFlags.Buy || action === StoreActionFlags.Steal);
+		const boughtRef = buying
+			? (store.getItem(slot, true, storeServices(gs))?.ItemResRef ?? "")
+			: "";
+		const res = isSelect
+			? session.changeSelectedStoreItem(actor, slot, action ^ StoreActionFlags.Select, rhStore)
+			: session.changeStoreItem(actor, slot, action, rhStore);
+		if (boughtRef && res === ASI.SUCCESS) {
+			const sound = overrideSound(gs, boughtRef, IS_DROP);
+			if (sound) {
+				if (gs.playSound) gs.playSound(sound);
+				else
+					Log(
+						LogLevel.DEBUG,
+						"GUIScript",
+						"purchase sound {} skipped (audio is a host seam)",
+						sound,
+					);
+			}
+		}
 		return res; // null = upstream's RuntimeError, already logged by the session
 	},
 	/** IsValidStoreItem (GUIScript.cpp:7206–7285) — the action bitfield for slot `Slot`
@@ -4583,6 +4607,13 @@ export const PY_BINDINGS = Object.freeze({
 			TempleRumour: store.RumoursTemple,
 			IDPrice: store.IDPrice,
 			Lore: store.Lore,
+			// GUIScript.cpp:7170–7173 — the four service rates the dict publishes; the FAQ
+			// and player mods read them, and the ported GUI scripts price through the same
+			// fields (STORE17-F9, r2107).
+			Depreciation: store.DepreciationRate,
+			SellMarkup: store.SellMarkup,
+			BuyMarkup: store.BuyMarkup,
+			StealFailure: store.StealFailureChance,
 		};
 	},
 	// CreateMovement (GUIScript.cpp:2773–2789) — the law is module level below, so the

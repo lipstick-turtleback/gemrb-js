@@ -154,7 +154,7 @@ the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, 
 `ScrollToY(−bottom, 500)` when positive.
 
 The port keeps the whole state machine (`core/GUI/TextArea.js:547–619`,
-`GUIScripts/MessageWindow.js:193–200`). The timer half is pinned by
+`GUIScripts/MessageWindow.js:196–203`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
@@ -185,7 +185,7 @@ text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
 
 **The port binds the same ids** (ledger row ABAR-IWD2-1, closed): `bindActionsWindow` computes
 `barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0` and binds
-`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:266–267`,
+`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:269–270`,
 constant at `:98–100`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
 0–11. The clock (62) and the loot button (63) are the two readings upstream leaves unshifted
 (`ActionsWindow.py:124`, `:1323`) and the port keeps those ids raw. The id sets both arms ask

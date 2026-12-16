@@ -365,10 +365,10 @@ export function importArea(record, deps = {}) {
 		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));
 		door.LockDifficulty = e.lockDifficulty;
 		door.DiscoveryDiff = e.discoveryDifficulty;
-		door.TrapDetectionDiff = switchDoor ? 30 : e.trapDetectionDifficulty; // AREImporter.cpp:922
+		door.TrapDetectionDiff = switchDoor ? 30 : e.trapDetectionDifficulty; // AREImporter.cpp:923
 		door.TrapRemovalDiff = e.trapRemovalDifficulty;
 		door.Trapped = e.trapped;
-		door.TrapDetected = switchDoor ? 0 : e.trapDetected; // AREImporter.cpp:923
+		door.TrapDetected = switchDoor ? 0 : e.trapDetected; // AREImporter.cpp:924
 		door.TrapLaunch = new Point(e.trapLaunch.x, e.trapLaunch.y);
 		door.KeyResRef = e.keyResRef;
 		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";

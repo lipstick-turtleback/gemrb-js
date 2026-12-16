@@ -209,7 +209,9 @@ test("sell: only accepted categories at the buy markup; rooms/drinks/cures charg
 	assert.equal(id.sess.identify(id.pc, 0).ok, true);
 	assert.equal(id.slots[0].Flags & IE_INV_ITEM.IDENTIFIED, 1);
 	assert.equal(id.game.partyGold, before, "ChangeStoreItem(..., ID) takes no gold");
-	assert.equal(id.sess.identify(id.pc, 0).reason, "identified");
+	// STORE17-F4 (r2107): the binding answers ASI_SUCCESS with a bare bit-set — the port's
+	// "already identified" refusal (pinned by this very line until r2107) was the divergence.
+	assert.deepEqual(id.sess.identify(id.pc, 0), { ok: true });
 	// inn rooms / tavern drinks / temple cures
 	const inn = make({ type: 2, roomFlags: 0b0011 });
 	assert.equal(inn.sess.rentRoom(1).cost, 10);

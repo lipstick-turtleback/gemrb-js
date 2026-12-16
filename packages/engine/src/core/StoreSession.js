@@ -357,7 +357,7 @@ export class StoreSession {
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		if (!this.#addStoreItem(pc, si, qty, StoreActionType.BuySell))
 			return { ok: false, reason: "space" };
-		this.#setGold(this.game.partyGold - cost);
+		this.setPartyGold(this.game.partyGold - cost);
 		return { ok: true, cost };
 	}
 
@@ -587,7 +587,7 @@ export class StoreSession {
 		const result = this.#sell(pc, slotIndex);
 		// ChangeStoreItem itself moves no gold; SellPressed credits SellSum once
 		// (GUISTORE.py:1131) — a single sale credits its own quote here.
-		if (result.ok && result.gain) this.#setGold(this.game.partyGold + result.gain);
+		if (result.ok && result.gain) this.setPartyGold(this.game.partyGold + result.gain);
 		return result;
 	}
 
@@ -606,7 +606,7 @@ export class StoreSession {
 			if (!result.ok) failure ??= result;
 		}
 		const sum = quotes.reduce((a, q) => a + (q ?? 0), 0);
-		if (sum) this.#setGold(this.game.partyGold + sum);
+		if (sum) this.setPartyGold(this.game.partyGold + sum);
 		return failure ?? { ok: true, gain: sum };
 	}
 
@@ -633,9 +633,11 @@ export class StoreSession {
 	 * GUISTORE transaction uses (`:1084`, `:1131`, `:1483`, `:1822`, `:1883`, `:1925`, `:1939`).
 	 * It is a bare assignment to `ieDword PartyGold` (Game.h:257): no clamp, and no
 	 * GotGold/LostGold float, which is `Game::AddGold`'s arm (Game.cpp:1414–1426) and what the
-	 * shop used to call, printing a message on every purchase (TRADE-STORES-5).
+	 * shop used to call, printing a message on every purchase (TRADE-STORES-5). Public because
+	 * GUISTORE's three own flows (the trade, the temple cure, the donation) assign the same way
+	 * and must not route through AddGold (STORE17-F1, r2107).
 	 */
-	#setGold(total) {
+	setPartyGold(total) {
 		this.game.partyGold = total >>> 0;
 	}
 
@@ -695,8 +697,11 @@ export class StoreSession {
 	identify(pc, slotIndex) {
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
-		if (item.Flags & IE_INV_ITEM.IDENTIFIED) return { ok: false, reason: "identified" };
-		if (!(this.store.Flags & StoreActionFlags.ID)) return { ok: false, reason: "no-identify" };
+		// GUIScript.cpp:7541–7552 — `ChangeStoreItem(…, SHOP_ID)` sets the bit and answers
+		// ASI_SUCCESS unconditionally: no already-identified test and no store-flag test (the
+		// ID bit only gates the footer button, `:7098–7099`). The port's two extra refusals
+		// made a scripted identify answer differently from the binding it ports
+		// (STORE17-F4, r2107).
 		item.Flags |= IE_INV_ITEM.IDENTIFIED;
 		return { ok: true };
 	}
@@ -715,7 +720,7 @@ export class StoreSession {
 		const cost = this.getRoomPrice(tier);
 		if (cost === null || cost < 0) return { ok: false, reason: "unavailable" };
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		this.#setGold(this.game.partyGold - cost);
+		this.setPartyGold(this.game.partyGold - cost);
 		return { ok: true, cost };
 	}
 
@@ -724,7 +729,7 @@ export class StoreSession {
 		const d = this.store.getDrink(index);
 		if (!d) return { ok: false, reason: "missing" };
 		if (this.game.partyGold < d.Price) return { ok: false, reason: "gold", cost: d.Price };
-		this.#setGold(this.game.partyGold - d.Price);
+		this.setPartyGold(this.game.partyGold - d.Price);
 		return { ok: true, cost: d.Price };
 	}
 
@@ -733,7 +738,7 @@ export class StoreSession {
 		const c = this.store.getCure(index);
 		if (!c) return { ok: false, reason: "missing" };
 		if (this.game.partyGold < c.Price) return { ok: false, reason: "gold", cost: c.Price };
-		this.#setGold(this.game.partyGold - c.Price);
+		this.setPartyGold(this.game.partyGold - c.Price);
 		this.sv.applySpell?.(c.CureResRef, target, owner, 0);
 		return { ok: true, cost: c.Price };
 	}

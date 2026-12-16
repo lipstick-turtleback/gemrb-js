@@ -537,6 +537,7 @@ import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
+import { getCreatureStat } from "./plugins/GUIScript/GUIScript.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 import { NullSound } from "./plugins/NullSound/NullSound.js";
 import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
@@ -5282,6 +5283,12 @@ export async function bootEngine({
 					// GCDebug seeds (Interface.cpp:325) and the cheat keys flip. Nothing supplied
 					// the seam, so every debug fog/wall view was inert (r2063).
 					getDebugFlags: () => GameControl.DebugFlags,
+					// Highlightable.cpp:231,288 (`core->Roll(1, skill/2, 0)`) and :143,281
+					// (`RAND(1,20)`) — the trap/lock dice. The seam was never supplied, so every
+					// classic detect/disarm check and every IWD2 disarm/bash ran with a constant
+					// roll of 0: Find Traps 60 against difficulty 30 was detected on no roll at
+					// all, and every disarm attempt failed and sprang the trap (R17-TH-01, r2107).
+					roll: (dice, size, add) => interfaceRoll(dice, size, add),
 					// Map::LoadIniSpawn → new IniSpawn(map, ref) (Map.cpp:2809–2817; IniSpawn.cpp)
 					// — the core->/gamedata-> reach of the PST/IWD spawn.ini law. r1708: this
 					// bundle did not exist, so SPAWN_INI areas never spawned anything.
@@ -8764,7 +8771,11 @@ export async function bootEngine({
 						},
 						isJewelry: (it) => jewel.includes(it.ItemType),
 						roll: interfaceRoll,
-						pickpocket: (pc) => pc.getStat(IE.IE_PICKPOCKET),
+						// `GemRB.GetPlayerStat (pc, IE_PICKPOCKET)` (GUISTORE.py:1591) resolves
+						// thieving ids through `GetSkill` in RULES_3ED games
+						// (GUIScript.cpp:214–215), so the seam goes through the ported
+						// GetCreatureStat with mod=1 instead of the raw stat (R17-TH-02, r2107).
+						pickpocket: (pc) => getCreatureStat(pc, IE.IE_PICKPOCKET, true, hf),
 						// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
 						// trigger and (bg2) an attack on the thief
 						stealFailed: (pc) => {

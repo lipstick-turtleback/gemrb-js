@@ -1555,8 +1555,10 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// CheckSkill / GT / LT (Triggers.cpp:2143–2268) — GetSkill(ids=true); the
-	// skillstats system rides the actor seam until ported (absent → -1 → 0).
+	// CheckSkill / GT / LT (Triggers.cpp:2143–2268) — GetSkill(ids=true). The skillstats
+	// system is ported: `skillsta.2da` fills `skillStatsTable`/`stat2SkillMap` at boot
+	// (boot.js, Actor.cpp:2168–2190) and `Actor.getSkill` reads them, so the comment that
+	// claimed it "rides the actor seam until ported" was stale (R17-TH-05, r2107).
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;

@@ -721,14 +721,14 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 
 	function closeBag() {
-		if (rhstore) {
-			resetShoppingSelection();
-			releaseRightStore();
-			refresh();
-		} else if (bag) {
-			resetShoppingSelection();
-			closeStoreWindow(svc, win);
-		}
+		// GUISTORE.py:1158–1170 — `if not Bag: return`; with a bag, reset the four indices,
+		// CloseRighthandStore, UnselectNoRedraw, redraw. There is no "current store is a
+		// container" arm: a container that is merely open leaves this a no-op, and the button
+		// that calls it stays locked (:1264–1272, STORE17-F6, r2107).
+		if (!rhstore) return;
+		resetShoppingSelection();
+		releaseRightStore();
+		refresh();
 	}
 
 	function openBag(entry) {
@@ -816,7 +816,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			return price <= 0 ? qty : price; // :1220–1222
 		}
 		let price = session.salePrice(row.entry); // :1227–1231
-		if (bag) price *= qty;
+		// :1226–1227 multiplies by `Purchased` when **Bag** — the *righthand* store
+		// (`GemRB.GetStore(STORE_BAG)`, :441), not the current one. Keying it on
+		// `session.store.isBag()` paid one unit for a multi-unit sale into an open bag and
+		// applied a multiplier in the one layout upstream never reaches (STORE17-F5, r2107).
+		if (getRighthandStore()) price *= qty;
 		return row.needsIdentification ? 1 : price; // :1232–1234
 	};
 	const total = (side) => getSelection(side).reduce((sum, row) => sum + subtotal(side, row), 0);
@@ -863,11 +867,17 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				);
 				// GUISTORE.py:1075–1081, 1113–1133: Buy charges on success.
 				// Sell credits the precomputed quote, even when a transfer fails.
+				// Both are `GemRB.GameSetPartyGold` assignments (`:1084`, `:1131`), not
+				// `Game::AddGold`: no GotGold/LostGold float and no clamp (STORE17-F1, r2107).
 				if (side || result.ok)
-					session.game.addGold(side ? subtotal(side, row) : -subtotal(side, row));
+					session.setPartyGold(
+						session.game.partyGold + (side ? subtotal(side, row) : -subtotal(side, row)),
+					);
 				if (!result.ok) failure ??= result.reason;
 			}
-			if (side) svc.PlaySound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
+			// :1131–1132 — the credit is made and DEF_SOLD plays unconditionally: upstream does
+			// not gate the sound on any individual ChangeStoreItem result (STORE17-F7, r2107).
+			if (side) svc.PlaySound?.(DS.DS_SOLD);
 		} else if (side === 0) {
 			// ToBackpackPressed/BuyPressed fill from the bottom, since removals shift stock.
 			for (const { entry, index } of chosen.toReversed()) {
@@ -879,8 +889,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				pc,
 				chosen.map(({ index }) => index),
 			);
+			// GUISTORE.py:1131–1132 — the credit and DEF_SOLD happen outside both branches,
+			// unconditionally, with the loop's own note "what if the transaction fails?":
+			// the sound is not a success signal (STORE17-F7, r2107).
 			if (!result.ok) failure = result.reason;
-			else svc.PlaySound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
+			svc.PlaySound?.(DS.DS_SOLD);
 		}
 		selected[side].clear();
 		refresh();
@@ -987,7 +1000,12 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise — inside
 		// `GameCheck.IsBG2OrEE ()`, so no other CHU pack's control 50 is touched here.
 		if (closeBagButton && isBG2OrEE(svc)) {
-			if (bag || rhstore) {
+			// GUISTORE.py:1264–1272 — the condition is `Bag`, the *righthand* store: a bag
+			// opened the ordinary way leaves the button LOCKED with no text, and `CloseBag`
+			// returns on its first line (`:1158–1169`). The port's `isBag() || rhstore` made
+			// it live for a current-store container and tore the whole store down on press
+			// (STORE17-F6, r2107).
+			if (rhstore) {
 				closeBagButton.setText(getString(BAG_CLOSE));
 				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
 				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
@@ -1652,7 +1670,8 @@ export function bindStoreHealWindow(win, footer, svc) {
 			showStoreError(svc, getString(storeStrrefs(svc).spelltoocostly));
 			return;
 		}
-		svc.game?.addGold?.(-price);
+		// GUISTORE.py:1883 — `GemRB.GameSetPartyGold (gold - price)` (STORE17-F1, r2107).
+		session.setPartyGold(gold - price);
 		const target = cureTarget(spell);
 		// GUISTORE.py:1885–1892: non-living spells cast from the store owner so the
 		// temple teleport works; everything else casts from the PC itself. Upstream passes
@@ -1827,7 +1846,8 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		const factor = Number(rumourTable?.queryField("RUMORRATE", "VALUE") ?? 0);
 		const chance = Math.min(factor * donation, 100);
 		const text = svcInner.GetRumour?.(chance, session.store.RumoursTemple ?? "") ?? -1;
-		svcInner.game?.addGold?.(-donation);
+		// GUISTORE.py:1822 — `GemRB.GameSetPartyGold (gold - donation)` (STORE17-F1, r2107).
+		session.setPartyGold((svcInner.game?.partyGold ?? 0) - donation);
 		const good = increaseReputation(svcInner, donation);
 		if (textarea) {
 			textarea.appendText(

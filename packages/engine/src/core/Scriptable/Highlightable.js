@@ -27,10 +27,11 @@ import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
+// defsounds.h:27–30 (the port cited :26/:27/:28 — off by two; R17-TH-04, r2107)
 const DS_FOUNDSECRET = 10; // defsounds.h:27
-const DS_PICKLOCK = 11; // defsounds.h:26
-const DS_PICKFAIL = 12; // defsounds.h:27
-const DS_DISARMED = 13; // defsounds.h:28
+const DS_PICKLOCK = 11; // defsounds.h:28
+const DS_PICKFAIL = 12; // defsounds.h:29
+const DS_DISARMED = 13; // defsounds.h:30
 
 /** core->GetAudioPlayback().PlayDefaultSound(id, SFXChannel::Hits) — the shared limb
  * for the defsound macros. The port used to hand the *macro name* to the resref

@@ -182,12 +182,15 @@ export class Window extends ScrollView {
 		return new Region(0, 0, this.frame.w, this.frame.h);
 	}
 
-	/** SizeChanged (Window.cpp:121–124). */
-	setFrame(r) {
-		const oldW = this.frame.w;
-		const oldH = this.frame.h;
-		super.setFrame(r);
-		if (oldW !== this.frame.w || oldH !== this.frame.h) this.recreateBuffer();
+	/** SizeChanged (Window.cpp:121–124 — `void Window::SizeChanged(const Size&)
+	 * { RecreateBuffer(); }`), fired by the virtual `View::SetFrameSize` (View.cpp:631).
+	 * It used to be folded into an override of `setFrame`, which only fired when the resize
+	 * arrived as `setFrame`: four call sites resize a window with `setFrameSize` directly
+	 * (the BG2:EE container loot window, the message pane's minimise/restore, IWD2's
+	 * inventory), and those kept the old back buffer — frame 200×40 over a 200×90 buffer,
+	 * with the scaled layer stale too (VIRTS17-F1, r2107). */
+	sizeChanged(_oldSize) {
+		this.recreateBuffer();
 	}
 
 	/** FlagsChanged (Window.cpp:126–137) — toggling AlphaChannel switches the

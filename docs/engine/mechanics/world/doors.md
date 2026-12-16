@@ -433,7 +433,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
     reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:189`,
-    queued at `Highlightable.js:406`) and
+    queued at `Highlightable.js:407`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
     traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).

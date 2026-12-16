@@ -679,7 +679,7 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `mechanics/characters/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
-(`core/Scriptable/Highlightable.js:366`, reached from the door verb at
+(`core/Scriptable/Highlightable.js:367`, reached from the door verb at
 `ActionLinks.js:8086`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
