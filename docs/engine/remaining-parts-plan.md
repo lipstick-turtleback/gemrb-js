@@ -1476,7 +1476,7 @@ The order follows AGENTS.md "Default target and sequencing".
    in [found-issues](found-issues.md) IWD-2/IWD-3. Nothing was left to port in this item: the remaining
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
-   `gs.feats` (`GUIScript.js:3758` `CheckFeatCondition` plus the `Feats` callback binding in
+   `gs.feats` (`GUIScript.js:3762` `CheckFeatCondition` plus the `Feats` callback binding in
    `boot.js:5803`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
@@ -1758,7 +1758,7 @@ The order follows AGENTS.md "Default target and sequencing".
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
    (`AREImporter.cpp:911–915`) at `boot.js:4554`; the PST maze is the full stack — `Game.h:138–193`'s
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–119`, 26-byte file records vs the
-   28-byte in-memory stride), the bindings (`GUIScript.js:3598–3711`: GetMazeEntry/GetMazeHeader/
+   28-byte in-memory stride), the bindings (`GUIScript.js:3602–3715`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
    and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
    `AUTOMAP_INI` is the header dword at `boot.js:1584` / `AreaView.js:99`. No gap found, so nothing
@@ -2137,8 +2137,8 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5927`) is followed by
-    `installPythonBindings(svc)` (`GUIScript.js:4549`), which installs **every** `GemRBMethods[]` row
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5944`) is followed by
+    `installPythonBindings(svc)` (`GUIScript.js:4553`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
     `GetCombatDetails` as functions. The failure is the opposite direction, and 3× larger: **70 names
@@ -2191,7 +2191,7 @@ next wave what to skip.
     `SetMouseScrollSpeed` and `UpdateTooltipDelay` (14 sites). Four of them had **no** camel seam on
     the facade, so every old `svc.setMapnote?.()` / `svc.revealArea?.()` was the `?.`-no-op shape again;
     the journal trio was 1:1 because both sides call the same three helpers
-    (`plugins/GUIScript/GUIScript.js:2064/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
+    (`plugins/GUIScript/GUIScript.js:2068/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
     membership, the map bindings' _named_ refusals on a menu boot (`SetMapnote: no map`,
     `RevealArea: no map`, rule 12), an empty journal reading 0, and both GUIOPT setters callable.
     **One name was deliberately left un-renamed: `createMovement`.** It has a facade-visible binding,
@@ -2462,7 +2462,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6770`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6787`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
@@ -3004,7 +3004,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     `found-issues.md` had carried "IWD1/IWD2 identify rows get `SetSprites ("GUISTMSC", 0,1,2,0,3)`; `Button` has no
     `SetSprites` port yet, so this waits for the IWD CHU sprite pack" since the store panes were read. Both halves are
     false: `SetSprites` is not a `Button` method upstream at all — it is the `Button_SetSprites` binding, and the port has
-    had `setSprites` (`plugins/GUIScript/GUIScript.js:1442`) since the GUI-script work, with two live callers
+    had `setSprites` (`plugins/GUIScript/GUIScript.js:1446`) since the GUI-script work, with two live callers
     (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
     `for i in range (ItemButtonCount)` loop at `GUISTORE.py:503–508`. What actually blocked the row was imaginary: the
     sprite **data** needs an IWD install, the **law** does not.

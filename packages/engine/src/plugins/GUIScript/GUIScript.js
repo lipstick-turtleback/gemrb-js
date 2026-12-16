@@ -758,13 +758,17 @@ export function consolidateLoot(gs) {
 	const map = game?.getCurrentArea();
 	if (!pc || !map)
 		return scriptError("ConsolidateLoot", "No selected party member or current area");
-	const action = gs.generateAction("UseContainer()");
-	if (!action) return scriptError("ConsolidateLoot", "UseContainer action unavailable");
+	// GUIScript.cpp:8000–8012 — upstream's order is Merge → GetPile → SetCurrentContainer →
+	// GenerateAction("UseContainer()") → CommandActor; the action is built last, so a
+	// resolution failure cannot leave the piles unmerged. The port generated it first and
+	// returned early, which scattered the loot (LANEA/B-F2, r2108).
 	map.moveVisibleGroundPiles(pc.Pos);
 	const pile = map.getPile(pc.Pos);
 	if (!pile)
 		return scriptError("ConsolidateLoot", "Could not create ground pile", map.getScriptName());
 	gs.setCurrentContainer(pc, pile);
+	const action = gs.generateAction("UseContainer()");
+	if (!action) return scriptError("ConsolidateLoot", "UseContainer action unavailable");
 	pc.commandActor(action);
 	return true;
 }

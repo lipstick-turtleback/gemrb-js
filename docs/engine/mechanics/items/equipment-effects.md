@@ -378,7 +378,7 @@ Port answers:
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
   (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5670`)
-  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2031`) each take `>>> 0` first.
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2035`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4409–4511`, `Rest.js:39`, `ScriptLinks.js:393–395`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see

@@ -28,6 +28,21 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-17T01:10Z · Round 18 — dialog and journal state, containers and piles, triggers (moved from the live ledger, rule 18)
+
+Three lanes a player can see: can a conversation start, end and resume; does a container keep its
+contents and its loot window honest; does a script act on the actor it names.
+**2946 assertions, 2946 matched, 6 measured divergences** (1 P3, 5 P4) — and lane C's **2663
+assertions with 0 mismatches** is the largest clean claim so far, with a denominator (139 object
+rows, 426 trigger rows, 73 `TRIGGER` constants, 69 behavioural object-selection checks, 735
+trichotomy checks). Audit
+[`archive/audits/audit-round18-dialog-piles-triggers-2026-12-16.md`](archive/audits/audit-round18-dialog-piles-triggers-2026-12-16.md).
+
+| id       | Sev    | Port location                                         | Oracle cite               | Finding                                                                                                                                                                                                                                                                                             | Status                                               |
+| -------- | ------ | ----------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| LANEA-F1 | **P3** | `boot.js` dialog `loadDialog` (the `initDialog` seam) | `DialogHandler.cpp:55–66` | A corrupt or 0-byte DLG threw `BinaryFormatError` out of the `StartDialog` action, skipping `releaseCurrentAction()` (`GSUtils.js:2531`) and leaving the speaker's blocking dialog action queued. Upstream's failed `Open` leaves `GetDialog()` null, logs "Cannot start dialog" and returns false. | fixed r2108 (pinned by `r2108-round18-pins.test.js`) |
+| B-F2     | P4     | `plugins/GUIScript/GUIScript.js` `consolidateLoot`    | `GUIScript.cpp:8000–8012` | The `UseContainer()` action was generated first and the function returned early on failure, so a host that could not resolve it left every visible ground pile unmerged. Upstream merges first and builds the action last.                                                                          | fixed r2108 (same pin)                               |
+
 ## 2026-12-16T23:30Z · Round 17 — every skipped virtual, the store session and the thieving skills (moved from the live ledger, rule 18)
 
 Three sweeps in parallel: a **mechanical census of every virtual in the oracle's core headers** (176

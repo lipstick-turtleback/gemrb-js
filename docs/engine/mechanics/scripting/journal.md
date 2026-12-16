@@ -96,6 +96,19 @@ On append, resolve JournalChange and the optional feedback reference, defaulting
 
 GetJournalSize and GetJournalEntry scan for exact chapter and either exact section or wildcard −1. Count only matching records toward the zero-based index. Return no entry on exhaustion. The projection exposes Text, GameTime, Section and Chapter. It omits group and unknown09 (plugins/GUIScript/GUIScript.cpp:5006–5064). BG1 and IWD request the chapter in storage order. BG2 filters by section, then stably sorts ascending by raw time or first text line. Section 0 uses the timestamp as title and offers Add. Section 4 uses a dark green title. Other quest titles use dark red. Sorting the projection leaves storage order intact.
 
+### Deleting an entry, and the section a reopened window shows
+
+The journal's delete-confirmation is a **TODO upstream**: `GUIJRNL.py:128–131` calls
+`SetJournalEntry(Text, -1, Chapter, 25301)` inside a commented-out block, so pressing Delete in
+GemRB deletes nothing. The port's script really deletes every record carrying that strref, which no
+player sees today because the port's own wiring passes `entry = null`; the divergence is open as
+`LANEA-F2` for the owner to settle (keep the working delete as a marked deviation, or match the
+no-op).
+
+The window's section is upstream **constant 1 on every open** (`GUIJRNL.py`); the port restores the
+section it remembered (measured 4 vs 1), open as `LANEA-F3` with the measurement the older `DLG-2`
+row was missing.
+
 ### Date calculation
 
 Although Game.h labels the field in seconds, Game.cpp stores the live GameTime directly. GAMImporter reads and writes this field unchanged. Only the header clock divides or multiplies by ticks per second. The BG1, IWD, IWD2 and BG2 journal scripts use the literal 4500 for an hour. `STARTTIME` and `STARTYEAR` in the formula below are not game state: `InitJournalWindow` reads them once from the `YEARS` table — the tick value pre-divided by 4500, the year taken literally (`GUIScripts/bg2/GUIJRNL.py:29–31`; the same two lines at bg1 `:25–29`, iwd `:26–30` and iwd2 `:24–28`). A missing `YEARS` is not a default: `GameData::LoadTable` returns null (`core/GameData.cpp:108–130`) and `GemRB.LoadTable` raises "Can't find resource" (`plugins/GUIScript/GUIScript.cpp:579–586`), so the window needs the table; the port substitutes zero instead, a stated deviation. PS:T is the odd script — it keeps the raw `STARTTIME` with no hour division and adds it to each entry's own GameTime (`GUIScripts/pst/GUIJRNL.py:45,349`), so this compiled date does not apply there. For nonnegative timestamps use integer division throughout.

@@ -5820,7 +5820,24 @@ export async function bootEngine({
 			runtime: script.runtime,
 			loadDialog: (ref) => {
 				const rec = cache.peekDlg(ref);
-				return rec ? importDialog(rec, script.runtime) : null;
+				if (!rec) return null;
+				// DialogHandler.cpp:55–66 — the importer's `Open` failing leaves `GetDialog()`
+				// null, so InitDialog logs "Cannot start dialog" and returns false. The port's
+				// importer throws BinaryFormatError instead, and nothing caught it: a corrupt or
+				// 0-byte DLG propagated out of the StartDialog action, skipping its
+				// `releaseCurrentAction()` and leaving the speaker's blocking dialog action
+				// queued (LANEA-F1, r2108).
+				try {
+					return importDialog(rec, script.runtime);
+				} catch (e) {
+					logger.error(
+						"DialogHandler",
+						"dialog {} cannot be imported: {}",
+						ref,
+						e?.message ?? String(e),
+					);
+					return null;
+				}
 			},
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			dictionary: dialogDictionary,
