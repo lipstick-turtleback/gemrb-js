@@ -189,7 +189,7 @@ port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 ### The 3e branch is a different formula, not a different constant
 
 On a 3e game (`this.third`, IWD2) `TryToHide` replaces step 7 outright
-(`Actor.cpp:11149–11156`, port `Actor.js:10122–10130`, pinned by
+(`Actor.cpp:11149–11156`, port `Actor.js:10169–10179`, pinned by
 `packages/engine/test/r1564-actor-trytohide.test.js`):
 
 ```

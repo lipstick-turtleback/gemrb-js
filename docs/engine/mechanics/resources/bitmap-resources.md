@@ -542,7 +542,7 @@ The browser also cancels it on lost capture
 ordinary press state, and the three laws this section used to list as pending are
 ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–447`,
 by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
-(`Button.js:778–805`, by `packages/engine/test/gui-dragop.test.js:128`), and the
+(`Button.js:782–806`, by `packages/engine/test/gui-dragop.test.js:128`), and the
 checkbox/radio dictionary updates (`Button.js:215–233`, by
 `packages/engine/test/gui-dictvar.test.js:75`).
 

@@ -6709,9 +6709,15 @@ export class Actor extends Movable {
 		this.ToHit.SetWeaponBonus(THAC0Bonus);
 		let dmg = hittingheader.DamageBonus + wi.launcherDmgBonus;
 		// get our dual wielding modifier
-		if (dualwielding)
-			dmg += this.getStat(leftOrRight ? IE.IE_DAMAGEBONUSLEFT : IE.IE_DAMAGEBONUSRIGHT);
-		dmg += this.getStat(IE.IE_DAMAGEBONUS);
+		// Actor.cpp:6998–7007 — `damageBonus` is `int&`, so `int + ieDword` converts the
+		// stored bit pattern to a signed int: a stored -5 (0xFFFFFFFB) must add -5, not
+		// +4294967291 (M-12, the damage sibling of UI-INT-1 below). The accumulator is an
+		// `int` too, hence the `| 0` wrap on each add.
+		if (dualwielding) {
+			const hand = leftOrRight ? IE.IE_DAMAGEBONUSLEFT : IE.IE_DAMAGEBONUSRIGHT;
+			dmg = (dmg + signedStat(this.getStat(hand))) | 0;
+		}
+		dmg = (dmg + signedStat(this.getStat(IE.IE_DAMAGEBONUS))) | 0;
 		// add in proficiency bonuses
 		let stars = this.getProficiency(wi.prof) & 0x07; // PROFS_MASK
 		// tenser's transformation makes the actor proficient in any weapons; conjured weapons wielded without penalties
@@ -6757,7 +6763,16 @@ export class Actor extends Movable {
 		const th = this.getToHit(wi.wflags, target);
 		// pst increased critical hits
 		if (this.svc().pstflags && this.Modified[IE.IE_STATE_ID] & IE.STATE_CRIT_ENH) crit++;
-		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
+		// `int& damageBonus` is the oracle's out-param type (Actor.cpp:6985), so the value
+		// handed to LuckyRoll's `int add` is narrowed once here as well (M-12).
+		return {
+			ok: true,
+			toHit: th,
+			damageBonus: dmg | 0,
+			speed: spd,
+			criticalBonus: crit,
+			style: st,
+		};
 	}
 
 	/** GetCriticalType (Actor.cpp:2409–2417) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */

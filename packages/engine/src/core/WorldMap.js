@@ -488,14 +488,20 @@ export class WorldMap {
 			);
 			return;
 		}
-		const ldest = Object.assign(new WMPAreaLink(), backLink, {
-			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
-			EncounterChance: 0,
-		});
-		const lsrc = Object.assign(new WMPAreaLink(), backLink, {
-			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
-			EncounterChance: 0,
-		});
+		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:444–450) is a
+		// **value** copy: every field, including the `std::array<Ref,5> EncounterAreaResRef`,
+		// is copied. `Object.assign` copies the array by reference, so the synthetic ambush
+		// links, the real table link and each other would share one array — a spread of the
+		// array restores the C++ copy (WALK-1). Nothing mutates it today, which is why the
+		// row is P4, but the shared value would surface the moment anything rewrites it.
+		const copyLink = () =>
+			Object.assign(new WMPAreaLink(), backLink, {
+				DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+				EncounterChance: 0,
+				EncounterAreaResRef: [...(backLink.EncounterAreaResRef ?? [])],
+			});
+		const ldest = copyLink();
+		const lsrc = copyLink();
 		const idx = this.area_links.length >>> 0;
 		this.addAreaLink(ldest);
 		this.addAreaLink(lsrc);

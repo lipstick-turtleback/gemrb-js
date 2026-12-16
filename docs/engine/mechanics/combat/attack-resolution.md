@@ -211,6 +211,20 @@ at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
 [Damage types and resistances](../characters/stat-modifiers.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
 [Stunning damage](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
+The damage bonus is **signed**: `GetCombatDetails`' out-parameter is `int&`
+(`Actor.cpp:6985`), so `damageBonus = header + launcher` then the three
+`+= GetStat(IE_DAMAGEBONUS…)` adds (`:6998–7019`) convert the stored `ieDword` to
+an `int` and the total handed to `LuckyRoll`'s `int add` can be negative — a real
+case, not a theoretical one: `BRAC11.ITM` (Bracers of Binding) carries the
+equipping damage-bonus effect with `parameter1 = 0xFFFFFFFB`, i.e. −5 (the effect's
+id and its seven shipped writers are named in the
+[round's audit](../../archive/audits/audit-round9-combat-rounds-2026-12-16.md)). Adding the raw
+bit pattern made one 1d6 swing of 4 deal 4294967295, which `Damage()` took as a
+chunking blow and `Die()` applied (M-12, r2098). The port casts at the add with
+`signedStat(…)` and narrows the returned value once, and pins it in
+[r2098-damagebonus-signed.test.js](../../../../packages/engine/test/r2098-damagebonus-signed.test.js);
+the general rule is the [integer law](../runtime/integer-law.md).
+
 Resolve the weapon hit **before launch**. After ModifyWeaponDamage, a surviving
 critical logs a critical hit, emits feedback and voice outside dialogue and
 applies critical-hit effects. An ordinary success logs a hit. Call UseItem with

@@ -94,7 +94,7 @@ gate because storage already makes it correct.
 
 ## 4b. Where the value is wider than the field
 
-Three shapes recur once the cast is at the right seam; each is C++'s own rule, not a
+Four shapes recur once the cast is at the right seam; each is C++'s own rule, not a
 convenience:
 
 - **A narrow field truncates on store.** `Item.Usages[k]` is an `ieWord`
@@ -107,6 +107,13 @@ convenience:
   not `-(GetStat(x))`: the first is a small negative number, the second is a
   4.29 e9 one, and a later `if (x < 0) x = 0` clamp turns the second into the
   _maximum_ of the range (UI-INT-1, `Actor.cpp:7020`).
+- **An `int&` out-parameter is a cast site for every add into it.** `Actor::GetCombatDetails`
+  takes `int& damageBonus` (`Actor.cpp:6985`), so its `+= GetStat(IE_DAMAGEBONUSLEFT/RIGHT)`
+  and `+= GetStat(IE_DAMAGEBONUS)` adds (`:7001–7019`) are signed even though
+  `GetStat` returns `ieDword`; the accumulator then reaches `LuckyRoll`'s `int add`.
+  Adding the raw pattern turned `BRAC11.ITM`'s −5 into +4294967291 and a 4-point hit
+  into a chunking blow (M-12). Read the out-parameter's declared type before writing
+  the add — the cast belongs there, not on a downstream clamp.
 - **`int` op `unsigned` is unsigned.** `Frame.x / ratio` (`Video.cpp:237–238`),
   `GameTime / hour_sec` (`SaveGameIterator.cpp:74`) and `gameTime - lastRested`
   (`Actor.cpp:3188`) are all unsigned divisions/subtractions even though their

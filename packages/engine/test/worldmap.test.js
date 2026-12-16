@@ -208,6 +208,23 @@ test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–481)", 
 	const enc = wm.getArea("ENC01");
 	assert.equal(enc.pos.x, 50, "midpoint of 0 and 100");
 	assert.equal(enc.AreaLinksCount[WMPDirection.NORTH], 2);
+	// WALK-1: `WMPAreaLink ldest = *link` (WorldMap.cpp:444) is a value copy, so the
+	// EncounterAreaResRef array is copied with it; `Object.assign` used to share one array
+	// between the two synthetic links and the real table link.
+	const added = wm.area_links.slice(-2);
+	assert.notEqual(added[0], added[1], "two distinct links");
+	assert.notEqual(
+		added[0].EncounterAreaResRef,
+		added[1].EncounterAreaResRef,
+		"each carries its own encounter-area array",
+	);
+	assert.notEqual(
+		added[0].EncounterAreaResRef,
+		wm.getLink(link.AreaName, link.AreaName)?.EncounterAreaResRef,
+		"and neither aliases the table link's",
+	);
+	added[0].EncounterAreaResRef[0] = "MUT";
+	assert.notEqual(added[1].EncounterAreaResRef[0], "MUT", "writing one leaves the other alone");
 	wm.clearEncounterArea();
 	assert.equal(wm.getEntryCount(), before);
 	assert.equal(wm.getArea("ENC01"), null);
