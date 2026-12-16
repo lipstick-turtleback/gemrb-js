@@ -934,6 +934,18 @@ queue has rebuilt `Modified`. The engine ports them in order in `Actor.refreshEf
   refresh and afterwards only for stats whose value changed. The PCF table lives in
   `Actor.js` (`pcf_maxhitpoint`, `pcf_xp`, `pcf_gold`, `pcf_reputation`, `pcf_morale`,
   `pcf_morale_break`, …).
+- **Morale is an `ieDword` on both sides of every comparison** (`Actor.cpp:827–868`). `pcf_morale`
+  panics when the modified morale is at or below `IE_MORALEBREAK`, recovers only when
+  `Modified[IE_MORALE] - diff` — an unsigned subtraction — is still `<=` the break value, and clamps
+  the base above 20; `pcf_morale_break` funnels its own change through the same function as
+  `pcf_morale(actor, 0, newValue - oldValue)`. Written as a JS number the recovery test goes negative
+  for a rise from below zero and "recovers" a panic upstream keeps (`MOR30-1`), and the per-frame
+  recovery reads the stored base **signed** (`int morale = (signed) BaseStats[IE_MORALE]`,
+  `Actor.cpp:3064`), so a stored −1 takes the low arm and gains `1 + intoxMorale` (`MOR30-2`).
+  `MoraleSet`'s PST hook is the same law one level up: `GetBase(IE_MORALE) - oldMorale` is two
+  `ieDword`s, so the delta wraps and reaches `Game.CheckKarachUpgrade` as an `unsigned long`
+  (`Actions.cpp:3040`, `ScriptEngine.h:139–148`; PST only, `MOR30-3`). Pins:
+  `r2125-round33c-morale-pins.test.js`.
 - **Sanctuary overlays** (`Actor.cpp:2869–2870`): when modified `IE_SANCTUARY` differs
   from the base, `pcf_sanctuary` (`Actor.cpp:1367–1382`) toggles the changed overlay
   bits.

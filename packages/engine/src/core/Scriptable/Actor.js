@@ -9132,7 +9132,8 @@ export class Actor extends Movable {
 		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
 		if (mrec) {
 			if (this.shouldModifyMorale() && !(game.gameTime % mrec)) {
-				const morale = this.BaseStats[IE.IE_MORALE];
+				// Actor.cpp:3064 — `int morale = (signed) BaseStats[IE_MORALE]`
+				const morale = this.BaseStats[IE.IE_MORALE] | 0;
 				if (morale < 10) this.newBase(IE.IE_MORALE, 1 + intoxMorale, MOD_TYPE.ADDITIVE);
 				else if (morale > 10 + intoxMorale)
 					this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 1);
@@ -11217,9 +11218,12 @@ export function pcf_morale(actor, oldValue, newValue) {
 		const attacker = game?.getActorByGlobalID?.(actor.objects.LastAttacker) ?? null;
 		actor.panic(attacker, panicMode, true);
 	} else if (panicked && diff > 0) {
-		// recover only if we have really just recovered (not panic from elsewhere)
+		// recover only if we have really just recovered (not panic from elsewhere).
+		// Actor.cpp:852 — `Modified[] - diff` is an ieDword minus an int, so C++ subtracts and
+		// compares **unsigned**: a rise from below zero wraps past MORALEBREAK and never recovers.
 		const recovered =
-			actor.Modified[IE.IE_MORALE] - diff <= actor.Modified[IE.IE_MORALEBREAK] && !lowMorale;
+			(actor.Modified[IE.IE_MORALE] - diff) >>> 0 <= actor.Modified[IE.IE_MORALEBREAK] &&
+			!lowMorale;
 		if (recovered || actor.Modified[IE.IE_MORALEBREAK] === 0) {
 			actor.setBaseBit(IE.IE_STATE_ID, IE.STATE_PANIC, false);
 			actor.clearActions();

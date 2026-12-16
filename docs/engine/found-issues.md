@@ -10,6 +10,8 @@ The family: a stat or EFF-parameter product that GemRB evaluates in `int`/`ieDwo
 
 The round's second lane audited the journal end to end (4 967 assertion points against the mutation core, the GAM block, the bindings, the feedback line and the page's date/sort path) and closed two Python-isms: [`JRN30-1`](found-issues-archive.md#2026-12-16t1240z--round-33-journal-lane--two-python-isms-in-the-quest-log-moved-from-the-live-ledger-rule-18) (the date floors and takes a non-negative modulo where the port truncated, and `GetJournalEntry` hands the window a **signed** tick count) and `JRN30-2` (the chapter sentinel is `ieDword` all-ones, not `-1`).
 
+The third lane audited morale, fear and breaking (251 277 points; the law is `pcf_morale`/`pcf_morale_break` plus the recovery tick, not the `MoraleCheck`/`MS_*` family a brief would look for) and closed three reads in the same family: a panic that the **unsigned** recovery test must keep (`MOR30-1`), a recovery tick that reads the base **signed** (`MOR30-2`), and `MoraleSet`'s PST delta, which reaches the script as an `unsigned long` (`MOR30-3`).
+
 ### Verified clean in round 33 (one line each, so a later round need not re-audit)
 
 - **The other 109 of the 117 product-then-division lines** — read one by one: geometry (`Region` scaling), audio volume (`MIX_MAX_VOLUME`), importer pixel weights (`PVRZ`/`PNG`), `Math.PI` trigonometry and `MAX_PATH_TRIES` thirds. None is `ieDword` arithmetic; the gate's operand list is what separates them, and widening it is how a future round adds a class.

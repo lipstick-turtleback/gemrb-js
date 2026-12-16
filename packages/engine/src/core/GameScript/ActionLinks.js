@@ -1401,10 +1401,13 @@ export const actionLinksBatch = [
 			const oldMorale = act.getBase(IE.IE_MORALE);
 			act.setBase(IE.IE_MORALE, action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
-				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0)
+				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0).
+				// Actions.cpp:3040 — both operands are ieDword, so the delta wraps and
+				// ScriptEngine::Parameter stores it as an unsigned long
+				// (ScriptEngine.h:139–148): a -10 drop reaches Game.py as 4294967286.
 				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
 					act.getGlobalID(),
-					act.getBase(IE.IE_MORALE) - oldMorale,
+					(act.getBase(IE.IE_MORALE) - oldMorale) >>> 0,
 					0,
 				]);
 			}

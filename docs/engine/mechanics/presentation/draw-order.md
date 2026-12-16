@@ -247,7 +247,7 @@ live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
 (`Actor.js:9572–9620` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:10030–10077` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:10035–10082` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
