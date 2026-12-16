@@ -146,11 +146,12 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * A fresh Game's field set (Interface.cpp:2730–2800). Kept as one method because
+	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2730–2800 — the
+	 * slottype block — until R15-6, r2105). Kept as one method because
 	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
 	 * Game instance — every service, actor and the script runtime hold it by reference —
 	 * where upstream *replaces* the object (`game = std::move(newGame)`,
-	 * Interface.cpp:2519; `game.reset()`, :2491). Port addition, decisions.md 2026-12-16.
+	 * Interface.cpp:2608; `game.reset()`, :2491). Port addition, decisions.md 2026-12-16.
 	 */
 	#initGame(services) {
 		// Interface.cpp:2730–2800. Resource-free games may configure inventory manually.
@@ -194,8 +195,12 @@ export class Game extends Scriptable {
 		this.reputation = 0;
 		// Game.h — the party's shared gold pool.
 		this.partyGold = 0;
-		// "Difficulty Level" config (Interface dictionary); the host sets it.
-		this.difficulty = services.difficulty ?? 0;
+		// "Difficulty Level" config. Upstream has no Game field: every reader goes through
+		// `GetDictionary()["Difficulty Level"]` (Actor.cpp:1600–1601) and a load never touches
+		// that dictionary (Interface.cpp:2507–2621). The port keeps a field for the trigger and
+		// config readers, so it is seeded from the same store on every (re)construction —
+		// otherwise a load zeroed the player's setting (R15-2, r2105).
+		this.difficulty = Number(services.getDifficulty?.() ?? services.difficulty ?? 0);
 		this.banterBlockFlag = 0;
 		this.banterBlockTime = 0;
 		this.nextBored = 0;
@@ -288,6 +293,13 @@ export class Game extends Scriptable {
 	reset() {
 		this.resetScriptableState();
 		this.#initGame(this.services);
+		// Game.cpp:69–72 — a freshly constructed Game arms `core->GlobalScript`
+		// (`SetScript(core->GlobalScript, 0)`), and the in-place reset is what stands in for that
+		// constructor on a load. Without the re-arm `updateScripts` walks an empty script array
+		// and the global BCS (chapter, quest, banter, autosave logic) never runs again after the
+		// first load (R15-1, r2105).
+		const master = this.services.getMasterScript?.();
+		if (master) this.setScript(master, SCR.OVERRIDE);
 	}
 
 	/** FindPlayer / InStore / InParty (Game.cpp:161–169,239–258). */

@@ -5779,6 +5779,11 @@ export async function bootEngine({
 		// WMP from the resource manager). Calling it here reloaded nothing and logged a
 		// misleading "worldmap pair" warning at every boot.
 		game.setScript?.(getGlobalScript(), SCR.OVERRIDE);
+		// The two Interface stores a re-constructed Game re-reads: `UpdateMasterScript`'s script
+		// (Game.cpp:69–72) and the difficulty dictionary entry (Actor.cpp:1600–1601). Both are
+		// services so `Game#reset` reaches the live stores, not a snapshot (R15-1/2, r2105).
+		game.services.getMasterScript = () => getGlobalScript();
+		game.services.getDifficulty = () => dictionary.get("Difficulty Level") ?? 0;
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {
@@ -7073,12 +7078,18 @@ export async function bootEngine({
 	// day/night transition, Game.cpp:1512).
 	game.services.toggleViewsEnabled = (enabled, group) => toggleViewsEnabled(enabled, group);
 	game.services.playMovie = playGameMovie;
-	game.services.loadProgress = (percent) =>
+	game.services.loadProgress = (percent) => {
+		// A headless boot has no window manager and no video, so no loading screen can exist to
+		// show the progress of Interface::LoadGame's four steps (:2529,2531,2593,2612). Upstream
+		// always owns both; asking for the screen there would log an error per step (rule 12's
+		// honest refusal for a *real* host, noise for a test one).
+		if (!guiHooks.windowManager && !video) return;
 		interfaceLoadProgress(percent, {
 			useAsLibrary: Boolean(config.UseAsLibrary),
 			winmgr: guiHooks.windowManager ?? null,
 			video,
 		});
+	};
 
 	/**
 	 * The QF_ENTERGAME body of Interface::HandleFlags (Interface.cpp:858–884) after
@@ -8119,13 +8130,6 @@ export async function bootEngine({
 			getGlobal: (name, fallback) => game?.getGlobal?.(name, fallback) ?? fallback ?? 0,
 		});
 
-	function validateGamParty(records) {
-		const slots = new Set(records.map(({ partyOrder }) => partyOrder));
-		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
-		if (slots.size !== records.length || [...slots].some((slot) => slot >= 0xff))
-			throw new Error("Saved party has invalid slot numbers");
-	}
-
 	function loadedGameArea(gam) {
 		return resolveSavedGameArea(gam, {
 			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
@@ -8146,7 +8150,6 @@ export async function bootEngine({
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
-		validateGamParty(gam.party);
 		const [party, actors] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),
@@ -8161,6 +8164,7 @@ export async function bootEngine({
 		const newWorldMap = wmpBytes
 			? readCampaignWorldMap(wmpBytes, mapRef, wmpBytes2, mapRef2)
 			: readCampaignWorldMap(wmpBytes2, mapRef2);
+		game.services.loadProgress?.(20); // Interface.cpp:2593 — the WMP is open, the SAV unpack starts
 		const options = { saveAsOriginal: config.SaveAsOriginal, versionOverride };
 		const currentArea = party.length ? loadedGameArea(gam) : null;
 		requireActiveLoad("campaign");
@@ -8181,6 +8185,7 @@ export async function bootEngine({
 			gam.globals?.length ?? 0,
 		);
 		publishWorldMap(newWorldMap);
+		game.services.loadProgress?.(70); // Interface.cpp:2612 — the swap is complete
 		return gam;
 	}
 
@@ -8195,7 +8200,9 @@ export async function bootEngine({
 		resetForLoad();
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
-		validateGamParty(gam.party);
+		// No party-slot validation: GAMImporter.cpp:341,460 imports what the data holds and
+		// Game::ConsolidateParty (Game.cpp:304–318) repairs the numbering on EnterGame. The
+		// port's hard refusal rejected saves GemRB loads (R15-5, r2105).
 		// Port addition (debugging aid): what is being restored.
 		logger.message(
 			"SaveGame",
@@ -8204,10 +8211,7 @@ export async function bootEngine({
 			gam.npcs.length,
 			savBytes?.length ?? 0,
 		);
-		// LoadGame (Interface.cpp:2530): the saved files of the previous game leave the cache
-		for (const key of [...cacheDirectory.keys()])
-			if (key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) && savedExtension(key))
-				cacheDirectory.delete(key);
+		// Interface.cpp:2530's cache purge runs in resetForLoad, for both load arms (R15-4, r2105).
 		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
 		const extractor = archive.createAREExtractor();
 		const source = createSavedResourceSource(archive, compression, extractor);
@@ -8219,6 +8223,7 @@ export async function bootEngine({
 			: wmpBytes;
 		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
 		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
+		game.services.loadProgress?.(20); // Interface.cpp:2593 — the WMP is open, the SAV unpack starts
 		const currentArea = loadedGameArea(gam);
 		const areaType = extToType("are");
 		const areaBytes =
@@ -8258,6 +8263,7 @@ export async function bootEngine({
 		++auxLoad;
 		tlkImporter.overrideTlk = auxiliary;
 		publishWorldMap(newWorldMap);
+		game.services.loadProgress?.(70); // Interface.cpp:2612 — strings->OpenAux() done
 		return gam;
 	}
 
@@ -8272,9 +8278,24 @@ export async function bootEngine({
 	 * search path — and the importer's fresh-game guard tripped (found-issues RELOAD-1…3).
 	 */
 	function resetForLoad() {
-		tokenDictionary.clear(); // :2505 — tokens.clear()
-		// :2519 — game = std::move(newGame), in place (Game#reset; the port keeps the identity)
+		// Interface.cpp:2515 — LoadGame's own first write: every cached store is saved back
+		// before the game dies, so a shop changed in the outgoing session keeps its inventory
+		// instead of losing it to the reset (R15-3, r2105).
+		gameData.saveAllStores();
+		game.services.loadProgress?.(10); // Interface.cpp:2529
+		// :2530 — `if (!config.KeepCache) DelTree(config.CachePath, true)`: the WHOLE cache tree
+		// leaves on both load arms. The port deleted one arm's saved extensions only, so a
+		// campaign load kept the previous session's `.are`/`.sto` in the first search-path entry
+		// (R15-4, r2105).
+		if (!config.KeepCache)
+			for (const key of [...cacheDirectory.keys()])
+				if (key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`)) cacheDirectory.delete(key);
+		game.services.loadProgress?.(15); // Interface.cpp:2531
+		tokenDictionary.clear(); // :2517 — tokens.clear()
+		// :2608 — game = std::move(newGame), in place (Game#reset; the port keeps the identity)
 		game.reset();
+		// Game#reset re-arms the master script (Game.cpp:69–72) and re-seeds the difficulty from
+		// the dictionary (Actor.cpp:1600–1601) through the two services wired below (R15-1/2).
 		// :2507 — calendar = std::make_unique<Calendar>()
 		if (script?.runtime) script.runtime.calendar = makeCalendar();
 		// :2533 — saveGameAREExtractor = SaveGameAREExtractor(sg); the importer replaces it
@@ -8286,7 +8307,7 @@ export async function bootEngine({
 	/**
 	 * Port addition: the extracted SAV source is one per load and belongs to the game that
 	 * loaded it. Upstream extracts into `CachePath` and deletes that tree instead
-	 * (`Interface.cpp:2509`); a JS source object leaves with the game, or the next load
+	 * (`Interface.cpp:2530`); a JS source object leaves with the game, or the next load
 	 * would serve the previous save's ARE tables (found-issues RELOAD-3).
 	 */
 	function dropSaveSource() {

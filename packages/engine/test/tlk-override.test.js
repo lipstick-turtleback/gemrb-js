@@ -490,10 +490,11 @@ for (const [edition, data, optIn] of [
 		invalidView.setUint16(partyOffset + 0x160 + 2, 0, true);
 		// Boot after the broken-table case because LoadGame publishes only to the active Interface.
 		const eng = await boot();
-		await assert.rejects(
-			eng.loadSavedGame({ gam: invalidSlots, sav, wmp: wmpInput }),
-			/invalid slot numbers/,
-		);
+		// A duplicate/zero party order is NOT a refusal: GAMImporter imports what the data holds
+		// and Game::ConsolidateParty (Game.cpp:304–318) repairs the numbering on EnterGame
+		// (R15-5, r2105 — the port's own throw used to stand here).
+		await eng.loadSavedGame({ gam: invalidSlots, sav, wmp: wmpInput });
+		assert.equal(eng.game.pcs.length, 2, "the malformed save still loads");
 		await eng.loadSavedGame({ gam, sav, wmp: wmpInput });
 		const pc = eng.game.getPC(1);
 		assert.equal(eng.game.currentArea, areaName);

@@ -379,7 +379,7 @@ active and an actor under the pointer, the click arms the mode the hover cursor
 already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 
 **Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
-`Door#getCursor` (`core/Scriptable/Door.js:219`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
+`Door#getCursor` (`core/Scriptable/Door.js:220`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
 `getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
 dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
 path (r1058). **Two links are still missing on the host side**: `GameControl` is not a

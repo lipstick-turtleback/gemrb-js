@@ -77,7 +77,7 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
   is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
-  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:436–452`)
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:437–453`)
   masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
   with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
   `stamps` pair to keep in step — the tile props own the byte.)
@@ -337,13 +337,13 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the actor is already disarming (`:195–198`), and on the `TRAP_NPC` side match calls
   `TriggerTrap` (`:130–148`) before marking the object (`:200–209`).
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
-  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1138`; the page used to call it
+  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1150`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
   (the `picklock` and `removetraps` actions, `ActionLinks.js:6451,8044`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
-  (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
+  (`core/Scriptable/Door.js:465–468`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
   polygon (`core/Scriptable/Door.js:67–86`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
@@ -455,6 +455,12 @@ Door half of the law; the full trap-detection law (virtual table,
 `mechanics/characters/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
 for it.
 
+- The IWD2 workaround `AREImporter.cpp:918–925` is part of the door read: two `ar6051` doors act as
+  switches, so `AR6051_Lava_Switch` and `AR6051_Acid_Switch` get `DOOR_DETECTABLE` forced on with
+  `trapDetect = 30` and `trapDetected = 0`, because the original checks the bit and no script sets it
+  while the records arrive marked detected (upstream's own comment: "it's just bonkers"). Without the
+  three writes both trap doors are invisible to detection and can never be disarmed (`R15-01`, r2105;
+  pinned by `r2105-round15-pins.test.js`).
 - `Door::CanDetectTrap` (`Door.cpp:137–142`): `(Flags & DOOR_DETECTABLE)
 && Trapped` — the trap-detection difficulty word is irrelevant to the
   door override. Ported as `Door.canDetectTrap()`; `thieving.js

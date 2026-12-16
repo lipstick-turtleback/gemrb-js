@@ -380,7 +380,10 @@ for (const [edition, install, env] of [
 		stepSlider(gameplay.getControl(3), -1);
 		assert.equal(ref("Keyboard Scroll Speed"), 45);
 		stepSlider(gameplay.getControl(12));
-		assert.equal(eng.game.difficulty, 1);
+		// The slider starts from the store the engine reads: `Difficulty Level` is 3 in this
+		// install's config at boot, so one step lands on 4 (`Actor.cpp:1600–1601`; the field
+		// used to start at 0 and disagree with the dictionary — R15-2, r2105).
+		assert.equal(eng.game.difficulty, 4);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
 		pressOption(gameplay.getControl(6));

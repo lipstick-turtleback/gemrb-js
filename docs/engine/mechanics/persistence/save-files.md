@@ -330,7 +330,7 @@ The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
 Each area local uses an 84-byte record with a 40-byte tail after its
 value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
-`Game.getMap(ref, change)` (`core/Game.js:482–513`): a cached saved ARE is
+`Game.getMap(ref, change)` (`core/Game.js:494–525`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
 AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a
@@ -667,7 +667,16 @@ in place:
 - Both `loadSavedGame` and `loadCampaignTemplate` call it, so loading twice in one
   engine equals loading once: the roster (campaign NPCs included, once), gold,
   locals and tokens are those of a fresh boot of the same slot, and the reloaded
-  game can be saved again. `GAMImporter.importGame`'s empty-game check is kept as
+  game can be saved again.
+- The prologue also does what upstream does _around_ the new objects: it saves
+  every cached store (`Interface.cpp:2515`, so a shop changed in the outgoing
+  session keeps its inventory), deletes the whole cache tree unless `KeepCache`
+  (`:2530`, both arms), and — because the port's `Game#reset` stands in for the
+  constructor — re-arms the master script the constructor armed
+  (`Game.cpp:69–72`) and re-seeds the difficulty from the Interface dictionary
+  (`Actor.cpp:1600–1601`). Those four were lost or partial before r2105
+  (`R15-1…4`). The four `LoadProgress` steps now report to the loading screen
+  (`:2529,2531,2593,2612`). `GAMImporter.importGame`'s empty-game check is kept as
   an invariant that proves the reset happened.
 - `Interface::QuitGame`'s `game.reset()` (`:2491`) is the same call but its
   `gameReset` seam stays unsupplied: the host returns to the start screen in

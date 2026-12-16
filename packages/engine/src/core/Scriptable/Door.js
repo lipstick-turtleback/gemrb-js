@@ -175,7 +175,8 @@ export class Door extends Highlightable {
 
 	/**
 	 * `core->GetAudioPlayback().Play(sound, AudioPreset::Spatial, SFXChannel::Actions, pos)`
-	 * (Door.cpp:157,163 for lock/unlock, :116,122 for open/close). r1694f: the port passed only
+	 * (Door.cpp:152,158 for lock/unlock, :110,115 for open/close; the port named :157/:163/:116/
+	 * :122 — guards and a comment — until R15-02, r2105). r1694f: the port passed only
 	 * (ref, pos), so the seam's `preset`/`channel` stayed undefined and every door sound lost
 	 * its spatial preset and the Actions channel — a positional door creak became a generic
 	 * one-shot on whatever channel the host defaulted to.

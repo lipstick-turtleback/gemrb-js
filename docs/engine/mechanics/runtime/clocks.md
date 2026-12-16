@@ -62,16 +62,16 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
-| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:969`        |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:981`        |
 | Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8239`      |
 | The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8257–8259` |
 | Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8095,8105` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:765,828`    |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:633`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:966`        |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1799`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1667`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1707–1732`  |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:777,828`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:645`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:978`        |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1811`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1679`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1719–1744`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
@@ -79,7 +79,7 @@ runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, whe
 side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1000–1002` for the hour-crossing effects and `:1027–1031` for the tileset
+`Game.js:1012–1014` for the hour-crossing effects and `:1027–1031` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
 
 ### Save and load

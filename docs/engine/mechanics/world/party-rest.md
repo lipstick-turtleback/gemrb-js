@@ -56,7 +56,7 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
   feature, not a port regression — do not "fix" it against the oracle.
 
 The port adds one guard upstream does not have: when the leader has no current area it denies
-MayNotRest (`core/Game.js:815–817`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
+MayNotRest (`core/Game.js:827–829`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
 [`party-rest.area.test.js`](../../../tests/world/party-rest.area.test.js) pins the three fields,
 both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
 the outdoor early return skips that scan entirely).
@@ -72,7 +72,7 @@ were consumed, the pass bails before touching anyone (`Game.cpp:1869–1871`): a
 rest restores **nothing** — no `ClearPath`, no `Heal`, no `Rest`, no `PartyRested`, no
 `CastOnRest`, and `RestParty` returns before the dream, movie, healing summary, `PartyRested` and
 the HOUR token. The port's private pass returns `{slept: 0}` before its loop
-(`core/Game.js:838–839`) and the wrapper returns false on `slept !== 8` (`:951`). A **partial**
+(`core/Game.js:850–851`) and the wrapper returns false on `slept !== 8` (`:951`). A **partial**
 rest is the opposite arm: it heals `max(1, trunc(hp × slept / H))` (zero HP keeps its full-heal
 meaning), calls `Rest(slept)` so detox and item recharge follow the partial rules, suppresses the
 repeat, emits no `PartyRested`, and also returns without presentation
@@ -147,7 +147,7 @@ GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs. **Both summaries go through the `ieStrRef` overload** — `DisplayString(GetStringReference(idx), WHITE, STRING_FLAGS::NONE)` (`Game.cpp:1937–1938`, `:1952–1953`) — whose INVALID guard (`DisplayMessage.cpp:203`) drops the line. BG2:EE's `strings.2da` stores HEALING_REST and HEALING_REST_FULL (rows 193/194) as `-1`, so **a BG2:EE rest prints no healing summary at all**; classic profiles ship the strings and do print it. Using the HCStrings overload (`DisplayConstantString`) instead prints an empty line _and_ adds the SOUND flag there, which is what this port did until **R-02** (r2099); [the rest-message test](../../../../packages/engine/test/r2099-rest-healing-message.test.js) pins the INVALID drop, the absence of the sound flag, and the classic preservation case.
 2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
-   during those extra passes (`core/Game.js:986–991`, `:993–996`); it is **not** a pass bound. Neither
+   during those extra passes (`core/Game.js:998–1003`, `:993–996`); it is **not** a pass bound. Neither
    the oracle nor the port counts repeats: the loop ends only when `CastOnRest` answers false, so a
    script that keeps answering true with unmet need never terminates — a termination risk in this
    source loop, inherited by the port verbatim. The

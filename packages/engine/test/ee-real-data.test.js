@@ -556,10 +556,12 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// those refusals and nothing else. r1522: GemRB.LoadWindow is now a real binding
 	// (GUIScript.cpp:520–529) that refuses with its own log when no manager is
 	// attached, and LoadScreen then reports the missing window (rule 12, twice).
+	// r2105: with no window manager and no video there is no loading screen at all, so the
+	// `loadProgress` seam returns before `Interface::LoadProgress` (which would log its own
+	// refusal); the two GUI refusals below stay, they are the honest ones.
 	const headless = [
 		"ERROR [GUIScript] LoadWindow(0, guils): no window manager attached",
 		"ERROR [LoadScreen] StartLoadScreen: window 0 of pack guils not found",
-		"ERROR [Interface] LoadProgress: window manager or video seam unavailable",
 	];
 	// Lazy table loads during area boot add the same upstream 2DA V2.0 signature
 	// warnings (2DAImporter.cpp:25–30, r1390) — pin them separately, then require

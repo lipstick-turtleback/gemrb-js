@@ -63,7 +63,7 @@ These ledger notes were spot-checked against the tree for this plan:
   `SanitizeItem`, `ResolveRandomItem` and autopause as unported. All of them resolve in the engine,
   and the §3.3 move has since put every definition in `core/Interface.js` (`getRumour` `:1221`,
   `canUseItemType` `:1017`, `sanitizeItem` `:2858`), with `boot.js` keeping only the injection wiring.
-- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:152–158` carries
+- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:153–159` carries
   the `Game.cpp:73–74` weather particle system, and banter is pinned by `game-banter.test.js`.
 - PST `Overlay`, which the ledger lists as missing, is ported at `PSTOpcodes.js:669`.
 - `port-status.md` printed "Round **1617** · 2026-11-29" in its header after r1766; the generator now
@@ -1477,7 +1477,7 @@ The order follows AGENTS.md "Default target and sequencing".
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3759` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:5791`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
+   `boot.js:5796`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -2137,7 +2137,7 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5915`) is followed by
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5920`) is followed by
     `installPythonBindings(svc)` (`GUIScript.js:4529`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
@@ -2462,7 +2462,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6758`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6763`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
@@ -2637,7 +2637,7 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     whose stand-in member called `eng.createMovement` — so the authored click worked and the defect hid —
     but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the plain facade, so that
     pane refused every destination. The binding behind the real name was itself broken: it read
-    `gs.game?.currentArea`, the area-name **string** (`Game.js:225`), instead of `Game::GetCurrentArea()`,
+    `gs.game?.currentArea`, the area-name **string** (`Game.js:230`), instead of `Game::GetCurrentArea()`,
     so it always answered `scriptError(…, "no map")`. The law is one module-level function in
     `plugins/GUIScript` now (feature-selected travel mode, the asynchronous `prepareArea` platform seam
     with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
