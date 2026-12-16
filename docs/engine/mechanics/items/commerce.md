@@ -68,6 +68,35 @@ The price arithmetic itself was measured and is exact: 11 760 comparisons of
 mercantile on/off) gave 0 mismatches, including the 20 % depreciation floor, the
 jewellery exemption and the 1 gp bump.
 
+## Gold: every transaction writes an absolute total, and none of them speaks
+
+`GUISTORE.py` never calls `AddGold`. Each transaction writes the **absolute** party total
+through `GemRB.GameSetPartyGold`: the purchase at `:1084`, the sale sum at `:1131`, the
+identify charge at `:1483`, the temple donation at `:1822`, the healing price at `:1883`, the
+drink at `:1925`, the cure at `:1939`. `GameSetPartyGold`'s default arm is a bare assignment,
+`game->PartyGold = Gold` (`GUIScript.cpp:4900–4913`), and `PartyGold` is an `ieDword`
+(`Game.h:257`) — so the write wraps like C++ and never clamps. Only the function's optional
+`flag` arm calls `Game::AddGold`, which is the one that clamps at zero **and floats
+`GotGold`/`LostGold`** (`Game.cpp:1414–1426`). Consequence a player sees: a shop transaction is
+silent in the message window. Buy a sword, sell a gem, rent a room — no gold line appears, and
+the remaining gold is the arithmetic result, never "clamped to what you had". The port used
+`addGold` at six store paths until r2097 and printed a gold float on every one of them
+(`TRADE-STORES-5`); `StoreSession#setGold` is now the port's `GameSetPartyGold` arm.
+
+The **container deposit** shares the shop arm's vanish rule (`GUIScript.cpp:7588–7593`): the
+item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it into the store —
+"well, it shouldn't be sold at all, but if it is here it will vanish!!!". The selected bit is
+cleared only inside that guard. The port's bag arm added unconditionally until r2097
+(`TRADE-STORES-7`); pinned by `r2097-store-gold.test.js`.
+
+Two rows stay open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
+(r1920): upstream pays `GetRealPrice("buy")` even when the left store is a container, so
+stuffing an item into a bag mints its price, and the port deliberately pays 0. **TRADE-STORES-6**
+is the sell-sum multiplier: upstream applies `Price *= Slot['Purchased']` only when
+`Bag = GemRB.GetStore(STORE_BAG)` — the _righthand_ bag — is the open pane, and the port keys it
+on the left store being a container because it has no `GetStore(STORE_BAG)` mirror at all
+(`grep STORE_BAG` over `packages/engine/src` → 0 real hits).
+
 ## Identification, theft, and drinks
 
 - **Identify.** The debit is aggregate, not per item: `IdentifyPressed`

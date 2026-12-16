@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T04:10Z · Round 10 — store money (moved from the live ledger, rule 18)
+
+| id             | Sev | Port location                                                   | Oracle cite                                       | Finding                                                                                                                                                                                                           | Status      |
+| -------------- | --- | --------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| TRADE-STORES-5 | P3  | `StoreSession.js` gold writes (`:330,:560,:579,:671,:680,:689`) | `GUIScript.cpp:4900–4913` vs `Game.cpp:1414–1426` | Every store gold write uses `Game.addGold` (clamp at 0 + `GotGold`/`LostGold` float) where GUISTORE assigns the absolute total with `GameSetPartyGold`, so each transaction prints a gold message GemRB does not. | fixed r2097 |
+| TRADE-STORES-7 | P4  | `StoreSession.js` bag branch of `#sell`                         | `GUIScript.cpp:7582–7596`                         | The container deposit path skips the `Expired`/`RESELLABLE` vanish rule the shop branch implements; the port is the kinder side.                                                                                  | fixed r2097 |
+
 ## 2026-12-16T02:40Z · Round 9 — the spell picker's chargen limbs (moved from the live ledger, rule 18)
 
 | id    | Sev | Port location                               | Oracle cite                       | Finding                                                                                                                                                                                                                                                                                  | Status |

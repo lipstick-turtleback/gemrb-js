@@ -351,7 +351,7 @@ export class StoreSession {
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		if (!this.#addStoreItem(pc, si, qty, StoreActionType.BuySell))
 			return { ok: false, reason: "space" };
-		this.game.addGold(-cost);
+		this.#setGold(this.game.partyGold - cost);
 		return { ok: true, cost };
 	}
 
@@ -581,7 +581,7 @@ export class StoreSession {
 		const result = this.#sell(pc, slotIndex);
 		// ChangeStoreItem itself moves no gold; SellPressed credits SellSum once
 		// (GUISTORE.py:1131) — a single sale credits its own quote here.
-		if (result.ok && result.gain) this.game.addGold(result.gain);
+		if (result.ok && result.gain) this.#setGold(this.game.partyGold + result.gain);
 		return result;
 	}
 
@@ -600,7 +600,7 @@ export class StoreSession {
 			if (!result.ok) failure ??= result;
 		}
 		const sum = quotes.reduce((a, q) => a + (q ?? 0), 0);
-		if (sum) this.game.addGold(sum);
+		if (sum) this.#setGold(this.game.partyGold + sum);
 		return failure ?? { ok: true, gain: sum };
 	}
 
@@ -622,6 +622,17 @@ export class StoreSession {
 		return this.salePrice(item, pc);
 	}
 
+	/**
+	 * GemRB.GameSetPartyGold's assigning arm (GUIScript.cpp:4900–4913) — the seam every
+	 * GUISTORE transaction uses (`:1084`, `:1131`, `:1483`, `:1822`, `:1883`, `:1925`, `:1939`).
+	 * It is a bare assignment to `ieDword PartyGold` (Game.h:257): no clamp, and no
+	 * GotGold/LostGold float, which is `Game::AddGold`'s arm (Game.cpp:1414–1426) and what the
+	 * shop used to call, printing a message on every purchase (TRADE-STORES-5).
+	 */
+	#setGold(total) {
+		this.game.partyGold = total >>> 0;
+	}
+
 	#sell(pc, slotIndex, quote) {
 		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
 		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
@@ -640,8 +651,14 @@ export class StoreSession {
 			if (reason) return { ok: false, reason };
 			const taken = pc.inventory.removeItem(slotIndex);
 			if (!taken) return { ok: false, reason: "missing" };
-			taken.Flags &= ~IE_INV_ITEM.SELECTED;
-			this.store.addItem(taken, this.storeServices);
+			// GUIScript.cpp:7588–7593 — the same vanish rule as the shop arm below: an expired
+			// or non-resellable item leaves the inventory without landing in the container
+			// ("well, it shouldn't be sold at all, but if it is here it will vanish!!!");
+			// the selected bit is cleared only inside that guard, exactly upstream
+			if (!taken.Expired && taken.Flags & IE_INV_ITEM.RESELLABLE) {
+				taken.Flags &= ~IE_INV_ITEM.SELECTED;
+				this.store.addItem(taken, this.storeServices);
+			}
 			return { ok: true, gain: 0 };
 		}
 		if (!(this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.Sell))
@@ -692,7 +709,7 @@ export class StoreSession {
 		const cost = this.getRoomPrice(tier);
 		if (cost === null || cost < 0) return { ok: false, reason: "unavailable" };
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		this.game.addGold(-cost);
+		this.#setGold(this.game.partyGold - cost);
 		return { ok: true, cost };
 	}
 
@@ -701,7 +718,7 @@ export class StoreSession {
 		const d = this.store.getDrink(index);
 		if (!d) return { ok: false, reason: "missing" };
 		if (this.game.partyGold < d.Price) return { ok: false, reason: "gold", cost: d.Price };
-		this.game.addGold(-d.Price);
+		this.#setGold(this.game.partyGold - d.Price);
 		return { ok: true, cost: d.Price };
 	}
 
@@ -710,7 +727,7 @@ export class StoreSession {
 		const c = this.store.getCure(index);
 		if (!c) return { ok: false, reason: "missing" };
 		if (this.game.partyGold < c.Price) return { ok: false, reason: "gold", cost: c.Price };
-		this.game.addGold(-c.Price);
+		this.#setGold(this.game.partyGold - c.Price);
 		this.sv.applySpell?.(c.CureResRef, target, owner, 0);
 		return { ok: true, cost: c.Price };
 	}

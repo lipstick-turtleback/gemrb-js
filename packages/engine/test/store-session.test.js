@@ -60,7 +60,12 @@ function make(over, space = true, gold = 1000) {
 	};
 	const game = {
 		partyGold: gold,
+		// TRADE-STORES-5: the shop must never reach `Game::AddGold` (Game.cpp:1414–1426) —
+		// GUISTORE writes the absolute total through GameSetPartyGold (GUIScript.cpp:4900–4913),
+		// which floats no GotGold/LostGold message.
+		goldCalls: [],
 		addGold(n) {
+			this.goldCalls.push(n);
 			this.partyGold += n;
 		},
 	};
@@ -119,6 +124,26 @@ test("buy: stock decrements, sold-out entries vanish, no space refunds nothing",
 	assert.equal(full.sess.store.items[0].Flags & IE_INV_ITEM.SELECTED, IE_INV_ITEM.SELECTED);
 	assert.equal(full.game.partyGold, 1000);
 	assert.equal(make({ flags: 0x4 }).sess.buy(make().pc, 0).reason, "not-for-sale");
+});
+
+test("shop money is written absolutely and floats no gold message (TRADE-STORES-5)", () => {
+	const t = make();
+	t.sess.store.items[0].Flags |= IE_INV_ITEM.SELECTED;
+	assert.equal(t.sess.buy(t.pc, 0).ok, true);
+	assert.equal(t.game.partyGold, 900, "the purchase debits its cost exactly");
+	assert.deepEqual(t.game.goldCalls, [], "and never calls AddGold, so nothing floats");
+
+	const stack = {
+		ItemResRef: "SW1H01",
+		Usages: [4, 0, 0],
+		Flags: IE_INV_ITEM.DESTRUCTIBLE | IE_INV_ITEM.IDENTIFIED,
+	};
+	t.slots.length = 0; // the bought copy is not resellable; sell this one
+	t.slots.push(stack);
+	const gain = t.sess.salePrice(stack);
+	assert.deepEqual(t.sess.sellSelected(t.pc, [0]), { ok: true, gain });
+	assert.equal(t.game.partyGold, 900 + gain, "the sale credits its quote");
+	assert.deepEqual(t.game.goldCalls, [], "silently");
 });
 
 test("a partial purchase keeps earlier copies but charges no gold; batch sales use the displayed quote", () => {
