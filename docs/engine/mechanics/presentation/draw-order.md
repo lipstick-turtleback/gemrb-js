@@ -43,7 +43,12 @@ matches it. Bottom → top:
 ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    Background flag `AreaAnimation.cpp:126`) — are drawn before anything
    else (`Map.cpp:987`, `1014–1017`). Other area animations do _not_ get a
-   pass here; they join the depth sort below.
+   pass here; they join the depth sort below. Both passes walk the map's one
+   animation list in list order, and that list is `Map::AddAnimation`'s
+   insertion order (`Map.cpp:1588–1598`): equal heights are drawn in the
+   reverse of the ARE's file order, and every load reverses them again — the
+   oracle's tie-break, so nothing to match or fix
+   ([ARE entities](../resources/are-entities.md#37-area-animation-areimportercpp1184-76-b)).
 5. **Info-point / container / door / trap outlines** (`Map.cpp:1021`,
    colors + "traps always take precedence" `GUI/GameControl.cpp:540–555`).
 6. **The interleaved entity loop** (`Map.cpp:1024–1148`): actors, ground

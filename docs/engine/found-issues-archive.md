@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T16:40Z · Round 43 — SL39-F3 disproven: the area-animation order flip is `Map::AddAnimation`'s tie-break (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · measured on the retail install over three load cycles: the live order equals a transcription of `Map.cpp:1588–1598` applied to the ARE's own record order in every cycle, the shipped AR0602 file order is not height-sorted, and the equal-height runs flip once per load and back again (period 2) — the oracle's own insertion tie-break, drawn in the same order by `Map.cpp:987–1019`.
+
+| SL39-F3 | P4 | `plugins/AREImporter/AREImporter.js:514–548`/`:843–866`, `core/Map.js:1954–1977` | `AREImporter.cpp:1184–1222`/`:2282–2314`, `Map.cpp:1587–1600` | A load→save round trip permutes the area-animation table (AR0602: 30 records; the fresh-map order equals save A, a reloaded order does not — equal-height groups reverse), which changes blit/draw order. Mechanism not isolated (suspect the second `parseAreEntities` at `boot.js:8348–8355`). | disproven (round 43: `Map::AddAnimation` inserts before the first element whose `GetHeight() >= Height`, so equal heights reverse on every load; the writer re-emits the live order, and the second `parseAreEntities` discards its result — 14/14 differential points against the transcribed loop over three cycles) |
+
 ## 2026-12-16T20:20Z · Round 42 — SL39-F4 disproven: the saved portraits are gated on the video driver (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round42-save-portraits-2026-12-16.md) · pins [`r2136-round42-save-portraits-pins.test.js`](../../packages/engine/test/r2136-round42-save-portraits-pins.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · both halves are pinned: with a `Video` stub the slot carries `PORTRT0.bmp` at the source portrait's size and `SaveGame.getPortrait(0)` answers a sprite; without one `copyPortrait` answers null, no file is written and the boot logs "No Video Driver Available".

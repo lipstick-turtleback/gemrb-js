@@ -21,7 +21,32 @@ and the saved ARE byte-identical; live equipping is untouched (the unit cases pi
 items, a re-equip after removal, and the counted claim).
 
 `SL39-F2` (unapplied `zoomLevel`), `SL39-F3` (area-animation order) and `SL39-F4` (no portraits in a
-slot) stay open below.
+slot) were still open then; all three are closed now (rounds 41, 43 and 42 — see the
+[verification history](found-issues-archive.md)).
+
+## 2026-12-16T16:40Z · Round 43 — SL39-F3 disproven: the area-animation order flip is `Map::AddAnimation`'s tie-break
+
+[Audit](archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1640z--round-43--sl39-f3-disproven-the-area-animation-order-flip-is-mapaddanimations-tie-break-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
+
+The round-39 lane saw AR0602's 30 animation records come back in a different order after a
+save and reload, and suspected the load's second `parseAreEntities` pass. That pass
+(`boot.js:8348–8355`) decodes the saved area and **discards** the result — it touches no map.
+
+The real cause is the oracle's own insertion law. `Map::AddAnimation` (`Map.cpp:1588–1598`)
+scans from the front and stops at the first element whose `GetHeight()` is _not_ smaller,
+so a record whose height is already in the list lands **before** its equals: every
+equal-height run comes out reversed. `AreaAnimation::GetHeight` (`AreaAnimation.cpp:124–127`)
+answers `ANI_PRI_BACKGROUND` (-9999, `AreaAnimation.h:18`) for a `Background` record
+(`:41`, `0x100`), so all twenty of AR0602's background layers are one bucket. The reader
+calls `AddAnimation` per record (`AREImporter.cpp:1226`) and the writer re-emits the live
+order (`:2282–2314`), so a _non_-height-sorted shipped ARE is sorted on load and its
+equal-height runs flip on every reload — measured with period 2 over three cycles.
+
+Consequences: none to fix. The record multiset, every height and the draw walk
+(`Map.cpp:987–1019`, the same list in the same order) are unchanged, and the flip is what
+GemRB does. Pinned synthetically (ascending order, the equal-height reversal, the
+`Background` bucket ahead of negative heights, `UseAsLibrary` push_back) and against the
+real install over three load cycles.
 
 ## 2026-12-16T20:20Z · Round 42 — SL39-F4 disproven: the saved portraits are gated on the video driver
 
@@ -52,7 +77,8 @@ fresh game's default (100) resets a control left zoomed by the previous session.
 
 Measured on the retail disc: save at 150 → load → control 150 → save again → the slot still holds
 150 (before the fix: 100). Zero still means the default (`GAMImporter.cpp:148–149`). `SL39-F3`
-(area-animation order) and `SL39-F4` (no portraits in a slot) stay open.
+(area-animation order) and `SL39-F4` (no portraits in a slot) were open at the time; both are closed
+by round 43 and round 42 (see the [verification history](found-issues-archive.md)).
 
 ## 2026-12-16T16:20Z · Round 39, save/load lane — four field findings, none fixed yet
 
@@ -62,9 +88,10 @@ A read-only lane drove the port's real save/load path and diffed every persisted
 consolidated report is committed (rule 20) before any fix; the probes stay gitignored under
 `grb-tmp/round39/saveload/`.
 
-| id      | sev | port location                                                                    | oracle cite                                                   | finding                                                                                                                                                                                                                                                                                          | status |
-| ------- | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| SL39-F3 | P4  | `plugins/AREImporter/AREImporter.js:514–548`/`:843–866`, `core/Map.js:1954–1977` | `AREImporter.cpp:1184–1222`/`:2282–2314`, `Map.cpp:1587–1600` | A load→save round trip permutes the area-animation table (AR0602: 30 records; the fresh-map order equals save A, a reloaded order does not — equal-height groups reverse), which changes blit/draw order. Mechanism not isolated (suspect the second `parseAreEntities` at `boot.js:8348–8355`). | open   |
+All four rows are closed: `SL39-F1` (fixed r2134, the owner's bounded-saves deviation),
+`SL39-F2` (fixed r2135), `SL39-F3` (disproven, round 43 — `Map::AddAnimation`'s tie-break) and
+`SL39-F4` (disproven, round 42 — the video driver gates the portraits). Each row stands verbatim in
+the [verification history](found-issues-archive.md), newest first.
 
 ## 2026-12-16T14:40Z · Round 36 — the IWD2 journal's date arithmetic (no open rows)
 

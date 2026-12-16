@@ -264,6 +264,24 @@ order is startchance _then_ skipcycle, the struct declares them the other way
 round — palette ResRef(8), unknown dword. Record-relative offsets:
 flags 52, height 56, transparency 58, startFrameRange 60.
 
+**The live order is not the file order, and it is not stable across loads.**
+`GetAreaAnimation` hands each record to `Map::AddAnimation` as it reads it
+(`AREImporter.cpp:1226`), and that insert is an ordering pass (`Map.cpp:1588–1598`):
+scan from the front, stop at the first element whose `GetHeight()` is _not_ smaller,
+insert there. A height already in the list therefore lands **before** its equals, so a
+run of equal heights comes out reversed with respect to the file, and a shipped ARE that
+is not height-sorted (AR0602: 30 records starting with twelve `BUBBLES2`) is re-sorted on
+load. `GetHeight()` is the record's `height` except for a `Background` record
+(`0x100`), which answers `ANI_PRI_BACKGROUND` = -9999 (`AreaAnimation.h:18`,
+`AreaAnimation.cpp:124–127`) — one bucket ahead of every real height, negatives included.
+`PutAnimations` writes the live order back (`:2282–2314`), so the next load reverses those
+runs again: the order **flips every load and back every second one** (period 2), which is
+upstream's own behaviour, not a save bug (round 43 measured 14/14 against a transcription
+of the loop over three real cycles —
+[audit](../../archive/audits/audit-round43-area-animation-order-2026-12-16.md), pin
+`r2137-round43-area-animation-order.test.js`). `UseAsLibrary` skips the pass entirely
+(`Map.cpp:1588`, `push_back`).
+
 ### 3.8 Automap notes (`AREImporter.cpp:1262`, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
