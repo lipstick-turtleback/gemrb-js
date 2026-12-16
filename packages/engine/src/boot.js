@@ -175,6 +175,7 @@ import {
 	getGameControl as interfaceGetGameControl,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
+	getMouseScrollSpeed as interfaceGetMouseScrollSpeed,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
 	getRumour as interfaceGetRumour,
 	getString as interfaceGetString,
@@ -4743,15 +4744,24 @@ export async function bootEngine({
 			setWindowManager(windowManagerRef);
 		},
 	});
-	// The host measures refresh after boot. Until GUIOPT supplies a live
-	// speed, derive Interface::Main's step from the current measurement.
-	const getMouseScrollSpeed = () =>
-		liveMouseScrollSpeed ??
-		mouseScrollSpeed(
-			dictionary.get("Mouse Scroll Speed") ?? 10,
-			config.CapFPS ?? 0,
-			VideoDriver?.getDisplayRefreshRate?.() ?? 0,
-		);
+	// Interface::Main derives the edge-scroll step once (Interface.cpp:996–1013); from then on the
+	// canonical `Interface::mousescrollspd` is the law — `SetMouseScrollSpeed` writes it
+	// (`Interface.cpp:3541–3544`, the GUIOPT slider's `DisplayHelpMouseScrollingSpeed`,
+	// `GUIOPT.py:335–338`) and every consumer reads it (`:3546–3549`). The port kept a boot-private
+	// `liveMouseScrollSpeed` shadow plus a name-keyed branch in `setGameplayOption`, so the slider
+	// moved the shadow while `getMouseScrollSpeed()` stayed at its start value (round-53 OPT53-6).
+	let mouseScrollDerived = false;
+	const getMouseScrollSpeed = () => {
+		if (!mouseScrollDerived) {
+			mouseScrollDerived = true;
+			mouseScrollSpeed(
+				dictionary.get("Mouse Scroll Speed") ?? 10,
+				config.CapFPS ?? 0,
+				VideoDriver?.getDisplayRefreshRate?.() ?? 0,
+			);
+		}
+		return interfaceGetMouseScrollSpeed();
+	};
 	let dialogHandler = null; // assigned after the script runtime exists
 	// Interface::ResetActionBar (Interface.h:723–727): resetting the level and asking
 	// for the action-bar redraw are two halves of one call. Upstream clears only
@@ -4927,7 +4937,6 @@ export async function bootEngine({
 		hasFeature: hf,
 		strings2: altStringSeams,
 	});
-	let liveMouseScrollSpeed;
 	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
 	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
@@ -6428,9 +6437,6 @@ export async function bootEngine({
 		for (const window of guiHooks.windowManager?.windows ?? []) window.redrawControls(name);
 		if (name === "Difficulty Level") game.difficulty = value;
 		if (!startup) refreshActorConfig();
-		if (name === "Mouse Scroll Speed" && !startup) {
-			liveMouseScrollSpeed = value * 2; // Interface.cpp:3541–3544
-		}
 	}
 
 	let pendingMovie = null;
@@ -6654,9 +6660,16 @@ export async function bootEngine({
 			setOption: setGameplayOption,
 			// `gamedata` is the `defaults` reader SaveConfig opens itself
 			// (Interface.cpp:2399–2401); without it the dump had nothing to write (wave 19 W19-S1-02).
+			// `GemRB_SaveConfig` (`GUIScript.cpp:4294–4298`) runs `UpdateActorConfig()` *before* the
+			// dump — "Button doesn't trigger this in its OnMouseUp handler where it calls SetVar" —
+			// so a page that closed without the port's write-time refresh still persists the values
+			// the core actually derived. The seam had lost the call (round-53 OPT53-2).
 			saveConfig:
 				guiHooks.windowServices?.saveConfig ??
-				(() => saveConfig({ config, dictionary, gamedata: gameData })),
+				(() => {
+					refreshActorConfig();
+					return saveConfig({ config, dictionary, gamedata: gameData });
+				}),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
@@ -8630,7 +8643,14 @@ export async function bootEngine({
 			applySpell: actorServices.applySpell,
 			getDictionaryValue: (name, def) =>
 				name === "Difficulty Level" ? game.difficulty : (dictionary.get(name) ?? def),
+			// `core->GetDictionary().Set` — `Actor.cpp:1595`/`:1605` write "Difficulty Level" into
+			// the GUI dictionary itself ("also set it for GUIOPT"), so the slider, `SaveConfig`'s
+			// dump and `LUCommon`'s HP-roll gate all see the clamped value. This callback used to
+			// move only the port's `Game.difficulty` mirror, so Nightmare left the dictionary at
+			// 0 (the slider bound 0 of 6) and Story Mode left it at 3 (the HP roll then ran where
+			// upstream guarantees the maximum) — round-53 OPT53-1.
 			setDictionaryValue: (name, val) => {
+				dictionary.set(name, val);
 				if (name === "Difficulty Level") game.difficulty = val;
 			},
 		});

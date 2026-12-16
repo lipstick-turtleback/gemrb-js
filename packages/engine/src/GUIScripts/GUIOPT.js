@@ -255,6 +255,8 @@ function optHelp(svc, window, textId, strref) {
 /** OpenGameplayOptionsWindow (GUIOPT.py:292–344). Changes take effect as controls move. */
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:297
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:298
 	// GUIOPT.py:300 — OptHelpText(40, 18042) registers the OPTHELP alias and seeds the text;
 	// the helpers below read it back through GemRB.GetView, as upstream does (:138,:159).
 	const controls = optHelp(svc, window, 40, 18042);
@@ -267,6 +269,25 @@ export function openGameplayOptions(svc) {
 		Tooltips: (show) => {
 			show();
 			applyTooltipDelay();
+		},
+		// DisplayHelpMouseScrollingSpeed (`GUIOPT.py:335–338`): the help text, then
+		// `GemRB.SetMouseScrollSpeed(GemRB.GetVar("Mouse Scroll Speed"))` →
+		// `Interface::SetMouseScrollSpeed` (`Interface.cpp:3541–3544`). The row had no action at all
+		// and the live speed was delivered by a name-keyed branch in `setGameplayOption` instead
+		// (round-53 OPT53-6).
+		"Mouse Scroll Speed": (show) => {
+			show();
+			// `GemRB.SetMouseScrollSpeed` is a façade binding, like `SetGamma` above; a harness
+			// that omits it says so instead of dropping the write (rule 12).
+			if (typeof svc.SetMouseScrollSpeed !== "function") {
+				Log(LogLevel.ERROR, "GUIOPT", "DisplayHelpMouseScrollingSpeed: no SetMouseScrollSpeed");
+				return;
+			}
+			if (typeof svc.getVar !== "function") {
+				Log(LogLevel.ERROR, "GUIOPT", "DisplayHelpMouseScrollingSpeed: no GemRB.GetVar");
+				return;
+			}
+			svc.SetMouseScrollSpeed(Number(svc.getVar("Mouse Scroll Speed")) || 0);
 		},
 	};
 	for (const [id, label, name, help, variable, factor] of [
@@ -359,6 +380,8 @@ export function setGfxCorrection(svc) {
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
 	const window = svc.loadWindow(6, "GUIOPT"); // GUIOPT.py:134
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:135
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:136
 	const controls = optHelp(svc, window, 33, 18038); // GUIOPT.py:138
 	if (!svc.isEE) {
 		optSlider(window, controls, {
@@ -475,6 +498,8 @@ export function openVideoOptions(svc) {
  * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:212
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:213
 	const controls = optHelp(svc, window, 14, 18040); // GUIOPT.py:214
 	for (const [id, label, name, help, variable, liveVolume] of [
 		[1, 16, 16514, 18008, "Volume Ambients", 2],
@@ -522,6 +547,8 @@ export function openAudioOptions(svc) {
 /** OpenCharacterSoundsWindow (GUIOPT.py:242–282). */
 export function openCharacterSoundsWindow(svc) {
 	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:246
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:247
 	const controls = optHelp(svc, window, 16, 18041); // GUIOPT.py:248
 	for (const [id, label, name, help, variable] of [
 		[5, 20, 17138, 18015, "Subtitles"],
@@ -563,6 +590,8 @@ export function openCharacterSoundsWindow(svc) {
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
 export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:346
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:347
 	const controls = optHelp(svc, window, 28, 18043); // GUIOPT.py:349
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	const circleFeedback = "Circle Feedback";
@@ -610,6 +639,8 @@ export function openFeedbackOptions(svc) {
  * (control 6) and through RunFunction, like the other option pages. */
 export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:383
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:384
 	const controls = optHelp(svc, window, 15, 18044); // GUIOPT.py:386
 	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {

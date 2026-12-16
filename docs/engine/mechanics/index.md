@@ -193,14 +193,15 @@ covered twice, merge it into one page instead of adding a second.
 
 ### User interface and input
 
-| Chapter                                                                     | Scope                                                                               |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Interaction](interface/interaction.md)                                     | GemRB click law, cursor, right-click menu, mouse controls                           |
-| [Message window and action bar](interface/message-window-and-action-bar.md) | message-window CHU geometry, MWinBG art, scrollbar + display resize laws            |
-| [Window drawing](interface/window-drawing.md)                               | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition |
-| [Control drawing](interface/control-drawing.md)                             | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                             |
-| [Fonts](interface/fonts.md)                                                 | fonts.2da + how LoadFonts/GetFont resolves, glyph/color blit laws                   |
-| [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split     |
+| Chapter                                                                     | Scope                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [Interaction](interface/interaction.md)                                     | GemRB click law, cursor, right-click menu, mouse controls                                     |
+| [Message window and action bar](interface/message-window-and-action-bar.md) | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                      |
+| [Window drawing](interface/window-drawing.md)                               | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition           |
+| [Control drawing](interface/control-drawing.md)                             | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                                       |
+| [Fonts](interface/fonts.md)                                                 | fonts.2da + how LoadFonts/GetFont resolves, glyph/color blit laws                             |
+| [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split               |
+| [The options window](interface/options-window.md)                           | GUIOPT pages, `SUB_WIN`/borderless recipe, buddy labels, slider actions, the difficulty store |
 
 ### Examples and verification
 

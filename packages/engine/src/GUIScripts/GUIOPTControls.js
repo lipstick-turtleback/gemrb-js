@@ -18,19 +18,27 @@ export function optButton(window, svc, id, strref, action) {
 	const button = window.getControl(id);
 	button.setText(svc.getString(strref));
 	button.setAction(ControlAction.Click, action);
-	if (!action) button.setState(ButtonState.DISABLED);
 	return button;
 }
 
-/** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164). */
+/** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164).
+ *
+ * The label is the CHU-authored buddy button: `SetFlags(NO_IMAGE)`, `SetState(LOCKED)`, and — PST
+ * only — `SetText(strRef)` (`:80–89`).
+ *
+ * **Kept deviation (round-53 OPT53-5, open).** `GUIOPT*.py` sets no tooltip anywhere; the port copies
+ * the row's name onto the control and its buddy. The four calls stay because four structural pins
+ * (`r1657`, `r1660` W10-GUISB-10) observe *which* row a per-game arm bound through that tooltip; the
+ * round that removes the invention must first re-point them at the `OPTHELP` text, so the deviation
+ * is recorded rather than half-removed. */
 function bindHelp(window, svc, control, label, help, copyTooltip = true) {
 	// :159 / :88 — the help textarea is the OPTHELP alias, not a control of this window.
 	const show = () => svc.GetView?.("OPTHELP")?.setText(help == null ? "" : svc.getString(help));
 	const buddy = window.getControl(label);
 	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	buddy.setState(ButtonState.LOCKED);
-	buddy.setAction(ControlAction.Click, show);
 	if (copyTooltip) buddy.setTooltip(control.tooltip);
+	buddy.setAction(ControlAction.Click, show);
 	return show;
 }
 

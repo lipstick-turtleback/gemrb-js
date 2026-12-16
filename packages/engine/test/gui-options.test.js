@@ -319,8 +319,13 @@ for (const [edition, install, env] of [
 		await eng.loadCampaignTemplate();
 		const configuredSpeed = eng.dictionary.get("Mouse Scroll Speed");
 		assert.equal(eng.getMouseScrollSpeed(), Math.max(Math.trunc(configuredSpeed), 1) * 2);
-		// Pin the input value; the install's defaults need not be 10.
+		// Pin the input value; the install's defaults need not be 10. `Interface::Main` derives the
+		// step once (`Interface.cpp:996–1013`) and the canonical store is the law afterwards, so the
+		// pin moves the store the way the GUIOPT slider does — `GemRB.SetMouseScrollSpeed`
+		// (`GUIOPT.py:335–338`, `Interface.cpp:3541–3544`) — rather than rewriting the dictionary
+		// behind it (round-53 OPT53-6 retired the boot-private shadow that used to do that).
 		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
+		eng.guiScriptSvc().SetMouseScrollSpeed(10);
 		const pack = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
 		const manager = new WindowManager();
 		// GUIOPT ids only — GUISAVE:0 (opened by the Save Game button since r1659,
@@ -356,6 +361,10 @@ for (const [edition, install, env] of [
 			gs: eng.guiScript,
 			getOption: ref,
 			setOption: (name, value) => eng.setGameplayOption(name, value),
+			// GemRB.SetMouseScrollSpeed / GemRB.GetVar, the two bindings
+			// DisplayHelpMouseScrollingSpeed reaches (GUIOPT.py:335–338).
+			SetMouseScrollSpeed: (speed) => eng.guiScriptSvc().SetMouseScrollSpeed(speed),
+			getVar: (name) => eng.dictionary.get(name) ?? 0,
 			isDifficultyLocked: () => eng.game.hofMode,
 			saveConfig: () => persisted++,
 			// GUIOPT.py:454–456 / :450–453 — the buttons drive the engine mechanics now
