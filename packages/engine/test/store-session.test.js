@@ -253,6 +253,21 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	assert.deepEqual(r, { ok: false, reason: "caught", closed: true });
 	assert.equal(caught.calls.failed, 1);
 	assert.equal(caught.slots.length, 0);
+	// THF34-1 (r2127): the comparison is made on the value the *binding* reports. A skill whose
+	// stored dword wrapped negative is −7 upstream (GUIScript.cpp:6134–6137), so the same store
+	// catches it; reading the raw dword here would steal. The seam narrows (boot.js), this keeps
+	// the store's half of the law honest.
+	const negative = mk(-7, 50);
+	negative.sess.store.StealFailureChance = 0;
+	assert.deepEqual(negative.sess.steal(negative.pc, 0), {
+		ok: false,
+		reason: "caught",
+		closed: true,
+	});
+	assert.equal(negative.slots.length, 0);
+	const raw = mk(0xfffffff9, 50);
+	raw.sess.store.StealFailureChance = 0;
+	assert.equal(raw.sess.steal(raw.pc, 0).ok, true, "the un-narrowed dword would steal");
 	// a store that does not allow theft, or an unstealable entry
 	const closed = make({ flags: 0x7 });
 	closed.sess.sv.pickpocket = () => 100;

@@ -8901,9 +8901,11 @@ export async function bootEngine({
 						roll: interfaceRoll,
 						// `GemRB.GetPlayerStat (pc, IE_PICKPOCKET)` (GUISTORE.py:1591) resolves
 						// thieving ids through `GetSkill` in RULES_3ED games
-						// (GUIScript.cpp:214–215), so the seam goes through the ported
-						// GetCreatureStat with mod=1 instead of the raw stat (R17-TH-02, r2107).
-						pickpocket: (pc) => getCreatureStat(pc, IE.IE_PICKPOCKET, true, hf),
+						// (GUIScript.cpp:214–215) **and** narrows anything above 0x80000000 to
+						// its signed form (:6133–6136), so the seam is the ported GetPlayerStat
+						// and not the raw stat (R17-TH-02, r2107; THF34-1, r2126: a skill that
+						// wrapped negative stole where upstream is caught).
+						pickpocket: (pc) => guiGetPlayerStat(pc, IE.IE_PICKPOCKET, 0, hf),
 						// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
 						// trigger and (bg2) an attack on the thief
 						stealFailed: (pc) => {

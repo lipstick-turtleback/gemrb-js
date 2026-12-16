@@ -1733,3 +1733,26 @@ rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 newlines, 6 041
 4 175 of them ranges — counted with the gate's own `CITE` regex, re-measured at wave 34) stays
 outside the cite and span gates for the same reason: every entry there is verbatim
 history, and a gate that made it pass would be destroying the evidence it exists to keep.
+
+## Lesson 66 — a parameter type is a cast, and it is the one place a sweep forgets to look
+
+- **Symptom:** a value the port _reads_ is correct in its storage, correct in its
+  arithmetic, and still produces the wrong branch. A pickpocket stat of `0xFFFFFFF9`
+  beats every `1d100`; a trap-detection skill of `−1` detects every trap up to
+  difficulty 100; a lock difficulty of `0x10000` needs a skill of 65 536. Nothing in
+  the body looks wrong, because the body is a faithful transcription of the _body_.
+- **Root cause:** the C++ **declaration** converted the value and the JS signature did
+  not. `DetectTrap(int skill, …)` (`Highlightable.h:50`), `TryPickLock(…, ieWord
+lockDifficulty, …)` (`:56–57`), `GetPlayerStat`'s local `int64_t → int32_t` narrowing
+  (`GUIScript.cpp:6133–6136`) — each is a cast the oracle writes and the port skipped.
+  Round 34c's three findings (THF34-1 P2, THF34-2, THF34-3) are one mistake in three
+  spellings.
+- **Prevention:** when porting or auditing a function, transcribe the **signature** as
+  well as the body — every `int`, `ieWord`, `ieByte`, `ieDword`, `unsigned int` and
+  binding-local narrowing becomes an explicit cast on the first line, with the header
+  cite (`rule 26`: the cast is written where C++ writes it). In an audit, grep the
+  headers for the family (`grep -n "ieWord\|(int " core/**/*.h`), then check each
+  parameter against the port's entry, not only the arithmetic inside. A seam that
+  hands engine code a "stat read" must hand it _the binding's_ read
+  (`GetPlayerStat`), never a lookalike (`GetCreatureStat`) — the difference between
+  them is exactly the narrowing.

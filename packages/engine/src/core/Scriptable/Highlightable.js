@@ -167,7 +167,9 @@ export class Highlightable extends Scriptable {
 	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested (batch63-highlightable.test.js). */
 	detectTrap(skill, actorID) {
 		if (!this.canDetectTrap() || this.TrapDetected || !this.Scripts[0]) return;
-		let sk = skill;
+		// Highlightable.cpp:215 — the parameter is an `int`, so a stored ieDword whose signed form
+		// is negative must not fall into the `>= 100` cap (THF34-2); 256 stays the sentinel.
+		let sk = skill | 0;
 		if (sk >= 100 && sk !== 256) sk = 100;
 		const s = this.services;
 		const detective = s.game?.getActorByGlobalID?.(actorID);
@@ -216,13 +218,16 @@ export class Highlightable extends Scriptable {
 	/** TryBashLock (Highlightable.cpp:134–169) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryBashLock(actor, lockDifficulty, failStr) {
 		const s = this.services;
+		// Highlightable.cpp:134 — the parameter is an `ieWord`, so C++ truncates at the call
+		// (THF34-3): 0x10064 bashes as difficulty 100, 0x10000 as 0.
+		const difficulty = lockDifficulty & 0xffff;
 		let bonus;
 		let roll;
-		let adjLockDiff = lockDifficulty;
+		let adjLockDiff = difficulty;
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
 			bonus = actor.getAbilityBonus(IE.IE_STR);
 			roll = ((s.roll?.(1, 20, 0) ?? 0) + bonus) >>> 0; // Highlightable.cpp:138,143 — unsigned int
-			adjLockDiff = Math.floor(lockDifficulty / 6) + 9;
+			adjLockDiff = Math.floor(difficulty / 6) + 9;
 		} else {
 			bonus = s.getStrengthBonus?.(2, actor.getStat(IE.IE_STR), actor.getStat(IE.IE_STREXTRA)) ?? 0;
 			roll = actor.luckyRoll(1, 10, bonus, 0) >>> 0; // Highlightable.cpp:138,149 — unsigned int
@@ -239,7 +244,7 @@ export class Highlightable extends Scriptable {
 				adjLockDiff,
 			);
 		}
-		if (roll < adjLockDiff || lockDifficulty === 100) {
+		if (roll < adjLockDiff || difficulty === 100) {
 			this.#feedback("displayMsgAtLocation", failStr, FT.ANY, actor, actor, GUIColors.XPCHANGE);
 			return false;
 		}
@@ -252,7 +257,10 @@ export class Highlightable extends Scriptable {
 	/** TryPickLock (Highlightable.cpp:171–210) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryPickLock(actor, lockDifficulty, customFailStr, failStr) {
 		const s = this.services;
-		if (lockDifficulty === 100) {
+		// Highlightable.cpp:171 / Highlightable.h:57 — the parameter is an `ieWord`, so a dword
+		// lock value narrows at the call: 0x10064 is difficulty 100, 0x10000 is 0 (THF34-3).
+		const difficulty = lockDifficulty & 0xffff;
+		if (difficulty === 100) {
 			if (customFailStr && customFailStr !== ieStrRef.INVALID) {
 				this.#feedback(
 					"displayStringNameRef",
@@ -278,12 +286,12 @@ export class Highlightable extends Scriptable {
 					GUIColors.LIGHTGREY,
 					actor,
 					stat - dexmod,
-					lockDifficulty,
+					difficulty,
 					dexmod,
 				);
 			}
 		}
-		if (stat < lockDifficulty) {
+		if (stat < difficulty) {
 			this.#feedback(
 				"displayMsgAtLocation",
 				HCStrings.LockpickFailed,

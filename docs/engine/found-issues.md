@@ -2,6 +2,17 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T12:45Z · Round 34, thieving lane — three casts at the boundary (no open rows)
+
+[Audit](archive/audits/audit-round34-thieving-2026-12-16.md) · pins [`r2127-round34c-thieving-pins.test.js`](../../packages/engine/test/r2127-round34c-thieving-pins.test.js) · [thieving](mechanics/characters/thieving.md) · [decisions](decisions.md) 2026-12-16 · all three rows (`THF34-1`…`THF34-3`) are in the [verification history](found-issues-archive.md#2026-12-16t1245z--round-34-thieving-lane--three-casts-at-the-boundary-moved-from-the-live-ledger-rule-18).
+
+8 790 probe points against the oracle transcription, 118 mismatched, three defects — every one a C++ conversion the port skipped at a boundary: `GetPlayerStat`'s `int64_t → int32_t` narrowing behind shop theft (`THF34-1`, P2, reachable: a wrapped-negative pickpocket stat stole), `DetectTrap`'s `int skill` parameter (`THF34-2`, P3, latent: the `>= 100` cap fired on a negative), and the `ieWord lockDifficulty` of both lock methods (`THF34-3`, P4, unreachable in retail content).
+
+### Verified clean in round 34c (one line each, so a later round need not re-audit)
+
+- **Lockpicking, trap detection, disarming and the `PickPockets` action** — every branch, message order and trigger of `TryPickLock`/`TryBashLock`/`DetectTrap`/`TryDisarm`/`PickPockets` measured (8 562 of 8 790 points), including the `== 256` sentinel, the strict `>`/`<` edges, the 2ed trunc division and the gold quirk.
+- **The thieving tables and wiring on the retail install** — real `SKILLRAC` (7 rows)/`SKILLDEX` (25 rows)/`SLTSTEAL` (39 rows)/`XPBONUS`/`PPBEHAVE` censused; BG2:EE resolves the failure arm to `trigger_pickpocketfailed`, never `AttackedBy`.
+
 ## 2026-12-16T12:10Z · Round 33 — the product before the division (no open rows)
 
 [Audit](archive/audits/audit-round33-stat-products-2026-12-16.md) · pins [`r2123-round33-pins.test.js`](../../packages/engine/test/r2123-round33-pins.test.js) · [integer law](mechanics/runtime/integer-law.md) · [decisions](decisions.md) 2026-12-16 · all five closed rows (`SP33-1`…`SP33-4` and the round-20 `C-F2`) are in the [verification history](found-issues-archive.md#2026-12-16t1210z--round-33--the-product-before-the-division-moved-from-the-live-ledger-rule-18).

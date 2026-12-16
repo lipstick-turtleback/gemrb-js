@@ -48,6 +48,12 @@ Escape or a stationary right-click cancels the mode. The port applies the
 existing hover self-filter to Pick clicks as well, so clicking the selected
 thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–2586`).
 
+- The parameter is an **`ieWord`** (`Highlightable.h:57`), so C++ truncates the
+  lock difficulty at the call (`Highlightable.cpp:171`): `0x10064` is difficulty
+  **100** and `0x10000` is **0, a free pick**. The port narrows once with
+  `const difficulty = lockDifficulty & 0xffff` at entry (THF34-3, fixed r2127); retail
+  content never exceeds 150 (1 095 doors) / 101 (1 677 containers), so this only
+  bites a modded or corrupted ARE.
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
 - BG2: `stat = GetStat(IE_LOCKPICKING)`.
@@ -63,6 +69,10 @@ thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–
   (`Container.cpp:133–138`).
 
 ## Bashing — `Container::TryBashLock` (`Container.cpp:140–146`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–169`)
+
+The same **`ieWord lockDifficulty`** parameter (`Highlightable.h:56`), so the same
+16-bit truncation at entry (THF34-3, fixed r2127): `0x10064` bashes as
+difficulty 100 (the `lockDifficulty == 100` arm always fails) and `0x10000` as 0.
 
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
   `strmod[col*26 + clamp(str,0,25)]` + (`str == 18 && !RULES_3ED ?
@@ -97,6 +107,12 @@ lockDifficulty == 100`, where `adjLockDiff` starts as the lock difficulty
 
 ## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–238`)
 
+- The parameter is an **`int`** (`Highlightable.h:50`): a value whose signed form
+  is negative is _not_ caught by the cap below — it stays negative, `check` stays
+  ≤ 0 and nothing is detected (`Highlightable.cpp:215,222,231`). The port casts
+  with `skill | 0` at entry (THF34-2, fixed r2127). Both live callers already pass
+  a signed value (`FXOpcodes/handlers.js`, `GameControl.js`'s `256`), so the cast
+  is a law, not a live rescue.
 - Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]`.
   `CanDetectTrap` is **virtual** (base `Highlightable.h:21`: `return true`) —
   the overrides carry the law; see the section below.
@@ -443,6 +459,16 @@ The action rolls `1d100 + store StealFailure` against modified Pick Pockets.
 The skill must strictly beat the roll. Success moves one copy and marks it
 stolen. Failure applies `StealFailed` and closes the merchant
 (`GUIScript.cpp:11996–12031`).
+
+The skill is read with `GemRB.GetPlayerStat (pc, IE_PICKPOCKET)`
+(`GUISTORE.py:1591`), and that binding reports anything **above** `0x8000'0000`
+as its signed form (`int64_t StatValue` → `int32_t`, `GUIScript.cpp:6133–6136`;
+exactly `0x8000'0000` stays unsigned, and `0`/a positive skill is untouched).
+A pickpocket stat that wrapped negative — a `0x5C` "Pick Pockets Modifier" of
+−12 on skill 5 stores `0xFFFFFFF9` — is therefore **−7** for the comparison, so
+the store's `1d100` catches it. The port's `pickpocket` seam must be
+`getPlayerStat`, never the raw stat read (THF34-1, fixed r2127): reading the
+dword as 4 294 967 289 stole every time.
 
 ## XP + tables
 
