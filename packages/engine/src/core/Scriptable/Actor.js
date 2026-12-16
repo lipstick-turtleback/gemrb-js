@@ -6161,7 +6161,11 @@ export class Actor extends Movable {
 		if (fx) return fx.Parameter1;
 		fx = this.fxqueue?.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, name);
 		if (fx && fx.Parameter3 === 1) return fx.IsVariable;
-		return -1; // ieStrRef::INVALID
+		// `ieStrRef::INVALID` is `ieDword(-1)` (ie_types.h:35–100, ie_types.js:23): the three
+		// arms above hand back `Parameter1`/`IsVariable` as the unsigned word they were parsed
+		// from, so the fallback must be unsigned too or the caller's guard reads two spellings
+		// of "no string" (INV-8, r2140).
+		return ieStrRef.INVALID;
 	}
 
 	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; `damageInfo()` is the dmginfo.2da table (one Map seam, r1702 S1). */

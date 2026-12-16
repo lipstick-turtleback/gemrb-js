@@ -27,7 +27,7 @@ import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
-import { FT, GUIColors } from "./DisplayMessage.js";
+import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
@@ -299,8 +299,10 @@ export class ItemTypeTable {
 		}
 		// if actor is supplied, check its usability fields
 		if (actor) {
-			const str = actor.disabled?.(item.Name, item.ItemType) ?? -1; // custom strings
-			if (str !== -1 && !equipped) {
+			// Interface.cpp:2957–2959 — `ieStrRef str = actor->Disabled(...)`; the test is
+			// `str != ieStrRef::INVALID`, i.e. the *unsigned* all-ones sentinel (INV-8, r2140).
+			const str = actor.disabled?.(item.Name, item.ItemType) ?? ieStrRef.INVALID; // custom strings
+			if (!isInvalidStrRef(str) && !equipped) {
 				if (feedback) say(str, true);
 				return 0;
 			}

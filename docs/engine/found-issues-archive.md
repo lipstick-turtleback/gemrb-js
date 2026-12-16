@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T19:10Z · Round 46 — INV-8 fixed and measured latent: the `Disabled` strref is unsigned (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md) · pins [`r2140-round46-inv8-strref-sentinel.test.js`](../../packages/engine/test/r2140-round46-inv8-strref-sentinel.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · with the old `str !== -1` guard restored the INVALID case fails; the census of 4 515 shipped ITM/SPL files (35 884 effects) finds zero uses of opcodes 260/261/299, so the arm is latent on BG2:EE.
+
+| INV-8 | P4 | `core/Scriptable/Actor.js` `disabled()` | `Interface.cpp:2957–2961` | Three of the four arms return `fx.Parameter1` raw where `ieStrRef::INVALID` is `0xFFFFFFFF`, while `Interface.js:2952` tests `str !== -1`: an opcode-180/181 effect carrying `INVALID` would refuse an item the oracle allows. Needs one real ITEM/SPL with such an effect to settle. | fixed r2140 (the fallback answered a JS `-1` and the guard compared it; both now go through `ieStrRef.INVALID`/`isInvalidStrRef`. Reachability measured: 0/4 515 shipped ITM/SPL files, 0/35 884 effects carry opcode 260/261/299) |
+
 ## 2026-12-16T18:20Z · Round 45 — TRADE-STORES-6 verified and pinned: the row-sum law has one home (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round45-bag-sell-sum-2026-12-16.md) · pins [`r2139-round45-bag-sell-sum.test.js`](../../packages/engine/test/r2139-round45-bag-sell-sum.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · the fix itself landed in r2107 (STORE17-F5); this round extracted `storeRowSubtotal` out of the window closure so the four branches can be exercised (11/11 points) and re-ran the store-window family (56/56).

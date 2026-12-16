@@ -180,3 +180,11 @@ the pattern instead of the number (UI-INT-3).
   comparison let BG2:EE's `-1` rows through and every rest appended a blank line to the message
   window. `CREImporter` normalises the _actor_ verbal-constant table to `-1`
   on import (`CREImporter.js`), which is why `getVerbalConstant`'s own sentinel stays signed.
+- **A producer and its guard must spell the sentinel the same way (INV-8, r2140).** `Actor.Disabled`
+  (`Actor.cpp:10245–10262`) answers `fx->Parameter1`/`IsVariable` — unsigned words — and
+  `Interface::CanUseItemType` compares that answer with `ieStrRef::INVALID`
+  (`Interface.cpp:2957–2959`). The port's fallback returned a JS `-1` while the guard tested
+  `str !== -1`, so the two spellings disagreed at one seam; both now read `ieStrRef.INVALID` /
+  `isInvalidStrRef`. A census of the retail install (4 515 `itm`/`spl`, 35 884 effects) finds no
+  effect with opcode 260, 261 or 299 — the three names `HandleDisabled` reads — so the arm is
+  latent on BG2:EE and the fix is a law fix, not a behaviour change ([audit](../../archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md)).
