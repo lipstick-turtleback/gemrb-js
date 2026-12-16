@@ -572,7 +572,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		let flags = rd.readDword(); // doorFlags, Door.h DOOR_*
 		// AREImporter.cpp:842–844 — a V9.1 file stores iwd2's bit meanings.
 		if (are.version === ARE_V9_1) flags = fixIwd2DoorFlags(flags, false);
-		// AREImporter.cpp:827: outdoor areas force DOOR_TRANSPARENT (512)
+		// AREImporter.cpp:845: outdoor areas force DOOR_TRANSPARENT (512)
 		// ("actually true only for fog-of-war, excluding other actors").
 		if (are.areaType & AREA_TYPE.OUTDOOR) flags |= DOOR_TRANSPARENT;
 		const openFirstVertex = rd.readDword();

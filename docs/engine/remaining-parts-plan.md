@@ -1760,7 +1760,7 @@ The order follows AGENTS.md "Default target and sequencing".
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–119`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3602–3715`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
-   and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
+   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3005` behind `GFFlags::SPAWN_INI`; and
    `AUTOMAP_INI` is the header dword at `boot.js:1584` / `AreaView.js:99`. No gap found, so nothing
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
@@ -2276,8 +2276,8 @@ next wave what to skip.
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
     camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
-    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:758`),
-    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:555`) and `GetACStyleBonus`
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:773`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:568`) and `GetACStyleBonus`
     (`GUICommon.py:783` → `GUICommon.js:208`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
     real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
     was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the
@@ -2341,7 +2341,7 @@ next wave what to skip.
     seam now delegates to the engine's `GUIScript.js` `getSlotItem` (`GUIScript.cpp:8837–8880`), so the
     row→id translation (`:8851`), GET_ACTOR_GLOBAL's id law and the `translated` flag live in their
     GemRB home instead of being re-decided per call site; the three script sites keep the space they
-    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1331` passes a translated
+    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1346` passes a translated
     id, `:1343` a row from `GetEquippedAmmunition`). Two traps paid for on the way: **(a)** the seam
     must be a _method_, because `installPythonBindings`' `callAlias` does `fn.apply(svc, args)` — a
     `(gs, …)`-shaped arrow silently read the global id as the facade (the same `this` trap the
@@ -3005,7 +3005,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     `SetSprites` port yet, so this waits for the IWD CHU sprite pack" since the store panes were read. Both halves are
     false: `SetSprites` is not a `Button` method upstream at all — it is the `Button_SetSprites` binding, and the port has
     had `setSprites` (`plugins/GUIScript/GUIScript.js:1446`) since the GUI-script work, with two live callers
-    (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
+    (`iwd2/GUIINV.js:248`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
     `for i in range (ItemButtonCount)` loop at `GUISTORE.py:503–508`. What actually blocked the row was imaginary: the
     sprite **data** needs an IWD install, the **law** does not.
     `bindStoreIdentifyWindow` now calls `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)` between the `Index`

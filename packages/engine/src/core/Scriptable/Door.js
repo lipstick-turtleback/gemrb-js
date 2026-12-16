@@ -26,7 +26,7 @@ import { DNJ } from "./Actor.js";
 import { Highlightable, playFoundSecret } from "./Highlightable.js";
 import { INFO_DOOR, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
-// Door.h:18–31.
+// Door.h:18–34.
 export const DOOR_OPEN = 1;
 export const DOOR_LOCKED = 2;
 export const DOOR_RESET = 4;
@@ -76,7 +76,7 @@ export class DoorTrigger {
 		}
 	}
 
-	/** StatePolygon (Door.cpp:47–55) — open trigger polygon when open, else the closed one. The
+	/** StatePolygon (Door.cpp:47–50) — open trigger polygon when open, else the closed one. The
 	 * census sees an OVERLOAD merge here and it is one: upstream has `StatePolygon()` =>
 	 * `StatePolygon(isOpen)` (:42–45) and `StatePolygon(bool)` (:47–50); the default parameter is
 	 * the first, so a call with no argument still reads `isOpen`. — verified, unit-tested
@@ -364,7 +364,13 @@ export class Door extends Highlightable {
 			this.impedeBlocks(this.open_ib, PATH_MAP_FLAGS.IMPASSABLE);
 			this.impedeBlocks(this.closed_ib, pmdflags);
 		}
-		const info = this.LinkedInfo && area?.tileMap?.getInfoPoint(this.LinkedInfo);
+		// Door.cpp:96 — `area->TMap->GetInfoPoint(LinkedInfo)` is unconditional, and an empty
+		// `ieVariable` equals any InfoPoint whose script name is blank (`ie_types.h:198–211`
+		// trims), so a door with no `linkedInfo` still marks such a region as a door.
+		// The port's `this.LinkedInfo &&` short-circuit left that region hoverable while the
+		// door was closed, where the oracle hides it (TileMap.cpp:277 skips INFO_DOOR) —
+		// D19-F1, r2109.
+		const info = area?.tileMap?.getInfoPoint(this.LinkedInfo ?? "");
 		if (info) info.Flags = open ? info.Flags & ~INFO_DOOR : info.Flags | INFO_DOOR;
 		// Door.cpp:65–101 ends here. r1694f deleted a `services.updateDoor?.(this)` call the port
 		// had invented: no supplier existed (boot defines TileMap.updateDoors, not this), so it

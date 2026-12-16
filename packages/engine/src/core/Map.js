@@ -2086,6 +2086,13 @@ export class AreaMap extends Scriptable {
 		this.wallGroups = readWallGroups(wed).map((bucket) =>
 			bucket.map((i) => polys[i]).filter(Boolean),
 		);
+		// Door wall polygons: Port deviation (owner directive 2026-12-11 wording, rule 25;
+		// D19-F4, r2109). The oracle hands **every** door the one range left in WEDImporter's
+		// members (`WEDImporter.cpp:205–217` reads `ClosedPolyOffset/Count` after the door loop
+		// overwrote them, `:255–269`, and `AREImporter.cpp:927–930` takes one group per door),
+		// so in a multi-door area all doors share the *last* door's stencil. Per-door ranges are
+		// what the data means and what the renderer needs; the deviation is visual only (door
+		// wall stencils) and is recorded on mechanics/world/doors.md and in the ledger.
 		for (const door of this.tileMap?.getDoors?.() ?? []) {
 			const group = doorGroups.get(String(door.ID).toUpperCase());
 			if (!group) continue; // GetDoorIndices reports missing WED entries during terrain loading.

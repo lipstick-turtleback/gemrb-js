@@ -454,6 +454,8 @@ export function buildPolygonTable(wed, pstStateFlags = false) {
 		count = Math.max(count, Math.ceil(delta / POLYGON_HEADER_SIZE) + size);
 		return start;
 	};
+	// Per-door ranges, keyed by door name: a kept deviation (D19-F4, r2109) — see
+	// `Map.setWallGeometry`, where the oracle's shared last-door range is described.
 	const ranges = doors.map((d) => ({
 		door: d,
 		open: groupStart(d.openPolyOffset, d.openPolyCount, d.name),

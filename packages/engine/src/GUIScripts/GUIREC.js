@@ -2,7 +2,8 @@
 // GemRB port: GUIScripts/GUIREC.py — the character-record pages.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction } from "../core/GUI/Control.js";
+import { ControlAction, ControlType } from "../core/GUI/Control.js";
+import { LabelFlags } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp, strtosigned, validSignedNumber } from "../core/globals.js";
@@ -345,9 +346,21 @@ export function updateRecordsWindow(window, svc) {
 		const label = window.getControl(id);
 		if (!label) return;
 		label.setText(String(text));
-		// Label.SetColors (Label.cpp:45) on CHU labels; Button.SetTextColor elsewhere.
-		if (label.setColors) label.setColors(getStatColor(pc, stat), ColorBlack);
-		else label.setTextColor?.(getStatColor(pc, stat));
+		// `Label.SetColor (cstr)` is `GemRB_Control_SetColor` (GUIScript.cpp:1236–1247): a
+		// LABEL takes the colour pair **and** `Label::UseColor`, a TEXTAREA takes
+		// `SetColor(color, type)`, a BUTTON `SetTextColor`. `Label::DrawSelf` only applies a
+		// pair when UseColor is set (Label.cpp:28–32), so the old `setColors`-only port wrote
+		// a colour nothing drew — the record sheet's drained/buffed stat colouring never
+		// showed (char19-F1, P2, r2109). GUIJRNL's `setControlColor` is the same law.
+		const color = getStatColor(pc, stat);
+		if (label.ControlType === ControlType.LABEL) {
+			label.setColors(color, ColorBlack);
+			label.setFlags(LabelFlags.UseColor, BitOp.OR);
+		} else if (label.ControlType === ControlType.TEXTAREA) {
+			label.setColor(color, COLOR_TYPE.NORMAL);
+		} else {
+			label.setTextColor?.(color);
+		}
 	};
 	setStat(
 		0x1000002f,
@@ -581,14 +594,14 @@ function getProficiencies(pc, cdet, svc) {
 	const stats = [];
 	const tohit = cdet.ToHitStats ?? { Base: 0, Total: 0 };
 	stats.push([8442, 1, "c"]); // proficiencies
-	// GUIREC.py:424–434 — the demo lacks 61932. Use the combined
-	// base (total) format there while retaining both hands when equipped.
-	const separateBase = isBG2OrEE(svc) && svc.getString?.(61932);
-	const dual = isBG2OrEE(svc) && pc.isDualWielding?.();
-	if (separateBase || dual) {
-		if (separateBase) stats.push([61932, tohit.Base, "0"]);
-		else stats.push([9457, tohit.Base, "0"]);
-		if (dual) {
+	// GUIREC.py:424–434 — on BG2/EE the oracle **always** appends the separate base row
+	// (61932) and then either the two hands or the total under 9457; every other game gets the
+	// combined "base (total)" string under 9457. The port used to branch on whether TLK 61932
+	// resolved, which silently changed the sheet's shape on an install with an empty string
+	// there (char19-F5, r2109).
+	if (isBG2OrEE(svc)) {
+		stats.push([61932, tohit.Base, "0"]);
+		if (pc.isDualWielding?.()) {
 			stats.push([56911, tohit.Total, "0"]); // main hand
 			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
 			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
@@ -645,8 +658,10 @@ function getSkills(pc, svc, tables) {
 	stats.push([9460, skill(IE.IE_LOCKPICKING), ""]);
 	stats.push([9462, skill(IE.IE_TRAPS), ""]);
 	stats.push([9463, skill(IE.IE_PICKPOCKET), ""]);
-	// GUIREC.py:475–494. Port extension: the two EE profiles also
-	// split stealth and use their own skills.2da captions.
+	// GUIREC.py:486–490 — the three "new in bg2" skill rows are gated on
+	// `IsBG2OrEE() or IsIWD1()`, and upstream's `IsBG2OrEE` is **bg2 | bg2ee only**
+	// (GameCheck.py:39–40). The port's extra `|| splitEE` arm emitted them on BG:EE and IWD:EE
+	// as well (char19-F4, r2109). `splitEE` still selects the skills.2da captions below.
 	const splitEE = isBGEE(svc) || isIWDEE(svc);
 	const captions = splitEE ? svc.gameData?.loadTable?.("skills") : null;
 	const appendSkill = (stat, ref) => {
@@ -662,7 +677,7 @@ function getSkills(pc, svc, tables) {
 			stats.push([15982, svc.getString?.(hateTable.queryFieldAsStrRef(row, 0)) ?? "", ""]);
 		}
 	}
-	if (isBG2OrEE(svc) || isIWD1(svc) || splitEE) {
+	if (isBG2OrEE(svc) || isIWD1(svc)) {
 		appendSkill(IE.IE_HIDEINSHADOWS, 34120);
 		appendSkill(IE.IE_DETECTILLUSIONS, 34121);
 		appendSkill(IE.IE_SETTRAPS, 34122);

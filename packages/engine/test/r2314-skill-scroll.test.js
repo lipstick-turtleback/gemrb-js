@@ -94,10 +94,17 @@ for (const install of [
 		assert.equal(manager.modalWindow(), null);
 		assert.equal(pc.getBase(IE.IE_DETECTILLUSIONS), before + points);
 		assert.equal(pc.getBase(IE.IE_SETTRAPS), 0);
-		assert.ok(
-			getStatOverview(pc, undefined, svc).includes(
-				caption + ": " + pc.getStat(IE.IE_DETECTILLUSIONS),
-			),
+		// GUIREC.py:486–490 gates the three "new in bg2" skill rows on IsBG2OrEE() or IWD1(),
+		// and upstream's IsBG2OrEE is bg2|bg2ee only (GameCheck.py:39–40). These two installs are
+		// therefore the case where the sheet must NOT show the Detect Illusions row that the
+		// port used to emit (char19-F4, r2109).
+		const showsRow = getStatOverview(pc, undefined, svc).includes(
+			caption + ": " + pc.getStat(IE.IE_DETECTILLUSIONS),
+		);
+		assert.equal(
+			showsRow,
+			install.startsWith("Baldur's Gate II"),
+			"the bg2-only skill rows belong to BG2/BG2:EE and IWD1 only",
 		);
 
 		// A gap in the middle distinguishes index[top+row] from index[row]+top.

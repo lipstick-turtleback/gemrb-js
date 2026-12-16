@@ -208,7 +208,22 @@ function areaDifficulty(orig, game) {
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
-	const { gameData, game, tileMap = null, tileProps = null, hasFeature, roll = null } = deps;
+	const { gameData, game, tileMap = null, tileProps = null, roll = null } = deps;
+	// `Interface::HasFeature` is a process global upstream (Interface.cpp), so a caller that
+	// omits the seam must not turn into a TypeError: the region path read
+	// `services.hasFeature` directly and threw on every record with a region, while the door
+	// branch three dozen lines down already defaulted (D19-F3, r2109). Rule 12: the default
+	// is logged once per import, never silent.
+	let hasFeature = deps.hasFeature;
+	if (typeof hasFeature !== "function") {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"importArea({}): no hasFeature seam; every feature test answers false",
+			name,
+		);
+		hasFeature = () => false;
+	}
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities

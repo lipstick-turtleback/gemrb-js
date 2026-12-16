@@ -355,7 +355,7 @@ globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](../world/doors.md) §8),
 not the click's. ToggleDoor carries its own walk limb
-(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:425`, `Actions.cpp:2651`) and re-waits
+(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:431`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
 
 ## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)

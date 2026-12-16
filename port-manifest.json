@@ -746,13 +746,14 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial",
+			"status": "done",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 564,
+			"round": 2109,
+			"notes": "Every declaration Door.h makes is present in Door.js: the DOOR_* block (:29–46 constants), DoorTrigger (:54–87), the fields (:89–126) and IsLocked/TrapResets/CantAutoClose plus the OpenBBox alias (:128–136). The 564-era row still said portPercent 75 with round 564 and no functions (D19-F6, r2109).",
 			"tests": [
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"portPercent": 75
+			"portPercent": 100
 		},
 		"core/Scriptable/Highlightable.cpp": {
 			"loc": 319,

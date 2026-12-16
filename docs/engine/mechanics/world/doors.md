@@ -77,22 +77,36 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
   is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
-  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:437–453`)
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:443–459`)
   masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
   with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
   `stamps` pair to keep in step — the tile props own the byte.)
-- **InfoPoint link** (`:93–100`): if the door has `LinkedInfo`, look up
-  `map->GetInfoPoint(linkedInfo)` and set `INFO_DOOR` (2048,
-  `Scriptable.h:59`) on it while **closed**, clear it while **open**.
+- **InfoPoint link** (`:93–100`): look up `map->GetInfoPoint(LinkedInfo)`
+  **unconditionally** and set `INFO_DOOR` (2048, `Scriptable.h:59`) on it while
+  **closed**, clear it while **open**. There is no "if the door has
+  `LinkedInfo`" test in the C++ — an empty `ieVariable` equals any InfoPoint
+  whose script name is blank, so a door without a `linkedInfo` field still
+  marks such a region as a door (and `TileMap.cpp:277` then hides it from the
+  point hit-test). The port had the `LinkedInfo &&` guard; it is gone
+  (`D19-F1`, r2109).
   `TileMap::GetInfoPoint` (`TileMap.cpp:307–315`) is an **exact script-name
   match** (case-insensitive `ieVariable`, 32 B). `ieVariable` uses `strnicmp`
   (`ie_types.h:103`, `CString.h:184–189`), while preserving stored spelling.
   Names come from the ARE both
-  ways through `MakeVariable` (`AREImporter.cpp:988` + the InfoPoint import)
+  ways through `MakeVariable` (`AREImporter.cpp:990` + the InfoPoint import)
   = strip whitespace, preserve spelling, cap 32 B; comparisons ignore case.
   `INFO_DOOR` is the flag that makes the linked InfoPoint's cursor appear
   only when the door is open (round 69 record row §3.10). The click path and
   `Door::GetCursor` landed later (§10).
+
+The wall stencils the door swaps are a **kept deviation** (`D19-F4`, r2109). The oracle's
+`WEDImporter` reads each door row's polygon offsets into its own members
+(`WEDImporter.cpp:255–269`) and `ClosedDoorPolygons()`/`OpenDoorPolygons()` read them back
+(`:205–217`), so after the door loop the members hold the **last** door's range and
+`AREImporter.cpp:927–930` gives every door that same group — in a multi-door area all doors draw
+the last door's stencil. The port keys the groups by door name
+(`WEDImporter.js` `buildPolygonTable` → `Map.setWallGeometry`) and gives each door its own
+polygons: what the data means, visual only, marked in code.
 
 ## 3. `Door::ToggleTiles` (`Door.cpp:103–124`)
 
@@ -100,10 +114,10 @@ Flips the `DOOR_OPEN` flag (`:123`:
 `Flags = (Flags & ~DOOR_OPEN) | (State == !REVERSE_DOOR)` — BG2: open state
 ⇒ flag set) and plays the open/close sound **from `toOpen[0]`** (`:109–116`)
 when `playsound` and the sound ResRef is non-empty. The WED door-tile
-overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is
-modelled **through the flags, not a tile store**: the loop's per-cell
-`tileIndex = state` (state = `State ? !closedIndex : closedIndex`, i.e.
-`open XOR closedIndex`) is exactly what `Tile::GetAnimation()` uses to pick
+overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is a
+**tile store**: the loop writes each covered cell's `tileIndex = state`
+(state = `State ? !closedIndex : closedIndex`, i.e. `open XOR closedIndex`),
+which `Tile::GetAnimation()` then uses to pick
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
 variants needs nothing beyond the door's live state — see §14. `!` is the
 **logical** not, so the open index is 0 for any nonzero `closedIndex` and 1
@@ -343,7 +357,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
-  (`core/Scriptable/Door.js:465–468`, `Door.cpp:304–308`) and
+  (`core/Scriptable/Door.js:471–474`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
   polygon (`core/Scriptable/Door.js:67–86`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays

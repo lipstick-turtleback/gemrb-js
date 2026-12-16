@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.5%** (131,730 / 142,384 must-port LOC).
-- **Remaining structural work:** **10,654 LOC** across 48 partial files.
+- **Realistic structural coverage:** **92.5%** (131,760 / 142,384 must-port LOC).
+- **Remaining structural work:** **10,624 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Open verification findings:** **74 rows** (0 P0 · 0 P1 · 9 P2 · 21 P3 · 43 P4 · 1 other) across 46 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
@@ -24,21 +24,21 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
 | Oracle lines of code | 191,580 |
 | Must-port files (kind port + parser) | 372 (142,384 LOC) |
-| Faithful counterparts done (ported + verified) | 324 files · 73,214 LOC · **51.4%** |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 48 files · 69,170 LOC · 48.6% |
+| Faithful counterparts done (ported + verified) | 325 files · 73,334 LOC · **51.5%** |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 69,050 LOC · 48.5% |
 | Not started | 0 files · 0 LOC |
 | Host seams (GUI/Video/Audio boundaries) | 71 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 49 files — reasons in the ledger |
 
 <details><summary>Status vocabulary</summary>
 
-`not-started` (17) → `partial` (64) → `ported` (110) → `verified` (273).
+`not-started` (17) → `partial` (63) → `ported` (110) → `verified` (273).
 
 - `not-started` (17) — no body yet
-- `partial` (64) — behavioral coverage exists, no structural 1:1 counterpart
+- `partial` (63) — behavioral coverage exists, no structural 1:1 counterpart
 - `ported` (110) — faithful counterpart
 - `verified` (273) — ported + unit tests pinning the law
-- `done` (28) — host-side counterpart finished (seam/replaced records; same weight as ported)
+- `done` (29) — host-side counterpart finished (seam/replaced records; same weight as ported)
 
 </details>
 
@@ -48,8 +48,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure | LOC | % of must-port |
 | --- | --- | --- |
-| **Realistic done** (full files + assessed partial slices) | 131,730 | **92.5%** |
-| Remaining (realistic) | 10,654 | 7.5% |
+| **Realistic done** (full files + assessed partial slices) | 131,760 | **92.5%** |
+| Remaining (realistic) | 10,624 | 7.5% |
 | · of which unassessed partials (0 files, counted as 0 above) | 0 | 0.0% |
 
 All must-port partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range. 16 host-side records are also `partial` (11 of them unassessed); they sit outside this denominator, so no figure above depends on them.
@@ -235,7 +235,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Foundations (streams, RNG, geometry, utils) | 86 | 24,401 | 43 | 3 | 0 | 40 | 22.0% |
 | 1 | Data & formats (items, spells, stores, timers, importers) | 102 | 28,741 | 90 | 10 | 0 | 2 | 59.5% |
-| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,135 | 11 | 13 | 0 | 0 | 8.1% |
+| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,135 | 12 | 12 | 0 | 0 | 8.7% |
 | 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,305 | 0 | 3 | 0 | 0 | 0.0% |
 | 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,809 | 11 | 2 | 0 | 0 | 83.1% |
 | 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,904 | 3 | 6 | 0 | 0 | 11.3% |
@@ -375,7 +375,7 @@ The import and export halves are ported (r1518): GAMEV1.1 resolves PST by featur
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 48 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | # | File | Remaining LOC | Total LOC | Ported | Wave | Current coverage |
 | --- | --- | --- | --- | --- | --- | --- |

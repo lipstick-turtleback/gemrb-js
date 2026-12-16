@@ -101,7 +101,10 @@ export function initInventoryWindow(window, svc) {
 	if (portrait) {
 		portrait.setState(ButtonState.LOCKED);
 		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
-		portrait.setTooltip("Auto-equip");
+		// GUIINV.py:63–66 sets only SetState(LOCKED), NO_IMAGE|PICTURE and the drag-drop action;
+		// the port's unlocalised "Auto-equip" tooltip was its own addition and showed on hover,
+		// because LOCKED is not DISABLED (Button.cpp:396–400) — char19-F2, r2109.
+
 		portrait.setAction(ControlAction.DragDropDest, () => onAutoEquip(svc));
 	}
 	// encumbrance
