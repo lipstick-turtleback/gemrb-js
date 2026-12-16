@@ -71,7 +71,7 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:966`        |
 | Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1799`       |
 | Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1667`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1692–1712`  |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1707–1732`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,

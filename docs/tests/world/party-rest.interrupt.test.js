@@ -29,7 +29,9 @@ function fixture({ left = 8, hp = 0, dictionary = 0, castAnswers = [], dream = -
 		displaymsg: {
 			getStringReference: (id) => id,
 			displayString: (text) => texts.push(text),
-			displayConstantString: (id) => constants.push(id),
+			// Game.cpp:1938/1953 — the ieStrRef overload; the port now hands it the strref
+			// itself (R-02, r2099), so this records exactly what DisplayString receives.
+			displayStringRef: (id) => constants.push(id),
 			getColor: (color) => color,
 			services: { getString: () => "x" },
 		},

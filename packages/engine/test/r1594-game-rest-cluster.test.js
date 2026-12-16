@@ -75,7 +75,8 @@ function mkGame({ pcs = [], npcs = [], combat = 0, features = [], map = null, di
 		gameData: { loadTable: () => null, exists: () => false },
 		displaymsg: {
 			getStringReference: (h) => h,
-			displayConstantString: (...a) => {
+			// Game.cpp:1938/1953 — the ieStrRef overload (R-02); record it as [strref, color, flags]
+			displayStringRef: (...a) => {
 				g.msgs ??= [];
 				g.msgs.push(a);
 			},
@@ -249,7 +250,7 @@ test("r1594: RestPartyInternal via restParty — advance, heal, modal, castOnRes
 	};
 	g.services.displaymsg = {
 		getStringReference: (h) => h,
-		displayConstantString: (...a) => {
+		displayStringRef: (...a) => {
 			g.msgs ??= [];
 			g.msgs.push(a);
 		},
@@ -306,7 +307,7 @@ test("r1594: RestPartyInternal — partial rest: interrupt, hp scaling, bail-out
 	g.gameTime = 300 * 10;
 	g.services.displaymsg = {
 		getStringReference: (h) => h,
-		displayConstantString: () => {},
+		displayStringRef: () => {},
 		getColor: () => 1,
 		services: { getString: (s) => `s${s}` },
 		displayString: () => {},
@@ -325,7 +326,7 @@ test("r1594: RestPartyInternal — partial rest: interrupt, hp scaling, bail-out
 	const g2 = mkGame({ pcs: [p2], map: map2 });
 	g2.services.displaymsg = {
 		getStringReference: (h) => h,
-		displayConstantString: () => {},
+		displayStringRef: () => {},
 		getColor: () => 1,
 		services: { getString: (s) => "", displayString: () => {} },
 	};
@@ -344,7 +345,7 @@ test("r1594: RestParty — repeat-until-healed loop + time replay + messages (:1
 	const g = mkGame({ pcs: [p1], map, dict: { "Heal Party on Rest": 1 } });
 	g.services.displaymsg = {
 		getStringReference: (h) => h,
-		displayConstantString: (...a) => {
+		displayStringRef: (...a) => {
 			g.msgs ??= [];
 			g.msgs.push(a);
 		},

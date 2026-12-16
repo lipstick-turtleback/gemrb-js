@@ -879,6 +879,13 @@ export class Game extends Scriptable {
 		};
 		for (let index = count - 1; index >= 0; index--) {
 			// GetPC indexes original roster positions even with onlyAlive set.
+			// DEVIATION (R-01, r2099): upstream dereferences `tar` unconditionally
+			// (`tar->ClearPath()`, Game.cpp:1881), and its own `GetPC(i, true)` returns
+			// null whenever the roster position i holds a *dead* member — verified by
+			// compiling the loop: [A, B†, C] gives GetPC(1,true) = null and GetPC(0,true)
+			// = A, so upstream would dereference null and C never rests either. The guard
+			// keeps the reachable behavior (PCs[k] if alive, skip otherwise) and refuses
+			// the crash; nothing else changes.
 			const actor = this.getPC(index, true);
 			if (!actor) continue;
 			prepare(actor);
@@ -998,7 +1005,17 @@ export class Game extends Scriptable {
 		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1936–1953); an unset service before
 		if (!repeat || first.repeat) {
 			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
-			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
+			// Game.cpp:1937–1938/1952–1953 — `displaymsg->DisplayString(GetStringReference(idx),
+			// WHITE, STRING_FLAGS::NONE)`: the *ieStrRef* overload, whose INVALID guard
+			// (DisplayMessage.cpp:203) drops the message. BG2:EE's strings.2da stores both rows
+			// as -1 (BG2:EE strings.2da 193/194), so upstream prints nothing there; the
+			// HCStrings overload (`DisplayConstantString`) has no such guard and adds the SOUND
+			// flag, which printed a blank line on every rest in this port (R-02).
+			const displaymsg = this.services.displaymsg;
+			if (displaymsg) {
+				// the flags argument is STRING_FLAGS::NONE (0) — no sound, as upstream
+				displaymsg.displayStringRef?.(displaymsg.getStringReference(idx), GUIColors.WHITE, 0);
+			}
 		}
 		this.#suppressHealedMessages();
 		const cutscene = this.playRestDream(dream, map);
