@@ -72,6 +72,24 @@ Stamp both append and in-place updates with the current game tick and low byte o
 - AddJournalEntry passes script integers 0, 1 and 2 as text, section and group. The third is a GemRB extension. The action path casts the section integer straight to the enum and never consults the handler's profile map, so a script that passes 0 writes Main even on a profile that would have mapped a reply to UserBit (GameScript/Actions.cpp:3853–3855). `SetQuestDone` — also reachable as `JournalEntryDone` — deletes by text and then re-adds the entry as `Solved` (the enum value 2) with the action's third parameter as the group. That is what guarantees the no-match branch: by the time the add runs the record it would have matched is gone, so the group delete inside `AddJournalEntry` never fires and entries of the same group survive. Three action names — `DeleteJournalEntry`, `EraseJournalEntry` and `RemoveJournalEntry` — are three rows of the one action table pointing at the single handler `GameScript::RemoveJournalEntry`, so the three are the same code path, not three implementations (`GameScript/GameScript.cpp:500,609,660,770,888,992`; handlers at `GameScript/Actions.cpp:3853–3869`). Check the profile's ACTION.IDS for availability. The [action test](../../../tests/scripting/journal.actions.test.js) pins all six, including the surviving group members.
 - GUI SetJournalEntry takes a number or new text. A numeric invalid reference forces deletion. Text allocates and updates a string reference first. Section −1 deletes. Otherwise **the chapter argument supplies the group byte**. For argument −1 the binding looks up CHAPTER with fallback −1. The underlying add still stamps the chapter independently (plugins/GUIScript/GUIScript.cpp:5087–5125). With global chapter 5, a note saved while the view's chapter argument is 2 lands in the view's section with group 2 and stored chapter 5. Refreshing chapter 2 does not reveal it, because the list filters on the entry's chapter, which the add stamps from the global rather than from the argument.
 
+### The live journal, not a captured one
+
+Every one of these entry points must resolve `core->GetGame()->journal` **at call time**
+(`Actions.cpp:3853–3869` for the six script actions, `DialogHandler.cpp:35–48` for the reply
+path), because `Interface::LoadGame` replaces the engine's Game — and with it the journal —
+before it swaps the new game in (`Interface.cpp:2519`). The port keeps one Game and
+`Game#reset()` re-runs its constructor body, which builds a fresh `Journal`, so a journal
+captured at boot is an orphan after the first load: the action or caption still succeeds, but it
+writes into a book nothing exports, and the quest never appears. `ScriptRuntime#journal` and
+`DialogHandler#journal` are therefore getters over the Game (`JRNL-STALE-1`, r2100, pinned by
+[`r2100-journal-live.test.js`](../../../../packages/engine/test/r2100-journal-live.test.js));
+a constructor-injected journal still wins for tests and hosts.
+
+The projection's fields reach the window as **ints**: the oracle builds `{Text, GameTime,
+Section, Chapter}` with `"Text", (signed) je->Text` and a `"i"` vararg for `GameTime`
+(`GUIScript.cpp:5055–5057`), so an INVALID text reads −1 rather than 4294967295
+(`JRNL-DICT-SIGN-1`, same round).
+
 ## Feedback and journal display
 
 On append, resolve JournalChange and the optional feedback reference, defaulting to the entry text. For nonempty detail, cut at the first LF. A preceding CR survives. Use the heading color bcefbc and detail color ffd4a9 with a separating dash. Empty detail closes the heading and adds a newline. With FT_MISC enabled, ONSCREEN_TEXT requests the heading for duration 120, otherwise display the markup. Independently play any sound on the heading via the dialogue preset and channel. The port emits separate presentation events (Game.cpp:1068–1098).

@@ -666,6 +666,20 @@ GC-1/GC-2 moved to the archive; CIT-1 is the new open class.
 | ----- | ---------------- | -------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CIT-1 | P4 (measurement) | every audited `.cpp` | `scripts/port-depth.mjs --all --cite-outside` | Doc cites that overlap none of the upstream spans their JS body claims: **398 in 25 files** (Interface **193**, FXMgr… see the per-file run), up from 369 in 26. The backlog is being **moved**, not only closed: Interface grew from 157 while the smaller files were triaged. Per-file: Interface 193, FXOpcodes 58, Actor 54, EffectQueue 24, Map 16, Inventory 13, Game 10, GameScript 7, GameControl 6, IWDOpcodes 4 (down from 30). Each overlap-free cite is a question, not a verdict: a sub-rule cite or a seam borrowing a law is legitimate. **Tool trap:** bare `--cite-outside` with no file selects `ROUND_A_FILES` (3 of the 25) and prints a bare total (125/3) that reads like the whole tree — always pass `--all`. Re-measured 2026-12-14: 398 in 25 files, per-file counts unchanged. | open |
 
+## 2026-12-16T08:40Z · Round 11 — the journal a load orphaned (JRNL-STALE-1)
+
+Report: [`audit-round11-journal-dialog-2026-12-16.md`](archive/audits/audit-round11-journal-dialog-2026-12-16.md).
+The journal/quest/dialog-state sweep (59 transcribed checks; mutation core 27/27, bindings + GAM
+round trip 32/32) found one P1: after any load, quest text went into an orphaned `Journal`, because
+`Game#reset()` builds a new one while the script runtime and the dialog handler captured the old
+object at boot. Both now resolve `core->GetGame()->journal` per use (fixed r2100, moved to the
+archive). Its small sibling (the projection's signed `Text`/`GameTime`) went with it. The window's
+sort-caption hide stays as a recorded deviation.
+
+| id             | Sev | Port location                   | Oracle cite          | Finding                                                                                                                                                                                                                                                                                                    | Status                    |
+| -------------- | --- | ------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| JRNL-SORTCAP-1 | P4  | `GUIScripts/GUIJRNL.js:241–247` | `GUIJRNL.py:206–211` | The port hides control `0x1000000a` when it shares a rect with control 5, and the shipped `GUIJRNL.CHU` puts both at `{321,95}`, so the sort caption never draws where upstream overprints it. Test-pinned in `apps/game/hud-entergame.test.js`; the deviation now has its `decisions.md` entry (rule 25). | open (recorded deviation) |
+
 ## 2026-12-16T07:10Z · Round 10 — progression, rest, healing and fatigue
 
 Reports: [`audit-round10-progression-rest-2026-12-16.md`](archive/audits/audit-round10-progression-rest-2026-12-16.md).

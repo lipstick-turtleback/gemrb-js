@@ -2236,8 +2236,11 @@ export function getJournalEntry(game, chapter, index, section = -1) {
 		if ((section === -1 || section === je.section) && chapter === je.chapter) {
 			if (index === count) {
 				return {
-					Text: je.strRef,
-					GameTime: je.gameTime,
+					// GUIScript.cpp:5055–5057 — `"Text", (signed) je->Text` and a `"i"` vararg
+					// read back as an int, so both fields reach the window signed
+					// (JRNL-DICT-SIGN-1); Section/Chapter are ieByte cells.
+					Text: je.strRef | 0,
+					GameTime: je.gameTime | 0,
 					Section: je.section,
 					Chapter: je.chapter,
 				};

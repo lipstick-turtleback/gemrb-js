@@ -54,7 +54,10 @@ export class DialogHandler {
 		gameControl,
 		runtime,
 		loadDialog,
-		journal = runtime.journal,
+		// core->GetGame()->journal at call time (DialogHandler.cpp:35–48); the getter below
+		// resolves it, so a `Game#reset()` journal swap cannot leave this handler writing into
+		// the previous game's book (JRNL-STALE-1). An explicit journal (tests) still wins.
+		journal = null,
 		loadTable = () => null,
 		dictionary = new Map(),
 		emit = () => {},
@@ -97,7 +100,7 @@ export class DialogHandler {
 			getString,
 			runGUIScript,
 		});
-		this.journal = journal;
+		this.journalOverride = journal;
 		const { Main, Unsolved, Solved, UserBit } = JournalSection;
 		this.sectionMap = runtime.hasFeature(GFFlags.JOURNAL_HAS_SECTIONS)
 			? [UserBit, Unsolved, Solved, Main]
@@ -109,6 +112,16 @@ export class DialogHandler {
 		this.originalTargetID = 0;
 		this.initialState = -1;
 		this.prevViewPortLoc = new Point();
+	}
+
+	/**
+	 * The live journal, resolved through the Game on every use (DialogHandler.cpp:35–48:
+	 * upstream reads `core->GetGame()->journal`). Game#reset() replaces the Journal, so a
+	 * caption that added a journal line through a captured object would vanish on the first
+	 * load (JRNL-STALE-1).
+	 */
+	get journal() {
+		return this.journalOverride ?? this.game?.journal ?? this.runtime?.journal ?? null;
 	}
 
 	/** InitDialog (DialogHandler.cpp:51–128). */
