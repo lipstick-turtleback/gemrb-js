@@ -8228,6 +8228,10 @@ export async function bootEngine({
 	}
 
 	/** Interface::LoadGame (Interface.cpp:2507–2611), with the host supplying the slot bytes. */
+	// Interface lifetime (Interface.cpp's `this`). A boot closure is one Interface; the host
+	// closes it on re-boot instead of leaving two live engines in one page (rule 13 seam).
+	let interfaceClosed = false;
+
 	async function loadSavedGame(
 		{ gam: gamBytes, sav: savBytes, wmp: wmpBytes },
 		versionOverride = GAMVersion.GemRB,
@@ -8306,9 +8310,9 @@ export async function bootEngine({
 	}
 
 	/**
-	 * Interface::LoadGame's prologue (Interface.cpp:2500–2520) applied to the running engine.
+	 * Interface::LoadGame's prologue (:2507–2531) applied to the running engine.
 	 * Upstream builds a *new* Game, WorldMap and Calendar and swaps them in at the end
-	 * (`game = std::move(newGame)`, :2519); the port keeps one Game object, so the same
+	 * (`game = std::move(newGame)`, :2608); the port keeps one Game object, so the same
 	 * all-or-none end state is reached by re-initializing that object before the import. Every
 	 * per-game store Interface itself owns is reset here for the same reason, so a second load
 	 * starts from exactly the state a fresh boot has. Without it a reload ran on top of the
@@ -8334,7 +8338,7 @@ export async function bootEngine({
 		game.reset();
 		// Game#reset re-arms the master script (Game.cpp:69–72) and re-seeds the difficulty from
 		// the dictionary (Actor.cpp:1600–1601) through the two services wired below (R15-1/2).
-		// :2507 — calendar = std::make_unique<Calendar>()
+		// :2519 — calendar = std::make_unique<Calendar>()
 		if (script?.runtime) script.runtime.calendar = makeCalendar();
 		// :2533 — saveGameAREExtractor = SaveGameAREExtractor(sg); the importer replaces it
 		// again with the selected slot's extractor, so this only clears the dead game's.
@@ -8370,9 +8374,14 @@ export async function bootEngine({
 		});
 	}
 
-	/** LoadGame publishes only to the Interface that ran it (Interface.cpp:2607–2609). */
+	/** LoadGame publishes only to the Interface that ran it (Interface.cpp:2607–2609).
+	 * `core->GetGame()` is a process-wide holder in the port (`Interface.js` `gameHolder`),
+	 * so comparing against it made a *second* engine in the same page poison the first
+	 * one's in-flight load ("Cannot finish loading a save from a closed game session").
+	 * The law is about **this** Interface being open, which is what the boot closure's own
+	 * `closed` flag records (SAVELOAD24-F3, r2114). */
 	function requireActiveLoad(resource) {
-		if (interfaceGetGame() !== game) {
+		if (interfaceClosed) {
 			const error = new Error(`Cannot finish loading a ${resource} from a closed game session`);
 			logger.warning("SaveGame", "{}", error.message);
 			throw error;
@@ -8580,6 +8589,17 @@ export async function bootEngine({
 		getButtonFont,
 		getCursorSprite, // GetCursorSprite (Interface.cpp:3611–3614)
 		game,
+		/** Port seam (rule 13, SAVELOAD24-F3): a boot closure is one `Interface`, and the
+		 * host re-boots the whole engine in one page ("Open" runs `boot()` again). Closing
+		 * the abandoned Interface lets its own in-flight load refuse *itself* instead of the
+		 * process-wide `core->GetGame()` holder deciding for whichever engine is newest.
+		 * The next boot's `destroyInterface()` (boot order step 0) already releases the
+		 * previous Interface's members and resource cache, so this only marks the closure. */
+		close() {
+			if (interfaceClosed) return;
+			interfaceClosed = true;
+			logger.message("SaveGame", "Interface closed; in-flight loads will refuse");
+		},
 		createPartyMember,
 		loadCampaignTemplate,
 		loadSavedGame,

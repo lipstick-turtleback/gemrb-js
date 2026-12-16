@@ -306,7 +306,7 @@ export class Scriptable {
 	 * The field set a *fresh* Scriptable of `this.Type` carries (Scriptable.cpp's ctor).
 	 * `Game#reset` reuses it, because the port keeps one Game instance where upstream
 	 * destroys the object and constructs another (`game.reset()`, Interface.cpp:2491;
-	 * `game = std::move(newGame)`, :2519). One home for the fields, so a reset cannot
+	 * `game = std::move(newGame)`, :2608). One home for the fields, so a reset cannot
 	 * drift from the constructor. `globalID` is deliberately kept: it is the process-wide
 	 * handle (Scriptable.cpp:29) that identifies this object for its whole lifetime.
 	 */

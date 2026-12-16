@@ -197,7 +197,7 @@ export class Game extends Scriptable {
 		this.partyGold = 0;
 		// "Difficulty Level" config. Upstream has no Game field: every reader goes through
 		// `GetDictionary()["Difficulty Level"]` (Actor.cpp:1600–1601) and a load never touches
-		// that dictionary (Interface.cpp:2507–2621). The port keeps a field for the trigger and
+		// that dictionary (Interface.cpp:2507–2624). The port keeps a field for the trigger and
 		// config readers, so it is seeded from the same store on every (re)construction —
 		// otherwise a load zeroed the player's setting (R15-2, r2105).
 		this.difficulty = Number(services.getDifficulty?.() ?? services.difficulty ?? 0);
@@ -281,7 +281,7 @@ export class Game extends Scriptable {
 
 	/**
 	 * Interface::QuitGame's `game.reset()` (Interface.cpp:2491) and Interface::LoadGame's
-	 * `game = std::move(newGame)` (:2519), as an in-place re-initialization: every holder of
+	 * `game = std::move(newGame)` (:2608), as an in-place re-initialization: every holder of
 	 * `game` (the boot services, each actor's `services.game`, the script runtime, the save
 	 * manager) keeps its reference, so a quit or a second load can never leave half the
 	 * engine pointing at a discarded object. `resetScriptableState()` restores the Scriptable

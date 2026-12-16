@@ -959,10 +959,13 @@ test("MoveToNewArea advances time after a prepared destination succeeds", async 
 	assert.deepEqual(svc.calls.exec, [["AdvanceTime(600)", 1]]);
 	assert.deepEqual(svc.calls.display, [[10689, ColorWhite]]);
 
+	// GUIMACommon.py:34,36–57: the answer is discarded, so a seam that cannot prepare
+	// the move still books the clock and prints the journey line (TRAVEL24-F1, r2114).
 	svc.CreateMovement = () => Promise.resolve(false);
 	await moveToNewArea(svc);
-	assert.equal(svc.calls.exec.length, 1, "failed preparation does not consume travel time");
-	assert.equal(svc.calls.display.length, 1);
+	assert.deepEqual(svc.calls.exec[1], ["AdvanceTime(600)", 1]);
+	assert.equal(svc.calls.exec.length, 2, "failed preparation still consumes travel time");
+	assert.equal(svc.calls.display.length, 2);
 });
 
 test("MoveToNewArea: hours become seconds; the >1 and ==1 duration strings", () => {

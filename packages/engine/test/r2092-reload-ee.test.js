@@ -121,7 +121,7 @@ test("r2092 EE: a second load in one engine restores the same game as a fresh bo
 	assert.equal(
 		eng.getTokenDictionary().get("RELOAD_MARK"),
 		undefined,
-		"tokens.clear() (Interface.cpp:2505) drops the previous game's tokens",
+		"tokens.clear() (Interface.cpp:2517) drops the previous game's tokens",
 	);
 	assert.equal(
 		errors.filter((e) => /requires a fresh game|Unable to load game/i.test(e)).length,

@@ -219,3 +219,22 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
   builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the
   install is not in this checkout's `_blobs_`.
+
+## The journey clock (`MoveToNewArea`, r2114)
+
+`GUIMACommon.py:34` calls `GemRB.CreateMovement` and **ignores its answer** — the binding is
+`Py_RETURN_NONE` (`GUIScript.cpp:2650–2682`) — then returns for `hours == 0` (`:36–37`) and
+otherwise runs `GemRB.ExecuteString("AdvanceTime(%d)" % (hours*300), 1)` (`:40`) and prints the
+`~The journey took <DURATION>.~` line (`:42–57`, PST its own log form). The port read the
+movement seam's `false` as "do not travel" and skipped both, so a stale click on a link the engine
+could not prepare arrived without advancing time (`TRAVEL24-F1`, fixed r2114). The route's
+`Distance` is in hours; the action wants seconds, hence the ×300.
+
+Round 24 re-derived the rest of the page against the oracle and found it exact: 2048/2048
+distances, 2560/2560 link-status cells and 512/512 destination dictionaries from the real BG2:EE
+`WORLDMAP` (32 entries, 1315 links), 46/46 placement cases and 10/10 end-to-end arrivals, and the
+actor-field delta of an area change (`GSUtils.cpp:1386–1418` + `Map.cpp:1742/2588` +
+`Actor.cpp:5080–5093`). The old area is _not_ dropped at the moment of the change: it takes one
+final no-PC script pass and is `DelMap`'d once `GameControl::ChangeMap` retargets.
+[Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)

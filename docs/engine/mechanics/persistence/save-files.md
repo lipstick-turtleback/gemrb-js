@@ -12,6 +12,26 @@ Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 
 See [variable records](../scripting/variables.md#crossing-a-save-boundary) for game, area and actor state.
 
+## The load guard is per Interface, not per process (r2114)
+
+`Interface::LoadGame` publishes the new game only to the Interface that ran it
+(`Interface.cpp:2607–2609`), so "the session closed mid-load" is a fact about _that_ Interface.
+The port tested the **process-wide** `core->GetGame()` holder (`Interface.js` `gameHolder`, one per
+process because upstream is one Interface per process), so a second engine booted in the same page
+made the first engine's in-flight load throw `Cannot finish loading a save from a closed game
+session` (`SAVELOAD24-F3`). A boot closure is one Interface: it now carries its own `interfaceClosed`
+flag, refuses on that alone, and exposes a `close()` seam the host calls when it replaces the
+engine (`apps/game/main.js` `boot()`). The host re-boots the whole engine on every "Open", which is
+the shape that made the process-wide comparison wrong in the first place.
+
+Round 24 measured the round trip itself and found it **clean**: 289 assertions, and a second load
+in one engine is identical to the first and to a fresh process' first load (28/28 and 29/29 fields;
+exactly `partySize` joins and zero `leaveParty`/`delPC`/`delNPC` per load; 43/43 module-level
+values). The owner's "second load breaks and Imoen leaves the party" is therefore **not** a
+save/load mechanism in the engine — the honest candidate left is the host boot path above, which
+is what `close()` addresses. [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
+
 ## 1. What a save slot is (BG2)
 
 Every slot path hangs from `PathJoin(config.SavePath, SaveDir())`, where `SaveDir()` is the
@@ -642,11 +662,11 @@ KAPUTZ table import and its own default-value call remain pending.
 ### Active engine: loading a second save (reload)
 
 `Interface::LoadGame` is written for a _running_ engine: it clears the token
-dictionary (`Interface.cpp:2505`), builds a fresh `Calendar` (`:2507`), deletes
-`CachePath` unless `KeepCache` (`:2509`), installs the selected slot's
+dictionary (`Interface.cpp:2517`), builds a fresh `Calendar` (`:2519`), deletes
+`CachePath` unless `KeepCache` (`:2530`), installs the selected slot's
 `SaveGameAREExtractor` (`:2533`), loads the GAM into a **new** `Game` and only
 then swaps — `game = std::move(newGame)`, `worldmap = std::move(newWorldmap)`
-(`:2519`) — with `ambientManager->Reset()` right before the swap (`:2604–2605`)
+(`:2608`) — with `ambientManager->Reset()` right before the swap (`:2604–2605`)
 and `UpdateActorConfig()` after the new Game exists (`:2583`). Failure leaves the
 old game untouched (`goto cleanup`).
 

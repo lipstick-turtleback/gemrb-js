@@ -393,6 +393,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard?.abort();
 	activeTeardown?.(); // stop the previous boot's frame loop + observers (H-1)
 	activeTeardown = null;
+	// The previous engine is one Interface (Engine boot); close it so an in-flight load of
+	// that engine refuses on *its own* lifetime rather than on whichever engine the
+	// process-wide core->GetGame() holder points at (SAVELOAD24-F3, r2114).
+	window.__grbBoot?.close?.();
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it

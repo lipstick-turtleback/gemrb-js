@@ -1283,7 +1283,8 @@ export function resetLists() {
 }
 
 // Interface::DeathVarFormat (Interface.cpp:169): the death-variable format
-// string; LoadGame arms IWD2's "_DEAD{}" when the game has the feature (:584–586).
+// string; the Interface constructor arms IWD2's "_DEAD{}" for a game with
+// GFFlags::IWD2_DEATHVARFORMAT (Interface.cpp:584–586, inside `Interface::Interface` :281).
 const IWD2DeathVarFormat = "_DEAD{}"; // :168
 let deathVarFormat = "SPRITE_IS_DEAD{}"; // :169
 
@@ -1292,7 +1293,7 @@ export function getDeathVarFormat() {
 	return deathVarFormat;
 }
 
-/** LoadGame's arm (:584–586) — switch to the IWD2 format when the game flags it. */
+/** The Interface constructor's arm (:584–586) — switch to the IWD2 format when the game flags it. */
 export function setDeathVarFormatFromFeature(hasFeature) {
 	if (hasFeature?.(GFFlags.IWD2_DEATHVARFORMAT)) deathVarFormat = IWD2DeathVarFormat;
 	else deathVarFormat = "SPRITE_IS_DEAD{}";

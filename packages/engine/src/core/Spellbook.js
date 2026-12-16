@@ -444,7 +444,21 @@ export class Spellbook {
 		const spellType = spell.Type;
 		const sm = this.spells[spellType][spell.Level];
 		if (sm.SlotCountWithBonus <= sm.memorizedSpells.length && !(this.innate & (1 << spellType))) {
-			if (!(this.sorcerer & (1 << spellType))) return false;
+			if (!(this.sorcerer & (1 << spellType))) {
+				// Spellbook.cpp:750–753 refuses silently; the caller (GUIMG.js:490 /
+				// GUIPR.js:347) only acts on true, so the refusal is invisible on screen
+				// *and* in the dev console. Rule 12 marked port addition (MEMO24-F1).
+				Log(
+					LogLevel.DEBUG,
+					"Spellbook",
+					"MemorizeSpell: {} has no free level-{} slot ({} of {})",
+					spell.SpellResRef,
+					spell.Level,
+					sm.memorizedSpells.length,
+					sm.SlotCountWithBonus,
+				);
+				return false;
+			}
 		}
 		const memSpl = new CREMemorizedSpell(spell.SpellResRef, usable ? 1 : 0);
 		sm.memorizedSpells.push(memSpl);
