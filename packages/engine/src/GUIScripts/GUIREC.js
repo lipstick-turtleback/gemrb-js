@@ -38,6 +38,7 @@ import {
 	getActorClassTitle,
 	getClassRowName,
 	getKitIndex,
+	getPlayerName,
 	getRaceRowName,
 	isDualClassedDetailed,
 	isDualSwap,
@@ -306,7 +307,8 @@ export function updateRecordsWindow(window, svc) {
 	// GUIREC.py:108 — LUCommon.CanLevelUp(pc) is a bool.
 	enable(37, svc.canLevelUp?.(pc) === true);
 
-	window.getControl(0x1000000e)?.setText(pc.getName());
+	// GUIREC.py:114–115 — `GemRB.GetPlayerName (pc, 0)` is the **short** name (REC-1, r2148).
+	window.getControl(0x1000000e)?.setText(getPlayerName(pc, 0));
 
 	// Portrait (GUIREC.py:112–121). GemRB_Button_SetPicture (GUIScript.cpp:3371–3401)
 	// falls back to the default sprite when the portrait is missing, so the slot

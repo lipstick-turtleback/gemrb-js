@@ -385,6 +385,9 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	};
 	bindRecordsWindow(win, pc, {
 		getString,
+		// The biography page asks the game family (GUIRECCommon.py:26–28); this bag is a partial
+		// facade, so it names the install it was booted from.
+		gameType: "bg2ee",
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },

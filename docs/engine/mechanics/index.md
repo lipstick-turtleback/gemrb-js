@@ -202,6 +202,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Fonts](interface/fonts.md)                                                 | fonts.2da + how LoadFonts/GetFont resolves, glyph/color blit laws                             |
 | [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split               |
 | [The options window](interface/options-window.md)                           | GUIOPT pages, `SUB_WIN`/borderless recipe, buddy labels, slider actions, the difficulty store |
+| [Records and names](interface/records-and-names.md)                         | the four actor names, which surface shows which, the biography page's two arms                |
 
 ### Examples and verification
 

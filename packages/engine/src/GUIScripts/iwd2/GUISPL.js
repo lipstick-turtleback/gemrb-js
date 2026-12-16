@@ -37,7 +37,7 @@ import {
 	setSpellIcon,
 	unmemorizeSpell,
 } from "../../plugins/GUIScript/GUIScript.js";
-import { adjustWindowVisibility } from "../GUICommon.js";
+import { adjustWindowVisibility, getPlayerName } from "../GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
 import { getKnownSpellsLevel, getMemorizedSpells } from "../Spellbook.js";
 
@@ -361,7 +361,8 @@ export function updateSpellBookWindow(svc, window) {
 	const sorcererStyle = bookType === IE_IWD2_SPELL_BARD || bookType === IE_IWD2_SPELL_SORCERER;
 
 	// :154–161 — the name label (0xfffffff, upstream's own seven-f digit id) and the portrait.
-	window.getControl(0xfffffff)?.setText(pc.getName());
+	// iwd2/GUISPL.py:156–157 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	window.getControl(0xfffffff)?.setText(getPlayerName(pc, 0));
 	const portrait = window.getControl(1);
 	if (portrait) {
 		portrait.setPicture(getPlayerPortrait(svc.gs, pc.InParty, 0)?.Sprite ?? null);

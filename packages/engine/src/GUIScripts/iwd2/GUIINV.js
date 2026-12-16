@@ -37,7 +37,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
-import { adjustWindowVisibility } from "../GUICommon.js";
+import { adjustWindowVisibility, getPlayerName } from "../GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
 import {
 	bindItemSlotActions,
@@ -291,7 +291,8 @@ export function refreshInventoryWindow(svc) {
 		Log(LogLevel.WARNING, "iwd2/GUIINV", "RefreshInventoryWindow: no PC is selected");
 		return null;
 	}
-	window.getControl(0x10000032)?.setText(pc.getName()); // :178–180
+	// iwd2/GUIINV.py:178–179 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	window.getControl(0x10000032)?.setText(getPlayerName(pc, 0));
 	// :182–188 — paperdoll: CENTER_PICTURES is OR'd every refresh, and the animation is only
 	// replaced when the doll's BAM exists (the palette is METAL_COLOR..HAIR_COLOR *inclusive*).
 	const paperdoll = window.getControl(50);

@@ -506,6 +506,27 @@ export function namelessOneClass(actor, isPST = false, tables = null) {
 }
 
 /** GetActorClassTitle (GUICommon.py:263–303) for the BG2 class tables. */
+/**
+ * The actor arm of `GemRB.GetPlayerName` (`GUIScript.cpp:5461–5471`): `which` 0 is the **short**
+ * name, 1 the long one, 2 the scripting name, anything else the default name.
+ *
+ * The GUI scripts hold an `Actor`, not the party slot the Python binding takes, and
+ * `Scriptable::GetName` — the port's `actor.getName()` — is *not* this function: for an actor it
+ * answers `GetLongName` (`Scriptable.cpp:1600–1624`). Eight pages asked it for the short name
+ * (REC-1, r2148), so "the name the oracle asks for" now has one home here.
+ * @param {object} actor the party member
+ * @param {number} [which] 0 short (default), 1 long, 2 scripting, anything else default
+ * @returns {string} the name
+ */
+export function getPlayerName(actor, which = 0) {
+	if (!actor) return "";
+	if (which === 1) return actor.getLongName?.() ?? "";
+	if (which === 2) return actor.getScriptName?.() ?? "";
+	// A partial test double may lack the accessor; it must not silently answer the long name.
+	if (which === 0) return actor.getShortName?.() ?? "";
+	return actor.getDefaultName?.() ?? actor.getShortName?.() ?? "";
+}
+
 export function getActorClassTitle(actor, gameData, getString, tables = null) {
 	const title = actor.getStat(IE.IE_TITLE1);
 	if (title) return getString(title);

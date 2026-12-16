@@ -44,6 +44,7 @@ function makePC(name, inParty, biography) {
 		name,
 		InParty: inParty,
 		getName: () => name,
+		getShortName: () => name,
 		getLongName: () => name,
 		getStat: () => 0,
 		getBase: () => 0,

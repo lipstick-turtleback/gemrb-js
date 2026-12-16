@@ -44,6 +44,7 @@ import {
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
+import { getPlayerName } from "./GUICommon.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
@@ -548,7 +549,9 @@ export function bindStoreStealWindow(win, footer, svc) {
 		// trigger-aware view the pane list uses (found-issues TRADE-STORES-3).
 		const stock = session.stockView();
 		win.getControl(0x10000002).setText(storeTitleText(svc, getString, store.StoreName) ?? "");
-		win.getControl(0x10000027).setText(pc.getName());
+		// GUISTORE.py:984 (UpdateStoreCommon) — `GetPlayerName (pc, 0)` is the short name
+		// (REC-1, r2148).
+		win.getControl(0x10000027).setText(getPlayerName(pc, 0));
 		win.getControl(0x10000023).setText(String(gameGetPartyGold(session)));
 		steal.setState(selected && hasRoom ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 		for (const side of [0, 1]) {
@@ -933,7 +936,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win
 			.getControl(0x10000003)
 			.setText(storeTitleText(svc, getString, session.store.StoreName) ?? "");
-		win.getControl(0x1000002e).setText(storePC(svc).pc.getName());
+		// GUISTORE.py:984 via :1185,1386,1603 — the short name (REC-1, r2148).
+		win.getControl(0x1000002e).setText(getPlayerName(storePC(svc).pc, 0));
 		win.getControl(0x1000002a).setText(String(gameGetPartyGold(session)));
 		for (const side of [0, 1]) {
 			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;

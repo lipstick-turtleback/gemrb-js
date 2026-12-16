@@ -191,6 +191,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 	const pc = {
 		InParty: 1,
 		getName: () => "Test PC",
+		getShortName: () => "Test PC",
 		getStat: (stat) =>
 			({
 				[IE.IE_ARMORCLASS]: 5,

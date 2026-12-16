@@ -27,7 +27,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { displayAC, getActorClassTitle } from "./GUICommon.js";
+import { displayAC, getActorClassTitle, getPlayerName } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	bindItemSlotActions,
@@ -227,7 +227,8 @@ export function refreshInventoryWindow(window, svc) {
 	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) return;
 	const set = (id, text) => window.getControl(id)?.setText(String(text));
-	set(0x10000032, pc.getName()); // GetPlayerName(pc, 0)
+	// bg2/GUIINV.py:133–134 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	set(0x10000032, getPlayerName(pc, 0));
 	set(0x10000042, getActorClassTitle(pc, svc.gs.gameData, svc.getString)); // class
 	const portrait = window.getControl(50);
 	if (portrait) updatePaperDoll(svc, pc, portrait);

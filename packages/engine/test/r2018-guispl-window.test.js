@@ -176,6 +176,7 @@ function makeSvc({ book = makeBook(), subWindows = {}, vars = null, spells = {} 
 	const pc = {
 		InParty: 1,
 		getName: () => "Spellcaster",
+		getShortName: () => "Spellcaster",
 		spellbook: book,
 		validTarget: () => true,
 		// Button.setPicture fits an oversized sprite by picture.Frame.w (Button.cpp:598–614).

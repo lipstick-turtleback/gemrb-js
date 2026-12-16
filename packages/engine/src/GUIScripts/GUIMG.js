@@ -64,6 +64,7 @@ import {
 	cantUseSpellbookWindow,
 	getClassRowName,
 	getGuiSpellButtonCount,
+	getPlayerName,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { getMemorizedSpells, hasSorcererBook } from "./Spellbook.js";
@@ -235,7 +236,8 @@ export function updateMageWindow(win = mageWindow, svc) {
 		setTextRef(caption, 12137, svc);
 	}
 
-	setTextRef(win?.getControl(0x10000035), pc?.getName?.() ?? "", svc); // GetPlayerName(pc, 0)
+	// GUIMG.py:158–160 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	setTextRef(win?.getControl(0x10000035), getPlayerName(pc, 0), svc);
 
 	const knownCnt = pc ? getKnownSpellsCount(gs, pc, SPELL_TYPE, level) : 0;
 	const memCnt = pc ? getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false) : 0;

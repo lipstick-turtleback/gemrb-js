@@ -1,0 +1,90 @@
+# Records and names — which of an actor's four names a surface shows
+
+The record sheet (`GUIREC`), the inventory, the spellbook pages, the portrait bar and the store
+windows all print a party member's name, and GemRB gives an actor **four** names. Almost every
+wrong-name bug in this port has been a surface asking for the wrong one.
+
+## The four names, and the one binding that chooses
+
+`GemRB.GetPlayerName (pc, Which)` (`GUIScript.cpp:5452–5472`) is the law:
+
+| `Which`             | accessor                              | what it is                                        |
+| ------------------- | ------------------------------------- | ------------------------------------------------- |
+| `0`                 | `Actor::GetShortName` (`Actor.h:677`) | the short name — what a CRE's name field holds    |
+| `1`                 | `Actor::GetLongName` (`Actor.h:682`)  | the long name — an NPC's full title               |
+| `2`                 | `Actor::GetScriptName`                | the scripting name (`none` for a protagonist)     |
+| `-1`, anything else | `Actor::GetDefaultName`               | long name once the actor has talked, short before |
+
+`Which` is initialised to `0` (`GUIScript.cpp:5456`), so a bare `GetPlayerName (pc)` is the
+**short** name —
+`ImportFile.py:49` and `LevelUp.py:84` rely on that.
+
+**The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1090–1112`), so a
+label written as `setText(actor.getName())` prints the long name even when the line above it says
+`GetPlayerName (pc, 0)`.
+
+## The surfaces
+
+| surface                                                       | oracle line                                                                  | name                                                 |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------- |
+| record sheet, name label `0x1000000e`                         | `GUIREC.py:114–115`                                                          | short                                                |
+| record sheet, information page `0x10000000`                   | `GUIREC.py:698`                                                              | long                                                 |
+| inventory, name label `0x10000032` (BG2, and IWD2's own page) | `bg2/GUIINV.py:133–134`, `iwd2/GUIINV.py:178–179`                            | short                                                |
+| mage book title `0x10000035`                                  | `GUIMG.py:158–160`                                                           | short                                                |
+| priest book title `0x10000035`                                | `GUIPR.py:94–96`                                                             | short                                                |
+| IWD2 spellbook title `0xfffffff`                              | `iwd2/GUISPL.py:157–158`                                                     | short                                                |
+| store / rent / steal name labels (`STONAME`)                  | `GUISTORE.py:984`, called from `:1185`, `:1386`, `:1603`                     | short                                                |
+| portrait tooltip                                              | `PortraitWindow.py:75`                                                       | long, plus `\nHP/MaxHP`                              |
+| dual-class label                                              | `DualClass.py:107–109`                                                       | short                                                |
+| level-up button label                                         | `LevelUp.py:84`                                                              | short (`GetPlayerName (pc)` — `Which` defaults to 0) |
+| BG1/BG2/IWD chargen-import token `CHARNAME`                   | `bg2/ImportFile.py:49`, `bg1/ImportFile.py:51`, `iwd2/ImportFile.py:82`      | short                                                |
+| party formation buttons                                       | `bg1/GUIMP.py:53`, `iwd/PartyFormation.py:61`, `iwd2/SPPartyFormation.py:59` | short                                                |
+| chapter book's script lookup                                  | `bg2/Game.py:163`                                                            | scripting (`, 2`, lowercased)                        |
+
+Round 55 repaired the eight lines that asked `getName()` where the table above says short
+(`GUIREC.js`, `GUIINV.js`, `GUIMG.js`, `GUIPR.js`, `GUISTORE.js` twice, `iwd2/GUISPL.js`,
+`iwd2/GUIINV.js`) — NAME55-1 in [`found-issues.md`](../../found-issues.md). They now call
+`getPlayerName(actor, 0)` (`GUICommon.js`), the **actor arm of the binding above**: the GUI scripts
+hold an `Actor`, not the party slot `GemRB.GetPlayerName` takes, so the four-way switch lives in one
+place instead of eight call sites each choosing an accessor. The two portrait-tooltip sites are long
+on purpose and stay.
+
+## The biography page, and its two oddities
+
+`OpenBiographyWindow` (`GUIRECCommon.py:402–417`) is not one law but two:
+
+- **BG1 with `GetPlayerName (pc, 2) == 'none'`** — a BG1 protagonist authored no CRE biography, so
+  the page prints `GetProtagonistBiography (pc)` (`:420–429`): the `bios.2da` row named by
+  `GUICommon.GetClassRowName (pc)`, column `BIO` read as a strref (`GTV_REF`), then
+  `"\n\n" + GetString (racestrings[race - 1])` for `race <= 6` with
+  `racestrings = [15895, 15891, 15892, 15890, 15893, 15894]`. Two details are upstream's and are
+  ported as such: the row is the `clastext` name (not the CRE's class), and `race = 0` indexes with
+  Python's **negative** index — `racestrings[-1]`, i.e. 15894.
+- **every other game** — `GetPlayerString (pc, BioStrRefSlot)`, the CRE verbal slot. `BioStrRefSlot`
+  is 74 on BG2/BG2:EE/BG1 and **63** elsewhere (`:26–28`), used by both the read (`:410`) and the
+  write in `DoneBiographyWindow` (`:398`).
+
+  **Port deviation (rule 25, NAME55-3).** BG1:EE is neither `IsBG2OrEE()` nor `IsBG1()`
+  (`GameCheck.py:30–40` lists `bg2`, `bg2ee`, `bg1` only), so upstream's `BioStrRefSlot` falls to 63
+  for it. A shipped BG:EE character carries **-1** in slot 63 and its stock biography in slot 74
+  (measured on the install: 24415, "Your history is nearly as unknown as your future…"), so upstream's
+  page comes up empty where the data holds the text. The port keeps 74 for BG:EE and takes the
+  oracle's 63 for the IWD family and PST. `r2328-records-labels.test.js` had already pinned the
+  BG:EE slot-74 value; `records-and-names.test.js` pins the whole table.
+
+`ClearBiographyPress` and the Clear/Revert captions are a **recorded deviation** (CGR14-4, `r2141`):
+BG:EE moved those strrefs, and the port maps them per install while the oracle hard-codes 33347 /
+`34881|18622` / 2240 for every game. Do not "restore" the oracle's numbers — see
+[the strref audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
+
+## Pins
+
+[`docs/tests/interface/records-and-names.test.js`](../../../tests/interface/records-and-names.test.js) —
+`GetProtagonistBiography`'s two arms (including the race-0 negative index), the verbal-slot table
+across all nine game types, `OpenBiographyWindow`'s BG1 gate against the CRE-slot arm, and a census
+of the source tree: the eight repaired sites by exact expression, then no GUI script may print
+`getName()` into a short-name label again. `packages/engine/test/r1720-python-bindings-gui.test.js`
+already pins the four arms of `GemRB.GetPlayerName` itself; the real-data evidence for the label
+(the short/long pair on window 2 of the shipped `GUIREC.chu`) is in
+[the records audit](../../archive/audits/audit-round53-records-2026-12-16.md).
