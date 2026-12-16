@@ -99,14 +99,14 @@ The three operations are law:
 
 The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
 word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
-`AREFormat.js:799–820`) — and every built-in note is added `readonly=false`
+`AREFormat.js:802–823`) — and every built-in note is added `readonly=false`
 because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
 dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
 record — two point dwords, 500 bytes of text, a readonly dword and five unknown
 dwords, all in small-map space (`AREImporter.cpp:1294–1316`) — and
 `autonote.ini` entries are added as **readonly** notes after an exact-point
 `MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port imports only
-the 52-byte form and logs a skip for the PST one (`AREFormat.js:804–813`), so PST
+the 52-byte form and logs a skip for the PST one (`AREFormat.js:807–816`), so PST
 map notes are a named gap, not a silently empty map.
 
 There is **no GAM "seen" table for areas**. The only `visited` field in `Game.h`

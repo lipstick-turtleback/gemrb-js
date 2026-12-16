@@ -32,7 +32,7 @@ repo has no position.
   day the payload arm ships; that is when this row changes state.
 - **PROPOSED-0002** — the port's ARE serializer clears both fields like GemRB does:
   `w.pad(32)` for the label and `w.pad(56)` for the tail
-  (`plugins/AREImporter/AREFormat.js:1436,1444`, matching `AREImporter.cpp:2539,2555`).
+  (`plugins/AREImporter/AREFormat.js:1439,1444`, matching `AREImporter.cpp:2539,2555`).
   The proposal is an editor rule, so nothing in the port implements it and nothing should.
 
 ## Lifecycle

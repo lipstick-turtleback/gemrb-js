@@ -155,7 +155,7 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
   and lands on BAM (`boot.js:2489`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3331–3337`) is pinned by
+  TTF; `Interface.js:3334–3340`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);

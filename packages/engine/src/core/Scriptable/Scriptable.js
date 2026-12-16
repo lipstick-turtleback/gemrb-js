@@ -613,6 +613,20 @@ export class Scriptable {
 
 		let count = scriptCount;
 		if (actor) {
+			// Scriptable.cpp:337 narrows with `game->ControlStatus` and has no missing-game arm;
+			// the port's `game` is an injected seam, so a host that never installs it would run
+			// all eight slots for an in-party actor (measured 96 slot evaluations against the
+			// oracle's 12). Boot installs it (boot.js:3262/3369/3829), so this is a fail-open
+			// seam, not a live defect — and rule 12 wants it named rather than silent
+			// (AI23-F2). Logged once per actor: executeScript runs every tick.
+			if (this.InParty && !game && !this.loggedMissingGameSeam) {
+				this.loggedMissingGameSeam = true;
+				log(
+					LogLevel.WARNING,
+					"Scriptable",
+					`${this.scriptName ?? "Scriptable"} is in the party but the game seam is missing: party-AI narrowing skipped (rule-12 port addition)`,
+				);
+			}
 			if (this.InParty && game) {
 				const modal = this.Modal?.State; // act->Modal.State (:331); was an unset service
 				if (

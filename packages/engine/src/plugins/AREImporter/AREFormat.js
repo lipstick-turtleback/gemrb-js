@@ -783,8 +783,11 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		for (let s = 0; s < MAX_RESCOUNT; s++) sounds.push(rd.readResRef());
 		const soundCount = rd.readWord();
 		rd.seek(rd.Pos + 2, GEM_STREAM_START);
-		const interval = rd.readDword() * 1000; // ms in the engine
-		const intervalVariance = rd.readDword() * 1000;
+		// AREImporter.cpp:1245,1247 — `ambient->interval = interval * 1000` in `tick_t`
+		// (32-bit): the product wraps before it is stored, so 4294968 ms becomes 704, not
+		// 4294968000 (SCENE23-F4). Math.imul gives that low 32 bits.
+		const interval = Math.imul(rd.readDword(), 1000) >>> 0; // ms in the engine
+		const intervalVariance = Math.imul(rd.readDword(), 1000) >>> 0;
 		const appearance = rd.readDword(); // schedule bits
 		const flags = rd.readDword();
 		rd.seek(rd.Pos + 64, GEM_STREAM_START); // reserved

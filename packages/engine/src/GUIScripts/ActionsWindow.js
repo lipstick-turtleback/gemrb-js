@@ -331,7 +331,15 @@ export function bindActionsWindow(win, svc) {
 		if (pc) svc.spellCast?.(pc, -2, which);
 		refresh();
 	};
-	const qitem = (action) => {
+	const qitem = (action, idx) => {
+		// ActionsWindow.py:928–938 — `ActionQItemPressed (action, idx)`: in configure-bar mode
+		// the press *assigns* the quick-item slot (`SaveActionButton (ACT_IWDQITEM + idx)`,
+		// `:931–933`) instead of using the item. Without this the IWD2 bar's configure row
+		// drank the potion and left `QuickSlots[QuickSlotButton]` untouched (QSLOT23-F1).
+		if (vars.get("SettingButtons")) {
+			saveActionButton(ACT.IWDQITEM + idx);
+			return;
+		}
 		const pc = firstSelected();
 		if (pc) svc.UseItem?.(pc, -2, action, -1);
 		refresh();
@@ -397,11 +405,11 @@ export function bindActionsWindow(win, svc) {
 			setActionLevel(UAW.EQUIPMENT);
 			refresh();
 		},
-		QItem1Pressed: () => qitem(ACT.QSLOT1),
-		QItem2Pressed: () => qitem(ACT.QSLOT2),
-		QItem3Pressed: () => qitem(ACT.QSLOT3),
-		QItem4Pressed: () => qitem(ACT.QSLOT4),
-		QItem5Pressed: () => qitem(ACT.QSLOT5),
+		QItem1Pressed: () => qitem(ACT.QSLOT1, 0),
+		QItem2Pressed: () => qitem(ACT.QSLOT2, 1),
+		QItem3Pressed: () => qitem(ACT.QSLOT3, 2),
+		QItem4Pressed: () => qitem(ACT.QSLOT4, 3),
+		QItem5Pressed: () => qitem(ACT.QSLOT5, 4),
 		QItem1RightPressed: () => selectAbility(0, UAW.QITEMS),
 		QItem2RightPressed: () => selectAbility(1, UAW.QITEMS),
 		QItem3RightPressed: () => selectAbility(2, UAW.QITEMS),
@@ -728,13 +736,16 @@ export function bindActionsWindow(win, svc) {
 		return quickSpellButton(gs, btn, pc, tmp, i);
 	}
 
-	/** SetQSlotBtn (ActionsWindow.py:1382–1403). */
-	function setQSlotBtn(btn, pc, tmp, i) {
+	/** SetQSlotBtn (ActionsWindow.py:1382–1403). `action` decides the IWD2 configure-row
+	 * answer: `ACT_IWDQITEM` renders disabled when the assignment is empty or its item is
+	 * gone (`:1399–1402`), where the port answered UNPRESSED for both (QSLOT23-F2). */
+	function setQSlotBtn(btn, pc, tmp, i, action) {
 		setBAM(gs, btn, "stonitem", 0, 0);
 		if (!pc.PCStats) return ButtonState.DISABLED;
 		const slot = pc.PCStats.QuickItemSlots[tmp];
 		if (slot !== 0xffff) {
 			const item = pc.inventory.getSlotItem(slot);
+			if (!item && action === ACT.IWDQITEM) return ButtonState.DISABLED; // :1399–1400
 			if (item) {
 				const header = pc.PCStats.QuickItemHeaders[tmp];
 				const usages = item.Usages[header];
@@ -748,6 +759,8 @@ export function bindActionsWindow(win, svc) {
 				);
 				setItemText(btn, usages, false);
 			}
+		} else if (action === ACT.IWDQITEM) {
+			return ButtonState.DISABLED; // :1401–1402 — the empty quick-item slot
 		}
 		return ButtonState.UNPRESSED;
 	}
@@ -892,7 +905,7 @@ export function bindActionsWindow(win, svc) {
 			setBAM(gs, btn, "stonspel", 0, 0);
 			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
 		} else if (action >= ACT.IWDQITEM && action <= ACT.IWDQITEM + 9) {
-			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i); // :1543–1545
+			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i, action); // :1543–1545
 		} else if (
 			action === ACT.QSLOT1 ||
 			action === ACT.QSLOT2 ||
@@ -907,7 +920,7 @@ export function bindActionsWindow(win, svc) {
 				[ACT.QSLOT4]: 3,
 				[ACT.QSLOT5]: 4,
 			}[action];
-			state = setQSlotBtn(btn, pc, tmp, i);
+			state = setQSlotBtn(btn, pc, tmp, i, action);
 		}
 		return { state, fistDrawn };
 	}

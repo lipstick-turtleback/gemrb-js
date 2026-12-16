@@ -612,8 +612,11 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
  * GemRB.UseItem (GUIScript.cpp:11347–11427): use the `header` ability of the item in
  * inventory `slot` (-1: the equipment list entry `header`; -2: quick slot `header`).
  * `forcetarget` overrides the header's target type.
- * Deviation: a normal slot is the engine's inventory index; the GUI's
- * `core->QuerySlot` slot-number mapping is the host's.
+ * A normal slot is the **GUI** slot number, mapped through `core->QuerySlot` exactly as
+ * `:11379` does (the two differ wherever `slottype.2da` has an alias row: BG2:EE 21→17,
+ * PST:EE 15→12). The port used to treat it as the engine index, so PST's float-menu
+ * "use quick item" (`FloatMenuWindow.py:65` passes `21 + selected`) read a plain IVSLOT
+ * row (ITEM23-F1).
  */
 export function useItem(gs, actor, slot, header, forcetarget = -1) {
 	const gc = gs.gameControl;
@@ -636,8 +639,8 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 			}
 			break;
 		default:
-			// any normal slot
-			actor.getItemSlotInfo(itemdata, slot, header);
+			// any normal slot — the GUI number goes through QuerySlot (:11379)
+			actor.getItemSlotInfo(itemdata, gs.getGame().slotTable.querySlot(slot), header);
 			flags = UI_SILENT;
 			break;
 	}
@@ -2509,16 +2512,23 @@ function readSpecialItems(gs) {
  * UseItem with the silent/fake/no-aura flags. */
 export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
 	if (!specialItems) readSpecialItems(gs);
+	let slot = -1;
 	for (let i = specialItems.length; i-- > 0; ) {
 		if (!(itemtype & specialItems[i].value)) continue;
-		const slot = actor.inventory.findItem(specialItems[i].resref, 0);
+		slot = actor.inventory.findItem(specialItems[i].resref, 0);
 		if (slot === -1) continue;
 		const si = actor.inventory.getSlotItem(slot);
+		// "check if candidate is good enough — not depleted" (:11692). The `continue` leaves
+		// `slot` set, exactly as upstream does, so a depleted candidate still reaches the
+		// `UseItem` call below (:11705–11709) and its result is what the binding answers —
+		// the port used to answer 0 without ever calling it (ITEM23-F2).
 		if (!si?.Usages[0]) continue;
-		if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
+		if (useup) break;
 		return 1;
 	}
-	return 0;
+	if (slot < 0) return 0; // :11701–11703 — nothing matched at all
+	if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
+	return useup;
 }
 
 // ExtractPaths (GUIScript.cpp:4582–4608) — collect directory entry names without

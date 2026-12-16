@@ -912,7 +912,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:845–853).
+	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
 	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.

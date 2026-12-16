@@ -111,6 +111,25 @@ The selected header controls charges, projectile and effect dispatch. A self-use
 shortcut cannot describe all headers. Follow `core/Scriptable/Actor.cpp:9827–10031`
 and [item casting tests](../../../../packages/engine/test/boot-items-cast.test.js).
 
+`GemRB.UseItem (pc, slot, header, force)` takes the **GUI** slot number and maps it
+through `core->QuerySlot` (`GUIScript.cpp:11379`); `-1` reads the equipment list and
+`-2` the quick slot. The mapping is not the identity wherever `slottype.2da` has an
+alias row (BG2:EE GUI 21 is engine 17, PST:EE 15 is engine 12), which is why PST's
+float-menu "use quick item" (`FloatMenuWindow.py:65`, `21 + selected`) needs it
+(r2113 ITEM23-F1).
+
+What happens to the item is decided by the ITM header's `ChargeDepletion` byte
+(`core/Item.h:95–98`, `Item.cpp:179–206`): 0 keeps it, 1 destroys it with
+`DS_ITEM_GONE`, 2 destroys it silently, 3 keeps it "for today". Nothing recharges on
+use — a rest tops the `0x800`-flagged items back up (`ChargeAllItems`). A failed
+usability check still spends the charge; an immobile or aura-polluted caster spends
+none, and `UI_NOCHARGE` spends none yet still removes a 0-charge item. There is no
+combat or dialog gate on either side of the port: cursed, undroppable, stolen,
+unidentified and `IDReq` items are all consumed. `item_use.2da` is a different law —
+the `USER/STRREF/FLAG` keep-table read by `ReadUsedItems` (`GUIScript.cpp:7758`),
+which is what decides whether a used container item survives.
+[Pins](../../../../packages/engine/test/r2113-round23-pins.test.js) · [Use-item round](../../archive/audits/audit-round23-items-quickslots-ai-scenes-2026-12-16.md)
+
 ## The item-cache reference law
 
 `GameData::GetItem` hands out a **reference-counted** `Item*` (`core/Cache.h:38`,
@@ -136,7 +155,7 @@ every exit, where C++ does:
 | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `GUIScript.js` `dropDraggedItem` (drag-and-drop onto the ground, a container or a slot) | `GUIScript.cpp:9514` → `:9525,:9534,:9544,:9552,:9563`           |
 | `core/Interface.js` `ItemDragOp` constructor (the drag's own item)                      | `Interface.cpp:183` → `:190` (after both icon lookups)           |
-| `GUIScript.js` `setItemIcon` (item and the stacked `item2`)                             | `GUIScript.cpp:6522`→`:6586`; item2 `:6558`→`:6570`              |
+| `GUIScript.js` `setItemIcon` (item and the stacked `item2`)                             | `GUIScript.cpp:6522`→`:6587`; item2 `:6558`→`:6563`              |
 | `GUIScript.js` `getContainerItem` (the dict builder)                                    | `GUIScript.cpp:6850`→`:6860`                                     |
 | `GUIScript.js` `overrideSound` (both `ChangeContainerItem` arms)                        | `GUIScript.cpp:6866`→`:6879`                                     |
 | `core/Store.js` `rechargeItem`/`identifyItem`, `core/StoreSession.js`'s junk-row test   | `Store.cpp:239`→`:260`, `:269`→`:277`; `STOImporter.cpp:111–121` |

@@ -5040,7 +5040,7 @@ function fxAlterAnimation(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cutscene2 (op 0x152, FXOpcodes.cpp:7767–7815) — store the party's locations (1: the
+// fx_cutscene2 (op 0x12a "CutScene2", FXOpcodes.cpp:350, :7767–7815) — store the party's locations (1: the
 // saved locations, 2: none, else the plane locations), enter cutscene mode and run the
 // cut250a (or Resource) script's blocks.
 function fxCutScene2(_o, _target, fx, ctx) {

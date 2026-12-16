@@ -432,7 +432,9 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	openItemInfoWindow(svc, { value: 4 }, false);
 	assert.equal(windows[5].getControl(9).text, "str4373"); // Release Familiar
 	windows[5].getControl(9).fn();
-	assert.equal(press.use, 14); // header 0, forced target 5 via the useItem seam
+	// header 0, forced target 5, and the GUI slot (4) — GemRB.UseItem maps it through
+	// core->QuerySlot itself (GUIScript.cpp:11379), so the binding sees the row, not 14.
+	assert.equal(press.use, 4);
 	resetCommonTables();
 });
 

@@ -43,6 +43,18 @@ At a nonzero exact deadline neither Expired nor NotExpired succeeds. A jump acro
 - SetGlobalTimerOnce writes only if the previous read returns zero. An expired nonzero value still prevents a write.
 - SetGlobalTimerRandom sorts the two seconds arguments. For representable width w = high − low + 1, use low + (RandomNumValue modulo w). There is no new roll. With shared value 17 and arguments (5,2) this gives 3 seconds. Equal endpoints select that endpoint.
 
+## The party-AI narrowing's game seam (r2113)
+
+`Scriptable::ExecuteScript` narrows an in-party actor to the override script when
+`!(game->ControlStatus & CS_PARTY_AI)` (`core/Scriptable/Scriptable.cpp:337`). The
+port reaches that through an injected `game`, and with the seam missing it ran **all
+eight** slots — measured 96 slot evaluations against the oracle's 12 — a fail-open
+path no live boot takes (`boot.js` installs the game services). It now logs the skip
+once per actor instead of staying silent (rule 12; `AI23-F2`), and the port keeps its
+documented r1707 deviation of releasing a self-cleared (`dead`) script's slot, which
+upstream re-evaluates on all twelve stride ticks of a 200-tick run (`AI23-F1`,
+[decisions](../../decisions.md)). [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js)
+
 ## Binding evidence
 
 Read the indexed ACTION.IDS and TRIGGER.IDS through the [archive reader](../resources/resource-archives.md) and [IDS decoder](../resources/ids-symbols.md), before loose overrides. Match the names before the opening parenthesis, ignoring case. Action IDs below are decimal, triggers hexadecimal with the condition bit retained.

@@ -3321,6 +3321,7 @@ export async function bootEngine({
 			interfaceSetCutSceneMode(mode, {
 				gameControl: coreGameControl,
 				runGUI: (m, f) => runGUIScript(m, f),
+				game: gameRef.game, // CS_HIDEGUI (Interface.cpp:1841–1843)
 			}), // Interface.cpp:2435–2448
 		runScript: (ref) => script?.runtime.startCutScene(ref, gameRef.game, 0),
 		// fx_teleport_to_target's GetAllObjects(map, target, [ENEMY], GA_NO_DEAD) (FXOpcodes.cpp:7527–7530)
@@ -4950,6 +4951,7 @@ export async function bootEngine({
 			interfaceSetCutSceneMode(Boolean(mode), {
 				gameControl: coreGameControl,
 				runGUI: (m, f) => runGUIScript(m, f),
+				game: gameRef.game, // CS_HIDEGUI (Interface.cpp:1841–1843)
 			});
 		},
 		viewport: () => gcViewport,
@@ -5572,6 +5574,7 @@ export async function bootEngine({
 					interfaceSetCutSceneMode(mode, {
 						gameControl: coreGameControl,
 						runGUI: (m, f) => runGUIScript(m, f),
+						game: gameRef.game, // CS_HIDEGUI (Interface.cpp:1841–1843)
 					}), // Interface.cpp:2435–2448
 				inCutSceneMode: () => gameControl.inCutSceneMode(),
 				setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor), // Interface.cpp:2429–2432
@@ -5855,6 +5858,7 @@ export async function bootEngine({
 				interfaceSetCutSceneMode(mode, {
 					gameControl: coreGameControl,
 					runGUI: (m, f) => runGUIScript(m, f),
+					game: gameRef.game, // CS_HIDEGUI (Interface.cpp:1841–1843)
 				}), // Interface.cpp:2435–2448
 			// DialogHandler.cpp:173 — EndDialog raises EF_PORTRAIT via
 			// core->SetEventFlag; the host refreshes the portrait off the "ended"
@@ -6369,6 +6373,7 @@ export async function bootEngine({
 					// the platform time seam (rule 14): MoviePlayer's steady_clock stand-in
 					getMicroseconds: () => Math.round(getMilliseconds() * 1000),
 					gameControl: coreGameControl,
+					game: gameRef.game, // SetCutSceneMode's CS_HIDEGUI (Interface.cpp:2219)
 					windowManager: guiHooks.windowManager,
 					video,
 					saveConfig: guiHooks.windowServices?.saveConfig,
@@ -6953,6 +6958,7 @@ export async function bootEngine({
 				interfaceSetCutSceneMode(false, {
 					gameControl: coreGameControl,
 					runGUI: (m, f) => runGUIScript(m, f),
+					game: gameRef.game, // CS_HIDEGUI (Interface.cpp:1841–1843)
 				}),
 			// GemRB.QuitGame (GUIScript.cpp:377–381): QuitFlag = QF_QUITGAME (assigned).
 			quitGame: () => setQuitFlag(QuitFlags.QUITGAME),
@@ -8443,6 +8449,7 @@ export async function bootEngine({
 				interfaceSetCutSceneMode(off, {
 					gameControl: coreGameControl,
 					runGUI: (m, f) => runGUIScript(m, f),
+					game: gameRef.game, // :2478 full law (CS_HIDEGUI, :1841–1843)
 				}), // :2478 full law
 			// :2481–2484 — the ingame music is HardEnd'ed *before* the game dies, the ambient
 			// gate closes and the music loop stops (also kills sounds, :2486–2490). None of the

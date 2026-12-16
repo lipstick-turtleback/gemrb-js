@@ -197,6 +197,22 @@ BG2 and `6–17, 62, 63` on IWD2 — and the twelve-slot harnesses
 window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portrait controls at
 0–5, so a binder that forgets the offset binds the portrait row and the suite goes red.
 
+### The configure bar and the IWD2 quick-item row (r2113)
+
+`ActionQItemPressed (action, idx)` (`ActionsWindow.py:928–938`) does two different
+things: with `SettingButtons` set (the IWD2 configure row, `SetupButtonChoices`
+`:370–376`) it calls `SaveActionButton (ACT_IWDQITEM + idx)` — `SetupQuickSlot (pc,
+QuickSlotButton, action)` (`:376–379`) — and returns; otherwise it uses the item
+through `GemRB.UseItem (pc, -2, action, -1)`. A bar that always used the item drank the
+potion in configure mode and left `QSlots[QuickSlotButton]` untouched (`QSLOT23-F1`).
+
+`SetQSlotBtn (btn, pc, tmp, action)` (`:1382–1403`) answers `IE_GUI_BUTTON_DISABLED`
+for `action == ACT_IWDQITEM` twice: when the assignment is `0xffff` and when the
+assigned inventory slot holds nothing (`:1399–1402`). Every other arm ends at
+`IE_GUI_BUTTON_UNPRESSED`, and the BG2 `ACT_QSLOT1…5` rows have no DISABLED branch at
+all — the port's `setQSlotBtn` now takes the row's action and returns both
+(`QSLOT23-F2`). [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js)
+
 ## Drawing and clipping
 
 - `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf` when the view
@@ -301,6 +317,11 @@ control-status bit — there is no per-window visibility API in play.
   `core/Game.h:68–75`) — then sets `View::Invisible` on every aliased view
   (NAND on show, OR on hide; `SetGroupViewFlags`, `:1832–1837`).
   `ToggleViewsEnabled` (`:1849–1853`) is the `View::Disabled` sibling.
+  **Every** caller is a path that must reach the bit — `SetCutSceneMode`
+  (`Interface.cpp:2435–2448`) through `ToggleViewsVisible(!active, "HIDE_CUT")`
+  included. The port's `setCutSceneMode` called it without its `game` seam, so the
+  views hid while `CS_HIDEGUI` stayed clear and the next `EF_CONTROL` re-showed the
+  group inside the cutscene (measured 0 vs 16; `SCENE23-F1`, r2113).
 - **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:1405–1412`, the flag at `:1408`), and
   **`Interface::HandleEvents`** consumes it after `EF_ACTION`
   (`core/Interface.cpp:746–755`): toggle **before** clearing the flag ("handle

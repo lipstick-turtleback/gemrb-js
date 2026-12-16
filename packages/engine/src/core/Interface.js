@@ -1401,12 +1401,15 @@ export function setCutSceneRunner(runner) {
 /**
  * Interface::SetCutSceneMode (Interface.cpp:2435–2448): GameControl gets the
  * mode, GUI chrome toggles with the mode (`ToggleViewsVisible(!active,
- * "HIDE_CUT")` — no game member here, unlike the EF_CONTROL slice), entering
- * closes the top window, and **exiting clears the runner**.
+ * "HIDE_CUT")`, which also moves `Game::ControlStatus`'s `CS_HIDEGUI` bit —
+ * `Interface.cpp:1841–1843`), entering closes the top window, and **exiting
+ * clears the runner**. The `game` seam is what raises/lowers `CS_HIDEGUI`;
+ * without it the views hid but the status bit never changed, so a later
+ * `EF_CONTROL` re-showed the HIDE_CUT group inside a cutscene (SCENE23-F1).
  */
-export function setCutSceneMode(active, { gameControl = null, runGUI = null } = {}) {
+export function setCutSceneMode(active, { gameControl = null, runGUI = null, game = null } = {}) {
 	gameControl?.setCutSceneMode?.(Boolean(active)); // Interface.cpp:2437–2440
-	toggleViewsVisible(!active, "HIDE_CUT"); // Interface.cpp:2441
+	toggleViewsVisible(!active, "HIDE_CUT", game); // Interface.cpp:2441 → :1839–1847
 	if (active) {
 		runGUI?.("GUICommonWindows", "CloseTopWindow"); // Interface.cpp:2443–2445
 	} else {
@@ -4264,9 +4267,9 @@ export function playMovie(movieRef, seams = {}) {
 
 	// modal playback; remember whether the cutscene was already on (Interface.cpp:2213–2224)
 	const gc = seams.gameControl ?? null;
-	// ScreenFlags::Cutscene is bit 1<<2 (GameControl.js:80)
+	// ScreenFlags::Cutscene is bit 1<<2 (GameControlDefs.js:47)
 	const inCutScene = gc ? ((gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2)) !== 0 : false; // Interface.cpp:2213–2217
-	setCutSceneMode(true, { gameControl: gc }); // Interface.cpp:2219
+	setCutSceneMode(true, { gameControl: gc, game: seams.game ?? null }); // Interface.cpp:2219
 	const config = seams.config ?? getConfig();
 	const wm = seams.windowManager ?? getWindowManager();
 	const screen = new Region(0, 0, config?.Width ?? 0, config?.Height ?? 0); // Interface.cpp:2221
@@ -4281,7 +4284,7 @@ export function playMovie(movieRef, seams = {}) {
 	const finish = (played) => {
 		win?.close?.(); // Interface.cpp:2229
 		wm?.setCursorFeedback?.(cur); // Interface.cpp:2230
-		if (!inCutScene) setCutSceneMode(false, { gameControl: gc }); // Interface.cpp:2231–2234
+		if (!inCutScene) setCutSceneMode(false, { gameControl: gc, game: seams.game ?? null }); // Interface.cpp:2231–2234
 		soundOverride?.stop?.(); // Interface.cpp:2235–2237
 		seams.music?.start?.(); // Interface.cpp:2239–2242
 		seams.ambientManager?.activate?.();

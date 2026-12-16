@@ -157,15 +157,15 @@ another spell.
   [`casting-time.aura.test.js`](../../../tests/magic/casting-time.aura.test.js) drives the
   real `spellCore` with the same aura on both sides of the marker.
 
-Port: `Scriptable.js:1866,1922` (assignment), `:476` (decrement), `:1029–1040`
+Port: `Scriptable.js:1880,1922` (assignment), `:476` (decrement), `:1029–1040`
 (`auraPolluted`), `GSUtils.js:1895,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
 chain, including that the assignment reads `attack_round_size` and not `round_size`.
 
 ## Port mapping
 
-`Scriptable.spellCast` (`Scriptable.js:1254–1358`) computes the delay for both actor- and
+`Scriptable.spellCast` (`Scriptable.js:1268–1372`) computes the delay for both actor- and
 point-targeted casts. It resolves the cap from the caster's effect queue and reads mental speed as
-signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1311`) uses the resulting
+signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1325`) uses the resulting
 delay as the glow's duration (`Scriptable.cpp:1384–1391`).
 
 ### Spell lookup during scripted casts
@@ -198,7 +198,7 @@ gamedata->GetSpell(SpellResRef);` then `Spell spl(*splBase)` (`:1348–1349`), b
 - **The surge check** fetches the record once (`:1444`) and frees it on the HLA/trigger early
   return (`:1447`) and at the end (`:1491`) — but **not** on the taming-opcode early return
   (`:1451–1453`), which is an upstream leak, not a law. The port does not reproduce it: its
-  clone/free pair is a `try/finally` (`Scriptable.js:1735–1738`) and releases on that arm too.
+  clone/free pair is a `try/finally` (`Scriptable.js:1749–1752`) and releases on that arm too.
 
 The `SpellResRef` value itself outlives the cast that set it; that lifetime is
 [spellcasting.md](spellcasting.md)'s, not this page's.

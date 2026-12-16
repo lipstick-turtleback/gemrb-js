@@ -215,7 +215,11 @@ test("DRAG22-F1 preservation: a real equip slot still runs the gate and refuses 
 	const res = dropDraggedItem(w.gs, w.actor, helmRow.row);
 	assert.equal(res, ASI.FAILED, "a potion cannot be worn on the head");
 	assert.equal(w.seen.at(-1), oracleSlotType(helmRow.row), "the equip mask is passed through");
-	assert.deepEqual(w.messages, [HCStrings.ItemUnusable], "ItemUnusable, as Interface::CanUseItemType says");
+	assert.deepEqual(
+		w.messages,
+		[HCStrings.ItemUnusable],
+		"ItemUnusable, as Interface::CanUseItemType says",
+	);
 	assert.equal(isDraggingItem(w.gs), true, "the item stays on the cursor");
 });
 
