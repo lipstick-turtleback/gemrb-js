@@ -58,14 +58,16 @@ test("GetGameTime's three constants agree on both ends", { skip: absent }, () =>
 	assert.match(body, /days \/ 365/u);
 	assert.match(body, /StartTime \+ days % 365/u, "the campaign offset is added *after* the modulo");
 
+	// Python's two division operators are different laws: `//` floors (`Math.floor`), `int(a / b)`
+	// truncates (`Math.trunc`), and `%` is non-negative, so the port wraps it (JRN30-1, r2124).
 	const js = read(PORT);
-	assert.match(js, /Math\.trunc\(time \/ 4500\)/u, "port: 4500 ticks per hour");
-	assert.match(js, /Math\.trunc\(hours \/ 24\)/u, "port: 24 hours per day");
+	assert.match(js, /Math\.floor\(time \/ 4500\)/u, "port: 4500 ticks per hour, floored");
+	assert.match(js, /Math\.trunc\(hours \/ 24\)/u, "port: 24 hours per day, truncated");
 	assert.match(js, /startYear \+ Math\.trunc\(days \/ 365\)/u, "port: 365 days per year");
 	assert.match(
 		js,
-		/Math\.trunc\(startTime \+ \(days % 365\)\)/u,
-		"port: offset added after modulo",
+		/Math\.trunc\(startTime \+ \(\(\(days % 365\) \+ 365\) % 365\)\)/u,
+		"port: offset added after a non-negative modulo",
 	);
 });
 

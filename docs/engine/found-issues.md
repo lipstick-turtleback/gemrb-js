@@ -8,6 +8,8 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 The family: a stat or EFF-parameter product that GemRB evaluates in `int`/`ieDword` (wrapping at 2^32) and the port evaluated as a float before dividing. Eight lines, four laws, **68 of 148** probe points divergent pre-fix and **148/148** after; `npm run check:ie-numbers` now holds the shape at a ratchet of zero, so the ninth cannot land.
 
+The round's second lane audited the journal end to end (4 967 assertion points against the mutation core, the GAM block, the bindings, the feedback line and the page's date/sort path) and closed two Python-isms: [`JRN30-1`](found-issues-archive.md#2026-12-16t1240z--round-33-journal-lane--two-python-isms-in-the-quest-log-moved-from-the-live-ledger-rule-18) (the date floors and takes a non-negative modulo where the port truncated, and `GetJournalEntry` hands the window a **signed** tick count) and `JRN30-2` (the chapter sentinel is `ieDword` all-ones, not `-1`).
+
 ### Verified clean in round 33 (one line each, so a later round need not re-audit)
 
 - **The other 109 of the 117 product-then-division lines** — read one by one: geometry (`Region` scaling), audio volume (`MIX_MAX_VOLUME`), importer pixel weights (`PVRZ`/`PNG`), `Math.PI` trigonometry and `MAX_PATH_TRIES` thirds. None is `ieDword` arithmetic; the gate's operand list is what separates them, and widening it is how a future round adds a class.

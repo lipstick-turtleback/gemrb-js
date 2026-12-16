@@ -84,12 +84,15 @@ function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
  * YEARS table seed plus the elapsed days, published as tokens for the 15980
  * format string. */
 export function getGameTime(time, svc) {
-	const hours = Math.trunc(time / 4500);
+	// Python's `//` floors and its `%` is non-negative for a positive divisor, while `int(hours/24)`
+	// and `int(days/365)` truncate: a GameTime whose signed projection is negative (0x80000000…,
+	// GUIScript.cpp:5055–5057) printed a negative HOUR and day-and-month (JRN30-1).
+	const hours = Math.floor(time / 4500);
 	const days = Math.trunc(hours / 24);
 	const year = String(startYear + Math.trunc(days / 365));
-	const dayandmonth = Math.trunc(startTime + (days % 365));
+	const dayandmonth = Math.trunc(startTime + (((days % 365) + 365) % 365));
 	svc.SetToken?.("GAMEDAYS", String(days)); // Other IE games use "GAMEDAY"
-	svc.SetToken?.("HOUR", String(hours % 24));
+	svc.SetToken?.("HOUR", String(((hours % 24) + 24) % 24));
 	svc.setVar?.("DAYANDMONTH", dayandmonth);
 	svc.SetToken?.("YEAR", year);
 	return svc.getString(15980);

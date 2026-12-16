@@ -2355,7 +2355,9 @@ export function setJournalEntry(
 		return;
 	}
 	let group = chapter;
-	if (group === -1) group = game.getGlobal("CHAPTER", -1);
+	// GUIScript.cpp:5090/5118 — `chapter` is an ieDword starting at -1, so the "current chapter"
+	// sentinel is all-ones and both spellings fire it (JRN30-2).
+	if (group >>> 0 === 0xffffffff) group = game.getGlobal("CHAPTER", -1);
 	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
 	// GUIScript.cpp:5118–5121 passes it as the GROUP only — the entry's own chapter keeps
 	// coming from the CHAPTER global inside AddJournalEntry (Game.cpp:1042–1045).
