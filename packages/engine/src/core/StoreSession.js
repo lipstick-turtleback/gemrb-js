@@ -7,7 +7,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { readItem } from "./Interface.js";
-import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
+import { ASI, CREItem, IE_INV_ITEM } from "./Inventory.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -330,7 +330,20 @@ export class StoreSession {
 		return this.store.getItem(index, true, this.stockServices);
 	}
 
-	/** Party buys `qty` of store entry `index`. */
+	/**
+	 * The party takes `amount` of store entry `index`.
+	 *
+	 * Two upstream callers, one transfer. A shop's **Buy** prices the row first
+	 * (`BuyPressed`, GUISTORE.py:1066–1087); a container's take does not — a bag is opened
+	 * while the inventory window is up (`Inventory = GemRB.GetView("WIN_INV") is not None`,
+	 * :174), and the left button is then `ToBackpackPressed` (:373–383), which calls
+	 * `ChangeStoreItem(pc, i, SHOP_BUY)` and drops its result. `ChangeStoreItem` itself has
+	 * no container arm (`GUIScript.cpp:7493–7533`), so its port — `changeStoreItem` — is the
+	 * single home for the transfer in both cases (round 37: the bag used to take its own
+	 * path through `addSlotItem`, decrementing the stock and inventing a remainder after
+	 * `ASI_PARTIAL` where `AddStoreItem` breaks and the row stays untouched,
+	 * `Inventory.cpp:685–708`).
+	 */
 	buy(pc, index, amount = 1) {
 		const si = this.stockItem(index);
 		if (!si) return { ok: false, reason: "missing" };
@@ -338,58 +351,24 @@ export class StoreSession {
 		const infinite = si.InfiniteSupply === -1;
 		// SetPurchasedAmount clamps the requested amount to the stock (GUIScript.cpp:7372–7375)
 		const qty = !infinite && si.AmountInStock < amount ? si.AmountInStock : amount;
-		if (this.store.isBag()) {
-			let result;
-			for (let i = 0; i < qty; i++) {
-				result = this.#takeFromBag(pc, si);
-				if (!result.ok) break;
-			}
-			return result;
+		const bag = this.store.isBag();
+		let cost = 0;
+		if (!bag) {
+			// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1679
+			// `Flags & SHOP_BUY`, Store.cpp:98–99); Sell(2) gates the opposite direction.
+			if (!(this.store.Flags & StoreActionFlags.Buy)) return { ok: false, reason: "not-for-sale" };
+			cost = this.purchasePrice(si, pc) * qty;
+			// BuyPressed (GUISTORE.py:1075–1077): `if Price <= 0: Price = Slot['Purchased']` —
+			// a zero-priced entry still costs the selected count
+			if (cost <= 0) cost = qty;
+			if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		}
-		// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1679
-		// `Flags & SHOP_BUY`, Store.cpp:98–99); Sell(2) gates the opposite direction.
-		if (!(this.store.Flags & StoreActionFlags.Buy)) return { ok: false, reason: "not-for-sale" };
-		const each = this.purchasePrice(si, pc);
-		let cost = each * qty;
-		// BuyPressed (GUISTORE.py:1075–1077): `if Price <= 0: Price = Slot['Purchased']` —
-		// a zero-priced entry still costs the selected count
-		if (cost <= 0) cost = qty;
-		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		if (!this.#addStoreItem(pc, si, qty, StoreActionType.BuySell))
+		// the amount of items is stored in si->PurchasedAmount (GUIScript.cpp:7505–7509)
+		si.PurchasedAmount = qty;
+		if (this.changeStoreItem(pc, index, StoreActionFlags.Buy) !== ASI.SUCCESS)
 			return { ok: false, reason: "space" };
-		this.setPartyGold(this.game.partyGold - cost);
+		if (!bag) this.setPartyGold(this.game.partyGold - cost);
 		return { ok: true, cost };
-	}
-
-	/** ChangeStoreItem (GUIScript.cpp:7493–7539): AddStoreItem owns the transfer and
-	 * stock depletion; any PurchasedAmount remainder means the backpack refused it. */
-	#addStoreItem(pc, si, amount, action) {
-		si.PurchasedAmount = amount;
-		pc.inventory.addStoreItem(si, action);
-		if (si.PurchasedAmount) return false;
-		if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
-		else this.store.removeItem(si);
-		return true;
-	}
-
-	/** ChangeStoreItem / AddStoreItem (GUIScript.cpp:7496–7546, Inventory.cpp:676–709).
-	 * Keep a partially transferred stack's remainder in the bag. */
-	#takeFromBag(pc, si) {
-		const item = this.sv.makeItem(si, pc);
-		if (!item) return { ok: false, reason: "missing" };
-		item.Flags &= ~IE_INV_ITEM.SELECTED;
-		const result = pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
-		if (result === ASI.FAILED) return { ok: false, reason: "space" };
-		if (si.InfiniteSupply !== -1) {
-			if (--si.AmountInStock <= 0) this.store.removeItem(si);
-			if (result === ASI.PARTIAL) {
-				// Preserve exact charges without the shop's round-up rule for restocking stacks.
-				const remainder = new STOItem(item);
-				remainder.AmountInStock = 1;
-				this.store.items.push(remainder);
-			}
-		}
-		return { ok: true, cost: 0 };
 	}
 
 	/** ChangeStoreItem (GUIScript.cpp:7493–7531, 7563–7584) for a shop and its open bag. */
@@ -577,7 +556,9 @@ export class StoreSession {
 			this.sv.stealFailed?.(pc);
 			return { ok: false, reason: "caught", closed: true };
 		}
-		if (!this.#addStoreItem(pc, si, 1, StoreActionType.Steal))
+		// ChangeStoreItem's Steal arm (GUIScript.cpp:7498–7533) is the one transfer home here
+		// too: it sets PurchasedAmount to 1 itself (:7502–7504) and moves the copy as STOLEN.
+		if (this.changeStoreItem(pc, index, StoreActionFlags.Steal) !== ASI.SUCCESS)
 			return { ok: false, reason: "space" };
 		return { ok: true };
 	}

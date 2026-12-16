@@ -114,9 +114,26 @@ Three store laws landed with the same round and are pinned by `r2107-round17-pin
 - **`GemRB.GetStore` publishes four service rates** — `Depreciation`, `SellMarkup`, `BuyMarkup`,
   `StealFailure` (`GUIScript.cpp:7170–7173`; `STORE17-F9`).
 
-Still open in the ledger for this page: **STORE17-F2** (a container store's purchase arm prices at
-0 and reports a partial add as success) and **STORE17-F8** (the bag-deposit action flags use a
-different predicate than `AcceptableItemType`).
+**A container's take is a free transfer, and it uses the shop's transfer code.** A bag is opened
+with `GemRB.EnterStore`, while the inventory window is up, so `Inventory` is true
+(`GUISTORE.py:174`) and the left button is `ToBackpackPressed` rather than `BuyPressed`
+(`:373–383`): `ChangeStoreItem(pc, i, SHOP_BUY)` per selected row, no `GetRealPrice`, no gold
+write, and the result dropped (`:1054–1064`). `ChangeStoreItem` itself has no container arm
+(`GUIScript.cpp:7493–7533`) — it calls `Inventory::AddStoreItem`, whose loop breaks on any
+non-success (`Inventory.cpp:685–708`) — so the refusal signal is a leftover `PurchasedAmount`
+(`:7506–7512`) and the stock byte is decremented only after a success. The port had invented a
+third law for the container: its own `addSlotItem` call that decremented the stock even when the
+add failed and pushed a fresh one-unit "remainder" after `ASI_PARTIAL`. Both arms now go through
+`StoreSession#changeStoreItem`, so a partially merged stack leaves the row exactly as it was (a
+40-arrow stack whose merge takes 25 keeps all 40 in the bag, upstream's own duplication quirk)
+and reports the refusal (`STORE17-F2`, r2130; pinned by `r2130-round37-bag-purchase-pins.test.js`).
+The free price is **not** the defect the row's first half claimed: bags are the only container
+stores the game ships (47 of BG2:EE's 172 `STO`s, all `BAG*`, `sellMarkup = buyMarkup = 0`), and a
+bag is only ever opened in that inventory mode.
+
+Still open in the ledger for this page: **TRADE-STORES-4** (the recorded deviation on the deposit
+price) and **STORE17-F10** (two module-level righthand-store statics). `STORE17-F8`'s bag-deposit
+predicate is closed by `ST26-1` (r2116), described below.
 
 ## Identification, theft, and drinks
 

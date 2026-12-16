@@ -9,7 +9,7 @@ import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/E
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getDraggedItem, updateTimers } from "../src/core/Interface.js";
-import { ASI, CREItem, IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
+import { ASI, CREItem, IE_INV_ITEM, Inventory, SLOT } from "../src/core/Inventory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
@@ -132,6 +132,12 @@ test("store-backed bags retain stock on refusal and transfer equipment without c
 				slotItem = item;
 				return ASI.SUCCESS;
 			},
+			// ChangeStoreItem's one transfer home is AddStoreItem (Inventory.cpp:685–708), so a
+			// bag take goes through it too — this stub answers like the real loop does.
+			addStoreItem(item, action) {
+				return Inventory.prototype.addStoreItem.call(this, item, action);
+			},
+			svc: () => ({ hasFeature: () => false }),
 		},
 	};
 	const game = { partyGold: 12 };

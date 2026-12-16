@@ -28,6 +28,32 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T13:16Z · Round 37 — the container store's purchase arm, re-read and closed (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round37-container-store-purchase-2026-12-16.md) · pins [`r2130-round37-bag-purchase-pins.test.js`](../../packages/engine/test/r2130-round37-bag-purchase-pins.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · six of the ten pins fail with the pre-fix `StoreSession` restored, and all ten pass on the fixed tree.
+
+The row asked for a re-read before a line changed, and half of its premise did not survive: "buying
+out of a container store is priced at 0 (free items)" is **upstream behaviour**, not a defect — a
+bag opens with the inventory window up, so the left button is `ToBackpackPressed`
+(`GUISTORE.py:174`, `:373–383`, `:1054–1064`), which never prices a row and never writes gold. The
+measured census agrees: BG2:EE's 172 `STO`s hold 47 container stores, every one a `BAG*` with
+`sellMarkup = buyMarkup = 0`, and a bag is only ever opened in that mode. What did not survive the
+re-read is the port's own container arm: `#takeFromBag` decremented the stock even when the add
+failed and invented a one-unit remainder after `ASI_PARTIAL`, where `AddStoreItem` breaks and
+`ChangeStoreItem` leaves the row untouched (`Inventory.cpp:685–708`, `GUIScript.cpp:7506–7512`).
+Deleted; the take now runs through the port's one `changeStoreItem` home.
+
+| id         | sev | port location                                                                                                                     | oracle cite                                                                                                                                   | finding                                                                                                                                                                                                                                                                                                                                                              | status      |
+| ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| STORE17-F2 | P3  | `core/StoreSession.js` `buy`'s `isBag()` arm (`#takeFromBag` answers `{ ok: true, cost: 0 }` and treats `ASI.PARTIAL` as success) | `GUISTORE.py:1040–1084` `BuyPressed` prices every selected row (`GetRealPrice(pc, "sell", …) * Purchased`, floor 1 per copy) in both branches | Buying out of a container store is priced at 0 (free items) and a partial add reports success. Fix shape: price the bag arm through `getRealPrice` and return the partial result, pinning both with a session test; needs a re-read of `BuyPressed` first because the bag arm routes through `ChangeStoreItem` and the port's `buy` fuses pricing with the transfer. | fixed r2130 |
+
+### Disproven in the same round
+
+- **"A container store's purchase arm prices at 0, so items are free — that is the defect."**
+  Free is what `ToBackpackPressed` does; the priced `BuyPressed` is bound only when the inventory
+  window is closed (`GUISTORE.py:383`). No code change for the price; `gui-inventory.test.js`
+  already pinned `{ ok: true, cost: 0 }`.
+
 ## 2026-12-16T14:40Z · Round 36 — the IWD2 journal's date arithmetic, a round late (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round36-iwd2-journal-date-2026-12-16.md) · pins [`r2129-round36-iwd2-journal-pins.test.js`](../../packages/engine/test/r2129-round36-iwd2-journal-pins.test.js) · [journal](mechanics/scripting/journal.md) · [decisions](decisions.md) 2026-12-16 · both pins fail with the pre-fix operators substituted, and pass on the fixed tree.
