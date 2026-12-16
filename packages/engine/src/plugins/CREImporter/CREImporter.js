@@ -660,8 +660,12 @@ export function importCreature(
 		if (parsed.effects?.length) {
 			actor.fxqueue ??= new EffectQueue();
 			actor.fxqueue.setOwner(actor);
+			// Port deviation (owner directive 2026-12-16, SL39-F1): registered as restored,
+			// so the first-area equipping block that SetMap re-applies (Actor.cpp:5100–5134)
+			// can recognise the copy the save already carries instead of appending a
+			// duplicate — see EffectQueue.claimSavedEffects and Effect.savedSignature.
 			for (const entry of parsed.effects)
-				actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+				actor.fxqueue.addSavedEffect(importEffect(decodeCreEffect(entry.bytes), services));
 		}
 	} else {
 		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919

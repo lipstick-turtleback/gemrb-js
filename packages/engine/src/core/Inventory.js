@@ -228,6 +228,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { ArmorType } from "./CharAnimations.js";
 // Inventory.cpp:523–525 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, GUIColors::XPCHANGE)
 import { FT, GUIColors } from "./DisplayMessage.js";
+import { Effect } from "./Effect.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
@@ -1405,12 +1406,44 @@ export class Inventory {
 		// equipping effects — always refresh (eqfx may be null but self-applied block
 		// exists). Upstream GetEffectBlock binds the core singleton; the port must
 		// pass the inventory's services or the queue cannot resolve opcodes.
-		this.Owner?.addEffects?.(
-			itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services),
-		);
+		// Owner-less inventories exist (a container's), and upstream's `Owner->AddEffects(...)`
+		// argument is only built when the call happens — the port must not dereference first.
+		const block = this.Owner
+			? itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services)
+			: null;
+		this.Owner?.addEffects?.(this.#claimSavedBlock(block) ?? block);
 		this.#releaseItem(ptr); // Inventory.cpp:195
 		// gui paperdoll animation changes
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+	}
+
+	/**
+	 * Port deviation (owner directive 2026-12-16, SL39-F1) — drop from an equipping block
+	 * every effect the restored queue already holds, and claim those copies.
+	 *
+	 * Upstream re-applies the whole block whenever an actor gets its first area
+	 * (`Actor::SetMap`, Actor.cpp:5100–5134 → `Inventory::EquipItem`/`SetEquippedSlot` →
+	 * `Inventory::AddSlotEffects`, Inventory.cpp:173–200), and a save stores the effect
+	 * queue verbatim, so every load appended a second copy of every equipped item's
+	 * block: AR0602's Smoke Mephit held 15 effects after a fresh load, 22 after one
+	 * save/load cycle, 29 after two, and `ar0602.are` grew +1 848 B each time — a save
+	 * made after a few reloads no longer round trips in GemRB itself.
+	 *
+	 * The deviation only suppresses a re-application: `EffectQueue.claimSavedEffects` drops
+	 * an effect when an unclaimed entry the CRE importer marked (`addSavedEffect`) shares
+	 * its `Effect.savedSignature`. Live equipping never matches — its own copies are
+	 * unmarked — so equipping the same item twice still applies the block twice, and
+	 * unequipping (which removes the block) still lets a later re-equip apply it. Claims
+	 * are one-shot: after a load has consumed them, the next import marks a new save's
+	 * effects again.
+	 */
+	#claimSavedBlock(block) {
+		const kept = this.Owner?.fxqueue?.claimSavedEffects?.(block?.effects);
+		if (!kept || kept.length === block.effects.length) return null;
+		// The block is a local queue built by Item::GetEffectBlock (Item.cpp:42 returns by
+		// value) and never shared, so trimming it in place is safe.
+		block.effects = kept;
+		return block;
 	}
 
 	/** RemoveSlotEffects (Inventory.cpp:206–215) — drop a slot's equipping effects. */

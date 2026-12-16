@@ -358,3 +358,37 @@ candidate dispositions are:
    this measurement.
 
 Neither is a code change to make on a guess, so SL39-F1 stays **open** with this diagnosis attached.
+
+### Round 40 addendum, part 2 — disposition: "bounded saves", implemented and measured
+
+The owner chose disposition 2 (2026-12-16: _port deviation, bounded saves_). The mechanism the
+round-40 diagnosis missed, found while implementing it: for these retail items the whole block is
+**TARGET_SELF**, so it never reaches the queue `GetEffectBlock` returns to
+`Inventory::AddSlotEffects` — it is applied straight into the actor's queue by
+`applyEffectQueue(selfqueue, self, self)` (`Item.cpp:112–114`). Claiming only the returned queue
+left the growth untouched (still 22); the claim therefore lives on `EffectQueue`
+(`claimSavedEffects`) and both sites call it.
+
+Two facts from the measurement shaped the key:
+
+1. **A position is not identity.** The saved copy holds the position the block landed at last
+   time; a freshly built block effect still carries the item's own (invalid) point, which
+   `EffectQueue.addEffectToTarget` overwrites on apply (`:1659–1666`). Comparing `Pos`/`Source`
+   made the claim miss every record.
+2. **`Parameter2` is rewritten by the handler.** The saved `op267` records hold `Parameter2` 0
+   while `Immcloud`'s block says 134/216, because `fx_protection_from_string` clears it
+   (`FXOpcodes.cpp:7330–7336`). Byte equality therefore cannot recognise its own copies; the key
+   is `Effect.savedSignature` (opcode, target, power, `Parameter1`, the low 16 bits of the timing
+   mode, the three resources, `SourceRef`, inventory slot) and the claim **counts** copies per
+   signature.
+
+Measured after the fix, retail BG2:EE disc, one engine per cycle (`probe-order2`, `probe-claim`):
+
+| cycle         | mephit queue | saved `ar0602.are` (from `BALDUR.sav`) |
+| ------------- | -----------: | -------------------------------------: |
+| fresh         |           15 |                                 93 849 |
+| after load S0 |           15 |                                 93 849 |
+| after load S1 |           15 |                                 93 849 |
+
+Revert-proof: with `claimSavedEffects` short-circuited, four of the eight pins fail (22 ≠ 15 on the
+disc and the three claim cases) while the live-equip guards still pass.

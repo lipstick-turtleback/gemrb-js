@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:349–357`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1392–1414`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1393–1418`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).
@@ -107,6 +107,46 @@ sequence on synthetic blocks: the self record is applied once inside
 on both queues, the preset override wins over SELF, a non-Actor owner drops
 the self record, and the glow is appended last for usage −1 but not for a
 header usage.
+
+### The restore deviation — an equipping block the save already carries (SL39-F1)
+
+Upstream cannot tell a restored effect from a fresh one, so `Actor::SetMap`'s
+first-area pass re-runs `EquipItem`/`SetEquippedSlot` for every worn item and
+appends their blocks on top of the ones the restored CRE already holds. Measured
+on the retail disc (round 39): AR0602's Smoke Mephit carried 15 effects after a
+fresh load, 22 after one save/load cycle and 29 after two, and the saved
+`ar0602.are` grew +1 848 B per cycle — five `op267` and two `op101`,
+byte-identical duplicates.
+
+**Owner decision, 2026-12-16: bounded saves.** A save that grows on every load
+stops round-tripping in GemRB itself, so this is a rule-25 deviation, marked
+`Port deviation (owner directive 2026-12-16, SL39-F1)` in code. Two halves:
+
+- the CRE importer registers every restored effect through
+  `EffectQueue.addSavedEffect` (`plugins/CREImporter/CREImporter.js`), so the
+  queue knows which entries came off a save;
+- `EffectQueue.claimSavedEffects` drops from an incoming block what the queue
+  already holds. Both places that apply a block use it: the SELF queue inside
+  `Item.getEffectBlock` (`Item.cpp:112–114`, which is what the retail items use)
+  and the returned queue at `Inventory.addSlotEffects` (`Item.cpp:196`).
+
+The key is `Effect.savedSignature` — opcode, target, power, `Parameter1`, the low
+16 bits of the timing mode, the three resources, `SourceRef` and the inventory
+slot — and claims are **counted**, because applying rewrites what cannot key an
+identity: `Parameter2`…`Parameter6` (e.g. `fx_protection_from_string` clears
+`Parameter2`, `FXOpcodes.cpp:7330–7336`), `Duration` (`Effect.cpp:181–184`),
+`SavingThrowType` (`EFFImporter.cpp:54–64`) and `Pos`/`Source`/`CasterID`
+(`EffectQueue.cpp:1659–1666`). Copies of one signature are interchangeable, so
+`min(block count, saved count)` claims.
+
+Nothing else changes: live equipping never matches a marker (its copies are
+unmarked), so two identical rings still apply their block twice; unequipping
+removes the copies (`RemoveEquippingEffects`), so a later re-equip applies again;
+and a save written after the claim holds one copy per worn block. Pinned by
+[`r2134-round40-slot-effects-bounded-saves.test.js`](../../../../packages/engine/test/r2134-round40-slot-effects-bounded-saves.test.js):
+on the retail disc two save/load cycles now leave the mephit at 15 effects and
+the saved ARE byte-identical, and the unit cases pin the key, the counting and
+the live-equip path.
 
 ## 3. Timing 2 = INSTANT_WHILE_EQUIPPED
 

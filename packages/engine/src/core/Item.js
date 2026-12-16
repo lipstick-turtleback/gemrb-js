@@ -424,7 +424,12 @@ export class Item {
 			}
 		}
 		if (isActor && selfqueue.getEffectsCount()) {
-			applyEffectQueue(selfqueue, self, self);
+			// Port deviation (owner directive 2026-12-16, SL39-F1): the SELF block of every
+			// equipped item is applied straight into the actor's queue (Item.cpp:112–114),
+			// so a restored queue already carrying it would get a second copy on each load.
+			// EffectQueue.claimSavedEffects drops what this actor's save already holds.
+			selfqueue.effects = self.fxqueue?.claimSavedEffects?.(selfqueue.effects) ?? selfqueue.effects;
+			if (selfqueue.getEffectsCount()) applyEffectQueue(selfqueue, self, self);
 		}
 		// PST weapon pulse: equipping block of a pulsating item
 		if (usage === -1 && this.WieldColor !== 0xffff && this.Flags & IE_ITEM.PULSATING) {
