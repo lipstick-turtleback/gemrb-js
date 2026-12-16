@@ -112,6 +112,10 @@ row was missing.
 ### Date calculation
 
 Although Game.h labels the field in seconds, Game.cpp stores the live GameTime directly. GAMImporter reads and writes this field unchanged. Only the header clock divides or multiplies by ticks per second. The BG1, IWD, IWD2 and BG2 journal scripts use the literal 4500 for an hour. `STARTTIME` and `STARTYEAR` in the formula below are not game state: `InitJournalWindow` reads them once from the `YEARS` table — the tick value pre-divided by 4500, the year taken literally (`GUIScripts/bg2/GUIJRNL.py:29–31`; the same two lines at bg1 `:25–29`, iwd `:26–30` and iwd2 `:24–28`). A missing `YEARS` is not a default: `GameData::LoadTable` returns null (`core/GameData.cpp:108–130`) and `GemRB.LoadTable` raises "Can't find resource" (`plugins/GUIScript/GUIScript.cpp:579–586`), so the window needs the table; the port substitutes zero instead, a stated deviation. PS:T is the odd script — it keeps the raw `STARTTIME` with no hour division and adds it to each entry's own GameTime (`GUIScripts/pst/GUIJRNL.py:45,349`), so this compiled date does not apply there. **The formula is Python, and Python's two division operators differ**: `hours = time // 4500` floors, while `int(hours / 24)` and `int(days / 365)` truncate toward zero, and both `%` operations are non-negative for the positive divisors here. That matters because the window receives `GameTime` as a C `int` (`GetJournalEntry` projects it with `"i"`, `plugins/GUIScript/GUIScript.cpp:5055–5057`; the port's `je.gameTime | 0`), so a save past 2³¹ ticks — 1 657 days of unpaused play at 15 ticks/s, or a hand-edited GAM — arrives **negative**, where `Math.trunc` and JS `%` print a negative hour and day (`JRN30-1`, fixed r2124).
+**Two homes, one law**: the IWD2 script is the same formula, and its port kept the pre-fix
+operators a round longer — `iwd2/GUIJRNL.js` now computes the stamp in an exported
+`getGameTime` with Python's `//` and `%` and `int()`'s truncation where each is written
+(`iwd2/GUIJRNL.py:27,66–71`; `IWJ36-1`, fixed r2129, pinned over `INT32_MIN`-sized ticks).
 
 ```text
 hours = recordTime // 4500          # floor (Python //)

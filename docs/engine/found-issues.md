@@ -2,6 +2,12 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T14:40Z · Round 36 — the IWD2 journal's date arithmetic (no open rows)
+
+[Audit](archive/audits/audit-round36-iwd2-journal-date-2026-12-16.md) · pins [`r2129-round36-iwd2-journal-pins.test.js`](../../packages/engine/test/r2129-round36-iwd2-journal-pins.test.js) · [journal](mechanics/scripting/journal.md) · [decisions](decisions.md) 2026-12-16 · the row (`IWJ36-1`) is in the [verification history](found-issues-archive.md#2026-12-16t1440z--round-36--the-iwd2-journals-date-arithmetic-a-round-late-moved-from-the-live-ledger-rule-18).
+
+Found by sweeping the port for truncating divisions under `GUIScripts/` (the Python-sourced layer, where `//` must floor) and comparing each hit with its oracle line: the IWD2 journal was the **second home** of the law round 33 fixed in bg2 — `Math.trunc` where Python floors, JS `%` where Python's remainder is non-negative. `HOUR 0` instead of `23` for a negative tick count. P4, same reachability as `JRN30-1`; fixed, pinned, and the mechanics page now names both homes.
+
 ## 2026-12-16T14:05Z · Round 35 — the `ieWord`/`ieByte` parameter family, swept (no open rows)
 
 [Audit](archive/audits/audit-round35-parameter-casts-2026-12-16.md) · probe `grb-tmp/round35/sweep-params.mjs` · [verification history](found-issues-archive.md) · [decisions](decisions.md) 2026-12-16
