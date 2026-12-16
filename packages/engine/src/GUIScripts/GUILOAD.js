@@ -8,10 +8,9 @@ import { BitOp } from "../core/globals.js";
 import { setTimer } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { isBG1, isIWD1 } from "./GameCheck.js";
+import { isBG1, isIWD1, maxPartySize } from "./GameCheck.js";
 
 const ROWS = 4;
-const PORTRAITS = 6;
 const LOAD = 15590;
 const DELETE = 13957;
 const CANCEL = 13727;
@@ -50,8 +49,12 @@ export function bindLoadWindow(
 		quitGame,
 		loadReplacesSession,
 		formatDate = (date) => date,
+		maxPartySize = 6,
 	},
 ) {
+	// GUILOAD.py:55–56,95–97 — the portrait block is `min(6, MAX_PARTY_SIZE)` wide, from
+	// the `MaxPartySize` variable (GameCheck.py:13), not a constant 6 (SVL-2, r2104).
+	const stride = Math.min(6, Number(maxPartySize) || 6);
 	const cancel = window.getControl(34);
 	const scrollbar = window.getControl(25);
 	let loadPending = false;
@@ -139,8 +142,8 @@ export function bindLoadWindow(
 		const load = window.getControl(26 + row);
 		const remove = window.getControl(30 + row);
 		const preview = window.getControl(1 + row);
-		const portraits = Array.from({ length: PORTRAITS }, (_, i) =>
-			window.getControl(40 + row * PORTRAITS + i),
+		const portraits = Array.from({ length: stride }, (_, i) =>
+			window.getControl(40 + row * stride + i),
 		);
 		load.setText(getString(LOAD));
 		load.setValue(row);
@@ -153,10 +156,15 @@ export function bindLoadWindow(
 			if (loadConfirmation) {
 				const confirmation = loadConfirmation();
 				if (confirmation) {
-					const loadSlot = loadReplacesSession
-						? onLoad
-						: (target) => abandonGame(target, quitGame, onLoad);
-					openLoadMsgWindow(confirmation, save, getString, loadSlot);
+					// GUILOAD.py:112–114,135–138 — the confirmation's Load button is *always*
+					// AbandonGame: `GemRB.QuitGame()` then the timer-deferred LoadGamePress,
+					// because a live campaign must be torn down by HandleFlags
+					// (Interface.cpp:819–838) before the save replaces it; the deferred call
+					// then finds no "GC" view and loads inline. The port used to call onLoad
+					// directly, which skipped the tear-down on every mid-game load (SVL-1).
+					openLoadMsgWindow(confirmation, save, getString, (target) =>
+						abandonGame(target, quitGame, onLoad),
+					);
 				} else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
 			} else if (loadReplacesSession) loadFromList(save);
 			else onLoad(save); // not ingame: LoadGamePress loads at once
@@ -221,22 +229,16 @@ function abandonGame(save, quitGame, onLoad) {
 	if (quitGame) quitGame();
 	else Log(LogLevel.ERROR, "GUILOAD", "AbandonGame: no quitGame seam; the campaign stays alive");
 	// GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0) — one-shot on the next timer sweep.
-	setTimer(
-		() => {
-			// rule 12: the load is async and the timer callback cannot await, so a rejection
-			// would otherwise vanish as an unhandled rejection.
-			Promise.resolve(onLoad(save)).catch((error) =>
-				Log(
-					LogLevel.ERROR,
-					"GUILOAD",
-					"Deferred LoadGamePress failed: {}",
-					error?.message ?? error,
-				),
-			);
-		},
-		0,
-		0,
-	);
+	// The returned promise is the seam `loadSelectedSlot` reads: its prompt is restored only
+	// when the deferred LoadGamePress reports a declined load, which is how a refused host
+	// navigation returns to the confirmation (GUILOAD.py:146–151; r2104, SVL-1). A rejection
+	// is logged here (rule 12) and read as "declined", never left unhandled.
+	return new Promise((resolve) => {
+		setTimer(() => resolve(onLoad(save)), 0, 0);
+	}).catch((error) => {
+		Log(LogLevel.ERROR, "GUILOAD", "Deferred LoadGamePress failed: {}", error?.message ?? error);
+		return false;
+	});
 }
 
 /**
@@ -294,8 +296,10 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		loadConfirmation: !afterGameOver && inGame ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
 		loadReplacesSession: inGame,
-		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
+		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — reachable exactly when the
+		// confirmation is (ingame), see the abandoned-path comment in bindLoadWindow.
 		quitGame: svc.quitGame,
+		maxPartySize: maxPartySize(svc),
 		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:177–192,200–217): GemRB.DeleteSaveGame
 		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
 		deleteSaveGame: svc.deleteSaveGame,

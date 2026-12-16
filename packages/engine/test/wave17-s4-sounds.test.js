@@ -1,9 +1,13 @@
-// r2197 — W17-S4-10: the opcode handlers' `playSound` calls name a position, a preset and a
+// r2197 — W17-S4-10: the opcode handlers' `playSound` calls pass a position, a preset and a
 // channel. The seam is `ctx.playSound(ref, pos, preset, channel)` (boot's opcode services map it
 // onto `playSoundRes(ref, { pos, preset, channel })`), and upstream spells all four at every call
 // (`AudioPreset::Spatial` + a `SFXChannel`, FXOpcodes.cpp:1453,1467,1472,934–939,4602). Seven port
 // sites passed the Actor where the Point belongs and dropped the preset/channel; this pin reads
 // them back so a future edit cannot quietly drop one again.
+// r2104 (CBT14-2): the IWD and PST arms now pass the `AudioPreset`/`SFXChannel` *enums* — the
+// names they used to carry reached `getVolumeByChannel` as strings and the channel volume came
+// back `undefined` (AudioSettings.cpp:76–83). The FXOpcodes sites above still pass names; that
+// remaining family is the open ledger row CBT14-4, which has to move `handlers.js` line numbers.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,8 +28,16 @@ test("W17-S4-10: every fixed playSound call passes a position, a preset and a ch
 			fx,
 			'ctx.playSound?.(fx.Resource, target?.Pos, "spatial", "actions")',
 		],
-		["PST magic02", pst, 'ctx.playSound?.("magic02", target?.Pos, "spatial", "magic")'],
-		["IWD Resource2", iwd, 'ctx.playSound(fx.Resource2, target.Pos, "spatial", "monster")'],
+		[
+			"PST magic02",
+			pst,
+			'ctx.playSound?.("magic02", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS)',
+		],
+		[
+			"IWD Resource2",
+			iwd,
+			"ctx.playSound(fx.Resource2, target.Pos, AudioPreset.SPATIAL, SFXChannel.MONSTER)",
+		],
 	]) {
 		assert.ok(text.includes(needle), `${label}: ${needle}`);
 	}

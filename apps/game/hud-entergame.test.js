@@ -1172,6 +1172,11 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const retryPrompt = hud.manager.modalWindow();
 	retryPrompt.setFocused(retryPrompt.getControl(1));
 	key(GEM_KEY.RETURN);
+	// GUILOAD.py:112–114 — the confirmation's Load is AbandonGame: GemRB.QuitGame, then
+	// GemRB.SetTimer(LoadGamePress, 0, 0). The host's load request is the timer's callback
+	// (SVL-1, r2104), so one timer sweep — not a game tick — reaches the navigation.
+	assert.deepEqual(loadRequests, [], "the quit runs before the load");
+	updateTimers(Date.now() + 1);
 	assert.deepEqual(
 		loadRequests,
 		[loadSlots[1]],
@@ -1181,11 +1186,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.deepEqual(loadRequests, [loadSlots[1]], "a pending load only requests one navigation");
 	navigation.resolve(false);
 	await navigation.promise;
+	// the refusal travels LoadGamePress → loadSelectedSlot → the prompt's restore, one
+	// microtask past the navigation promise
+	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(hud.manager.modalWindow(), retryPrompt, "a refused load returns to confirmation");
 	assert.equal(retryPrompt.getControl(0).isDisabled(), false);
 	assert.equal(eng.game.getCurrentArea(), area);
 	navigation = Promise.withResolvers();
 	click(retryPrompt, 0);
+	updateTimers(Date.now() + 1);
 	assert.deepEqual(loadRequests, [loadSlots[1], loadSlots[1]]);
 	navigation.resolve(true);
 	await navigation.promise;

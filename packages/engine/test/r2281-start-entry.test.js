@@ -141,12 +141,15 @@ test("BG:EE opens its own start window 7; its main-menu button runs Start2", () 
 	assert.equal(window?.windowId, 7);
 	assert.deepEqual(svc.state.movies, ["logo"]);
 	assert.equal(svc.state.vars.SeenIntroVideos, 1);
+	// Start.py:113 — the BG:EE start window loads its own theme before any click.
+	assert.deepEqual(svc.state.music, ["oldthm.mus"]);
 	click(window, 2); // BALDUR'S GATE (main menu)
 	assert.deepEqual(svc.state.scripts, ["Start2"]);
 	assert.deepEqual(svc.state.movies, ["logo", "INTRO"]);
 	assert.equal(svc.state.vars.oldgame, 1);
 	assert.equal(svc.state.vars.SeenIntroVideos, 1 | 2); // RunStart2's BG:EE bit
-	assert.deepEqual(svc.state.music, ["oldthm.mus"]);
+	// Start2's own BG:EE arm loads it again (Start.py's RunStart2), so two calls.
+	assert.deepEqual(svc.state.music, ["oldthm.mus", "oldthm.mus"]);
 });
 
 test("BG2:EE opens the SoA / ToB / BP2 chooser, window 11", () => {

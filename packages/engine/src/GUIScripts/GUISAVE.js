@@ -10,11 +10,10 @@ import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Size } from "../core/Region.js";
 import { isBG1, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
-const PORTRAITS = 6;
 /** bg2/bg2ee chapter names, indexed by the CHAPTER game variable (GUISAVE.py:26). */
 const CHAPTERS = [48007, 48006, 16205, 16206, 16207, 16208, 16209, 71020, 71021, 71022];
 
@@ -129,6 +128,10 @@ export function bindSaveWindow(
 ) {
 	let slots = saves;
 	const { rows: ROW_COUNT, offset, strs } = layout;
+	// GUISAVE.py:76–79,145–146 — the portrait block strides by `min(6, MAX_PARTY_SIZE)`,
+	// where MAX_PARTY_SIZE is the `MaxPartySize` variable (GameCheck.py:13), not a constant 6
+	// (SVL-2, r2104).
+	const stride = Math.min(6, Number(getGameVar?.("MaxPartySize") ?? 6) || 6);
 	const gameCheck = { gameType };
 	const gameDate = (save) =>
 		saveTime(gameCheck, save, {
@@ -160,8 +163,8 @@ export function bindSaveWindow(
 		const save = window.getControl(offset[0] + index);
 		const remove = window.getControl(offset[1] + index);
 		const picture = window.getControl(1 + index);
-		const portraits = Array.from({ length: PORTRAITS }, (_, i) =>
-			window.getControl(offset[2] + index * PORTRAITS + i),
+		const portraits = Array.from({ length: stride }, (_, i) =>
+			window.getControl(offset[2] + index * stride + i),
 		);
 		save.setText(getString(strs.save));
 		save.setAction(ControlAction.Click, () => {
@@ -170,6 +173,7 @@ export function bindSaveWindow(
 				preview,
 				gameDate,
 				layout,
+				stride,
 				onSave(slot, name) {
 					window.close();
 					onSave(slot, name, preview);
@@ -186,11 +190,15 @@ export function bindSaveWindow(
 				strs,
 			),
 		);
-		for (const button of [picture, ...portraits]) {
+		setupPicture(picture);
+		for (const button of portraits) {
 			setupPicture(button);
-			// GUISAVE.py:81–82 — the IWD2 portraits are 21×21.
-			if (layout.portraitSize)
-				button.setFrame(new Region(0, 0, layout.portraitSize, layout.portraitSize));
+			// GUISAVE.py:80–82 — only the portrait buttons shrink on IWD2, and
+			// `GUIClasses.SetSize` keeps the frame's origin (`r['x'/'y']` untouched, then
+			// SetFrame); the port moved them to (0,0), stacking all 30 in the corner,
+			// and applied it to the area preview too (SVL-3, r2104).
+			if (layout.portraitSize && isIWD2({ gameType }))
+				button.setFrameSize(new Size(layout.portraitSize, layout.portraitSize));
 		}
 		return {
 			save,
@@ -293,7 +301,7 @@ export function openSaveWindow(svc) {
 function openSaveConfirmation(
 	dialog,
 	slot,
-	{ getString, preview, gameDate, onSave, layout = LAYOUT_BG2 },
+	{ getString, preview, gameDate, onSave, layout = LAYOUT_BG2, stride = 6 },
 ) {
 	const { offset, strs } = layout;
 	const name = dialog.getControl(offset[7]);
@@ -302,7 +310,7 @@ function openSaveConfirmation(
 	name.setAction(ControlAction.ValueChange, () => setEnabled(save, name.queryText() !== ""));
 	dialog.getControl(0)?.setPicture(slot ? slot.getPreview() : preview);
 	dialog.getControl(offset[8]).setText(slot ? gameDate(slot) : "");
-	for (let i = 0; i < PORTRAITS; i++) {
+	for (let i = 0; i < stride; i++) {
 		dialog.getControl(offset[9] + i)?.setPicture(slot?.getPortrait(i) ?? null);
 	}
 	save.setText(getString(slot ? strs.overwrite : strs.save));

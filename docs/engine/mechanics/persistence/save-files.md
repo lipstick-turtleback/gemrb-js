@@ -681,6 +681,35 @@ never half-loaded ([decisions](../../decisions.md) 2026-12-16, rows RELOAD-1…3
 the [verification history](../../found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys)).
 Pins: `r2092-reload.test.js`, `r2092-reload-ee.test.js`.
 
+### The load window's door: AbandonGame first (SVL-1)
+
+Upstream's load button never loads. `LoadGamePress` picks the slot's `SaveGame`,
+then asks `GUILOAD.py:112–114`'s confirmation, whose Load button is
+`AbandonGame` — `GemRB.QuitGame()` followed by
+`GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)`. `QuitGame` is what tears a
+live campaign down (`Interface.cpp:819–838`: music, ambient and music loop,
+`game.reset()`, `worldmap.reset()`), and the deferred `LoadGamePress` then finds
+no `GC` view and loads inline (`GUILOAD.py:135–151`).
+
+The port derived both the confirmation and the "replaces the session" flag from
+one `inGame` probe and preferred `onLoad` whenever that flag was set — so inside
+the confirmation branch `abandonGame` was unreachable and every mid-game load ran
+inline with the old campaign's music, ambient, game and world map still live
+(`SVL-1`, r2104). The law: **the confirmation's Load is always the abandon path**;
+`loadReplacesSession` only decides the not-confirmed/no-confirmation arm. Pinned
+by `r1665-wave10-guisb8-loadpress.test.js` ("a live campaign load still confirms
+and quits first").
+
+The same window's layout has a variable-derived stride (`SVL-2`): the portrait
+block is `min(6, MAX_PARTY_SIZE)` cells wide, from the `MaxPartySize` variable
+(`GUISAVE.py:76–79,145–146`; `GUILOAD.py:55–56,95–97`; `GameCheck.py:13`), not a
+constant 6 — a party cap of 1–5 shifted every row's portraits out of their CHU
+cells. And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
+keeps the frame's x/y), never the area preview (`GUISAVE.py:80–82`;
+`GUIClasses.py:112–116`) — building a `Region(0,0,21,21)` instead collapsed all
+30 cells and the previews into a 21×21 stack at the window origin (`SVL-3`).
+Pins: the same `r1665` file (SVL-2) and the audit's measured probe (SVL-3).
+
 ## Debug save transfer (host tooling, port addition)
 
 The browser host can also take a save **out of the browser**: Debug drawer → World → **Export**

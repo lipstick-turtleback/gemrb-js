@@ -4120,8 +4120,8 @@ export class Actor extends Movable {
 			dmgType,
 		);
 
-		// PST / BG1 may heal on negative damage; BG2 has no HEAL_ON_100PLUS
-		// behaviour change here beyond the flag below
+		// Negative damage heals only where the profile sets HEAL_ON_100PLUS — bg2ee's
+		// gemrb.ini:120 has `HealOn100Plus = 1`, so BG2:EE *does* heal (CBT14-3, r2104).
 		if (damage <= 0) {
 			resisted = DR_IMMUNE;
 			if (!s.hasFeature?.(GFFlags.HEAL_ON_100PLUS)) damage = 0;
