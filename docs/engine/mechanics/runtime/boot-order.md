@@ -109,7 +109,7 @@ throws by name (`main.js:890–896`, D6). Every other branch arms the dev recipe
 (`eng.armDevStart`, `main.js:897–911`), and all five then run the **one** pre-game loop,
 `runCharGenScreen` (`main.js:916–919`), which resolves when `QF_ENTERGAME` has been handled. Only
 after it resolves does the host compose and prefetch the entered area, call `changeMap`/`getMap`
-and start the game frame loop (`main.js:1979–2081`). The party is built inside the DevSetup
+and start the game frame loop (`main.js:1985–2023`). The party is built inside the DevSetup
 recipe (`apps/game/dev-entry.js:190–191`), not by the host boot.
 
 So three of the six divergences this page first listed are fixed, one is still open, one is
@@ -120,7 +120,7 @@ open by design and one is gated:
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2783`); `r2282-dev-start.test.js`                                 |
 | D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:898`, `boot.js:8591–8594`), and `clearNextScript` survives only for headless drivers (D5) |
 | D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8433`)              |
-| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1979–2081`                                                                         |
+| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1985–2023`                                                                         |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8594–8596` (`clearNextScript`, "hosts use armDevStart")                                                                     |
 | D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:890–896`, `boot.js:8619`)                                                       |
 
@@ -292,6 +292,10 @@ process exit, so the port has to reproduce both halves — and the one that matt
 = null` → `destroyInterface()`. Measured on the fixed tree: 172.2 MB heap + 242.4 MB AB booted for a
   campaign + 3 areas → **41.2 MB / 0.2 MB after `dispose()` and dropping the handle**, against a 37.0/0.1
   MB module baseline, with `Game` collectable. What is left is module code, not a boot leak.
+- **The host calls it.** `apps/game/main.js`'s per-boot teardown stops the frame loop, disposes its window
+  manager and then runs `eng.dispose()` (r2119) — the engine half used to run only at the next boot's step 0, so
+  a re-boot held two graphs at peak. `frame()` returns on `loopCtl.stopped` first, which is why the order is
+  load-bearing.
 - **A GameData store is still missing** (`CACHE28-3`, open): `~Interface`'s `gamedata.reset()`
   (`Interface.cpp:695`) has no target because the port keeps GameData only inside the boot frame and
   `eng.gameData`, so the factory is emptied by the _cache's_ `dispose()` rather than by `~GameData`

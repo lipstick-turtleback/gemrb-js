@@ -1878,7 +1878,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 		if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
 		worldBuf = sceneBuf = null;
-		eng.cache.dispose();
+		// `~Interface` for the engine that is ending (Interface.cpp:676–699): the cache dispose
+		// alone left the boot's module-level closures (the ITM `proftype` cache, `boot.js`'s
+		// `activeResourceCache`, the PVRZ page source) to be released *during* the next boot, so a
+		// re-boot held two graphs at once (CACHE28-2/6). `frame()` returns on `loopCtl.stopped`
+		// above, so nothing touches the torn-down interface; the call is idempotent with boot's
+		// own step 0.
+		eng.dispose();
 	};
 	activeTeardown = teardown;
 
