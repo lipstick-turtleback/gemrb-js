@@ -136,6 +136,8 @@ function mkSvc(session, extra = {}) {
 		gs: {
 			// SetItemIcon (GUIScript.cpp:6513–6590) reads the item + its icon through gs.gameData
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => ({
 					Name: ref,
 					ItemIcon: ref,

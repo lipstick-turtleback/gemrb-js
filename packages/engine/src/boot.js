@@ -8695,6 +8695,7 @@ export async function bootEngine({
 					services: {
 						getStore: (name) => gameData.getStore(name),
 						getItem: (r) => gameData.getItem(r.toUpperCase(), true),
+						freeItem: (itm, ref, free) => gameData.freeItem(itm, ref, free),
 						makeItem: (si, pc) => {
 							const item = new CREItem(si);
 							pc.inventory.sanitizeItem?.(item);

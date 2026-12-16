@@ -2,6 +2,25 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T09:40Z · Round 11 — the item cache at the container and GUI seams
+
+[Audit](archive/audits/audit-round11-inventory-refs-2026-12-16.md) · [item-cache law](mechanics/items/inventory.md#the-item-cache-reference-law) · [decisions](decisions.md) 2026-12-16 · the six fixed rows are in the [verification history](found-issues-archive.md#2026-12-16t0940z--round-11--the-item-cache-at-the-container-and-gui-seams-moved-from-the-live-ledger-rule-18).
+
+The inventory layer itself is clean: 126 of 131 assertions traced to `Inventory.cpp` /
+`Item.cpp` / `Map.cpp` / `Container.cpp` matched, including stacking, the `StackAmount` cap,
+charges, expiry and the whole equip/slot table. The five mismatches were one family — the
+`GameData::GetItem` reference (`Cache.h:38`, released per path as `GameData.cpp:174–177` says) —
+and all five sat **outside** `Inventory.js`, at the GUI and store seams: `dropDraggedItem`
+(fixed; it also gained the drop sound the port never played), the `ItemDragOp` ctor,
+`setItemIcon`, `getContainerItem`, `overrideSound`, and the store load/identify/recharge paths.
+A pinned reference stops `ItemCache` evicting, so each one grew the cache for the session.
+
+One seam is left open, because its faithful fix changes a projection rather than one call site:
+
+| id     | sev | port location                                                                                                                                                                                  | oracle cite                  | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| INV-36 | P2  | 16 `gameData.getItem` reads under `packages/engine/src/core/GUIScripts/` (`InventoryCommon.js` ×8, `ActionsWindow.js` ×2, `pst/GUIINV.js`, `PaperDoll.js:484`, `GUISTORE.js`, `GUIREC.js:139`) | `GUIScript.cpp:9120`→`:9203` | `GemRB.GetItem` builds a **dict** of the fields a script reads and frees the reference before returning (`:9129` `Item* item = core->GetItem(itemres);` … `FreeItem`, dict via `GameScript::GetItemDict`). The port's seam hands the live `Item` object out instead (`boot.js`: `getItem: (ref) => gameData.getItem(ref, true)`), so the scripts hold references no one can release — the same leak, sixteen times per window build. Fix shape: port `GetItemDict` (the `Rating`/`Weight`/`Stackable`/… projection) at the seam, then let each site read the dict. | open   |
+
 ## 2026-12-16T02:30Z · Window destruction (GUI hotkey leak), dialog and inventory sweeps
 
 [Audit](archive/audits/audit-round7-destroy-dialog-inventory-2026-12-15.md) · [verification history](found-issues-archive.md#2026-12-16t0230z--window-destruction-the-gui-hotkey-leak-dialog-and-inventory) · [decisions](decisions.md) 2026-12-16

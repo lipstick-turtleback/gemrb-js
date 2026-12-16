@@ -35,7 +35,12 @@ function svc(it, usable, vars = {}) {
 		isAnyEE: false,
 		gs: {
 			getVar: (name) => vars[name] ?? 0,
-			gameData: { getItem: () => it, getAnySprite: () => null },
+			gameData: {
+				getItem: () => it,
+				getAnySprite: () => null,
+				freeItem: () => {},
+				getItemSound: () => null,
+			},
 			itemTypes: {
 				canUseItemType: (...args) => {
 					calls.push(args);

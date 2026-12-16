@@ -143,6 +143,8 @@ function harness({
 		},
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ({
 					ItemResRef: "POTN01",
 					MaxStackAmount: 10,

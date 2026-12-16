@@ -81,6 +81,8 @@ test("item icon tooltips resolve the identified and unidentified name refs", () 
 	const button = buttonWithWindow();
 	const gs = {
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({ ItemIcon: "ISWORD", getItemName: (identified) => (identified ? 2 : 1) }),
 			getAnySprite: () => null,
 		},

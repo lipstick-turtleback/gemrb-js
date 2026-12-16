@@ -156,6 +156,8 @@ function mkSvc(
 		SetToken: (name, value) => tokens.set(name, value),
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ITEM,
 				getAnySprite: () => null,
 				getFactoryResource: () => null,

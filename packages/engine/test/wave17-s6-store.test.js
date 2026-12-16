@@ -142,6 +142,7 @@ function mkSvc(session, pc) {
 					UsabilityBitmask: 0,
 					getItemName: () => 100,
 				}),
+				freeItem() {},
 				getAnySprite: () => null,
 				getFactoryResource: () => null,
 				exists: () => false,

@@ -166,6 +166,8 @@ function mkSvc(session, extra = {}) {
 		SetToken: () => {},
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => ({
 					Name: ref,
 					ItemIcon: ref,

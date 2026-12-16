@@ -98,6 +98,36 @@ session — reachable in normal play by equipping ammo whose projectile type has
 launcher. The port now mirrors all six sites (`found-issues` INV-1…4, fixed r2093, pinned by
 `r2093-inventory-refs.test.js`).
 
+**The law is wider than the inventory class** (r2101). A pinned reference is not merely a small
+leak: `ItemCache` cannot evict an entry whose reference count is above zero, so the cache grows
+for the session and `Inventory::BreakItemSlot`'s `FreeItem(itm, resref, true)` eviction
+(`core/Inventory.cpp:1721`) never fires for that resource. `Inventory.js` balances all thirteen
+of its cache-touching methods; the offenders were the seams around it, and each now releases on
+every exit, where C++ does:
+
+| seam                                                                                    | acquire → release                                                |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `GUIScript.js` `dropDraggedItem` (drag-and-drop onto the ground, a container or a slot) | `GUIScript.cpp:9514` → `:9525,:9534,:9544,:9552,:9563`           |
+| `core/Interface.js` `ItemDragOp` constructor (the drag's own item)                      | `Interface.cpp:183` → `:190` (after both icon lookups)           |
+| `GUIScript.js` `setItemIcon` (item and the stacked `item2`)                             | `GUIScript.cpp:6522`→`:6586`; item2 `:6558`→`:6570`              |
+| `GUIScript.js` `getContainerItem` (the dict builder)                                    | `GUIScript.cpp:6850`→`:6860`                                     |
+| `GUIScript.js` `overrideSound` (both `ChangeContainerItem` arms)                        | `GUIScript.cpp:6866`→`:6879`                                     |
+| `core/Store.js` `rechargeItem`/`identifyItem`, `core/StoreSession.js`'s junk-row test   | `Store.cpp:239`→`:260`, `:269`→`:277`; `STOImporter.cpp:111–121` |
+
+The drop path also carries a behaviour upstream has and the port had lost: the drop **sound**.
+`GUIScript.cpp:9560` fetches it with `OverrideSound(…, IE_ITEM_DROP)` before the reference is
+freed, and the tail (`GUIScript.cpp:9609–9611`) plays it after the move — so a message ("Inventory is full")
+does not return early and still plays over the text. Pinned by
+`r2101-itemcache-releases.test.js` (5 cases; all 5 fail with the fix stashed).
+
+**One seam stays open** (`found-issues` INV-36). `GemRB.GetItem` is a _projection_, not a
+hand-out: `GUIScript.cpp:9120`→`:9203` builds a dict of the fields scripts read
+(`GameScript::GetItemDict`) and frees the `Item*` before returning. The port's seam passes the
+live object (`boot.js`: `getItem: (ref) => gameData.getItem(ref, true)`), and sixteen call sites
+under `core/GUIScripts/` keep the result; porting `GetItemDict` at the seam — then reading the
+dict at each site — is what closes it, so it is recorded with that plan instead of sixteen
+one-line patches.
+
 Two slot-index notes. `Inventory::Init` leaves every slot static at `-1`
 (`core/Inventory.cpp:76–81`), so an engine without a slot table reads sentinels such as
 `SLOT_FIST`; upstream's `GetSlotItem(ieDword)` then aborts through `InvalidSlot` (`:46–49`),

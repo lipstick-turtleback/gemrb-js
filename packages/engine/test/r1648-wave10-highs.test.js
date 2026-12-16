@@ -94,7 +94,12 @@ function slotSvc(item) {
 			// (GUIScript.cpp:1431–1447)
 			getString: (ref) => ({ 100: "Long Sword", 200: "Long Sword +1" })[ref] ?? "",
 			getVar: () => 0,
-			gameData: { getItem: () => item, getAnySprite: () => null },
+			gameData: {
+				getItem: () => item,
+				getAnySprite: () => null,
+				freeItem: () => {},
+				getItemSound: () => null,
+			},
 			itemTypes: { canUseItemType: () => 0, checkItemType: () => false },
 		},
 	};

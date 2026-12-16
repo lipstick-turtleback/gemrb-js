@@ -1011,7 +1011,18 @@ export function dropDraggedItem(gs, actor, slot) {
 		return ASI.FAILED;
 	}
 	const ranged = item.getWeaponHeader(true) != null;
+	// GUIScript.cpp:9514→:9563 — `getItem` hands out a reference-counted Item and *every*
+	// exit owes it a FreeItem (GameData.cpp:174–177): the four refusals free on their own
+	// path, and :9554 frees once for everything after CanUseItemType. The closure keeps it
+	// to exactly one release however many branches run (INV-30).
+	let released = false;
+	const releaseItem = () => {
+		if (released) return;
+		released = true;
+		gs.gameData.freeItem(item, slotitem.ItemResRef, false);
+	};
 	const refuse = (hc, why) => {
+		releaseItem();
 		gs.displaymsg?.displayConstantString(hc, GUIColors.WHITE);
 		Log(
 			LogLevel.MESSAGE,
@@ -1040,11 +1051,16 @@ export function dropDraggedItem(gs, actor, slot) {
 	}
 	// it is always possible to put these items into the inventory
 	if (!(slottype & SLOT.INVENTORY) && checkRemoveItem(gs, actor, slotitem, CRI.Equip)) {
+		releaseItem();
 		return ASI.FAILED;
 	}
 	// CanUseItemType will check actor's class bits too
 	slottype =
 		gs.itemTypes.canUseItemType(slottype, item, actor, true, false, sayTo(gs)) & SLOT.UMD_MASK;
+	// the drop sound needs the item, so resolve it before the release (:9560)
+	const dropSound = slottype ? overrideSound(gs, slotitem.ItemResRef, IS_DROP) : "";
+	// :9554 — "freeing the item before returning", the one release for every later exit
+	releaseItem();
 	if (!slottype) {
 		Log(
 			LogLevel.MESSAGE,
@@ -1090,7 +1106,15 @@ export function dropDraggedItem(gs, actor, slot) {
 			res = ASI.FAILED;
 		}
 	} else {
-		return refuse(HCStrings.InventoryFull, "no free slot");
+		// :9605–9607 — the message only; the failure is `res` itself, and the drop sound
+		// still plays below (upstream does not return here)
+		gs.displaymsg?.displayConstantString(HCStrings.InventoryFull, GUIColors.WHITE);
+		res = ASI.FAILED;
+	}
+	if (dropSound) {
+		if (gs.playSound) gs.playSound(dropSound);
+		else
+			Log(LogLevel.DEBUG, "GUIScript", "drop sound {} skipped (audio is a host seam)", dropSound);
 	}
 	return res;
 }
@@ -1204,11 +1228,15 @@ export function getContainerItem(gs, actor, index) {
 		return null;
 	}
 	const identified = Boolean(ci.Flags & IE_INV_ITEM.IDENTIFIED);
-	return {
+	const dict = {
 		...itemDict(ci),
 		ItemName: item.getItemName(identified),
 		ItemDesc: item.getItemDesc(identified),
 	};
+	// GUIScript.cpp:6860 — the projection is plain data, so the Item reference is released
+	// before it returns (INV-33)
+	gs.gameData.freeItem(item, ci.ItemResRef, false);
+	return dict;
 }
 
 /**
@@ -1355,8 +1383,12 @@ function overrideSound(gs, itemRef, col) {
 	const item = gs.gameData.getItem(itemRef);
 	if (!item) return "";
 	const candidate = col === IS_DROP ? item.ReplacementItem : item.DescriptionIcon;
-	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) return candidate;
-	return gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
+	let sound = "";
+	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) sound = candidate;
+	else sound = gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
+	// GUIScript.cpp:6879 — OverrideSound releases before returning the ResRef (INV-34)
+	gs.gameData.freeItem(item, itemRef, false);
+	return sound;
 }
 
 /** GemRB.LeaveContainer (GUIScript.cpp:6726–6730) — close the current container. */
@@ -1420,6 +1452,8 @@ export function setItemIcon(
 			if (item2) {
 				const picture2 = gs.gameData.getAnySprite(item2.ItemIcon, -1, which - 4, true);
 				if (picture2) btn.stackPicture(picture2);
+				// GUIScript.cpp:6563 — the second item's reference is released right here
+				gs.gameData.freeItem(item2, item2ResRef, false);
 			}
 			if (picture) btn.stackPicture(picture);
 			setpicture = false;
@@ -1450,6 +1484,9 @@ export function setItemIcon(
 		const picture3 = gs.gameData.getAnySprite(bam3ResRef, -1, 0, true);
 		if (picture3) btn.stackPicture(picture3);
 	}
+	// GUIScript.cpp:6587 — one FreeItem for every SetItemIcon exit (INV-32); no caller uses
+	// the returned object, and the icon sprites above are already resolved.
+	gs.gameData.freeItem(item, itemResRef, false);
 	return item;
 }
 
@@ -2809,6 +2846,7 @@ function storeSessionFor(gs, store) {
 		game: gs.getGame?.() ?? gs.game,
 		services: {
 			getItem: (ref) => gs.gameData?.getItem?.(ref, true) ?? null,
+			freeItem: (itm, ref, free) => gs.gameData?.freeItem?.(itm, ref, free),
 			getStore: (name) => gs.gameData?.getStore?.(name) ?? null,
 			hasFeature: gs.hasFeature,
 			querySlot: (slot) => gs.getGame?.()?.slotTable?.querySlot?.(slot) ?? slot,

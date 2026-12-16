@@ -86,6 +86,8 @@ function harness({
 		getGame: () => gs.game,
 		getVar: () => 0,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			GoldResRef: "GOLD",
 			getItem: () => ({
 				ItemIcon: "ISW1H01",

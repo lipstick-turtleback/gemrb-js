@@ -70,7 +70,13 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 			// GetStore (STOImporter.cpp:108–121): "some iwd2 stores like 60sheemi contain
 			// crap" — an ITM whose signed ItemNameIdentified is -1 is dropped from the store
 			const itm = itemServices.getItem?.(si.resref);
-			if (itm && (itm.ItemNameIdentified | 0) === -1) continue;
+			if (itm) {
+				// STOImporter.cpp:111–121 reads the name to drop IWD2's junk rows; the
+				// reference it took is released here either way (INV-35)
+				const junk = (itm.ItemNameIdentified | 0) === -1;
+				itemServices.freeItem?.(itm, si.resref, false);
+				if (junk) continue;
+			}
 		}
 		const it = new STOItem();
 		if (itemServices) {

@@ -75,6 +75,8 @@ function fakeGs(slotsForItem, stores = ["bag01"]) {
 			canUseItemType: () => 1,
 		},
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => null,
 			exists: (ref) => stores.includes(ref),
 		},
@@ -237,6 +239,8 @@ test("The item description window dispatches special uses in the upstream order 
 				canUseItemType: () => 1,
 			},
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => (ref === "scr01" ? scrollItem : potionItem),
 				exists: () => false,
 				getAnySprite: () => null,
@@ -361,6 +365,8 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 		gs: {
 			itemTypes: { checkItemType: () => false, canUseItemType: () => 1 },
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => (ref === "fam01" ? familiarItem : talkItem),
 				exists: () => false,
 				getAnySprite: () => null,
@@ -494,6 +500,8 @@ test("The identify chain marks items identified through spell or scroll (Invento
 		gs: {
 			itemTypes: { checkItemType: () => false, canUseItemType: () => 1 },
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => unidentified,
 				exists: () => false,
 				getAnySprite: () => null,
@@ -568,7 +576,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 	const svc = {
 		gs: {
 			itemTypes: { checkItemType: () => false },
-			gameData: { getItem: () => item },
+			gameData: { getItem: () => item, freeItem: () => {}, getItemSound: () => null },
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: (name) => (name === "GUIEnhancements" ? 2 : 0), // GE_TRY_IDENTIFY_ON_TRANSFER
 		},
@@ -585,6 +593,8 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		gs: {
 			itemTypes: { checkItemType: (it, slot) => it._slots.includes(slot), canUseItemType: () => 1 },
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => bagItem,
 				exists: () => true,
 				getAnySprite: () => null,

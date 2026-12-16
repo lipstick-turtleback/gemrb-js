@@ -3656,6 +3656,9 @@ export class ItemDragOp extends DragOp {
 		this.cursor = icon
 			? (gameData.getAnySprite(icon, -1, 1, true) ?? gameData.getBAMSprite(icon, -1, 0, true))
 			: null;
+		// Interface.cpp:190 — `gamedata->FreeItem(i, item->ItemResRef, false)` right after the
+		// two icon lookups: a drag start must not pin the ITM in the cache (INV-31).
+		if (itm) gameData.freeItem(itm, item.ItemResRef, false);
 		// Interface.cpp:195–196 — "FIXME: this VarName is not consistent": the dummy
 		// source control is bound to the GUI variable "itembutton", the only
 		// variable-binding an interface drag ever carries.

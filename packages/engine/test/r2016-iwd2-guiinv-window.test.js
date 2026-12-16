@@ -234,6 +234,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 					getItemName: () => "Sword",
 					getItemDesc: () => "A sword.",
 				},
+			freeItem() {}, // the reference every GetItem owes (INV-30…36)
 			getAnySprite: (ref) => {
 				sprites.push(ref);
 				return { ref };

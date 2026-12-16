@@ -103,6 +103,7 @@ function mkSvc(pc, amountWindow) {
 					MaxStackAmount: 1,
 					getItemName: () => 100,
 				}),
+				freeItem() {},
 				getAnySprite: () => null,
 				getFactoryResource: () => null,
 				exists: () => false,

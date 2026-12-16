@@ -201,11 +201,13 @@ function windowHarness({
 		},
 		getString: (ref) => `<${ref}>`,
 		getFont: () => ({ name: "NUMBER" }),
-		gameData: { getMiscRule: () => 0 },
+		gameData: { getMiscRule: () => 0, freeItem: () => {}, getItemSound: () => null },
 		GetCombatDetails: null,
 		gs: {
 			getVar: () => 0,
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getMiscRule: () => 0,
 				loadTable: () => null,
 				getFactoryResource: () => ({ getFrame: () => ({ frame: "bam" }) }),

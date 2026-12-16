@@ -176,6 +176,8 @@ function mkSvc(session, { gameType = "bg2ee", winInv = null } = {}) {
 		SetToken: (name, value) => tokens.set(name, value),
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ITEM,
 				getAnySprite: () => null,
 				getFactoryResource: () => null,

@@ -167,6 +167,8 @@ function harness({
 		gs: {
 			hasResource: (ref) => worlds.includes(ref),
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ({
 					ItemResRef: "SCR01",
 					ItemIcon: "ISCR01",

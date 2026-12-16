@@ -45,6 +45,8 @@ function makeHarness({ gameType = "bg2ee", enchantment = 0, itemType = 0 } = {})
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => item,
 			getAnySprite: (ref, _x, which) => {
 				drawn.push([ref, which]);
@@ -72,6 +74,8 @@ test("setItemIcon: a bam3ResRef is stacked over the item icon (GUIScript.cpp:658
 	};
 	const gs = {
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({ ItemIcon: "ISW1H01" }),
 			getAnySprite: (ref, _x, which) => sprite(ref, which),
 		},
@@ -185,6 +189,8 @@ test("SetItemIcon: type 3 keeps the description icons type 2 stacked (GUIScript.
 	const gs = {
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => item,
 			getAnySprite: (ref, _x, which) => {
 				drawn.push([ref, which]);

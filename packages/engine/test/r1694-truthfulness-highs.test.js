@@ -290,6 +290,8 @@ function mkSvc(vars = new Map()) {
 		SetToken: () => {},
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => ({
 					Name: ref,
 					ItemIcon: ref,
