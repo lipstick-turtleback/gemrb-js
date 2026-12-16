@@ -6385,9 +6385,9 @@ export class Actor extends Movable {
 		};
 		// mirror images behind the actor
 		for (let i = 0; i < 4; i++) drawMirror(i);
-		// blur sprites behind the actor
-		const blurdx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
-		const blurdy = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+		// blur sprites behind the actor — Actor.cpp:8644–8645: `(int)` cast, `int` product (SP33-2)
+		const blurdx = blurOffset(this, OrientdX, face);
+		const blurdy = blurOffset(this, OrientdY, face);
 		const blurPos = new Point(drawPos.x, drawPos.y);
 		if (State & IE.STATE_BLUR && (face < 4 || face >= 12)) {
 			blurPos.x -= 4 * blurdx;
@@ -10600,9 +10600,9 @@ export class Actor extends Movable {
 		}
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BLUR) {
 			const face = this.getOrientation();
-			// C++ int division truncates toward zero (Actor.cpp:8644–8645)
-			const blurx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
-			const blury = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+			// Actor.cpp:8783–8784 — the same cast-and-multiply, `int / 20` (SP33-2)
+			const blurx = blurOffset(this, OrientdX, face);
+			const blury = blurOffset(this, OrientdY, face);
 			const blurBox = rect(this.BBox);
 			blurBox.x -= blurx * 3;
 			blurBox.y -= blury * 3;
@@ -11691,4 +11691,21 @@ export function loadOverlayTables(gameData) {
 		}
 	}
 	return { hcOverlays, hcLocations };
+}
+
+/**
+ * One blur offset: `(OrientdX|Y[face] * (int) Modified[IE_MOVEMENTRATE]) / 20`.
+ *
+ * Actor.cpp:8644–8645 (the blur sprites in DrawActorSprite) and :8783–8784
+ * (UpdateDrawingRegion) both write the cast explicitly, so the product is an `int` that wraps at
+ * 2^32 and `/20` is an `int` division truncating toward zero — not a float product over the
+ * unsigned stat, which for a negative rate produced a drawing region billions of pixels wide
+ * (SP33-2, `audit-round33-stat-products-2026-12-16.md`).
+ * @param {object} actor the actor whose MOVEMENTRATE is read
+ * @param {number[]} table OrientdX or OrientdY
+ * @param {number} face orientation 0–15
+ * @returns {number} the offset in pixels
+ */
+function blurOffset(actor, table, face) {
+	return Math.trunc(Math.imul(table[face], signedStat(actor.Modified[IE.IE_MOVEMENTRATE])) / 20);
 }

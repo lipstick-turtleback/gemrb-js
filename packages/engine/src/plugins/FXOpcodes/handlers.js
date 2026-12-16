@@ -4629,7 +4629,9 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			condition = hp < fx.IsVariable;
 			break;
 		case P.COND_HP_PERCENT_LT: // HPPercentLT(Myself, 'Extra')
-			condition = hp < Math.trunc((fx.IsVariable * maxhp) / 100);
+			// FXOpcodes.cpp:6621 — `IsVariable * GetStat(MAXHITPOINTS) / 100` is an unsigned
+			// product: it wraps at 2^32 before the division (SP33-3).
+			condition = hp < Math.trunc((Math.imul(fx.IsVariable, maxhp) >>> 0) / 100);
 			break;
 		case P.COND_SPELLSTATE: // CheckSpellState(Myself, 'Extra')
 			condition = target.hasSpellState(fx.IsVariable);
@@ -5545,9 +5547,15 @@ function fxWingBuffet(_o, target, fx, ctx) {
 			dir = reflectOrientation(target.getOrientation());
 			break;
 	}
+	// FXOpcodes.cpp:6810–6811 — coords * (signed) Parameter1 * ticks are two nested `int`
+	// products (each wraps), then `int / 16` / `/ 12` truncate toward zero (SP33-4).
 	const newpos = {
-		x: target.Pos.x + Math.trunc((WING_BUFFET_COORDS[dir][0] * (fx.Parameter1 | 0) * ticks) / 16),
-		y: target.Pos.y + Math.trunc((WING_BUFFET_COORDS[dir][1] * (fx.Parameter1 | 0) * ticks) / 12),
+		x:
+			target.Pos.x +
+			Math.trunc(Math.imul(Math.imul(WING_BUFFET_COORDS[dir][0], fx.Parameter1 | 0), ticks) / 16),
+		y:
+			target.Pos.y +
+			Math.trunc(Math.imul(Math.imul(WING_BUFFET_COORDS[dir][1], fx.Parameter1 | 0), ticks) / 12),
 	};
 	if (newpos.x === target.Pos.x && newpos.y === target.Pos.y) return FX_RESULT.APPLIED;
 	target.setPosition(newpos, true);
@@ -5730,9 +5738,11 @@ function fxMaximumHpModifier(_o, target, fx) {
 					MOD_TYPE.ABSOLUTE,
 				);
 				if (fx.FirstApply && !(fx.IsVariable & 1)) {
+					// FXOpcodes.cpp:1702 — GetSafeStat is an ieDword and Parameter1 is an
+					// ieDword, so the product wraps at 2^32 and /100 is unsigned (SP33-1).
 					target.newBase(
 						IE.IE_HITPOINTS,
-						Math.trunc((target.getSafeStat(IE.IE_HITPOINTS) * fx.Parameter1) / 100),
+						Math.trunc((Math.imul(target.getSafeStat(IE.IE_HITPOINTS), fx.Parameter1) >>> 0) / 100),
 						MOD_TYPE.ABSOLUTE,
 					);
 					fx.IsVariable |= 1;

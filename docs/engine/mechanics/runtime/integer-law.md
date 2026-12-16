@@ -87,10 +87,22 @@ of the gate table, in `npm run check`) fails when:
 - a stat array is written outside the two owner files, or a file exceeds its
   recorded count — new writes must use a setter;
 - a `plugins/**` file grows its hand-rolled `{ x: read…(), y: read…() }` pairs —
-  new compound fields must use `readPoint`/`readSize`/`readRegion`.
+  new compound fields must use `readPoint`/`readSize`/`readRegion`;
+- a line reads an integer field (`Parameter1`/`Parameter2`/`IsVariable`,
+  `getBase`/`getStat`/`getSafeStat`/`getBaseStat`, `BaseStats[…]`, `Modified[…]`),
+  multiplies, and then divides by an integer without the narrowing C++ writes
+  there — `Math.imul(a, b)` for an `int`/`ieDword` product, `(…) >>> 0` for an
+  unsigned one.
 
-Both lists are ratchets: they may only shrink. The _comparison_ rule needs no
-gate because storage already makes it correct.
+All three are ratchets: they may only shrink. The product one sits at **zero**
+since round 33, which measured eight float-written products (68 of 148 probe
+points divergent, 148/148 after the fix —
+[audit](../../archive/audits/audit-round33-stat-products-2026-12-16.md), rows
+`SP33-1`…`4`): a "_reduce_ max HP by 100%" effect that instead **adds** 42 949 673
+HP, a `HPPercentLT` threshold of 42 949 673 where the oracle has 0, a wing buffet
+that teleports an actor to x = −1 073 740 824, and a blur box **six billion
+pixels** wide when the movement rate's sign bit is set. The _comparison_ rule needs
+no gate because storage already makes it correct.
 
 ## 4b. Where the value is wider than the field
 
@@ -124,6 +136,17 @@ convenience:
   item could be dragged between backpack slots at all (DRAG22-F1, a measured P1).
   The port writes the cast once at the assignment (`| 0`, the same shape as
   `getSlotType` at `:1134` ↔ `GUIScript.cpp:5673`), never per use.
+- **A product before a division wraps where C++ multiplies two 32-bit integers.**
+  `GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100` (`FXOpcodes.cpp:1702`),
+  `OrientdX[face] * (int) Modified[IE_MOVEMENTRATE] / 20` (`Actor.cpp:8644`,
+  `:8783`), `coords[dir][i] * (signed) fx->Parameter1 * ticks / 16`
+  (`:6810–6811`) and `IsVariable * GetStat(IE_MAXHITPOINTS) / 100`
+  (`:6621`) are all products that wrap first: JS's exact float product disagrees
+  with the oracle as soon as the product passes 2^32, which happens at parameters
+  the shipped data does not carry today but a mod or an overflowed stat reaches.
+  Write `Math.imul(a, b)` (signed) or `Math.imul(a, b) >>> 0` (unsigned) and cite
+  the oracle line — the same rule round 30 applied to `AddExperience`'s
+  `exp * (100 + bonus)` (`Actor.cpp:8201`).
 - **`int` op `unsigned` is unsigned.** `Frame.x / ratio` (`Video.cpp:237–238`),
   `GameTime / hour_sec` (`SaveGameIterator.cpp:74`) and `gameTime - lastRested`
   (`Actor.cpp:3188`) are all unsigned divisions/subtractions even though their
