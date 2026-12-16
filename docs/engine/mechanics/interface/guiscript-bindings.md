@@ -56,6 +56,13 @@ looked up when the script calls, and a facade without it logs
 (`:4798–4811`, mirroring upstream's `Missing function: {} from {}` at
 `GUIScript.cpp:13420–13424`).
 
+**The surface is also pinned from the data side** (`guiscript-bindings-census.test.js`, r2122): a
+host-less boot's facade resolves **all 65 aliases** to real functions, and the **223 distinct
+`svc.<Name>` members** the 150 ported GUI scripts read all exist on it (measured 2026-12-19, 0
+missing in either direction). That is the FA-39/FA-40 class — an alias whose seam does not exist, or
+a script reading a member the facade never built — caught statically instead of when the window opens.
+A doc comment that names a binding is not a call, so the scan strips comments first.
+
 Both halves of that law are pinned by
 [the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js), which is the
 half the name-set test cannot see: the install is one pass that returns the same facade, a

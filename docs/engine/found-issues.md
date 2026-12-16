@@ -16,6 +16,10 @@ Each section retains the original evidence and disposition. See the [verificatio
 - **The Interface's member stores after a boot** — `getGame()`, `getGameControl()` and `getWindowManager()` all `null`, `timerCount()` 0, measured after the port's own teardown on a 1/3/6-area BG2:EE boot; the 193 MB that stayed live was one graph pinned by module-level boot closures, not a member the teardown forgot (CACHE28-1/2).
 - **The byte accounting after `eng.dispose()`** — boot 172.2 MB heap + 242.4 MB ArrayBuffers for a campaign + 3 areas, 41.2/0.2 MB after `dispose()` and dropping the handle against a 37.0/0.1 MB module baseline, `Game` collectable ([teardown audit](archive/audits/audit-round28-teardown-retention-2026-12-18.md)); re-measure, do not re-attribute.
 
+### Verified clean in round 32 (one line each, so a later round need not re-audit)
+
+- **The GUI-script binding surface, both directions** — a host-less boot's facade resolves all 65 `PY_BINDINGS` string aliases to real functions, and all 223 distinct `svc.<Name>` members the 150 ported GUI scripts read exist on it (measured 2026-12-19, 0 missing either way), now pinned by `guiscript-bindings-census.test.js` so the FA-39/FA-40 class is caught statically instead of when the window opens. The `GemRB.<Name>` spelling scripts use upstream survives only in doc comments here; the code reads the facade.
+
 ## 2026-12-18T18:00Z · Round 27 — three rows left open (two are work, one is a kept divergence)
 
 [Audit](archive/audits/audit-round27-screentext-options-cache-crewrite-worldtrigger-gameover-2026-12-18.md) · [interaction](mechanics/interface/interaction.md) · [save files](mechanics/persistence/save-files.md) · [game features](mechanics/runtime/game-features.md) · [decisions](decisions.md) 2026-12-18 · the thirteen closed rows are in the [verification history](found-issues-archive.md#2026-12-18t1800z--round-27--overhead-text-options-cache-teardown-cre-writer-world-triggers-game-over-moved-from-the-live-ledger-rule-18).
