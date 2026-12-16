@@ -2,6 +2,27 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T19:40Z · Round 52 audit — using an item, and travelling the world map
+
+[Audit](archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · 429 167 probe points over two read-only lanes, 33 mismatched, seven findings, none fixed yet (rule 20 — the report lands first).
+
+Both lanes came back close to clean: `Item::UseCharge` matched 369 348 of 369 348 points across every
+shipped `ITM` on both installs, the whole `UseItem`/`UseItemPoint`/`ChargeItem` path 8 064 of 8 064,
+the WMP record and its writer 15 991 of 15 991, and the graph law 14 719 of 14 719 over 225 real
+`CalculateDistances` runs. What is left is narrow and mostly latent: three width/sentinel readings in
+the `itemuse.2da` loader and its item-use consumers, one missing seam in the item-services bag, and
+three world-map edges — a tooltip that resolves an `HCStrings` ordinal as a TLK strref, an unsized
+`Distances` table that reaches `AdvanceTime(NaN)`, and a refusal that returns before the
+`CT_GO_CLOSER` side effects.
+
+| USE52-1 | P3 | `core/GameData.js:1558`, `:1563`, `:1564` | `GameData.cpp:982–984`; `globals.h:195–207` | `itemuse.2da`'s WHICH/MCOL/VCOL are read 32-bit where the oracle reads `ieByte` (which clamps); PST's two `-1` cells become 4 294 967 295 instead of the 255 that `ResolveTableValue`'s `mcol == 0xff` sentinel expects, so the faction/specific usability rows pass for everyone. 2 of 87 measured cells. | open |
+| USE52-2 | P4 | `core/GameData.js:1561` | `GameData.cpp:980` `static_cast<ieByte>` | The STAT column stores `translateStat`'s `0xffffffff` on a miss, so `getStat(0xffffffff)` logs and answers 0 and the row always passes, where upstream's byte cast reads stat 255. Inert on both installs (20/20 cells). | open |
+| USE52-3 | P4 | `core/Scriptable/Actor.js:10896`, `:10998`; `boot.js:3880–3885` | `Item.cpp:79–82`; `EffectQueue.cpp:2332–2339` | The `itemServices` bag carries no `opcodeFlags`, so `EFFECT_PRESET_TARGET` never runs on the item path and a flagged effect stays SELF (applied to the user) where the equipping and spell paths override the target. 0 of 4 403 shipped `ITM` features sit on the one flagged opcode, but a real boot logs the missing-seam warning. | open |
+| USE52-4 | P4 | `core/Scriptable/Actor.js:10885`, `:10910`, `:10987`, `:11001` | `Actor.cpp:9513`, `:9525`, `:9852`, `:9876` | `AuraCooldown` falls back to a silent `6` where the oracle reads `core->Time.attack_round_size` (100 on this install, no default); an unwired seam would let a second potion through 16× early and say nothing (rule 12). | open |
+| WMT52-1 | P2 | `core/GUI/WorldMapControl.js:447` | `WorldMapControl.cpp:247`; `DisplayMessage.cpp:112–125` | The travel-time tooltip hands `HCStrings.TravelTime` (184) to a raw TLK getter, but the oracle resolves it through `strings.2da`: on BG2:EE row 184 = TLK 23084 = `Traveling Hours`, while the port prints TLK 184, a Nalia dialog line. The port's other tooltip writer (`GUIScripts/GUIMA.js:362`) uses 23084, so the two disagree. 31 of 4 102 map-window points; latent both sides behind `GetValue() == INVALID_VALUE`. | open |
+| WMT52-2 | P3 | `core/WorldMap.js:533–537` | `WorldMap.cpp:483–490`; `GUIMACommon.py:26–37` | An unsized `Distances` answers a JS `undefined`, and `GUIMACommon` then executes `AdvanceTime(NaN)` (measured); upstream reads out of bounds and has no defined value, so the sentinel is the port's to choose. Latent: `getEncounterLink` bails when `GotHereFrom` is empty, so the two arrays are sized together. | open |
+| WMT52-3 | P4 | `core/Map.js:1186–1193` | `Map.cpp:266–278` | The added "no eligible actors" refusal returns before the `CT_GO_CLOSER` side effects (world-map area + autosave) that the oracle performs unconditionally before the roster walk; measured: port `worldMapArea` unchanged with 0 autosaves where the transcription expects the write and one save. Only a direct host call reaches it. | open |
+
 ## 2026-12-16T18:36Z · Round 52 — the static bar row, the unknown-colour fallback, the silent modal read
 
 [Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2145-round52-static-row-and-colors.test.js`](../../packages/engine/test/r2145-round52-static-row-and-colors.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · the three rows moved to the [verification history](found-issues-archive.md) (rule 18); `MW50-4` stays live as the **kept deviation** it is.
