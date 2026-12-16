@@ -12,6 +12,11 @@ GemRB `core/Scriptable/Scriptable.h:248`, `core/Scriptable/Scriptable.cpp:1654â€
 
 Maintain one map per Scriptable with unsigned 32-bit keys and values. StartTimer(id, seconds) sets the entry to unsigned32(GameTime + 15 Ã— seconds). Replacing a timer discards even an expired but unread result. Equal IDs on distinct senders remain independent. Destruction loses the map. No GemRB importer or exporter references scriptTimers. IESDP `_data/actions/61.yml` also describes a local timer lost on save and reload. Do not copy this rule to a LOCALS variable.
 
+Both triggers read the clock through `Scriptable::GetGameTime`'s service seam. A Scriptable built
+without a game or a script runtime has no clock, and a silent 0 there makes `TimerActive` true forever
+and `TimerExpired` never fire, so the port answers 0 **and** logs one diagnostic per process
+(`GT48-2`, rule 12); the live boot always supplies the seam (`boot.js`, `AREImporter.js`).
+
 | Entry before evaluation | TimerActive | TimerExpired | Entry after TimerExpired |
 | ----------------------- | ----------- | ------------ | ------------------------ |
 | Missing                 | false       | false        | Missing                  |

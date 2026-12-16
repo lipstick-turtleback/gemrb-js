@@ -76,7 +76,7 @@ defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
 record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
-port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1112–1121`) and
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1133–1143`) and
 [`spellcasting.split.test.js`](../../../tests/magic/spellcasting.split.test.js) pins the observable
 law: two casts of one cached record leave it byte-for-byte unchanged.
 

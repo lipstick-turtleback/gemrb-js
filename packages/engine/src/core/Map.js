@@ -3162,6 +3162,24 @@ export class AreaMap extends Scriptable {
 			let c = count;
 			while (c) {
 				const slot = pile.inventory.findItem(item.ItemResRef, 0, --c);
+				// Map.cpp:3171 `assert(slot != -1)`: CountItems counts by resref, while
+				// FindItem(resref, 0, skip) also skips IE_INV_ITEM_UNDROPPABLE, so an undroppable
+				// duplicate exhausts the search and upstream aborts. The port logs the
+				// unreconciled count and gives the item its own slot instead of dereferencing
+				// undefined (rule 12; round-48 GP48-2).
+				if (slot === -1) {
+					log(
+						LogLevel.WARNING,
+						"Map",
+						"MergePiles: {} counted {} time(s) but FindItem found no slot at skip {}",
+						item.ItemResRef,
+						count,
+						c,
+					);
+					pile.addItem(item);
+					skipped = 1;
+					break;
+				}
 				const otheritem = pile.inventory.getSlotItem(slot);
 				if (otheritem.Usages[0] === otheritem.MaxStackAmount) {
 					// already full (or nonstackable), nothing to do here

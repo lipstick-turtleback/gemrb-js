@@ -206,3 +206,20 @@ GetNextPile}` + `TileMap::{GetContainer, GetContainerByPosition, CleanupContaine
 - No renderer, no live input, no browser: the CHU half of the shop, inventory and container windows
   is argued from the Python call sites, not observed.
 - The CRE `IE_GOLD` census (the PST per-PC purse) and a real savegame carrying a ≥ 2^31 purse.
+
+## Round-49 addendum (same day)
+
+`GP48-1`, `GP48-2` and `GT48-2` are fixed as described above, pinned by
+`r2143-round49-ground-piles-and-timers.test.js` (the name field, a real
+`AreaMap.moveVisibleGroundPiles` with an undroppable duplicate, and a bare `Scriptable`).
+
+**`GP48-3` is disproven.** Reading the oracle's signature settles it: `PutContainers(stream, map,
+ieDword VertIndex)` receives the starting index as a _parameter_ (`AREImporter.cpp:2061`, called with
+`0` at `:2605`) and its running index advances only over the outlines `PutVertices` already wrote —
+one function, one loop. The port splits the same work in two: `exportArea` builds the vertex pool and
+passes the recomputed index (`at(slice)`), and the raw encoder writes what it is given. So
+`firstIndex` and the item resref are **inputs** at that seam, and the only production caller supplies
+the recomputed, upper-cased values — measured: 49/49 save sections byte-identical on shipped areas.
+The drift the lane saw needs a decode→encode of the _decoded_ entity records, a shape no production
+path builds (upstream's writer would rename and re-index it too). Correcting the encoder broke the ARE
+round-trip pins, which is what disproved the row; `MONEY48-1` stays a recorded deviation on purpose.

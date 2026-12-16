@@ -699,7 +699,11 @@ export function exportArea(map, services = {}) {
 			});
 		}
 		return {
-			name: c.OriginalName || c.getScriptName(),
+			// PutContainers (AREImporter.cpp:2069) writes `GetOriginalName()` alone — the 32-byte
+			// field is the editor's name, not a script name. The fallback saved a heap-composed
+			// `heap_77.79` for a pile `Map::GetPile` created at runtime, where GemRB writes zeros
+			// (round-48 GP48-1).
+			name: c.OriginalName ?? "",
 			pos: point(c.Pos),
 			type: c.containerType,
 			lockDifficulty: c.LockDifficulty,

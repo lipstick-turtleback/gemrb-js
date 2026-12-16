@@ -55,6 +55,9 @@ import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
 
+/** One warning per process for the `getGameTime` fallback (round-48 GT48-2). */
+let gameTimeFallbackWarned = false;
+
 export const MAX_GROUND_ICON_DRAWN = 3;
 export const MAX_TRAVELING_DISTANCE = 400;
 
@@ -362,8 +365,26 @@ export class Scriptable {
 	svc() {
 		return memoSvc(this, "_svcScriptable", null, () => ({
 			hasFeature: () => false,
-			getGameTime: () =>
-				this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime ?? 0,
+			getGameTime: () => {
+				const time =
+					this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime;
+				if (time === undefined) {
+					// Rule 12: a silent 0 makes `TimerActive` true forever and `TimerExpired` never
+					// fire, so a hand-built Scriptable would look like a broken script (round-48
+					// GT48-2). The live boot always supplies one of the two (boot.js:5460,
+					// AREImporter.js:241), so this line is the diagnostic for a missing seam.
+					if (!gameTimeFallbackWarned) {
+						gameTimeFallbackWarned = true;
+						log(
+							LogLevel.WARNING,
+							"Scriptable",
+							"getGameTime has no game or script runtime; script timers read 0",
+						);
+					}
+					return 0;
+				}
+				return time;
+			},
 			defaultTicksPerSec: 15,
 			triggerSaved: (id) => this.services.scriptRuntime?.isSavedTrigger(id) ?? false,
 			getScriptableByGlobalID: () => null,

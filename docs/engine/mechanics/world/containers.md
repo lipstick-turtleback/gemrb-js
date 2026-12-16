@@ -127,8 +127,27 @@ The engine ports the container as a Scriptable with its own inventory. `OpenCont
 opens the GUI script's `Container.js` window (`core/Interface.js`). Lock picking
 (`Highlightable.tryPickLock`), trap detection and disarming, `MergePiles` and
 `AddItemToLocation` (`core/Map.js`), `SanitizeItem` / `ResolveExpiry` and ground-icon
-drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported. The retired sim's
-deviation and deferred lists are [archived](../../archive/containers-sim-notes.md).
+drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported.
+
+Two writer-side laws that a pile exercises (round 49), and one premise that did not survive.
+`PutContainers` (`AREImporter.cpp:2069`) writes **`GetOriginalName()` alone** into the 32-byte name
+field — it is the editor's name, not a script name — so a pile that `Map::GetPile` created at runtime
+saves zeros instead of a heap-composed `heap_77.79` (`GP48-1`). And `Map::MergePiles`'
+`assert(slot != -1)` (`Map.cpp:3171`) exists because `Container::CountItems` counts by resref while
+`FindItem(resref, 0, skip)` also skips `IE_INV_ITEM_UNDROPPABLE`: an undroppable duplicate exhausts
+the search. The port logs the unreconciled count and gives the item its own slot instead of
+dereferencing `undefined` (`GP48-2`, rule 12 — upstream aborts).
+
+**`GP48-3` was disproven while pinning it.** The round-48 lane read the port's entity-level
+`serializeAre` re-emitting a decoded `firstIndex` and a lower-case item resref where `PutContainers`
+keeps a running `VertIndex` (`:2061–2106`) and `PutItems` writes `WriteResRefUC` (`:2043`). But
+upstream's `VertIndex` is computed inside the same function that writes it, while the port splits the
+two: `exportArea` builds the vertex pool and passes the recomputed index (`at(slice)`), exactly as
+`PutVertices` runs before `PutContainers`. So the raw encoder's `firstIndex`/`resref` are **inputs**,
+and its only production caller supplies the recomputed, upper-cased values — 49/49 save sections are
+byte-identical on shipped areas. The apparent drift needs a decode→encode of the _decoded_ entity
+records, a shape no production path builds (and one upstream could not produce either, since its
+writer would rename and re-index it).
 
 ## 6. Lock bashing — `TryBashLock` (round 69, landed)
 
