@@ -920,8 +920,8 @@ export class Projectile {
 	}
 
 	/** The explosion play of InitExplodingPhase1 (Projectile.cpp:1490–1492) and of
-	 * SpawnChildren's AreaSound branch (Projectile.cpp:1787) — pinned: non-looping
-	 * missile-channel play. */
+	 * GetNextExplosionState's AreaSound branch (`:1787` — not SpawnChildren, which is
+	 * :1675–1712 and calls no audio API; the attribution was wrong until PROJ16-F1, r2106). */
 	explosionSound(ref) {
 		const audio = this.services.audio;
 		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
@@ -1394,7 +1394,10 @@ export class Projectile {
 		}
 		const step = this.path[stepIdx];
 		this.setOrientation(step.orient, false);
-		this.Pos = step.point;
+		// Projectile.cpp:763 `Pos = step->point;` is a value copy of the node's Point; the
+		// port aliased the live node, so the interpolation below wrote the sub-step
+		// coordinate back into the path list (PROJ16-F2, r2106).
+		this.Pos = new Point(step.point.x, step.point.y);
 		this.path.currentStep = stepIdx;
 		this.travelData.sound?.setPosition?.(this.Pos);
 		if (stepIdx === last) {

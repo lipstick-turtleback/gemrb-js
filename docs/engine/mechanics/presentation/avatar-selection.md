@@ -280,7 +280,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:837–845` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:845–853` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 

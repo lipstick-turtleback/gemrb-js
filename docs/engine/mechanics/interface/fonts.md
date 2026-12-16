@@ -243,6 +243,24 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
      (`PixelFormat::Paletted8Bit(palette, true, 0)` upstream; `applyPalette`'s
      `colorKey = 0` here), which zeroes that pixel's alpha and keeps its RGB.
 
+## The container's width comes from the area: `TextArea::SizeChanged` (TXT-01, r2106)
+
+`TextArea` overrides `SizeChanged(const Size&)` with one statement — `UpdateScrollview()`
+(`TextArea.h:206`) — and `UpdateScrollview` → `UpdateTextFrame` (`TextArea.cpp:288–309`,
+`r.w = cr.w + cr.x`) is the only place a `TextContainer` learns its width. Every frame change
+therefore re-wraps the text and re-seats a dialog's options, and `SetScrollbar` is one such change:
+it computes `Region::RegionEnclosingRegions(area, bar)` and calls `SetFrame(combined)` (`:669`).
+
+The port had no `sizeChanged` override, and a comment in `setFrame` explained that `TextArea` has no
+`SetFrame` override upstream — true, but the resize hook is a different virtual. The result: a resized
+area kept wrapping at the old width, and a text area that gained its scrollbar at setup wrapped at the
+pre-scrollbar width until the next `SetText`. Pinned by `r2106-round16-pins.test.js`.
+
+Two neighbours on the same page: the list-box palette is `displaymsg->GetColor(GUIColors::TA_LB_*)` at
+construction (`TextArea.cpp:217–219`), so it is per game — BG1's selected reply is `0xff6000ff`, not
+bg2ee's `0x376400ff` — and `Margin`'s four fields are `ieByte` (`TextContainer.h:116–120`), so the
+margins `SetScrollbar` accumulates truncate mod 256.
+
 ## The glyph atlas and its upload law (r1755, fixed r1762)
 
 `GlyphAtlasPage` is ported (Font.cpp:59–167): a page is 1024 px wide and starts

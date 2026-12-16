@@ -14,9 +14,10 @@
 // names/locations; absorb core into engine). The decode uses seek-per-field at the
 // IESDP/GemRB offsets (equivalent to the upstream sequential read given the fixed
 // layout); all normalizations are preserved (ExplProjIdx off-by-one :114–116,
-// ConeWidth clamp :120–121, tileCoord 0→64 defaults). Parser-layer deviations
-// carried over: bad signature/truncation throw (GemRB logs + returns false);
-// ResRefs upper-cased for inspection. Error classes are shared core primitives.
+// ConeWidth clamp :120–121, tileCoord 0→64 defaults). Deviations: a short record throws where
+// GemRB reads and seeks past the end (PROJ16-F4, r2106); ResRefs decode exactly as
+// `DataStream::ReadResRef` (`DataStream.h:36`, case preserved — the header used to claim they
+// were upper-cased, PROJ16-F3). Error classes are shared core primitives.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -37,6 +38,10 @@ export const PRO_EXTENSION_SIZE = 0x300;
 export const PRO_EXTENSION_READ_SIZE = 0x24c;
 /** AreaExtension value that enables the extension block (:90). */
 export const PRO_AREA_EXTENSION = 3;
+/** Bytes the base record actually reads: trailSpeed[2] ends at 0x153 (PROImporter.cpp:80–82).
+ * `PRO_BASE_SIZE` is the format's record size, not a read limit — upstream seeks past EOF for
+ * the rest (PROJ16-F4, r2106). */
+export const PRO_MIN_READ_SIZE = 0x154;
 
 /** Projectile draw/sound flags, `Projectile.h:55–62` (SFlags @0x0C). */
 export const PSF_FLAGS = {
@@ -128,9 +133,13 @@ export function parsePro(input, name = "<memory>") {
 		throw new BinaryFormatError(`PRO ${name}: expected Uint8Array or ArrayBuffer`, { name });
 	}
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input, 0, input.byteLength);
-	if (bytes.length < PRO_BASE_SIZE) {
+	// PROImporter.cpp reads no field past `trailSpeed[2]` (:80–82, offset 0x152–0x153) and then
+	// only seeks forward (:86), so a file shorter than the 0x200 the port used to require still
+	// loads upstream. The only refusal there is the 8-byte signature check (:24–33); the record
+	// length is validated by neither side (PROJ16-F4, r2106).
+	if (bytes.length < PRO_MIN_READ_SIZE) {
 		throw new BinaryFormatError(
-			`PRO ${name}: truncated header, ${bytes.length} bytes (base record is ${PRO_BASE_SIZE})`,
+			`PRO ${name}: truncated header, ${bytes.length} bytes (the last field read ends at ${PRO_MIN_READ_SIZE})`,
 			{ name, byteLength: bytes.length },
 		);
 	}

@@ -155,7 +155,7 @@ lighting, global tint — the light model behind the last two is
   immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
   wall-time (`GetMilliseconds`) — animation advances even while scripts are
   frozen, which is why the port reads the same wall clock through the
-  `getMilliseconds` time seam (`core/Animation.js:48–80`), not sim ticks.
+  `getMilliseconds` time seam (`core/Animation.js:48–81`), not sim ticks.
 
 ## Mapping to GemRB.js (engine-owned since 2026-11-19)
 
