@@ -5189,8 +5189,12 @@ export class Actor extends Movable {
 					break;
 			}
 		}
-		// C++ int division truncates toward zero (Actor.cpp:8201) — negative xp matters
-		let e = Math.trunc((exp * (100 + bonus)) / 100) + this.BaseStats[xpStat];
+		// Actor.cpp:8201 `exp = ((exp * (100 + bonus)) / 100) + BaseStats[xpStat];` — `exp` is an
+		// `int` parameter (`Actor.h:824`), so the *product* is 32-bit and wraps before the division
+		// (rule 26: `Math.imul`), the division truncates toward zero, and the sum narrows back to
+		// `int` for the cap test. JS's exact product diverges once one award passes 21 447 483 XP
+		// at +100 % (demonstrated: exp 1e9 at +0 % is 12 157 521 upstream, 1e9 here — EXP30-2).
+		let e = (Math.trunc(Math.imul(exp, 100 + bonus) / 100) + this.BaseStats[xpStat]) | 0;
 		const classID = this.getActiveClass() - 1;
 		const xpCap = this.services.xpCap ?? [];
 		const classcount = this.services.classcount ?? 0;

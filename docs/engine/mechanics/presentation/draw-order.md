@@ -238,7 +238,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9564–9632`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9568–9636`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 

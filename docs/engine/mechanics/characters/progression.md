@@ -48,6 +48,17 @@ award to three living members gives 333 XP each before personal
 modifiers. `core/Game.cpp:1228–1271`,
 `core/Scriptable/Actor.cpp:8172–8208`.
 
+**The award sites are nine, and they are all `AddXPCore`.** `AddXPCore`
+(`core/GameScript/GSUtils.cpp:2519–2548`) is the single writer; its callers are
+`AddXPWorth` / `AddExperienceParty{,CR,Global}` (`Actions.cpp:2976–3005`), the
+pickpocket award (`:4781`), the kill award (`Actor.cpp:5609`), spell learning
+(`Actor.cpp:6473`) and the lock/trap awards (`Highlightable.cpp:208,304`). The
+`(exp * (100 + bonus))` product is a 32-bit `int` before the division — `exp` is
+an `int` parameter (`Actor.h:824`) — so a single award past 21.4 M XP wraps where
+an exact product would not (`Actor.cpp:8201`, pinned by
+`r1365-addexperience.test.js`'s EXP30-2 and rule 26). **Exploration awards
+nothing**: see [exploration](../world/exploration.md).
+
 The chapter test pins the division itself: a divided 1,001 to three living
 members (with a fourth, dead, member present) reaches each living member as 333,
 a negative award truncates toward zero, the challenge-rating lookup averages and

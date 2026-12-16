@@ -55,6 +55,15 @@ between script `See` and `Detect` for invisible actors.
 [Pathfinding and line of sight](movement-and-pathfinding.md) ·
 [Script vision and selectors](../scripting/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
+**Exploring awards no experience, and GemRB keeps no exploration percentage.** The only bookkeeping
+is the per-area bitmap (`core/Map.h:295` `ExploredBitmap`), written by `Map::FillExplored`
+(`core/Map.cpp:3012–3015`) and `Map::ExploreMapChunk` (`core/Map.cpp:3032–3084`), plus the world-map
+visited bit (`core/Game.h:138–145`); `GameScript::Explore`/`UndoExplore`/`ExploreMapChunk`
+(`core/GameScript/Actions.cpp:5406–5426`) are fog writes that call `ShareXP` zero times, and neither
+`exploration.2da` nor a
+`GetXPForLevel`/`GetNextLevelXP` exists anywhere in the oracle (0 hits each, measured 2026-12-19).
+XP sources are the nine award sites listed on [progression](../characters/progression.md).
+
 Exploration remembers cells the party has seen. The bit grid, the visibility rays and the
 shading rule are [fog of war](fog-of-war.md)'s and are not restated here; what this page fixes is
 the grid they share with movement — the 16×12-px navmap of
