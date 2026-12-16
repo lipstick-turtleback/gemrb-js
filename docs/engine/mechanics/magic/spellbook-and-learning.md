@@ -236,6 +236,22 @@ That row can capture a Cavalier mask passed through the shared fighter
 callback, causing `ApplyKit` to use the base paladin CLAB
 (`Actor.cpp:803–809`). The port retains GemRB's lookup order.
 
+## Erase, and the index it removes (SPBK-1, recorded r2103)
+
+`OpenMageSpellRemoveWindow` takes the **book** index and hands it to `GemRB.RemoveSpell(globalID, type,
+level, Index)`, whose `Index` indexes `spellbook.GetKnownSpell(type, level, index)`
+(`GUIScript.cpp:8613–8637`). The oracle's window stores the **display** position instead
+(`GUIMG.py:203–218`: sort by name, then `spell['CurrentIndex'] = i`) and passes that on, so on
+BG2/BGEE — the only games that sort — GemRB erases the spell at the clicked _position_, not the clicked
+spell. The port stores the book index (`GUIMG.js`'s `CurrentIndex: knownSpells[i][1]`), i.e. it erases
+the spell the player picked. This is a **kept deviation** with a player-visible justification (the
+oracle's version is a defect on sorted lists), recorded here, in the ledger and in `decisions.md` per
+rule 25; `gui-spellbook-window.test.js` pins the behaviour ("Erase removes the displayed spell").
+
+**`GetMemorizedSpells` keeps the CRE's bytes** (`Spellbook.py:140–145`): the resref is _not_ folded to
+lower case, because the aggregated list is compared against `contingx`'s exclusions by resref and the
+CRE carries the engine's own case (SPBK-2, fixed r2103).
+
 ## Port
 
 The engine ports the subsystem this page describes:

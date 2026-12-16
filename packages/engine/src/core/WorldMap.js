@@ -469,7 +469,11 @@ export class WorldMap {
 		ae.AreaResRef = area;
 		ae.LocCaptionName = ieStrRef.INVALID;
 		ae.LocTooltipName = ieStrRef.INVALID;
-		ae.IconSeq = -1;
+		// WorldMap.cpp:431 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
+		// 0xFFFFFFFF — which is exactly what GetMapIcon compares against (`:44`,
+		// `IconSeq == (ieDword) -1`). A JS -1 slipped past that guard, indexed `cycles[-1]` and
+		// threw on every draw after the first random encounter (WMT-1, r2103).
+		ae.IconSeq = 0xffffffff;
 		ae.LoadScreenResRef = "";
 		const src = this.area_entries[i];
 		const dest = this.area_entries[link.AreaIndex];

@@ -5,7 +5,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp, validSignedNumber } from "../core/globals.js";
+import { BitOp, strtosigned, validSignedNumber } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
@@ -701,7 +701,9 @@ function getWeaponProficiencies(pc, svc) {
 	const offset = usesBG2GUI(svc) ? 8 : 0;
 	for (let i = offset; i < table.getRowCount(); i++) {
 		const text = table.queryFieldSigned(i, isIWD1(svc) ? 3 : 1); // GUIREC.py:546–551
-		let stat = Number.parseInt(table.queryField(i, 0), 10) || 0;
+		// GemRB.GetValue -> valid_signednumber -> strtol **base 0** (GUIScript.cpp:655–671,
+		// globals.h:187–192): a hex cell is a stat, not the number 0 (LUREC-2, r2103).
+		let stat = strtosigned(table.queryField(i, 0), 32, 0).val || 0;
 		if (isBG1(svc)) stat += IE.IE_PROFICIENCYBASTARDSWORD;
 		stats.push([text, pc.getStat(stat) & 0x07, "+"]);
 	}

@@ -91,6 +91,18 @@ Ten feet gives 160 pixels along the horizontal axis and 120 vertically. A nonact
 
 For range 4, offsets (3,4) pass at 25 and (4,4) fail at 32. Both update an actor sender's LastMarked. Consequently LOS can return false with LastTrigger already written by sight and LastMarked written by Range.
 
+**The ambush entry's icon sequence is an `ieDword` sentinel (WMT-1, r2103).** `SetEncounterArea`
+writes `ae.IconSeq = -1` into an `ieDword` field (`WorldMap.cpp:431`, `WorldMap.h:79`), so the stored
+pattern is `0xFFFFFFFF` — exactly what `GetMapIcon` compares against (`IconSeq == (ieDword) -1`, `:44`).
+The port stored the JS number `-1`, which slipped past that guard, reached
+`AnimationFactory.getCycleSize(-1)` (no `index_t` narrowing) and threw on `cycles[-1]`: after the first
+random encounter **every** world-map draw and hover threw, `OnMouseOver` never set `Area`, and the click
+path that clears the ambush was unreachable — map travel was dead for the session. Store the pattern
+(`0xffffffff`), as rule 26's storage law says for every `ieDword`. The other two world-map gaps are
+wiring, both latent (no shipped install carries the tables): the control's `gamedata` for PST area
+aliases (`WorldMapControl.cpp:35`, WMT-2) and `getGlobal` for the `WORLDE.2DA` reveal rows
+(`WorldMap.cpp:520–540`, WMT-3) — both now supplied by the engine's own bag.
+
 ## 7. Check whether a map can be released
 
 Map.cpp:2607–2637 scans all actors. Any one of the following vetoes release.

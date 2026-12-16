@@ -6558,6 +6558,12 @@ export async function bootEngine({
 			getWorldMap: (area) => worldMapFor(area),
 			updateWorldMap: updateWorldMapSeam,
 			getMosaic: (name) => cache.peekMosSprite(name),
+			// WorldMapControl.cpp:35 — `gamedata->GetAreaAlias` for PST's aliased area names.
+			// The bag the engine's own dispatch builds is the control's service object
+			// (createView's `svc`), and it carried neither key, so the alias probe logged a
+			// false "no GameData" on every world-map open (WMT-2, r2103). A reader, not a
+			// `gameData` member, so it cannot shadow a host bag's own `gameData`.
+			getGameData: () => gameData,
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
@@ -8107,6 +8113,10 @@ export async function bootEngine({
 			getAnimationFactory: cache.peekBamFactory,
 			hasFeature: hf,
 			loadTable: (ref) => gameData.loadTable(ref, true),
+			// WorldMap.cpp:520–541 — UpdateReachableAreas reads `WORLDE.2DA`'s variable through
+			// Game::GetGlobal; the default `() => 0` answered every row, so no reveal ever
+			// applied (WMT-3, r2103).
+			getGlobal: (name, fallback) => game?.getGlobal?.(name, fallback) ?? fallback ?? 0,
 		});
 
 	function validateGamParty(records) {
