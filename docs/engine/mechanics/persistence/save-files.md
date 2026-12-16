@@ -648,6 +648,15 @@ On entry, the party is consolidated and GameControl opens the first selected
 PC's area, falling back to slot 1 when nobody is selected. It centers the
 viewport through ChangeMap, then applies the saved zoom
 (`Interface.cpp:853–876,3573–3594`, `GameControl.cpp:2726–2764`).
+At entry the engine applies that zoom to the game control (`Interface.cpp:876`,
+`gc->SetScalePercent(GetGame()->zoomLevel)`, between ChangeMap and the game-window
+attach; port: `boot.js`'s `runEnterGame`), so a reload keeps the player's zoom and
+the next save writes the same value back through `GAMImporter.cpp:837–840`
+(`gc->GetScalePercent()`). The control clamps to 25…160 (`GameControl.cpp:2905`),
+and a fresh game's default 100 resets a control left zoomed by the previous session.
+Pinned on the retail disc by
+[`r2135-round39-f2-zoom-roundtrip.test.js`](../../../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js)
+(save 150 → load → control 150 → save → 150; before the fix the reload answered 100).
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
 `ignoredFields` (`GAMImporter.cpp:497,873`).
 

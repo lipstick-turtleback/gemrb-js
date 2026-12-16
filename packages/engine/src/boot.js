@@ -7212,11 +7212,14 @@ export async function bootEngine({
 		if (guiHooks.enterGame)
 			guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
 		else
-			Log(
-				LogLevel.ERROR,
-				"Core",
-				"EnterGame: the host has no enterGame hook (ChangeMap/zoom skipped)",
-			);
+			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no enterGame hook (ChangeMap skipped)");
+		// Interface.cpp:876 — `gc->SetScalePercent(GetGame()->zoomLevel)`, between the ChangeMap
+		// above and the game-window attach below. The EE zoom is engine state: `Game.h:264`
+		// (default 100), read from the GAM with the 0 → 100 rule (`GAMImporter.cpp:146–155`) and
+		// written back from the live control (`GAMImporter.cpp:837–840`). Without this line the
+		// loaded zoom was never applied, so the next save recorded the control's 100 (round-39
+		// SL39-F2: 175 → 100), and a reloaded game zoomed back to the default.
+		coreGameControl.setScalePercent(game.zoomLevel); // :876
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
 		// `SetVisible(true)`, `Focus()`. Without it `gc.window` stayed null and the
 		// GameControl's own event gates (GameControl.cpp:689, 1672) could not be evaluated at

@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-16T19:05Z · Round 41 — the loaded EE zoom is applied on entry (moved from the live ledger, rule 18)
+
+[Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · with the `setScalePercent` line commented out the retail-disc pin fails on `100 !== 150`; on the fixed tree it passes, and the control's clamp (25…160, `GameControl.cpp:2904–2907`) is pinned beside it.
+
+| SL39-F2 | P3 | `plugins/GAMImporter/GAMImporter.js:441`/`:168`, `boot.js:7199–7223` | `GAMImporter.cpp:837–840`, `Interface.cpp:876` | A save's EE `zoomLevel` is parsed and stored but never applied to the game control, so the next save silently writes 100 (measured 175 → 100 in `enhancedHeader`, the same word as `headerPadding[0]`): a reloaded game zooms back to default. | fixed r2135 |
+
 ## 2026-12-16T17:25Z · Round 40 — bounded saves: an equipping block the save already carries (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) (round-40 addendum) · pins [`r2134-round40-slot-effects-bounded-saves.test.js`](../../packages/engine/test/r2134-round40-slot-effects-bounded-saves.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · the deviation is the owner's choice (2026-12-16: "port deviation, bounded saves"); with the claim removed, four of the eight pins fail — the retail disc returns to 22 ≠ 15 after one cycle, and the three claim cases (restore, move-away-and-back, counted copies) fail — while the live-equip guards (`unmarked queue`, `same item twice`) and the key test still pass, so the pin separates the deviation from the behaviour it must not change.

@@ -23,6 +23,20 @@ items, a re-equip after removal, and the counted claim).
 `SL39-F2` (unapplied `zoomLevel`), `SL39-F3` (area-animation order) and `SL39-F4` (no portraits in a
 slot) stay open below.
 
+## 2026-12-16T19:05Z · Round 41 — SL39-F2 closed: the loaded zoom is applied on entry
+
+[Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1905z--round-41--the-loaded-ee-zoom-is-applied-on-entry-moved-from-the-live-ledger-rule-18) (rule 18).
+
+The GAM's EE zoom was read into `Game.zoomLevel` and written back from the live control, but the
+entry step that hands it to the control — `Interface.cpp:876`, `gc->SetScalePercent(GetGame()->zoomLevel)`
+between ChangeMap and the game-window attach — was missing, so a save made at 150 % reloaded at
+100 % and the next save recorded 100. `runEnterGame` now runs that line, which is also where a
+fresh game's default (100) resets a control left zoomed by the previous session.
+
+Measured on the retail disc: save at 150 → load → control 150 → save again → the slot still holds
+150 (before the fix: 100). Zero still means the default (`GAMImporter.cpp:148–149`). `SL39-F3`
+(area-animation order) and `SL39-F4` (no portraits in a slot) stay open.
+
 ## 2026-12-16T16:20Z · Round 39, save/load lane — four field findings, none fixed yet
 
 [Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16
@@ -33,7 +47,6 @@ consolidated report is committed (rule 20) before any fix; the probes stay gitig
 
 | id      | sev | port location                                                                                | oracle cite                                                   | finding                                                                                                                                                                                                                                                                                          | status |
 | ------- | --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| SL39-F2 | P3  | `plugins/GAMImporter/GAMImporter.js:441`/`:168`, `boot.js:7199–7223`                         | `GAMImporter.cpp:837–840`, `Interface.cpp:876`                | A save's EE `zoomLevel` is parsed and stored but never applied to the game control, so the next save silently writes 100 (measured 175 → 100 in `enhancedHeader`, the same word as `headerPadding[0]`): a reloaded game zooms back to default.                                                   | open   |
 | SL39-F3 | P4  | `plugins/AREImporter/AREImporter.js:514–548`/`:843–866`, `core/Map.js:1954–1977`             | `AREImporter.cpp:1184–1222`/`:2282–2314`, `Map.cpp:1587–1600` | A load→save round trip permutes the area-animation table (AR0602: 30 records; the fresh-map order equals save A, a reloaded order does not — equal-height groups reverse), which changes blit/draw order. Mechanism not isolated (suspect the second `parseAreEntities` at `boot.js:8348–8355`). | open   |
 | SL39-F4 | P4  | `plugins/SaveGameIterator/SaveGameIterator.js:718–726`, `core/Scriptable/Actor.js:5948–5953` | `SaveGameIterator.cpp:421–435`, `Actor::CopyPortrait`         | Saved slots contain no `PORTRTn.bmp`, so a reloaded game has no load-screen portraits: a real 2-PC party slot holds only `BALDUR.bmp`/`.gam`/`.sav`, and `copyPortrait(true)` answers null for both members.                                                                                     | open   |
 
