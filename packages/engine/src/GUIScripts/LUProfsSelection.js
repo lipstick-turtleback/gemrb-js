@@ -11,6 +11,7 @@ import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
+import { profsPointsForGeneration, profsPointsFromLevels, profsRowValue } from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
@@ -326,35 +327,38 @@ export function setupProfsWindow(
 		return null;
 	}
 	const profsTable = gameData.loadTable("profs");
-	const rate = profsTable?.queryFieldSigned(className, "RATE") ?? 4;
+	// ProfsTable.GetValue(ClassName, "RATE", GTV_INT) (:187) — the shared signed reader and the
+	// shared floor arithmetic (core/LevelUp.js): one home for both the record page and the
+	// engine's own level-up, so the two cannot drift again (LVL34-2/3, r2128).
+	const rate = profsRowValue(profsTable, className, "RATE");
 
 	// Point budget (:188–218): sum(level1)==0 means generation (chargen/dual),
 	// FIRST_LEVEL points; multiclass splits among the classes, single classes
 	// floor-divide the level difference by the class rate.
 	const sum1 = level1.reduce((a, b) => a + b, 0);
-	let pointsLeft = sum1 === 0 ? (profsTable?.queryFieldSigned(className, "FIRST_LEVEL") ?? 0) : 0;
+	let pointsLeft = sum1 === 0 ? profsRowValue(profsTable, className, "FIRST_LEVEL") : 0;
 	const isMulti = isMultiClassed(pc, 1, classTables);
 	let profIndex = 0;
 	if (isMulti[0] > 1) {
 		if (sum1 === 0) {
-			// exact formula unknown upstream (:196–198), mirrored verbatim
-			pointsLeft += Math.trunc(level2.reduce((a, b) => a + b, 0) / isMulti[0] / rate);
+			// :198 — "don't give too many points; exact formula unknown, but this works"
+			pointsLeft += profsPointsForGeneration(level2, isMulti[0], rate);
 		} else {
 			let bestRate = 100;
 			for (const cls of isMulti.slice(1)) {
 				if (!cls) break;
 				const clsName = getClassRowName(cls, "class", classTables);
-				const clsRate = profsTable?.queryFieldSigned(clsName, "RATE") ?? 4;
-				if (clsRate < bestRate) {
+				const clsRate = profsRowValue(profsTable, clsName, "RATE");
+				if (clsRate > 0 && clsRate < bestRate) {
 					bestRate = clsRate;
 					profIndex = isMulti.slice(1).indexOf(cls);
 				}
 			}
-			pointsLeft += Math.trunc(level2[profIndex] / rate) - Math.trunc(level1[profIndex] / rate);
+			pointsLeft += profsPointsFromLevels(level1, level2, rate, profIndex);
 		}
 	} else {
 		if (isDualSwap(pc, null, classTables)) profIndex = 1;
-		pointsLeft += Math.trunc(level2[profIndex] / rate) - Math.trunc(level1[profIndex] / rate);
+		pointsLeft += profsPointsFromLevels(level1, level2, rate, profIndex);
 	}
 
 	// Cap the budget to what is actually assignable (:272–283).

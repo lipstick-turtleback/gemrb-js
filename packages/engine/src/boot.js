@@ -4566,8 +4566,24 @@ export async function bootEngine({
 	actorServices.modalStates = readModalStates(gameData);
 	actorServices.wmLevelMods = loadWMLevelMods(gameData);
 	actorServices.xpCap = classTables.xpCap; // AddExperience's xpcap.2da cap (Actor.cpp:1894–1936)
+	// LUCommon.CanLevelUp's three game arms (LUCommon.py:83–84 demo, :105–113 IWD2, :118–130
+	// PST) ask GameCheck, which core/ must not import (rule 14) — so the seams inject it, exactly
+	// as `prepareLevelUpActor` receives `isAnyEE`. IWD2's threshold also needs the actor's own ECL
+	// (iwd2/GUIREC.py:215–234), which is why this is per actor and not a constant (LVL34-4, r2128).
+	const levelUpCheckOpts = (pc) => {
+		const probe = { gameType };
+		const opts = { isDemo: isGemRBDemo(probe), isPST: isPST(probe) };
+		if (isIWD2(probe)) {
+			opts.isIWD2 = true;
+			opts.ecl = GUIRECIwd2Gui.getECL(guiScriptSvc(), pc);
+			opts.nextLevelExp = (levelSum, adjustment) =>
+				GUIRECIwd2Gui.getNextLevelExp(guiScriptSvc(), levelSum, adjustment);
+		}
+		return opts;
+	};
 	// pcf_xp's GUIScript call LUCommon.CanLevelUp (Actor.cpp:1263), via the core/LevelUp.js port
-	actorServices.canLevelUp = (pc) => canLevelUp(pc, gameData, classTables).can;
+	actorServices.canLevelUp = (pc) =>
+		canLevelUp(pc, gameData, classTables, levelUpCheckOpts(pc)).can;
 	// overlay.2da → hcOverlays/hcLocations (InitActorTables, Actor.cpp:1805–1814)
 	Object.assign(actorServices, loadOverlayTables(gameData));
 	// the clskills.2da pass of InitActorTables (Actor.cpp:1676–1768): isclass bitmasks,
@@ -7093,7 +7109,8 @@ export async function bootEngine({
 			 * `core/LevelUp.js` `canLevelUp` (the LUCommon port, including the demo/IWD2/PST
 			 * arms and the boot-injected GameCheck opts); this member is the bool wrapper
 			 * upstream returns. */
-			canLevelUp: (actor) => Boolean(actor && canLevelUp(actor, gameData, classTables).can),
+			canLevelUp: (actor) =>
+				Boolean(actor && canLevelUp(actor, gameData, classTables, levelUpCheckOpts(actor)).can),
 		};
 		// GUICommon.GetWindowPack (GUICommon.py:21–53) for the scripts that run against this facade
 		// (MessageWindow, PartyReform, Container, GUICommonWindows:25): the same law, the same host
@@ -9044,7 +9061,7 @@ export async function bootEngine({
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
 		dualClass: dualClassSeam,
-		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
+		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables, levelUpCheckOpts(pc)),
 		/** Records order, with the original class frozen on a dual. */
 		classProgress,
 		/** Next threshold of the primary or advancing class (0 when capped/unknown). */

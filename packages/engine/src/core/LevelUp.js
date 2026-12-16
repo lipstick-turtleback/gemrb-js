@@ -252,6 +252,49 @@ export function levelUpPickerLevels(actor, classes) {
 	return { level1, level2 };
 }
 
+/** `ProfsTable.GetValue(row, "RATE"|"FIRST_LEVEL", GTV_INT)` (LUProfsSelection.py:187,191) —
+ * the one signed reader for both homes (LVL34-3, r2128). A missing table, row or column is a
+ * loud refusal, never a silent default: the old copies answered `|| 1` in the core and `?? 4`
+ * in the page, two different guesses for the same missing cell. */
+export function profsRowValue(profsTable, className, column) {
+	const row = profsTable?.getRowIndex?.(className) ?? -1;
+	const col = profsTable?.getColumnIndex?.(column) ?? -1;
+	if (row < 0 || col < 0) {
+		Log(
+			LogLevel.ERROR,
+			"LevelUp",
+			"profs.2da has no {} for class {} (row {}, col {})",
+			column,
+			className,
+			row,
+			col,
+		);
+		return 0;
+	}
+	const value = profsTable.queryFieldSigned(row, col);
+	return Number.isFinite(value) ? value : 0;
+}
+
+/** `sum(level2) // IsMulti[0] // ProfsRate` (LUProfsSelection.py:198) — Python `//` is
+ * `Math.floor` (truncation diverges below zero, LVL34-2). A 0 rate is upstream's
+ * `ZeroDivisionError`, which cannot be ported: refuse with a log and award nothing (rule 12). */
+export function profsPointsForGeneration(level2, count, rate) {
+	if (!(rate > 0) || !(count > 0)) {
+		Log(LogLevel.ERROR, "LevelUp", "profs rate {} / class count {} cannot divide", rate, count);
+		return 0;
+	}
+	return Math.floor(level2.reduce((a, b) => a + b, 0) / count / rate);
+}
+
+/** `level2[i] // RATE - level1[i] // RATE` (LUProfsSelection.py:211,218) — the same floor law. */
+export function profsPointsFromLevels(level1, level2, rate, index) {
+	if (!(rate > 0)) {
+		Log(LogLevel.ERROR, "LevelUp", "profs rate {} cannot divide", rate);
+		return 0;
+	}
+	return Math.floor(level2[index] / rate) - Math.floor(level1[index] / rate);
+}
+
 /** LevelUp.py:148–182 prepares gains on open. Levels and their CLAB callbacks
  * are written by Done (:471–478), after the proficiency and skill picks. */
 export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
@@ -269,59 +312,59 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 		check.dual && check.classes[0].level <= oldLevel && classes[0].level > oldLevel
 			? { name: check.dual.oldName, level: oldLevel }
 			: null;
+	// The picker's Level[] in class order — the oracle's `Level` global (LevelUp.py:149): the
+	// proficiency budget and the Done write both read it.
+	const picker = levelUpPickerLevels(actor, check.classes);
+	// LevelUp.py:180–183 — saves, THAC0 and lore first, **HP last** ("we set up these labels so
+	// late, so they can show the new HP"; LVL34-5, r2128).
+	setupSavingThrows(actor, gameData, tables, classes);
+	setupThaco(actor, gameData, tables, classes);
+	setupLore(actor, gameData, tables, classes);
 	// LUCommon.py:352–356 returns before either HP write. Even a zero
 	// gain would otherwise copy temporary HP modifiers into the base stat.
 	const hp =
 		check.dual && classes[0].level <= oldLevel
 			? 0
 			: (setupHP(actor, gameData, tables, { ...opts, classes }) ?? 0);
-	setupSavingThrows(actor, gameData, tables, classes);
-	setupThaco(actor, gameData, tables, classes);
-	setupLore(actor, gameData, tables, classes);
 	// Proficiency points gained — the full LUProfsSelection.py:184–218 law:
-	// FIRST_LEVEL grant when chargen/dual start (sum(level1)==0), multiclass
-	// best-rate class selection, and the dual IsDualSwap index.
+	// FIRST_LEVEL grant when chargen/dual start (sum(level1)==0), multiclass best-rate class
+	// selection, and the dual IsDualSwap index. The arithmetic itself lives in
+	// `profsPointsForGeneration`/`profsPointsFromLevels` below, which the page also calls — one
+	// home, one operator (LVL34-2/3, r2128).
 	let profPoints = 0;
 	const profsTable = gameData.loadTable("profs");
 	if (profsTable && check.classes.length) {
-		const rateCol = profsTable.getColumnIndex("RATE");
-		const firstCol = profsTable.getColumnIndex("FIRST_LEVEL");
-		const rateOf = (name) =>
-			profsTable.queryFieldUnsigned(profsTable.getRowIndex(name), rateCol) || 1;
-		const firstOf = (name) =>
-			firstCol >= 0
-				? profsTable.queryFieldUnsigned(profsTable.getRowIndex(name), firstCol) || 0
-				: 0;
 		// LUProfsSelection.py:176–188 uses the combined row for a multi
 		// and the new class for a dual.
 		const className =
 			check.classes.length > 1
 				? tables.id2ClassName[actor.getStat(IE.IE_CLASS)]
 				: check.classes[0].name;
-		const rate = rateOf(className);
-		const { level1, level2 } = levelUpPickerLevels(actor, check.classes);
+		const rate = profsRowValue(profsTable, className, "RATE");
+		const { level1, level2 } = picker;
 		const sum1 = level1.reduce((a, b) => a + b, 0);
-		if (sum1 === 0) profPoints = firstOf(className); // :190–191 chargen/dual start
+		if (sum1 === 0) profPoints = profsRowValue(profsTable, className, "FIRST_LEVEL"); // :190–191
 		if (check.classes.length > 1) {
 			// multiclass (LUProfsSelection.py:193–210)
 			if (sum1 === 0) {
-				profPoints += Math.floor(level2.reduce((a, b) => a + b, 0) / check.classes.length / rate);
+				profPoints += profsPointsForGeneration(level2, check.classes.length, rate);
 			} else {
 				let bestRate = 100;
 				let profIndex = 0;
 				for (let i = 0; i < check.classes.length; i++) {
-					const r = rateOf(check.classes[i].name);
-					if (r < bestRate) {
+					const r = profsRowValue(profsTable, check.classes[i].name, "RATE");
+					if (r > 0 && r < bestRate) {
 						bestRate = r;
 						profIndex = i;
 					}
 				}
-				profPoints += Math.floor(level2[profIndex] / rate) - Math.floor(level1[profIndex] / rate);
+				// :212 — the delta divides by the *combined* row's rate, not the best one
+				profPoints += profsPointsFromLevels(level1, level2, rate, profIndex);
 			}
 		} else {
 			// single class or dual: ProfIndex = 1 on a dual swap (new class in IE_LEVEL2)
 			const profIndex = check.dual && check.dual.newIdx === 1 ? 1 : 0; // :212–218
-			profPoints += Math.floor(level2[profIndex] / rate) - Math.floor(level1[profIndex] / rate);
+			profPoints += profsPointsFromLevels(level1, level2, rate, profIndex);
 		}
 	}
 	let committed = false;
@@ -336,7 +379,12 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 		commit(withSpellSlots = false) {
 			if (committed) return;
 			committed = true;
-			for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
+			// LevelUp.py:471–478 — the picker's Level[] is written to all three level stats, `0`
+			// for a class the actor does not have, and IE_LEVEL/IE_LEVEL2 swap on DualSwap (the
+			// advancing class stored in IE_LEVEL2). LVL34-6, r2128.
+			const swap = Boolean(check.dual && check.dual.newIdx === 1);
+			const dest = swap ? [LEVEL_STATS[1], LEVEL_STATS[0], LEVEL_STATS[2]] : LEVEL_STATS;
+			for (let i = 0; i < LEVEL_STATS.length; i++) actor.setBase(dest[i], picker.level2[i] ?? 0);
 			// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
 			// stats. Recompute once after the complete level layout is in place.
 			actor.createDerivedStats?.();
@@ -423,12 +471,31 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 		opts.applyNamedEffect(actor, "Proficiency", restored, stat); // GUIScript.cpp ApplyEffect
 	}
 
-	// LevelUp.py:552–557 — keep the better (lower) THAC0 of the two classes
+	// LevelUp.py:552–557 — keep the better (lower) THAC0 of the two classes.
+	// The read is `ThacoTable.GetValue(Classes[1]-1, Level[1]-1, GTV_INT)`: a **row index** of
+	// the old class's CLASSID minus one, not a row name (LevelUp.py:131–132 fills `Classes` with
+	// clastext CLASSIDs, and the two namespaces disagree — a DRUID reads the FIGHTER_THIEF row).
+	// Ported verbatim (LVL34-1, r2128); an unresolvable row is a loud refusal (rule 12).
 	const thac0 = gameData.loadTable("thac0", true);
 	if (!thac0) Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: thac0 is unavailable.");
-	const tmpThac0 = thac0?.queryFieldSigned(name, String(level));
-	if (tmpThac0 !== undefined && tmpThac0 < actor.getBase(IE.IE_TOHIT))
-		actor.ToHit.SetBase(tmpThac0);
+	const oldClassId = tables?.className2ID?.[name] ?? 0;
+	const thac0Row = oldClassId - 1;
+	if (!thac0) {
+		// already reported above
+	} else if (thac0Row < 0 || level < 1 || thac0Row >= (thac0.getRowCount?.() ?? 0))
+		Log(
+			LogLevel.WARNING,
+			"LevelUp",
+			"ReactivateBaseClass: no thac0 row {} for {} (class id {}, level {})",
+			thac0Row,
+			name,
+			oldClassId,
+			level,
+		);
+	else {
+		const tmpThac0 = thac0.queryFieldSigned(thac0Row, level - 1);
+		if (tmpThac0 < actor.getBase(IE.IE_TOHIT)) actor.ToHit.SetBase(tmpThac0);
+	}
 
 	// LevelUp.py:559–567 — and the better of each saving throw
 	const saveRef = gameData.loadTable("classes", true)?.queryField(name, "SAVE");

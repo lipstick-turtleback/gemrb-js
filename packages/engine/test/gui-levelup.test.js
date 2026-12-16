@@ -243,7 +243,9 @@ test("Level Up uses the fallback class's point budget and edits the bound sparse
 test("GetLevelUpNews reports HP, save, THAC0 and lore improvements", () => {
 	const stats = { [IE.IE_MAXHITPOINTS]: 20, [IE.IE_TOHIT]: 18, [IE.IE_LORE]: 10 };
 	for (let i = 0; i < 5; i++) stats[IE.IE_SAVEVSDEATH + i] = 12 - i;
-	const pc = { getStat: (s) => stats[s] ?? 0 };
+	// LVL34-7 (r2128): upstream reads every one of these with Base = 1 (GetPlayerStat's
+	// BaseStat argument, GUIScript.cpp:6132), so the fixture is a base-stat view.
+	const pc = { getStat: (s) => stats[s] ?? 0, getBase: (s) => stats[s] ?? 0 };
 	const old = { hp: 12, thaco: 20, lore: 4, saves: [13, 12, 11, 10, 9] };
 	const getString = (ref) => `[${ref}]`;
 	const news = getLevelUpNews(pc, old, getString);
@@ -259,7 +261,7 @@ test("GetLevelUpNews reports HP, save, THAC0 and lore improvements", () => {
 test("GetLevelUpNews omits unchanged stats", () => {
 	const stats = { [IE.IE_MAXHITPOINTS]: 12, [IE.IE_TOHIT]: 20, [IE.IE_LORE]: 4 };
 	for (let i = 0; i < 5; i++) stats[IE.IE_SAVEVSDEATH + i] = 13 - i;
-	const pc = { getStat: (s) => stats[s] ?? 0 };
+	const pc = { getStat: (s) => stats[s] ?? 0, getBase: (s) => stats[s] ?? 0 };
 	const old = { hp: 12, thaco: 20, lore: 4, saves: [13, 12, 11, 10, 9] };
 	const news = getLevelUpNews(pc, old, (ref) => `[${ref}]`);
 	assert.ok(!news.includes("[5293]"), "no HP line when unchanged");

@@ -2,6 +2,18 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-16T13:20Z · Round 34, level-up lane — the THAC0 row namespace and three dead game arms (no open rows)
+
+[Audit](archive/audits/audit-round34-levelup-2026-12-16.md) · pins [`r2128-round34d-levelup-pins.test.js`](../../packages/engine/test/r2128-round34d-levelup-pins.test.js) · [progression](mechanics/characters/progression.md) · [decisions](decisions.md) 2026-12-16 · all seven rows (`LVL34-1`…`LVL34-7`) are in the [verification history](found-issues-archive.md#2026-12-16t1320z--round-34-level-up-lane--the-thac0-row-namespace-and-three-dead-game-arms-moved-from-the-live-ledger-rule-18).
+
+11 278 probe points, 5 mismatched, seven findings: the defence's THAC0 row was read by name where the oracle reads row `Classes[1]-1` of the old class id (`LVL34-1`, P3, reachable on a shipped dual), all three `canLevelUp` game arms were dead for want of `opts` (`LVL34-4`, P3 — PST:EE is a declared target), and five transcription divergences with no demonstrated effect (the proficiency law's two homes, the HP order, the three level-stat writes, the news page's base flag).
+
+### Verified clean in round 34d (one line each, so a later round need not re-audit)
+
+- **`setupHP`/`hpTableGain`** — every `clastext` CLASSID × 13 levels × 3 level-diffs × 5 CON × both roll gates, every multiclass row, all 41 kits, the boundary arms and the whole `hpconbon` `MIN_ROLL` column: 5 079/5 079.
+- **The thieving-skill budget and `getNewSpells`** — every CLASSID/kit/arm with the `LUSKILLS_MAX` cap and an over-250 skill (1 027/1 027), and the slot arrays/deltas over the shipped spell tables (4 576/4 576).
+- **The commit path** — XP → level, max HP, current HP and the gate: 561/561.
+
 ## 2026-12-16T12:45Z · Round 34, thieving lane — three casts at the boundary (no open rows)
 
 [Audit](archive/audits/audit-round34-thieving-2026-12-16.md) · pins [`r2127-round34c-thieving-pins.test.js`](../../packages/engine/test/r2127-round34c-thieving-pins.test.js) · [thieving](mechanics/characters/thieving.md) · [decisions](decisions.md) 2026-12-16 · all three rows (`THF34-1`…`THF34-3`) are in the [verification history](found-issues-archive.md#2026-12-16t1245z--round-34-thieving-lane--three-casts-at-the-boundary-moved-from-the-live-ledger-rule-18).

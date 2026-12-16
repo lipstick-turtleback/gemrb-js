@@ -95,9 +95,9 @@ mod's) inherits.
 `FIRST_LEVEL` is the number of points a character of that class starts with, and
 `RATE` is the level interval of each later point. The level-up award is the
 integer (floor) division of the level difference, not a per-level increment —
-`level2 // RATE − level1 // RATE` (`GUIScripts/LUProfsSelection.py:189–218`, the
-port at `GUIScripts/LUProfsSelection.js:328–357`), so a class reaches the same
-total whether it gains five levels at once or one at a time. Chargen (and a
+`level2 // RATE − level1 // RATE` (`GUIScripts/LUProfsSelection.py:189–218`), so a
+class reaches the same total whether it gains five levels at once or one at a
+time. Chargen (and a
 dual-class switch, both `sum(level1) == 0`) instead grants `FIRST_LEVEL`
 verbatim, and a multiclass _chargen_ adds
 `sum(level2) // NumClasses // RATE` — a formula upstream itself marks unknown
@@ -114,6 +114,30 @@ a missing class row grants nothing rather than a fallback rate.
 shipped cells and those literal sequences; the engine's own arithmetic is
 `r1908-profs-offset.test.js`'s.
 
+**One home for the proficiency arithmetic (round 34d).** Python's `//` **floors**,
+so the award is `Math.floor(level2 / RATE) − Math.floor(level1 / RATE)` — never
+`Math.trunc`, which differs below zero (`LVL34-2`). The record page and the
+engine's own `prepareLevelUpActor` state it once: `core/LevelUp.js` exports
+`profsRowValue` (the `GetValue(…, GTV_INT)` **signed** read of `RATE`/
+`FIRST_LEVEL`), `profsPointsForGeneration` and `profsPointsFromLevels`, and
+`GUIScripts/LUProfsSelection.js` calls them. A missing table/row/column is a
+logged refusal that grants nothing — a `0` `RATE` would be upstream's
+`ZeroDivisionError`, which cannot be ported (`LVL34-3`). Before round 34d the two
+copies disagreed twice over: `Math.trunc` in the page against `Math.floor` in the
+core, and `?? 4` in the page against `|| 1` in the core for the same missing cell
+(measured: `level1 = −3, level2 = 0, RATE = 2` → oracle 2, page 1; 0 of the
+12 rates and 121×121 level pairs disagree on the reachable range).
+
+**The level-up commit writes all three level stats, HP last (round 34d).**
+`LevelUpDonePress` writes `Level[0..2]` — `IE_LEVEL`, `IE_LEVEL2`, `IE_LEVEL3`,
+`0` for a class the actor does not have, with `IE_LEVEL`/`IE_LEVEL2` swapped on
+`DualSwap` (`GUIScripts/LevelUp.py:471–478`) — so a stale `IE_LEVEL3` cannot
+survive a level-up (`LVL34-6`), and the prepared gains run
+`SetupSavingThrows` → `SetupThaco` → `SetupLore` → `SetupHP` **last**, as upstream
+orders them so the labels show the new HP (`:180–183`, `LVL34-5`). The record
+page's news reads **base** stats (`Base = 1` at every one of its reads,
+`GUIScripts/LevelUp.py:373–433`, `LVL34-7`).
+
 **Dual class and high-level abilities.** A dual-class level-up advances only the
 new class (`NumClasses = 1`, `GUIScripts/LUCommon.py:37–42`; the same branch in
 `_SetupLevels` at `:172–186` swaps the level stat when the pair is `IsDualSwap`).
@@ -129,6 +153,24 @@ FIGHTER 20, MAGE 18, CLERIC 22, THIEF 24, DRUID 15, `MULTI2FIGHTER` 14 and
 `MULTI3FIGHTER` 12; the familiar 3,000,000 XP figure is merely where the fighter
 ladder reaches 20. The table's own `CHANGE_LEVEL`/`NEW_RATE` columns are not read
 by GemRB.
+
+**`CanLevelUp`'s three game arms (round 34d).** `LUCommon.CanLevelUp` refuses
+outright on the GemRB demo (`GameCheck.IsGemRBDemo`, `LUCommon.py:83–84`), and on
+IWD2 gates on `IE_CLASSLEVELSUM` against `GUIREC.GetNextLevelExp(levelsum,
+GetECL(actor))` (`:105–113`) and on PST on the active class's own XP pool
+(`:118–130`). `core/LevelUp.js` carries all three behind injected flags
+(`isDemo`/`isIWD2`/`ecl`/`nextLevelExp`/`isPST`) because `core/` may not import
+`GameCheck` (rule 14); every seam must pass them — before round 34d all three
+passed none, so on PST:EE the record page's Level-Up button was gated by the 2E
+multiclass rule against `IE_XP` instead of the active class's pool (`LVL34-4`).
+
+**`ReactivateBaseClass`'s THAC0 row is `Classes[1] − 1` (round 34d).** The read
+is `ThacoTable.GetValue(Classes[1]-1, Level[1]-1, GTV_INT)`
+(`GUIScripts/LevelUp.py:552`), and `Classes` holds `clastext.2da` **CLASSID**
+values (`:131–132`), so the row is the old class's id minus one — whose row name
+is usually a _different_ class (a DRUID reads `FIGHTER_THIEF`, a MONK reads
+`SORCERER`). The port reads it that way, on purpose: the namespaces are upstream's
+and the value decides a real THAC0 (`LVL34-1`).
 
 **GemRB.js.** `Game.shareXP` divides authored rewards among
 living members; the `AddExperienceParty`/`AddXPObject` script actions route into
