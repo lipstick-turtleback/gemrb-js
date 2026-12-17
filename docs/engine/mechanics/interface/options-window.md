@@ -29,6 +29,10 @@ own `getDictionaryValue` — and wrote only that, so the slider bound knob 0 of 
 `SaveConfig` persisted 0, and `LUCommon.py:434–436`'s "roll HP on level-up" gate read 3 (Story Mode)
 instead of the 0 the core had derived; a Story-Mode level-up therefore rolled where upstream
 guarantees the maximum. r2147 writes both stores and refreshes in `SaveConfig`.
+r2152 (RV58-2) moved the refresh into one engine function, `guiSaveConfig` in `boot.js`, which the
+GUI-script facade and the engine's `saveConfig` seam both call: the browser host owns only the
+_writer_ (browser storage) and hands it in, so `UpdateActorConfig` runs whichever writer persists.
+r2147 had put it in the facade's no-host fallback only, which the live host never reached.
 
 ## A page: load, alias, flag
 

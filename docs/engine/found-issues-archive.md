@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-17T09:30Z · Round 58 — RV58-1 and RV58-2 fixed: the right-hand store's null load and SaveConfig's refresh on the live path (rule 18)
+
+[Audit](archive/audits/audit-recent-30-commits-2026-12-17.md) · pins [`r2152-round58-review-pins.test.js`](../../packages/engine/test/r2152-round58-review-pins.test.js) · [options window](mechanics/interface/options-window.md) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-17 · all three pins fail on the pre-fix source.
+
+| RV58-1 | P3 | `plugins/GUIScript/GUIScript.js` `loadRighthandStore` | `GUIScript.cpp:6684–6688` | `rhStore = store ?? rhStore` kept the old store, already written back by `SaveStore`, when the new resref failed to load; the oracle assigns `rhstore = newrhstore`, null included. Round 38 consolidated the faithful GUISTORE copy onto this one. The miss was also silent (rule 12). | fixed r2152 |
+| RV58-2 | P3 | `boot.js` facade and engine `saveConfig`; `apps/game/gui-window.js` | `GUIScript.cpp:4294–4298` | OPT53-2's `UpdateActorConfig()` sat only in the facade's no-host fallback; the live host always supplies a sink and its HUD bag fell back to `eng.saveConfig`, which had no refresh. Now one `guiSaveConfig(sink)` refreshes, then writes through the host's writer or the ini dump. | fixed r2152 |
+
 ## 2026-12-16T22:25Z · Round 57, party-roster lane — PR57-1 and PR57-2 fixed: a load is all-or-none (moved from the live ledger, rule 18)
 
 [Audit](archive/audits/audit-round57-party-roster-2026-12-16.md) · pins [`r2151-round57-party-roster.test.js`](../../packages/engine/test/r2151-round57-party-roster.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · restoring the old order turns the pins red on both: a slot cut to 64 bytes costs the session its roster, and a GAM with no PC records is refused.

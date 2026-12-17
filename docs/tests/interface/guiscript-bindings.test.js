@@ -11,7 +11,7 @@
 // The port's second half is the arity question: 214 function entries and 64 string aliases to a
 // facade member. `check-script-call-arity` reads all three shapes — the 175 inline arrows
 // directly, the 39 bare references through their `export function`, and the 64 aliases through
-// the facade member they name (`boot.js`) — so 274 of the 278 names carry an arity and the four
+// the facade member they name (`boot.js`) — so 275 of the 278 names carry an arity and the three
 // that do not are the host-overridable ones. This test fails if the gate's view and that
 // statement ever disagree, in either direction.
 //
@@ -164,7 +164,7 @@ test("the table is 278 keys: 213 function entries and 65 facade aliases", () => 
 	);
 });
 
-test("the arity gate resolves all three entry shapes: 274 of the 278 names carry an arity", () => {
+test("the arity gate resolves all three entry shapes: 275 of the 278 names carry an arity", () => {
 	const inline = new Set(
 		[...portSource.matchAll(/^\t([A-Za-z_$][\w$]*): \(/gmu)].map((match) => match[1]),
 	);
@@ -200,10 +200,10 @@ test("the arity gate resolves all three entry shapes: 274 of the 278 names carry
 		}
 	};
 	const withFacade = bindingArities(portSource, facadeSource, readModule);
-	assert.equal(withFacade.size, 274, "274 of the 278 names");
+	assert.equal(withFacade.size, 275, "275 of the 278 names");
 	assert.deepEqual(
 		portNames.filter((name) => !withFacade.has(name)).sort(),
-		["DeleteSaveGame", "LoadMusicPL", "SaveConfig", "SaveGame"],
-		"the four that remain alias a host-overridable seam (`guiHooks.windowServices?.x ?? …`)",
+		["DeleteSaveGame", "LoadMusicPL", "SaveGame"],
+		"the three that remain alias a host-overridable seam (`guiHooks.windowServices?.x ?? …`)",
 	);
 });

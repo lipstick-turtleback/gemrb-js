@@ -56,12 +56,12 @@ export const FACADE_ROOTS = ["guiScriptSvc", "dialogGuiSvc", "scriptCoreSeams"];
  * `guiHooks.windowServices?.<seam> ?? <fallback>` — the host may install a different function with
  * a different signature, so reading the fallback's parameters would be a guess. Measured, not
  * assumed; the run **fails** when this set and the tree disagree in either direction, so a fifth
- * one is a decision rather than drift.
+ * one is a decision rather than drift. `SaveConfig` left the set in r2152 (RV58-2): the engine owns
+ * the binding (`() => guiSaveConfig(sink)`) and the host only hands in its writer.
  */
 export const HOST_OVERRIDABLE_BINDINGS = new Set([
 	"DeleteSaveGame", // deleteSaveGame: guiHooks.windowServices?.deleteSaveGame ?? ((save) => …)
 	"LoadMusicPL", // loadMusicPL:    guiHooks.windowServices?.loadMusicPL ?? ((ref, hard = 0) => …)
-	"SaveConfig", // saveConfig:     guiHooks.windowServices?.saveConfig ?? (() => …)
 	"SaveGame", // saveGame:       guiHooks.windowServices?.saveGame ?? ((save, name, preview) => …)
 ]);
 
@@ -101,7 +101,6 @@ export const UNDECIDED_SEAMS = new Map([
 	["loadMusicPL", "host"],
 	["maxPartySize", "host"],
 	["readTextFile", "opaque"],
-	["saveConfig", "host"],
 	["saveGame", "host"],
 	["windowManager", "host"],
 ]);

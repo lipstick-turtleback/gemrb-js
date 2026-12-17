@@ -526,9 +526,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUIOPT.py:32–75's Load/Save/Quit buttons now run the ported engine mechanics
 		// (GUILOAD via SetNextScript, GUISAVE's own open, QuitGame + Start) — the host
 		// no longer substitutes its own dialogs (rule 13; r1659 W10-GUISB-4).
-		// GUIOPTExtra.py:71,88 — Interface::SaveConfig. The host's own writer (browser
-		// storage of the gameplay options) wins; the engine's ini writer is the fallback.
-		saveConfig: () => services.saveConfig?.() ?? eng.saveConfig?.() ?? false,
+		// GUIOPTExtra.py:71,88 — GemRB.SaveConfig. The engine owns the binding (its
+		// UpdateActorConfig runs first, GUIScript.cpp:4294–4298); the host only supplies the
+		// writer — browser storage of the gameplay options — and the engine's ini dump runs
+		// when it has none (RV58-2).
+		saveConfig: () => eng.saveConfig?.(services.saveConfig ?? null) ?? false,
 		// GUIOPTControls.js reads/writes the gameplay dictionary variables; boot
 		// already restored persisted values into eng.dictionary.
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.

@@ -2891,8 +2891,15 @@ let rhStore = null;
  * `rhstore`: the GUI scripts read it through `getRighthandStore` (round 38, STORE17-F10). */
 export function loadRighthandStore(gs, resref) {
 	const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
+	if (!store) {
+		// Port addition (rule 12): `gamedata->GetStore` logs its own miss upstream; the binding
+		// itself is silent. Say which store the right-hand pane lost.
+		Log(LogLevel.ERROR, "GUIScript", "LoadRighthandStore: store '{}' is unavailable", resref);
+	}
 	if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
-	rhStore = store ?? rhStore;
+	// GUIScript.cpp:6688 — `rhstore = newrhstore;`, null included. Keeping the old store here
+	// (`store ?? rhStore`) held one that `SaveStore` had just written back to the cache (RV58-1).
+	rhStore = store;
 	return rhStore;
 }
 
