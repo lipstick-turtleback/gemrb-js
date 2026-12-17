@@ -37,7 +37,19 @@ export function maxPartySize(svc) {
  * @returns {number} the stride
  */
 export function portraitsPerRow(svc) {
-	return Math.min(6, Number(maxPartySize(svc)) || 0);
+	return portraitStride(maxPartySize(svc));
+}
+
+/**
+ * The arithmetic of {@link portraitsPerRow} for a caller that already holds `MAX_PARTY_SIZE`
+ * (the bg2 load page takes it as an option). `min(6, MAX_PARTY_SIZE)` — `GUILOAD.py:55–56`,
+ * `GUISAVE.py:76–79`. bg2's `GUILOAD.js` spelled its own copy with `|| 6` after round 56 made
+ * this the one home (RV59-2, r2153).
+ * @param {unknown} maxParty the `MaxPartySize` value
+ * @returns {number} the stride
+ */
+export function portraitStride(maxParty) {
+	return Math.min(6, Number(maxParty) || 0);
 }
 
 function gameType(svc) {

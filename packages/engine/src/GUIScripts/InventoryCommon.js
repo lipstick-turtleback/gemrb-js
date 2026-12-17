@@ -39,6 +39,7 @@ import {
 	dragItem,
 	dropDraggedItem,
 	getContainerItem,
+	getPlayerStat,
 	getSlotItem,
 	getSlotType,
 	hasSpecialItem,
@@ -117,6 +118,16 @@ function abilityBonus(pc, stat) {
 }
 
 /**
+ * `GemRB.GetPlayerStat (pc, stat)` for the identify checks (InventoryCommon.py:604,614,630,642).
+ * In a RULES_3ED game a skill id answers `Actor::GetSkill`, ability bonus included
+ * (GUIScript.cpp:212–216; `:615` "already included in lore"), and a bit-31 value reads signed
+ * (:6132–6136). The raw `getStat` the port used saw only the trained ranks on IWD2 (RV59-1, r2153).
+ */
+function playerStat(svc, pc, stat) {
+	return getPlayerStat(pc, stat, 0, svc.gs?.hasFeature ?? svc.hasFeature ?? null);
+}
+
+/**
  * TryAutoIdentification (InventoryCommon.py:594–651). The BG2/EE law is the lore check;
  * the persistent-identification enhancement rides GUIEnhancements. IWD2 replaces the
  * single check with three rolls — knowledge arcana, then alchemy for potions (item type
@@ -144,7 +155,7 @@ export function tryAutoIdentification(
 	}
 	if (!isIWD2(svc)) {
 		// :602–607 — every other game is the plain lore comparison.
-		if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
+		if (item.LoreToID <= playerStat(svc, pc, IE.IE_LORE)) {
 			markAsIdentified(pc, nativeSlot, slotItem);
 			return true;
 		}
@@ -152,7 +163,7 @@ export function tryAutoIdentification(
 	}
 	// :612–614 — the IWD2 feedback rolls are optional (EnableRollFeedback).
 	const rolls = Boolean(feedback) && Boolean(svc.gs.getVar?.("EnableRollFeedback") ?? 0);
-	const lore = pc.getStat(IE.IE_LORE);
+	const lore = playerStat(svc, pc, IE.IE_LORE); // :614 — GetSkill on IWD2, Int included
 	const intBon = abilityBonus(pc, IE.IE_INT); // already included in lore
 	const itemIdDC = item.LoreToID;
 	let success = lore >= itemIdDC;
@@ -169,7 +180,7 @@ export function tryAutoIdentification(
 
 	// :628–639 — potions get a second chance through alchemy.
 	if (item.ItemType === 9) {
-		const alchemy = pc.getStat(IE.IE_ALCHEMY);
+		const alchemy = playerStat(svc, pc, IE.IE_ALCHEMY); // :630
 		success = alchemy >= itemIdDC;
 		if (success) markAsIdentified(pc, nativeSlot, slotItem);
 		if (rolls) report(39262 - Number(success), alchemy, intBon, itemIdDC);
@@ -177,7 +188,7 @@ export function tryAutoIdentification(
 	}
 
 	// :641–650 — and a bard's lore is a third.
-	const bardLevel = pc.getStat(IE.IE_LEVELBARD);
+	const bardLevel = playerStat(svc, pc, IE.IE_LEVELBARD); // :642
 	if (bardLevel > 0) {
 		success = bardLevel + intBon >= itemIdDC;
 		if (success) markAsIdentified(pc, nativeSlot, slotItem);

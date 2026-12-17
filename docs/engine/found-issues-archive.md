@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-17T12:00Z · Round 59 — RV59-1…3 fixed: GetPlayerStat's skill path on IWD2, the stride's one home, the journal seed (rule 18)
+
+[Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · pins [`r2153-round59-review-pins.test.js`](../../packages/engine/test/r2153-round59-review-pins.test.js) · [action bar](mechanics/interface/message-window-and-action-bar.md) · [journal](mechanics/scripting/journal.md) · [save files](mechanics/persistence/save-files.md)
+
+| RV59-1 | P2 | `GUIScripts/ActionsWindow.js` `canUseActionButton`, taming; `GUIScripts/InventoryCommon.js` `tryAutoIdentification` | `GUIScript.cpp:186–216,6132–6136`; `ActionsWindow.py:1408–1414,1522`; `InventoryCommon.py:604,614,630,642` | Seven reads that upstream makes through `GemRB.GetPlayerStat` used raw `pc.getStat`. On IWD2 (RULES_3ED) the binding answers `GetSkill`, ability bonus and untrained rule included, so the Stealth/Thieving/Taming buttons and the identify rolls tested the trained ranks alone. Round 34a (LC-F4) added two of the reads. | fixed r2153 |
+| RV59-2 | P5 | `GUIScripts/GUILOAD.js` `bindLoadWindow` | `GUILOAD.py:55–56,99–100`; `GameCheck.py:13` | After SVLW56-2 made `portraitsPerRow` the stride's one home, bg2's load page still spelled `min(6, Number(v) \|\| 6)`. It is unreachable with `InterfaceConfig`'s 1–10 clamp, but it was two homes for one law; both now use `portraitStride`. | fixed r2153 |
+| RV59-3 | P5 | `GUIScripts/GUIJRNL.js` `initJournalWindow` | `bg2/GUIJRNL.py:30` | The `STARTTIME // 4500` seed truncated where Python floors. JRN30-1 fixed `hours` in the same file and round 36 fixed this line in the iwd2 copy. | fixed r2153 |
+
 ## 2026-12-17T09:30Z · Round 58 — RV58-1 and RV58-2 fixed: the right-hand store's null load and SaveConfig's refresh on the live path (rule 18)
 
 [Audit](archive/audits/audit-recent-30-commits-2026-12-17.md) · pins [`r2152-round58-review-pins.test.js`](../../packages/engine/test/r2152-round58-review-pins.test.js) · [options window](mechanics/interface/options-window.md) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-17 · all three pins fail on the pre-fix source.

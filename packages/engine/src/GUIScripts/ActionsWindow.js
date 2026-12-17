@@ -212,10 +212,15 @@ export function canUseActionButton(pc, btnType, svc = null) {
 		// IWD2 tests the *skills*, because its own GetSkill checks train them (:1408–1414);
 		// everyone may search. The port asked for class levels here too, so an untrained IWD2
 		// thief showed a live Stealth button and a trained non-thief showed a dead one (LC-F4).
+		// Every read is `GemRB.GetPlayerStat`, which in a RULES_3ED game answers `GetSkill` for a
+		// skill id (GUIScript.cpp:212–216 — "iwd2 will automatically use the GetSkill checks",
+		// :1409) and narrows a bit-31 value (:6132–6136). The raw stat saw only the trained
+		// ranks (RV59-1, r2153).
+		const skill = (stat) => getPlayerStat(pc, stat, 0, svc?.hasFeature ?? null);
 		if (btnType === ACT.STEALTH) {
-			capability = pc.getStat(IE.IE_STEALTH) + pc.getStat(IE.IE_HIDEINSHADOWS);
+			capability = skill(IE.IE_STEALTH) + skill(IE.IE_HIDEINSHADOWS);
 		} else if (btnType === ACT.THIEVING) {
-			capability = pc.getStat(IE.IE_LOCKPICKING) + pc.getStat(IE.IE_PICKPOCKET);
+			capability = skill(IE.IE_LOCKPICKING) + skill(IE.IE_PICKPOCKET);
 		} else if (btnType === ACT.SEARCH) {
 			capability = 1; // everyone can try to search
 		}
@@ -910,7 +915,9 @@ export function bindActionsWindow(win, svc) {
 		} else if (action === ACT.DANCE) {
 			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
 		} else if (action === ACT.TAMING) {
-			if (pc.getStat(IE.IE_ANIMALS) <= 0) state = ButtonState.DISABLED;
+			// :1522 — `GemRB.GetPlayerStat (pc, IE_ANIMALS) <= 0`: the skill, signed (RV59-1)
+			if (getPlayerStat(pc, IE.IE_ANIMALS, 0, svc.hasFeature ?? null) <= 0)
+				state = ButtonState.DISABLED;
 		} else if (action >= ACT.WEAPON1 && action <= ACT.WEAPON4) {
 			// :1520–1524 — IWD2 shows the selected weapon set instead, unless the magic slot is
 			// in use (CHU-77).

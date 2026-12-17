@@ -2,6 +2,12 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
+
+[Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).
+
+| RV59-4 | P5 | `packages/platform-web/src/cache-filesystem.js:54,412,423`; `filesystem.js:72` | AGENTS.md rule 12 | The web adapters default their injected `log` to a no-op (HOST-1 chose the same for `ImportedFilesystem`), so a host that forgets to inject one loses every adapter diagnostic silently. This is a convention across four constructors, left for a host-layer round. | open |
+
 ## 2026-12-17T09:30Z · Round 58 — review of the last 30 commits: one open row
 
 [Audit](archive/audits/audit-recent-30-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full rounds 36–57 source diff read end to end, oracle spot-checks on SL39-F1, save-and-quit and the right-hand store. RV58-1 and RV58-2 are fixed (r2152) and moved to the [verification history](found-issues-archive.md).
