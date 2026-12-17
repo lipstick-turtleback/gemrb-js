@@ -267,6 +267,17 @@ inactive dual class keeps its buttons. The port used levels for both, so an untr
 showed a live Stealth button, a trained non-thief a dead one, and IWD2's Search was refused to
 every character without thief or shaman levels (`LC-F4`, 6 of 9 measured cases).
 
+**Every IWD2 skill read is `GemRB.GetPlayerStat`, so it is the skill, not the ranks.** In a
+RULES_3ED game `GetCreatureStat` answers `Actor::GetSkill` for a skill id
+(`plugins/GUIScript/GUIScript.cpp:186–216`), which adds the ability modifier and applies the
+untrained rule; `GetPlayerStat` then narrows a bit-31 value to its signed form (`:6132–6136`).
+That covers the Stealth and Thieving sums above, the Taming gate (`GetPlayerStat (pc, IE_ANIMALS)
+<= 0`, `ActionsWindow.py:1522`) and the identify checks (`InventoryCommon.py:604,614,630,642`,
+where `:615` notes the Int bonus is "already included in lore"). The port read the raw stat at all
+seven sites, so IWD2 tested the trained ranks alone (`RV59-1`, fixed r2153; pinned by
+`r2153-round59-review-pins.test.js`). The port's reads now go through the ported `getPlayerStat`
+with the facade's `hasFeature`.
+
 ### Where the row comes from: `DefaultButtons` is a static, and `InitButtons` writes through it (r2145)
 
 `Actor::InitButtons` (`core/Scriptable/Actor.cpp:9978–9999`) fills `PCStats->QSlots[0…GUIBT_COUNT)` from

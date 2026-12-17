@@ -1,6 +1,6 @@
 # GUIScript bindings — the `GemRB` module surface
 
-[Executable tests](../../../tests/interface/guiscript-bindings.test.js) · [The runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js) · [Script-call arity gate](../../../tests/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-274-of-278)
+[Executable tests](../../../tests/interface/guiscript-bindings.test.js) · [The runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js) · [Script-call arity gate](../../../tests/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-275-of-278)
 
 **Contract.** A GUIScript reaches the engine only through names the C++ registers in a
 `PyMethodDef` table, and the port must expose **exactly** that name set — no more (a name the
@@ -54,7 +54,7 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3088–4944`) is one frozen
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3095–4951`) is one frozen
 object with 278 keys, and `installPythonBindings` (`:4831–4839`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
@@ -106,21 +106,24 @@ not pass more arguments than the binding declares, and the gate that enforces it
 its blind spots — is [the script-call arity gate](../../../tests/README.md#the-script-call-arity-gate).
 This page does not restate it; it records only how much of _this_ table that gate can see.
 
-## The arity gate's coverage: 274 of 278
+## The arity gate's coverage: 275 of 278
 
 `bindingArities` (`scripts/check-script-call-arity.mjs`) reads all three shapes above: the 174
 inline arrows directly, the 39 bare references by following the identifier to its
-`export function`, and the 65 aliases through the facade member they name — so **274 of the 278**
+`export function`, and the 65 aliases through the facade member they name — so **275 of the 278**
 names carry an arity. The facade lookup also yields 117 camelCase seams, which is what lets the
 gate judge the call sites written in the port's own spelling (`svc.getString(…)`) as well as the
 upstream one (`svc.GetString(…)`): both land on the same function, `callAlias` forwarding the
 arguments unchanged.
 
-Four bindings still have no arity, and the gate says so by name on every run: `DeleteSaveGame`,
-`LoadMusicPL`, `SaveConfig`, `SaveGame` alias seams written
+Three bindings still have no arity, and the gate says so by name on every run: `DeleteSaveGame`,
+`LoadMusicPL`, `SaveGame` alias seams written
 `guiHooks.windowServices?.<seam> ?? <fallback>`. The host may install its own function with its
 own signature, so the fallback's parameter list is not the answer — reading it would be a guess.
-A further 30 facade members cannot be read either (a `host` chain, a `property` read such as
+`SaveConfig` left the set in r2152 (RV58-2): the engine owns the binding (`guiSaveConfig`, which
+refreshes the actor config first) and the host only hands in its writer, so the facade member is
+an ordinary zero-argument arrow.
+A further 28 facade members cannot be read either (a `host` chain, a `property` read such as
 `cache.peekBamFactory`, an `opaque` factory value, an imported value that is not a function, or a
 non-function target); each is listed with its reason in the gate's `UNDECIDED_SEAMS` and printed,
 and the run **fails** if that set changes in either direction, so the allowlist cannot rot.
@@ -136,7 +139,7 @@ name now honour their second argument — `loadTable: (name, silent = true)` and
 `getSpell: (ref, silent = true)` in `boot.js:6669` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
-The test pins the split (174 / 39 / 65, 274 with an arity, the four host-overridable names) so a
+The test pins the split (174 / 39 / 65, 275 with an arity, the three host-overridable names) so a
 number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to the `softEndPL`
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 

@@ -104,8 +104,10 @@ export function initJournalWindow(journalWindow, svc) {
 	viewAddAlias(journalWindow, "WIN_JRNL", 0, false);
 
 	const years = svc.gameData?.loadTable?.("YEARS") ?? null;
-	// GUIJRNL.py:30–31 — the seed date, STARTTIME pre-divided by the 4500-tick hour.
-	startTime = Math.trunc((years?.queryFieldSigned?.("STARTTIME", "VALUE") ?? 0) / 4500);
+	// GUIJRNL.py:30–31 — the seed date, STARTTIME pre-divided by the 4500-tick hour. Python's
+	// `//` **floors**: JRN30-1 moved `hours` to it and round 36 the iwd2 copy of this very line,
+	// so the bg2 seed was the family's last `Math.trunc` (RV59-3, r2153).
+	startTime = Math.floor((years?.queryFieldSigned?.("STARTTIME", "VALUE") ?? 0) / 4500);
 	startYear = years?.queryFieldSigned?.("STARTYEAR", "VALUE") ?? 0;
 
 	// GUIJRNL.py:34–41 — scope the chapter shortcuts to this window so

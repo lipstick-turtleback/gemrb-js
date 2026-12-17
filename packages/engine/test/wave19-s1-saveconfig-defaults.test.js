@@ -243,13 +243,14 @@ test("the movie tail resolves the defaults through its own gamedata (:2244–224
 	resetDictionaries();
 });
 
-test("boot's two saveConfig suppliers forward the gamedata seam (W19-S1-02 wiring)", () => {
+test("boot's saveConfig supplier forwards the gamedata seam (W19-S1-02 wiring)", () => {
 	// Source-level on purpose: boot is the composition root, so the closure's argument list is the
 	// wiring. Without `gamedata`, every GUIOPT/movie save now refuses (and says so) instead of
 	// truncating the INI; with it, the whitelist resolves exactly like Interface.cpp:2399–2401.
 	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
 	const calls = [...boot.matchAll(/saveConfig\(\{([^}]*)\}/g)].map((m) => m[1]);
-	assert.ok(calls.length >= 2, `expected both boot suppliers, found ${calls.length}`);
+	// r2152 (RV58-2): the facade and the engine seam share one supplier, `guiSaveConfig`.
+	assert.ok(calls.length >= 1, `expected the boot supplier, found ${calls.length}`);
 	for (const args of calls) {
 		assert.match(
 			args,

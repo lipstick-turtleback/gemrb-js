@@ -6664,13 +6664,10 @@ export async function bootEngine({
 			// `GemRB_SaveConfig` (`GUIScript.cpp:4294–4298`) runs `UpdateActorConfig()` *before* the
 			// dump — "Button doesn't trigger this in its OnMouseUp handler where it calls SetVar" —
 			// so a page that closed without the port's write-time refresh still persists the values
-			// the core actually derived. The seam had lost the call (round-53 OPT53-2).
-			saveConfig:
-				guiHooks.windowServices?.saveConfig ??
-				(() => {
-					refreshActorConfig();
-					return saveConfig({ config, dictionary, gamedata: gameData });
-				}),
+			// the core actually derived. The seam had lost the call (round-53 OPT53-2), and the
+			// first fix put it only in the no-host fallback, which the live host never reaches
+			// (RV58-2). The host sink is read at call time: chargen installs it after boot.
+			saveConfig: () => guiSaveConfig(guiHooks.windowServices?.saveConfig),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
@@ -8654,6 +8651,20 @@ export async function bootEngine({
 		refreshActorConfig();
 	}
 
+	/**
+	 * GemRB_SaveConfig (GUIScript.cpp:4294–4298): `UpdateActorConfig()`, then
+	 * `core->SaveConfig()`. The one home for the binding — the GUI-script facade and the engine
+	 * seam both call it (RV58-2). `sink` is the host's persistence (the filesystem boundary,
+	 * rule 14); the refresh is the binding's and runs whichever writer persists.
+	 * @param {(() => unknown) | null} [sink] the host's config writer, if it owns persistence
+	 * @returns {unknown} the writer's result
+	 */
+	function guiSaveConfig(sink = null) {
+		refreshActorConfig();
+		if (typeof sink === "function") return sink();
+		return saveConfig({ config, dictionary, gamedata: gameData });
+	}
+
 	function refreshActorConfig() {
 		updateActorConfig({
 			game,
@@ -8879,9 +8890,11 @@ export async function bootEngine({
 		openSaveAux,
 		/** GUIScript.cpp:5525–5534 and Interface::UpdateString (Interface.cpp:1344–1352). */
 		createString: (ref, text) => guiCreateString(ref, text),
-		/** Interface::SaveConfig (Interface.cpp:2384–2425) — GUIOPTExtra's config
-		 * windows persist through it (GUIOPTExtra.py:71,88). */
-		saveConfig: () => saveConfig({ config, dictionary, gamedata: gameData }),
+		/** GemRB.SaveConfig (GUIScript.cpp:4294–4298) — GUIOPTExtra's config windows persist
+		 * through it (GUIOPTExtra.py:71,88). `sink` is the host's persistence; without one the
+		 * engine's ini dump (Interface::SaveConfig, Interface.cpp:2384–2425) runs. Either way the
+		 * binding's own `UpdateActorConfig()` runs first (RV58-2). */
+		saveConfig: (sink = null) => guiSaveConfig(sink),
 		/** Interface::INIConfig (Interface.h:695) — the GUIScript SV_INICONF value. */
 		getINIConfig,
 		// PrepareINIKeyList (GUIOPTExtra.py:107–167) — the same module-level law the facade

@@ -211,7 +211,6 @@ test("the floor is the measurement, and the allowlists are explicit", () => {
 	assert.deepEqual([...HOST_OVERRIDABLE_BINDINGS].sort(), [
 		"DeleteSaveGame",
 		"LoadMusicPL",
-		"SaveConfig",
 		"SaveGame",
 	]);
 	assert.ok(UNDECIDED_SEAMS.size > 0, "the facade allowlist is not empty");

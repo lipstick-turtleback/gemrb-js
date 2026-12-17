@@ -8,7 +8,7 @@ import { BitOp } from "../core/globals.js";
 import { setTimer } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { isBG1, isIWD1, maxPartySize } from "./GameCheck.js";
+import { isBG1, isIWD1, maxPartySize, portraitStride } from "./GameCheck.js";
 
 const ROWS = 4;
 const LOAD = 15590;
@@ -52,9 +52,10 @@ export function bindLoadWindow(
 		maxPartySize = 6,
 	},
 ) {
-	// GUILOAD.py:55–56,95–97 — the portrait block is `min(6, MAX_PARTY_SIZE)` wide, from
-	// the `MaxPartySize` variable (GameCheck.py:13), not a constant 6 (SVL-2, r2104).
-	const stride = Math.min(6, Number(maxPartySize) || 6);
+	// GUILOAD.py:55–56,99–100 — the portrait block is `min(6, MAX_PARTY_SIZE)` wide, from
+	// the `MaxPartySize` variable (GameCheck.py:13), not a constant 6 (SVL-2, r2104); the
+	// arithmetic's one home is GameCheck's `portraitStride` (RV59-2, r2153).
+	const stride = portraitStride(maxPartySize);
 	const cancel = window.getControl(34);
 	const scrollbar = window.getControl(25);
 	let loadPending = false;

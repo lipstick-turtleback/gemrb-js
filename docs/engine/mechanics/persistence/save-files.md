@@ -801,7 +801,9 @@ cells. **One reader serves all four windows**: `portraitsPerRow(svc)`
 page spent round 42's fix reading the _GAM_ variable store, whose answer is 0, and
 `Number(0) || 6` then pinned the stride at six; the PST and IWD2 loaders used a
 module constant (`SVLW56-2`, r2149 — measured: with `MaxPartySize = 4` the save
-page filled six cells per row). And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
+page filled six cells per row). The arithmetic itself is `portraitStride(value)`, which
+`portraitsPerRow` wraps; bg2's load page takes the value as an option and used to spell its own
+`|| 6` copy (`RV59-2`, r2153). And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
 keeps the frame's x/y), never the area preview (`GUISAVE.py:80–82`;
 `GUIClasses.py:112–116`) — building a `Region(0,0,21,21)` instead collapsed all
 30 cells and the previews into a 21×21 stack at the window origin (`SVL-3`).
