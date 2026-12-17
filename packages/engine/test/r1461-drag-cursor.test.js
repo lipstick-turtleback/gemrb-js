@@ -53,6 +53,7 @@ test("DragItem puts the item icon on the game window, ReleaseDraggedItem clears 
 		getItem: () => ({ ItemIcon: "ISW1H01" }),
 		getAnySprite: () => icon,
 		getBAMSprite: () => null,
+		freeItem: () => {},
 	};
 
 	dragItem({ ItemResRef: "SW1H01" }, gameData);
@@ -71,6 +72,7 @@ test("DragItem only touches the cursor when a game window is attached", () => {
 		getItem: () => ({ ItemIcon: "ISW1H01" }),
 		getAnySprite: () => ({ name: "icon" }),
 		getBAMSprite: () => null,
+		freeItem: () => {},
 	};
 	// No WindowManager instance: the drag still tracks the item (upstream would have
 	// crashed on a null winmgr; the port keeps the state and skips the cursor).

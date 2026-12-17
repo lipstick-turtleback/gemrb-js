@@ -208,8 +208,12 @@ test("W10-ITEM-8: ReactivateBaseClass restores profs, THAC0, saves and slots", (
 					queryFieldSigned: (row) =>
 						row === 8 ? IE.IE_PROFICIENCYLONGSWORD : IE.IE_PROFICIENCYLONGBOW,
 				},
+				// LevelUp.py:552 — `ThacoTable.GetValue(Classes[1]-1, Level[1]-1)`: a ROW index of the
+				// old class's CLASSID minus one (FIGHTER is CLASSID 1 in TABLES) and a COLUMN index of
+				// level-1 (LVL34-1, r2128).
 				thac0: {
-					queryFieldSigned: (name, level) => (name === "FIGHTER" && level === "5" ? 9 : 99),
+					getRowCount: () => 20,
+					queryFieldSigned: (row, col) => (row === 0 && col === 4 ? 9 : 99),
 				},
 				classes: classesTable(),
 				savethrow: { queryFieldSigned: (row) => 10 + row },

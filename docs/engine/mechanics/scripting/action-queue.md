@@ -80,11 +80,11 @@ The compiler puts the recipient selector in object slot zero of the inner instru
 3. Prepare the recipient using the first applicable row below. Then call its ordinary AddAction. An instant may finish immediately. If neither instant bit is present, GemRB asserts that a queued entry exists and sets CurrentActionInterruptible false. The check uses either instant bit even when the current context prevented instant execution.
 4. Before subsequent script slots, IF_NOINT plus any work suppresses evaluation. A false interruptible flag also suppresses it and is an invariant failure if no work exists. A running ACF_OVERRIDE action independently suppresses script slots. See `core/Scriptable/Scriptable.cpp:288–303`. A waiting override behind another action is not itself a permanent lock.
 
-| First applicable condition | Recipient preparation                                         | Profiles                       |
-| -------------------------- | ------------------------------------------------------------- | ------------------------------ |
-| CLEARING_ACTIONOVERRIDE    | ClearActions(1)                                               | bg2, bgee, bg2ee, grb-js iwdee |
-| RULES_3ED                  | Release only if CurrentActionInterruptible                    | IWD2 branch                    |
-| Otherwise                  | ReleaseCurrentAction, preserving pending work and WaitCounter | bg1, iwd, how                  |
+| First applicable condition | Recipient preparation                                         | Profiles                         |
+| -------------------------- | ------------------------------------------------------------- | -------------------------------- |
+| CLEARING_ACTIONOVERRIDE    | ClearActions(1)                                               | bg2, bgee, bg2ee, GemRB.js iwdee |
+| RULES_3ED                  | Release only if CurrentActionInterruptible                    | IWD2 branch                      |
+| Otherwise                  | ReleaseCurrentAction, preserving pending work and WaitCounter | bg1, iwd, how                    |
 
 See [feature rows 37, 66, 78 and 80](../runtime/game-features.md#feature-matrix). In particular BG:EE and IWD:EE do not inherit their classic predecessors’ queue policy. A self-override releases the sender before the recipient policy, even though they are the same instance.
 

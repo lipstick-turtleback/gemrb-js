@@ -1,4 +1,4 @@
-# Full truthfulness-sweep audit — grb-js vs GemRB oracle (2026-12-02)
+# Full truthfulness-sweep audit — GemRB.js vs GemRB oracle (2026-12-02)
 
 > Full-project line-by-line sanity + parity audit against `_refs_/gemrb-master` (C++) and
 > `_refs_/gemrb-master/gemrb/GUIScripts` (Python), run with 14 audit subagents over 8 slices

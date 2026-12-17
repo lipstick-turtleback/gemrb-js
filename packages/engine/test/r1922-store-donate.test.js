@@ -66,23 +66,32 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 	const rumours = [];
 	let reputation = 10;
 	const store = mkStore();
-	// GUISTORE.py:195 — the store is the module global now (r2101).
-	bindStoreSession({ store });
+	const game = {
+		partyGold: gold,
+		get reputation() {
+			return reputation;
+		},
+		setReputation(value) {
+			reputation = value;
+		},
+		addGold(delta) {
+			this.partyGold += delta;
+		},
+	};
+	// GUISTORE.py:195 — the store is the module global now (r2101). The gold write is
+	// `GameSetPartyGold` (`StoreSession#setPartyGold`, STORE17-F1/r2107), so the fake session
+	// carries the same Game the script reads.
+	bindStoreSession({
+		store,
+		game,
+		setPartyGold(total) {
+			game.partyGold = total >>> 0;
+		},
+	});
 	const svc = {
 		gameType: "bg2ee",
 		isEE: true,
-		game: {
-			partyGold: gold,
-			get reputation() {
-				return reputation;
-			},
-			setReputation(value) {
-				reputation = value;
-			},
-			addGold(delta) {
-				this.partyGold += delta;
-			},
-		},
+		game,
 		gameData: {
 			// GetReputationMod (TableMgr) — repmod.2da column 1, row 8 = the donation floor,
 			// row 4 = how much reputation one donation buys (GUIScript.cpp:4852–4858).
@@ -216,7 +225,14 @@ test("W17-S6-18 disproven: DonatePress spends the typed amount unclamped (GUISTO
 	field.performAction(TextEdit.Action.Change);
 	field.setText("500"); // no Change event: the press reads the field as typed, like DonateGold
 	win.getControl(3).performAction(ControlAction.Click);
-	assert.equal(svc.game.partyGold, 40 - 500, "GameSetPartyGold(gold - donation) with no clamp");
+	// ieDword storage (Game.h:257): `-460` is the bit pattern, and `setPartyGold` keeps it
+	// (rule 26 — never a negative JS number in a stored ieDword).
+	assert.equal(
+		svc.game.partyGold,
+		(40 - 500) >>> 0,
+		"GameSetPartyGold(gold - donation) with no clamp",
+	);
+	assert.equal(svc.game.partyGold | 0, -460);
 	assert.equal(
 		svc.game.reputation,
 		11,

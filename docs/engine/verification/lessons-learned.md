@@ -133,13 +133,23 @@ modal the only target (`WindowManager.cpp:363–397`). Host owns camera mouse on
 
 ### 10. Erase/dirty law (ghost trails)
 
-_Symptom:_ scrolled text leaves ghost rows (r1117).
-_Root cause:_ the window background is what erases the previous frame, via
-`BlitFlags::NONE` (`View.cpp:204–235`, `Video.h:150–157`); scrolling never
+_Symptom:_ scrolled text leaves ghost rows (r1117); a fading trail of the last
+few frames after a scroll or a dialog advance (GUI-ERASE-1, 2026-12-15).
+_Root cause:_ the window background is what erases the previous frame, and it
+**blends** rather than copies — `Video::BlitSprite` always ORs
+`BlitFlags::BLENDED` (`Video.cpp:201`), so `View::DrawBackground`
+(`View.cpp:204–235`) only fully erases when the art is opaque. EE panes are
+32-bit MOS V2/PVRZ art with translucent interiors (the message pane's is alpha
+202), so a 79 % erase leaves 21 %, 4 %, 1 % of the old frame; scrolling never
 `MarkDirty` — animated views propagate dirty regions upward
 (`View.cpp:168–176`).
 _Prevention:_ any leftover-pixels report starts at the background/erase path and
-the redraw condition (`dirty || IsAnimated()`), not at the text drawing.
+the redraw condition (`dirty || IsAnimated()`), not at the text drawing — and
+check the art's **alpha**, not just the flags: dump `Sprite2D.getPixel` over the
+window's `background` before blaming the text. The port clears a window's drawing
+target before the art (a layer rebuild, `Window.js` `drawBackground`); a "previous
+frames" trail still means that clear is gone, or a buffer other than the pushed
+one is being cleared.
 
 ### 11. Silent refusals
 
@@ -1545,13 +1555,13 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4053–4060` and `:4217` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4066–4080` and `:4220` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
   ported" eight lines above a section saying it is.
 - **It restates progress that belongs to the generated report** (rule 7): twenty pages carried a
-  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "grb-js gaps" table
+  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "GemRB.js gaps" table
   with a Cost column, `(round 233, all landed + pinned)`, eleven "Ported round 660" markers, four
   pages quoting test counts.
 
@@ -1723,3 +1733,32 @@ rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 newlines, 6 041
 4 175 of them ranges — counted with the gate's own `CITE` regex, re-measured at wave 34) stays
 outside the cite and span gates for the same reason: every entry there is verbatim
 history, and a gate that made it pass would be destroying the evidence it exists to keep.
+
+## Lesson 66 — a parameter type is a cast, and it is the one place a sweep forgets to look
+
+- **Symptom:** a value the port _reads_ is correct in its storage, correct in its
+  arithmetic, and still produces the wrong branch. A pickpocket stat of `0xFFFFFFF9`
+  beats every `1d100`; a trap-detection skill of `−1` detects every trap up to
+  difficulty 100; a lock difficulty of `0x10000` needs a skill of 65 536. Nothing in
+  the body looks wrong, because the body is a faithful transcription of the _body_.
+- **Root cause:** the C++ **declaration** converted the value and the JS signature did
+  not. `DetectTrap(int skill, …)` (`Highlightable.h:50`), `TryPickLock(…, ieWord
+lockDifficulty, …)` (`:56–57`), `GetPlayerStat`'s local `int64_t → int32_t` narrowing
+  (`GUIScript.cpp:6133–6136`) — each is a cast the oracle writes and the port skipped.
+  Round 34c's three findings (THF34-1 P2, THF34-2, THF34-3) are one mistake in three
+  spellings.
+- **Prevention:** when porting or auditing a function, transcribe the **signature** as
+  well as the body — every `int`, `ieWord`, `ieByte`, `ieDword`, `unsigned int` and
+  binding-local narrowing becomes an explicit cast on the first line, with the header
+  cite (`rule 26`: the cast is written where C++ writes it). In an audit, grep the
+  headers for the family (`grep -n "ieWord\|(int " core/**/*.h`), then check each
+  parameter against the port's entry, not only the arithmetic inside. The sweep is mechanical:
+  extract every oracle declaration whose parameters name `ieWord`/`ieByte` (52 in this tree),
+  match the port's definitions through the PascalCase→camelCase name (82), filter out the name
+  collisions the port owns (`draw`, `print`, `getResource`…), and give every survivor a
+  reachability verdict — round 35's run left 18 candidates and 0 reachable, which is a _result_
+  (recorded, with the table, in `audits/audit-round35-parameter-casts-2026-12-16.md`), not a hole.
+  A seam that
+  hands engine code a "stat read" must hand it _the binding's_ read
+  (`GetPlayerStat`), never a lookalike (`GetCreatureStat`) — the difference between
+  them is exactly the narrowing.

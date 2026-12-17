@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
+import { signedStat } from "../src/core/ie_types.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PI } from "../src/includes/opcode_params.js";
 import { Actor, IE } from "../src/index.js";
@@ -127,7 +128,8 @@ test("r1567: negative luck mod → FATIGUE icon + staggered complaint; countdown
 		9,
 		"Roll(3, round_size, 0) * 5 = 10, minus the same-call countdown (:3210–3224)",
 	);
-	assert.equal(a.Modified[IE.IE_LUCK], -3, "luck mod applied (:3204)");
+	assert.equal(a.Modified[IE.IE_LUCK], 4294967293, "luck mod applied (:3204) — ieDword pattern");
+	assert.equal(signedStat(a.Modified[IE.IE_LUCK]), -3, "the signed view is -3");
 	for (let i = 0; i < 8; i++) a.updateFatigue();
 	assert.equal(verbals.length, 0, "no complaint while delay > 0");
 	a.updateFatigue(); // 9th decrement → 0 → complaint

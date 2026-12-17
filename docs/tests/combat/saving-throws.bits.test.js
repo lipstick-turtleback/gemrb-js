@@ -60,7 +60,8 @@ test("a CRE's five save bytes land in death, wands, poly, breath, spell order (C
 	assert.deepEqual(parsed.saves, [11, 12, 13, 14, 15]);
 	const actor = importCreature(parsed, {});
 	// stat index order: 9 death, 10 wands, 11 poly, 12 breath, 13 spell
-	assert.deepEqual(actor.BaseStats.slice(9, 14), [11, 12, 13, 14, 15]);
+	// the stat arrays are ieDword storage (Actor.h:448–452), so read them as values
+	assert.deepEqual(Array.from(actor.BaseStats.slice(9, 14)), [11, 12, 13, 14, 15]);
 	// read back through the index order the save loop uses
 	assert.deepEqual(
 		INDEX_STAT.map((stat) => actor.BaseStats[stat]),

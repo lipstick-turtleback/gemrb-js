@@ -385,6 +385,9 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	};
 	bindRecordsWindow(win, pc, {
 		getString,
+		// The biography page asks the game family (GUIRECCommon.py:26–28); this bag is a partial
+		// facade, so it names the install it was booted from.
+		gameType: "bg2ee",
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
@@ -517,6 +520,15 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// IDS symbol whole — the fmt field's width equals the paren index, so it never truncates
 		// (W17-S6-09; r1773 had wrongly cut the parameter list off).
 		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
+		// r2126 (PARTY-AI-ACTIONS-2): 390 DisableAI, 406 ContinueGame and 470 WaitForVoiceChannel
+		// are in BG2:EE's action.ids and in no oracle table row, so the loader reports all three
+		// exactly as upstream does; the two "action 390" lines are the instant-flag and actsleep
+		// passes answering the same unbound id (one line each, then ignored).
+		"WARN [GameScript] Couldn't assign function to action: 390 disableai(o:object*,i:disable*boolean)",
+		"WARN [GameScript] Couldn't assign function to action: 406 continuegame(i:state*boolean)",
+		"WARN [GameScript] Couldn't assign function to action: 470 waitforvoicechannel()",
+		"WARN [GameScript] instant action 390 (disableai(o:object*,i:disable*boolean)) doesn't exist, ignoring",
+		"WARN [GameScript] actsleep action 390 (disableai(o:object*,i:disable*boolean)) doesn't exist, ignoring",
 		// r1773 (rule 12 port addition): GemRB's unhardcoded/shared/gemact.ids declares two
 		// override actions with no Actions.cpp handler (93 LeaveAreaName, 399 ApplySpellPointRes);
 		// upstream's SetupOverrideActions builds the message and drops it without logging
@@ -556,10 +568,12 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// those refusals and nothing else. r1522: GemRB.LoadWindow is now a real binding
 	// (GUIScript.cpp:520–529) that refuses with its own log when no manager is
 	// attached, and LoadScreen then reports the missing window (rule 12, twice).
+	// r2105: with no window manager and no video there is no loading screen at all, so the
+	// `loadProgress` seam returns before `Interface::LoadProgress` (which would log its own
+	// refusal); the two GUI refusals below stay, they are the honest ones.
 	const headless = [
 		"ERROR [GUIScript] LoadWindow(0, guils): no window manager attached",
 		"ERROR [LoadScreen] StartLoadScreen: window 0 of pack guils not found",
-		"ERROR [Interface] LoadProgress: window manager or video seam unavailable",
 	];
 	// Lazy table loads during area boot add the same upstream 2DA V2.0 signature
 	// warnings (2DAImporter.cpp:25–30, r1390) — pin them separately, then require

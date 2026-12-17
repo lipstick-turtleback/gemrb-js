@@ -57,5 +57,5 @@ Use the [source policy](../reference-sources.md) and [decisions](../decisions.md
 
 1. **GemRB first.** Trace caller, callee, constants, configuration and game-specific branches together. Reuse an existing cited trace where it answers the question. Resolve apparent internal conflicts by checking the active call path.
 2. **Cross-check in order.** Read IESDP, NearInfinity, then WeiDU. State exactly where they agree, disagree or are silent. A shared field layout does not establish a runtime comparison. Record independent observations from local game resources separately.
-3. **Compare grb-js.** Identify matches and divergences. A port test proves the tested path only. Preserve approved deviations with the evidence required by rule 25.
+3. **Compare GemRB.js.** Identify matches and divergences. A port test proves the tested path only. Preserve approved deviations with the evidence required by rule 25.
 4. **Fill real gaps explicitly.** When the sources leave behavior unclear or implausible, specify the smallest defensible fallback. Mark it with a permanent proposal ID and follow the proposal register. Never silently replace a GemRB rule or treat a proposal as parity evidence.

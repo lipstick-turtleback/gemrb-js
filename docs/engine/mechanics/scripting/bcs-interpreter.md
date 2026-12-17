@@ -229,7 +229,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 6. Port mapping
 
-| Responsibility                     | grb-js source                                                                                                                                                                                                                         |
+| Responsibility                     | GemRB.js source                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stream and text decoding           | [ParseBCS](../../../../packages/engine/src/core/GameScript/ParseBCS.js), [ParseText](../../../../packages/engine/src/core/GameScript/ParseText.js)                                                                                    |
 | Table construction                 | [ScriptTables](../../../../packages/engine/src/core/GameScript/ScriptTables.js), [IDS reader](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js)                                                                     |
@@ -359,7 +359,7 @@ families the host.
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
   (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
-  (`StatTriggerLinks.js:1521–1523` for `HPPercent`). Pinned in
+  (`StatTriggerLinks.js:1533–1546` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
   empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
   10 % HP answers 0 for the missing name and 1 for the empty one.
@@ -397,7 +397,7 @@ activation laws out of GemRB produced the map-level spec
   (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. So the unit is a 16×12 px
   tile, not a pixel: `Range(4)` reaches five tiles (80 px on x, 60 px on y) and
   `Range(0)` still accepts a target one tile out, because the bound is 1. Port:
-  `core/GameScript/StatTriggerLinks.js:682–713`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
+  `core/GameScript/StatTriggerLinks.js:682–718`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
   The retired sim used Manhattan px and always-≤; the law replaced both (this
   alone kills the phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3285`) rides `GemRB::Schedule(mask,
@@ -503,7 +503,12 @@ The port's `executeAction` logs `Unknown Action: <id> <name>`
 (`GameScript.js:641`) with the same two fields: `getActionName` is the linked
 table's `symbolOf` (`ScriptTables.js:436`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
-`undefined` (ledger BCS-WARN-1, fixed wave 14).
+`undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
+the id.** Three names absent from the oracle's table — `continuegame`, `disableai` and
+`waitforvoicechannel` — were bound as silent `() => {}` no-ops, which suppressed both the
+warning and the `NoAction` install; they are unbound again and answer here (`PARTY-AI-ACTIONS-2`,
+r2126). A binding is a decision to speak for the oracle, so a port extension for a name the oracle
+lacks has to say so in code and in the ledger.
 
 Tests: [the dispatch pin](../../../tests/scripting/bcs-interpreter.dispatch.test.js)
 covers the name-from-the-linked-table limb, the once-per-id warning and the
@@ -679,8 +684,8 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `mechanics/characters/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
-(`core/Scriptable/Highlightable.js:366`, reached from the door verb at
-`ActionLinks.js:8086`; a fail springs
+(`core/Scriptable/Highlightable.js:367`, reached from the door verb at
+`ActionLinks.js:8102`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1061,8 +1066,8 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7917`, `forcespellpoint` at `ActionLinks.js:5386`,
-and `screenshake` at `ActionLinks.js:1995` for the three the browser had not reached). The AR0602
+(`multiplayersync` at `ActionLinks.js:7933`, `forcespellpoint` at `ActionLinks.js:5392`,
+and `screenshake` at `ActionLinks.js:2001` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
 today. The laws, in citation order:
@@ -1443,3 +1448,54 @@ storage, `GetValue` case-insensitivity, backward prefix `FindString`,
 `AddSymbol` spelling), `batch41-projectileserver.test.js`
 (`GetProjectileByName` case-insensitivity), `r1448-scripttables-too-high.test.js`
 and `script-tables.test.js` (rendered symbol strings).
+
+## 21. `inparty` and `IN_PARTY_ALLOWS_DEAD` (round 2091)
+
+`InParty` has three arguments upstream: the trigger handler forwards
+`core->HasFeature(GFFlags::IN_PARTY_ALLOWS_DEAD)` and only `InPartyAllowDead` passes `true`
+(`Triggers.cpp:326–338`):
+
+```cpp
+int GameScript::InParty(Scriptable* Sender, const Trigger* parameters) {
+    return InParty(Sender, parameters, core->HasFeature(GFFlags::IN_PARTY_ALLOWS_DEAD));
+}
+```
+
+The flag is documented "all except bg2" (`globals.h:109`, value 70 in `globals.js:96`) and is 1 for
+`how`, `iwd`, `iwd2`, `pst`, `bg1` and `pstee` — i.e. six of the ten game types, two of them stated
+targets. With `allowDead` true the whole guard is skipped, and it is **one** guard:
+
+```cpp
+//don't allow dead, don't allow maze and similar effects
+if (!allowdead && (!act->ValidTarget(GA_NO_DEAD) || act->GetStat(IE_AVATARREMOVAL) != 0)) return 0;
+```
+
+so a dead PC _and_ an avatar-removed one stay party members on those games. The port had
+`inParty(false)` hard-coded, which made `InParty(Myself)` false for a dead PC everywhere — the guard
+that PST:EE's `0200ANNA`, `0202TRG1` and 32 more scripts gate their next block on (106 rows;
+
+BG:EE 3 340 rows in 90 scripts; BG2:EE unaffected). The handler now passes the feature, and
+`inpartyallowdead` keeps `true`. Pinned in `test/r2091-inparty-feature.test.js`, including the
+object-arm (`objectParameter` names the target; otherwise the sender is tested, `:301–309`).
+
+## Two numeric laws the trigger sweep re-derived (r2116)
+
+**`Range`'s bound is an `int` product.** `Triggers.cpp:1576` writes
+`(int0Parameter + 1) * (int0Parameter + 1)`, so it wraps: `int0 = 65535` gives a bound of **0**, not
+4 294 836 224 (`R26-T1`). Unreachable in stock content — 4,751 `Range` instances with `int0` 1…75 —
+and wrong anyway.
+
+**`Difficulty` adds in `ieDword`.** `ieDword diff = …Get("Difficulty Level")` then `diff + 1`
+(`:3581`, `:3592`, `:3599`); with the dictionary at `0xFFFFFFFF` the oracle compares 0 and the port
+compared 4 294 967 296. The INI value is 0…5, so it needs a mod to matter (`R26-T2`).
+
+The rest of the trigger surface measured clean over **4,221** assertions: 300 trigger slots / 263
+`trigger.ids` rows bound identically on both sides (0 id mismatch, 0 flag drift, 0 `FindLink` ordering
+divergence, 4 rows unbindable on _both_), 117/117 `object.ids` filters, 17 IDS-field enumeration
+cases plus composed two-slot chains and 18 stored-object selectors, and 57 trigger bodies over 1,541
+cases including the `TF_SAVED` `SetLastTrigger` gate (60 of 269 ids), `SeeCore`'s direct
+`LastSeen/LastMarked/LastTrigger` write and the block re-entry law. In-lane triggers are 91,958 of
+173,315 instances across 4,358 shipped BCS files.
+
+One premise is worth keeping dead: `[NEAREST]` with no count is empty on both sides
+(`Matching.cpp:202–206`), so a finding that the port resolves it differently had nothing to resolve.

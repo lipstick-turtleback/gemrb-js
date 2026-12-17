@@ -96,6 +96,8 @@ function setup({ actors = [], door = null } = {}) {
 	};
 	const generated = [];
 	const events = [];
+	const hotKeys = [];
+	game.sendHotKey = (key) => hotKeys.push(key);
 	const gc = new GameControl(new Region(0, 0, 200, 100), {
 		game,
 		getCurrentArea: () => area,
@@ -116,6 +118,7 @@ function setup({ actors = [], door = null } = {}) {
 	});
 	gc.DialogueFlags = 0;
 	gc.viewport = new Region(0, 0, 200, 100);
+	gc.hotKeys = hotKeys;
 	// GameControl.cpp:689,1672 — both event gates read `!window || window->IsDisabled() ||
 	// (Flags() & IgnoreEvents)`; r1694e dropped the port's `services.ignoreEvents` stand-in for
 	// a real `attachGameControl` (Interface.cpp:879), so a headless control needs a window.
@@ -503,4 +506,20 @@ test("right click: TryDefaultTalk on press, and the release cancels a target mod
 	assert.equal(sound, 1);
 	assert.equal(gc.getTargetMode(), TargetMode.None);
 	assert.equal(reset, 1);
+});
+
+test("KEYS-FOCUS-1: an unbound key sends its uppercased character code to SendHotKey", () => {
+	// GameControl.cpp:716 — `game->SendHotKey(towupper(Key.character))`, and Game.cpp:526–533
+	// queues `TriggerEntry(trigger_hotkey, (ieDword) key)`, i.e. a number. The port sent
+	// `String(character).toUpperCase()` ("97"), so every `HotKey(O:x)` trigger compared a string
+	// against an unsigned int and never fired (found-issues KEYS-FOCUS-1).
+	const { gc } = setup();
+	gc.services.resolveKey = () => false; // not a keymap.ini hotkey: falls through to SendHotKey
+	// `KeyboardEvent::character` is a `KeyboardKey` (unsigned short, EventMgr.h:90,118): the
+	// engine's event factory already holds a number.
+	gc.onKeyPress({ keycode: 0x0061, character: 0x61 }, 0);
+	gc.onKeyPress({ keycode: 0x0041, character: 0x41 }, 0);
+	assert.deepEqual(gc.hotKeys, [0x41, 0x41], "towupper('a') === 'A' === 65");
+	gc.onKeyPress({ keycode: 0x002c, character: 0x2c }, 0); // "," — not a special key
+	assert.equal(gc.hotKeys.at(-1), 0x2c, "a non-letter passes through unchanged");
 });

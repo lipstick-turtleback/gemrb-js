@@ -18,7 +18,7 @@ This reference follows a game from character creation through the opening
 dungeon, combat, magic, equipment, commerce, progression, and persistence.
 It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
-describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resources/resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
+describes the upstream rule and **GemRB.js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resources/resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
 
 For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
 
@@ -71,6 +71,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                                 |
 | [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, the live dev-console filter, what is logged where, rule 12's two gates |
 | [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                              |
+| [Integer law](runtime/integer-law.md)             | The signedness rule: `ieDword` storage, the `signedStat` cast, a typed reader, and the gate              |
 
 ### Resource formats and tables
 
@@ -192,14 +193,16 @@ covered twice, merge it into one page instead of adding a second.
 
 ### User interface and input
 
-| Chapter                                                                     | Scope                                                                               |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Interaction](interface/interaction.md)                                     | GemRB click law, cursor, right-click menu, mouse controls                           |
-| [Message window and action bar](interface/message-window-and-action-bar.md) | message-window CHU geometry, MWinBG art, scrollbar + display resize laws            |
-| [Window drawing](interface/window-drawing.md)                               | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition |
-| [Control drawing](interface/control-drawing.md)                             | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                             |
-| [Fonts](interface/fonts.md)                                                 | fonts.2da + how LoadFonts/GetFont resolves, glyph/color blit laws                   |
-| [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split     |
+| Chapter                                                                     | Scope                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [Interaction](interface/interaction.md)                                     | GemRB click law, cursor, right-click menu, mouse controls                                     |
+| [Message window and action bar](interface/message-window-and-action-bar.md) | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                      |
+| [Window drawing](interface/window-drawing.md)                               | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition           |
+| [Control drawing](interface/control-drawing.md)                             | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                                       |
+| [Fonts](interface/fonts.md)                                                 | fonts.2da + how LoadFonts/GetFont resolves, glyph/color blit laws                             |
+| [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split               |
+| [The options window](interface/options-window.md)                           | GUIOPT pages, `SUB_WIN`/borderless recipe, buddy labels, slider actions, the difficulty store |
+| [Records and names](interface/records-and-names.md)                         | the four actor names, which surface shows which, the biography page's two arms                |
 
 ### Examples and verification
 

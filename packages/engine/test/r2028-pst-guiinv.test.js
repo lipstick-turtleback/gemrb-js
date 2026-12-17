@@ -160,6 +160,8 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 			ItemExcl: 0,
 			ItemType: 0,
 		}),
+		freeItem() {}, // the reference every GetItem owes (INV-30…36)
+		getItemSound: () => null, // the drop's OverrideSound (GUIScript.cpp:6865–6882)
 		getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 		getBAMSprite: () => ({ Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 		// Button_SetSprites asks the BAM factory for four frames (GUIScript.cpp:2386–2419).

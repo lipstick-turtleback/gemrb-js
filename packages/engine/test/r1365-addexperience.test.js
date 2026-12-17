@@ -73,3 +73,28 @@ test("r1365 AddExperience: xpCap clamps (Actor.cpp:8203–8208)", () => {
 	a.addExperience(500, 0);
 	assert.equal(a.getStat(IE.IE_XP), 100, "capped at xpCap[0]");
 });
+
+test("EXP30-2: the (exp * (100 + bonus)) product is int32 before it divides (Actor.cpp:8201, Actor.h:824)", () => {
+	// `exp` is an `int` parameter, so the product wraps at 2^32 before the division and the sum
+	// narrows back to `int` (rule 26). JS's exact product silently disagreed with the oracle once
+	// one award passed 2^31/100 thousand: exp 1e9 at +0 % is 12 157 521 upstream (100000000000
+	// mod 2^32 = 1 215 752 192 -> /100), not 1e9.
+	const a = mkActor({ getWisdomBonus: () => 0 }, { [IE.IE_XP]: 0 });
+	a.addExperience(1_000_000_000, 0);
+	assert.equal(a.getStat(IE.IE_XP), 12_157_521, "the wrapped product, divided and truncated");
+
+	// exp 20M at +50 %: 3 000 000 000 mod 2^32 = -1 294 967 296 -> /100 = -12 949 672, stored as
+	// the unsigned stat value (the `stat_t` store).
+	const b = mkActor({ getWisdomBonus: () => 50 }, { [IE.IE_XP]: 0 });
+	b.addExperience(20_000_000, 0);
+	assert.equal(b.getStat(IE.IE_XP), 4_282_017_624, "int32 wrap through the division and the store");
+
+	// The cap test reads that signed int: a wrapped-negative award is below a positive cap and is
+	// therefore NOT pulled down to it (Actor.cpp:8205 `exp > xpCap[classID]`).
+	const c = mkActor(
+		{ getWisdomBonus: () => 50, xpCap: [2_950_000], classcount: 1 },
+		{ [IE.IE_XP]: 0, [IE.IE_CLASS]: 2 },
+	);
+	c.addExperience(20_000_000, 0);
+	assert.equal(c.getStat(IE.IE_XP), 4_282_017_624, "signed comparison, not an unsigned one");
+});

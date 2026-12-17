@@ -66,8 +66,11 @@ export function updateReformWindow(window, select, svc) {
 	// remove
 	const remove = window.getControl(15);
 	setTextRef(remove, svc.isPST ? 42514 : 17507, svc);
-	// PartyReform.py:31–35 leaves any previous callback installed for an exportable
-	// selection. Clear it and disable Remove so it cannot dismiss the previous PC.
+	// Port deviation (owner directive 2026-12-11 wording, rule 25; party20-F4, r2110):
+	// PartyReform.py:31–35 leaves any previous callback installed, so with an exportable
+	// selection the Remove button stays enabled and clicking it removes whichever PC the
+	// earlier redraw bound. Clearing the action and disabling the button is a deliberate
+	// divergence, recorded on mechanics/world/party.md and in the ledger.
 	const dismissSelected = canDismiss(svc.game.findPC(select));
 	remove?.setState(dismissSelected ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	remove?.setAction(ControlAction.Click, dismissSelected ? () => removePlayer(svc, select) : null);
@@ -77,9 +80,11 @@ export function updateReformWindow(window, select, svc) {
 	for (const button of portraitButtons) {
 		const pc = button.getValue();
 		if (pc > partySize) {
-			// PartyReform.py:41–43 hides the first empty slot. Hide every remaining slot.
+			// PartyReform.py:41–43 — `Button.SetVisible (False)` then **break**: only the first
+			// empty slot is hidden and the rest keep whatever state the window had. The port
+			// hid every remaining slot (party20-F2, r2110).
 			button.setVisible(false);
-			continue;
+			break;
 		}
 
 		if (!canDismiss(svc.game.findPC(pc))) {

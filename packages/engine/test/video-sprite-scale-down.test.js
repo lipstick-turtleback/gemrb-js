@@ -43,6 +43,22 @@ test("SpriteGetPixelSum averages the ratio×ratio block in gamma-10 (:243–268)
 	}
 });
 
+test("UI-INT-11: a negative frame offset divides UNSIGNED (:236–237, rule 11)", () => {
+	// `small->Frame.x = sprite->Frame.x / ratio;` is an `int / unsigned int`
+	// division, so C++ folds a negative origin to a huge positive and the scaled
+	// picture is drawn off-screen. Unreachable on shipped data (portrait and icon
+	// frame origins are 0), reproduced faithfully rather than "fixed".
+	const video = makeVideo();
+	const spr = makeSprite(4, 4, { r: 1, g: 2, b: 3, a: 255 });
+	spr.Frame.x = -3;
+	spr.Frame.y = -3;
+	const small = video.spriteScaleDown(spr, 2);
+	assert.ok(small);
+	assert.equal(small.Frame.x, Math.trunc((-3 >>> 0) / 2) | 0, "(-3 >>> 0) / 2 folded");
+	assert.equal(small.Frame.y, small.Frame.x);
+	assert.ok(small.Frame.x > 0, "the fold makes it positive, as upstream does");
+});
+
 test("SpriteScaleDown halves the frame and re-anchors it (:219–240)", () => {
 	const video = makeVideo();
 	const spr = makeSprite(4, 4, { r: 120, g: 60, b: 200, a: 255 });
@@ -63,4 +79,31 @@ test("Invalid ratio is refused with a logged error, never divided (:246 assert)"
 	const spr = makeSprite(4, 4, { r: 1, g: 2, b: 3, a: 4 });
 	assert.equal(video.spriteScaleDown(spr, 0), null);
 	assert.equal(video.spriteScaleDown(spr, 1.5), null);
+});
+
+test("SpriteScaleDown excludes the palette key from edge colors (ICON-SCALE-1)", () => {
+	const video = makeVideo();
+	const palette = {
+		getColorAt: (i) => (i === 0 ? { r: 0, g: 255, b: 0, a: 255 } : { r: 255, g: 0, b: 0, a: 255 }),
+	};
+	const sprite = new Sprite2D(
+		new Region(0, 0, 4, 2),
+		Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0),
+		PixelFormat.paletted8Bit(palette, true, 0),
+		4,
+	);
+	const small = video.spriteScaleDown(sprite, 2);
+	assert.deepEqual([...small.pixels], [255, 0, 0, 135, 0, 0, 0, 0]);
+});
+
+test("SpriteScaleDown weights linear RGB by partial coverage and preserves GemRB alpha", () => {
+	const video = makeVideo();
+	const sprite = makeSprite(2, 2, { r: 255, g: 0, b: 0, a: 255 });
+	sprite.pixels.set([0, 0, 255, 85, 0, 0, 255, 85], 8);
+	const { r, g, b, a } = video.spriteGetPixelSum(sprite, 0, 0, 2);
+	const gamma = video.Gamma10toGamma22;
+	assert.deepEqual(
+		[r, g, b, a],
+		[gamma[191], 0, gamma[63], gamma[Math.floor((255 + video.Gamma22toGamma10[85]) / 2)]],
+	);
 });

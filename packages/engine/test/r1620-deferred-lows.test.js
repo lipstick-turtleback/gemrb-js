@@ -26,6 +26,8 @@ import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { GFFlags } from "../src/core/globals.js";
+import { setGameFeatures } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 import { parseGameDate } from "../src/core/SaveGameIterator.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
@@ -101,12 +103,15 @@ test("r1620: setEventProxy allows a self-proxy (View.cpp:67–74)", () => {
 test("r1620: TextArea DIALOGUE_SCROLLS gates setSpeakerPicture and clearSelectOptions (TextArea.cpp:253,:648)", () => {
 	const ta = new TextArea(new Region(0, 0, 50, 50), new Font(null, 13, 8));
 	ta.updateTextFrame = () => {}; // layout needs a full window; the gate is what we pin
-	ta.dialogueScrolls = false;
+	// The gate is `core->HasFeature(GFFlags::DIALOGUE_SCROLLS)` read live (GS-1, r2116), so the
+	// feature set is what the test arms — not a field the game setup never wrote.
+	setGameFeatures([]);
 	ta.setSpeakerPicture("PIC");
 	assert.equal(ta.speakerPic, "PIC");
-	ta.dialogueScrolls = true;
+	setGameFeatures([GFFlags.DIALOGUE_SCROLLS]);
 	ta.setSpeakerPicture("PIC2");
 	assert.equal(ta.speakerPic, "PIC"); // early return
+	setGameFeatures([]);
 });
 
 // ---------- ScrollBar.cpp:37–40,61–69 — raw negative pxRange ----------

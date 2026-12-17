@@ -67,13 +67,12 @@ test("every upstream GameScript.cpp link symbol resolves to an engine link (r133
 	assert.deepEqual(missing, [], `unregistered upstream symbols: ${missing.join(" ")}`);
 });
 
-// Port-only action names, each a recorded deviation (docs/engine/decisions.md r1744 S6-02):
-// GemRB leaves these EE actions unbound (Actions.cpp:7884–7890,7947–7952 print "Couldn't
-// assign function"); the port binds them so BG2:EE scripts load without that warning.
+// Port-only link names. `continuegame`, `disableai` and `waitforvoicechannel` were entries here
+// until r2126: binding a name the oracle's table lacks suppresses both its `NoAction` install and
+// its once-per-action `Unknown Action` warning (`GameScript.cpp:2285–2290`), so they are unbound
+// again and the dispatcher answers them (PARTY-AI-ACTIONS-2). What remains is one action with a
+// real handler behind it, then the PST:EE extensions.
 const PORT_ONLY_LINKS = new Set([
-	"continuegame", // IESDP: clears the Last Save in baldur.lua — host menu state
-	"disableai", // IESDP: toggles creature scripts; cutscenes already suppress them
-	"waitforvoicechannel", // no voice channel is modelled (audio is a host seam)
 	"playsoundthroughvoice", // through the speaker's voice channel = speech playback
 	"playdeadinterruptible", // upstream registers only the "playdeadinterruptable" spelling
 	// PSTEE-5 (decisions.md 2026-12-14): PST:EE's names for handlers GemRB already has.

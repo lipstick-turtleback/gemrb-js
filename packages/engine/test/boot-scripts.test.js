@@ -15,6 +15,7 @@ import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_MB, TargetMode } from "../src/core/GUI/GameControl.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
+import { signedStat } from "../src/core/ie_types.js";
 import { Point, Region } from "../src/core/Region.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { CONT_LOCKED } from "../src/core/Scriptable/Container.js";
@@ -747,7 +748,15 @@ test("CRE import stamps THAC0/AC/saves signed (CREImporter.cpp:1290–1310)", ()
 	assert.equal(actor.BaseStats[IE.IE_ARMORCLASS], 7);
 	assert.equal(actor.BaseStats[IE.IE_ACCRUSHINGMOD], 1);
 	assert.equal(actor.BaseStats[IE.IE_ACSLASHINGMOD], 4);
-	assert.equal(actor.BaseStats[IE.IE_SAVEVSDEATH], -3, "negative saves are real");
+	// stats_t is ieDword (Actor.h:451–452): the byte -3 is stored as 0xFFFFFFFD and
+	// only a `(signed)` cast makes it negative again (the cast sites are enumerated
+	// in the integer-law audit).
+	assert.equal(
+		actor.BaseStats[IE.IE_SAVEVSDEATH],
+		4294967293,
+		"negative save keeps its ieDword pattern",
+	);
+	assert.equal(signedStat(actor.BaseStats[IE.IE_SAVEVSDEATH]), -3, "the signed view is -3");
 	assert.equal(actor.BaseStats[IE.IE_SAVEVSSPELL], 4);
 });
 

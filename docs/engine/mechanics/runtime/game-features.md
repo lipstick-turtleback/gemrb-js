@@ -10,7 +10,7 @@ GemRB `core/Interface.cpp:418–428,1387–1399,1497–1513,1584–1591`. After 
 
 The game_flags array maps enum ordinals to INI keys. For each ordinal read the Boolean with default false, then explicitly set or clear that slot. Treat these numbers as array indices. A single 32-bit mask cannot store them. Reapplying a shorter setup clears omitted features. Later calls to SetFeature or ClearFeature can change individual values. The matrix below is the initial state before such changes.
 
-In [grb-js boot](../../../../packages/engine/src/boot.js) lines 2444–2468 (`loadGemRBINI`) and 2876–2880 (its call, the feature read and `setGameFeatures`) the setup comes from a type-indexed vendored collection. An unknown collection logs a warning and uses bg2 (`boot.js:2452–2463`). A selected collection that is present but carries no `gemrb.ini` string throws (`:2458–2460`): the fallback picks the set, not the property. Every shipped type is keyed — bg1 `boot.js:2427`, bg2 `:2428`, iwd `:2432`, how `:2437`, the EE types after them — so bg1, iwd and how each get their own setup, and the columns below are each type's shipped values. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../../tests/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted map entry fails the test. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
+In [GemRB.js boot](../../../../packages/engine/src/boot.js) lines 2476–2496 (`loadGemRBINI`) and 2876–2880 (its call, the feature read and `setGameFeatures`) the setup comes from a type-indexed vendored collection. An unknown collection logs a warning and uses bg2 (`boot.js:2480–2490`). A selected collection that is present but carries no `gemrb.ini` string throws (`:2488–2490`): the fallback picks the set, not the property. Every shipped type is keyed — bg1 `boot.js:2437`, bg2 `:2437`, iwd `:2441`, how `:2446`, the EE types after them — so bg1, iwd and how each get their own setup, and the columns below are each type's shipped values. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../../tests/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted map entry fails the test. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
 
 ## Non-Boolean settings
 
@@ -166,3 +166,25 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 | EfficientORTrigger off in every column | The script interpreter still evaluates subsequent triggers inside a successful OR block. An implementation using short-circuit Boolean expressions can lose side effects.                                                                      |
 
 Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–897`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
+
+## A feature flag is read live, never cached in a field (r2116)
+
+`TextArea`'s four `GFFlags::DIALOGUE_SCROLLS` arms (`TextArea.cpp:254`, `:326`, `:348`, `:647`) each
+call `core->HasFeature`, so the port asks the canonical feature set at each use. It used to keep a
+`dialogueScrolls` field that nothing wrote: `GFFlags.DIALOGUE_SCROLLS` had **zero** references in
+`packages/engine/src` while `unhardcoded/pst/gemrb.ini` sets `DialogueScrolls = 1`, so PST and PST:EE
+took BG2's arm at all four sites — a speaker portrait was installed (and the text container shifted
+right by its width, `TextArea.cpp:300–306`) and the options block scrolled without the 500 ms
+animation instead of to `dialogScrollTarget`/`dialogBeginNode` (`GS-1`). Two tests armed the field by
+hand, which is exactly why the wiring was never noticed; they now arm the feature set.
+
+The same round swept the flag surface for parity and found it clean: the `GFFlags` enum 91 names +
+values + `count`, the 91-key `game_flags` ini table, both games' `gemrb.ini` vendored
+**byte-identical**, and the enabled set per profile 92/92 for iwd2 and pst. `pstee` and `iwdee` are
+port-only profiles with no oracle directory to compare, and their measured sets are recorded.
+
+Two more defects from this round's game-specific lane are the same shape — a value's _type_ or its
+_presence_ decided by truthiness: `CheckFeatCondition`'s op default tested the value where
+`GUIScript.cpp:10238` tests the pointer (a present `0` is `LESS_OR_EQUALS`, not `GREATER_OR_EQUALS`;
+shipped `featreq.2da` only uses `*`/1/2, so it was latent), and `ModalFeat` was transcribed with 8 of
+its 16 `PCStatStruct.h:78–97` names.

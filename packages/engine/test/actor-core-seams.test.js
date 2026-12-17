@@ -9,6 +9,7 @@ import test from "node:test";
 import { FT } from "../src/core/DisplayMessage.js";
 import { GFFlags } from "../src/core/globals.js";
 import { getDictionary, setSpellCore } from "../src/core/Interface.js";
+import { signedStat } from "../src/core/ie_types.js";
 import { Point } from "../src/core/Region.js";
 import {
 	Actor,
@@ -156,7 +157,11 @@ test("UpdateFatigue: luck from fatigmod, and a rested PC loses the fatigue icon 
 	actor.verbalConstant = () => {};
 	actor.updateFatigue();
 	assert.deepEqual(added, [PI.FATIGUE]);
-	assert.equal(actor.Modified[IE.IE_LUCK], -1, "the fatigmod luck penalty applies");
+	assert.equal(
+		signedStat(actor.Modified[IE.IE_LUCK]),
+		-1,
+		"the fatigmod luck penalty applies (signed view of the ieDword)",
+	);
 	luck = 0;
 	actor.updateFatigue();
 	assert.deepEqual(removed, [PI.FATIGUE], "PI_FATIGUE, not undefined");

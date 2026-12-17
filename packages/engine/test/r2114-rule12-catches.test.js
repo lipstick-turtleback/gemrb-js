@@ -48,6 +48,13 @@ const ALLOWED = new Map([
 	// The host's own log console: writing to storage that failed is not an error to report.
 	["apps/game/log-console.js#0", "log-console storage is unavailable, defaults stand"],
 	["apps/game/log-console.js#1", "log-console storage is unavailable, filter is in-memory"],
+	// The debug save bundle's manifest is optional metadata (apps/game/debug-save-transfer.js):
+	// a damaged one becomes the `unreadable` field and the *import* logs it before installing a
+	// byte, so the reason is refused into a value instead of a log line (rule 12).
+	[
+		"apps/game/save-bundle.js#1",
+		"manifest parse failure travels in `unreadable`; the import logs it",
+	],
 ]);
 
 /** Drop comments, keeping strings and their braces intact. */

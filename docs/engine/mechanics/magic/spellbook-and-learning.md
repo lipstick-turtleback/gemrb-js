@@ -236,6 +236,22 @@ That row can capture a Cavalier mask passed through the shared fighter
 callback, causing `ApplyKit` to use the base paladin CLAB
 (`Actor.cpp:803–809`). The port retains GemRB's lookup order.
 
+## Erase, and the index it removes (SPBK-1, recorded r2103)
+
+`OpenMageSpellRemoveWindow` takes the **book** index and hands it to `GemRB.RemoveSpell(globalID, type,
+level, Index)`, whose `Index` indexes `spellbook.GetKnownSpell(type, level, index)`
+(`GUIScript.cpp:8613–8637`). The oracle's window stores the **display** position instead
+(`GUIMG.py:203–218`: sort by name, then `spell['CurrentIndex'] = i`) and passes that on, so on
+BG2/BGEE — the only games that sort — GemRB erases the spell at the clicked _position_, not the clicked
+spell. The port stores the book index (`GUIMG.js`'s `CurrentIndex: knownSpells[i][1]`), i.e. it erases
+the spell the player picked. This is a **kept deviation** with a player-visible justification (the
+oracle's version is a defect on sorted lists), recorded here, in the ledger and in `decisions.md` per
+rule 25; `gui-spellbook-window.test.js` pins the behaviour ("Erase removes the displayed spell").
+
+**`GetMemorizedSpells` keeps the CRE's bytes** (`Spellbook.py:140–145`): the resref is _not_ folded to
+lower case, because the aggregated list is compared against `contingx`'s exclusions by resref and the
+CRE carries the engine's own case (SPBK-2, fixed r2103).
+
 ## Port
 
 The engine ports the subsystem this page describes:
@@ -346,3 +362,57 @@ checkable: a CharGen scene that owns a real `Spellbook` and walks
 quick-button/Records fixture; neither exists yet, and the `.py` itself is never
 executed by this tree. Treat their cites as unverified until such a pass reads
 them against the oracle the way the `Actor::LearnSpell` table above now is.
+
+## The picker's chargen limbs — five defects, fixed in r2096 (SPB-1…5)
+
+The spell-selection UI (`GUIScripts/LUSpellSelection.py` ↔
+`GUIScripts/LUSpellSelection.js`) was audited with the shipped `GUICG.chu` in hand
+(read-only boot of BG2:EE, window 7 parsed, 13 ids resolved). `core/Spellbook.js`
+came back clean — 44 probe assertions over 10 function groups, 0 mismatches, and
+every cast-slot/casting-stance path read line by line — and so did
+`Actor::LearnSpell` and the scribing helpers. **Five UI defects** were found, all
+measured against real data and all P3/P4, none caught by the 24 pins as they stood:
+
+- **SPB-1 (P3).** `UpdateScrollBar` (:228) compares the spell count against
+  `ButtonCount` (24) **+ `ExtraSpellButtons()`** (:686 — one outside chargen, zero
+  inside it), while the port compared against the _drawn_ count. A 25-spell
+  chargen page therefore never scrolled and its 25th spell was unreachable;
+  `extraCount` is measured from `ButtonCount`, and the level-up step is the
+  five-wide row even on IWD2's six-wide grid (:238–241).
+- **SPB-2 (P3).** The memorisation page must offer **only** what the learn pass put
+  in `SpellBook` — `ShowKnownSpells` disables every other button, imageless and
+  unpressable (:343–349). The port wired a handler to every refetched entry, so a
+  never-learned spell spent the single memorisation point and then memorised
+  nothing (`HasSpell(...) == -1`, :412).
+- **SPB-3 (P4).** The memorisation page's hint is `17253` (:373); the port showed
+  the learn page's `17250` (:473) on both.
+- **SPB-4 (P3).** `NewScrollBarID` is 1000 everywhere except BG2:EE's _level-up_
+  limb, which reassigns 40 (:136). On a BG2:EE chargen upstream's `GetControl(1000)`
+  is null and `UpdateScrollBar` returns (:226–227); the port read control 40 — a
+  real authored ScrollBar, range `[0,279]` — and scrolled a grid upstream cannot.
+- **SPB-5 (P3).** Classic Cancel is **29** with no game branch (:116–121). BG2:EE
+  authors no 29, so upstream enables no cancel button and no Escape on that page;
+  the port's `ee ? 42` was an invention presented as upstream's, and control 42 is a
+  real button that wiped every known spell and jumped to `CharGen6`.
+
+All five are fixed and pinned by `r2096-spellbook-chargen.test.js`, a scene that registers a
+`GUICG` main window with the `ScriptEngine` (so `getWindow(0, "GUICG")` resolves and
+`positionCharGenWin` runs), authors only the ids the shipped CHU really has, and drives
+`openSpellsWindow(…, { chargen: true })` — the headless chargen scene the round-8 audit said was
+missing. Three of its four cases fail against the pre-r2096 code (`SPB-1` scrollbar hidden at 25
+spells, `SPB-4` control 40 resolved, `SPB-2/3` the never-learned entry pressable and the wrong
+hint), so the law is exercised rather than asserted.
+
+## The memorisation refusal (r2114)
+
+`Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
+is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
+and says nothing, while the only callers (`GUIMG.js:491`, `GUIPR.js:348`) act on `true` and show
+nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
+logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
+in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
+re-flagging the same records, the partial-rest `~0` mask no-op, the add/remove writes the picker
+reads (65/65), level-up slot grants for mage/specialist/kit/cleric/druid/multi (52/52) and the GUI
+capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
+[Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)

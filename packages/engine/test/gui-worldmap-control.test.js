@@ -126,6 +126,11 @@ const setup = ({
 		getDictionary: () => dict,
 		getString: (ref) =>
 			ref === 184 ? "Travel" : ref === 100 ? "Beregost" : ref === 0xffffffff ? "" : "",
+		// `core->GetString(HCStrings::TravelTime)` resolves the enum ordinal through
+		// `strings.2da` (`WorldMapControl.cpp:247`, `DisplayMessage.cpp:112–125`): the raw getter
+		// above answers TLK 184, which on a real install is a dialogue line, so a tooltip that
+		// says "Travel" came from the wrong seam (round-52 WMT52-1).
+		getHCString: (idx) => (idx === 184 ? "Traveling Hours" : ""),
 		displaymsg: {
 			getColor: (i) => (i === GUIColors.MAPICNBG ? MAPICN_COLOR : MAPTXT_COLOR),
 		},
@@ -261,7 +266,8 @@ test("WorldMapControl DrawSelf: MOS at origin-Pos, icon flags/tints, then captio
 	const r2y = 3 - 20 + (40 - 1); // 22
 	assert.deepEqual(print.r.origin, new Point(r2x + Math.trunc((20 - ts.w) / 2), r2y + 10));
 	assert.deepEqual(print.r.size, ts);
-	assert.equal(print.colors.fg, control.hoverAnim.current);
+	// PrintColors copies its colours (Font.h:82–88), so the tint is equal, not the same object
+	assert.ok(print.colors.fg.equals(control.hoverAnim.current));
 	assert.ok(print.colors.bg.equals(MAPTXT_COLOR));
 });
 
@@ -426,7 +432,7 @@ test("WorldMapControl OnMouseOver: walkable hit, normal cursor, TravelTime toolt
 	assert.equal(control.onMouseOver(new Point(50, 40), {}), true);
 	assert.deepEqual(cursors, [44, 0]); // GRAB then NORMAL
 	assert.equal(control.Area, e);
-	assert.equal(control.tooltip, "Travel: 5");
+	assert.equal(control.tooltip, "Traveling Hours: 5");
 
 	// empty spot clears the tooltip and the pointed area
 	assert.equal(control.onMouseOver(new Point(5, 5), {}), true);

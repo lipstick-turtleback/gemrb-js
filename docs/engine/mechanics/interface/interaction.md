@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2348–2355`) and in the cursor update (`:2866–2875`) —
+`performActionOn` (`GameControl.js:2351`) and in the cursor update (`:2866–2875`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -175,7 +175,7 @@ door outlines. The port combines them with GemRB's Alt and touch draw flags
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:977`), which puts the band far outside
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:983`), which puts the band far outside
 the world viewport — the browser window edge is not the screen edge. The engine default is 5
 (`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
 move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
@@ -208,7 +208,7 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/platform-web/src/sdl-video.js:143–144`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2267–2287`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2273`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -286,7 +286,7 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 `SetCursor(nullptr)`.
 
 `DrawTooltip` (`:531–586`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
-(:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
+(:538–540); `ToolTipDelay` applies **only while the text is empty** (:543); the `DS_TOOLTIP`
 sound plays once per reset, after stopping the previous handle and only when the text is non-empty
 (:557–568, pinned in [the engine's tooltip-sound test](../../../../packages/engine/test/r1486-tooltip-sound.test.js));
 then the position is clamped with
@@ -301,10 +301,18 @@ an 18×10 text gives `halfW = 25`, `halfH = 16`, so a hint at the top-left corne
 bottom-right lands at `(screen.w − 25, screen.h − 16)`, and on a screen narrower than
 `2 · halfW` the `hi < lo` case yields `lo` because `Clamp` is `max(lo, min(n, hi))`
 (`includes/globals.h:263–266`). The same file pins the three draw-side laws that make the
-hint readable: the 500 ms `ToolTipDelay` applies **only while the text is empty** (so the
-first paint is exactly at `TooltipTime + 500`, and a redraw with the text already up is
-immediate), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no arrow while
-`TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes back.
+hint readable: `ToolTipDelay` applies **only while the text is empty** (so the first paint is
+exactly at `TooltipTime + delay`), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no
+arrow while `TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes
+back. Two corrections the probes measured (**TT30-2/3**, r2122): **the delay is not 500 ms** — it is
+`Interface::ApplyTooltipDelay` (`Interface.cpp:4259–4276`, applied at `:479`): `Tooltips × 25` for
+everything but PST (`× 21`, and `0 → 0`), with the highest setting meaning _never_;
+a real BG2:EE boot with `Tooltips` 50 therefore waits **1250 ms**. And the constant does **not** only
+gate the first hint: the text is sticky, because `DrawTooltip` re-arms `TooltipTime` only while a press
+is held and the hint only changes when `TooltipTime` does — measured `t=1380` painting `T1` while `T2`
+was already hovered, a press at `t=1390` refreshing to `T2`, nothing-hovered keeping it at `t=1400`,
+and a press at `t=1410` clearing it. Upstream behaves the same, so the stickiness is the law, not a
+bug (and it is what makes an F1–F16 `Button::TooltipText` readable at all).
 
 The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
 hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,
@@ -320,8 +328,35 @@ and `setText` re-arms the unroll through `background->Reset()` (`:98–99`, `:22
 The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
 `hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
 `Tooltip` strref and an equipped item's `tooltips.2da` entry (`ItemMgr.h:29 tooltipTable`,
-`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
-world-space actor tooltip exists anywhere upstream.**
+`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **A
+world-space actor hint does exist** — `GameControl::TooltipText` (`GameControl.cpp:1189–1254`) builds
+`Name\nHP/MaxHP` (or `Name\n<injured>` for a wounded creature) and is reachable because
+`Interface.cpp:879` parents the game control on the game window, so `Window::TooltipText` asks it while
+the pointer is over the world. The port implements it; measuring it was TT30-1's whole finding (12
+assertions, the doc said otherwise).
+
+### Who may hold the keyboard
+
+`Window::DispatchKey` sends a key to `keyView` and then to the window's event proxy
+(`Interface.cpp:878–882`), so **the focus answer of a view is a routing decision**, not a cosmetic flag:
+a view that cannot lock focus is not a key target at all. Two overrides carry the whole of it, and both
+are one line upstream:
+
+- **`GameControl::CanLockFocus()` is `return true`, unconditionally** (`GameControl.h:138`). The base
+  view answers `!(flags & (IgnoreEvents|Disabled))` (`View.cpp:643–648`), and entering a dialog or a
+  cutscene _sets_ `IgnoreEvents` (`GameControl.cpp:2706,2786`) — so a port that inherits the base answer
+  drops the world view's focus exactly when the world must keep it: Space stops pausing, `=`/digits stop
+  selecting, and ESC falls through to `Window::OnKeyPress`'s arm that hides the game window (KEY30-1,
+  r2122).
+- **`SpanSelector::CanLockFocus()` is `false`** (`TextArea.h:111`). The dialog option rows are a click
+  target; letting them lock the focus means a click on the option _margin_ takes the keyboard, and the
+  next typed character is dispatched to a view with no text target (KEY30-2, r2122).
+
+`EventMgr`'s repeat counter is `static unsigned char` (`EventMgr.cpp:190`), so a held key's
+`e.repeats` wraps 255 → 0 → 1 and the hotkey chain re-fires every 256 presses (KEY30-3, r2122). The
+live hotkey law is `RegisterHotKeyCallback`/`UnRegisterHotKeyCallback` plus `WindowManager::HotKey`;
+`Interface::KeyPressed`, `WindowManager::OnSpecialKeyPress` and `EventMgr::RegisterKeyPressCallback` do
+not exist in this master (disproved by measurement, round 32).
 
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
@@ -355,7 +390,7 @@ globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](../world/doors.md) §8),
 not the click's. ToggleDoor carries its own walk limb
-(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:424`, `Actions.cpp:2651`) and re-waits
+(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:431`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
 
 ## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
@@ -414,3 +449,77 @@ queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
 a live area and an input device; `docs/tests/world/doors.md`'s test pins the
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
+
+## The portrait pane re-derives its slots every refresh (r2116)
+
+`GUIPortraitWindowUpdate` walks `GetPortraitButtons(Window)` **on every call**
+(`PortraitWindow.py:385`), and that walk is what _creates_ the generated slots: when the party is
+larger than the six authored controls, `GetPortraitButtons` appends `controlId 1000+i` buttons for
+the rest, up to `MaxPartySize` (`:96–140`; the config is clamped to 1..10 at
+`InterfaceConfig.cpp:178–179`). The port captured the button list once, when the pane was bound, so a
+party that grew past six afterwards never got slots 6…9: no picture, no HP overlay, no status icons,
+and **no way to select those members from the bar at all** (`PORT26-PT-1`). The pane now re-derives
+the list each refresh and runs the one-time setup per button through a `WeakSet`, so the actions and
+anchors are bound exactly once and a new slot appears on the first refresh after the party grows.
+
+Two neighbouring laws from the same round: the blood overlay is set through
+`Button.SetHorizontalOverlay`, whose binding clamps its argument to `[0,1]` before the call
+(`GUIScript.cpp:2452–2457`) — with `hp > maxHP` the port stored clip 2 and
+`Button::SetHorizontalOverlay`'s `Clipping > clip` restart test (`Button.cpp:671`) restarted the tint
+animation every refresh (`PORT26-PT-2`). And the port keeps one documented deviation:
+`PortraitWindow.py:387` tests only `pcID > GetPartySize()`, while the port also requires a resolvable
+actor, because a roster with an `InParty` hole (`Game::DelPC`, `Game.cpp:259–274`, splices without
+renumbering) makes upstream draw a blank slot and then raise `Actor not found` from `GetPlayerName`
+(`PORT26-PT-3`).
+
+Nothing else can drop a portrait: the leave path — sheet → Reform Party → Remove → confirm →
+`GemRB.LeaveParty` → `Game::LeaveParty` — matches the oracle end to end (74/74 roster, 75/76 reform,
+75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
+`portrait.2da` swap) cannot fire from the party bar.
+
+## Overhead text runs on the live clock, and the option sliders quantise (r2117)
+
+Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both pinned in
+`r2117-round27-pins.test.js`:
+
+- **A floating string's lifetime scales with the frame rate.** `OverHeadText::SetText`'s queue gap is
+  `(150 + 30·lines) · TicksPerSec / DefaultTicksPerSec` (`OverHeadText.cpp:51`) and the display
+  start is `core->Time.Ticks2Ms(gameTime)` (`:140`), i.e. `ticks·1000/DefaultTicksPerSec` in an
+  `unsigned int` (`Interface.h:116`). The port's `OverHeadText.svc()` hard-coded `ticksPerSec = 15`, so
+  with any non-default Maximum Frame Rate a string lived 1800 ms instead of the clock's
+  `1800·ticksPerSec/15` (3600 ms at 60 fps), the PST anti-overlap gap never scaled, and an out-of-range
+  tick count did not wrap. It now reads the live clock and keeps 15 only as the fallback
+  (SCREENTEXT-27-1/2).
+- **A slider option is `factor · knob`, written back on bind.** `Control_SetVarAssoc`
+  (`GUIScript.cpp:1863–1880`) binds, then for a slider runs `UpdateState(value)` and stores
+  `factor · GetPosition()` (`Slider.cpp:84–90`). `UpdateState` divides by the factor and **keeps the
+  knob where it is when the step exceeds `KnobStepsCount`** — so a config value past `steps·factor`
+  persists a value derived from the current knob, not the config value. Opening Gameplay Options on
+  BG2:EE therefore writes `Keyboard Scroll Speed = 0` (64 with 11 steps and factor 5); that is upstream's
+  own wart and the port keeps it. The page used to clamp into range before the bind and restore the raw
+  value after it, which is a different law twice. 17 slider sites share `optSlider`, and
+  `gameplayOptionDefaults` now agrees with the vendored `unhardcoded/shared/defaults.ini`
+  (OPT-27-1/2). The Hotkeys stub is one function (`GUIOPT.py:528–531`), not two (OPT-27-4).
+
+## The window pack and the scroll bar's value law (r2118)
+
+- **The pack is chosen by the script, from the screen and the install.** `GUICommon.GetWindowPack()`
+  (`GUICommon.py:21–53`) reads `SV_WIDTH`/`SV_HEIGHT`, `GameCheck.IsPST/IsBG1/IsAnyEE`,
+  `HasWideScreenMod()` and `HasResource(pack, RES_CHU, 1)`, and returns `GUIW20` (h≥1500) → `GUIW19`
+  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
+  `GUIW08` @600 → the family default (`GUIWORLD` for PST, `GUIW` otherwise); a wide-screen-modded
+  non-BG1/PST install always takes `GUIW10`. The port now answers this from both GUI facades
+  (`GUICommon.windowPack(svc)`), so a host-less boot resolves the same pack a hosted one does, and the
+  host asks the engine (`eng.getWindowPack()`) instead of computing its own. **One deviation, marked
+  and ledgered:** the EE arm's final `GUIW10` is guarded by the same `HasResource` probe as the
+  branches above it, because PST:EE ships only `GUIWORLD` and `GUIW08` — unguarded, PST:EE called
+  `LoadWindow` on a pack that does not exist and had no HUD at all (WP28-2).
+- **A scroll bar's range and value are `value_t`, and `Clamp<int>` narrows before clamping.**
+  `Init` stores `SliderPxRange()` through `SetValueRange(0, …)` as an unsigned value (a bar shorter
+  than its chrome gets 4294967281, not −15); `AxisPosFromValue` uses `std::round`'s
+  away-from-zero tie rule; and `ScrollBySteps` narrows **both** range endpoints to `int` before the
+  clamp (`ScrollBar.cpp:88–91`, `globals.h:263–266`), so a bar still on `BindDictVariable`'s default
+  `(0, value_t max)` collapses to 0 rather than stepping. The press branches of `OnMouseDown` issue no
+  repaint of their own — the only redraw comes from `SetValue` when the value actually moves
+  (`Control.cpp:124–130`). `Font::StringSizeWidth` truncates **every** glyph advance to `ieWord`
+  (`Font.cpp:551`), the first one included (TA28-1…5).

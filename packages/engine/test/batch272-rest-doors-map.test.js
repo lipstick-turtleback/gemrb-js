@@ -52,6 +52,10 @@ test("Map.changeMap extended-night tileset swap (Map.cpp:3449)", () => {
 			DayNight: dayNight,
 			changeMapTileset: (m, day) => {
 				swaps.push(day);
+				// AREImporter::ChangeMap (:413) is what sets DayNight on the success path — the
+				// port's changeMapTerrain does the same; Map::ChangeMap only touches it inside the
+				// night-failure fallback (CLK25-02, r2115).
+				m.DayNight = day;
 				return true;
 			},
 		});

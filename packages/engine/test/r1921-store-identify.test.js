@@ -149,6 +149,8 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 		setVar: (name, value) => vars.set(name, value),
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ITEM,
 				getAnySprite: () => null,
 				getFactoryResource: () => null,
@@ -267,7 +269,11 @@ function frameSpy() {
 	};
 	return {
 		calls,
-		gameData: { getFactoryResource: (resref) => (resref === "GUISTMSC" ? af : null) },
+		gameData: {
+			getFactoryResource: (resref) => (resref === "GUISTMSC" ? af : null),
+			freeItem: () => {},
+			getItemSound: () => null,
+		},
 	};
 }
 

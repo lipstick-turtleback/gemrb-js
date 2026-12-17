@@ -85,7 +85,7 @@ console.assert(classicHints(probes, ["bg1", "bg2", "iwd"]).weight === 0);
 
 All weights in this example are small positive integers. The JavaScript binding narrows submitted weights to signed 32 bits. No clocks or random draws participate. The demo flag is separate from the winning hint.
 
-## grb-js selection and differences
+## GemRB.js selection and differences
 
 Read [detectGameType and readEngineMode](../../../../packages/engine/src/core/Resources/game-sources.js), [boot registry](../../../../packages/engine/src/boot.js) and [hint state](../../../../packages/engine/src/plugins/GUIScript/GUIScript.js) together. The implemented branch order supersedes older comments that describe an engine.lua-only heuristic.
 

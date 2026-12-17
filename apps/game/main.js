@@ -24,10 +24,8 @@ import {
 	getFogRenderer,
 	getMusicLoop,
 	getWindowManager,
-	getWindowPack,
 	getWorldMapNames,
 	HCStrings,
-	hasWideScreenMod,
 	IE,
 	isBG2OrEE,
 	LOG_LEVEL,
@@ -77,9 +75,8 @@ mountDebugDrawer();
 mountSettingsMenu();
 mountRangeReadouts();
 
-/** Top-bar "View" popover (index.html #settings-menu): zoom, shader, volume. Host chrome
- * only — each control keeps its own id binding. Closes on Escape, outside click, or the
- * toggle; game hotkeys never fire while a control inside has focus. */
+/** Host settings for zoom, shaders and sound. Close on Escape, focus leaving the
+ * controls, an outside click or a second press of the toggle. */
 function mountSettingsMenu() {
 	const menu = document.getElementById("settings-menu");
 	const toggle = document.getElementById("settings-toggle");
@@ -90,14 +87,16 @@ function mountSettingsMenu() {
 	const setOpen = (open) => {
 		menu.hidden = !open;
 		toggle.setAttribute("aria-expanded", String(open));
-		toggle.classList.toggle("on", open);
 	};
 	toggle.addEventListener("click", () => setOpen(menu.hidden));
 	document.addEventListener("pointerdown", (e) => {
 		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
 	});
-	menu.addEventListener("keydown", (e) => {
-		if (e.key === "Escape") {
+	toggle.parentElement.addEventListener("focusout", (e) => {
+		if (e.relatedTarget && !toggle.parentElement.contains(e.relatedTarget)) setOpen(false);
+	});
+	toggle.parentElement.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !menu.hidden) {
 			setOpen(false);
 			toggle.focus();
 		}
@@ -140,7 +139,6 @@ function mountDebugDrawer() {
 	const apply = () => {
 		drawer.hidden = !st.open;
 		toggle.setAttribute("aria-expanded", String(st.open));
-		toggle.classList.toggle("on", st.open);
 		for (const b of drawer.querySelectorAll("[data-dtab]")) {
 			const on = b.dataset.dtab === st.tab;
 			b.classList.toggle("on", on);
@@ -201,6 +199,7 @@ import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
@@ -373,7 +372,9 @@ function cleanupSprites() {
 // Dedup'd missing-resource diagnostics: silent marker fallbacks hid broken art
 // (e.g. AR0604 girl/boy bodies). Warn once per unique resource so the dev console
 // surfaces missing sprites/animations without per-frame spam.
-// The set is cleared per area (cleanupSprites) so each area re-reports its gaps.
+// The set is cleared per area (cleanupSprites) so each area re-reports its gaps, and
+// at each boot, so a second Open re-reports what the first one already did instead of
+// inheriting its suppression (RB-R25-5, r2115).
 const warnedResources = new Set();
 const warnMissing = (msg) => {
 	if (warnedResources.has(msg)) return;
@@ -392,6 +393,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard?.abort();
 	activeTeardown?.(); // stop the previous boot's frame loop + observers (H-1)
 	activeTeardown = null;
+	// The previous engine is one Interface (Engine boot); close it so an in-flight load of
+	// that engine refuses on *its own* lifetime rather than on whichever engine the
+	// process-wide core->GetGame() holder points at (SAVELOAD24-F3, r2114).
+	window.__grbBoot?.close?.();
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
@@ -839,16 +844,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
 	});
 	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
-	const hudPack = getWindowPack({
-		width: canvas.width,
-		height: canvas.height,
-		isAnyEE: eng.isEE,
-		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
-		// GUICommon.py:44 — upstream asks GameCheck.HasWideScreenMod() itself; the engine
-		// facade answers it from weidu.log through boot's readTextFile seam (wave-17 S6-10),
-		// so the host computes no policy of its own.
-		hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc()),
-	});
+	// GUICommon.GetWindowPack (GUICommon.py:21–53) is the engine's law: the same pack the GUIScripts
+	// ask their facade for is the one this CHU loader opens, so the host computes no policy of its
+	// own (it used to pass `isAnyEE: eng.isEE` alone, which asked PST:EE for a GUIW10 it does not
+	// ship — no HUD at all; WP28-2, r2118).
+	const hudPack = eng.getWindowPack();
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
 	// Interface::Init (Interface.cpp:1086–1092, Video::SetEventMgr Video.cpp:166–171): the
@@ -910,7 +910,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 	}
 	setStatus(pregame ? "start menu…" : "dev entry…");
-	emptyEl.style.display = "none";
+	emptyEl.hidden = true;
 	let entry;
 	try {
 		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
@@ -924,7 +924,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!entry || keyboard.signal.aborted) {
 			preparedHud.manager.dispose();
 			eng.cache.dispose();
-			if (!keyboard.signal.aborted) emptyEl.style.display = "";
+			if (!keyboard.signal.aborted) emptyEl.hidden = false;
 		}
 	}
 	if (keyboard.signal.aborted) return;
@@ -1475,7 +1475,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	saveButton.disabled = !saves;
 	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
 	let manualSavePending = false;
-	const saveOperation = async (write, success, failure) => {
+	// One save entry point at a time. Interface::SaveGame is not re-entrant: a second writer
+	// would swap the save draft out from under the running one, so the HUD save, the
+	// quicksave and the Debug drawer's export all pass through this gate.
+	const withSaveGate = async (task) => {
 		if (manualSavePending || saveButton.onclick !== openSaveScreen) {
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
@@ -1484,13 +1487,25 @@ async function boot(gameFilesystem, label, source = {}) {
 				"Save request ignored: {}",
 				manualSavePending ? "another save is in progress" : "this game is no longer active",
 			);
-			return false;
+			return null;
 		}
 		saveButton.disabled = true;
 		loadButton.disabled = true;
 		manualSavePending = true;
 		try {
-			const result = await saves.commitNow(write);
+			return await task();
+		} finally {
+			manualSavePending = false;
+			if (saveButton.onclick === openSaveScreen) {
+				saveButton.disabled = false;
+				loadButton.disabled = false;
+			}
+		}
+	};
+	const saveOperation = async (write, success, failure) => {
+		try {
+			const result = await withSaveGate(() => saves.commitNow(write));
+			if (result === null) return false;
 			mainLogger.event(
 				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
 				"SaveGame",
@@ -1511,12 +1526,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			if (saveButton.onclick === openSaveScreen) setStatus(`${failure} (${error.message})`);
 			return false;
-		} finally {
-			manualSavePending = false;
-			if (saveButton.onclick === openSaveScreen) {
-				saveButton.disabled = false;
-				loadButton.disabled = false;
-			}
 		}
 	};
 	// The HUD mount reuses the pack and panes MessageWindow.OnLoad loaded before
@@ -1650,6 +1659,34 @@ async function boot(gameFilesystem, label, source = {}) {
 		location.assign(url.toString());
 	}
 	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
+	// Debug drawer › Save file: get the running game's state off the machine, and bring one
+	// back (port addition — host tooling, no GemRB counterpart; decisions.md 2026-12-15).
+	// The export runs the engine's own save writer (SaveGameIterator.cpp:387–450) at whatever
+	// moment the game is in and writes the slot it produced to one ZIP instead of browser
+	// storage; the import installs a picked ZIP into save storage and loads it through
+	// loadFromSlot, so nothing bypasses Interface::LoadGame.
+	const debugTransfer = createDebugSaveTransfer({
+		eng,
+		saves,
+		runSave: withSaveGate,
+		screenshotPreview,
+		loadFromSlot,
+		setStatus,
+		log: mainLogger,
+	});
+	const exportSaveButton = document.getElementById("debug-export-save");
+	const importSaveButton = document.getElementById("debug-import-save");
+	if (exportSaveButton && importSaveButton) {
+		exportSaveButton.disabled = false;
+		importSaveButton.disabled = false;
+		exportSaveButton.onclick = () => void debugTransfer.exportSave();
+		importSaveButton.onclick = () => void debugTransfer.importSave();
+		if (!saves) {
+			for (const button of [exportSaveButton, importSaveButton]) button.title = saveUnavailable;
+		}
+	} else {
+		mainLogger.warning("SaveGame", "Debug drawer has no save-file buttons to bind");
+	}
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
@@ -1804,7 +1841,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	drawWorld();
 
-	emptyEl.style.display = "none";
+	emptyEl.hidden = true;
 	setStatus(
 		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
@@ -1841,7 +1878,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 		if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
 		worldBuf = sceneBuf = null;
-		eng.cache.dispose();
+		// `~Interface` for the engine that is ending (Interface.cpp:676–699): the cache dispose
+		// alone left the boot's module-level closures (the ITM `proftype` cache, `boot.js`'s
+		// `activeResourceCache`, the PVRZ page source) to be released *during* the next boot, so a
+		// re-boot held two graphs at once (CACHE28-2/6). `frame()` returns on `loopCtl.stopped`
+		// above, so nothing touches the torn-down interface; the call is idempotent with boot's
+		// own step 0.
+		eng.dispose();
 	};
 	activeTeardown = teardown;
 
@@ -2113,7 +2156,7 @@ function offerImport(label) {
 					),
 			});
 			setStatus(
-				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “▶ Play”`,
+				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “Play copy”`,
 			);
 			importButton.hidden = true;
 		} catch (err) {
@@ -2138,7 +2181,7 @@ async function offerImported() {
 	const latest = imports[0];
 	if (!latest) return;
 	playImportedButton.hidden = false;
-	playImportedButton.textContent = "▶ Play";
+	playImportedButton.setAttribute("aria-label", `Play browser copy of ${latest.label}`);
 	playImportedButton.title = `Play from browser copy: ${latest.label} — ${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
 	playImportedButton.onclick = () =>
 		boot(
@@ -2148,9 +2191,12 @@ async function offerImported() {
 		).catch(reportBootFailure);
 }
 
-document.getElementById("pick").addEventListener("click", async () => {
+async function openGameFolder() {
 	if (!("showDirectoryPicker" in window)) {
-		setStatus("File System Access unavailable — use ?game=<url>");
+		const message =
+			"Folder access unavailable. Use Chrome or Edge on desktop, or open ?game=<url>.";
+		mainLogger.warning("Host", message);
+		setStatus(message);
 		return;
 	}
 	try {
@@ -2168,7 +2214,9 @@ document.getElementById("pick").addEventListener("click", async () => {
 	} catch (err) {
 		if (err?.name !== "AbortError") reportBootFailure(err);
 	}
-});
+}
+document.getElementById("pick").addEventListener("click", openGameFolder);
+document.getElementById("start-folder").addEventListener("click", openGameFolder);
 
 const startupParams = new URLSearchParams(location.search);
 const gameUrl = startupParams.get("game");

@@ -540,9 +540,9 @@ The browser also cancels it on lost capture
 (`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
 `core/GUI/Window.cpp:403–419`). The port covers the default click and
 ordinary press state, and the three laws this section used to list as pending are
-ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–447`,
+ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,336–347,437–449`,
 by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
-(`Button.js:697–791`, by `packages/engine/test/gui-dragop.test.js:128`), and the
+(`Button.js:782–806`, by `packages/engine/test/gui-dragop.test.js:128`), and the
 checkbox/radio dictionary updates (`Button.js:215–233`, by
 `packages/engine/test/gui-dictvar.test.js:75`).
 

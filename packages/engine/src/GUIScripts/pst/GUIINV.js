@@ -41,8 +41,10 @@ import {
 	buttonSetPicture,
 	controlSetColor,
 	dropDraggedItem,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
+	getPlayerStat,
 	getSlotItem,
 	getSlotType,
 	isDraggingItem,
@@ -309,12 +311,12 @@ export function refreshInventoryWindow(window, svc) {
 	});
 
 	// :172–185 — armour class and the hp pair, straight from the stats.
-	set(0x1000003a, pc.getStat(IE.IE_ARMORCLASS));
-	set(0x1000003b, pc.getStat(IE.IE_HITPOINTS));
-	set(0x1000003c, pc.getStat(IE.IE_MAXHITPOINTS));
+	set(0x1000003a, getPlayerStat(pc, IE.IE_ARMORCLASS)); // :173 — GetPlayerStat narrows
+	set(0x1000003b, getPlayerStat(pc, IE.IE_HITPOINTS));
+	set(0x1000003c, getPlayerStat(pc, IE.IE_MAXHITPOINTS)); // :183 — GetPlayerStat narrows
 
 	// :187–189 — party gold.
-	set(0x1000003e, svc.gs.getGame()?.partyGold ?? 0);
+	set(0x1000003e, gameGetPartyGold({ game: svc.gs.getGame() }));
 
 	// :191–195 — the class title is clastext's LOWER cell, which is a strref
 	// (Control_SetText resolves ints through core->GetString, GUIScript.cpp:1344).

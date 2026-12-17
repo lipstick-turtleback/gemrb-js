@@ -63,7 +63,7 @@ These ledger notes were spot-checked against the tree for this plan:
   `SanitizeItem`, `ResolveRandomItem` and autopause as unported. All of them resolve in the engine,
   and the §3.3 move has since put every definition in `core/Interface.js` (`getRumour` `:1221`,
   `canUseItemType` `:1017`, `sanitizeItem` `:2858`), with `boot.js` keeping only the injection wiring.
-- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:152–158` carries
+- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:153–159` carries
   the `Game.cpp:73–74` weather particle system, and banter is pinned by `game-banter.test.js`.
 - PST `Overlay`, which the ledger lists as missing, is ported at `PSTOpcodes.js:669`.
 - `port-status.md` printed "Round **1617** · 2026-11-29" in its header after r1766; the generator now
@@ -289,7 +289,7 @@ to a JS body. The matrix is committed:
 - The flagged list is down to **8 rows / 10 flag instances**, all read and all artifacts of
   indirection (r1786, matrix §2.1). The 76 `UNCITED` rows were cite hygiene, closed r1787 (§2.2). Two read `UNCITED` again —
   `CurrentHPModifier` and `Bounce:School`, whose only cite is the comment line above the body
-  (`handlers.js:5629`, `:1413`); the census's in-body rule cannot see those, and both laws are complete.
+  (`handlers.js:5644`, `:1413`); the census's in-body rule cannot see those, and both laws are complete.
 - Rounds r1788–r1810 pinned the 274 rows in 20 batches and found **six** engine defects on the way:
   FX-10, FX-13, FX-14, FX-15, FX-16, FX-17 (`found-issues-archive.md`, all fixed with their pins).
 
@@ -767,7 +767,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
    **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
    `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
-   `boot.js:5295`, so the engine function could hand an item to a non-member; the gate (plus the `:167` MsgSys
+   `boot.js:5304`, so the engine function could hand an item to a non-member; the gate (plus the `:167` MsgSys
    clear and `:170` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
    pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
    `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
@@ -1174,7 +1174,7 @@ not host work.
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
    `.title` writes in `apps/game` are host chrome only (`main.js:348` status bar, `:1565`
    save, `:2493` imported copy, `:335` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1762–1767`; the host only hides the native pointer,
+   engine-drawn (`main.js:1768–1773`; the host only hides the native pointer,
    `style.css:589`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -1309,7 +1309,7 @@ Each capability still needs proxy code in `@grb/sdl`, a web adapter in
 
 | Item                                       | Status / plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5558`, `:6116`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:830` and drives `checkOnDeath` at `:921`. INI spawns stay PST/IWD-only (§10/§11).                                                                                                                                                                          |
+| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5563`, `:6116`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:830` and drives `checkOnDeath` at `:921`. INI spawns stay PST/IWD-only (§10/§11).                                                                                                                                                                          |
 | PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem (unchanged). If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam and record it in `decisions.md`.                                                                                                                                                                                                                                                                                                       |
 | VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                                                                                                                                                                                                    |
 | Remaining preservation parsers             | **Re-measured this wave**: of the parsers this row used to list, INI, MVE, WBM, OGG, PVRZ, TTF, MUS and WAV are ported (`INIImporter`, `MVEPlayer`, `MoviePlayer`, `OGGReader`, `PVRZImporter`, `TTFImporter`, `MUSImporter`, `WAVReader`); only **BIO, SRC and CHR** are still unported, each to land with its first consumer. Movies and sound are ported (AGENTS.md's selection rule), so nothing here stays deferred on their account; ACM renaming waits for the audio milestone. |
@@ -1476,8 +1476,8 @@ The order follows AGENTS.md "Default target and sequencing".
    in [found-issues](found-issues.md) IWD-2/IWD-3. Nothing was left to port in this item: the remaining
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
-   `gs.feats` (`GUIScript.js:3759` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:5791`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
+   `gs.feats` (`GUIScript.js:3784` `CheckFeatCondition` plus the `Feats` callback binding in
+   `boot.js:5806`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:727,738`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -1692,12 +1692,12 @@ The order follows AGENTS.md "Default target and sequencing".
    already in place for (4) — `horizontalSlot` and `applyInventoryStance` were ported with it.
    **r2012 measured slice (3) wrongly; r2013 corrected it (FA-12, `found-issues.md`).** The
    "missing" table was a grep artefact: searching for `export function <Name>` cannot see the port's
-   private helpers. In fact `ItemPress` (`InventoryCommon.js:882`), the `ConsumeItem` body
+   private helpers. In fact `ItemPress` (`InventoryCommon.js:885`), the `ConsumeItem` body
    (`:963`), `dialogItemWindow` (`:1222`), `openAbilitiesWindow` (`:1232`, upstream
    `AbilitiesItemWindow`) and `openErrorWindow` (`:1211`) are all present, and `OpenItemWindow` needs
    no wrapper — `PY_BINDINGS.EnterStore` is called where upstream calls `GemRB.EnterStore` (`:498`).
    So slice (3) is **one step after all** — and r2014 found that step is already taken: the whole
-   window exists once, as `openItemInfoWindow(svc, button, ground)` (`InventoryCommon.js:891`, header
+   window exists once, as `openItemInfoWindow(svc, button, ground)` (`InventoryCommon.js:894`, header
    citing `InventoryCommon.py:376–553, 571–603`), which folds upstream's `DisplayItem` +
    `UpdateItemDisplay` pair into one function named after the other entry point (FA-13). What is left
    for IWD2 is a **coverage read, not a port**: the description icon must be skipped on IWD1/IWD2
@@ -1750,18 +1750,18 @@ The order follows AGENTS.md "Default target and sequencing".
    same per-game-type lookup IWD2 got (GFF-1).
 2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
    `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
-   Interface.h:465–468), the read (`GAMImporter.js:1108–1115`, GAMImporter.cpp:281–287) and the write
-   with the PST early-return shape (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js`
+   Interface.h:465–468), the read (`GAMImporter.js:1117–1124`, GAMImporter.cpp:281–287) and the write
+   with the PST early-return shape (`GAMImporter.js:1341–1348`, PutFamiliars :1163–1186). `gam.test.js`
    already pins the round trip and — importantly — the fact that upstream's own reader starts four
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
-   (`AREImporter.cpp:911–915`) at `boot.js:4553`; the PST maze is the full stack — `Game.h:138–193`'s
+   (`AREImporter.cpp:911–915`) at `boot.js:4555`; the PST maze is the full stack — `Game.h:138–193`'s
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–119`, 26-byte file records vs the
-   28-byte in-memory stride), the bindings (`GUIScript.js:3598–3712`: GetMazeEntry/GetMazeHeader/
+   28-byte in-memory stride), the bindings (`GUIScript.js:3624–3737`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
-   and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
-   `AUTOMAP_INI` is the header dword at `boot.js:1583` / `AreaView.js:99`. No gap found, so nothing
+   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3018` behind `GFFlags::SPAWN_INI`; and
+   `AUTOMAP_INI` is the header dword at `boot.js:1584` / `AreaView.js:99`. No gap found, so nothing
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
@@ -2046,7 +2046,7 @@ next wave what to skip.
    before a final commit.
 8. **r2060 — the census row was a tool artefact, the seam under it was a real bug.** The last four
    `FEATURE-DROP` rows all point at `Interface.cpp`, and the first (`SanitizeItem`) is an instrument
-   artefact: the law is fully ported in `core/Inventory.js:143–187`, but `core/Interface.js:2779` is a
+   artefact: the law is fully ported in `core/Inventory.js:143–187`, but `core/Interface.js:2787` is a
    bare-call wrapper (`inventorySanitizeItem(item, svc);`) and `port-depth`'s `followForwarder` only
    follows a `return name(...)` body, so the census measured the wrapper and read every feature branch
    as missing (**UAL-1**, `open`; fixing it means resolving an import alias across scanned files and
@@ -2137,8 +2137,8 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5915`) is followed by
-    `installPythonBindings(svc)` (`GUIScript.js:4529`), which installs **every** `GemRBMethods[]` row
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5948`) is followed by
+    `installPythonBindings(svc)` (`GUIScript.js:4584`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
     `GetCombatDetails` as functions. The failure is the opposite direction, and 3× larger: **70 names
@@ -2173,7 +2173,7 @@ next wave what to skip.
 16. **r2068 — `FA-23` slice 2, and the binding that had no store.** `setGlobal`/`getGameVar` (24 sites)
     became `SetGlobal`/`GetGameVar`, and the rename immediately paid for itself: `SetGlobal`
     (`GUIScript.cpp:4111–4152`) resolved its store as `gs.getGame?.()?.variables ?? gs.variables`, and
-    **neither exists in the port** — the store lives on the runtime (`ScriptVariables`, `GSUtils.js:2147`,
+    **neither exists in the port** — the store lives on the runtime (`ScriptVariables`, `GSUtils.js:2148`,
     the peer of upstream's `GSUtils.cpp:1753–1795`). So every GUI `GemRB.SetGlobal` was the logged
     refusal `SetGlobal: no variable store`: the APPEARANCE disguise pair, PST's Specialist and the
     tutorial flag wrote nothing (`FA-24`, fixed in the same round by exposing `variables` on the
@@ -2191,7 +2191,7 @@ next wave what to skip.
     `SetMouseScrollSpeed` and `UpdateTooltipDelay` (14 sites). Four of them had **no** camel seam on
     the facade, so every old `svc.setMapnote?.()` / `svc.revealArea?.()` was the `?.`-no-op shape again;
     the journal trio was 1:1 because both sides call the same three helpers
-    (`plugins/GUIScript/GUIScript.js:2064/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
+    (`plugins/GUIScript/GUIScript.js:2083/2079/2106`). Pin: `r2069-svc-bindings.test.js` — facade
     membership, the map bindings' _named_ refusals on a menu boot (`SetMapnote: no map`,
     `RevealArea: no map`, rule 12), an empty journal reading 0, and both GUIOPT setters callable.
     **One name was deliberately left un-renamed: `createMovement`.** It has a facade-visible binding,
@@ -2276,8 +2276,8 @@ next wave what to skip.
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
     camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
-    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:758`),
-    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:555`) and `GetACStyleBonus`
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:773`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:568`) and `GetACStyleBonus`
     (`GUICommon.py:783` → `GUICommon.js:208`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
     real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
     was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the
@@ -2341,7 +2341,7 @@ next wave what to skip.
     seam now delegates to the engine's `GUIScript.js` `getSlotItem` (`GUIScript.cpp:8837–8880`), so the
     row→id translation (`:8851`), GET_ACTOR_GLOBAL's id law and the `translated` flag live in their
     GemRB home instead of being re-decided per call site; the three script sites keep the space they
-    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1331` passes a translated
+    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1346` passes a translated
     id, `:1343` a row from `GetEquippedAmmunition`). Two traps paid for on the way: **(a)** the seam
     must be a _method_, because `installPythonBindings`' `callAlias` does `fn.apply(svc, args)` — a
     `(gs, …)`-shaped arrow silently read the global id as the facade (the same `this` trap the
@@ -2462,7 +2462,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6758`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6792`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
@@ -2637,7 +2637,7 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     whose stand-in member called `eng.createMovement` — so the authored click worked and the defect hid —
     but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the plain facade, so that
     pane refused every destination. The binding behind the real name was itself broken: it read
-    `gs.game?.currentArea`, the area-name **string** (`Game.js:225`), instead of `Game::GetCurrentArea()`,
+    `gs.game?.currentArea`, the area-name **string** (`Game.js:230`), instead of `Game::GetCurrentArea()`,
     so it always answered `scriptError(…, "no map")`. The law is one module-level function in
     `plugins/GUIScript` now (feature-selected travel mode, the asynchronous `prepareArea` platform seam
     with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
@@ -3004,8 +3004,8 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     `found-issues.md` had carried "IWD1/IWD2 identify rows get `SetSprites ("GUISTMSC", 0,1,2,0,3)`; `Button` has no
     `SetSprites` port yet, so this waits for the IWD CHU sprite pack" since the store panes were read. Both halves are
     false: `SetSprites` is not a `Button` method upstream at all — it is the `Button_SetSprites` binding, and the port has
-    had `setSprites` (`plugins/GUIScript/GUIScript.js:1442`) since the GUI-script work, with two live callers
-    (`iwd2/GUIINV.js:245`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
+    had `setSprites` (`plugins/GUIScript/GUIScript.js:1461`) since the GUI-script work, with two live callers
+    (`iwd2/GUIINV.js:248`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
     `for i in range (ItemButtonCount)` loop at `GUISTORE.py:503–508`. What actually blocked the row was imaginary: the
     sprite **data** needs an IWD install, the **law** does not.
     `bindStoreIdentifyWindow` now calls `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)` between the `Index`
@@ -3033,7 +3033,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
 86. **r2167 — the audio core: 82 spans, a class-relative off-by-one and a file that was half right (DOC-14).** Four files in one family. `AudioBackend.js` counted each class from `class` where the oracle counts from `class … public:`, so every member was one line late (`STREAM_QUEUE_MIN_SIZE` `:15` for `17`, `AudioBufferFormat` `17–31` for `19–33`, `SoundSourceHandle` `40–57` for `42–59`), with two- and three-line shifts elsewhere — the "one offset per file" hypothesis died here for good. `Ambient.js` was **structural** rather than drifted: the class is `Ambient.h:23–60` (fields `48–59`), the flag macros `16–21` for `13–17`, the getters off by four — and yet its `Ambient.cpp` halves (`GetTotalGain`, `GetTotalInterval`, `GetTotalPitch`) were correct, so a blanket rewrite would have broken them. `PlaybackConfig.h` needed the same class-line correction, and `SpatialMonitor.js`'s three call-site spans were right but **anonymous** (`(:3080)` meaning `Map.cpp:3080`), which is the one defect class the guard cannot flag at all: naming them dropped the span total itself. Ratchet 103 → **89**.
 87. **r2168 — the tick loop's own arithmetic, and two more core modules (DOC-15).** `core/Interface.js` cited `Interface.cpp`'s `Main` one line early throughout — `time = GetMilliseconds()` at `:1053` for `1052`, `oneTick` `:1055`, `GameLoop()` `:1058`, `AdvanceTime` `:1061`, `lastGameUpdate = time` `:1062` — and those comments carry the _behavioural_ argument the port uses to justify its tick gate (which clock sample decides a tick, S1-18/r1740), so anyone checking it was reading the wrong side of every line; the same round fixed `InitAudio`'s monitor store (`:1146`→`1149`), the resource-data log (`:1126`→`1129`) and `worldmap = std::move(new_worldmap)` (`:2650`→`2648`). `core/BucketPriorityQueue.js` had the header field block six lines early and `Clear()` four lines early; `GUIScripts/pst/GUIJRNL.js` was correct on the quest page and drifted by sixteen lines on the beast page (`desc0` `284`→`268`, `imageKnown` `286`→`271`, `beastcount` `317`→`300`, the day count `359–365`→`349–351`). Each of the three was re-read whole rather than patched at its three flagged rows. Ratchet 89 → **76**.
 88. **r2169 — `Actor.js` had two wrong cites, and the gate had two of its own (DOC-16).** Re-reading `core/Scriptable/Actor.js` produced two real findings (`hitby` `Actor.cpp:4502`→`4501`, `InternalFlags |= IF_ACTIVE` `:4538`→`4539`) and four false suspects the _instrument_ created: `BARE` capped spans at four digits, so `(:11494–11497)` was read as `:1149` — meaning any cite into a file longer than 9 999 lines (`Actor.cpp` is 11 904) was truncated and then "verified" against the wrong line — and `fmt::format("0x{:4X}", …)` parsed as the cite `:4`. Both fixed (`\d{1,5}` plus a `(?![A-Za-z0-9])` boundary) and pinned by two new tests; seven "cites" disappeared with them, so the span total moved 6 723 → 6 716 and the ratchet 76 → **68**. A guard that mis-reads its own population is the failure mode this whole sweep exists to catch, so the fix is recorded as a finding, not a refactor.
-89. **r2170 — `boot.js` names its sources, and seven of the seventeen were wrong (DOC-17).** Earlier rounds filed `boot.js` under "attribution noise" and moved on; that was the wrong call, because a bare span whose file is _never named_ cannot be checked by anyone — the noise is the defect. Naming all seventeen found seven wrong cites (`LoadEncoding` `1608–1612`→`1609–1613`, `GetDictionary` `2012–2015`→`2010–2013`, `GetAudioDrv` `1316–1319`→`1319–1322`, `GetResRefFrom2DA` `:2628`→`Interface.cpp:4108`, `GetAudioPlayback().Play` `:498`→`1329`, `GameGetFirstSelectedPC` `5603–5613`→`GUIScript.cpp:5940`, and the "GemRB.cfg has priority" note `:2338`→`2341–2345`), two **port-self references** that looked like oracle cites (`Actor.js:11317`, `Interface.js:4420`), two more instances of the `:1052` tick-sample error r2168 fixed in `Interface.js` (`:1053`, `1060`→`1062`), and a declaration/assignment conflation (`Interface.h:317, :1519`). Ratchet 68 → **52**, and the span total drops with it (6 716 → 6 699) because seventeen bare spans became checkable named ones.
+89. **r2170 — `boot.js` names its sources, and seven of the seventeen were wrong (DOC-17).** Earlier rounds filed `boot.js` under "attribution noise" and moved on; that was the wrong call, because a bare span whose file is _never named_ cannot be checked by anyone — the noise is the defect. Naming all seventeen found seven wrong cites (`LoadEncoding` `1608–1612`→`1609–1613`, `GetDictionary` `2012–2015`→`2010–2013`, `GetAudioDrv` `1316–1319`→`1319–1322`, `GetResRefFrom2DA` `:2628`→`Interface.cpp:4108`, `GetAudioPlayback().Play` `:498`→`1329`, `GameGetFirstSelectedPC` `5603–5613`→`GUIScript.cpp:5940`, and the "GemRB.cfg has priority" note `:2338`→`2341–2345`), two **port-self references** that looked like oracle cites (`Actor.js:11322`, `Interface.js:4429`), two more instances of the `:1052` tick-sample error r2168 fixed in `Interface.js` (`:1053`, `1060`→`1062`), and a declaration/assignment conflation (`Interface.h:317, :1519`). Ratchet 68 → **52**, and the span total drops with it (6 716 → 6 699) because seventeen bare spans became checkable named ones.
 90. **r2171 — the iwd2 spell pages: right head, drifted tail (DOC-18).** `iwd2/Spells.js` (13) is the cleanest demonstration of the family pattern in the whole sweep: `SetupSpellsWindow` matches `Spells.py` line for line down to `:34` and then drifts by two, so the domain `RemoveKnownSpells` sits at `:50` (cited `48`), `LearnAnySpells` at `:51`, `BOOKTYPE` `:54`, `SetNextScript("CharGen7")` `:58` (cited `61` — the drift flips sign inside one function), the level-up hand-off `59–61` (cited `63`) and the `GetPlayerStat` level read `:68` (cited `70`). Because the port was written against a revision whose priest-spell comment block was two lines shorter, the _head_ of every span is where the reader's eye lands, and it was right — which is exactly why a spot check passes and a line-by-line re-read does not. `GUISPL.js` (3) is off by one to three (`SetState(DISABLED)` `:119` for `121`, `GetView("WIN_SPL")` `:302` for `303`, the Cancel button `13727` `:341` for `338`), `Feats.js` (2) by one (`CheckFeatCondition` return `:75`, the plus button's `SetActionInterval` `:297`). Twenty spans re-derived, eight flagged; the two header ranges were recomputed from the `def` lines rather than from the drift. Ratchet 52 → **44**, backlog 33 → 29 files, and the remaining tail is 28 files of one or two rows each behind `core/GUI/GameControl.js` (3, the other session's file — left alone by design).
 91. **r2172 — the pst GUI pages: one rebuilt whole, one a stale header, one a two-row survivor (DOC-19).** `pst/Maze.js` was off on **every** one of its 161 spans, by one to three lines, with the offset changing inside single functions (`LoadMazeFrom2da` starts one early and ends three early; `CreateMaze` has the right start, a two-line-short end and a two-line internal drift that deepens to three), so no arithmetic could repair it — the file was re-derived from the oracle and 158 spans corrected in one pass. `pst/NewLife.js` was the inverse: a correct body with a stale header whose first range ran past a 380-line file (`:354–412`) and whose Accept span stopped before `EnterGame`. `pst/FloatMenuWindow.js` hid two rows for eight rounds because `16–21` is in range and lands on the import list, not on the control ids it describes — the guard cannot see a cite that resolves to the wrong thing, which is now the third recorded face of that limit. Ratchet 44 → **39**, backlog 29 → 26 files.
 92. **r2173 — five iwd2 chargen pages, and two pointer files whose pointer could not be read (DOC-20).** `iwd2/CharGen5.js` and `CharGen7.js` are three-line re-exports whose only content is a note that the next page consumes the variable, cited as `CharGen9.NextPress :183` / `:201` — a **bare** span, resolved against the 11-line `CharGen5.py`, so it overran and the reader was sent to the wrong file; naming `CharGen9.py:181`/`:197` fixed both. `CharGen3.py` (18 lines) was cited `9–19` with every body cite one line late; `Name.py` matched to `:16` and then fell one behind for the whole control wiring block; `SPPartyFormation.py` had four stale pointer cites (`:18` for the window `:17`, the constants as `:37,41` and `:20,26,30,35`, `mpsave` at `:125` cited `:62`, `Slot` at `:51` cited `:68`). The pass also found `CharGen9.js` and `CharOverview.js` drifting one to five lines across whole blocks — queued as their own rounds instead of half-fixed. Ratchet 39 → **34**, backlog 26 → 24 files.

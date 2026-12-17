@@ -77,22 +77,36 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
   is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
-  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:436–452`)
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:443–459`)
   masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
   with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
   `stamps` pair to keep in step — the tile props own the byte.)
-- **InfoPoint link** (`:93–100`): if the door has `LinkedInfo`, look up
-  `map->GetInfoPoint(linkedInfo)` and set `INFO_DOOR` (2048,
-  `Scriptable.h:59`) on it while **closed**, clear it while **open**.
+- **InfoPoint link** (`:93–100`): look up `map->GetInfoPoint(LinkedInfo)`
+  **unconditionally** and set `INFO_DOOR` (2048, `Scriptable.h:59`) on it while
+  **closed**, clear it while **open**. There is no "if the door has
+  `LinkedInfo`" test in the C++ — an empty `ieVariable` equals any InfoPoint
+  whose script name is blank, so a door without a `linkedInfo` field still
+  marks such a region as a door (and `TileMap.cpp:277` then hides it from the
+  point hit-test). The port had the `LinkedInfo &&` guard; it is gone
+  (`D19-F1`, r2109).
   `TileMap::GetInfoPoint` (`TileMap.cpp:307–315`) is an **exact script-name
   match** (case-insensitive `ieVariable`, 32 B). `ieVariable` uses `strnicmp`
   (`ie_types.h:103`, `CString.h:184–189`), while preserving stored spelling.
   Names come from the ARE both
-  ways through `MakeVariable` (`AREImporter.cpp:988` + the InfoPoint import)
+  ways through `MakeVariable` (`AREImporter.cpp:990` + the InfoPoint import)
   = strip whitespace, preserve spelling, cap 32 B; comparisons ignore case.
   `INFO_DOOR` is the flag that makes the linked InfoPoint's cursor appear
   only when the door is open (round 69 record row §3.10). The click path and
   `Door::GetCursor` landed later (§10).
+
+The wall stencils the door swaps are a **kept deviation** (`D19-F4`, r2109). The oracle's
+`WEDImporter` reads each door row's polygon offsets into its own members
+(`WEDImporter.cpp:255–269`) and `ClosedDoorPolygons()`/`OpenDoorPolygons()` read them back
+(`:205–217`), so after the door loop the members hold the **last** door's range and
+`AREImporter.cpp:927–930` gives every door that same group — in a multi-door area all doors draw
+the last door's stencil. The port keys the groups by door name
+(`WEDImporter.js` `buildPolygonTable` → `Map.setWallGeometry`) and gives each door its own
+polygons: what the data means, visual only, marked in code.
 
 ## 3. `Door::ToggleTiles` (`Door.cpp:103–124`)
 
@@ -100,10 +114,10 @@ Flips the `DOOR_OPEN` flag (`:123`:
 `Flags = (Flags & ~DOOR_OPEN) | (State == !REVERSE_DOOR)` — BG2: open state
 ⇒ flag set) and plays the open/close sound **from `toOpen[0]`** (`:109–116`)
 when `playsound` and the sound ResRef is non-empty. The WED door-tile
-overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is
-modelled **through the flags, not a tile store**: the loop's per-cell
-`tileIndex = state` (state = `State ? !closedIndex : closedIndex`, i.e.
-`open XOR closedIndex`) is exactly what `Tile::GetAnimation()` uses to pick
+overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is a
+**tile store**: the loop writes each covered cell's `tileIndex = state`
+(state = `State ? !closedIndex : closedIndex`, i.e. `open XOR closedIndex`),
+which `Tile::GetAnimation()` then uses to pick
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
 variants needs nothing beyond the door's live state — see §14. `!` is the
 **logical** not, so the open index is 0 for any nonzero `closedIndex` and 1
@@ -124,7 +138,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
   `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
   `RadiusFixupEntry` (`PathFinder.h:200–210`) composes the same rules a second time for a circle
-  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:597–611`), pinned by
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:616–629`), pinned by
   [`doors.fixup.test.js`](../../../tests/world/doors.fixup.test.js) against a recomputation of
   the three rules, not against the port's own constants.
 - **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not
@@ -218,8 +232,8 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:1040–1041`), which queues `PickLock([-1])` or
-`RemoveTraps([-1])` (`:2134`).
+(`GameControl.js:2804–2820`), which queues `PickLock([-1])` or
+`RemoveTraps([-1])` (`:2813`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
 
@@ -337,13 +351,13 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the actor is already disarming (`:195–198`), and on the `TRAP_NPC` side match calls
   `TriggerTrap` (`:130–148`) before marking the object (`:200–209`).
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
-  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1138`; the page used to call it
+  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1150`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6451,8044`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6467,8044`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
-  (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
+  (`core/Scriptable/Door.js:471–474`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
   polygon (`core/Scriptable/Door.js:67–86`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
@@ -357,7 +371,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
   `core/GUI/GameControl.js:2468`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4698`), not a sim concept (rule 5: sim is model).
+  `core/Interface.js:4707`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 
@@ -433,7 +447,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
     reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:189`,
-    queued at `Highlightable.js:406`) and
+    queued at `Highlightable.js:407`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
     traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).
@@ -455,6 +469,12 @@ Door half of the law; the full trap-detection law (virtual table,
 `mechanics/characters/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
 for it.
 
+- The IWD2 workaround `AREImporter.cpp:918–925` is part of the door read: two `ar6051` doors act as
+  switches, so `AR6051_Lava_Switch` and `AR6051_Acid_Switch` get `DOOR_DETECTABLE` forced on with
+  `trapDetect = 30` and `trapDetected = 0`, because the original checks the bit and no script sets it
+  while the records arrive marked detected (upstream's own comment: "it's just bonkers"). Without the
+  three writes both trap doors are invisible to detection and can never be disarmed (`R15-01`, r2105;
+  pinned by `r2105-round15-pins.test.js`).
 - `Door::CanDetectTrap` (`Door.cpp:137–142`): `(Flags & DOOR_DETECTABLE)
 && Trapped` — the trap-detection difficulty word is irrelevant to the
   door override. Ported as `Door.canDetectTrap()`; `thieving.js

@@ -34,6 +34,7 @@ import { Point, Size } from "../core/Region.js";
 import {
 	changeContainerItem,
 	controlSetColor,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getSlotItem,
@@ -109,7 +110,7 @@ export function updateContainerWindow(svc = boundSvc) {
 	if (encCtx.isPST) setEncumbranceLabels(window, 54, null, pc, svc.getFont, encCtx);
 	else setEncumbranceLabels(window, 0x10000045, 0x10000046, pc, svc.getFont, encCtx);
 
-	window.getControl(0x10000036)?.setText(String(svc.gs.getGame().partyGold));
+	window.getControl(0x10000036)?.setText(String(gameGetPartyGold({ game: svc.gs.getGame() })));
 
 	// Container.py:38 — GetContainer(0) uses the first selected PC anyway.
 	container = getContainer(svc.gs, null, 0);
@@ -387,7 +388,16 @@ export function closeContainerWindow(svc = boundSvc) {
 	setGameGUIHidden(svc.gs.getGame(), hideOnClose);
 
 	// play the closing sound if applicable
+	// Container.py:236 uses LoadTable("containr") (noerror = 0), so a missing table aborts
+	// the rest of CloseContainerWindow; the port logs and continues, because a close must
+	// still restore the panes. Rule 12: the refusal is named (C-R25-6, r2115).
 	const table = svc.gs?.gameData?.loadTable?.("containr", true) ?? null;
+	if (!table)
+		Log(
+			LogLevel.WARNING,
+			"Container",
+			"CloseContainerWindow: no containr.2da; CLOSE sound skipped (Container.py:236 raises)",
+		);
 	const row = container?.Type;
 	const rowName = table?.getRowName?.(row);
 	const sound = rowName != null ? table.queryField(rowName, "CLOSE") : undefined;
@@ -449,7 +459,13 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 
 		if (!item) {
 			Log(LogLevel.WARNING, "Container", "SetItemButton: no ITM {}", slot.ItemResRef);
-		} else if (!identified || item.ItemNameIdentified === -1) {
+		} else if (
+			!identified ||
+			// Container.py:286 + GUIScript.cpp:9127–9130 — `(signed) GetItemName(false)`:
+			// the field is a raw ieDword, so an INVALID name reads 0xFFFFFFFF and the
+			// `=== -1` test only fires with the cast (found-issues TXT-1).
+			(item.ItemNameIdentified | 0) === -1
+		) {
 			setViewTooltip(svc.gs, button, item.ItemName);
 		} else {
 			setViewTooltip(svc.gs, button, item.ItemNameIdentified);

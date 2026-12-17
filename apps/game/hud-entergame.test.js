@@ -410,11 +410,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(eng.getString(mage.getVerbalConstant(Verbal.Bio)), "Mage's custom biography");
 	assert.equal(hud.manager.modalWindow()?.windowId, 17);
 	const playback = getAudioPlayback();
-	const playSpeech = playback.playSpeech.bind(playback);
+	// `GemRB.PlaySound (sound, CHAN_CHAR1, 0, 0, SND_SPEECH)` plays through `Play`, not the
+	// speech source (GUIScript.cpp:3752–3777; the SND_SPEECH flag only stops speech when the
+	// reference is None). Spying on `playSpeech` pinned the port's old DIVERGENT path
+	// (AUD-F1, r2111).
+	const play = playback.play.bind(playback);
 	const previews = [];
-	playback.playSpeech = (ref, config, interrupt) => {
+	playback.play = (ref, config) => {
 		previews.push(ref);
-		return playSpeech(ref, config, interrupt);
+		return play(ref, config);
 	};
 	mage.setSoundFolder("Male1");
 	const openVoicePicker = () => {
@@ -446,7 +450,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(mage.getSoundFolder(), "Female1");
 	assert.equal(openVoicePicker().getControl(5).queryText(), "Female1");
 	click(hud.manager.modalWindow(), 11);
-	playback.playSpeech = playSpeech;
+	playback.play = play;
 	const openScriptPicker = () => {
 		click(customize, 3);
 		const window = hud.manager.modalWindow();
@@ -620,7 +624,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(reform.getControl(2).isVisible(), true, "the current third member is shown");
 	assert.ok(reform.getControl(2).picture, "the companion slot has game portrait art");
 	assert.equal(reform.getControl(3).isVisible(), false, "the empty slot is hidden");
-	assert.equal(reform.getControl(6).isVisible(), false, "the last empty slot is also hidden");
+	// PartyReform.py:41–43 hides the FIRST empty slot and breaks: the later slots keep whatever
+	// state the window had (visible by the CHU default), which the port used to overwrite
+	// (party20-F2, r2110).
+	assert.equal(reform.getControl(6).isVisible(), true, "only the first empty slot is hidden");
 	assert.equal(reform.getControl(15).isDisabled(), true, "the exported hero cannot be removed");
 	click(reform, 2);
 	assert.equal(reform.getControl(2).borders[0].enabled, true);
@@ -1094,9 +1101,13 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		return previewSprite;
 	};
 	click(openSaveAndQuit(), 34);
-	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 0, "cancel disarms Save and Quit");
-	assert.notEqual(exitTarget(), "Start", "cancelling Save and Quit leaves the campaign");
+	// CloseSaveWindow honours QuitAfterSave on **every** close and never clears it
+	// (GUISAVE.py:308–318; the Cancel button is bound to the same function, :55). Only
+	// OpenSaveMsgWindow clears it, for a plain save (GUIOPT.py:446–447).
+	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 1, "the arm survives the close");
+	assert.equal(exitTarget(), "Start", "cancelling Save and Quit returns to Start too");
 	key(GEM_KEY.ESCAPE);
+	clearExit();
 	const confirmSaveAndQuit = (name) => {
 		click(openSaveAndQuit(), 26);
 		const confirm = hud.manager.modalWindow();
@@ -1104,18 +1115,21 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		click(confirm, 7);
 	};
 	confirmSaveAndQuit("Before exiting");
-	assert.notEqual(exitTarget(), "Start", "the running session remains until the save commits");
+	// ConfirmedSaveGame closes the page *before* it writes (GUISAVE.py:185–195), so the
+	// deferred quit — `QuitGame` only sets QF_QUITGAME (GUIScript.cpp:377–381) — is
+	// already armed when the writer runs.
+	assert.equal(exitTarget(), "Start", "the quit is armed before the write");
 	saveOutcome.resolve(false);
 	await saveOutcome.promise;
-	assert.notEqual(exitTarget(), "Start", "a failed write keeps the session open");
+	assert.equal(exitTarget(), "Start", "an armed quit is not undone by a failed write");
 	saveOutcome = Promise.withResolvers();
+	clearExit();
 	confirmSaveAndQuit("After retry");
 	assert.deepEqual(savedNames, ["Before exiting", "After retry"]);
 	assert.equal(captures, 3, "the Options path captures a preview when the list opens");
-	clearExit();
+	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 	saveOutcome.resolve(true);
 	await saveOutcome.promise;
-	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 
 	click(hud.menuWin, 7);
 	const quitOptions = getScriptingView("GUIOPT", 2);
@@ -1172,6 +1186,11 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const retryPrompt = hud.manager.modalWindow();
 	retryPrompt.setFocused(retryPrompt.getControl(1));
 	key(GEM_KEY.RETURN);
+	// GUILOAD.py:112–114 — the confirmation's Load is AbandonGame: GemRB.QuitGame, then
+	// GemRB.SetTimer(LoadGamePress, 0, 0). The host's load request is the timer's callback
+	// (SVL-1, r2104), so one timer sweep — not a game tick — reaches the navigation.
+	assert.deepEqual(loadRequests, [], "the quit runs before the load");
+	updateTimers(Date.now() + 1);
 	assert.deepEqual(
 		loadRequests,
 		[loadSlots[1]],
@@ -1181,14 +1200,31 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.deepEqual(loadRequests, [loadSlots[1]], "a pending load only requests one navigation");
 	navigation.resolve(false);
 	await navigation.promise;
+	// the refusal travels LoadGamePress → loadSelectedSlot → the prompt's restore, one
+	// microtask past the navigation promise
+	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(hud.manager.modalWindow(), retryPrompt, "a refused load returns to confirmation");
 	assert.equal(retryPrompt.getControl(0).isDisabled(), false);
-	assert.equal(eng.game.getCurrentArea(), area);
+	// AbandonGame destroyed the running session before the load was requested: upstream's
+	// `GemRB.QuitGame()` → `QuitFlag = QF_QUITGAME` → `Interface::QuitGame` → `game.reset()`
+	// (GUILOAD.py:112–114, Interface.cpp:2491), so there is no area to come back to — the refused
+	// load leaves the prompt over a reset session, which is the closest a JS engine can be to
+	// upstream's `game == nullptr` (GO-27-1, r2117).
+	assert.equal(eng.game.getCurrentArea(), null, "the abandoned session holds no area");
 	navigation = Promise.withResolvers();
 	click(retryPrompt, 0);
+	updateTimers(Date.now() + 1);
 	assert.deepEqual(loadRequests, [loadSlots[1], loadSlots[1]]);
 	navigation.resolve(true);
 	await navigation.promise;
+	// The navigation is the host's stub, not a real load: upstream's `LoadGame` rebuilds the game
+	// (`game = std::move(newGame)`, Interface.cpp:2608), so put the same cast back for the second
+	// half of this test instead of leaving the abandoned session empty (GO-27-1, r2117).
+	for (const pc of [fighter, mage]) eng.game.joinParty(pc);
+	eng.game.selectActor(fighter, true, 1);
+	// the *same* AreaMap, not a re-loaded copy: the second half below pokes its script array
+	eng.game.addMap(area);
+	eng.game.getMap("AR0601", true);
 
 	retryPrompt.close();
 	key(GEM_KEY.ESCAPE);

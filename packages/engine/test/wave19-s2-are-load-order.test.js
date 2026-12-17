@@ -77,6 +77,11 @@ function recordingTileMap(record, order) {
 			order.push("doorState");
 			return record.doors;
 		},
+		// Door::UpdateDoor looks its linked region up unconditionally (Door.cpp:96, D19-F1):
+		// a TileMap without this method is a fake gap, and the empty name matches no region here.
+		getInfoPoint() {
+			return null;
+		},
 	};
 }
 

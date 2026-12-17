@@ -123,6 +123,9 @@ export class GemMarkupParser {
 					break;
 				case STATE.CLOSE_TAG:
 					if (ch === "]") {
+						// port guard (TXT-06, r2106): `GemMarkup.cpp:186–188` pops unconditionally, which
+						// asserts in debug and reads `context.top()` on an empty stack in release;
+						// keeping the base attribute frame is the marked deviation (as in `reset`).
 						if (token === "color" && this.context.length > 1) this.context.pop();
 						else if (token === "cap") this.swapFonts(attributes);
 						else if (token === "p") paragraph = false;

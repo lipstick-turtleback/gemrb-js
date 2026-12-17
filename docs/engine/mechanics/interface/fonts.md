@@ -150,12 +150,12 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2487–2509` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2506` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2488`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2489`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3327–3333`) is pinned by
+  TTF; `Interface.js:3335–3341`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
@@ -164,6 +164,17 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
   fallback changes nothing about what a glyph looks like.
+
+**`PrintColors` copies its colours (MWD-2, r2102).** Upstream declares `Color fg; Color bg;` as
+**value** members and copies in the constructor (`Font.h:82–88`). The port aliased the caller's
+`Color`, so a fading caller wrote through to whatever object it was handed — and `GetColor` hands out
+a **reference into** the `colors.2da` map (`GameData.cpp:564–571`). `OverHeadMsg::Draw` fades
+(`OverHeadText.cpp:163–166`), so one overhead line permanently dimmed that GUI colour: measured 254
+after the first fade, 154 later, and every later floating line for that owner type painted at the
+last alpha. `PrintColors` now copies both colours, exactly like the value members; pinned by
+`r2102-round12-pins.test.js` (the cache entry keeps its alpha while the printed copy fades). Test
+assertions that compared colours with `assert.equal` were asserting the port's aliasing and now
+compare with `Color#equals`.
 
 ## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
 
@@ -231,6 +242,24 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
      sheets are built with the palette's **index 0 as the transparent key**
      (`PixelFormat::Paletted8Bit(palette, true, 0)` upstream; `applyPalette`'s
      `colorKey = 0` here), which zeroes that pixel's alpha and keeps its RGB.
+
+## The container's width comes from the area: `TextArea::SizeChanged` (TXT-01, r2106)
+
+`TextArea` overrides `SizeChanged(const Size&)` with one statement — `UpdateScrollview()`
+(`TextArea.h:206`) — and `UpdateScrollview` → `UpdateTextFrame` (`TextArea.cpp:288–309`,
+`r.w = cr.w + cr.x`) is the only place a `TextContainer` learns its width. Every frame change
+therefore re-wraps the text and re-seats a dialog's options, and `SetScrollbar` is one such change:
+it computes `Region::RegionEnclosingRegions(area, bar)` and calls `SetFrame(combined)` (`:669`).
+
+The port had no `sizeChanged` override, and a comment in `setFrame` explained that `TextArea` has no
+`SetFrame` override upstream — true, but the resize hook is a different virtual. The result: a resized
+area kept wrapping at the old width, and a text area that gained its scrollbar at setup wrapped at the
+pre-scrollbar width until the next `SetText`. Pinned by `r2106-round16-pins.test.js`.
+
+Two neighbours on the same page: the list-box palette is `displaymsg->GetColor(GUIColors::TA_LB_*)` at
+construction (`TextArea.cpp:217–219`), so it is per game — BG1's selected reply is `0xff6000ff`, not
+bg2ee's `0x376400ff` — and `Margin`'s four fields are `ieByte` (`TextContainer.h:116–120`), so the
+margins `SetScrollbar` accumulates truncate mod 256.
 
 ## The glyph atlas and its upload law (r1755, fixed r1762)
 

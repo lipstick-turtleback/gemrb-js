@@ -72,6 +72,8 @@ function harness({ bag = makeBag(), partyGold = 100, slotItem = STORED } = {}) {
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({ ItemType: 5, ItemExcl: 0, getWeaponHeader: () => null }),
 			getStore: (ref) => (ref === "BAG01" ? bag : null),
 			saveStore: (s) => saved.push(s?.Name ?? null),
@@ -189,6 +191,8 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: (ref) => ({
 				ItemType: 5,
 				ItemExcl: 0,

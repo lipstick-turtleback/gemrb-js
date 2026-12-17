@@ -60,26 +60,29 @@ export function openRaceWindow(pc, services) {
 		return null;
 	}
 
-	setVar("Race", null);
+	setVar("Race", null); // GUICG8.py:31 — the page opens with no race chosen
 	const buttons = [];
 	for (let i = 0; i < raceCount; i++) {
 		const button = window.getControl(i + 2);
-		const rowName = races.getRowName(i);
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		button.setText(getString(races.queryFieldAsStrRef(i, "NAME")));
-		button.setState(ButtonState.UNPRESSED);
-		button.setValue(i);
-		// SetVarAssoc (:40–43) is represented by the injected variable service;
-		// the radio states mirror the same shared value here.
+		button.setState(ButtonState.ENABLED); // :39 SetState(IE_GUI_BUTTON_ENABLED)
+		// RacePress (:60–65) — the press itself already wrote the dictionary and
+		// repainted the group: DoToggle → UpdateDictValue → RedrawControls
+		// (Button.cpp:502, :592 → Control.cpp:148–177). Only the description and
+		// the Done enable are left for the handler.
 		button.setAction(ControlAction.Click, () => {
-			setVar("Race", i);
-			for (let j = 0; j < buttons.length; j++) {
-				buttons[j].setState(j === i ? ButtonState.SELECTED : ButtonState.UNPRESSED);
-			}
 			const desc = races.queryFieldAsStrRef(i, "DESCSTR");
 			window.getControl(12)?.setText(getString(desc));
 			window.getControl(0)?.setState(ButtonState.UNPRESSED);
 		});
+		// SetVarAssoc("Race", i-2) (:41–43) → Control::BindDictVariable
+		// (Control.cpp:179–199). The SET op mirrors the control value into the
+		// dictionary *at bind time*, so the last bind leaves Race = raceCount-1 and
+		// Window::RedrawControls marks that radio SELECTED before any click — the
+		// port used to hand-roll this and opened the page with no race highlighted
+		// (found-issues CG-1).
+		button.bindDictVariable("Race", i);
 		buttons.push(button);
 	}
 

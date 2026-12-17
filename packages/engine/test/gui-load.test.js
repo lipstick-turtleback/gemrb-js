@@ -180,18 +180,25 @@ test("SaveGameIterator treats an empty visible save directory as unopenable", (t
 	filesystem.makeDirectorySync("save");
 	const iterator = new SaveGameIterator({ enhancedEdition: true, tokens: new Map() });
 	assert.deepEqual(iterator.getSaveGames(), []);
+	// An existing but empty save directory is the normal state of a fresh install —
+	// `DirectoryIterator::operator bool` is `Entry != nullptr` (VFS.h:179) — and
+	// RescanSaveGames returns false there *silently* (SaveGameIterator.cpp:283–285).
+	// The port's rule-12 log names it at DEBUG; it used to be an ERROR (SVLW56-5).
 	assert.equal(
-		events.filter((event) => event.text.includes("Unable to open save game directory 'save'"))
-			.length,
+		events.filter((event) => event.text.includes("The save game directory 'save' is empty")).length,
 		1,
 		"DirectoryIterator has no visible entry, matching C++ operator bool",
+	);
+	assert.equal(
+		events.filter((event) => event.level === "error" && event.text.includes("save")).length,
+		0,
+		"a first-run save folder is not an error",
 	);
 	events.length = 0;
 	filesystem.addFile("save/.hidden/file", new Uint8Array(1));
 	assert.deepEqual(iterator.getSaveGames(), []);
 	assert.equal(
-		events.filter((event) => event.text.includes("Unable to open save game directory 'save'"))
-			.length,
+		events.filter((event) => event.text.includes("The save game directory 'save' is empty")).length,
 		1,
 		"hidden entries do not make the iterator valid",
 	);

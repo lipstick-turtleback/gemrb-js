@@ -1,0 +1,80 @@
+# Playing locally
+
+[Quick start](../README.md#usage) · [Compatibility](../README.md#game-compatibility) · [Report a problem](../CONTRIBUTING.md#report-a-problem)
+
+## Open an installation
+
+Run `npm run dev` from the repository root and keep that terminal open. Visit [127.0.0.1:8080](http://127.0.0.1:8080/) in desktop Chrome or Edge. Click **Choose game folder** on the welcome screen or **Open folder** in the toolbar.
+
+Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. Your browser may ask for permission again when you return.
+
+| Control         | When to use it                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Open folder     | Select an installed game.                                                                                                            |
+| Copy to browser | When available, copy files into browser storage for later sessions. Movies and music are excluded. Check available disk space first. |
+| Play copy       | Start the most recent browser copy without reopening the folder.                                                                     |
+| Load / Save     | Open the game’s save slots. Availability depends on the game state.                                                                  |
+| Settings        | Change zoom, post-processing shader, music or effects volume. Press Escape to close.                                                 |
+| Debug           | Open the World, Lab and Log tools. The backtick key also toggles the drawer.                                                         |
+
+Some buttons collapse to icons on smaller screens. Hover over an icon for its label. Watch the status line for loading progress and errors.
+
+## Keep a save
+
+In BG2, use **Save** and choose an empty row for a new slot. Selecting an existing row lets you overwrite or delete it. Use **Load** to restore a slot, or choose **Single Player → Load Game** from the campaign menu. Scripted and travel saves can appear as **Auto-Save**.
+
+The default quicksave key is **Q**. A game’s `keymap.ini` can change it. Add `?multipleQuickSaves=1` to the launch URL to retain older quicksaves.
+
+Browser saves are stored locally for the installation. Return with the same browser profile and site address, including the port. Clearing site data can remove saves and copied game files. A browser copy of the game is not a backup of your progress.
+
+To keep a separate file, open **Debug → World → Save file → Export** during play. Use **Load file…** to import an exported ZIP as a slot. Keep the ZIP private. See [save transfer](engine/verification/debug-save-transfer.md) for what it contains and how duplicate slots are handled.
+
+## Troubleshooting
+
+| Symptom                               | What to check                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Folder access unavailable             | Use desktop Chrome or Edge at the local address above, or use the local mount below.                                                                                    |
+| The game cannot find its resources    | Select the directory containing `chitin.key`. Keep the original subdirectories and language files in place.                                                             |
+| The wrong game or area opens          | Return to the [base URL](http://127.0.0.1:8080/) without query parameters and use **Open folder**.                                                                      |
+| An earlier save is missing            | Check the installation, browser profile and site address before creating a new slot.                                                                                    |
+| The launcher loads but the game stops | Copy the status message and the first relevant console error. Check [known diagnostics](engine/verification/known-issues.md) and [open issues](engine/found-issues.md). |
+
+## Developer tools
+
+### Mount a local game
+
+If the browser cannot select folders, stop the server with Ctrl+C and restart it with an explicit installation path.
+
+```sh
+GRB_DEV_GAME="/absolute/path/to/your/game" npm run dev
+```
+
+Open [the mounted game](http://127.0.0.1:8080/?game=/game). The server binds to `127.0.0.1` and serves the selected directory read-only under `/game/` over local HTTP. Point it only at the installation. Keep the server local and stop it when finished. The standard folder picker reads files through the browser instead.
+
+### Choose a startup mode
+
+These examples assume a mounted game. Save first because changing areas or startup modes can reload the page.
+
+| Query string                             | Effect                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).             |
+| `?game=/game&hero=random`                | Start a new BG2 campaign with a random hero.                                                            |
+| `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                       |
+| `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name. |
+| `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                               |
+
+For a native BG2 save, the slot contains `baldur.gam` and `baldur.sav`, plus `worldmap.wmp` for classic BG2. With the folder picker, use `?save=save/<slot-directory>` before selecting the installation.
+
+### Isolated rendering harnesses
+
+With BG2 mounted, open [the character record window](http://127.0.0.1:8080/harness/chu.html?game=/game&pack=GUIREC&window=2) to render a single CHU window. The page lists control IDs and accepts a JSON object keyed by ID.
+
+```json
+{
+  "0x10000002": { "text": "Strength", "font": "NORMAL" },
+  "0x1000002f": { "text": "18/50" },
+  "45": { "text": "Saving throws\\nSpell: 13" }
+}
+```
+
+Fixtures support `visible`, `disabled` and numeric button `state`. Use `bam` with `cycle` and `frame` for a still, `animation` with `cycle` for a moving BAM, and `item` or `spell` for a resource icon. For selectable dialogue, try GUIW10 window 12 with `{"1":{"text":"Test line","options":["Continue","Leave"]}}`. The [dialogue harness](http://127.0.0.1:8080/harness/dialog.html?game=/game) follows DLG links without running their actions.

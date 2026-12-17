@@ -23,14 +23,14 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB: `ReadGameTimeTable` returns false (`Interface.cpp:899–901`) and `Interface::Init` throws on that false (`:619–623`). The [JS boot path](../../../../packages/engine/src/boot.js) lines 2998–3012 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — upstream's message is `Failed to read game time table...`. A PST or IWD profile therefore runs BG2's numbers — PST's 5-second round is **75** ticks — and the substitution is logged as a warning; only a mounted `gametime.2da` makes the profile numbers right.). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
-| Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
-| ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
-| bg1              |             6 |           60 |          90 |              10 |          100 |         75 |           20 |
-| bg2, bgee, bg2ee |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
-| iwd, how         |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
-| iwdee in grb-js  |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
-| iwd2             |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
-| pst              |             5 |           50 |          75 |              10 |           50 |         75 |           20 |
+| Profile source    | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
+| ----------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
+| bg1               |             6 |           60 |          90 |              10 |          100 |         75 |           20 |
+| bg2, bgee, bg2ee  |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
+| iwd, how          |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
+| iwdee in GemRB.js |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
+| iwd2              |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
+| pst               |             5 |           50 |          75 |              10 |           50 |         75 |           20 |
 
 The sources are GemRB `unhardcoded/<type>/gametime.2da` and the [port's iwdee composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js), where bg2ee replaces the overlapping file. These are inputs to the loader, subject to [mount priority](../resources/resource-search.md). No raw KEY in the four sampled installations listed a GAMETIME.2DA. ATTACK_ROUND is copied directly. Never derive it from round ticks. For instance an IWD combat calculation can use an attack-round value of 100 alongside a spell round of 105.
 
@@ -62,16 +62,16 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
-| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:942`        |
-| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8239`      |
-| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8257–8259` |
-| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8095,8105` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:765,828`    |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:633`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:966`        |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1799`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1667`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1692–1712`  |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:981`        |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8268`      |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8286–8288` |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8124,8105` |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:804,867`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:672`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1013`       |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1811`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1683`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1723–1748`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
@@ -79,8 +79,13 @@ runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, whe
 side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1000–1002` for the hour-crossing effects and `:1027–1031` for the tileset
+`Game.js:1052–1058` for the hour-crossing effects and `:1084–1087` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
+
+`IsDay` (`Game.js:807–810` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
+`GetGlobalTint` (`Game.js:1427–1445`, the hour at `:1437` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
+`>20 || <4` as dusk. `GameControl.cpp` has **no** hour logic at all — its only clock
+statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1053`).
 
 ### Save and load
 
@@ -111,7 +116,17 @@ GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/
 
 The dialogue row describes a direct Update call or a changed flag. A stable freeze bit at GameLoop entry takes the earlier Freeze path. Ordinary dialogue with the bit clear permits world updates. Likewise cutscene mode alone is insufficient to infer the flag. RealTime does not advance on every rendered frame.
 
-**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:3971`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
+**The timer reads the live struct, not a snapshot (CLK12-1, r2102).** `GlobalTimer::UpdateViewport`
+divides by `core->Time.ticksPerSec` (`core/GlobalTimer.cpp:111`), the **same** member
+`ApplyMaximumFrameRate` writes (`core/Interface.cpp:473–478`). The port's boot passed
+`defaultTicksPerSec` — the constant 15 — into the timer while the frame gate in the same loop read
+the live `TimeStruct`, so a "Maximum Frame Rate" above 30 released `GameLoop` faster than the clock
+ticked: 60 gave 15 ticks/s instead of 30, 45 gave 15 instead of 22, and a 90-tick round took 6 s of
+wall clock instead of 3 (an 8-hour rest 40 min instead of 20). The boot now hands the `TimeStruct`
+itself, which is why every clock test that hard-codes `ticksPerSec: 15` never saw it. Pinned by
+`r2102-round12-pins.test.js`.
+
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:3995`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
 
@@ -208,3 +223,36 @@ if (gates.join("") !== "1011001001" || s.world !== 4 || s.real !== 8) throw Erro
 ```
 
 See [time and schedule tests](../../../../packages/engine/test/r1615-timestruct-schedule.test.js), [viewport snapshots](../../../../packages/engine/test/globaltimer-viewport-aliasing.test.js) and [timer wrap tests](../../../../packages/engine/test/r1373-iedword-timer-wrap.test.js).
+
+## The `DayNight` action computes in `int`, and tileset flips belong to the importer (r2115)
+
+`GameScript::DayNight` (`Actions.cpp:5505–5512`) reads
+
+```text
+int delta = int0Parameter * Time.hour_size - GameTime % day_size;
+if (delta < 0) delta += day_size;
+AdvanceTime(delta, false);
+```
+
+so the product is an `unsigned int`, the difference narrows to a signed `int` **before** the `< 0` test,
+and `AdvanceTime(unsigned int)` converts that `int` straight back to the ieDword it adds
+(`Game.cpp:1429`). Exact JS arithmetic agrees for every hour parameter `0..23` (216 measured cases) and
+for `|param| ≤ 477 218`, then diverges: the first product above `2^31` is `477 219 * 4500`, and the port
+booked 2 147 485 500 ticks where the oracle ends at 2 147 593 500 — one `day_size` apart (`CLK25-01`). The
+port now writes `(Math.imul(int0Parameter, hourSize) - (GameTime % daySize)) | 0`.
+
+`Map::ChangeMap` assigns `DayNight` **only** inside its night-failure fallback (`Map.cpp:3456–3464`); on
+the success path the importer sets it (`AREImporter.cpp:413`). The port assigned it unconditionally, so a
+failed **day** tileset load still flipped the flag — and the flag is exactly what the
+`(DayNight == day_or_night) && GetTileMap()` early-out tests, so the next call would skip a load that never
+happened (`CLK25-02`).
+
+`SCHEDULE_MASK` (`includes/globals.h:158`) now has one home, `scheduleMask` in
+`packages/engine/src/core/Core.js`; `AmbientMgr` used to inline the same expression (`CLK25-04`). The mask
+carries the half-hour offset, so `GameTime 0` sits in **hour 4** (bit 16), not hour 0.
+
+Two proprietary-looking quirks stay as they are, recorded so a later round does not "fix" them: the
+journal's date divides game time by 4500 and calls the quotient hours (`GUIJRNL.py:108–111`) while the
+clock dial divides by 300 seconds (`Clock.py:48`), and the rest-message suppressor stores a tick count in
+a _seconds_ field, so `PrepareDuration` multiplies it again and the effect lives 90 s rather than 6 s
+(`Game.cpp:1963–1965`). Both are reproduced verbatim.

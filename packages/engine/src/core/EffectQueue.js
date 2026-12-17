@@ -420,6 +420,76 @@ export class EffectQueue {
 		else this.effects.push(owned);
 	}
 
+	/**
+	 * Port-only (owner directive 2026-12-16, SL39-F1). The oracle has no way to tell an
+	 * effect restored from a saved actor from one applied by the running game, so
+	 * `Inventory::AddSlotEffects` (Inventory.cpp:173–200) re-applies an equipping block
+	 * the save already carries — a save/load cycle grows the queue every time (round-39
+	 * measurement: AR0602's Smoke Mephit 15 → 22 → 29 effects, +1 848 B per load). The
+	 * importers register restored effects here so `Inventory.addSlotEffects` can claim
+	 * them; the marker lives on the stored entry only and is deliberately **not** copied
+	 * by `Effect.clone()`, so an effect that is later applied to another actor starts
+	 * unmarked.
+	 */
+	addSavedEffect(fx) {
+		this.addEffect(fx);
+		const stored = this.effects[this.effects.length - 1];
+		if (stored) stored._fromSave = true;
+		else Log(LogLevel.ERROR, "EffectQueue", `AddSavedEffect: opcode ${fx?.Opcode} was not stored`);
+	}
+
+	/**
+	 * Port-only (owner directive 2026-12-16, SL39-F1): drop from an incoming equipping block
+	 * the effects this queue already holds from a save, and consume those markers.
+	 *
+	 * Upstream re-applies each equipped item's block whenever an actor gets its first area
+	 * (`Actor::SetMap`, Actor.cpp:5100–5134 → `Inventory::EquipItem`/`SetEquippedSlot` →
+	 * `Inventory::AddSlotEffects`, Inventory.cpp:173–200 → `Item::GetEffectBlock`,
+	 * Item.cpp:42–118), on top of the block a restored CRE already carries, so every save/load
+	 * cycle appended another copy (round-39 measurement: AR0602's Smoke Mephit held 15 effects
+	 * on a fresh load, 22 after one cycle, 29 after two; `ar0602.are` grew +1 848 B each time).
+	 * The claim only *suppresses* a re-application: live equipping never matches (its own
+	 * copies are unmarked), so equipping two identical items still applies the block twice, and
+	 * a re-equip after `Inventory::RemoveSlotEffects` has nothing left to match.
+	 *
+	 * `Item::GetEffectBlock` applies TARGET_SELF features straight into the actor's queue
+	 * (`applyEffectQueue(selfqueue, self, self)`, Item.cpp:112–114) — what the retail items use —
+	 * so both that site and `Inventory.addSlotEffects`' returned queue go through this one law.
+	 *
+	 * Matching is per `Effect.savedSignature` and **counted**, not paired: handlers rewrite
+	 * `Parameter2`…`Parameter6` while applying (e.g. FXOpcodes.cpp:7330–7336), so the queue's
+	 * copy and the item's fresh copy differ there. Copies of a signature are interchangeable,
+	 * so `min(block count, saved count)` claims; a block effect whose family the queue does not
+	 * hold still applies. Returns the effects to apply — the caller's list when nothing matched.
+	 */
+	claimSavedEffects(incoming) {
+		const marked = this.effects?.filter((fx) => fx._fromSave);
+		if (!marked?.length || !incoming?.length) return incoming;
+		const pool = new Map();
+		for (const fx of marked) {
+			const key = Effect.savedSignature(fx);
+			const list = pool.get(key);
+			if (list) list.push(fx);
+			else pool.set(key, [fx]);
+		}
+		const claimed = [];
+		const kept = [];
+		for (const fx of incoming) {
+			const twin = pool.get(Effect.savedSignature(fx))?.shift();
+			if (twin) claimed.push(twin);
+			else kept.push(fx);
+		}
+		if (!claimed.length) return incoming;
+		for (const twin of claimed) twin._fromSave = false;
+		Log(
+			LogLevel.DEBUG,
+			"EffectQueue",
+			`ClaimSavedEffects: the restored queue already carried ${claimed.length} of ` +
+				`${incoming.length} equipping effects; re-applied ${kept.length} (SL39-F1 port deviation)`,
+		);
+		return kept;
+	}
+
 	/** RemoveEffect (EffectQueue.cpp:418–430) — content match. */
 	removeEffect(fx) {
 		for (let i = 0; i < this.effects.length; i++) {
@@ -1194,7 +1264,8 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				// EffectQueue.cpp:1249 is `error(...)` — FATAL + throw, not a recoverable log:
+				// EffectQueue.cpp:1223 is `error(...)` — FATAL + throw, not a recoverable log
+				// (:1249 is the tobex stacking guard):
 				// the effect pipeline cannot continue with an unknown delay type.
 				logError(
 					"EffectQueue",

@@ -406,6 +406,10 @@ export class ImportedFilesystem {
 		this.tree = null;
 		/** @type {Map<string, File>} */
 		this.files = new Map();
+		// rule 12: readManifest reports a broken/truncated manifest through this hook.
+		// Leaving it unset made the *diagnostic* path throw (this.log is not a
+		// function) and hid the real cause (found-issues HOST-1).
+		this.log = options.log ?? (() => {});
 	}
 
 	/**

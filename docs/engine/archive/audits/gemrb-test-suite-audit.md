@@ -121,7 +121,7 @@ Stated without blame, because the trade was rational for their constraints:
   unit test could be. Their model fit their situation. It is not a mistake; it is a model that
   depends on a resource.
 
-## 5. What it means for grb-js — succession, not performance
+## 5. What it means for GemRB.js — succession, not performance
 
 The project exists to preserve a game whose data files are immortal and whose executables are
 not. That promise only holds if the engine can be maintained by people who are **not** the

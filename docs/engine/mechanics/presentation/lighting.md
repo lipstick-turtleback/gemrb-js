@@ -27,6 +27,28 @@ nowhere (rule 25).
 - Weather is a probability triple in the ARE header plus a global "what is falling" state on the
   `Game`; the engine rolls once per area entry and once to pick rain vs snow (§4).
 
+## 0. The tint is a copy
+
+`Color Map::GetLighting(…) const` **returns by value** (`Map.h:437`), and that is
+load-bearing rather than incidental: `Game::ApplyGlobalTint(Color& tint, BlitFlags&)`
+(`Game.cpp:2227–2239`) takes the tint by reference and, when `COLOR_MOD` is already
+set, modulates it **in place** through `ShaderTint` (`Pixels.h:120–125`).
+`AreaAnimation::Draw` (`AreaAnimation.h:84`) likewise takes `Color tint` by value.
+So the lightmap palette entry is read, copied, and the copy is what decays — never
+the palette.
+
+Two draw sites depend on it (`Map.cpp:1000–1004` for `NoShadow` area animations,
+`:1086–1087` for ground piles): both start from the lightmap colour and both have
+`COLOR_MOD` set, so both mutate the tint they are given. In the port the palette
+entry is a shared `Color` object (`Palette.getColorAt` returns `this.colors[pos]`),
+so `getLighting` must hand out a copy — `Map.js` does, and the copy is why a
+NoShadow torch anim stays the same colour after a hundred frames. Before r2088 it
+did not: at dusk and night every drawn animation and pile re-multiplied the cell,
+`255,255,255 → 170,31,31 → …` toward black, permanently, and `GetLightLevel` read
+the same poisoned cell (found-issues RND-1). A pinning test needs a **mutating**
+`applyGlobalTint` stub; the fixtures that return a fresh `{tint, flags}` cannot see
+this class at all.
+
 ## 1. The lightmap colour (`Map::GetLighting`)
 
 `Map::GetLighting(p)` (`Map.cpp:2288–2292`, declared `Map.h:437`) is the value every other law on
@@ -46,7 +68,7 @@ the night one (`AREImporter.cpp:196–205`): `MakeTileProps` throws `No lightmap
 the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
-never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:722–725`), i.e. "no
+never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:736–741`), i.e. "no
 tint", where upstream's nearest equivalent (a `TileProps` without its source image) is black.
 The fallback is deliberate (a harness map must not render every actor black) and is pinned
 alongside the black case.
@@ -81,7 +103,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:727–739`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:745–755`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3435` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one
@@ -181,9 +203,9 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1492–1535`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1552–1595`).
 
-**A dead branch, recorded.** `GetGlobalTint`'s weather case (`:2215–2221`) returns `nullptr`
+**A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1430–1433`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
 behaviour to pin there — the page records it so nobody "restores" a tint that never existed.
 
@@ -205,8 +227,8 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 
 ## 5. The port's mapping
 
-`packages/engine/src/core/Map.js` — `getLighting` (`:722–725`), `getLightLevel` (`:729–739`),
-`getWeather` (`:2958–2968`), `hasWeather` (`:3012–3022`);
+`packages/engine/src/core/Map.js` — `getLighting` (`:736–741`), `getLightLevel` (`:745–755`),
+`getWeather` (`:2981–2995`), `hasWeather` (`:3035–3048`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
 (`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1367–1393`), `applyGlobalTint`
 (`:1627–1640`, doc comment `:1620–1626`), `startRainOrSnow` (`:1492–1535`), `drawWeather`

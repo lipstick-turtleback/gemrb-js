@@ -675,6 +675,10 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 		getReputationMod: (which) => (which === 8 ? 100 : which === 4 ? 2 : 0),
 		checkSpecialSpell: (ref, actor) => (ref === "SPWISH01" && actor ? 1 : 0),
 		getItem: (ref) => (ref === "SW1H01" ? { resref: ref } : null),
+		// ChangeStoreItem's purchase sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107) reads the
+		// item's DROP sound through OverrideSound → getItemSound (GUIScript.cpp:6865–6882).
+		getItemSound: () => null,
+		freeItem() {},
 	};
 	const actor = fakeActor({
 		validTarget: (flags, self) => flags === 7 && self === actor,
@@ -856,6 +860,43 @@ test("the maze bindings read and write the GAM importer's stride layout", () => 
 	svc.SetMazeData(9, 4);
 	assert.equal(svc.GetMazeHeader().Inited, 4);
 	assert.equal(svc.SetMazeData(12, 1), null, "an unknown header field is refused");
+});
+
+test("UI-INT-8: the markup product is ieDword × ieDword and wraps before /100 (:7707)", () => {
+	// `int price = item->Price * store->SellMarkup / 100;` — both factors are
+	// `ieDword` (Item.h:190, Store.h:140), so the product wraps mod 2^32 first.
+	// GODBOW (price 1e9) is the only shipped item whose real product exceeds 2^32,
+	// and no shipped store sells it; this is the law, not a symptom.
+	const store = {
+		Type: 0,
+		SellMarkup: 250,
+		CuresCount: 0,
+		DrinksCount: 0,
+		items: [
+			{ ItemResRef: "GODBOW", Usages: [1, 0, 0], Flags: 0, InfiniteSupply: 0, AmountInStock: 1 },
+		],
+		cures: [],
+		drinks: [],
+		getRealStockSize() {
+			return this.items.length;
+		},
+		getItem(i) {
+			return this.items[i];
+		},
+	};
+	const pricey = { Price: 0x40000000, getItemName: () => 1, getItemDesc: () => 2 };
+	const svc = facade({
+		gameData: { getItem: () => pricey, getSpell: () => null },
+		game: { currentArea: { TextScreen: "AR0602" } },
+	});
+	setCurrentStore("wrapstore", 0, { gamedata: { getStore: () => store } });
+	try {
+		// 0x40000000 × 250 = 274 877 906 944 → mod 2^32 = 2 147 483 648 → /100 = 21 474 836
+		// (the double product would give 2 684 354 560)
+		assert.equal(svc.GetStoreItem(0).Price, 21474836, "wrapped, not 2684354560");
+	} finally {
+		setCurrentStore("", 0, { gamedata: { getStore: () => null } });
+	}
 });
 
 test("the store bindings read the current store through Interface", () => {
@@ -1368,6 +1409,9 @@ test("ChangeStoreItem / IsValidStoreItem / StealFailed reach the store through I
 		hasFeature: (f) => f === 49, // GFFlags.STEAL_IS_ATTACK
 		gameData: {
 			getItem: () => ({ Price: 10, ItemType: 5, MaxStackAmount: 0, extHeaders: [] }),
+			// the buy's DROP sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107)
+			getItemSound: () => null,
+			freeItem() {},
 			getReputationMod: () => -2,
 			getStore: () => store,
 		},

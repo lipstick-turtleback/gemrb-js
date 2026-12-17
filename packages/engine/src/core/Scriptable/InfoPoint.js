@@ -119,8 +119,18 @@ export class InfoPoint extends Highlightable {
 		info.KeyResRef = record.keyResRef;
 		info.TalkPos = toPoint(record.talkPos);
 		info.DialogName = record.dialogName ?? ieStrRef.INVALID;
-		if (record.dialog && /^[\x20-\x7e]+$/.test(record.dialog)) info.setDialog(record.dialog);
-		if (record.enterWav && /^[\x20-\x7e]+$/.test(record.enterWav)) info.setEnter(record.enterWav);
+		// AREImporter.cpp:688–694 — "PST has garbage here and there": the gate is
+		// `ResRef::IsASCII()`, i.e. **no byte with the high bit set** (CString.h:301–304), not
+		// printable ASCII and not a non-empty test. Control bytes pass upstream, so 24 PST:EE
+		// regions keep their authored dialog and a save writes 79 `EnterWav` + 77 `Dialog`
+		// fields the port used to blank (WT-27-1, r2117).
+		const asciiRef = (ref) => {
+			if (!ref) return false;
+			for (let i = 0; i < ref.length; i++) if (ref.charCodeAt(i) > 0x7f) return false;
+			return true;
+		};
+		if (asciiRef(record.dialog)) info.setDialog(record.dialog);
+		if (asciiRef(record.enterWav)) info.setEnter(record.enterWav);
 		// AREImporter.cpp:615–699: missing/empty script means no script slot.
 		// A standalone importer may not have the runtime installed yet.
 		// AREImporter.cpp:695–698 tests only IsEmpty() — no "NONE" special case

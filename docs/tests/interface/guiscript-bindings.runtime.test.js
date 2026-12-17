@@ -2,7 +2,7 @@
 // Pins docs/engine/mechanics/interface/guiscript-bindings.md § "What the port's table holds":
 // the *runtime* half of the binding table, as distinct from the name set its sibling test
 // compares. `installPythonBindings` is one pass over `PY_BINDINGS` at install time
-// (GUIScript.js:4776–4783) and it decides the call shape per entry — a function entry is
+// (GUIScript.js:4831–4838) and it decides the call shape per entry — a function entry is
 // called with the facade first (the port's `(gs, …)` convention), a string entry is resolved
 // by `callAlias` at *call* time (GUIScript.js:4798–4811), which is what lets a seam appear on
 // the facade after the install. A missing seam is logged, never a silent no-op: upstream
@@ -142,17 +142,20 @@ test("every METH_NOARGS row takes no script argument — the flag and the port a
 	const tally = (kind) => [...shape.values()].filter((value) => value === kind).length;
 	assert.deepEqual(
 		[tally("inline"), tally("bare"), tally("alias")],
-		[11, 3, 12],
-		"11 inline arrows, 3 bare references and 12 facade aliases",
+		[10, 3, 13],
+		"10 inline arrows, 3 bare references and 13 facade aliases",
 	);
-	// Of the eleven arrows, three declare no parameter at all and eight name the facade; both
-	// shapes are arity 0 for the script, and the page quotes the split.
+	// Of the ten arrows, one declares no parameter at all and nine name the facade; both
+	// shapes are arity 0 for the script, and the page quotes the split. Round 38 moved
+	// CloseRighthandStore from `() =>` to `(gs) =>`: upstream's row is METH_NOARGS
+	// (GUIScript.cpp:12825), but its body saves the open bag through `gamedata->SaveStore`
+	// (:6707), and the port's `gs` is how that store is reached (STORE17-F10).
 	const declared = [...shape]
 		.filter(([, kind]) => kind === "inline")
 		.map(([name]) => PY_BINDINGS[name].length);
 	assert.deepEqual(
 		[declared.filter((n) => n === 0).length, declared.filter((n) => n === 1).length],
-		[3, 8],
-		"three `() => …` and eight `(gs) => …`",
+		[1, 9],
+		"one `() => …` and nine `(gs) => …`",
 	);
 });

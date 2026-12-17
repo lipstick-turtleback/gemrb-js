@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:462).
-// The save window consumes it and returns to Start after the successful write
-// (GUISAVE.py:197,315–317).
+// The save window's CloseSaveWindow honours it on every close and returns to
+// Start (GUISAVE.py:309–318); the write runs after that arm (:185–195).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -69,14 +69,17 @@ function openWith(vars) {
 	return { save, window, calls, vars };
 }
 
-test("W10-GUISB-7: canceling Save and Quit clears the flag and leaves the campaign open", () => {
+test("W10-GUISB-7: closing Save and Quit returns to Start and keeps the flag armed", () => {
 	const vars = new Map([["QuitAfterSave", 1]]); // GUIOPT.py:461
 	const { save, window, calls } = openWith(vars);
 	assert.ok(save, "the save window opened");
 	window.close(); // CloseSaveWindow (GUISAVE.py:309–318)
-	assert.equal(vars.get("QuitAfterSave"), 0);
-	assert.equal(calls.quit, 0);
-	assert.equal(calls.next, null);
+	// :315–317 runs on **every** close — the Cancel button is bound to the same
+	// function (:55) — and never clears the variable: only OpenSaveMsgWindow
+	// (GUIOPT.py:446–447) does that, for a plain save.
+	assert.equal(vars.get("QuitAfterSave"), 1, "the arm survives the close");
+	assert.equal(calls.quit, 1, "QuitGame (GUIScript.cpp:377–381 sets the deferred flag)");
+	assert.equal(calls.next, "Start", "SetNextScript (GUISAVE.py:317)");
 });
 
 test("W10-GUISB-7: a plain save (OpenSaveMsgWindow zeroes the flag) does not quit", () => {
@@ -143,9 +146,13 @@ test("W10-GUISB-7: the quit dialog returns to Start after the native save succee
 	confirm.getControl(3).textInput({ text: "Before exit" });
 	confirm.getControl(7).performAction(ControlAction.Click);
 	assert.deepEqual(calls.saves, ["Before exit"]);
-	assert.equal(calls.quit, 0, "a pending write keeps the session open");
+	// ConfirmedSaveGame closes the save window *before* it writes (GUISAVE.py:185–195),
+	// so CloseSaveWindow has already armed the deferred quit when SaveGame runs. The
+	// engine write itself is synchronous (SaveGameIterator.createSaveGame), so the
+	// pump cannot reset the game mid-slot.
+	assert.equal(calls.quit, 1, "the quit is armed before the write (GUISAVE.py:191,195)");
 	write.resolve(0); // GEM_OK from the native writer
 	await write.promise;
-	assert.equal(calls.quit, 1, "the session quits");
+	assert.equal(calls.quit, 1, "armed once, not twice");
 	assert.equal(calls.next, "Start", "and returns to the main screen");
 });

@@ -40,6 +40,35 @@ import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
 
+/** The six playable races' biography strings (GUIRECCommon.py:421). */
+const RACE_BIO_STRINGS = [15895, 15891, 15892, 15890, 15893, 15894];
+
+/**
+ * BioStrRefSlot (GUIRECCommon.py:26–28) — the CRE verbal slot the biography lives in: 74 on
+ * BG2/BG2:EE/BG1 (the port's `Verbal.Bio`), **63** on the IWD family and PST, where the strings a
+ * character may overwrite start at a different index. The port hard-coded 74, so an IWD-family
+ * biography edit wrote the wrong slot.
+ * @param {object} services the GUI-script facade (for the game family)
+ * @returns {number} the verbal slot index
+ */
+export function bioStrRefSlot(services) {
+	// A partial facade — a harness bag that never saw the boot — cannot name the game family.
+	// Answer the BG2 slot (what every family but IWD/PST uses) and say so (rule 12), because an
+	// empty biography page is the one outcome nobody could diagnose.
+	if (!services?.gameType) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "BioStrRefSlot: the facade has no gameType; using 74");
+		return Verbal.Bio;
+	}
+	// Port deviation (AGENTS.md rule 25, round 55 NAME55-3): BG1:EE is neither `IsBG2OrEE ()` nor
+	// `IsBG1 ()` upstream (`GameCheck.py:29–40`), so `BioStrRefSlot` falls to 63 for it. A shipped
+	// BG:EE character carries **-1** in slot 63 and its stock biography in slot 74 (measured on the
+	// real install: 24415, "Your history is nearly as unknown as your future…"), so upstream's page
+	// comes up empty where the data holds the text. BG:EE keeps 74; every other family takes the
+	// oracle's value.
+	if (isBGEE(services)) return Verbal.Bio;
+	return isBG2OrEE(services) || isBG1(services) ? Verbal.Bio : 63;
+}
+
 /** bg2/CharGenEnd.py:103–110 and GUIRECCommon.py:308–332,392–400
  * share a stock biography. BG:EE relocated it in dialog.tlk. */
 export function defaultBiographyRef(services) {
@@ -149,7 +178,8 @@ function openBiographyEditWindow(actor, services) {
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
 	const stock = defaultBiographyRef(services);
 	const bgee = isBGEE(services);
-	let ref = actor.getVerbalConstant(Verbal.Bio);
+	const bioSlot = bioStrRefSlot(services); // GUIRECCommon.py:26–28,398
+	let ref = actor.getVerbalConstant(bioSlot);
 	area.setText(getString(ref));
 
 	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
@@ -173,7 +203,7 @@ function openBiographyEditWindow(actor, services) {
 			const savedRef = createString(ref, area.queryText());
 			if (savedRef !== ieStrRef.INVALID) ref = savedRef;
 		}
-		actor.StrRefs[Verbal.Bio] = ref;
+		actor.StrRefs[bioSlot] = ref;
 		window.close();
 	});
 	bindButton(window, 2, getString(13727), () => window.close())?.setHotKey(
@@ -220,15 +250,53 @@ export function openExportWindow(actor, services) {
 	if (nameField) window.setFocused(nameField);
 }
 
-/** OpenBiographyWindow (GUIRECCommon.py:402–417), BG2 and BG2:EE path. */
-export function openBiographyWindow(actor, { loadWindow, getString }) {
+/**
+ * GetProtagonistBiography (GUIRECCommon.py:420–429) — BG1's own biography: the `bios.2da` row for
+ * the actor's class, column `BIO` read as a strref (`GTV_REF`), then the race line for the six
+ * playable races.
+ *
+ * Two details are upstream's, not ours: the class row is `GUICommon.GetClassRowName (pc)` (the
+ * `clastext` name, not the CRE's), and the `race <= 6` test indexes with a **negative** Python
+ * index when race is 0 — `racestrings[-1]` is the last entry, 15894.
+ * @param {object} actor the selected PC
+ * @param {object} services `{ loadTable, getString }` (the GUI-script facade serves both)
+ * @returns {string} the biography text
+ */
+export function getProtagonistBiography(actor, { loadTable, getString, tables = null } = {}) {
+	const bioTable = loadTable?.("bios") ?? null;
+	if (!bioTable) {
+		Log(LogLevel.ERROR, "GUIRECCommon", "GetProtagonistBiography: bios.2da is unavailable");
+		return "";
+	}
+	const rowName = getClassRowName(actor, -1, tables); // GUICommon.py:263 GetClassRowName
+	const ref = bioTable.queryFieldAsStrRef(rowName, "BIO"); // GTV_REF (:424)
+	let bio = ref > 0 ? (getString?.(ref) ?? "") : "";
+	const race = Number(actor.getStat(IE.IE_RACE));
+	if (race <= 6) {
+		// Python's negative index: race 0 reads the last entry, not an error.
+		const at = (((race - 1) % 6) + 6) % 6;
+		bio += `\n\n${getString?.(RACE_BIO_STRINGS[at]) ?? ""}`;
+	}
+	return bio;
+}
+
+/** OpenBiographyWindow (GUIRECCommon.py:402–417) — the CRE's own biography, or BG1's
+ * `bios.2da` text for a protagonist whose scripting name is `none`. */
+export function openBiographyWindow(actor, services) {
+	const { loadWindow, getString } = services;
 	const window = loadWindow(12, "GUIREC"); // GUIRECCommon.py:403
 	if (!window) return;
 	const area = window.getControl(0);
-	// GUIScript.cpp:6090–6105 reads the CRE verbal string slot by index.
-	const ref = actor.getVerbalConstant(Verbal.Bio);
-	if (area) {
-		area.setText(ref > 0 && ref !== 0xffffffff ? getString(ref) : "");
+	// GUIRECCommon.py:407–408 — the BG1 arm, keyed on `GetPlayerName (pc, 2)` (the scripting
+	// name) being `none`: a BG1 protagonist authored no CRE biography, so the page shows the
+	// class+race text instead.
+	if (isBG1(services) && actor.getScriptName?.() === "none") {
+		area?.setText(getProtagonistBiography(actor, services));
+		// GUIRECCommon.py:409–410 — every other game reads the CRE's verbal slot.
+	} else {
+		// GUIScript.cpp:6090–6105 reads the CRE verbal string slot by index.
+		const ref = actor.getVerbalConstant(bioStrRefSlot(services));
+		if (area) area.setText(ref > 0 && ref !== 0xffffffff ? getString(ref) : "");
 		// Put the host's keyboard focus on the scrollable biography at open.
 		if (area.text) window.setFocused(area);
 	}

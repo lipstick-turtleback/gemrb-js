@@ -98,9 +98,11 @@ export function getLevelUpNews(
 	services = null,
 	{ classes = [], reactivatedClass = null, skillPoints = 0 } = {},
 ) {
-	// LevelUp.py:373–388,431–433 and GUIScript.cpp:6132–6136 — use
-	// the same signed values for both sides of each improvement.
-	const base = (stat) => getPlayerStat(pc, stat, pc.getBase ? 1 : 0);
+	// LevelUp.py:373–388,431–433 and GUIScript.cpp:6132–6136 — the same signed base values on
+	// both sides of each improvement. Upstream passes `Base = 1` at every one of those reads; a
+	// shape test (`pc.getBase ? 1 : 0`) silently answered "modified" for a duck-typed actor
+	// (LVL34-7, r2128).
+	const base = (stat) => getPlayerStat(pc, stat, 1);
 	const refs = isBGEE(services) ? bgeeNews : bg2News;
 	// LevelUp.py:392–412. Force tag expansion even when the TLK
 	// entry lacks the tag flag. IWD:EE has its own spell template.
@@ -276,7 +278,7 @@ export function openLevelUpWindow(pc, services) {
 		ac?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS)));
 		ac?.setTooltip?.(getString(17183)); // :189 SetTooltip (17183) — a strref (CHU-58)
 		const hpNow = window.getControl(0x10000058);
-		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS)));
 		hpNow?.setTooltip?.(getString(17184)); // :194 (CHU-58)
 		const hpMax = window.getControl(0x10000059);
 		hpMax?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));

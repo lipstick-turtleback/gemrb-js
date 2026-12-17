@@ -364,6 +364,10 @@ export class Video extends Plugin {
 			return null;
 		}
 		const count = ratio * ratio;
+		// Port deviation (owner directive 2026-12-15, ICON-SCALE-1): Pixels.cpp:170–184
+		// leaves the key's RGB intact at zero alpha. Weight linear RGB by coverage
+		// so hidden colors cannot tint edges. Keep Video.cpp:258–265 for output alpha.
+		let coverage = 0;
 		let r = 0;
 		let g = 0;
 		let b = 0;
@@ -371,16 +375,18 @@ export class Video extends Plugin {
 		for (let x = 0; x < ratio; x++) {
 			for (let y = 0; y < ratio; y++) {
 				const c = sprite.getPixel(new Point(xbase * ratio + x, ybase * ratio + y));
-				r += this.Gamma22toGamma10[c.r];
-				g += this.Gamma22toGamma10[c.g];
-				b += this.Gamma22toGamma10[c.b];
+				coverage += c.a;
+				r += this.Gamma22toGamma10[c.r] * c.a;
+				g += this.Gamma22toGamma10[c.g] * c.a;
+				b += this.Gamma22toGamma10[c.b] * c.a;
 				a += this.Gamma22toGamma10[c.a];
 			}
 		}
+		if (coverage === 0) return new Color(0, 0, 0, 0);
 		return new Color(
-			this.Gamma10toGamma22[Math.floor(r / count)],
-			this.Gamma10toGamma22[Math.floor(g / count)],
-			this.Gamma10toGamma22[Math.floor(b / count)],
+			this.Gamma10toGamma22[Math.floor(r / coverage)],
+			this.Gamma10toGamma22[Math.floor(g / coverage)],
+			this.Gamma10toGamma22[Math.floor(b / coverage)],
 			this.Gamma10toGamma22[Math.floor(a / count)],
 		);
 	}
@@ -585,8 +591,12 @@ export class Video extends Plugin {
 		const fmt = PixelFormat.rgba32Bit();
 		const small = this.createSprite(scaledFrame, new Uint8Array(pixels.buffer), fmt);
 		if (small) {
-			small.Frame.x = Math.trunc(sprite.Frame.x / ratio);
-			small.Frame.y = Math.trunc(sprite.Frame.y / ratio);
+			// Video.cpp:236–237 — `Frame.x` is `int` and `ratio` `unsigned int`, so the
+			// division is UNSIGNED: a negative offset folds to a huge positive and the
+			// scaled picture is drawn off-screen. Reproduced, not "fixed" (rule 11);
+			// unreachable on shipped data (portrait/icon frame origins are 0).
+			small.Frame.x = Math.trunc((sprite.Frame.x >>> 0) / ratio) | 0;
+			small.Frame.y = Math.trunc((sprite.Frame.y >>> 0) / ratio) | 0;
 		}
 		return small;
 	}

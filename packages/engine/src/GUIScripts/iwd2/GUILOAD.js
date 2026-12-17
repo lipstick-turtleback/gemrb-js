@@ -24,7 +24,7 @@ import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
-import { MAX_PARTY_SIZE } from "../GameCheck.js";
+import { portraitsPerRow } from "../GameCheck.js";
 import { setSize } from "../GUIClasses.js";
 import { StartLoadScreen } from "./LoadScreen.js";
 
@@ -61,14 +61,15 @@ const LABEL_NAME = 0x10000005;
 const LABEL_GAME_DATE = 0x1000000a;
 const LABEL_SAVE_DATE = 0x1000000f;
 
-/** `min(6, MAX_PARTY_SIZE)` appears four times upstream (`:50–53`, `:101–102`). */
-const PORTRAITS_PER_ROW = Math.min(6, MAX_PARTY_SIZE);
+/* `min(6, MAX_PARTY_SIZE)` appears four times upstream (`:50–53`, `:101–102`); the stride comes
+ * from `portraitsPerRow(svc)` — the GUI dictionary, not a module constant (SVLW56-2). */
 
 /**
  * ScrollBarPress (GUILOAD.py:73–112) — redraw the five rows from the current top index.
  * @param {object} svc the GUI-script facade
  */
 export function scrollBarPress(svc) {
+	const portraitsPerRowCount = portraitsPerRow(svc);
 	const pos = svc.GetVar("TopIndex") || 0; // :70 — GetVar or 0
 	for (let i = 0; i < ROW_COUNT; i++) {
 		const actPos = pos + i; // :72
@@ -92,8 +93,8 @@ export function scrollBarPress(svc) {
 		loadWindow?.getControl?.(LABEL_GAME_DATE + i)?.setText?.(gameDate); // :95–96
 		loadWindow?.getControl?.(LABEL_SAVE_DATE + i)?.setText?.(saveDate); // :98–99
 
-		for (let j = 0; j < PORTRAITS_PER_ROW; j++) {
-			const button = loadWindow?.getControl?.(FIRST_PORTRAIT + i * PORTRAITS_PER_ROW + j); // :102
+		for (let j = 0; j < portraitsPerRowCount; j++) {
+			const button = loadWindow?.getControl?.(FIRST_PORTRAIT + i * portraitsPerRowCount + j); // :102
 			button?.setPicture?.(game ? (game.getPortrait?.(j) ?? null) : null); // :104, :106
 		}
 	}
@@ -226,6 +227,7 @@ export function deleteGamePress(svc, btn) {
  * @returns {object|null} the window, or null when it could not be built
  */
 export function onLoad(svc) {
+	const portraitsPerRowCount = portraitsPerRow(svc);
 	svc.SetToken("SaveDir", "mpsave"); // :23 — iwd2 is always using 'mpsave'
 	loadWindow = svc.LoadWindow?.(WINDOW_ID, WINDOW_PACK); // :24
 	if (!loadWindow) {
@@ -257,8 +259,8 @@ export function onLoad(svc) {
 		previewButton?.setFlags?.(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 
 		// :49–54 — six party portraits per row, all locked and 21×21
-		for (let j = 0; j < PORTRAITS_PER_ROW; j++) {
-			const button = loadWindow.getControl?.(FIRST_PORTRAIT + i * PORTRAITS_PER_ROW + j);
+		for (let j = 0; j < portraitsPerRowCount; j++) {
+			const button = loadWindow.getControl?.(FIRST_PORTRAIT + i * portraitsPerRowCount + j);
 			button?.setState?.(ButtonState.LOCKED);
 			button?.setFlags?.(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 			setSize(button, 21, 21);

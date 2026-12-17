@@ -429,7 +429,10 @@ export function findPath(
 
 	const start = new SearchmapPoint(src);
 	const goal = new SearchmapPoint(dst);
-	if (start.equals(goal) || !tileProps.size.pointInside(start)) return [];
+	if (start.equals(goal)) return [];
+	// PathFinder.cpp:326–335 — the "can't fit in destination" log comes **before** the off-map
+	// source return; the port had them in the other order (and merged with the start==goal
+	// test), so an off-map source skipped the DEBUG line (LANEB-F2, r2110).
 	if (
 		minDistance < circleSize &&
 		!(getBlockedInRadiusTile(tileProps, goal, circleSize) & (PASSABLE | ACTOR))
@@ -437,6 +440,7 @@ export function findPath(
 		logDebugPathfinder("FindPath", "{} can't fit in destination", actorContext.scriptName);
 		return [];
 	}
+	if (!tileProps.size.pointInside(start)) return [];
 
 	const { w, h } = tileProps.size;
 	const footprint = computeActorFootprint(src, circleSize, w, h);
@@ -495,11 +499,25 @@ export function findPath(
 	open.push(start, startIndex, 0);
 	const minDistanceSquared = Math.imul(minDistance, minDistance) >>> 0;
 	const startTime = getMilliseconds?.();
+	if (startTime === undefined) {
+		// Port addition (rule 12): upstream's `GetMilliseconds()` is unconditional, so the
+		// 15 s guard cannot vanish. The counter below still advances (LANEB-F1), and the loop
+		// stays finite because every popped cell is marked closed.
+		log(LogLevel.WARNING, "PathFinder", "FindPath: no clock seam; the 15s path guard is inert");
+	}
 	let iterations = 0;
 
 	while (!open.isEmpty()) {
-		// PathFinder.cpp:432–442 — every 25 iterations, abandon past the 15s threshold
-		const elapsed = getMilliseconds && ++iterations % 25 === 0 ? getMilliseconds() - startTime : -1;
+		// PathFinder.cpp:432–442 — every 25 iterations, abandon past the 15s threshold. The
+		// counter advances unconditionally: gating it on the clock made the bound inert on a
+		// host without one, where the port then explored the queue with no abort at all
+		// (LANEB-F1, r2110).
+		iterations++;
+		let elapsed = -1;
+		if (iterations >= 25) {
+			iterations = 0;
+			if (startTime !== undefined) elapsed = getMilliseconds() - startTime;
+		}
 		if (elapsed > 15000) {
 			// verbatim message/level/owner; scriptName + elapsed ms
 			logData(

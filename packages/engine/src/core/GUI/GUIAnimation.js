@@ -10,7 +10,7 @@
 // Faithful 1:1 port of GemRB core/GUI/GUIAnimation.h/.cpp (round 1018).
 //
 // DEVIATION (documented in decisions.md r1018): upstream GUIAnimation's default
-// constructor reads the global clock (GUIAnimation.h:30 `GetMilliseconds()`); the
+// constructor reads the global clock (GUIAnimation.h:28 `GetMilliseconds()`); the
 // port has no global core/TimeStruct, so the clock is INJECTED as the `now`
 // parameter (defaults to 0). Callers that construct timed animations (Button,
 // GUIScript) pass `manager.services.getMilliseconds()`.
@@ -107,8 +107,8 @@ export class PointAnimation extends GUIAnimation {
 		super(now); // GUIAnimation() default: begintime = GetMilliseconds() — injected
 		this.begin = begin ?? new Point();
 		this.end = end ?? new Point();
-		this.endtime = this.begintime + duration; // GUIAnimation.h:64
-		this.next(this.begintime); // GUIAnimation.h:66
+		this.endtime = this.begintime + duration; // GUIAnimation.h:65 (declared :59)
+		this.next(this.begintime); // GUIAnimation.h:67
 	}
 
 	/** HasEnded (GUIAnimation.cpp:29–32). */
@@ -147,7 +147,7 @@ export class ColorAnimation extends GUIAnimation {
 			this.begin = new Color();
 			this.end = new Color();
 			this.repeat = false;
-			this.cycle = new ColorCycle(0); // ColorCycle cycle { 0 } (GUIAnimation.h:96)
+			this.cycle = new ColorCycle(0); // ColorCycle cycle { 0 } (GUIAnimation.h:102)
 			this.timeOffset = 0;
 			this.current = new Color();
 			return;
@@ -155,12 +155,12 @@ export class ColorAnimation extends GUIAnimation {
 		this.begin = new Color(begin.r, begin.g, begin.b, begin.a);
 		this.end = new Color(end.r, end.g, end.b, end.a);
 		this.repeat = repeat ?? false;
-		this.cycle = new ColorCycle(7); // GUIAnimation.h:102
+		this.cycle = new ColorCycle(7); // the cycle(7) initialiser, GUIAnimation.h:109
 		// "we don't handle alpha, if we need it revisit this." (GUIAnimation.h:105–107)
 		this.begin.a = 0xff;
 		this.end.a = 0xff;
 		// timeOffset = (GetMilliseconds() >> 7) & 7; "we want to start at the frame that is 0"
-		// (GUIAnimation.h:109) over the 64-bit unsigned tick_t (globals.h:160) — the
+		// (GUIAnimation.h:116) over the 64-bit unsigned tick_t (globals.h:160) — the
 		// host clock's full value, not a uint32 truncation (r1680 W10-UIC-8).
 		this.timeOffset = (Math.floor(now / 128) & 7) >>> 0;
 	}

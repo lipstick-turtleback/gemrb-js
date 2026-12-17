@@ -290,6 +290,8 @@ function mkSvc(vars = new Map()) {
 		SetToken: () => {},
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => ({
 					Name: ref,
 					ItemIcon: ref,
@@ -317,6 +319,11 @@ test("r1694 P0-4a: shopping rows carry LeftIndex (GUISTORE.py:346) / RightIndex 
 		store: mkStore(),
 		game: { partyGold: 100 },
 		sv: { getItem: () => null },
+		// Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180): no
+		// conditional stock here, so the trigger-aware view is the whole list.
+		stockView() {
+			return this.store.items;
+		},
 		purchasePrice: () => 10,
 		salePrice: () => 5,
 		saleQuote: () => 5,
@@ -342,6 +349,11 @@ test("r1694 P0-4c: the store scrollbars bind LeftTopIndex (GUISTORE.py:446) / Ri
 		store: mkStore(),
 		game: { partyGold: 100 },
 		sv: { getItem: () => null },
+		// Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180): no
+		// conditional stock here, so the trigger-aware view is the whole list.
+		stockView() {
+			return this.store.items;
+		},
 		purchasePrice: () => 10,
 		salePrice: () => 5,
 		saleQuote: () => 5,

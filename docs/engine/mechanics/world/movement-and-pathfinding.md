@@ -93,34 +93,30 @@ StepTime, modal reset and comment timing still arrive through engine
 services. Worker request lifecycle and stale-result trimming remain
 follow-up ports (`Actor.cpp:5310–5384`, `Movable.cpp:585–615,648–696`).
 
-The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`.
-It was first written for the retired `@grb/sim`, so its "sync port" side notes
-describe that port; the engine's `core/Scriptable/Movable.js` follows the
-upstream states directly.
+The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`. It
+was first written for the retired `@grb/sim` and twice described guards upstream
+does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
+branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
+name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
+never by the step time). The port's `core/Map.js:1042` gates and
+`core/Scriptable/Movable.js` step states are the truth below.
 
 ```
-DoStepForActor(actor, ticks):
-  if actor->lastTickStep == ticks: return    # shared stamp this tick
-  actor->lastTickStep = ticks
-  skip if Immobile / off-map / dead / STATE_CANTMOVE
-  actor->updatePath()                        # revalidate if path blocked
-  actor->DoStep(ticks)
+DoStepForActor(actor, time):
+  walkScale = actor->GetSpeed()              # 1500 / movementRate (Actor.cpp:5343–5356)
+  skip if Immobile / walkScale == 0 / off-map / !ValidTarget(GA_NO_DEAD)   # Map.cpp:680–683
+  if !(GetBase(IE_STATE_ID) & STATE_CANTMOVE): actor->DoStep(walkScale, time)   # :685–687
+                                             # (no per-tick stamp: every caller
+                                             # already steps each actor once)
 
-DoStep(ticks):
-  if movementState != Moving: return         # GemRB async states; sync port:
-                                             # just "have path / not"
-  speed = actor->GetSpeed() = 1500 / movementRate   # inverted (Actor.cpp:5343–5356: 1500 / movementRate)
-  if speed == 0: hold stance, keep path       # zero speed (Movable.cpp:330)
-  stepTime  = gamedata->GetStepTime()        # BG2 gemrb.ini StepTime = 566
-  if stepTime == 0: Stop(); return           # areas without walking anims
-  if no path:
-      if (ticks % 15) == 0: WalkTo(Destination, requestedGoalDistance)  # retry
-      return
-  while at-current-node: AdvancePastReachedStep()   # idx++; frac=0 (new leg);
-                                                    # if path end: finish/Stop
+DoStep(walkScale, time):
+  if !path: return                           # async window: park until the first
+                                             # result lands (Movable.cpp:363–366)
+  while Pos == currentStep.point:            # Movable.cpp:368–375 — nodes underfoot
+      if !AdvancePastReachedStep(): return   # idx++; frac=0 (new leg); path end → finish/Stop
   step = path.currentStep
   dx = step.x - (Pos.x + stepFractionX);  dy = step.y - (Pos.y + stepFractionY)
-  ScaleDeltas(dx, dy, stepTime / speed)              # §3
+  ScaleDeltas(dx, dy, GetStepTime() / walkScale)     # Movable.cpp:388, §3
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
   # collision lookahead along the step:
@@ -437,7 +433,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:212`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4572–4580`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`boot.js:4628–4631`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8504–8509`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
@@ -551,7 +547,7 @@ and the `minDistance` × `PF_SIGHT` gate.
 
 ## 8. Port mapping
 
-| GemRB                             | grb-js                                                                                                           |
+| GemRB                             | GemRB.js                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | searchmap (TileMap)               | `core/TileProps.js` (searchmap bits, circle spans) and `core/Map.js`                                             |
 | `Map::BlockSearchMapFor` etc.     | `core/Map.js`, called from `core/Scriptable/Actor.js` and `Movable.js`                                           |
@@ -764,3 +760,59 @@ the "read it against upstream" method is what to keep doing:
 Still unmined: `Test_Movement.cpp` / `TestGameMap.h` (live-game fixture),
 `Test_SaveGame.cpp` (real data), and `Test_DataStream.cpp` / `Test_2DAImporter.cpp`
 need their `tests/resources/` fixtures.
+
+## 10. Formation, follow and the group move (round 2091)
+
+First sweep of this area (no prior audit). The oracle has **no** `MoveGroup`/`GroupAction`; the live
+machinery is `GameControl::CommandSelectedMovement` + `GetFormationPoint(s)` + `CreateMovement`
+(`GameControl.cpp:2134–2452`), and `Formations::GetFormation` is a process-global table built from
+`formatio.2da` (`GameControl.cpp:41–88`).
+
+Laws the port now carries (all pinned in `test/r2091-formation-follow.test.js` /
+`test/gamecontrol-formation.test.js`):
+
+- **The table row is read, never handed out.** `Point GameControl::GetFormationOffset(size_t,
+uint8_t)` returns **by value** (`:131–135`) and `Actor::FollowOffset` is a value member
+  (`Actor.h:502`). Returning the cached row's `Point` let `FollowObjectFormation` (action 215) store a
+  table slot in `FollowOffset`, so the next `FollowOffset.invalidate()` / `.x=/.y=` write
+  (`Actions.cpp:7157,7179,7219–7220`) edited the engine-wide row for the rest of the session — on the
+  shipped `BALDUR.gam` formation (`formations=[6,8,1,9,5]`) member 2 ended 20 px off its slot. One
+  `new Point(o.x, o.y)` per call is the whole fix. Same class as RND-1 (`Color Map::GetLighting`).
+- **`pos` is a `uint8_t`.** The clamp is `std::min<uint8_t>(pos, FORMATIONSIZE - 1)` (`:133`), so the
+  `ieDword` action field narrows first: `260 → 4 → slot 4`, `-1 → 255 → slot 9`.
+- **The angle is `float_t` all the way to `cos`/`sin`.** `angle += M_PI_2` on a float (`:153`) and
+  `RotatePoint(stepVec, angle + stepAngle)` with a float `stepAngle` (`:213`) — every sum is float32,
+  worth ±1 px on a slot. `getFormationPoint` therefore `Math.fround`s the three sums.
+- **`CommandActor(Holder<Action>, bool clearPath = true)`** (`Actor.h:729`, `:3808–3812`): a
+  one-argument call clears the path in progress. The action-bar cast/use/talk, `TriggerWalkTo` and
+  `ConsolidatedLoot` pass one argument and rely on that default — without it the character keeps
+  sliding to its old destination after a cast issued mid-walk.
+- **`exclude` defaults to an empty list** (`GameControl.h:111`).
+
+Verified clean here, do not re-audit: the `GetFormationPoint` structure (radius 18, `maxStep` 4, the
+`0.75` projection, the arc sweep), `DrawFormation`/`InitFormation`, `MakeSelection`/`SelectionRect`,
+the `0 - = 7 8 9` selection keys, `Game.selectActor`/`swapPCs`/`reversePCs`, `Movable.stop`,
+`Actor.setLeader`, `moveNearerTo`, and `Map.resolveEntrance`'s facing spread (63 real entrances, 0
+mismatches vs `Map.cpp:322–330`). The formation **table content** is the data's, not the engine's:
+the loaded `formatio.2da` equals the vendored text cell for cell (240/240).
+
+Known deviation, recorded in the ledger as `ACTION-REG-1`: the oracle binds the `runfollow` token to
+`RunAwayFrom` and registers its own `RunFollow` nowhere (`GameScript.cpp:922`); the port binds
+`runfollow` to `RunFollow`. Inert — no classic action list carries the token.
+
+## The 15-second guard and the order of the early returns (r2110)
+
+`FindPath` abandons a search that has run for more than 15 s, checked every 25 iterations
+(`PathFinder.cpp:430–442`). Two port-only details were wrong and are pinned by
+`r2110-round20-pins.test.js`:
+
+- the iteration counter advanced **inside** the clock ternary, so on a host without the
+  `GetMilliseconds` seam the counter never moved and the bound was inert (measured: with the clock
+  0 nodes and an abandoned search, without it 17 nodes). It now advances unconditionally, and a
+  missing clock logs a warning (rule 12) — the loop is still finite because every popped cell is
+  marked closed;
+- the off-map source return sat before the "can't fit in destination" test (`:326–335` is the
+  other way round), so an off-map source skipped that DEBUG line.
+
+The search itself matched the oracle node-for-node over 909 probes and 208,000 queue buckets,
+including the tie-break; step cost is 256 ortho / 362 diagonal, `scaleDeltas` 2 px x / 1.5 px y.

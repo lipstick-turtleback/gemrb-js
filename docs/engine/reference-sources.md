@@ -1,15 +1,14 @@
 # Reference sources — the authorities we port against
 
-grb-js ports **behavior and structure, not code lines**. Four read-only references
-live under `_refs_/` (never edited, never shipped; game bytes stay out of git —
-AGENTS.md rule 2). Each is the authority for a different layer; when they disagree,
-**GemRB wins for runtime behavior**, the structure references inform file layouts,
-and the contest + winner is recorded in [`decisions.md`](decisions.md). Only the GemRB
-checkout has a recorded pin; the other three are local extracts, so quote the decisive
-fragment into the spec when a layout matters. The same directory also holds the installed
-games the specs are measured against — BG2:EE, BG:EE, IWD:EE and the classic BG2 demo at
-[`_blobs_/bg2-demo/game`](../../README.md#test-data-locations) — which are data, not
-references.
+GemRB.js follows [GemRB](https://gemrb.org) for runtime behavior. Near Infinity,
+WeiDU and IESDP help establish file layouts and field meanings. Record disagreements
+and the evidence behind the resolution in [the decision log](decisions.md).
+
+Keep extracted reference trees under `_refs_/`. Only the [pinned GemRB source
+archive](../../_refs_/gemrb-master.zip) is tracked there. The other three references
+are local extracts, so record the revision or relevant evidence when relying on them.
+Keep installed games separately under `_blobs_/`. See [test data and verification](../../CONTRIBUTING.md#test-data-and-verification)
+for setup and directory names.
 
 ## Resolution order
 

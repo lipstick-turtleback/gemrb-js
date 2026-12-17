@@ -65,12 +65,13 @@ test("identifying one item marks it and moves no gold", () => {
 	assert.equal(game.partyGold, 1000, "ChangeStoreItem(..., ID) is not the payer");
 });
 
-test("a known item and a refused store answer reasons, and never debit", () => {
-	const { game, store, slots, pc, sess } = fixture();
+test("only a missing slot is refused, and nothing ever debits", () => {
+	const { game, slots, pc, sess } = fixture();
 	sess.identify(pc, 0);
-	assert.equal(sess.identify(pc, 0).reason, "identified");
-	store.Flags = 0; // the store does not offer identification
-	assert.equal(sess.identify(pc, 1).reason, "no-identify");
+	// STORE17-F4 (r2107): `ChangeStoreItem(..., ID)` sets the bit and answers ASI_SUCCESS with
+	// no already-identified test and no store-flag test (GUIScript.cpp:7541–7552); the two
+	// refusals this test used to pin were the port's own, so they are gone.
+	assert.deepEqual(sess.identify(pc, 0), { ok: true });
 	assert.equal(sess.identify(pc, 9).reason, "missing");
 	assert.equal(game.partyGold, 1000);
 	assert.equal(slots[0].Flags & IE_INV_ITEM.IDENTIFIED, IE_INV_ITEM.IDENTIFIED);
@@ -87,6 +88,10 @@ test("the GUI script assigns the aggregate total, so a refusal is still paid for
 	const body = source.slice(start, end);
 	assert.match(body, /const endGold = [^;]*session\.store\.IDPrice \* toID\.length;/u);
 	assert.match(body, /if \(endGold < 0\) \{/u, "the aggregate refusal is the only gate");
-	assert.match(body, /svc\.game\.partyGold = endGold;/u, "GameSetPartyGold (EndGold) in the loop");
+	assert.match(
+		body,
+		/gameSetPartyGold\(svc, endGold\);/u,
+		"GameSetPartyGold (EndGold) in the loop",
+	);
 	assert.doesNotMatch(body, /addGold\(/u, "the GUI must not debit per item as well");
 });

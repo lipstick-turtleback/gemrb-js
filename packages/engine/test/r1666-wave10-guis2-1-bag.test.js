@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
+import * as guistore from "../src/GUIScripts/GUISTORE.js";
 import { bindStoreSession, bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
@@ -69,6 +70,11 @@ function mkStore({ bag = false, type = StoreType.Store } = {}) {
 function mkSession(store, { containerItem = null } = {}) {
 	return {
 		store,
+		// no conditional stock in these fixtures: Store::GetRealStockSize/GetItem(idx, true)
+		// answer the whole list (Store.cpp:65–77, :162–180), so the view is the store itself.
+		stockView() {
+			return this.store.items;
+		},
 		game: { partyGold: 100 },
 		sv: {
 			// Every real ITM carries its extended headers — the Function word reads them.
@@ -131,6 +137,8 @@ function mkSvc(session, extra = {}) {
 		gs: {
 			// SetItemIcon (GUIScript.cpp:6513–6590) reads the item + its icon through gs.gameData
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: (ref) => ({
 					Name: ref,
 					ItemIcon: ref,
@@ -177,23 +185,39 @@ test("r1666: control 50 is bound as the close-container button, dead outside a c
 	assert.equal(closed, 0, "CloseBag returns early without a container (:1159–1160)");
 });
 
-test("r1666: the close-container button lights up exactly while a container is open (GUISTORE.py:1264–1272)", () => {
+test("r1666: the close-container button lights up exactly while the RIGHTHAND store is open (GUISTORE.py:1264–1272)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
+	// The current store is a container: upstream's `Bag` is `GemRB.GetStore (STORE_BAG)`, the
+	// righthand pane, so this alone must NOT light the button (STORE17-F6, r2107).
 	const bagStore = mkStore({ bag: true });
 	const svc = mkSvc(mkSession(bagStore));
 	bindStoreShoppingWindow(win, null, svc);
 	const close = win.getControl(50);
-	assert.equal(close.text, "37452", "text 37452 while a bag is open");
-	assert.equal(close.state, ButtonState.UNPRESSED, "IE_GUI_BUTTON_ENABLED");
-	assert.equal(close.flags & ButtonFlags.NO_IMAGE, 0, "NO_IMAGE is cleared (OP_NAND)");
-	// pressing it runs CloseBag: the four indices reset, the righthand store closes, the
-	// pane goes away
+	assert.equal(close.text, "", "no text without a righthand store");
+	assert.equal(close.flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE, "NO_IMAGE set");
+	let lockedExits = 0;
+	svc.LeaveStore = () => lockedExits++;
+	close.performAction(ControlAction.Click);
+	assert.equal(lockedExits, 0, "a locked button does not leave the store");
+	assert.equal(win.isVisible(), true, "the store pane stays up");
+
+	// Open the righthand bag through the real loader: now the button is live and closes it.
+	svc.gameData = { ...svc.gameData, getStore: () => bagStore, saveStore: () => {} };
+	const { loadRighthandStore } = guistore;
+	loadRighthandStore(svc, "BAG1");
+	bindStoreShoppingWindow(win, null, svc);
+	const live = win.getControl(50);
+	assert.equal(live.text, "37452", "text 37452 while the righthand store is open");
+	assert.equal(live.state, ButtonState.UNPRESSED, "IE_GUI_BUTTON_ENABLED");
+	assert.equal(live.flags & ButtonFlags.NO_IMAGE, 0, "NO_IMAGE is cleared (OP_NAND)");
+	// CloseBag (:1158–1170) closes the righthand store and redraws — it does NOT LeaveStore
+	// (the old assertion here pinned the divergent `current store is a container` arm).
 	let exited = 0;
 	svc.LeaveStore = () => exited++; // GUISTORE.py:123 — `GemRB.LeaveStore ()`
-	assert.equal(close.performAction(ControlAction.Click), true);
-	assert.equal(exited, 1, "leaves the inventory-opened bag");
-	assert.equal(win.isVisible(), false);
+	assert.equal(live.performAction(ControlAction.Click), true);
+	assert.equal(exited, 0, "CloseBag does not leave the store");
+	assert.equal(guistore.getRighthandStore(), null, "CloseRighthandStore ran");
 	for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"])
 		assert.equal(svc.vars.get(name), 0, `${name} reset`);
 });

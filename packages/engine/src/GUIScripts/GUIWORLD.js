@@ -9,6 +9,7 @@
 
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { PY_NONE_AS_INT } from "../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -34,7 +35,10 @@ export function GetContinueWindow() {
  * push the focus back to the side panes so the button never steals it. */
 export function OpenDialogButton(id, svc) {
 	const pack = svc.windowPack?.() ?? "";
-	const win = svc.windowManager?.loadWindow?.(id, pack, 0);
+	// GUIScript.cpp:523–525 — `LoadWindow(id, ref, pos = Window::PosCentered)`: the third
+	// argument defaults to 15, not 0. `SetPos` follows (GUIWORLD.py:32), so the value is
+	// overridden in practice; it is the argument that was wrong (found-issues DLG-1).
+	const win = svc.windowManager?.loadWindow?.(id, pack, WindowPosition.Centered);
 	if (!win) {
 		Log(
 			LogLevel.ERROR,
@@ -68,9 +72,11 @@ export function OpenDialogButton(id, svc) {
 
 /** DialogStarted (GUIWORLD.py:44–56): force-close any top/container window,
  * reveal the GUI, mark the screen as dialog, and open the continue button.
- * Side columns are DISABLED by DialogHandler::BeginDialog
- * (DialogHandler.cpp:112 — ToggleViewsEnabled(false, "NOT_DLG")), the upstream
- * law; no visibility deviation here. */
+ * Side columns are DISABLED by `DialogHandler::InitDialog` (`DialogHandler.cpp:112–127` — the
+ * `ToggleViewsEnabled(false, "NOT_DLG")` at `:112` and the `DF_IN_DIALOG|DF_FREEZE_SCRIPTS`
+ * write at `:117–126`), the upstream law; no visibility deviation here. There is no
+ * `DialogHandler::BeginDialog` — `BeginDialog` is the free function in `GSUtils.cpp:1109`
+ * (DLG26-1, r2116). */
 export function DialogStarted(svc) {
 	closeTopWindow(svc);
 	closeContainerWindow(svc);
@@ -107,7 +113,11 @@ export function DialogEnded(svc) {
  * — select the option without closing the window (avoids flicker; the next state
  * may reuse it). The pump reads DialogChoose on its next tick (Interface.cpp:1929). */
 export function CloseContinueWindow(svc) {
-	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption", -2) ?? -2);
+	// GUIWORLD.py:71 — a missing DialogOption is Python None, and
+	// `GemRB.SetVar("DialogChoose", None)` stores Py_NoneAsInt (−12345), which
+	// DialogHandler.cpp:406 refuses. -2 is the "close" code: writing it closed the
+	// dialogue on End where GemRB does nothing (found-issues DLG-1).
+	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption") ?? PY_NONE_AS_INT);
 }
 
 /** OpenContinueMessageWindow (GUIWORLD.py:93–105): the Continue button. */

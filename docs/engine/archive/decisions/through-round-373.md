@@ -1322,7 +1322,7 @@ paperdoll.js` (`palettesFromImageRows` + `setupPaperdollPalette`) has no
   (same observable behavior as upstream on this install). PCs have no GAM
   colors → zero defaults, matching GemRB's zero-initialized `Colors`.
 - `MaybeUpdateMainPalette`'s periodic reseed (`:281–292`) is skipped (deviation:
-  nothing in grb-js mutates `Colors` at runtime yet).
+  nothing in GemRB.js mutates `Colors` at runtime yet).
 
 Tests: `packages/core/test/paperdoll.test.js` (golden 256-entry buffer incl.
 the `0xa8..0xaf` gap the first leather loop leaves) + `bodyPaletteFor` in
@@ -4673,7 +4673,7 @@ canvas/APIs, reading all files and executing all logic, preserving the quirks;
 translate C++ calls to browser APIs; switch back to web UX once proven. Rationale:
 selective porting left details broken in random places. New docs/engine/plans/full-port-plan.md:
 C++→JS translation conventions (masking/signedness/Holder/timer/seam mapping), a
-GemRB-core→grb-js subsystem map with faithful/partial/missing status, and a priority
+GemRB-core→GemRB.js subsystem map with faithful/partial/missing status, and a priority
 order (tick order → EffectQueue → Actor stat rebuild → GameScript census →
 inventory/spellbook/projectile → animation). First faithful fix: Game::CheckBored
 (Game.cpp:2465–2494) was missing from the tick — ported checkBored (Bored Timeout/2
@@ -4882,7 +4882,7 @@ sprite animation clock.
 
 ## 2026-11-12 — round 227: CORRECTNESS FIX — FX_RESISTANCE table was inverted
 
-While porting the decrementing immunities, found the grb-js FX_RESISTANCE constants
+While porting the decrementing immunities, found the GemRB.js FX_RESISTANCE constants
 were inverted vs the oracle: it had NOT_RESISTABLE=1 / CAN_RESIST_CAN_DISPEL=3, but
 GemRB Effect.h:49–54 and IESDP eff_v1 "Dispel/Resistance" both say 0=no resist/no
 dispel, 1=CAN resist+dispel (rolls MR), 2=no resist/no dispel, 3=no resist CAN dispel,
@@ -4917,7 +4917,7 @@ level immunity, spelltrap, MR, saves.
 
 ## 2026-11-12 — round 230: constant-table correctness audit documented
 
-New docs/engine/correctness-audit.md records the audit of grb-js engine constant
+New docs/engine/correctness-audit.md records the audit of GemRB.js engine constant
 tables vs the GemRB oracle: the FX_RESISTANCE inversion (found+fixed round 227) and
 the verified-clean tables (FX_TARGET Effect.h:21–30, MOD_TYPE Actor.h:62–72,
 FX_DURATION Effect.h:33–46, fx_equipped/timing tables EffectQueue.cpp:251–300). Adds
@@ -4948,7 +4948,7 @@ Refactored the whole docs tree for accuracy and size; **no behavior change**.
   at round 200) collapsed to a current-state summary (round 231) + pointer to this
   log; §5 "Deferred" refreshed (stores/worldmap/combat depth have landed).
 - **New [`parity-recheck-plan.md`](../../parity-recheck-plan.md):** recursive
-  subsystem→module→function→branch re-audit of grb-js code vs the GemRB oracle —
+  subsystem→module→function→branch re-audit of GemRB.js code vs the GemRB oracle —
   seven-check checklist, six-class finding taxonomy, 10-pass L0 queue, recording
   protocol, exit criteria. Seeded with known findings (manifest under-coverage:
   60 entries vs 48 sim modules; full-port-plan map freshness; stale "deferred" notes).

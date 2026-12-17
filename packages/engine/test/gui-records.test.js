@@ -269,6 +269,8 @@ test("Records opens Information as a modal with live party shares and closes by 
 	};
 	bindRecordsWindow(records, actor, {
 		loadWindow,
+		// The biography page asks the game family for its verbal slot (GUIRECCommon.py:26–28).
+		gameType: "bg2ee",
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
@@ -904,7 +906,8 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(menu.getControl(4).state, ButtonState.SELECTED);
 
 	// UpdateRecordsWindow labels (GUIREC.py:98–193).
-	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
+	// GUIREC.py:114–115 — `GetPlayerName (pc, 0)` is the **short** name (NAME55-1).
+	assert.equal(page.getControl(0x1000000e)?.text, fighter.getShortName(), "name label");
 	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
 	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3371–3401): the
 	// createPartyMember harness PC has no portrait ("None").
@@ -991,7 +994,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 
 	assert.equal(eng.game.selectPCSingle(thief.InParty), true);
 	selectionChanged(svc); // Dispatch the EF_SELECTION event queued by SelectPCSingle.
-	assert.equal(page.getControl(0x1000000e)?.text, thief.getName(), "record pane refreshed");
+	assert.equal(page.getControl(0x1000000e)?.text, thief.getShortName(), "record pane refreshed");
 	assert.equal(page.getControl(0x1000000f)?.text, "", "an unknown race clears the previous name");
 	assert.ok(stats.text.includes(`${lockpicking}: ${thief.getStat(IE.IE_LOCKPICKING)}`));
 

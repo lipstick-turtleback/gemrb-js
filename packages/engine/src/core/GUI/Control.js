@@ -203,8 +203,10 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValueRange (Control.cpp:143–155) — clamp the current value to the new bounds;
-	 * an unset (INVALID_VALUE) control stays unset (":140 if (Value != INVALID_VALUE)"). */
+	/** SetValueRange(ValueRange) (Control.cpp:134–141) — store the range, then
+	 * `if (Value != INVALID_VALUE) return SetValue(Value);` (:137–139) re-clamps the current
+	 * value; an unset (INVALID_VALUE) control stays unset and the call answers INVALID_VALUE
+	 * (:140). The two-argument overload is :143–146 and only forwards here (TA28-6, r2118). */
 	setValueRange(min, max = INVALID_VALUE) {
 		this.min = min;
 		this.max = max;

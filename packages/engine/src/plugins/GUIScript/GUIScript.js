@@ -88,7 +88,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
-import { RAND } from "../../core/RNG.js";
+import { RAND, roll } from "../../core/RNG.js";
 import {
 	Actor,
 	Modal,
@@ -97,6 +97,7 @@ import {
 	UI_SILENT,
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
+import { IE_CONTAINER_PILE } from "../../core/Scriptable/Container.js";
 import { ACT, GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import {
 	CT,
@@ -266,7 +267,9 @@ export function getCreatureStat(actor, statID, mod, hasFeature = null) {
 export function getPlayerStat(actor, statID, base = 0, hasFeature = null) {
 	const value = getCreatureStat(actor, statID, !base, hasFeature);
 	if (value > 0x80000000) return value | 0;
-	if (statID === IE.IE_HITPOINTS && !actor?.hasVisibleHP?.()) return "?";
+	// Actor::HasVisibleHP (GUIScript.cpp:6145–6147) — only an actor that *reports*
+	// hidden HP gets "?"; a bare object without the method is not a claim of hiding.
+	if (statID === IE.IE_HITPOINTS && actor?.hasVisibleHP?.() === false) return "?";
 	return value;
 }
 
@@ -609,8 +612,11 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
  * GemRB.UseItem (GUIScript.cpp:11347–11427): use the `header` ability of the item in
  * inventory `slot` (-1: the equipment list entry `header`; -2: quick slot `header`).
  * `forcetarget` overrides the header's target type.
- * Deviation: a normal slot is the engine's inventory index; the GUI's
- * `core->QuerySlot` slot-number mapping is the host's.
+ * A normal slot is the **GUI** slot number, mapped through `core->QuerySlot` exactly as
+ * `:11379` does (the two differ wherever `slottype.2da` has an alias row: BG2:EE 21→17,
+ * PST:EE 15→12). The port used to treat it as the engine index, so PST's float-menu
+ * "use quick item" (`FloatMenuWindow.py:65` passes `21 + selected`) read a plain IVSLOT
+ * row (ITEM23-F1).
  */
 export function useItem(gs, actor, slot, header, forcetarget = -1) {
 	const gc = gs.gameControl;
@@ -633,8 +639,8 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 			}
 			break;
 		default:
-			// any normal slot
-			actor.getItemSlotInfo(itemdata, slot, header);
+			// any normal slot — the GUI number goes through QuerySlot (:11379)
+			actor.getItemSlotInfo(itemdata, gs.getGame().slotTable.querySlot(slot), header);
 			flags = UI_SILENT;
 			break;
 	}
@@ -755,13 +761,17 @@ export function consolidateLoot(gs) {
 	const map = game?.getCurrentArea();
 	if (!pc || !map)
 		return scriptError("ConsolidateLoot", "No selected party member or current area");
-	const action = gs.generateAction("UseContainer()");
-	if (!action) return scriptError("ConsolidateLoot", "UseContainer action unavailable");
+	// GUIScript.cpp:8000–8012 — upstream's order is Merge → GetPile → SetCurrentContainer →
+	// GenerateAction("UseContainer()") → CommandActor; the action is built last, so a
+	// resolution failure cannot leave the piles unmerged. The port generated it first and
+	// returned early, which scattered the loot (LANEA/B-F2, r2108).
 	map.moveVisibleGroundPiles(pc.Pos);
 	const pile = map.getPile(pc.Pos);
 	if (!pile)
 		return scriptError("ConsolidateLoot", "Could not create ground pile", map.getScriptName());
 	gs.setCurrentContainer(pc, pile);
+	const action = gs.generateAction("UseContainer()");
+	if (!action) return scriptError("ConsolidateLoot", "UseContainer action unavailable");
 	pc.commandActor(action);
 	return true;
 }
@@ -937,13 +947,16 @@ export function dragItem(gs, actor, slot, count = 0, type = 0) {
 /**
  * GemRB.DropDraggedItem (GUIScript.cpp:9443–9615): put the cursor item into `slot` (GUI slot
  * number), or -1 any equippable slot, -2 the ground pile, -3 any inventory slot.
- * @returns {number} ASI result (0 failed, 1 partial, 2 success, 3 swapped)
+ * @returns {number|null} ASI result (0 failed, 1 partial, 2 success, 3 swapped), or `null`
+ *   when nothing is on the cursor — `Py_RETURN_NONE` at GUIScript.cpp:9450–9452.
  */
 export function dropDraggedItem(gs, actor, slot) {
 	const dragged = getDraggedItem(gs.gameData);
 	if (!dragged) {
+		// :9450–9452 — `if (!core->GetDraggedItem()) { Py_RETURN_NONE; }`: the binding
+		// answers None, not 0 (the log is a rule-12 port addition).
 		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
-		return ASI.FAILED;
+		return null;
 	}
 	// GUIScript.cpp:9454–9458 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
 	// clears the temporary contents, not the whole MSGWIN history. The port called an
@@ -979,7 +992,13 @@ export function dropDraggedItem(gs, actor, slot) {
 			break;
 		default:
 			Slot = slots.querySlot(slot);
-			slottype = slots.querySlotType(Slot);
+			// GUIScript.cpp:9485 `int Slottype, Effect;` → :9499 assigns the ieDword
+			// QuerySlotType answer to an int, so the shipped slottype.2da's `-1` (every
+			// backpack row) stays **-1**. Kept as `0xFFFFFFFF` it reads as "an equip slot
+			// with every bit set": the cursed gate at :9530 stopped being skipped and
+			// CanUseItemType lost its `-1 → SLOT_INVENTORY` shortcut, so potions and misc
+			// items could not be dragged between backpack slots at all (r2112 DRAG22-F1).
+			slottype = slots.querySlotType(Slot) | 0;
 			effect = slots.querySlotEffects(Slot);
 	}
 	// too far away?
@@ -1008,7 +1027,18 @@ export function dropDraggedItem(gs, actor, slot) {
 		return ASI.FAILED;
 	}
 	const ranged = item.getWeaponHeader(true) != null;
+	// GUIScript.cpp:9514→:9563 — `getItem` hands out a reference-counted Item and *every*
+	// exit owes it a FreeItem (GameData.cpp:174–177): the four refusals free on their own
+	// path, and :9554 frees once for everything after CanUseItemType. The closure keeps it
+	// to exactly one release however many branches run (INV-30).
+	let released = false;
+	const releaseItem = () => {
+		if (released) return;
+		released = true;
+		gs.gameData.freeItem(item, slotitem.ItemResRef, false);
+	};
 	const refuse = (hc, why) => {
+		releaseItem();
 		gs.displaymsg?.displayConstantString(hc, GUIColors.WHITE);
 		Log(
 			LogLevel.MESSAGE,
@@ -1037,11 +1067,16 @@ export function dropDraggedItem(gs, actor, slot) {
 	}
 	// it is always possible to put these items into the inventory
 	if (!(slottype & SLOT.INVENTORY) && checkRemoveItem(gs, actor, slotitem, CRI.Equip)) {
+		releaseItem();
 		return ASI.FAILED;
 	}
 	// CanUseItemType will check actor's class bits too
 	slottype =
 		gs.itemTypes.canUseItemType(slottype, item, actor, true, false, sayTo(gs)) & SLOT.UMD_MASK;
+	// the drop sound needs the item, so resolve it before the release (:9560)
+	const dropSound = slottype ? overrideSound(gs, slotitem.ItemResRef, IS_DROP) : "";
+	// :9554 — "freeing the item before returning", the one release for every later exit
+	releaseItem();
 	if (!slottype) {
 		Log(
 			LogLevel.MESSAGE,
@@ -1087,7 +1122,15 @@ export function dropDraggedItem(gs, actor, slot) {
 			res = ASI.FAILED;
 		}
 	} else {
-		return refuse(HCStrings.InventoryFull, "no free slot");
+		// :9605–9607 — the message only; the failure is `res` itself, and the drop sound
+		// still plays below (upstream does not return here)
+		gs.displaymsg?.displayConstantString(HCStrings.InventoryFull, GUIColors.WHITE);
+		res = ASI.FAILED;
+	}
+	if (dropSound) {
+		if (gs.playSound) gs.playSound(dropSound);
+		else
+			Log(LogLevel.DEBUG, "GUIScript", "drop sound {} skipped (audio is a host seam)", dropSound);
 	}
 	return res;
 }
@@ -1187,7 +1230,20 @@ export function getContainerItem(gs, actor, index) {
 		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!container) return scriptError("GetContainerItem", "No current container!");
-	if (index < 0 || index >= container.inventory.getSlotCount()) return null;
+	if (index >= container.inventory.getSlotCount()) return null; // GUIScript.cpp:6836
+	// GUIScript.cpp:6836 guards the upper bound only, and a negative `index` reaches
+	// Inventory::GetSlotItem(ieDword) → InvalidSlot, which is fatal upstream. The port must
+	// answer `None` (a GUI script cannot be crashed by a bad index) and name the caller's bug
+	// instead of folding it into the silent `None` arm (rule 12, C-R25-1, r2115).
+	if (index < 0) {
+		Log(
+			LogLevel.WARNING,
+			"GUIScript",
+			"GetContainerItem: negative index {} (upstream InvalidSlot is fatal)",
+			index,
+		);
+		return null;
+	}
 	const ci = container.inventory.getSlotItem(index);
 	const item = gs.gameData.getItem(ci.ItemResRef, true);
 	if (!item) {
@@ -1201,11 +1257,15 @@ export function getContainerItem(gs, actor, index) {
 		return null;
 	}
 	const identified = Boolean(ci.Flags & IE_INV_ITEM.IDENTIFIED);
-	return {
+	const dict = {
 		...itemDict(ci),
 		ItemName: item.getItemName(identified),
 		ItemDesc: item.getItemDesc(identified),
 	};
+	// GUIScript.cpp:6860 — the projection is plain data, so the Item reference is released
+	// before it returns (INV-33)
+	gs.gameData.freeItem(item, ci.ItemResRef, false);
+	return dict;
 }
 
 /**
@@ -1265,7 +1325,12 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
 		const map = actor.getCurrentArea();
 		if (!map) return scriptError("ChangeContainerItem", "No current area!", actor.getScriptName());
-		container = map.getPile(actor.Pos);
+		// GUIScript.cpp:6929 — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)` is a
+		// *lookup*, not `Map::GetPile` (:3237–3254), which creates the pile on a miss: through
+		// getPile the "No current container!" refusal below (:6937–6939) was unreachable and a
+		// miss silently materialised an empty `heap_x.y` and moved the PC's item into it
+		// (found-issues INV-5).
+		container = map.tileMap?.getContainer(actor.Pos, IE_CONTAINER_PILE) ?? null;
 	} else {
 		actor = game.getFirstSelectedPC(false);
 		container = gs.getCurrentContainer() ?? null;
@@ -1298,7 +1363,9 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		}
 		sound = overrideSound(gs, si.ItemResRef, IS_DROP);
 		if (res !== -1) {
-			game.partyGold += res; // it is gold!
+			// `game->PartyGold += res` on an ieDword (GUIScript.cpp:6973) — no narrow, no feedback
+			// message (unlike AddGold) and the sum wraps at 32 bits (rule 26).
+			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
 			const added = actor.inventory.addSlotItem(si, SLOT_ONLYINVENTORY);
 			if (added !== ASI.SUCCESS) container.addItem(si); // put it back
@@ -1325,7 +1392,8 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		sound = overrideSound(gs, si.ItemResRef, IS_GET);
 		actor.reinitQuickSlots();
 		if (res !== -1) {
-			game.partyGold += res; // it is gold!
+			// GUIScript.cpp:6997 — same ieDword sum as the withdraw arm above.
+			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
 			container.addItem(si); // Container::AddItem refreshes pile ground icons
 		}
@@ -1347,8 +1415,12 @@ function overrideSound(gs, itemRef, col) {
 	const item = gs.gameData.getItem(itemRef);
 	if (!item) return "";
 	const candidate = col === IS_DROP ? item.ReplacementItem : item.DescriptionIcon;
-	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) return candidate;
-	return gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
+	let sound = "";
+	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) sound = candidate;
+	else sound = gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
+	// GUIScript.cpp:6879 — OverrideSound releases before returning the ResRef (INV-34)
+	gs.gameData.freeItem(item, itemRef, false);
+	return sound;
 }
 
 /** GemRB.LeaveContainer (GUIScript.cpp:6726–6730) — close the current container. */
@@ -1412,10 +1484,18 @@ export function setItemIcon(
 			if (item2) {
 				const picture2 = gs.gameData.getAnySprite(item2.ItemIcon, -1, which - 4, true);
 				if (picture2) btn.stackPicture(picture2);
+				// GUIScript.cpp:6563 — the second item's reference is released right here
+				gs.gameData.freeItem(item2, item2ResRef, false);
 			}
 			if (picture) btn.stackPicture(picture);
 			setpicture = false;
 		}
+	} else if (which === 3) {
+		// GUIScript.cpp:6535–6539 — `case 2` falls through to `case 3`, whose whole job is
+		// `setpicture = false`: the stacked description icons stay on the button. Treating 3
+		// as unported fell through to `btn.setPicture(null)` and wiped them.
+		setpicture = false;
+		picture = null;
 	} else if (which >= 6) {
 		const eh = item.getExtHeader(which - 6);
 		if (eh) picture = gs.gameData.getAnySprite(eh.UseIcon, -1, 0, true);
@@ -1436,6 +1516,9 @@ export function setItemIcon(
 		const picture3 = gs.gameData.getAnySprite(bam3ResRef, -1, 0, true);
 		if (picture3) btn.stackPicture(picture3);
 	}
+	// GUIScript.cpp:6587 — one FreeItem for every SetItemIcon exit (INV-32); no caller uses
+	// the returned object, and the icon sprites above are already resolved.
+	gs.gameData.freeItem(item, itemResRef, false);
 	return item;
 }
 
@@ -1663,11 +1746,25 @@ export function gameGetFormation(gs, which = -1) {
 }
 
 /**
- * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `Game::GetPartyGold`, which equally reads as
- * 0 before a game exists (`pst/MessageWindow.py:109` prints it into the dialog pane).
+ * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `int Gold = game->PartyGold;`: the binding
+ * **narrows** the ieDword purse to `int`, which is why every GUI page prints a negative purse for
+ * a pattern above 2^31. It equally reads as 0 before a game exists
+ * (`pst/MessageWindow.py:109` prints it into the dialog pane).
  */
 export function gameGetPartyGold(gs) {
-	return gs.game?.partyGold ?? 0;
+	return (gs.game?.partyGold ?? 0) | 0;
+}
+
+/**
+ * GemRB.GameSetPartyGold (GUIScript.cpp:4900–4915) — `PARSE_ARGS("i|i")` narrows the argument to
+ * `int`, then either `AddGold(Gold)` or `PartyGold = Gold`, which is an int→ieDword conversion:
+ * the field keeps the bit pattern (rule 26).
+ */
+export function gameSetPartyGold(gs, gold, flag = 0) {
+	if (!gs.game) return scriptError("GameSetPartyGold", "no game");
+	if (flag) gs.game.addGold?.(gold | 0);
+	else gs.game.partyGold = gold >>> 0;
+	return null;
 }
 
 /**
@@ -2028,7 +2125,10 @@ export function leaveParty(gs, globalId, initDialog = 0) {
 	if (!actor) return scriptError("LeaveParty", "actor not found", globalId);
 	if (initDialog) {
 		if (initDialog === 2) setLeavePartyDialogFile(gs, actor);
-		if (actor.getBase(IE.IE_HITPOINTS) > 0) {
+		// GUIScript.cpp:10447 — GetBase returns ieDword, so a dead member (stored
+		// below zero here) still counts as > 0 upstream and gets Stop() + the leave
+		// dialogue; without the fold the farewell never ran (SIGN-5).
+		if (actor.getBase(IE.IE_HITPOINTS) >>> 0 > 0) {
 			actor.stop();
 			const action = gs.generateAction?.("Dialogue([PC])");
 			if (action) actor.addAction(action);
@@ -2219,8 +2319,11 @@ export function getJournalEntry(game, chapter, index, section = -1) {
 		if ((section === -1 || section === je.section) && chapter === je.chapter) {
 			if (index === count) {
 				return {
-					Text: je.strRef,
-					GameTime: je.gameTime,
+					// GUIScript.cpp:5055–5057 — `"Text", (signed) je->Text` and a `"i"` vararg
+					// read back as an int, so both fields reach the window signed
+					// (JRNL-DICT-SIGN-1); Section/Chapter are ieByte cells.
+					Text: je.strRef | 0,
+					GameTime: je.gameTime | 0,
 					Section: je.section,
 					Chapter: je.chapter,
 				};
@@ -2269,7 +2372,9 @@ export function setJournalEntry(
 		return;
 	}
 	let group = chapter;
-	if (group === -1) group = game.getGlobal("CHAPTER", -1);
+	// GUIScript.cpp:5090/5118 — `chapter` is an ieDword starting at -1, so the "current chapter"
+	// sentinel is all-ones and both spellings fire it (JRN30-2).
+	if (group >>> 0 === 0xffffffff) group = game.getGlobal("CHAPTER", -1);
 	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
 	// GUIScript.cpp:5118–5121 passes it as the GROUP only — the entry's own chapter keeps
 	// coming from the CHAPTER global inside AddJournalEntry (Game.cpp:1042–1045).
@@ -2439,16 +2544,23 @@ function readSpecialItems(gs) {
  * UseItem with the silent/fake/no-aura flags. */
 export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
 	if (!specialItems) readSpecialItems(gs);
+	let slot = -1;
 	for (let i = specialItems.length; i-- > 0; ) {
 		if (!(itemtype & specialItems[i].value)) continue;
-		const slot = actor.inventory.findItem(specialItems[i].resref, 0);
+		slot = actor.inventory.findItem(specialItems[i].resref, 0);
 		if (slot === -1) continue;
 		const si = actor.inventory.getSlotItem(slot);
+		// "check if candidate is good enough — not depleted" (:11692). The `continue` leaves
+		// `slot` set, exactly as upstream does, so a depleted candidate still reaches the
+		// `UseItem` call below (:11705–11709) and its result is what the binding answers —
+		// the port used to answer 0 without ever calling it (ITEM23-F2).
 		if (!si?.Usages[0]) continue;
-		if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
+		if (useup) break;
 		return 1;
 	}
-	return 0;
+	if (slot < 0) return 0; // :11701–11703 — nothing matched at all
+	if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
+	return useup;
 }
 
 // ExtractPaths (GUIScript.cpp:4582–4608) — collect directory entry names without
@@ -2552,24 +2664,37 @@ export const SV = Object.freeze({
  * @returns {number|string} the value, or -1 when the index is unknown
  */
 export function getSystemVariable(index, services) {
+	// GUIScript.cpp:9657–9697. `int value = 0; path_t path;` and the tail is
+	// `if (path.length()) return PyString(path); else return PyLong(value);` — so the four PATH ids
+	// answer the path when it is set and the **int 0** when it is not (never ""), while the numeric
+	// ids answer InterfaceConfig's own defaults: Bpp 32, Width 640, Height 480 (InterfaceConfig.h:83,
+	// :70–72) and GamePath "." (:38). The port answered `config.Bpp ?? 0`, `?? 0` for the size and
+	// `""` for every unset path, which made `GameCheck.hasMod` build "/weidu.log" (an absolute path
+	// that cannot resolve), so `HasWideScreenMod` was hard false and the whole wide-screen branch of
+	// `GetWindowPack` was unreachable (WP28-6/7/8/9, r2118).
 	const config = services.config ?? {};
+	const int = (value, fallback) => (Number.isFinite(value) ? value | 0 : fallback);
+	const path = (value) => {
+		const text = typeof value === "string" ? value : "";
+		return text.length ? text : 0;
+	};
 	switch (index) {
 		case SV.Bpp:
-			return config.Bpp ?? 0;
+			return int(config.Bpp, 32);
 		case SV.Width:
-			return config.Width ?? 0;
+			return int(config.Width, 640);
 		case SV.Height:
-			return config.Height ?? 0;
+			return int(config.Height, 480);
 		case SV.GamePath:
-			return config.GamePath ?? "";
+			return path(config.GamePath ?? ".");
 		case SV.Touch:
 			return services.touchInput?.() ? 1 : 0;
 		case SV.SavePath:
-			return config.SavePath ?? "";
+			return path(config.SavePath);
 		case SV.INIConfig:
-			return services.getINIConfig?.() ?? "";
+			return path(services.getINIConfig?.());
 		case SV.UnhardcodedPath:
-			return config.GemRBUnhardcodedPath ?? "";
+			return path(config.GemRBUnhardcodedPath);
 		default:
 			return -1;
 	}
@@ -2761,6 +2886,29 @@ const storeActionBits = {
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
+/** GemRB_LoadRighthandStore (GUIScript.cpp:6677–6690) — the *argument* is the store to load;
+ * a different store already open is saved to the cache first. The one home for upstream's
+ * `rhstore`: the GUI scripts read it through `getRighthandStore` (round 38, STORE17-F10). */
+export function loadRighthandStore(gs, resref) {
+	const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
+	if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
+	rhStore = store ?? rhStore;
+	return rhStore;
+}
+
+/** GemRB_CloseRighthandStore (GUIScript.cpp:6705–6710): save it to the cache, then unload.
+ * The save is upstream's (`gamedata->SaveStore(rhstore)`), and the port skipped it until
+ * round 38. */
+export function closeRighthandStore(gs) {
+	if (rhStore) gs?.gameData?.saveStore?.(rhStore); // SaveStore(nullptr) is a no-op
+	rhStore = null;
+}
+
+/** The open right-hand store, or null — `GemRB.GetStore(STORE_BAG)` (GUISTORE.py:441). */
+export function getRighthandStore() {
+	return rhStore;
+}
+
 /** RectFromPy (GUIScript.cpp) — a (x, y, w, h) tuple or {x,y,w,h} record. */
 function regionFromRect(r) {
 	if (Array.isArray(r)) return new Region(r[0] ?? 0, r[1] ?? 0, r[2] ?? 0, r[3] ?? 0);
@@ -2789,6 +2937,7 @@ function storeSessionFor(gs, store) {
 		game: gs.getGame?.() ?? gs.game,
 		services: {
 			getItem: (ref) => gs.gameData?.getItem?.(ref, true) ?? null,
+			freeItem: (itm, ref, free) => gs.gameData?.freeItem?.(itm, ref, free),
 			getStore: (name) => gs.gameData?.getStore?.(name) ?? null,
 			hasFeature: gs.hasFeature,
 			querySlot: (slot) => gs.getGame?.()?.slotTable?.querySlot?.(slot) ?? slot,
@@ -3410,13 +3559,8 @@ export const PY_BINDINGS = Object.freeze({
 	GetSelectedSize: (gs) => gs.game?.selected?.length ?? 0,
 	/** GameGetPartyGold (GUIScript.cpp:4877–4887) — see the exported helper. */
 	GameGetPartyGold: gameGetPartyGold,
-	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — flag adds instead of assigning. */
-	GameSetPartyGold: (gs, gold, flag = 0) => {
-		if (!gs.game) return scriptError("GameSetPartyGold", "no game");
-		if (flag) gs.game.addGold?.(gold);
-		else gs.game.partyGold = gold | 0;
-		return null;
-	},
+	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — see the exported helper. */
+	GameSetPartyGold: (gs, gold, flag = 0) => gameSetPartyGold(gs, gold, flag),
 	/** GameGetFormation (GUIScript.cpp:4931–4953) — see the exported helper. */
 	GameGetFormation: gameGetFormation,
 	/** GameSetFormation (GUIScript.cpp:4966–4990). */
@@ -3555,13 +3699,12 @@ export const PY_BINDINGS = Object.freeze({
 		Log(level, owner, "{0}", String(message ?? ""));
 		return null;
 	},
-	/** Roll (GUIScript.cpp:4572–4577) — core->Roll: `Dice` rolls of `Size`, plus
-	 * `Add` (dice are 1-based, so RAND(1, Size)). */
-	Roll: (_gs, dice, size, add) => {
-		let total = add;
-		for (let i = 0; i < dice; i++) total += RAND(1, size);
-		return total;
-	},
+	/** Roll (GUIScript.cpp:4572–4577) — `core->Roll` itself, so the four arms of
+	 * `Interface.cpp:2250–2265` hold here too: `dice < 1` and `size < 1` answer `Add`,
+	 * `dice > 100` answers `Add + dice*size/2`, else one RAND(1, Size) per die. This
+	 * binding used to re-implement only the looping arm, so a scripted `Roll(0, 6, 3)`
+	 * returned 3+noise instead of 3 (R17-TH-03, r2107 — one law, `core/RNG.js`). */
+	Roll: (_gs, dice, size, add) => roll(dice, size, add),
 	/** SetTimer (GUIScript.cpp:12362–12377) — Interface::SetTimer (Interface.cpp:4232). */
 	SetTimer: (_gs, handler, interval = 0, repeats = -1) => {
 		if (typeof handler !== "function")
@@ -3623,12 +3766,6 @@ export const PY_BINDINGS = Object.freeze({
 		if (!wm?.getScreenshotPreview) return null;
 		if (!VideoDriver) return null;
 		return wm.getScreenshotPreview(VideoDriver);
-	},
-	/** SoftEndPL (GUIScript.cpp:3841–3846) — MusicMgr::End. Audio is the port's
-	 * no-op seam (boot-plan: sounds skipped), so the request is logged, not played. */
-	SoftEndPL: () => {
-		Log(LogLevel.MESSAGE, "GUIScript", "SoftEndPL: music is a no-op seam in this port");
-		return null;
 	},
 	/** VerbalConstant (GUIScript.cpp:3689–3712) — the sound-set entry to speak;
 	 * out-of-range slots are refused (:6050–6052). */
@@ -4015,8 +4152,13 @@ export const PY_BINDINGS = Object.freeze({
 			return null;
 		}
 		const identified = (si.Flags & IE_INV_ITEM.IDENTIFIED) !== 0;
-		let price = Math.trunc((item.Price * store.SellMarkup) / 100);
-		price *= si.Usages[0];
+		// :7707 — `int price = item->Price * store->SellMarkup / 100;`: both factors
+		// are `ieDword`, so the product wraps mod 2^32 before the division (UI-INT-8).
+		// `int price = item->Price * store->SellMarkup / 100;` — the ieDword product wraps, the
+		// division is unsigned, and the result narrows into an `int` (GUIScript.cpp:7707).
+		let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100) | 0;
+		// `price *= si->Usages[0];` — int arithmetic, so the product wraps at 32 bits too.
+		price = Math.imul(price, si.Usages[0]) | 0;
 		if (price < 1) price = 1; // :7002 "is this correct?"
 		return {
 			ItemResRef: si.ItemResRef,
@@ -4056,18 +4198,15 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 	/** LoadRighthandStore (GUIScript.cpp:6677–6690) — the two-window container view's
-	 * second store (upstream's `rhstore` static). */
+	 * second store (upstream's `rhstore` static). The work lives in `loadRighthandStore`
+	 * so the GUI scripts can drive the same one store (round 38, STORE17-F10). */
 	LoadRighthandStore: (gs, resref) => {
-		// GUIScript.cpp:6677–6692 — the *argument* is the store to load; the port read a
-		// TextScreen off the area instead and ignored what the caller asked for.
-		const store = gs.gameData?.getStore?.(String(resref ?? "")) ?? null;
-		if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
-		rhStore = store ?? rhStore;
+		loadRighthandStore(gs, resref);
 		return null;
 	},
-	/** CloseRighthandStore (GUIScript.cpp:6705–6710). */
-	CloseRighthandStore: () => {
-		rhStore = null;
+	/** CloseRighthandStore (GUIScript.cpp:6705–6710): save it, then unload. */
+	CloseRighthandStore: (gs) => {
+		closeRighthandStore(gs);
 		return null;
 	},
 	/** SetPurchasedAmount (GUIScript.cpp:7348–7385) — clamped to the stock, and the
@@ -4096,10 +4235,35 @@ export const PY_BINDINGS = Object.freeze({
 		if (!actor) return scriptError("ChangeStoreItem", "Actor not found", String(globalID));
 		const action = actint >>> 0;
 		const session = storeSessionFor(gs, store);
-		const res =
-			action & StoreActionFlags.Select
-				? session.changeSelectedStoreItem(actor, slot, action ^ StoreActionFlags.Select, rhStore)
-				: session.changeStoreItem(actor, slot, action, rhStore);
+		const isSelect = (action & StoreActionFlags.Select) !== 0;
+		// GUIScript.cpp:7518–7531 — the resref is copied *before* the transfer frees the
+		// item, and the inventory DROP sound plays after a successful buy/steal taken from
+		// the store pane (a sell or a bag transfer is silent). Omitting it left every
+		// purchase silent while the code claimed "needs the audio seam; skipped with
+		// movies/sounds" — both are ported (STORE17-F3, r2107).
+		const buying =
+			!isSelect &&
+			!rhStore &&
+			(action === StoreActionFlags.Buy || action === StoreActionFlags.Steal);
+		const boughtRef = buying
+			? (store.getItem(slot, true, storeServices(gs))?.ItemResRef ?? "")
+			: "";
+		const res = isSelect
+			? session.changeSelectedStoreItem(actor, slot, action ^ StoreActionFlags.Select, rhStore)
+			: session.changeStoreItem(actor, slot, action, rhStore);
+		if (boughtRef && res === ASI.SUCCESS) {
+			const sound = overrideSound(gs, boughtRef, IS_DROP);
+			if (sound) {
+				if (gs.playSound) gs.playSound(sound);
+				else
+					Log(
+						LogLevel.DEBUG,
+						"GUIScript",
+						"purchase sound {} skipped (audio is a host seam)",
+						sound,
+					);
+			}
+		}
 		return res; // null = upstream's RuntimeError, already logged by the session
 	},
 	/** IsValidStoreItem (GUIScript.cpp:7206–7285) — the action bitfield for slot `Slot`
@@ -4172,15 +4336,24 @@ export const PY_BINDINGS = Object.freeze({
 			return fn(pc, ...rest.slice(1, 11));
 		}
 		const num = (v) => Number(v) | 0;
-		const mode = (v) => num(v) || DiffMode.GREATER_OR_EQUALS;
+		// GUIScript.cpp:10238 (and :10243, :10252, :10257) test the PyObject *pointer*: an
+		// absent op means GREATER_OR_EQUALS, but a present 0 is `DiffMode::LESS_OR_EQUALS`. The
+		// port's `num(v) || GREATER_OR_EQUALS` collapsed the two, so an iwd2 "stat <= value"
+		// requirement was read as "stat >= value" (GS-2, r2116). Shipped featreq.2da uses only
+		// `*`/1/2 today, which is why nothing caught it.
+		const mode = (v) => (v === undefined || v === null ? DiffMode.GREATER_OR_EQUALS : num(v));
 		const s1 = Number(callback) | 0;
-		const [v1, s2, v2, s3, v3, s4, v4, op1, op2, op3, op4] = rest.map(num);
+		const [v1, s2, v2, s3, v3, s4, v4] = rest.slice(0, 7).map(num);
+		const op1 = mode(rest[7]);
+		const op2 = mode(rest[8]);
+		const op3 = mode(rest[9]);
+		const op4 = mode(rest[10]);
 		let ret = true;
-		if (s1 || v1) ret = diffCore(actor.getBase(s1), v1, mode(op1));
-		if (s2 || v2) ret = ret || diffCore(actor.getBase(s2), v2, mode(op2));
+		if (s1 || v1) ret = diffCore(actor.getBase(s1), v1, op1);
+		if (s2 || v2) ret = ret || diffCore(actor.getBase(s2), v2, op2);
 		if (!ret) return 0;
-		if (s3 || v3) ret = diffCore(actor.getBase(s3), v3, mode(op3));
-		if (s4 || v4) ret = ret || diffCore(actor.getBase(s4), v4, mode(op4));
+		if (s3 || v3) ret = diffCore(actor.getBase(s3), v3, op3);
+		if (s4 || v4) ret = ret || diffCore(actor.getBase(s4), v4, op4);
 		return ret ? 1 : 0;
 	},
 
@@ -4529,6 +4702,13 @@ export const PY_BINDINGS = Object.freeze({
 			TempleRumour: store.RumoursTemple,
 			IDPrice: store.IDPrice,
 			Lore: store.Lore,
+			// GUIScript.cpp:7170–7173 — the four service rates the dict publishes; the FAQ
+			// and player mods read them, and the ported GUI scripts price through the same
+			// fields (STORE17-F9, r2107).
+			Depreciation: store.DepreciationRate,
+			SellMarkup: store.SellMarkup,
+			BuyMarkup: store.BuyMarkup,
+			StealFailure: store.StealFailureChance,
 		};
 	},
 	// CreateMovement (GUIScript.cpp:2773–2789) — the law is module level below, so the
@@ -4736,6 +4916,7 @@ export const PY_BINDINGS = Object.freeze({
 	HasResource: "hasResource",
 	LoadGame: "loadGame",
 	LoadMusicPL: "loadMusicPL",
+	SoftEndPL: "softEndPL",
 	LoadTable: "loadTable",
 	MoveToArea: "moveToArea",
 	PlayMovie: "playMovie",
@@ -4808,4 +4989,129 @@ function callAlias(svc, name, impl, args) {
 		return undefined;
 	}
 	return fn.apply(svc, args);
+}
+
+/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of `GemRB.GetItem()`'s
+ * `Function`. Moved out of `GUIScripts/InventoryCommon.js` in round 39 so the dict builder
+ * and the scripts share one table (INV-36). */
+export const ITM_ACTIONS = Object.freeze({
+	DRINK: 1, // potions
+	READ: 2, // scrolls
+	STUFF: 4, // containers
+	SELECT: 8, // items with more abilities
+});
+
+/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
+ * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
+ * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
+ * `gameData.services.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
+ * (GUIScript.cpp:9181, wired from the opcode registry at boot); an unresolved ref keeps
+ * opcode -1, so the scroll stays unread — upstream's own behavior before the table binds. */
+export function itemFunction(seams, item, resref = item?.Name ?? "") {
+	// `seams` is whichever object holds the two laws this needs: the engine-side GUIScript
+	// bag (boot's `guiScript`, which carries `resolveEffect` directly) or the script facade
+	// (`svc`, which reaches the same resolver through `gameData.services`). Both are real
+	// seams; the Gamedata one is the resolver's own home (boot wires it at
+	// `setEffectRefResolver`).
+	const resolveRef = (ref) =>
+		seams.resolveEffect?.(ref) ?? seams.gameData?.services?.resolveEffect?.(ref) ?? -1;
+	let function_ = 0;
+	let spell = null;
+	if (seams.itemTypes.checkItemType(item, SLOT.SCROLL)) {
+		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
+		const headers = item.extHeaders;
+		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
+			const learn = resolveRef("Spell:Learn");
+			const feature = headers[1].features[0];
+			if (feature.Opcode === learn) {
+				function_ |= ITM_ACTIONS.READ;
+				spell = feature.Resource;
+			}
+		}
+	} else if (item.extHeaders.length > 1) {
+		function_ |= ITM_ACTIONS.SELECT;
+	}
+	if (seams.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
+	if (
+		seams.itemTypes.checkItemType(item, SLOT.BAG) &&
+		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
+		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
+		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
+		// left CAN_STUFF off for every real item (FA-58).
+		seams.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
+	) {
+		function_ |= ITM_ACTIONS.STUFF;
+	}
+	return { function: function_, spell };
+}
+
+/**
+ * GemRB.GetItem (GUIScript.cpp:9115–9201) — the **dict** the scripts read, not the engine's
+ * live `Item`. Upstream builds a `PyDict` of the fields below, takes the `Function` bits,
+ * and then frees the reference (`gamedata->FreeItem(item, resref, false)`); a script can
+ * never hold the item itself. The port handed the cached `Item` out instead, so every GUI
+ * window kept engine objects alive (the ledger's `INV-36`) and could see fields the oracle
+ * never publishes.
+ *
+ * `Tooltips`/`Locations` are the per-header tuples; `MaxCharge` is the last header's charge
+ * count (the loop overwrites it per header, `:9157–9159`).
+ *
+ * @param {object} gs the GUIScript facade
+ * @param {string} resRef
+ * @returns {object|null} the dict, or null when the item is missing (upstream logs
+ *   "Cannot get item {}!" at MESSAGE and returns None)
+ */
+export function getItemDict(gs, resRef) {
+	const ref = String(resRef ?? "").toUpperCase();
+	const item = gs.gameData?.getItem?.(ref, true) ?? null;
+	if (!item) {
+		Log(LogLevel.MESSAGE, "GUIScript", "Cannot get item {}!", ref);
+		return null;
+	}
+	const signed = (value) => value | 0; // (signed) casts on the strref/desc fields
+	const tooltips = [];
+	const locations = [];
+	let maxCharge = 0;
+	for (const header of item.extHeaders ?? []) {
+		tooltips.push(header.Tooltip);
+		locations.push(header.Location);
+		maxCharge = header.Charges;
+	}
+	// The facade that reaches `GemRB.GetItem` carries `gameData`/`itemTypes` but no
+	// effect-ref resolver, and the Function bits need one (`EffectQueue::ResolveEffect`,
+	// GUIScript.cpp:9181). `gameData.services.resolveEffect` is that resolver's one home
+	// (boot wires it from the opcode registry), so the dict works from any facade.
+	const { function: functionBits, spell } = itemFunction(
+		{ itemTypes: gs.itemTypes, gameData: gs.gameData },
+		item,
+		ref,
+	);
+	const dict = {
+		ItemName: signed(item.getItemName?.(false) ?? item.ItemName ?? -1),
+		ItemNameIdentified: signed(item.getItemName?.(true) ?? item.ItemNameIdentified ?? -1),
+		ItemDesc: signed(item.getItemDesc?.(false) ?? item.ItemDesc ?? -1),
+		ItemDescIdentified: signed(item.getItemDesc?.(true) ?? item.ItemDescIdentified ?? -1),
+		ItemIcon: item.ItemIcon ?? "",
+		DescIcon: item.DescriptionIcon ?? "",
+		BrokenItem: item.ReplacementItem ?? "",
+		MaxStackAmount: item.MaxStackAmount ?? 0,
+		Dialog: item.Dialog ?? "",
+		DialogName: signed(item.DialogName ?? -1),
+		Price: item.Price ?? 0,
+		Type: item.ItemType ?? 0,
+		AnimationType: item.AnimationType ?? "",
+		Exclusion: item.ItemExcl ?? 0,
+		LoreToID: item.LoreToID ?? 0,
+		Enchantment: item.Enchantment ?? 0,
+		MaxCharge: maxCharge,
+		UsabilityBitmask: item.UsabilityBitmask ?? 0,
+		KitUsability: item.KitUsability ?? 0,
+		Tooltips: tooltips,
+		Locations: locations,
+		Function: functionBits,
+	};
+	if (spell != null) dict.Spell = spell;
+	// gamedata->FreeItem(item, resref, false) (:9200) — the dict owns nothing of the cache.
+	gs.gameData?.freeItem?.(item, ref, false);
+	return dict;
 }

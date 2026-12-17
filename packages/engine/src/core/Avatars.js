@@ -58,10 +58,11 @@ export { IE_ANI, MAX_ANIMS };
  * (`stanceAnimRef`) that nothing called while CharAnimations had the real one — a
  * fork the wave-9 audit caught (w9-SCRIPTABLE-9, rules 4/13). Deleted.
  *
- * Deviations (documented): equipment part suffixes (`GetLREquipmentRef`)
- * are not ported — equipment art comes later; `Prefixes[0]` (bare body)
- * only. walkscale/runscale/bestiary from GemRB's resdata INI are desktop
- * config we do not model.
+ * Deviations (documented): walkscale/runscale/bestiary from GemRB's resdata INI are
+ * desktop config we do not model. Equipment part suffixes (`GetLREquipmentRef`,
+ * `GetLREquipmentRef3`, `GetMHREquipmentRef`) are NOT a deviation — they are ported and
+ * used by `getAnimResRef` for every equipment part (`core/CharAnimations.js`); a "bare
+ * body only" comment used to sit here and invited a second, forked copy (r2091, AS-2).
  *
  * @module avatars
  */
@@ -97,7 +98,9 @@ function num(str, fallback = 0) {
  * @property {number} animType AV_TYPE value
  * @property {number} circleSize SPACE column
  * @property {string} paletteType PALETTE column
- * @property {string} size SIZE column ("*" normalized to "", first char, :74-77)
+ * @property {string|number} size SIZE column: the first char, with "*" (and an empty cell)
+ *   normalized to **0** as `CharAnimations.cpp:74–77` does — `GetSize()` returning 0 is what
+ *   makes `SetupEquipment` skip the equipment parts for such a row (`:936`).
  * @property {Uint8Array} stanceOverride identity by default; stances.2da remaps (:80, :176)
  * @property {number} bloodColor bloodclr merge result (:145-152)
  * @property {number} bloodFlags bloodclr merge result
@@ -152,7 +155,10 @@ export function parseAvatarTables({
 			animType: num(cell(4), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:70)
 			circleSize: num(cell(5), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:71)
 			paletteType: cell(6),
-			size: sizeRaw === "*" || sizeRaw === "" ? "" : sizeRaw[0],
+			// CharAnimations.cpp:74–77 — `char size = QueryField(i, AV_SIZE)[0]; if (size ==
+			// '*') size = 0;`: the star (and a missing cell) must read as 0, because
+			// GetSize() == 0 is what skips the equipment parts at :936 (found-issues AS-3).
+			size: sizeRaw === "*" || sizeRaw === "" ? 0 : sizeRaw[0],
 			// StanceOverride[j] = j (:80-82)
 			stanceOverride: Uint8Array.from({ length: MAX_ANIMS }, (_, j) => j),
 			bloodColor: 0,

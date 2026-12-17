@@ -159,7 +159,7 @@ Kind:    STALE
 Subsystem: magic/docs (mechanics page)
 Port:    docs/engine/mechanics/magic/spellcasting.md:24–34, :36–48, :50–61, :96–102
 Oracle:  core/Scriptable/Scriptable.cpp:1301–1344, :1346–1423; core/GameScript/GSUtils.cpp:2236–2404
-Finding: The page describes the archived `packages/sim` behaviour and three of its "grb-js"
+Finding: The page describes the archived `packages/sim` behaviour and three of its "GemRB.js"
          sentences are false today. (a) "Its spellbook and target picker call `castSpellNow`,
          which applies the SPL payload directly … with no slot expenditure, cast countdown, or
          projectile flight" — `castSpellNow` and `packages/sim/src/spells.js` do not exist; the

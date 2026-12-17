@@ -27,10 +27,23 @@ import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
-import { Color, ColorBlack } from "./RGBAColor.js";
+import { Color, ColorBlack, ColorRed } from "./RGBAColor.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 
-export const STRREF_INVALID = -1; // ieStrRef::INVALID
+/**
+ * `ieStrRef::INVALID` — **the unsigned value** (`ieDword(-1)`, `ie_types.h:35–100`). A strref reaches
+ * the port from four places that disagree about JS's sign: a 2DA cell (`queryFieldAsStrRef`, unsigned),
+ * a hardcoded constant, a caller that writes `-1`, and a test stub. C++ has no such disagreement
+ * (`ieStrRef` is unsigned), so every guard reads through `isInvalidStrRef` instead of comparing (REST30-1:
+ * BG2:EE's `strings.2da` rows 193/194 are `-1`, the table stored 4294967295, the old `-1` guard never
+ * fired and every rest appended a blank line to the message window — `DisplayMessage.cpp:201–205`).
+ */
+export const STRREF_INVALID = 0xffffffff;
+
+/** Whether a strref is `ieStrRef::INVALID`, in either JS sign. */
+export function isInvalidStrRef(value) {
+	return value >>> 0 === STRREF_INVALID;
+}
 
 /** FeedbackType (Interface.h:243–253) — the HasFeedback bitmask. */
 export const FT = Object.freeze({
@@ -124,28 +137,33 @@ export class StrRefs {
 		return true;
 	}
 
-	/** Get (DisplayMessage.cpp:79–111) — PST personalized strings. */
+	/** Get (DisplayMessage.cpp:79–111) — PST personalized strings. `HCStrings idx` is an
+	 * `index_t` = `uint32_t` (`TableMgr.h:35`), so an argument of `-1` is a huge unsigned value,
+	 * the `idx < HCStrings::count` test fails and the answer is `ieStrRef::INVALID`. The port
+	 * compared the signed JSON number, which kept `-1` inside the table and answered `undefined`
+	 * — and made `hasStringReference(-1)` true (round-50 MW50-2, the fourth sentinel case). */
 	get(idx, speaker) {
-		if (idx < HCStrings.count) {
-			if (this.flags[idx] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
-				return this.table[idx];
+		const key = idx >>> 0; // HCStrings::index_t is uint32_t
+		if (key < HCStrings.count) {
+			if (this.flags[key] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
+				return this.table[key];
 			}
 			const specific = speaker.getStat?.(IE.IE_SPECIFIC);
-			if (this.flags[idx] === -1) {
-				if (specific === 2) return this.table[idx]; // TNO
-				if (specific === 8) return this.extraRefs.get(idx)[0]; // Annah
-				return this.extraRefs.get(idx)[1]; // anyone else
+			if (this.flags[key] === -1) {
+				if (specific === 2) return this.table[key]; // TNO
+				if (specific === 8) return this.extraRefs.get(key)[0]; // Annah
+				return this.extraRefs.get(key)[1]; // anyone else
 			}
 			// flags mode 1 and 2: PC index → personalized feedback offset.
 			const spec2offset = [0, 7, 5, 6, 4, 3, 2, 1];
 			let pcOffset;
 			if (specific >= 2 && specific <= 9) pcOffset = spec2offset[specific - 2];
-			else if (this.flags[idx] === 2) pcOffset = spec2offset.length;
+			else if (this.flags[key] === 2) pcOffset = spec2offset.length;
 			else pcOffset = 6; // Ignus fallback
 			// DisplayMessage.cpp:108 — `return ieStrRef(int(table[idx]) + pcOffset);`: the int
 			// conversion then the ieStrRef (uint32) wrap, so an INVALID row (-1) lands on a
 			// small strref instead of a JS double (W19-S3-04).
-			return ((this.table[idx] | 0) + pcOffset) >>> 0;
+			return ((this.table[key] | 0) + pcOffset) >>> 0;
 		}
 		return STRREF_INVALID;
 	}
@@ -155,6 +173,8 @@ export class StrRefs {
 export class DisplayMessage {
 	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
 	#noDictionarySeam = false;
+	/** The missing-`getColor` report fires once per instance (round-50 MW50-5). */
+	#noColorSeam = false;
 
 	constructor(services = {}) {
 		this.services = services;
@@ -183,7 +203,7 @@ export class DisplayMessage {
 
 	/** HasStringReference (DisplayMessage.cpp:127–137). */
 	hasStringReference(idx) {
-		return this.SRefs.get(idx, null) !== STRREF_INVALID;
+		return !isInvalidStrRef(this.SRefs.get(idx, null));
 	}
 
 	/** GetAllColors (DisplayMessage.cpp:236–245) — colors.2da row names. */
@@ -201,9 +221,23 @@ export class DisplayMessage {
 		return this.GUIColorNames[color] ?? "";
 	}
 
-	/** GetColor (DisplayMessage.cpp:257–260). */
+	/** GetColor (DisplayMessage.cpp:257–260) — `gamedata->GetColor(GetColorName(color))`, whose
+	 * unknown-row answer is **red** (`GameData.cpp:564–571`), not black. The port answered
+	 * `ColorBlack` whenever the seam was absent or answered nothing, in both cases silently
+	 * (round-50 MW50-5). */
 	getColor(color) {
-		return this.services.getColor?.(this.getColorName(color)) ?? ColorBlack;
+		if (!this.services.getColor) {
+			if (!this.#noColorSeam) {
+				this.#noColorSeam = true;
+				Log(
+					LogLevel.WARNING,
+					"DisplayMessage",
+					"GetColor has no color seam; every color reads red",
+				);
+			}
+			return ColorRed;
+		}
+		return this.services.getColor(this.getColorName(color)) ?? ColorRed;
 	}
 
 	/** GetSpeakerColor (DisplayMessage.cpp:151–192) — the speaker's major color.
@@ -293,12 +327,18 @@ export class DisplayMessage {
 		}
 
 		// :229–231 — the engine's own overhead-message state, always updated first.
-		// r1648 W10-UIC-3: the invented `services.displayMessage` sink used to be
-		// consulted *before* this line with an early return, so a host that supplied
-		// it never got an OverHeadText at all. The sink survives as an observation
-		// of the state upstream just wrote (rule 13/14: hosts project, they never
-		// stand in for the mechanism).
+		// r1648 W10-UIC-3: the invented `services.displayMessage` sink used to be consulted
+		// *before* this line with an early return, so a host that supplied it never got an
+		// OverHeadText at all.
 		if (target?.overHead) target.overHead.setText(text); // :229–231
+		// **Port deviation, recorded (rule 13/25; pinned by r1466-displaystring-routing).** Upstream's
+		// if-chain has no else: with no label, no inventory area, no message area and no target it
+		// writes nothing at all. The host sink still receives the line, and that is deliberate — the
+		// sink is how a host shows early-boot narration before the authored message window exists
+		// (`MessageWindow.py` aliases `MsgSys:0` only when the window loads). It is *not* an
+		// observation of "the state upstream just wrote" (round-50 MW50-4 read this comment and
+		// expected silence); it is a host-facing projection the host opts into by supplying the
+		// hook. Once `MsgSys` exists, the routing above returns first and the sink never fires.
 		this.services.displayMessage?.(text, color, target);
 	}
 
@@ -318,7 +358,7 @@ export class DisplayMessage {
 
 	/** DisplayStringName(ieStrRef, color, speaker, flags) (DisplayMessage.cpp:343–348, 364–367). */
 	displayStringNameRef(str, color, speaker, flags = 0) {
-		if (str === STRREF_INVALID) return;
+		if (isInvalidStrRef(str)) return;
 		this.displayStringName(this.services.getString?.(str, flags) ?? "", color, speaker);
 	}
 
@@ -327,7 +367,7 @@ export class DisplayMessage {
 	 * Color overload. Every script call site passes the enum (Actions.cpp:305, 2632), so
 	 * without the conversion `format()` would call `packed()` on a number. */
 	displayStringRef(stridx, color, flags = 0) {
-		if (stridx === STRREF_INVALID) return;
+		if (isInvalidStrRef(stridx)) return;
 		const resolved = typeof color === "number" ? this.getColor(color) : color;
 		this.displayString(this.services.getString?.(stridx, flags) ?? "", resolved, null);
 	}

@@ -337,6 +337,8 @@ export class Store {
 				}
 			}
 		}
+		// Store.cpp:260 — the reference is released on every path that took one (INV-35)
+		services.freeItem?.(itm, item.ItemResRef, false);
 	}
 
 	/** IdentifyItem (Store.cpp:263–278) — store lore vs item LoreToID. */
@@ -348,6 +350,8 @@ export class Store {
 		if (itm.LoreToID <= this.Lore) {
 			item.Flags |= IE_INV_ITEM.IDENTIFIED;
 		}
+		// Store.cpp:277 — released after the lore comparison (INV-35)
+		services.freeItem?.(itm, item.ItemResRef, false);
 	}
 
 	/** AddItem (Store.cpp:280–324) — selling: merge or add, the stack law. */

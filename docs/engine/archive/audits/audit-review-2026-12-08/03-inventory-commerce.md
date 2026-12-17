@@ -17,8 +17,8 @@ Repo `truthfulness-sweep` @ r2207 (`6fd42a80`), oracle `_refs_/gemrb-master/gemr
    `RENAMED` list asserts the `RestParty` rename landed.
 4. Inventory laws I could execute on real data — stack cap, class gating, container deposit,
    the amount-window clamp, the W19-S4-07 deposit seam — all behave.
-5. The mechanics pages for this slice are unusable as evidence: every grb-js link points into
-   `packages/sim/` and `apps/web/`, which no longer exist, and their grb-js column contradicts the
+5. The mechanics pages for this slice are unusable as evidence: every GemRB.js link points into
+   `packages/sim/` and `apps/web/`, which no longer exist, and their GemRB.js column contradicts the
    shipped engine in both directions.
 
 ## Rows
@@ -144,11 +144,11 @@ Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (inventory.md, commerce.md)
 Port:    docs/engine/mechanics/items/inventory.md:23–24,84–85; docs/engine/mechanics/items/commerce.md:23–25,95
-Oracle:  core/Store.cpp:280–324, GUIScripts/GUISTORE.py:1747–1801 (what the pages claim grb-js does)
+Oracle:  core/Store.cpp:280–324, GUIScripts/GUISTORE.py:1747–1801 (what the pages claim GemRB.js does)
 Finding: Both pages describe `packages/sim` as the port under review. There is no `packages/sim`
          and no `apps/web/main.js` (packages/ holds engine, platform-node, platform-web, sdl; apps/
-         holds cli and game), so four of the five grb-js links in this slice are 404s. The prose is
-         wrong in both directions on top of that: commerce.md:108 says "grb-js uses a flat one
+         holds cli and game), so four of the five GemRB.js links in this slice are 404s. The prose is
+         wrong in both directions on top of that: commerce.md:108 says "GemRB.js uses a flat one
          displayed reputation point per 100 gp … and leaves the rumour … open" while the engine
          ports IncreaseReputation over reputati.2da rows 8/4 and the donarumr rumour;
          commerce.md:32 says "Charisma and the store opt-out flag are absent" while

@@ -45,7 +45,10 @@ test("SpriteScaleDown scales the frame and creates an RGBA sprite with averaged 
 	const pixels = Uint8Array.of(7, 20, 30, 255, 9, 40, 50, 255, 11, 60, 70, 255, 13, 80, 90, 255);
 	const sprite = createSprite(new Region(5, -3, 2, 2), pixels, PixelFormat.rgba32Bit());
 	const scaled = video.spriteScaleDown(sprite, 2);
-	assert.deepEqual(scaled.Frame, new Region(2, -1, 1, 1));
+	// Video.cpp:237–238 — `Frame.x` is `int` and `ratio` `unsigned int`, so the
+	// division is UNSIGNED: -3 folds to 4294967293 and /2 gives 2147483646. The
+	// port reproduced the signed value until r2087 (found-issues UI-INT-11).
+	assert.deepEqual(scaled.Frame, new Region(2, 2147483646, 1, 1));
 	// Averaging is gamma-correct (Video.cpp:243–265): each channel goes through
 	// Gamma22toGamma10, averages, then Gamma10toGamma22 back — not a naive mean.
 	const { r, g, b, a } = scaled.getPixel({ x: 0, y: 0 });

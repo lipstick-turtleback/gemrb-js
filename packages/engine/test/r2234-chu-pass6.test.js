@@ -252,6 +252,7 @@ test("BG:EE gets its own start window, before the ToB check (Start.py:78–111, 
 			},
 		},
 		quit: () => {},
+		loadMusicPL: () => {},
 		hasTOB: true,
 	};
 	assert.equal(startOnLoad(svc), win, "BG:EE is no longer refused");

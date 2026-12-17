@@ -1,10 +1,19 @@
-/_refs_/gemrb-master
-/_refs_/gemrb-master.zip
-
-# Where the owner drops raw capture-folder screenshots (multi-MB Retina PNGs).
-# What ships is the optimized copy under docs/media/screenshots/ (README
-# "The real game, running"); the originals stay local like _blobs_ and _refs_.
+# Local installations, extracted references and screenshots
+/_blobs_/
+/_refs_/*
+!/_refs_/gemrb-master.zip
 /_screenshots_/
+/games/
+/Games/
+_data_/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
 
 node_modules/
 dist/
@@ -13,31 +22,11 @@ dist/
 bun.lock
 coverage/
 
-# Never commit commercial game data
-/games/
-/Games/
-_data_/
-/_blobs_/*.zip
-/_refs_/*.zip
-# Exception: committed backup of the GemRB engine source checkout (the GPL
-# oracle we port from). It is free software, not game data — see README
-# "Upstream GemRB". Regenerated rarely; hash pinned in the README.
-!/_refs_/gemrb-master.zip
-/_blobs_/bg2-demo
-_blobs_/Computer_Gaming_World_CD_Baldurs_Gate_II_Shadows_of_Amn_Disc_1_BG2_DEMO_November_2000.iso
 /.tmp
 e2e/artifacts/
 test-results/
 playwright-report/
 /grb-tmp
 .npm-cache/
-/_refs_/NearInfinity-devel
-/_refs_/weidu-devel
-/_refs_/iesdp-master
 probe-*.png
-/_blobs_/Baldur's Gate II Enhanced Edition
-/_blobs_/Icewind Dale Enhanced Edition/
 /.claude
-/_blobs_/Icewind Dale Enhanced Edition
-/_blobs_/Baldur's Gate Enhanced Edition
-/_blobs_/Planescape Torment Enhanced Edition

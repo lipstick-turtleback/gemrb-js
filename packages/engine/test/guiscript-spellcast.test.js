@@ -65,6 +65,9 @@ function setup() {
 		gameControl: gc,
 		applySpell: (...args) => applied.push(args),
 		log: () => {},
+		// GemRB.UseItem maps the GUI slot through core->QuerySlot (GUIScript.cpp:11379);
+		// these fixtures are engine-slot indexed, so the table is the identity.
+		getGame: () => ({ slotTable: { querySlot: (slot) => slot } }),
 	};
 	return { gc, gs, generated, applied };
 }

@@ -64,7 +64,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG1, isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -130,12 +130,31 @@ function usableMemoCount(pc, bookType, resRef) {
 	return count;
 }
 
-/** UnshiftBookType (ActionsWindow.py:1670–1671) — lowest set bit position. */
-function unshiftBookType(value) {
-	let v = value;
+/** ActionsWindow.py:1308–1314 — the state write *and* the `Disabled` flag. `Button::SetState`
+ * gates the press on the flag (`Button.cpp:321–322`: `SetDisabled(state == State::DISABLED)`), so
+ * the Python immediately **overrides** it after every state write. BG1 goes the other way: its
+ * disabled frames in guibtbut are the pressed, saturated ones, so it draws UNPRESSED and gates the
+ * press on the flag instead. The port kept only the state write, which left every slot drawn
+ * DISABLED unpressed — the whole common arm (round-50 QSLOT50-1). */
+export function applyActionButtonState(gs, btn, state) {
+	if (isBG1(gs) && state === ButtonState.DISABLED) {
+		btn.setState(ButtonState.UNPRESSED);
+		btn.setDisabled(true);
+	} else {
+		btn.setState(state);
+		btn.setDisabled(false);
+	}
+}
+
+/** UnshiftBookType (ActionsWindow.py:1670–1671) — `bin(v)[::-1].index("1")`, i.e. the position
+ * of the **lowest** set bit: 0 for 0xff, 1 for 0xfe. The port counted shifts to the *highest* bit,
+ * so with `QuickSpellBookType[0]` defaulting to 0xff (`PCStatStruct.h:144`) a loaded party's first
+ * quick-spell slot read as a wizard slot (round-50 QSLOT50-2). */
+export function unshiftBookType(value) {
+	let v = value >>> 0;
 	let i = 0;
-	while (v > 1) {
-		v >>= 1;
+	while (v && !(v & 1)) {
+		v >>>= 1;
 		i++;
 	}
 	return i;
@@ -163,9 +182,45 @@ function hasAnyActiveCasterLevel(pc) {
 }
 
 /** CanUseActionButton (ActionsWindow.py:1405–1427) — BG2 uses class levels. */
-function canUseActionButton(pc, btnType) {
-	let capability = 0;
-	if (btnType === ACT.STEALTH) {
+/**
+ * The `Action*Pressed` handlers `ActionsWindow.py` guards with `GetVar("SettingButtons")`: in
+ * configure mode they save the clicked action instead of performing it (`:756`, `:811–830`,
+ * `:861–863`, `:1013–1016`, …).
+ *
+ * `ActionDancePressed` (`:877–882`) and `ActionQSpellPressed` (`:596–601`) are deliberately **not**
+ * in this table: upstream leaves them unguarded, so in configure mode they still dance and still
+ * cast, and only a quick spell's *right*-press opens the configuration (`:603–611`). Wrapping them
+ * made a left click save the action instead of performing it (LC-F3).
+ */
+export const CONFIGURABLE_ACTION_HANDLERS = Object.freeze({
+	StealthPressed: ACT.STEALTH,
+	SearchPressed: ACT.SEARCH,
+	ThievingPressed: ACT.THIEVING,
+	TamingPressed: ACT.TAMING,
+	WildernessPressed: ACT.WILDERNESS, // :861–863
+	UseItemPressed: ACT.USE,
+	CastPressed: ACT.CAST,
+	InnatePressed: ACT.INNATE,
+	BardSongPressed: ACT.BARDSONG,
+	SkillsPressed: ACT.SKILLS, // :1013–1016
+});
+
+export function canUseActionButton(pc, btnType, svc = null) {
+	// ActionsWindow.py:1405–1432 — the default is -1, and the two arms ask different questions.
+	let capability = -1;
+	if (isIWD2(svc)) {
+		// IWD2 tests the *skills*, because its own GetSkill checks train them (:1408–1414);
+		// everyone may search. The port asked for class levels here too, so an untrained IWD2
+		// thief showed a live Stealth button and a trained non-thief showed a dead one (LC-F4).
+		if (btnType === ACT.STEALTH) {
+			capability = pc.getStat(IE.IE_STEALTH) + pc.getStat(IE.IE_HIDEINSHADOWS);
+		} else if (btnType === ACT.THIEVING) {
+			capability = pc.getStat(IE.IE_LOCKPICKING) + pc.getStat(IE.IE_PICKPOCKET);
+		} else if (btnType === ACT.SEARCH) {
+			capability = 1; // everyone can try to search
+		}
+	} else if (btnType === ACT.STEALTH) {
+		// levels, not skills, so an inactive dual class keeps its buttons (:1419–1427)
 		capability =
 			pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.MONK) + pc.getClassLevel(IS.RANGER);
 	} else if (btnType === ACT.THIEVING) {
@@ -313,6 +368,10 @@ export function bindActionsWindow(win, svc) {
 		// that names a channel; :792 and :840 pass none (GUIScript.cpp:3715–3790's
 		// `playSound(ref, channel, x, y, flags)`), and search/dance play nothing at all.
 		if (sound) svc.playSound?.(sound, channel);
+		// ActionsWindow.py:801–806/:822–828 — every modal press ends with
+		// `SetActionLevel (UAW_STANDARD)` before the redraw, so the bar returns to its first row
+		// (the port left it on whatever row the button lived in; LC-F1, r2111).
+		setActionLevel(UAW.STANDARD);
 		refresh();
 	};
 	const assignQuickSpell = (which) => {
@@ -327,7 +386,15 @@ export function bindActionsWindow(win, svc) {
 		if (pc) svc.spellCast?.(pc, -2, which);
 		refresh();
 	};
-	const qitem = (action) => {
+	const qitem = (action, idx) => {
+		// ActionsWindow.py:928–938 — `ActionQItemPressed (action, idx)`: in configure-bar mode
+		// the press *assigns* the quick-item slot (`SaveActionButton (ACT_IWDQITEM + idx)`,
+		// `:931–933`) instead of using the item. Without this the IWD2 bar's configure row
+		// drank the potion and left `QuickSlots[QuickSlotButton]` untouched (QSLOT23-F1).
+		if (vars.get("SettingButtons")) {
+			saveActionButton(ACT.IWDQITEM + idx);
+			return;
+		}
 		const pc = firstSelected();
 		if (pc) svc.UseItem?.(pc, -2, action, -1);
 		refresh();
@@ -393,11 +460,11 @@ export function bindActionsWindow(win, svc) {
 			setActionLevel(UAW.EQUIPMENT);
 			refresh();
 		},
-		QItem1Pressed: () => qitem(ACT.QSLOT1),
-		QItem2Pressed: () => qitem(ACT.QSLOT2),
-		QItem3Pressed: () => qitem(ACT.QSLOT3),
-		QItem4Pressed: () => qitem(ACT.QSLOT4),
-		QItem5Pressed: () => qitem(ACT.QSLOT5),
+		QItem1Pressed: () => qitem(ACT.QSLOT1, 0),
+		QItem2Pressed: () => qitem(ACT.QSLOT2, 1),
+		QItem3Pressed: () => qitem(ACT.QSLOT3, 2),
+		QItem4Pressed: () => qitem(ACT.QSLOT4, 3),
+		QItem5Pressed: () => qitem(ACT.QSLOT5, 4),
 		QItem1RightPressed: () => selectAbility(0, UAW.QITEMS),
 		QItem2RightPressed: () => selectAbility(1, UAW.QITEMS),
 		QItem3RightPressed: () => selectAbility(2, UAW.QITEMS),
@@ -696,22 +763,7 @@ export function bindActionsWindow(win, svc) {
 	// ActionsWindow.py checks GetVar("SettingButtons") inside each configurable
 	// Action*Pressed and saves the action instead of performing it (:756–1000).
 	// Central wrap of the handlers map keeps the port's dispatch table intact.
-	const savedActionByHandler = {
-		StealthPressed: ACT.STEALTH,
-		SearchPressed: ACT.SEARCH,
-		ThievingPressed: ACT.THIEVING,
-		TamingPressed: ACT.TAMING,
-		WildernessPressed: ACT.WILDERNESS, // :861–863
-		DancePressed: ACT.DANCE,
-		UseItemPressed: ACT.USE,
-		CastPressed: ACT.CAST,
-		InnatePressed: ACT.INNATE,
-		BardSongPressed: ACT.BARDSONG,
-		QSpell1Pressed: ACT.QSPELL1,
-		QSpell2Pressed: ACT.QSPELL2,
-		QSpell3Pressed: ACT.QSPELL3,
-		SkillsPressed: ACT.SKILLS, // :1013–1016
-	};
+	const savedActionByHandler = CONFIGURABLE_ACTION_HANDLERS;
 	for (const [key, action] of Object.entries(savedActionByHandler)) {
 		const orig = handlers[key];
 		if (!orig) continue;
@@ -724,13 +776,16 @@ export function bindActionsWindow(win, svc) {
 		return quickSpellButton(gs, btn, pc, tmp, i);
 	}
 
-	/** SetQSlotBtn (ActionsWindow.py:1382–1403). */
-	function setQSlotBtn(btn, pc, tmp, i) {
+	/** SetQSlotBtn (ActionsWindow.py:1382–1403). `action` decides the IWD2 configure-row
+	 * answer: `ACT_IWDQITEM` renders disabled when the assignment is empty or its item is
+	 * gone (`:1399–1402`), where the port answered UNPRESSED for both (QSLOT23-F2). */
+	function setQSlotBtn(btn, pc, tmp, i, action) {
 		setBAM(gs, btn, "stonitem", 0, 0);
 		if (!pc.PCStats) return ButtonState.DISABLED;
 		const slot = pc.PCStats.QuickItemSlots[tmp];
 		if (slot !== 0xffff) {
 			const item = pc.inventory.getSlotItem(slot);
+			if (!item && action === ACT.IWDQITEM) return ButtonState.DISABLED; // :1399–1400
 			if (item) {
 				const header = pc.PCStats.QuickItemHeaders[tmp];
 				const usages = item.Usages[header];
@@ -744,6 +799,8 @@ export function bindActionsWindow(win, svc) {
 				);
 				setItemText(btn, usages, false);
 			}
+		} else if (action === ACT.IWDQITEM) {
+			return ButtonState.DISABLED; // :1401–1402 — the empty quick-item slot
 		}
 		return ButtonState.UNPRESSED;
 	}
@@ -842,14 +899,14 @@ export function bindActionsWindow(win, svc) {
 			if (pc.getStat(IE.IE_TURNUNDEADLEVEL) < 1) state = ButtonState.DISABLED;
 			else if (modalState === Modal.TurnUndead) state = ButtonState.SELECTED;
 		} else if (action === ACT.STEALTH) {
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 			else if (modalState === Modal.Stealth) state = ButtonState.SELECTED;
 		} else if (action === ACT.SEARCH) {
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
 		} else if (action === ACT.THIEVING) {
 			// ActionsWindow.py:1514–1517 — only the disabled check; no Pick-mode SELECTED.
-			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			if (!canUseActionButton(pc, action, svc)) state = ButtonState.DISABLED;
 		} else if (action === ACT.DANCE) {
 			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
 		} else if (action === ACT.TAMING) {
@@ -888,7 +945,7 @@ export function bindActionsWindow(win, svc) {
 			setBAM(gs, btn, "stonspel", 0, 0);
 			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
 		} else if (action >= ACT.IWDQITEM && action <= ACT.IWDQITEM + 9) {
-			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i); // :1543–1545
+			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i, action); // :1543–1545
 		} else if (
 			action === ACT.QSLOT1 ||
 			action === ACT.QSLOT2 ||
@@ -903,7 +960,7 @@ export function bindActionsWindow(win, svc) {
 				[ACT.QSLOT4]: 3,
 				[ACT.QSLOT5]: 4,
 			}[action];
-			state = setQSlotBtn(btn, pc, tmp, i);
+			state = setQSlotBtn(btn, pc, tmp, i, action);
 		}
 		return { state, fistDrawn };
 	}
@@ -943,7 +1000,7 @@ export function bindActionsWindow(win, svc) {
 				if (bookType > 0) bookType = unshiftBookType(bookType);
 				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
 			}
-			btn.setState(state);
+			applyActionButtonState(gs, btn, state);
 			// ActionsWindow.py:1315–1317 — border 1 is written only for actions below
 			// ACT_IWDQSPELL (so the IWD2 custom actions 50/60/70/80 keep their own
 			// artwork) and never for the quick-spell slots (SetQSpellBtn owns those).
@@ -1349,6 +1406,10 @@ export function bindActionsWindow(win, svc) {
 	function setActionLevel(level) {
 		vars.set("ActionLevel", level);
 		if (level !== UAW.STANDARD) return;
+		// ActionsWindow.py's `SetActionLevel`: entering the standard level also clears
+		// `SettingButtons` and resets the row (the module export in this file already does the
+		// first half; this closure — the one the bar itself calls — dropped it; LC-F2, r2111).
+		vars.set("SettingButtons", 0);
 		setTopIndex(0);
 		qSpellSlot = null;
 		abilitySlot = 0xffff;

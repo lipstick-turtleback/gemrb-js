@@ -25,9 +25,11 @@ import { Size } from "../../core/Region.js";
 import { IE } from "../../includes/ie_stats.js";
 import {
 	controlSetVarAssoc,
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
 	getPlayerPortrait,
+	getPlayerStat,
 	getSlotType,
 	isDraggingItem,
 	setAnimation,
@@ -35,7 +37,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
-import { adjustWindowVisibility } from "../GUICommon.js";
+import { adjustWindowVisibility, getPlayerName } from "../GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
 import {
 	bindItemSlotActions,
@@ -289,7 +291,8 @@ export function refreshInventoryWindow(svc) {
 		Log(LogLevel.WARNING, "iwd2/GUIINV", "RefreshInventoryWindow: no PC is selected");
 		return null;
 	}
-	window.getControl(0x10000032)?.setText(pc.getName()); // :178–180
+	// iwd2/GUIINV.py:178–179 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	window.getControl(0x10000032)?.setText(getPlayerName(pc, 0));
 	// :182–188 — paperdoll: CENTER_PICTURES is OR'd every refresh, and the animation is only
 	// replaced when the doll's BAM exists (the palette is METAL_COLOR..HAIR_COLOR *inclusive*).
 	const paperdoll = window.getControl(50);
@@ -314,10 +317,10 @@ export function refreshInventoryWindow(svc) {
 		getString: (ref) => svc.getString(ref),
 		setColor: (control, color) => control?.setColor?.(color),
 	});
-	window.getControl(0x10000038)?.setText(String(pc.getStat(IE.IE_ARMORCLASS))); // :197–199
-	window.getControl(0x10000039)?.setText(String(pc.getStat(IE.IE_HITPOINTS))); // :201–203
-	window.getControl(0x1000003a)?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS))); // :205–207
-	window.getControl(0x10000040)?.setText(String(svc.gs.getGame()?.partyGold ?? 0)); // :209–211
+	window.getControl(0x10000038)?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS))); // :197–199 — GetPlayerStat
+	window.getControl(0x10000039)?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS))); // :201–203
+	window.getControl(0x1000003a)?.setText(String(getPlayerStat(pc, IE.IE_MAXHITPOINTS))); // :205–207 — GetPlayerStat
+	window.getControl(0x10000040)?.setText(String(gameGetPartyGold({ game: svc.gs.getGame() }))); // :209–211
 	// :213–230 — the four swatches read the BASE stat and keep the low byte.
 	for (const [id, stat] of [
 		[62, IE.IE_MAJOR_COLOR],

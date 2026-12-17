@@ -7,8 +7,9 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp } from "../globals.js";
-import { setTimer } from "../Interface.js";
+import { GUIColors } from "../DisplayMessage.js";
+import { BitOp, GFFlags } from "../globals.js";
+import { getDisplayMessage, hasFeature, setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
@@ -145,6 +146,16 @@ export class SpanSelector extends ContentContainer {
 		}
 	}
 
+	/**
+	 * CanLockFocus (TextArea.h:111) — **`false`**: the option rows are a click target, never the
+	 * keyboard focus holder. Inheriting `ContentContainer`'s answer let a click on the dialog
+	 * option margin move the focus to the selector, and the following typed character went nowhere:
+	 * a TextInput is dispatched to `keyView` and the selector has no text target (KEY30-2, r2122).
+	 */
+	canLockFocus() {
+		return false;
+	}
+
 	/** SpanSelector::SizeChanged (TextArea.cpp:78–100) — after a resize, re-lay the
 	 * option rows inside the margins and grow the selector to cover them. The
 	 * rows stack from the margin origin (`SetFrame(r)` with h=0 lets each OptSpan
@@ -268,17 +279,23 @@ export class TextArea extends Control {
 		this.ControlType = ControlType.TEXTAREA;
 		this.font = font;
 		this.capsFont = capsFont ?? font; // TextArea.cpp:220–222
-		// TextArea.cpp:217–219 — selectable-option palette (GUIColors TA_LB_*,
-		// vendored defaults; the host may override from displaymsg.getColor).
+		// TextArea.cpp:217–219 — `colors[COLOR_OPTIONS/HOVER/SELECTED] = displaymsg->GetColor(
+		// GUIColors::TA_LB_*)`, so the list-box palette is per game. The port hardcoded the
+		// bg2ee values and said "the host may override", which nothing did — BG1's
+		// `TA_LB_SELECTED` is 0xff6000ff against bg2ee's 0x376400ff, so a BG1 reply list used
+		// the wrong selection colour (TXT-03, r2106). The vendored values stay only as the
+		// pre-boot default a harness without a DisplayMessage sees.
 		// TextArea.h:197 `colors[COLOR_TYPE_COUNT] = { ColorWhite }` — COLOR_NORMAL
 		// starts white; INITIALS/BACKGROUND take the zero Color (the port keeps
 		// BACKGROUND null as the "no background" sentinel for setColors).
+		const displaymsg = getDisplayMessage();
+		const listColor = (name, fallback) => displaymsg?.getColor?.(GUIColors[name]) ?? fallback;
 		this.colors = {
 			normal: new Color(0xffffffff),
 			initials: new Color(0),
-			options: new Color(0xd7d7d7ff),
-			hover: new Color(0xffb400ff),
-			selected: new Color(0x376400ff),
+			options: listColor("TA_LB_OPTIONS", new Color(0xd7d7d7ff)),
+			hover: listColor("TA_LB_HOVER", new Color(0xffb400ff)),
+			selected: listColor("TA_LB_SELECTED", new Color(0x376400ff)),
 			background: null,
 		};
 		this.values = [];
@@ -300,9 +317,6 @@ export class TextArea extends Control {
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
 		this.dialogScrollTarget = -1;
-		// GFFlags::DIALOGUE_SCROLLS seam (TextArea.cpp:326) — a game-feature flag
-		// the game setup injects; BG2:EE leaves it false, PST sets it true.
-		this.dialogueScrolls = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -501,6 +515,19 @@ export class TextArea extends Control {
 		return new Region(0, 0, cr.w + cr.x, 0);
 	}
 
+	/**
+	 * `core->HasFeature(GFFlags::DIALOGUE_SCROLLS)` — upstream asks it at every use
+	 * (TextArea.cpp:254, :326, :348, :647), so the port asks the canonical feature set rather
+	 * than keeping a field. The field this replaced was never written by the game setup, so
+	 * PST and PST:EE took BG2's arm at all four sites: a speaker portrait was installed and the
+	 * text container shifted right by its width, and `UpdateScrollview` scrolled without the
+	 * 500 ms animation instead of to `dialogScrollTarget`/`dialogBeginNode` (GS-1, r2116).
+	 * @returns {boolean} true on a game whose profile sets `DialogueScrolls = 1` (pst/pstee)
+	 */
+	get dialogueScrolls() {
+		return hasFeature(GFFlags.DIALOGUE_SCROLLS);
+	}
+
 	/** SetSpeakerPicture (TextArea.cpp:252–265) — PST's DIALOGUE_SCROLLS gate
 	 * returns early; wired to the `dialogueScrolls` seam. */
 	setSpeakerPicture(pic) {
@@ -571,8 +598,12 @@ export class TextArea extends Control {
 			const currHeight = this.contentHeight();
 			if (currHeight > heightLimit) {
 				const lines = Math.floor((currHeight - heightLimit) / this.lineHeight());
-				// :455–459 — the trim runs after 500ms, once
-				this.historyTimer = setTimer(() => this.trimHistory(lines), 500, 0);
+				// :455–459 — `core->SetTimer(TrimHistory, 500)` takes Interface.h:739's
+				// `repeats = -1`, i.e. **every 500 ms until TrimHistory itself clears it** — the
+				// repeat is the mechanism that survives a dialogue: TrimHistory returns at once
+				// while `dialogBeginNode` is set (:429–435) *before* ClearHistoryTimer, so a
+				// one-shot fired inside a conversation is spent and never trims (round-50 MW50-1).
+				this.historyTimer = setTimer(() => this.trimHistory(lines), 500);
 			}
 		}
 		if (text.length) {
@@ -612,9 +643,22 @@ export class TextArea extends Control {
 	}
 
 	setFrame(frame) {
-		// View::SetFrame (View.cpp:604–631) = origin + ResizeSubviews + SizeChanged;
-		// TextArea has no SetFrame override upstream, so no UpdateTextFrame here.
+		// View::SetFrame (View.cpp:604–631) = origin + ResizeSubviews + SizeChanged, and
+		// TextArea's SizeChanged override is what re-derives the content width — see
+		// `sizeChanged` below (TXT-01, r2106).
 		super.setFrame(frame);
+	}
+
+	/** SizeChanged (TextArea.h:206 — `void SizeChanged(const Size&) override
+	 * { UpdateScrollview(); }`). `UpdateScrollview` → `UpdateTextFrame` (:288–309,
+	 * `r.w = cr.w + cr.x`) is the only thing that gives the TextContainer its width, so a
+	 * resized area re-wraps its text and a dialog re-seats its options only through this
+	 * hook. Without it a resized area kept wrapping at the old width, and `SetScrollbar`
+	 * (`:669` `SetFrame(combined)` → SizeChanged) was one such resize (TXT-01, r2106). */
+	sizeChanged(_oldSize) {
+		// `super(frame)` in the constructor fires the hook before the ScrollView exists
+		if (!this.scrollview) return;
+		this.updateScrollview();
 	}
 
 	/** SetColor (TextArea.cpp:399–405) — recolor one palette slot, then refresh

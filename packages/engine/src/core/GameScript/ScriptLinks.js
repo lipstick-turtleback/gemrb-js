@@ -12,6 +12,7 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
 import { GFFlags, setBits } from "../globals.js";
+import { signedStat } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
@@ -234,9 +235,12 @@ for (let i = 0; i < 10; i++) {
 				i === 0 ? m.xthNearestEnemyOf(t, -1, f) : m.xthNearestEnemyOf(t, i, f, true),
 		],
 		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
-		// upstream quirk kept: fourth/fifth/eighth "mygroupoftype" rows map to
-		// EighthNearestEnemyOfType (GameScript.cpp:1130,1131,1133 copy-paste); the rest use
-		// the real MyGroupOfType helper.
+		// Upstream binds the three "mygroupoftype" rows of the fourth/fifth/eighth families to
+		// *EnemyOfType helpers — FourthNearestEnemyOfType (GameScript.cpp:1152),
+		// FifthNearestEnemyOfType (:1145) and EighthNearestEnemyOfType (:1131), each with its own
+		// ordinal — while every other family uses the real MyGroupOfType helper. The port passes
+		// `i`, so it reproduces the binding; the earlier comment's "all map to Eighth" was wrong
+		// and hid which function each row names (R26-T3, r2116).
 		[
 			`${ord}nearestmygroupoftype`,
 			(s, t, f, m) =>
@@ -390,9 +394,12 @@ const partyRankSelector =
 		targets.AddTarget(scr, 0, flags);
 		return targets;
 	};
-const hpOf = (a) => a.getStat(IE.IE_HITPOINTS);
+const hpOf = (a) => signedStat(a.getStat(IE.IE_HITPOINTS)); // Objects.cpp:644 — `int hp`
 const acOf = (a) => a.AC.GetTotal();
-const damageOf = (a) => a.getStat(IE.IE_MAXHITPOINTS) - a.getBase(IE.IE_HITPOINTS);
+// Objects.cpp:759 — `int hp = GetStat(IE_MAXHITPOINTS) - GetBase(IE_HITPOINTS)`: the
+// subtraction is ieDword (wraps), then the result is read as an int.
+const damageOf = (a) =>
+	signedStat((a.getStat(IE.IE_MAXHITPOINTS) - a.getBase(IE.IE_HITPOINTS)) >>> 0);
 selectorLinks.push(
 	["strongestofmale", partyRankSelector(hpOf, (v, b) => b < v, true)], // Objects.cpp:633–655
 	["strongestof", partyRankSelector(hpOf, (v, b) => b < v)], // :657–678

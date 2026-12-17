@@ -57,6 +57,42 @@ The chain per draw, in order:
 (View.cpp:194–197). Under the coordinate law below this is window-buffer-local,
 so `Window` needs no override.
 
+## The erase law — a repaint rebuilds the window layer
+
+A window's back buffer is **persistent** (`Window.cpp:139–148`): between repaints
+it keeps what was drawn, and the only thing that erases it is step 7's
+`DrawBackground` (View.cpp:204–235) — an opaque `backgroundColor` fill if one is
+set, then `BlitSprite(background, dp)` for the art. `Video::BlitSprite` always ORs
+`BlitFlags::BLENDED` (Video.cpp:201), so the art **source-over**s the previous
+frame instead of replacing it. With opaque art that is a full erase; with
+translucent art it is not.
+
+That matters for the shipped data: the BG2:EE panes are 32-bit MOS **V2** art
+(PVRZ pages, `MOSImporter.cpp:47–110`) and their interiors are translucent — the
+message pane's `guwbtp39` reports alpha **202** (79 %) over its whole text
+region, the frame edges 255. So upstream's erase removes 79 % of the previous
+frame per repaint and leaves 21 %, 4 %, 1 % … of it: scrolled or dialog text
+keeps a fading copy of the **last 3–4 frames**, which reads as "semi-transparent
+previous frames" (reported from a live BG2:EE boot, 2026-12-15).
+
+- **What upstream does:** nothing else clears a window. `GameWindow` is the only
+  place that worries about it, and only for the _invisible_ case — "something
+  must get drawn or else we get smearing" (`WindowManager.cpp:649–655`).
+- **What the port does instead (deviation, owner directive 2026-12-15):**
+  `Window.drawBackground` clears the pushed drawing target — `scaleBuffer` when
+  `WillDraw` pushed one, else `backBuffer` (`Window.cpp:170–179`) — with
+  `VideoBuffer::Clear` (Video.h:42–43, upstream's own API) before the art is
+  blitted. A repaint is therefore a **layer rebuild**: the layer is built fresh
+  and then drawn normally by step 7–9, and `DISPLAY_ALPHA` windows
+  (`Window.h:61,139`) stay see-through in their transparent parts instead of
+  accumulating whatever was drawn there earlier.
+- **Monitored:** moving `Window::DrawBackground` without keeping the clear
+  re-opens the trail; the law is pinned by
+  [`gui-window-erase.test.js`](../../../../packages/engine/test/gui-window-erase.test.js)
+  (a repaint equals a cold build of the same window, pixel for pixel; measured on
+  the real pane: 0 differing pixels after, 103 823 before, max |Δ| 46 = the
+  21 % residue of a 238-white glyph).
+
 ## Window-local drawing and screen-space events
 
 `ConvertPointToSuper/FromSuper` are plain `±frame.origin` (View.cpp:310–318).
@@ -138,6 +174,36 @@ does. `subviewAt` receives window-local coordinates, then handlers receive
 re-converts per view). Drag origin (`dragOrigin`) is stored screen; capture
 release reconverts screen→local so a dragged control gets the pressed-space
 point.
+
+### A null hit is retargeted to the window — for both halves of a click
+
+`Window::DispatchEvent`'s `default` arm retargets a **null** hit to the window
+itself before the per-event dispatch (`Window.cpp:582–584`), and only
+`MouseMove`/`MouseScroll` have their own retargets (`:558–577`). Everything else —
+press, release, touch — therefore reaches `DispatchMouseDown`/`DispatchMouseUp`
+(`:395–398`, `:403–419`) with a non-null target. Three consequences are
+load-bearing:
+
+- **A proxied window sees both halves.** `View::MouseUp` runs the `HandleEvent`
+  macro, which forwards straight to `eventProxy->OnMouseUp` when a proxy is
+  installed (`View.cpp:664–684`); `View::SetEventProxy` resolves proxy chains at
+  set time (`:67–74`). 36 `window.setEventProxy(...)` installs in `GUIScripts/`
+  (the inventory description pane, the load/save lists, the journal, the
+  kit/class/race pages, the IWD2 record sheets) rely on the window forwarding
+  _both_ the press and the release to their scroll bar or text area.
+- **`trackingView == target` can hold for a window.** A press that hit no control
+  tracks the window (`:398`), so the release's first arm
+  (`if (trackingView == target || trackingView->TracksMouseDown())`,
+  `:410–412`) fires `Window::MouseUp` rather than falling through.
+- **The disabled-absorb branch is about the _hit_.** `:585–588` returns early only
+  when the retargeted target is a real disabled view; a window release is never
+  absorbed by it. The port models this as `upTarget !== this && upTarget.isDisabled()`.
+
+The port passes the retargeted `upTarget = target ?? this` to all four uses
+(the disabled test, `AcceptsDragOperation`, the tracking compare and the final
+`MouseUp`) — passing the raw null instead was **GUI-1**, and it broke the proxy
+half silently, because a proxy that never hears a release looks exactly like one
+the player is still holding.
 
 `EventMgr` updates the shared cursor position before invoking event taps
 (`EventMgr.cpp:279–282,308–323`). `DrawMouse` and the hover refresh after

@@ -47,8 +47,9 @@ export function resetIwd2Journal() {
 export function initJournalWindow(window, svc) {
 	const years = svc.gameData?.loadTable?.("YEARS") ?? null;
 	if (!years) Log(LogLevel.ERROR, "iwd2/GUIJRNL", "InitJournalWindow: YEARS is missing");
-	// :25–29 — STARTTIME is pre-divided by the 4500-tick hour; STARTYEAR is the base year.
-	startTime = Math.trunc((years?.queryFieldSigned?.("STARTTIME", "VALUE") ?? 0) / 4500);
+	// :25–29 — STARTTIME is pre-divided by the 4500-tick hour with Python's `//`, which
+	// **floors** (a negative seed must not truncate toward zero; round 36).
+	startTime = Math.floor((years?.queryFieldSigned?.("STARTTIME", "VALUE") ?? 0) / 4500);
 	startYear = years?.queryFieldSigned?.("STARTYEAR", "VALUE") ?? 0;
 
 	journalWindow = window; // :31
@@ -68,6 +69,33 @@ export function initJournalWindow(window, svc) {
 	chapter = Number(svc.GetGameVar?.("chapter") ?? 0); // :44
 
 	updateJournalWindow(window, svc); // :45
+}
+
+/**
+ * The date stamp one journal entry carries (iwd2/GUIJRNL.py:66–71) — Python, so the operator
+ * matters: `GameTime // 4500` **floors** (`int(a / b)`, used for days and the year, truncates),
+ * and `%` is **non-negative** for the positive divisors here. The engine hands the window a
+ * signed `int` (`GUIScript.cpp:5055–5057`), so a tick count past 2³¹ arrives negative and the two
+ * operators disagree with JS's — the defect round 33 fixed in the bg2 copy (`JRN30-1`) and round
+ * 36 fixed here (`IWJ36-1`).
+ *
+ * @param {number} gameTime the entry's `GameTime`
+ * @param {number} seedTime `years.2da` STARTTIME already divided by 4500 (`//`, floored)
+ * @param {number} seedYear `years.2da` STARTYEAR
+ * @returns {{GAMEDAY: string, HOUR: string, DAYANDMONTH: number, YEAR: string}}
+ */
+export function getGameTime(gameTime, seedTime = 0, seedYear = 0) {
+	const pyFloorDiv = (a, b) => Math.floor(a / b); // Python `//`
+	const pyMod = (a, b) => ((a % b) + b) % b; // Python `%` for a positive divisor
+	const time = Number(gameTime) | 0; // the binding's `int` (GUIScript.cpp:5055–5057)
+	const hours = pyFloorDiv(time, 4500);
+	const days = Math.trunc(hours / 24); // :67 — `int(hours/24)`, truncation
+	return {
+		GAMEDAY: String(days),
+		HOUR: String(pyMod(hours, 24)),
+		DAYANDMONTH: Math.trunc(seedTime) + pyMod(days, 365),
+		YEAR: String(seedYear + Math.trunc(days / 365)),
+	};
 }
 
 /**
@@ -95,15 +123,13 @@ export function updateJournalWindow(window, svc) {
 		if (!je) continue; // :63
 
 		// :66–73 — the game clock is 4500 ticks to the hour, 24 hours to the day, and the
-		// year rolls at 365 days from the YEARS seed.
-		const hours = Math.trunc(je.GameTime / 4500);
-		const days = Math.trunc(hours / 24);
-		const year = String(startYear + Math.trunc(days / 365));
-		const dayandmonth = Math.trunc(startTime + (days % 365));
-		svc.SetToken?.("GAMEDAY", String(days)); // :70 — IWD2's spelling; bg2 uses GAMEDAYS
-		svc.SetToken?.("HOUR", String(hours % 24));
-		svc.setVar?.("DAYANDMONTH", dayandmonth);
-		svc.SetToken?.("YEAR", year);
+		// year rolls at 365 days from the YEARS seed. The arithmetic (and its Python
+		// semantics) lives in `getGameTime`, so the stamp is pinned directly.
+		const stamp = getGameTime(je.GameTime, startTime, startYear);
+		svc.SetToken?.("GAMEDAY", stamp.GAMEDAY); // :70 — IWD2's spelling; bg2 uses GAMEDAYS
+		svc.SetToken?.("HOUR", stamp.HOUR);
+		svc.setVar?.("DAYANDMONTH", stamp.DAYANDMONTH);
+		svc.SetToken?.("YEAR", stamp.YEAR);
 
 		// :74–75 — the date line (15980 with the tokens above), then the entry text.
 		journalText += `[color=FFFF00]${svc.getString(15980)}[/color]\n`;

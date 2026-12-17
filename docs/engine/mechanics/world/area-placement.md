@@ -243,7 +243,7 @@ resident destination. The upstream loader skips roster placement on
 cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
 quick-slot initialization remain outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:642`)
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:648`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
 `:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
 loading the source remains current and the session clock holds. The party

@@ -10,7 +10,7 @@ To reproduce the draft arithmetic from the repository root with the project memo
 npm run mem:guard -- --limit 4G --label rules-vectors -- node --max-old-space-size=1024 docs/engine/archive/bg2ee/verification/check-vectors.mjs
 ```
 
-The protocol below uses “oracle” for the retail executable. In grb-js, GemRB is the behavioral oracle. Real-data tests load game resources and do not execute the retail binary.
+The protocol below uses “oracle” for the retail executable. In GemRB.js, GemRB is the behavioral oracle. Real-data tests load game resources and do not execute the retail binary.
 
 ## Source draft
 

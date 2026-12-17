@@ -294,6 +294,37 @@ test("importAll copies the whole install once; ImportedFilesystem then boots fro
 	}
 });
 
+test("HOST-1: a broken manifest reports through the log hook, not a TypeError", async () => {
+	// r2089 HOST-1 — readManifest's catch calls the instance `log`, which the
+	// constructor never set, so the diagnostic path threw `this.log is not a
+	// function` and hid the real cause (rule 12).
+	const root = fakeDir();
+	const top = await root.getDirectoryHandle("grb-cache", { create: true });
+	const dir = await top.getDirectoryHandle("broken", { create: true });
+	const manifest = await dir.getFileHandle(IMPORT_MANIFEST, { create: true });
+	const writer = await manifest.createWritable();
+	await writer.write(new TextEncoder().encode("{not json"));
+	await writer.close();
+
+	const logged = [];
+	const offline = new ImportedFilesystem("broken", {
+		root: async () => root,
+		log: (level, msg) => logged.push([level, msg]),
+	});
+	await assert.rejects(
+		() => offline.prepareSync(),
+		(e) => e.message.includes("No imported game") && !/this\.log/.test(e.message),
+	);
+	assert.ok(
+		logged.some(([, msg]) => msg.includes("import manifest unreadable")),
+		"the rejected manifest names its cause",
+	);
+
+	// A filesystem built without a hook still reports instead of throwing.
+	const bare = new ImportedFilesystem("broken", { root: async () => root });
+	await assert.rejects(() => bare.prepareSync(), /No imported game/);
+});
+
 test("ImportedFilesystem falls back to stored mtimes only when legacy manifests omit them", async () => {
 	const root = fakeDir();
 	const top = await root.getDirectoryHandle("grb-cache", { create: true });

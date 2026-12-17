@@ -14,13 +14,13 @@ memory. Arcane spell selection, priest access, and learning from
 scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–500,746–763,853–869`,
 `GUIScripts/Spellbook.py:515–674,706–775,860–896`.
 
-**grb-js.** `core/Spellbook.js` is the ported spellbook: known spells,
+**GemRB.js.** `core/Spellbook.js` is the ported spellbook: known spells,
 the per-book/level memorization pages and the individual memorized copies
 are separate state, `memorizeSpell` respects the slot limit, and
 `haveSpell(resref, flags)` walks the memorized copies — a copy whose usable
 flag is clear does not count, and `HS_DEPLETE` spends it (the "does
 `HaveSpell` ignore the flag" question this page used to raise is answered by
-the flag argument itself, `core/Spellbook.js:389–406`; `Spellbook.cpp:281–301`).
+the flag argument itself, `core/Spellbook.js:401–418`; `Spellbook.cpp:281–301`).
 Casting depletes through the same code (`depleteSpell`, sorcerer level
 pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
@@ -76,7 +76,7 @@ defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
 record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
-port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1098–1107`) and
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1133–1143`) and
 [`spellcasting.split.test.js`](../../../tests/magic/spellcasting.split.test.js) pins the observable
 law: two casts of one cached record leave it byte-for-byte unchanged.
 
@@ -185,7 +185,7 @@ a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 The executable opcode set is the
 [handler registry](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js): a decoded
 effect runs only when a descriptor exists for its number, and the port logs the opcode it skipped
-when none does (`core/EffectQueue.js:1221`). The registry's shape, the descriptor flags and the
+when none does (`core/EffectQueue.js:1222`). The registry's shape, the descriptor flags and the
 opcode tables are [effects.md](effects.md)'s; how much of the retail corpus that covers is a
 measurement, so this page points at [port-status.md](../../port-status.md) instead of quoting a
 number.

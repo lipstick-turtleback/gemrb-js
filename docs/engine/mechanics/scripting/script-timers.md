@@ -12,6 +12,11 @@ GemRB `core/Scriptable/Scriptable.h:248`, `core/Scriptable/Scriptable.cpp:1654�
 
 Maintain one map per Scriptable with unsigned 32-bit keys and values. StartTimer(id, seconds) sets the entry to unsigned32(GameTime + 15 × seconds). Replacing a timer discards even an expired but unread result. Equal IDs on distinct senders remain independent. Destruction loses the map. No GemRB importer or exporter references scriptTimers. IESDP `_data/actions/61.yml` also describes a local timer lost on save and reload. Do not copy this rule to a LOCALS variable.
 
+Both triggers read the clock through `Scriptable::GetGameTime`'s service seam. A Scriptable built
+without a game or a script runtime has no clock, and a silent 0 there makes `TimerActive` true forever
+and `TimerExpired` never fire, so the port answers 0 **and** logs one diagnostic per process
+(`GT48-2`, rule 12); the live boot always supplies the seam (`boot.js`, `AREImporter.js`).
+
 | Entry before evaluation | TimerActive | TimerExpired | Entry after TimerExpired |
 | ----------------------- | ----------- | ------------ | ------------------------ |
 | Missing                 | false       | false        | Missing                  |
@@ -42,6 +47,18 @@ At a nonzero exact deadline neither Expired nor NotExpired succeeds. A jump acro
 - GlobalTimerStarted checks literal name presence in current area, sender, enabled Kaputz store, game globals, then the named loaded area. A zero value counts. A name in another store can satisfy the test. The first lookup assumes a current area.
 - SetGlobalTimerOnce writes only if the previous read returns zero. An expired nonzero value still prevents a write.
 - SetGlobalTimerRandom sorts the two seconds arguments. For representable width w = high − low + 1, use low + (RandomNumValue modulo w). There is no new roll. With shared value 17 and arguments (5,2) this gives 3 seconds. Equal endpoints select that endpoint.
+
+## The party-AI narrowing's game seam (r2113)
+
+`Scriptable::ExecuteScript` narrows an in-party actor to the override script when
+`!(game->ControlStatus & CS_PARTY_AI)` (`core/Scriptable/Scriptable.cpp:337`). The
+port reaches that through an injected `game`, and with the seam missing it ran **all
+eight** slots — measured 96 slot evaluations against the oracle's 12 — a fail-open
+path no live boot takes (`boot.js` installs the game services). It now logs the skip
+once per actor instead of staying silent (rule 12; `AI23-F2`), and the port keeps its
+documented r1707 deviation of releasing a self-cleared (`dead`) script's slot, which
+upstream re-evaluates on all twelve stride ticks of a 200-tick run (`AI23-F1`,
+[decisions](../../decisions.md)). [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js)
 
 ## Binding evidence
 

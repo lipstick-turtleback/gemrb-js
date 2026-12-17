@@ -126,7 +126,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2531`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2532`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
@@ -155,9 +155,13 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
 RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
-  non-priority requests play on any free channel, else SDL_mixer steals the
-  oldest (`Mix_PlayChannel`, tracked in `channelMap` with `finishedCallback`
-  cleanup, `ChannelManager.cpp:31,39–52,61`). Port: the same 24+1 allocator in
+  non-priority requests play on any free channel and **_fail_ when none is free**
+  — `Mix_PlayChannel(-1, …)` searches from `reserved_channels` and returns −1, it
+  does not steal (`Mix_PlayChannel`, tracked in `channelMap` with
+  `finishedCallback` cleanup, `ChannelManager.cpp:31,39–52,61`); the earlier
+  wording here said "steals the oldest" and was wrong (r2088 re-read the mixer).
+  A channel is only reused after its finished callback has erased it. Port: the
+  same 24+1 allocator in
   `plugins/SDLAudio/ChannelManager.js`, driven from `SDLAudioBackend.init()`
   (`Mix_AllocateChannels(24)` + `Mix_ReserveChannels(1)`).
 - **Fade law:** `StopLooping` = `Mix_FadeOutChannel(channel, 1000)` and releases
@@ -270,3 +274,29 @@ headless run cannot prove, and it is deliberately not faked here:
 
 Those need an audio device and a listener; the engine-side contract they rely on
 is pinned above.
+
+## 6. Teardown, `SoftEndPL` and the load gap (round 2091)
+
+First sweep of the music/ambient state machines (40 ticks on a real 32-ambient area, 723 MUS entries
+through the port's own `PlayMusic`, ACM output diffed against ffmpeg). The state machines themselves
+came back clean — the findings were all at the **seams around** them:
+
+- **Quitting must tear the audio down** (`Interface.cpp:2476–2496`): `music->HardEnd()` _before_ the
+  game dies (`:2481–2484`), then `ambientManager->Deactivate()` and `musicLoop->Stop()` (`:2486–2490`).
+  Boot supplied none of the three seams, so a quit to the main menu left the area track playing and the
+  abandoned area's 32 ambient sources allocated and still scheduled. `pumpQuitGame` now passes
+  `music`, `ambientManager` and `musicLoop` (pinned by construction; proven live by the round's
+  `grb-tmp/round5/music/p6` probe). The `game.reset()` half is a `std::unique_ptr` reset with no JS
+  analogue while boot holds `const game` — recorded open as `M1-GAMERESET`.
+- **`SoftEndPL` is `MusicMgr::End()`** (`GUIScript.cpp:3841–3846`), the fade-out through the
+  playlist's exit segment (`MUSImporter.cpp:161–173`). It was a logged no-op and absent from
+  `PY_BINDINGS`; it now reaches a real `softEndPL` seam next to `hardEndPL`.
+- **A load should stop the ambients first** (`Interface.cpp:2604–2605`, "rarely caused crashes while
+  loading"). The port's load body has no ambient step, so the previous game's bed plays under the
+  loading screen and survives a failed load — open as `M3` (source-confirmed missing step; a headless
+  load did not complete, so the audible window is unproven).
+
+Preserved on purpose, not bugs: `IsCurrentPlayList` compares the playlist ResRef with the MUS display
+name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its track; and
+`OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
+an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.

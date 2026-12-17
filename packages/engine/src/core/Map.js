@@ -690,7 +690,12 @@ export class AreaMap extends Scriptable {
 		const smPos = new SearchmapPoint(position);
 		const pileName = `heap_${smPos.x}.${smPos.y}`;
 		const center = smPos.toNavmapCenter();
-		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
+		// Map.cpp:3245 — `TMap->GetContainer(center, IE_CONTAINER_PILE)`, the *bounding-box*
+		// lookup (TileMap.cpp:175–197). `GetContainerByPosition` (TileMap.cpp:199–222) is the
+		// exact-`Pos` form, so a cell that already held a shipped ARE pile answered "none" and
+		// every item dropped there became a second `heap_x.y` the loot window never showed
+		// (found-issues INFOPOINTS-DOORS-1).
+		let container = this.tileMap?.getContainer(center, IE_CONTAINER_PILE);
 		if (!container) {
 			// upstream calls the map's own AddContainer (Map.cpp:3262–3275), not a seam
 			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);
@@ -718,10 +723,21 @@ export class AreaMap extends Scriptable {
 		return this.tileProps?.queryElevation?.(tilePos) ?? 0;
 	}
 
-	/** GetLighting (Map.cpp:2288–2292) — the lightmap color at a point. */
+	/**
+	 * GetLighting (Map.cpp:2288–2292) — the lightmap color at a point.
+	 *
+	 * `Color GetLighting(…) const` returns a `Color` BY VALUE (Map.h:437), and the
+	 * palette entry behind it must never be written: `ApplyGlobalTint(Color&, …)`
+	 * (Game.cpp:2227) takes a reference to the caller's copy and `ShaderTint`
+	 * modulates it in place, so handing out the live entry let every drawn NoShadow
+	 * area animation and every pile multiply the map's palette cell once per frame —
+	 * dusk and night decayed it toward black, permanently (found-issues RND-1).
+	 */
 	getLighting(p) {
 		const tilePos = new SearchmapPoint(p);
-		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
+		const c = this.tileProps?.queryLighting?.(tilePos);
+		if (!c) return new Color(255, 255, 255, 255);
+		return new Color(c.r, c.g, c.b, c.a);
 	}
 
 	/** GetLightLevel (Map.cpp:3436–3445) — perceived brightness (0-100). Upstream returns
@@ -1080,8 +1096,8 @@ export class AreaMap extends Scriptable {
 						else if (info.entered(actor)) this.useExit(actor, info, game);
 					}
 				}
-				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
-				// a no-op until positional playback lands (boot plan: sounds skipped)
+				// Play the PST specific enter sound (Map.cpp:637–640) — the spatial audio
+				// seam is live, so the info point's own EnterWav plays on its channel.
 				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Map.cpp:638)
 				if (enteredTrap)
 					this.services.playSound?.(
@@ -1165,16 +1181,11 @@ export class AreaMap extends Scriptable {
 			);
 			return false;
 		};
-		// Port addition: a stale GUI request can arrive after everyone has left,
-		// while this is still the active map. Refuse before world-map writes or saving.
-		if (
-			destination &&
-			movingRoster &&
-			!game.pcs.some((member) => eligible(member, false)) &&
-			!game.npcs.some((member) => eligible(member, true))
-		) {
-			return noActors();
-		}
+		// Oracle order: the `CT_GO_CLOSER` block runs **before** anything looks at the roster
+		// (`Map.cpp:266–278`), so the world-map position and the autosave move even when the walk
+		// below dispatches nothing. A pre-check here returned first and lost both (round-52
+		// WMT52-3); the "nobody eligible" report belongs at the end of the walk, where upstream's
+		// own `ActorCount` guard leaves it.
 		if (travel & CT.GO_CLOSER) {
 			const entry = game.services.getWorldMap?.()?.findNearestEntry(newArea);
 			if (entry) game.worldMapArea = entry.AreaName;
@@ -1556,11 +1567,16 @@ export class AreaMap extends Scriptable {
 		if (this.DayNight === dayOrNight && this.tileMap) return false;
 		const ok = this.services.changeMapTileset?.(this, dayOrNight);
 		if (!ok && !dayOrNight) {
-			// Map.cpp:3460–3462 — invalid night lightmap, fall back to day lightmap
+			// Map.cpp:3456–3464 — invalid night lightmap, fall back to day lightmap. On the
+			// success path `DayNight` belongs to the importer (AREImporter.cpp:413, the port's
+			// changeMapTerrain in boot.js) and the fallback assigns the *requested* flag, so a
+			// failed **day** load must leave it untouched — assigning it here unconditionally
+			// defeated the `(DayNight == day_or_night) && GetTileMap()` early-out above
+			// (CLK25-02, r2115).
 			log(LogLevel.WARNING, "Map", "Invalid night lightmap, falling back to day lightmap.");
 			this.services.changeMapTileset?.(this, true);
+			this.DayNight = dayOrNight;
 		}
-		this.DayNight = dayOrNight;
 		return true;
 	}
 
@@ -1657,7 +1673,14 @@ export class AreaMap extends Scriptable {
 			if (spawn) potentialSpawns.add(spawn);
 		}
 		if (explored) this.updateFogSoundEffects();
-		for (const spawn of potentialSpawns) this.triggerSpawn(spawn);
+		// Map.cpp:3116–3118 walks a `std::set<Spawn*>`, i.e. pointer order — authored order
+		// for sequentially allocated spawns, and independent of which actor was scanned
+		// first. A JS Set iterates in insertion (actor) order, which handed the two dice
+		// rolls of one fog pass to the wrong points whenever the two orders differed
+		// (SPAWN-R25-F2, r2115).
+		for (const spawn of this.spawns) {
+			if (potentialSpawns.has(spawn)) this.triggerSpawn(spawn);
+		}
 	}
 
 	/** SpawnCreature (Map.cpp:2819–2866). The budget and count are shared by the spawn point. */
@@ -2019,9 +2042,10 @@ export class AreaMap extends Scriptable {
 		// GemRB default-constructs then assigns; the JS Spawn ctor is record-based,
 		// so seed it with the same fields (Map.cpp:2447–2456).
 		const sp = new Spawn({ name, pos: p, creatures });
-		sp.Name = name;
-		sp.Pos = p;
-		sp.Creatures = creatures;
+		// Upstream has a single `Name`, `MakeVariable`'d in the field (Map.cpp:2551), which the
+		// ctor already does. The port also wrote an upstream-styled `Name`/`Pos`/`Creatures`
+		// that nothing reads: two homes for one name, and the wrong one for any future caller
+		// (SPAWN-R25-F3, r2115).
 		this.spawns.push(sp);
 		return sp;
 	}
@@ -2070,6 +2094,13 @@ export class AreaMap extends Scriptable {
 		this.wallGroups = readWallGroups(wed).map((bucket) =>
 			bucket.map((i) => polys[i]).filter(Boolean),
 		);
+		// Door wall polygons: Port deviation (owner directive 2026-12-11 wording, rule 25;
+		// D19-F4, r2109). The oracle hands **every** door the one range left in WEDImporter's
+		// members (`WEDImporter.cpp:205–217` reads `ClosedPolyOffset/Count` after the door loop
+		// overwrote them, `:255–269`, and `AREImporter.cpp:927–930` takes one group per door),
+		// so in a multi-door area all doors share the *last* door's stencil. Per-door ranges are
+		// what the data means and what the renderer needs; the deviation is visual only (door
+		// wall stencils) and is recorded on mechanics/world/doors.md and in the ledger.
 		for (const door of this.tileMap?.getDoors?.() ?? []) {
 			const group = doorGroups.get(String(door.ID).toUpperCase());
 			if (!group) continue; // GetDoorIndices reports missing WED entries during terrain loading.
@@ -3126,6 +3157,24 @@ export class AreaMap extends Scriptable {
 			let c = count;
 			while (c) {
 				const slot = pile.inventory.findItem(item.ItemResRef, 0, --c);
+				// Map.cpp:3171 `assert(slot != -1)`: CountItems counts by resref, while
+				// FindItem(resref, 0, skip) also skips IE_INV_ITEM_UNDROPPABLE, so an undroppable
+				// duplicate exhausts the search and upstream aborts. The port logs the
+				// unreconciled count and gives the item its own slot instead of dereferencing
+				// undefined (rule 12; round-48 GP48-2).
+				if (slot === -1) {
+					log(
+						LogLevel.WARNING,
+						"Map",
+						"MergePiles: {} counted {} time(s) but FindItem found no slot at skip {}",
+						item.ItemResRef,
+						count,
+						c,
+					);
+					pile.addItem(item);
+					skipped = 1;
+					break;
+				}
 				const otheritem = pile.inventory.getSlotItem(slot);
 				if (otheritem.Usages[0] === otheritem.MaxStackAmount) {
 					// already full (or nonstackable), nothing to do here
@@ -3150,7 +3199,7 @@ export class AreaMap extends Scriptable {
 	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		const scriptName = this.getScriptName();
-		if (silentAreas.has(scriptName)) {
+		if (silentAreas.has(scriptName.toLowerCase())) {
 			// already gave up on this one; avoid reloading master area every script update
 			musicMgr?.end?.();
 			return;
@@ -3175,7 +3224,7 @@ export class AreaMap extends Scriptable {
 			const lastMasterArea = game?.getMap?.(game.lastMasterArea, false);
 			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
 			poi = this.services.getMusicPlaylist?.(pl) ?? "";
-			if (isStar(poi)) silentAreas.add(scriptName);
+			if (isStar(poi)) silentAreas.add(scriptName.toLowerCase());
 		}
 		if (isStar(poi)) {
 			// ease off the music if possible; playlists without exit segment are forcefully ended
@@ -3469,15 +3518,32 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
+	/**
+	 * UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested
+	 * (r1592-map-projectiles-clickcore.test.js, r2095-projectiles.test.js).
+	 *
+	 * The oracle walks a `std::list` with an iterator bound to the *node* it updated
+	 * (`it = projectiles.begin(); (*it)->Update(); … erase(it)`), so a projectile may insert
+	 * children into the same list mid-update (`Map.cpp:2475–2483` sorts the insert by height)
+	 * without disturbing the walk. A numeric index over the JS array is not that iterator: an
+	 * insert at or before `i` shifts the projectile down, so the old loop updated the spawner a
+	 * second time and walked the fresh child in the same tick, and the `splice(i, 1)` of an
+	 * expired one removed the *child* instead of the spawner (PROJ-1). Re-anchoring on the
+	 * object after every update restores the list semantics: children that sorted ahead of it
+	 * stay unvisited this tick (the `begin()…it` prefix is never revisited), the ones that
+	 * sorted behind it are reached, and the erase names the projectile that expired.
+	 */
 	updateProjectiles() {
-		for (let i = 0; i < this.projectiles.length; ) {
+		let i = 0;
+		while (i < this.projectiles.length) {
 			const pro = this.projectiles[i];
 			pro.update?.();
+			const at = this.projectiles.indexOf(pro);
 			if (pro.isStillIntact?.()) {
-				i++;
+				i = at < 0 ? i + 1 : at + 1;
 			} else {
-				this.projectiles.splice(i, 1);
+				if (at >= 0) this.projectiles.splice(at, 1);
+				i = at >= 0 ? at : i + 1;
 			}
 		}
 	}

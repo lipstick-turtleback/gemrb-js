@@ -22,6 +22,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
+import { signedStat } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { error, log as Log } from "../Logging/Logging.js";
 
@@ -197,13 +198,18 @@ export class ArmorClass {
 	 * additively modifying Modified directly before".
 	 */
 	HandleFxBonus(mod, permanent) {
+		// CombatInfo.h:42 — `void HandleFxBonus(int mod, bool permanent)`: the
+		// parameter is SIGNED, so an effect author's -4 (0xFFFFFFFC in the file)
+		// must arrive as -4. Without the cast a "THAC0/AC -4" item produced
+		// ±4.29e9 and made the carrier unhittable (integer-law audit ATTR-1).
+		const bonus = signedStat(mod);
 		if (permanent) {
-			if (reverseToHit(this.Owner)) this.SetNatural(this.natural - mod);
-			else this.SetNatural(this.natural + mod);
+			if (reverseToHit(this.Owner)) this.SetNatural(this.natural - bonus);
+			else this.SetNatural(this.natural + bonus);
 			return;
 		}
-		if (reverseToHit(this.Owner)) this.SetGenericBonus(-mod, 0);
-		else this.SetGenericBonus(mod, 0);
+		if (reverseToHit(this.Owner)) this.SetGenericBonus(-bonus, 0);
+		else this.SetGenericBonus(bonus, 0);
 	}
 
 	/** dump (CombatInfo.cpp:172–182) — the debugger's AC breakdown, logged at DEBUG. */
@@ -368,12 +374,16 @@ export class ToHitStats {
 
 	/** HandleFxBonus (CombatInfo.cpp:278–294) — the opcode-40 arm. */
 	HandleFxBonus(mod, permanent) {
+		// CombatInfo.h:95 — `void HandleFxBonus(int mod, bool permanent)`. See the
+		// ArmorClass twin above: opcode 54's penalties are authored as 0xFFFFFFFC
+		// in shipped data (BLUN20, SW2H08, MEPICE …), so the cast is load-bearing.
+		const bonus = signedStat(mod);
 		if (permanent) {
-			if (reverseToHit(this.Owner)) this.SetBase(this.base - mod);
-			else this.SetBase(this.base + mod);
+			if (reverseToHit(this.Owner)) this.SetBase(this.base - bonus);
+			else this.SetBase(this.base + bonus);
 			return;
 		}
-		if (reverseToHit(this.Owner)) this.SetFxBonus(-mod, 0);
-		else this.SetFxBonus(mod, 0);
+		if (reverseToHit(this.Owner)) this.SetFxBonus(-bonus, 0);
+		else this.SetFxBonus(bonus, 0);
 	}
 }

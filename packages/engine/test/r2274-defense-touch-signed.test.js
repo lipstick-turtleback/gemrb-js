@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Contributors to the grb-js project
+// SPDX-FileCopyrightText: 2026 Contributors to the GemRB.js project
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 

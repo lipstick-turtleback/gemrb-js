@@ -20,6 +20,7 @@ import {
 	toHitOfHand,
 	weaponOfHand,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
+import { FEAT } from "../src/includes/ie_feats.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { EXTRASETTINGS, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
@@ -457,7 +458,10 @@ test("GUIREC.py:731–784 — the class modifiers and arcane failure blocks appe
 		combat: { 0: report() },
 		// total 25 from 5 armour + 5 shield = 10, minus 5 armored arcana eaten into misc
 		spellFailure: { Total: 25, Armor: 1, Shield: 1 },
-		feats: { [IE.IE_FEAT_ARMORED_ARCANA]: 1 },
+		// GUIREC.py:765 asks `HasFeat(pc, FEAT_ARMORED_ARCANA)` — the *feat index* (ie_feats.h:4),
+		// not the stat id `IE_FEAT_ARMORED_ARCANA` (102), which HasFeat reads as a row and
+		// answers −1 for (found-issues PST-SAVE-1).
+		feats: { [FEAT.FEAT_ARMORED_ARCANA]: 1 },
 	});
 	const a = area();
 	displayWeapons(svc, svc.pc, a);

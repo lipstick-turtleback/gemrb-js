@@ -3,7 +3,7 @@
 [Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js) · [The Python spellings](../../../tests/characters/feats.python.test.js) · [The IWD2 save bonuses](../../../tests/characters/feats.saves.test.js)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
-`HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. grb-js: `Actor.hasFeat` /
+`HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. GemRB.js: `Actor.hasFeat` /
 `Actor.setFeat` / `setFeatValue` / `getFeat` in
 `packages/engine/src/core/Scriptable/Actor.js` (first ported in the retired
 `packages/sim`).
@@ -12,7 +12,7 @@ GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 three stat words from game data is `CREImporter::GetActorIWD2` (`:1522–1524`,
 reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
 grants one is `SetFeatValue` (`Actions.cpp:6988–6992`). BG/BG2 CREs never carry
-them, so on BG2 every feat gate reads a zero word. The grb-js CRE importer
+them, so on BG2 every feat gate reads a zero word. The GemRB.js CRE importer
 decodes only the `CRE V1.0` signature (`creVersionFromSignature`,
 `plugins/CREImporter/CREImporter.js:1316–1327`, pinned by `cre-v2-2.test.js`),
 so in this port feats can only be set by hand (`setFeatValue`) — no demo area
@@ -65,7 +65,7 @@ irregular pair and `count = 96`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
   actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2386`) — **third-edition
   path only**: the `!third` early return at `:2367–2369` skips the gate, so on BG2
-  the feat is inert here (port `getDexterityAC`, `Actor.js:2324–2326` returns
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2353–2355` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
   (`:7516`) and the blindness opcode (`FXOpcodes.cpp:3093`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save

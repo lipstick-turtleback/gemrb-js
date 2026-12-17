@@ -20,13 +20,13 @@ separately from the window. A displayed quote is not evidence that a transfer su
 
 ## Buy and sell prices
 
-| Term         | GemRB rule                                                                                                                                                                                                                   | grb-js coverage                                                                                                                                                                                                                                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Price basis  | Start with ITM base price. For stackable items multiply by units in the slot. Otherwise, for charged items, multiply by current uses and divide by max charge with integer truncation.                                       | The price helpers accept stack and charge inputs. Browser calls supply only a subset of that metadata, so charge and stack parity is incomplete.                                                                                                                                                                                    |
-| Player buys  | Start from STO SellMarkup. Apply Charisma adjustment, then the reputation percentage from `repmodst` unless the store opts out. Round the adjusted percentage before applying it to the item price.                          | Applies SellMarkup, the charisma adjustment and the reputation modifier, with 100% fallback (`core/StorePricing.js` — `p.chrBonus` at `:36` is the CHA term). The combined percentage rounds once, as upstream does.                                                                                                                |
-| Player sells | Start from STO BuyMarkup. When store stock contributes a depreciation count, subtract that count times Depreciation and floor the modifier at 20%. Gems, rings, and amulets are exempt from the count.                       | Counts the store's own stock of that resref (`core/StoreSession.js:200–206`), depreciates per unit held with the 20% floor, exempts the jewelry categories and refuses categories the store does not purchase (`core/Store.js:207–237`, `core/StoreSession.js:246`); see [the chapter test](../../../tests/items/commerce.test.js). |
-| Mercantile   | A `FEAT_MERCANTILE_BACKGROUND` character shifts the modifier by five points in the party's favour: +5 when the party sells, −5 when it buys, applied to the markup before depreciation and before the reputation percentage. | `p.mercantile` applies the same ±5, keyed on the bartering PC (`core/StorePricing.js:24–25`, `core/StoreSession.js:225`).                                                                                                                                                                                                           |
-| Final price  | Multiply price basis by adjusted percent and truncate. An item with positive base value costs at least 1 gp.                                                                                                                 | The helpers implement the positive-value floor.                                                                                                                                                                                                                                                                                     |
+| Term         | GemRB rule                                                                                                                                                                                                                   | GemRB.js coverage                                                                                                                                                                                                                                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Price basis  | Start with ITM base price. For stackable items multiply by units in the slot. Otherwise, for charged items, multiply by current uses and divide by max charge with integer truncation.                                       | The price helpers accept stack and charge inputs. Browser calls supply only a subset of that metadata, so charge and stack parity is incomplete.                                                                                                                                                                                |
+| Player buys  | Start from STO SellMarkup. Apply Charisma adjustment, then the reputation percentage from `repmodst` unless the store opts out. Round the adjusted percentage before applying it to the item price.                          | Applies SellMarkup, the charisma adjustment and the reputation modifier, with 100% fallback (`core/StorePricing.js` — `p.chrBonus` at `:36` is the CHA term). The combined percentage rounds once, as upstream does.                                                                                                            |
+| Player sells | Start from STO BuyMarkup. When store stock contributes a depreciation count, subtract that count times Depreciation and floor the modifier at 20%. Gems, rings, and amulets are exempt from the count.                       | Counts the store's own stock of that resref (`core/StoreSession.js:205`), depreciates per unit held with the 20% floor, exempts the jewelry categories and refuses categories the store does not purchase (`core/Store.js:207–237`, `core/StoreSession.js:246`); see [the chapter test](../../../tests/items/commerce.test.js). |
+| Mercantile   | A `FEAT_MERCANTILE_BACKGROUND` character shifts the modifier by five points in the party's favour: +5 when the party sells, −5 when it buys, applied to the markup before depreciation and before the reputation percentage. | `p.mercantile` applies the same ±5, keyed on the bartering PC (`core/StorePricing.js:24–25`, `core/StoreSession.js:225`).                                                                                                                                                                                                       |
+| Final price  | Multiply price basis by adjusted percent and truncate. An item with positive base value costs at least 1 gp.                                                                                                                 | The helpers implement the positive-value floor.                                                                                                                                                                                                                                                                                 |
 
 For example, a 100 gp uncharged item at 150% SellMarkup and 90%
 reputation adjustment costs 135 gp with zero Charisma adjustment.
@@ -41,6 +41,130 @@ gold delta separately. The [store UI](../../../../packages/engine/src/GUIScripts
 distinguishes merchant and bag transfers. Check the [pricing function](../../../../packages/engine/src/core/StorePricing.js)
 before applying any quantity multiplier a second time.
 
+### Which side a row quotes, and which entries a stock has
+
+Two presentation laws sit on top of the arithmetic and both were wrong until r2090
+(found-issues TRADE-STORES-1/2/3):
+
+- **The row's GP label is the charge, not the payout.** `SetupItems` starts from
+  `Price = max(1, GetRealPrice(pc, "buy", …))` — the store _buying_ from the party —
+  and overrides it with the `"sell"` price (the store selling, i.e. what the till
+  charges) **only when the inventory window is closed** (`GUISTORE.py:1671`,
+  `:1682–1683`). With `WIN_INV` open the right column carries no cost at all, so the
+  visible figure is always the left column's. The port had both arms swapped: a BG2:EE
+  merchant quoted 30 gp for a scroll it charged 135 gp.
+- **A stock has exactly two views, and both are `GetRealStockSize()` +
+  `GetItem(idx, true)`.** A PST `InfiniteSupply > 0` entry holds a _trigger strref_
+  whose text `DialogMgr::GetCondition` compiles and the runtime evaluates against
+  `game->GetSelectedPCSingle(false)` (`Store.cpp:44–63`); a false condition removes the
+  row from the count, so every pane row, the scrollbar range and the index `buy`/`steal`
+  resolve must come from that filtered view (`Store.cpp:65–77`, `:162–180`). The store
+  the shop session uses is the one `gameData.getStore()` built, so that seam — not the
+  session's own fallback — is where the condition services have to be wired.
+
+The price arithmetic itself was measured and is exact: 11 760 comparisons of
+`StoreSession.price()` against a line-for-line transcription of `GUISTORE.py:1747–1800`
+(three shipped stores × buy/sell × four Charisma values × three reputations ×
+mercantile on/off) gave 0 mismatches, including the 20 % depreciation floor, the
+jewellery exemption and the 1 gp bump.
+
+## Gold: every transaction writes an absolute total, and none of them speaks
+
+`GUISTORE.py` never calls `AddGold`. Each transaction writes the **absolute** party total
+through `GemRB.GameSetPartyGold`: the purchase at `:1084`, the sale sum at `:1131`, the
+identify charge at `:1483`, the temple donation at `:1822`, the healing price at `:1883`, the
+drink at `:1925`, the cure at `:1939`. `GameSetPartyGold`'s default arm is a bare assignment,
+`game->PartyGold = Gold` (`GUIScript.cpp:4900–4913`), and `PartyGold` is an `ieDword`
+(`Game.h:257`) — so the write wraps like C++ and never clamps. Only the function's optional
+`flag` arm calls `Game::AddGold`, which is the one that clamps at zero **and floats
+`GotGold`/`LostGold`** (`Game.cpp:1414–1426`). Consequence a player sees: a shop transaction is
+silent in the message window. Buy a sword, sell a gem, rent a room — no gold line appears, and
+the remaining gold is the arithmetic result, never "clamped to what you had". The port used
+`addGold` at six store paths until r2097 and printed a gold float on every one of them
+(`TRADE-STORES-5`); `StoreSession#setPartyGold` is now the port's `GameSetPartyGold` arm
+(public since r2107, when all three remaining `addGold` sites moved onto it — `STORE17-F1`).
+The port's `GUISTORE.js` scripts reach it through the session, so one function owns the law.
+
+**The purse has one representation: the ieDword bit pattern.** `PartyGold` is a `Uint32Array`-shaped
+number everywhere it is stored — `Game#addGold` narrows its `int add` at entry, sums in int32, clamps
+at 0 and stores `>>> 0` (`Game.cpp:1414–1426`), the two container-transfer arms are plain ieDword
+sums (`GUIScript.cpp:6973`, `:6997`), `DestroyPartyGold` reads the **signed** value into
+`int gold` (`Actions.cpp:2901`) while `TakePartyGold` keeps the unsigned one (`:2910`), and the rest
+of the action family goes through `AddGold`. Narrowing happens only where C++ writes the cast, and
+it happens on the way **out** of the bindings: `GameGetPartyGold` returns `int Gold =
+game->PartyGold` (`GUIScript.cpp:4881`), so every label, compare and debit in the GUI pages prints
+the signed value. That is why `GUIScripts/**` must reach the purse **only** through
+`gameGetPartyGold`/`gameSetPartyGold`: a page reading `game.partyGold` directly is a second law with
+the opposite sign. Before r2142 the port had both spellings live — a `gold | 0` writer, three raw
+`+=` writers and a raw reader — so a purse above 2^31 answered `PartyGold(…)`, `PartyGoldGT/LT` and
+`SystemVariable(SYSV_PARTYGOLD)` against the wrong pattern (round-48 `MONEY48-2/3`, latent: the
+largest shipped sale credits 24 750 gp and the only 10^9-price item is carried by no shipped
+resource). Pinned by `r2142-round48-party-gold.test.js`, whose last case fails the day a GUI page
+touches the field again.
+
+The **container deposit** shares the shop arm's vanish rule (`GUIScript.cpp:7588–7593`): the
+item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it into the store —
+"well, it shouldn't be sold at all, but if it is here it will vanish!!!". The selected bit is
+cleared only inside that guard. The port's bag arm added unconditionally until r2097
+(`TRADE-STORES-7`); pinned by `r2097-store-gold.test.js`.
+
+One row stays open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
+(r1920): upstream pays `GetRealPrice("buy")` even when the left store is a container, so
+stuffing an item into a bag mints its price, and the port deliberately pays 0.
+
+**The row sums are one function** (`storeRowSubtotal`, `GUIScripts/GUISTORE.js`, pinned by
+`r2139-round45-bag-sell-sum.test.js`) — `GUISTORE.py:1210–1234` in four branches: with an
+inventory window open both sums count **1 per selected row**; otherwise the left side is
+`GetRealPrice("sell") * Purchased` floored to `Purchased`, the right side `GetRealPrice("buy")`
+multiplied by `Purchased` **only while `Bag = GemRB.GetStore(STORE_BAG)`**
+(`GUISTORE.py:441`, `:1226–1227`) — the _righthand_ bag, never the pane the store opened on —
+and a row flagged `SHOP_ID` on the sell side is worth exactly 1. The port's
+`getRighthandStore()` is that mirror; keying the multiplier on `session.store.isBag()` was
+`TRADE-STORES-6` (fixed r2107 as `STORE17-F5`, pinned r2139), so an ordinary container that is
+merely open no longer inflates the quoted sale and a multi-unit sale into an open bag pays
+every unit.
+
+Three store laws landed with the same round and are pinned by `r2107-round17-pins.test.js` and
+`store-session.test.js`:
+
+- **Identify is unconditional.** `ChangeStoreItem(…, ID)` marks the item and answers
+  `ASI_SUCCESS` with no test for an already-identified item and none for the store's `ID` flag
+  (`GUIScript.cpp:7541–7552`); that flag only enables the footer button (`:7098–7099`). The port
+  had both extra refusals, so a scripted identify answered differently from its binding
+  (`STORE17-F4`).
+- **A purchase plays the item's DROP sound.** `:7527–7531` copies the resref before the transfer
+  frees the item, then `OverrideSound(…, IS_DROP)` + `PlaySpeech(…, GUI)`. It was skipped under a
+  comment claiming the audio seam was missing (`STORE17-F3`).
+- **`GemRB.GetStore` publishes four service rates** — `Depreciation`, `SellMarkup`, `BuyMarkup`,
+  `StealFailure` (`GUIScript.cpp:7170–7173`; `STORE17-F9`).
+
+**A container's take is a free transfer, and it uses the shop's transfer code.** A bag is opened
+with `GemRB.EnterStore`, while the inventory window is up, so `Inventory` is true
+(`GUISTORE.py:174`) and the left button is `ToBackpackPressed` rather than `BuyPressed`
+(`:373–383`): `ChangeStoreItem(pc, i, SHOP_BUY)` per selected row, no `GetRealPrice`, no gold
+write, and the result dropped (`:1054–1064`). `ChangeStoreItem` itself has no container arm
+(`GUIScript.cpp:7493–7533`) — it calls `Inventory::AddStoreItem`, whose loop breaks on any
+non-success (`Inventory.cpp:685–708`) — so the refusal signal is a leftover `PurchasedAmount`
+(`:7506–7512`) and the stock byte is decremented only after a success. The port had invented a
+third law for the container: its own `addSlotItem` call that decremented the stock even when the
+add failed and pushed a fresh one-unit "remainder" after `ASI_PARTIAL`. Both arms now go through
+`StoreSession#changeStoreItem`, so a partially merged stack leaves the row exactly as it was (a
+40-arrow stack whose merge takes 25 keeps all 40 in the bag, upstream's own duplication quirk)
+and reports the refusal (`STORE17-F2`, r2130; pinned by `r2130-round37-bag-purchase-pins.test.js`).
+The free price is **not** the defect the row's first half claimed: bags are the only container
+stores the game ships (47 of BG2:EE's 172 `STO`s, all `BAG*`, `sellMarkup = buyMarkup = 0`), and a
+bag is only ever opened in that inventory mode.
+
+**The right-hand store is one variable.** `static Store* rhstore` (`GUIScript.cpp:100`) is set by
+`LoadRighthandStore` (`:6677–6690`), saved and cleared by `CloseRighthandStore` (`:6705–6710`, its `gamedata->SaveStore(rhstore)`
+at `:6707`), and the scripts read the same object through `GemRB.GetStore(STORE_BAG)`
+(`GUISTORE.py:36`, `:441`). The port kept a copy in the GUI script beside the binding module's own,
+so a bag loaded by one was invisible to the other and closing never saved it; round 38 (r2131,
+`STORE17-F10`) deleted the script's copy and exported the binding module's three functions.
+
+Still open in the ledger for this page: **TRADE-STORES-4** (the recorded deviation on the deposit
+price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), described below.
+
 ## Identification, theft, and drinks
 
 - **Identify.** The debit is aggregate, not per item: `IdentifyPressed`
@@ -49,7 +173,7 @@ before applying any quantity multiplier a second time.
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1379`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1397`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
@@ -89,9 +213,39 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1728–1734`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1843`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
 (`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)
+
+## A container store answers the whole acceptability mask (r2116)
+
+`GemRB.IsValidStoreItem` calls `Store::AcceptableItemType` for **every** store type
+(`GUIScript.cpp:7248`), and that function's PC-side gates are themselves conditional on
+`Type < StoreType::BG2Cont` (`Store.cpp:107`) — which is why a container needs no special arm. The
+port gave a bag `Sell` alone, so a bag's stock row lost the **ID** bit (the identify rule
+`SHOP_ID ⇒ 1 gp` never fired there), the **Steal** bit (`canSteal` was always false) and the **Buy**
+bit (`STORE17-F8` / `ST26-1`). A full bag is not `None` either: `:7263–7265` answers
+`(ret | Capacity) & ~Sell`, so the caller still sees `Capacity`.
+
+Measured clean in the same round, over **1,333,749** assertions: the price chain
+(`getRealPrice` + `FindStoreItem` + `GetCharismaBonus` + the `repmodst` row) on 7 real stores × 437
+rows × 2 modes × 8 reputations × CHA 1..25 — 112,882/112,883 (the one exception is `ST26-2`, below);
+the stack/charge basis 976,170/976,170 over every stock row of all 172 BG2:EE stores plus BG1:EE,
+IWD:EE and PST:EE; the STO import 45,128 + 40,370 by byte decode (version arms V1.0 and V1.1 — V9.0
+has no data here); the STO write round trip 67,031 with 172/172 stores re-parsing identically; and
+the eligibility law 26,160 cells.
+
+Recorded, not defects: `ST26-2` (the port re-picks the highest-CHA member per quote where
+`GUISTORE.py:424–431` picks `BestCharmer` once when the window opens — a 600 gp difference on one
+row after a mid-shopping charisma change), `ST26-3` (the STO `Expired` word is parsed but read by
+neither engine), and `ST26-4` (depositing into a container pays 0 gp where upstream credits the
+buy-mode quote — the recorded `TRADE-STORES-4` deviation).
+
+Two premises worth retiring: `Store::Init`/`GetBuyPrice`/`GetSellPrice`/`BuyItem`/`SellItem`/
+`StealItem` exist in **neither** tree, and the whole price law lives in `GUISTORE.py`, not
+`Store.cpp`; there is no `MaxBuyable`/`MaxSellable` either — the caps are `Capacity`,
+`AmountInStock`, `InfiniteSupply` and party gold, and `repmodst.2da` is one row of 20 columns with
+`Default 1000`, so the reputation term is a constant ×10 at every reachable reputation.

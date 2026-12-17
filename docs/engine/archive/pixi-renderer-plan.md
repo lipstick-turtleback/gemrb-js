@@ -15,7 +15,7 @@ follows the verification section, verbatim.
 ## Verification against this repository (2026-11-28)
 
 The plan was written as a general implementation specification ("not a repository
-audit"). This section maps it onto the actual grb-js code so its names and seams
+audit"). This section maps it onto the actual GemRB.js code so its names and seams
 are not invented twice. Verdict: **the plan is adoptable as written**, with these
 concretizations:
 

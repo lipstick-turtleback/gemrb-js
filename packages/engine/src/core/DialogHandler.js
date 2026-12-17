@@ -54,7 +54,10 @@ export class DialogHandler {
 		gameControl,
 		runtime,
 		loadDialog,
-		journal = runtime.journal,
+		// core->GetGame()->journal at call time (DialogHandler.cpp:35–48); the getter below
+		// resolves it, so a `Game#reset()` journal swap cannot leave this handler writing into
+		// the previous game's book (JRNL-STALE-1). An explicit journal (tests) still wins.
+		journal = null,
 		loadTable = () => null,
 		dictionary = new Map(),
 		emit = () => {},
@@ -97,7 +100,7 @@ export class DialogHandler {
 			getString,
 			runGUIScript,
 		});
-		this.journal = journal;
+		this.journalOverride = journal;
 		const { Main, Unsolved, Solved, UserBit } = JournalSection;
 		this.sectionMap = runtime.hasFeature(GFFlags.JOURNAL_HAS_SECTIONS)
 			? [UserBit, Unsolved, Solved, Main]
@@ -109,6 +112,16 @@ export class DialogHandler {
 		this.originalTargetID = 0;
 		this.initialState = -1;
 		this.prevViewPortLoc = new Point();
+	}
+
+	/**
+	 * The live journal, resolved through the Game on every use (DialogHandler.cpp:35–48:
+	 * upstream reads `core->GetGame()->journal`). Game#reset() replaces the Journal, so a
+	 * caption that added a journal line through a captured object would vanish on the first
+	 * load (JRNL-STALE-1).
+	 */
+	get journal() {
+		return this.journalOverride ?? this.game?.journal ?? this.runtime?.journal ?? null;
 	}
 
 	/** InitDialog (DialogHandler.cpp:51–128). */
@@ -444,8 +457,9 @@ export class DialogHandler {
 			return false;
 		}
 		this.emit({ type: "state", index, target });
-		// DialogHandler.cpp:419–431: the NPC line, speaker portrait, and the
-		// dialog-start scroll anchor are applied on the message text area.
+		// DialogHandler.cpp:420–431: the NPC line, speaker portrait, and the
+		// dialog-start scroll anchor are applied on the message text area (the span starts on
+		// MarkDialogStart; the line above it is blank and belongs to the previous block).
 		const ta = this.getMessageTextArea();
 		if (ta) {
 			ta.markDialogStart();

@@ -13,6 +13,29 @@ All line cites are to `_refs_/gemrb-master/gemrb/`.
 A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
 (`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1621`) from two places: the screen-shake branch (`core/GlobalTimer.cpp:159`, "needed when Lothar is destroying the wall") and the ordinary per-frame update (`core/GlobalTimer.cpp:171`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
 
+**The iterator is bound to the node, and that is load-bearing** (PROJ-1, round 8).
+`it` steps one `std::list` node at a time, so a projectile may insert into the same
+list while it updates — `Map::AddProjectile` inserts _before_ the
+first entry whose `GetHeight()` is `>=` the new one (`core/Map.cpp:2480`), i.e. an equal-or-taller child lands
+ahead of its spawner, a shorter one behind it. Because `it` still names the node that was
+updated, `++it` moves past it wherever it now sits (`core/Map.cpp:1615`), the children
+inserted ahead are **not** visited this tick, the ones inserted behind **are**, and
+`erase(it)` (`core/Map.cpp:1618`) removes that projectile and never whatever slid into its
+array index. A numeric index over a JS array breaks all three: the port used to update the
+spawner twice, walk a fresh child in the same tick (its `Setup()` ran a tick early) and
+`splice(i, 1)` the child when the spawner expired. The port now re-anchors on the object
+after every update, which is the array's stand-in for the node-bound iterator; pinned by
+`r2095-projectiles.test.js` (an expiring spawner that inserts an equal-height child, and a
+surviving one that inserts ahead of itself).
+
+**Opcode 0x111 inspects only `projectiles.front()`** (PROJ-2, round 8). `fx_remove_projectile`'s
+`HandleProjectile` lambda declares `proIterator piter` and then runs `while (cnt--) { auto pro =
+piter->get(); … }` without ever advancing it (`_refs_/gemrb-master/gemrb/plugins/FXOpcodes/FXOpcodes.cpp:7477`),
+so every pass re-reads the head: only the head can be cleaned, and a matching projectile behind
+it keeps flying. `cleanup()` itself is idempotent (`Projectile.cpp:2090`), so the repeated
+pass is harmless. The port walked the whole list until r2095; it now mirrors the oracle — a
+quirk ported on purpose (rule 11), pinned by `r2095-projectiles.test.js`.
+
 `Projectile::Update()` (`core/Projectile.cpp:1303–1355`) per tick:
 
 1. `state == EXPIRED` → return.
@@ -376,6 +399,52 @@ Area extensions are **ported** (r1219, verified r1468):
   `projectile-secondarytarget.test.js` and
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
   `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`, plus both gates).
+
+### Travel blending — the `.pro` flags reach the pop and line shapes (LINEBLEND-1, owner directive 2026-12-15)
+
+The travel block's `flags` (`.pro` @0x100) are the author's own blenders
+(`Projectile.h` `TravelData::PTF_TRANS 0x80`, `PTF_BLEND 0x200`,
+`PTF_TRANS_BLEND 0x280`). Upstream maps them to blit flags —
+`ONE_MINUS_DST` (additive), `DST`, `SRC` — at `Projectile.cpp:1988–1996`, and
+that code sits **after** the `PEF_POP` (`:1971–1974`) and `PEF_LINE`
+(`:1976–1987`) branches have returned. Both shapes are therefore drawn with the
+flags they were passed and the file's request is dropped; a `.pro` that asks for
+blending on a pop or a line gets none. (When the resolved flags carry both
+`TRANS` and `BLEND`, `setTextureBlendMode` keeps `SRC` —
+`SDL20Video.cpp:590–611`.)
+
+Retail data depends on the mapping. A census over each install's `chitin.key`
+plus its `.pro` records finds only the records below with a travel blender on
+one of those two shapes — and no others in any of the four games:
+
+| install | `.pro` files | affected | which                                                                                                |
+| ------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| BG2:EE  | 243          | 9        | `SCORCHER` (`LINE`, 640 → `SRC`) + the eight `CG*` glows (`POP`, 128 → `ONE_MINUS_DST`)              |
+| BG:EE   | 228          | 9        | the same nine records                                                                                |
+| IWD:EE  | 375          | 10       | `IDPRO109` (`LINE`, its scorcher) + the eight `CG*` glows (all 640 → `SRC`) + `SUNRAYX` (`POP`, 128) |
+| PST:EE  | 54           | 0        | —                                                                                                    |
+
+`SCORCHER` is Agannazar's Scorcher (`projectl.ids` 0x006C, `bam1` = `SPSCORCH`);
+the eight `CG*` records (`CGABJURA`, `CGALTERA`, `CGCONJUR`, `CGDIVINA`,
+`CGENCHAN`, `CGILLUSI`, `CGINVOCA`, `CGNECROM`) are the casting-glow projectiles.
+The art makes the
+omission visible: it is a lit sprite on a near-black smoke ring, authored to be
+blended, so unblended it stamps hard black rectangles — the owner's live report,
+and the reason this is a deviation rather than a curiosity.
+
+**The port deviates (rule 25).** `core/Projectile.js` keeps upstream's mapping
+verbatim and in one place (`travelBlend`), and gives it to the `PEF_POP` and
+`PEF_LINE` shapes as well, so the sprite, the shadow and the line nodes all get
+the flags the file asks for. Nothing is defaulted: a `.pro` with `TravelFlags 0`
+still draws unblended, exactly as upstream, and every other shape's flag
+sequence is unchanged (the mapping still happens where upstream does it, after
+the shadow sprite). `found-issues` row LINEBLEND-1,
+[decisions](../../decisions.md) 2026-12-15, A/B renders against AR0411 in the
+round's `grb-tmp` artifacts.
+
+- Pinned by `projectile-draw.test.js`: a `LINE` `.pro` gets its three blenders
+  and its node positions from the real record, a `POP` one gets them, and
+  `TravelFlags 0` stays unblended.
 
 Known gaps (display-side, host seams per rule 5):
 

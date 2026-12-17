@@ -227,7 +227,11 @@ export function setupSavingThrows(pc, svc, level = null) {
 
 	// save the saves
 	for (let row = 0; row < 5; row++) {
-		let currentSave = pc.getBase(IE.IE_SAVEVSDEATH + i);
+		// LUCommon.py:217–221: upstream's save loop is `for i in range(5)`, which rebinds the
+		// leaked class loop variable, so each row seeds from `IE_SAVEVSDEATH + row`. The port
+		// kept the leaked `i` (= numClasses - 1) and seeded every row from the same stat
+		// (LUREC-1, r2103).
+		let currentSave = pc.getBase(IE.IE_SAVEVSDEATH + row);
 		for (i = 0; i < numClasses; i++) {
 			// loop through each class and update the save value if we have a better save
 			const tmpSave = tableGetValue(saveTables[i], row, levels[i], GTV.INT);

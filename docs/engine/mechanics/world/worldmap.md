@@ -187,6 +187,20 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
   reports distance `-1` (`:2864–2867`). The `TravelTime` tooltip prints the same number
   (`GUI/WorldMapControl.cpp:247–251`).
 - **Arrival** writes the visited bit through the same `SetAreaStatus` path as §4.
+- **The `CT_GO_CLOSER` block runs first.** `MoveToNewArea` writes `game->WorldMapArea` and performs the
+  autosave (`Map.cpp:266–278`) **before** it looks at the roster (`:335–354`), so a travel that
+  dispatches nothing still moved the party's world-map position and saved. The port's early "no
+  eligible actors" refusal skipped both (r2146 WMT52-3); the report now happens at the end of the
+  walk, where upstream leaves it.
+- **`GetDistance` on an unsized table.** `Distances` is only resized for a non-`NONE` direction
+  (`WorldMap.cpp:253–255`, `:265`), so upstream reads out of bounds and has no defined answer. The
+  port answers the `-1` sentinel rather than a JS `undefined`, which `GUIMACommon` would then
+  multiply into `AdvanceTime(NaN)` (r2146 WMT52-2).
+- **The `TravelTime` tooltip is an `HCStrings` read, not a TLK one.** `core->GetString(HCStrings::TravelTime)`
+  (`WorldMapControl.cpp:247`) resolves the enum **ordinal** through `strings.2da`
+  (`DisplayMessage.cpp:113–125`); on BG2:EE row 184 is TLK 23084 = "Traveling Hours", while the raw
+  TLK 184 is a dialogue line. The control takes the `getHCString` seam for it, the same one
+  `GUI/GameControl.js` uses for `SetDisplayText` (r2146 WMT52-1).
 
 ## 6. The port's mapping
 
@@ -219,3 +233,22 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
   builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the
   install is not in this checkout's `_blobs_`.
+
+## The journey clock (`MoveToNewArea`, r2114)
+
+`GUIMACommon.py:34` calls `GemRB.CreateMovement` and **ignores its answer** — the binding is
+`Py_RETURN_NONE` (`GUIScript.cpp:2650–2682`) — then returns for `hours == 0` (`:36–37`) and
+otherwise runs `GemRB.ExecuteString("AdvanceTime(%d)" % (hours*300), 1)` (`:40`) and prints the
+`~The journey took <DURATION>.~` line (`:42–57`, PST its own log form). The port read the
+movement seam's `false` as "do not travel" and skipped both, so a stale click on a link the engine
+could not prepare arrived without advancing time (`TRAVEL24-F1`, fixed r2114). The route's
+`Distance` is in hours; the action wants seconds, hence the ×300.
+
+Round 24 re-derived the rest of the page against the oracle and found it exact: 2048/2048
+distances, 2560/2560 link-status cells and 512/512 destination dictionaries from the real BG2:EE
+`WORLDMAP` (32 entries, 1315 links), 46/46 placement cases and 10/10 end-to-end arrivals, and the
+actor-field delta of an area change (`GSUtils.cpp:1386–1418` + `Map.cpp:1742/2588` +
+`Actor.cpp:5080–5093`). The old area is _not_ dropped at the moment of the change: it takes one
+final no-PC script pass and is `DelMap`'d once `GameControl::ChangeMap` retargets.
+[Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)

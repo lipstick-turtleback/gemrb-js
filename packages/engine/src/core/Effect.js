@@ -252,6 +252,40 @@ export class Effect {
 		);
 	}
 
+	/**
+	 * Identity key of an effect as it sits in a save, for the SL39-F1 claim (port-only).
+	 *
+	 * Port deviation (owner directive 2026-12-16, SL39-F1; the full reasoning is in
+	 * `EffectQueue.claimSavedEffects`). The key must survive a save/load cycle **and** an
+	 * application, because the queue's copy has already been applied while the block being
+	 * re-applied is still fresh from the item:
+	 * - `Duration` is rewritten by `PrepareDuration` (Effect.cpp:181–184);
+	 * - `SavingThrowType` by `FixSaveFlags` (EFFImporter.cpp:54–64);
+	 * - `Parameter2`…`Parameter6` by the opcode handlers — `fx_protection_from_string` clears
+	 *   `Parameter2` (FXOpcodes.cpp:7330–7336), which is exactly what the round-40 measurement
+	 *   caught on AR0602's Smoke Mephit (saved `op267` holds `Parameter2` 0, the item block
+	 *   134/216);
+	 * - `Pos`/`Source`/`CasterID` by `EffectQueue.addEffectToTarget` (:1659–1666).
+	 * What a *save* keeps is `EffectMgr::PutEffectV2`'s field list (EFFImporter.cpp:211–266);
+	 * this key is the intersection of both, so the claim recognises its own copies without
+	 * ever pairing two different equipped-block effects (Parameter1, the resources and the
+	 * inventory slot separate them).
+	 */
+	static savedSignature(fx) {
+		return [
+			fx.Opcode,
+			fx.Target,
+			fx.Power,
+			fx.Parameter1 >>> 0,
+			fx.TimingMode & 0xffff,
+			fx.Resource ?? "",
+			fx.Resource2 ?? "",
+			fx.Resource3 ?? "",
+			fx.SourceRef ?? "",
+			fx.InventorySlot >>> 0,
+		].join("\u0000");
+	}
+
 	/** HasDuration (Effect.cpp:135–146) — simplified-duration modes 0/3/4 only. */
 	hasDuration() {
 		switch (this.TimingMode) {

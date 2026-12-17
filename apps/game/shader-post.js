@@ -368,6 +368,9 @@ export function createShaderPost({
 			buildPasses(list);
 			this.names = passes.map((p) => p.name);
 			this.params = passes[0]?.params ?? [];
+			// `error` was bound once at creation, so a later selection whose pass fails
+			// to compile kept reporting the first selection's status (found-issues HOST-3).
+			this.error = lastError;
 		},
 		setParam(name, value) {
 			paramValues[name] = value;

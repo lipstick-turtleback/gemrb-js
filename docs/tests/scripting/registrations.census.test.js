@@ -9,7 +9,7 @@
 //    GameScript.cpp:1483–1553 / :1394–1482 / :1527–1555).
 // The table's "GemRB linked" cell counts upstream's own links; the port adds four no-op
 // actions (ActionLinks.js:823–849), which the page states in the bullet below the table as
-// "388 action slots per EE set". Both numbers are asserted here, so the two readings of
+// "385 action slots per EE set". Both numbers are asserted here, so the two readings of
 // one column cannot drift apart.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,8 +34,14 @@ OBJECT_IDS_COUNT 2 race gender
 MAX_OBJECT_NESTING 2
 EXTRA_PARAMETERS_COUNT 1`;
 const LIMIT = { action: 500, trigger: 300, object: 256 };
-/** Action ids the port adds on top of upstream's table (ActionLinks.js:823–849). */
-const PORT_EXTRAS = [390, 406, 470, 471];
+/**
+ * Action ids the port adds on top of upstream's table (ActionLinks.js). Only 471
+ * (`PlaySoundThroughVoice`, upstream leaves action 471 unbound) is an addition as of r2126:
+ * 390 `DisableAI`, 406 `ContinueGame` and 470 `WaitForVoiceChannel` used to be bound as silent
+ * no-ops and are now unbound, so the dispatcher's own unknown-action arm answers them like the
+ * oracle does (PARTY-AI-ACTIONS-2).
+ */
+const PORT_EXTRAS = [471];
 
 const INSTALLS = [
 	[
@@ -165,7 +171,7 @@ for (const [label, root, expected] of INSTALLS) {
 			assert.equal(measured[kind].rows, rows, `${label} ${kind} rows`);
 			assert.equal(measured[kind].slots, slots, `${label} ${kind} slots`);
 			// The EE action column is upstream's count; the port's four additions land on
-			// top of it (ActionLinks.js:823–849), which the page's bullet states as 388.
+			// top of it (ActionLinks.js, one id since r2126), which the page's bullet states as 385.
 			assert.equal(
 				measured[kind].linked,
 				linked + (kind === "action" && label !== "BG2 demo" ? PORT_EXTRAS.length : 0),

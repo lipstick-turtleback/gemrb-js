@@ -60,7 +60,12 @@ function make(over, space = true, gold = 1000) {
 	};
 	const game = {
 		partyGold: gold,
+		// TRADE-STORES-5: the shop must never reach `Game::AddGold` (Game.cpp:1414–1426) —
+		// GUISTORE writes the absolute total through GameSetPartyGold (GUIScript.cpp:4900–4913),
+		// which floats no GotGold/LostGold message.
+		goldCalls: [],
 		addGold(n) {
+			this.goldCalls.push(n);
 			this.partyGold += n;
 		},
 	};
@@ -119,6 +124,26 @@ test("buy: stock decrements, sold-out entries vanish, no space refunds nothing",
 	assert.equal(full.sess.store.items[0].Flags & IE_INV_ITEM.SELECTED, IE_INV_ITEM.SELECTED);
 	assert.equal(full.game.partyGold, 1000);
 	assert.equal(make({ flags: 0x4 }).sess.buy(make().pc, 0).reason, "not-for-sale");
+});
+
+test("shop money is written absolutely and floats no gold message (TRADE-STORES-5)", () => {
+	const t = make();
+	t.sess.store.items[0].Flags |= IE_INV_ITEM.SELECTED;
+	assert.equal(t.sess.buy(t.pc, 0).ok, true);
+	assert.equal(t.game.partyGold, 900, "the purchase debits its cost exactly");
+	assert.deepEqual(t.game.goldCalls, [], "and never calls AddGold, so nothing floats");
+
+	const stack = {
+		ItemResRef: "SW1H01",
+		Usages: [4, 0, 0],
+		Flags: IE_INV_ITEM.DESTRUCTIBLE | IE_INV_ITEM.IDENTIFIED,
+	};
+	t.slots.length = 0; // the bought copy is not resellable; sell this one
+	t.slots.push(stack);
+	const gain = t.sess.salePrice(stack);
+	assert.deepEqual(t.sess.sellSelected(t.pc, [0]), { ok: true, gain });
+	assert.equal(t.game.partyGold, 900 + gain, "the sale credits its quote");
+	assert.deepEqual(t.game.goldCalls, [], "silently");
 });
 
 test("a partial purchase keeps earlier copies but charges no gold; batch sales use the displayed quote", () => {
@@ -184,7 +209,9 @@ test("sell: only accepted categories at the buy markup; rooms/drinks/cures charg
 	assert.equal(id.sess.identify(id.pc, 0).ok, true);
 	assert.equal(id.slots[0].Flags & IE_INV_ITEM.IDENTIFIED, 1);
 	assert.equal(id.game.partyGold, before, "ChangeStoreItem(..., ID) takes no gold");
-	assert.equal(id.sess.identify(id.pc, 0).reason, "identified");
+	// STORE17-F4 (r2107): the binding answers ASI_SUCCESS with a bare bit-set — the port's
+	// "already identified" refusal (pinned by this very line until r2107) was the divergence.
+	assert.deepEqual(id.sess.identify(id.pc, 0), { ok: true });
 	// inn rooms / tavern drinks / temple cures
 	const inn = make({ type: 2, roomFlags: 0b0011 });
 	assert.equal(inn.sess.rentRoom(1).cost, 10);
@@ -226,6 +253,21 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	assert.deepEqual(r, { ok: false, reason: "caught", closed: true });
 	assert.equal(caught.calls.failed, 1);
 	assert.equal(caught.slots.length, 0);
+	// THF34-1 (r2127): the comparison is made on the value the *binding* reports. A skill whose
+	// stored dword wrapped negative is −7 upstream (GUIScript.cpp:6134–6137), so the same store
+	// catches it; reading the raw dword here would steal. The seam narrows (boot.js), this keeps
+	// the store's half of the law honest.
+	const negative = mk(-7, 50);
+	negative.sess.store.StealFailureChance = 0;
+	assert.deepEqual(negative.sess.steal(negative.pc, 0), {
+		ok: false,
+		reason: "caught",
+		closed: true,
+	});
+	assert.equal(negative.slots.length, 0);
+	const raw = mk(0xfffffff9, 50);
+	raw.sess.store.StealFailureChance = 0;
+	assert.equal(raw.sess.steal(raw.pc, 0).ok, true, "the un-narrowed dword would steal");
 	// a store that does not allow theft, or an unstealable entry
 	const closed = make({ flags: 0x7 });
 	closed.sess.sv.pickpocket = () => 100;

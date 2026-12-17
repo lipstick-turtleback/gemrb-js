@@ -88,7 +88,9 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	} finally {
 		stream.close?.();
 	}
-	const elapsedHours = Math.trunc(seconds / time.hour_sec);
+	// SaveGameIterator.cpp:74 — `hour_sec` is `unsigned int` (Interface.h:108), so
+	// `(int) GameTime / hour_sec` is an UNSIGNED division.
+	const elapsedHours = Math.trunc((seconds >>> 0) / time.hour_sec);
 	const days = Math.trunc(elapsedHours / 24);
 	const hours = elapsedHours % 24;
 	tokens.set("GAMEDAYS", String(days));
@@ -230,8 +232,10 @@ export class SaveGameIterator {
 		}
 		const entries = new DirectoryIterator(root);
 		if (!entries.valid()) {
-			// Port addition (rule 12): GemRB returns silently here.
-			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save game directory '{}'", root);
+			// Port addition (rule 12): GemRB returns silently here (`VFS.h:179`'s operator bool is
+			// "has entries"). An empty save directory is the normal state of a fresh install and of
+			// a game whose last save was deleted, so it is not an error (SVLW56-5).
+			Log(LogLevel.DEBUG, "SaveGameIterator", "The save game directory '{}' is empty", root);
 			return false;
 		}
 

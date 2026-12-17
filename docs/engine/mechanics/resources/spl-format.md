@@ -51,7 +51,7 @@ Read ability i at A + 40 × i for 0 ≤ i < N. Preserve physical order. Widths h
 | 22, 24, 26      | 2 each | Charges, depletion mode and projectile number      |
 
 1. For ability target 1 only, look up splspec.2da by resref. Flag 64 changes the target to 3 (dead), else 32 changes it to 4 (area). A zero target count becomes one. GemRB's missing table path returns 0 on first failure and −1 on subsequent calls, which satisfies the dead-target bit. An absent row in a loaded table returns 0 (GameData.cpp:717–747).
-2. Normalize projectile number once. Raw 0 and 1 map to index 0. Otherwise subtract 1. In grb-js parseSpl retains the raw word and importSpell decrements it.
+2. Normalize projectile number once. Raw 0 and 1 map to index 0. Otherwise subtract 1. In GemRB.js parseSpl retains the raw word and importSpell decrements it.
 3. For each range, read count records at E + 48 × (first + j), j starting at zero. The casting pair in the fixed header puts first before count. The ability pair reverses them. Check each range against the buffer length using wide arithmetic before reading. An index is never a byte offset.
 4. Instantiate independent effects for each reference, including overlaps. Stamp SourceType 2, SourceRef equal to the spell resref and both type fields from the spell. For the casting block only, change effect target PRESET (2) to SELF (1) during import. This conversion is unconditional across profiles despite the PST rationale. Keep the ability target separate from the effect target (SPLImporter.cpp:151–169,221–230).
 

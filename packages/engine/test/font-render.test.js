@@ -105,7 +105,7 @@ test("Font.drawGlyph: the three color blit laws (Font.cpp:124–167)", () => {
 	plain.print(RGN, "a", IE_FONT_ALIGN_LEFT, new PrintColors(fg, bg), video);
 	assert.equal(video.blits.length, 1);
 	assert.equal(video.blits[0].flags, BlitFlags.BLENDED | BlitFlags.COLOR_MOD);
-	assert.equal(video.blits[0].tint, fg);
+	assert.ok(video.blits[0].tint.equals(fg), "the fg copy (Font.h:82–88)");
 
 	// background font + palette: bg blit then inverted sheet ADD|COLOR_MOD fg
 	const bgt = makeFont({ a: 8 }, true);
@@ -113,23 +113,23 @@ test("Font.drawGlyph: the three color blit laws (Font.cpp:124–167)", () => {
 	bgt.print(RGN, "a", IE_FONT_ALIGN_LEFT, new PrintColors(fg, bg), video);
 	assert.equal(video.blits.length, 2);
 	assert.equal(video.blits[0].flags, BlitFlags.BLENDED | BlitFlags.COLOR_MOD);
-	assert.equal(video.blits[0].tint, bg);
+	assert.ok(video.blits[0].tint.equals(bg));
 	assert.equal(video.blits[1].flags, BlitFlags.ADD | BlitFlags.COLOR_MOD);
-	assert.equal(video.blits[1].tint, fg);
+	assert.ok(video.blits[1].tint.equals(fg));
 	assert.notEqual(video.blits[1].spr, video.blits[0].spr); // inverted sheet
 
 	// fg black: the ADD pass would add nothing → only the bg blit (Font.cpp:155)
 	video = makeVideo();
 	bgt.print(RGN, "a", IE_FONT_ALIGN_LEFT, new PrintColors(ColorBlack, bg), video);
 	assert.equal(video.blits.length, 1);
-	assert.equal(video.blits[0].tint, bg);
+	assert.ok(video.blits[0].tint.equals(bg));
 
 	// no colors: plain BLENDED with white
 	video = makeVideo();
 	plain.print(RGN, "a", IE_FONT_ALIGN_LEFT, null, video);
 	assert.equal(video.blits.length, 1);
 	assert.equal(video.blits[0].flags, BlitFlags.BLENDED);
-	assert.equal(video.blits[0].tint, ColorWhite);
+	assert.ok(video.blits[0].tint.equals(ColorWhite));
 });
 
 test("Font.renderLine: kerning subtracts the table value before the glyph (Font.cpp:454)", () => {

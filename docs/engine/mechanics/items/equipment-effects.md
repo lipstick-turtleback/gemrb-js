@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:349–357`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1380–1397`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1393–1418`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).
@@ -107,6 +107,46 @@ sequence on synthetic blocks: the self record is applied once inside
 on both queues, the preset override wins over SELF, a non-Actor owner drops
 the self record, and the glow is appended last for usage −1 but not for a
 header usage.
+
+### The restore deviation — an equipping block the save already carries (SL39-F1)
+
+Upstream cannot tell a restored effect from a fresh one, so `Actor::SetMap`'s
+first-area pass re-runs `EquipItem`/`SetEquippedSlot` for every worn item and
+appends their blocks on top of the ones the restored CRE already holds. Measured
+on the retail disc (round 39): AR0602's Smoke Mephit carried 15 effects after a
+fresh load, 22 after one save/load cycle and 29 after two, and the saved
+`ar0602.are` grew +1 848 B per cycle — five `op267` and two `op101`,
+byte-identical duplicates.
+
+**Owner decision, 2026-12-16: bounded saves.** A save that grows on every load
+stops round-tripping in GemRB itself, so this is a rule-25 deviation, marked
+`Port deviation (owner directive 2026-12-16, SL39-F1)` in code. Two halves:
+
+- the CRE importer registers every restored effect through
+  `EffectQueue.addSavedEffect` (`plugins/CREImporter/CREImporter.js`), so the
+  queue knows which entries came off a save;
+- `EffectQueue.claimSavedEffects` drops from an incoming block what the queue
+  already holds. Both places that apply a block use it: the SELF queue inside
+  `Item.getEffectBlock` (`Item.cpp:112–114`, which is what the retail items use)
+  and the returned queue at `Inventory.addSlotEffects` (`Item.cpp:196`).
+
+The key is `Effect.savedSignature` — opcode, target, power, `Parameter1`, the low
+16 bits of the timing mode, the three resources, `SourceRef` and the inventory
+slot — and claims are **counted**, because applying rewrites what cannot key an
+identity: `Parameter2`…`Parameter6` (e.g. `fx_protection_from_string` clears
+`Parameter2`, `FXOpcodes.cpp:7330–7336`), `Duration` (`Effect.cpp:181–184`),
+`SavingThrowType` (`EFFImporter.cpp:54–64`) and `Pos`/`Source`/`CasterID`
+(`EffectQueue.cpp:1659–1666`). Copies of one signature are interchangeable, so
+`min(block count, saved count)` claims.
+
+Nothing else changes: live equipping never matches a marker (its copies are
+unmarked), so two identical rings still apply their block twice; unequipping
+removes the copies (`RemoveEquippingEffects`), so a later re-equip applies again;
+and a save written after the claim holds one copy per worn block. Pinned by
+[`r2134-round40-slot-effects-bounded-saves.test.js`](../../../../packages/engine/test/r2134-round40-slot-effects-bounded-saves.test.js):
+on the retail disc two save/load cycles now leave the mephit at 15 effects and
+the saved ARE byte-identical, and the unit cases pin the key, the counting and
+the live-equip path.
 
 ## 3. Timing 2 = INSTANT_WHILE_EQUIPPED
 
@@ -232,7 +272,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4709–4712`, the 6/7/8 cases at `:4724–4736`), so the flip
+  (`Actor.js:4753–4756`, the 6/7/8 cases at `:4724–4736`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
   (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -240,6 +280,21 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield or a two-handed weapon is equipped) — ported in `fxAcVsDamageTypePerType`; no disc equipping record uses it.
+
+### The item window's "Armor Class" is the game's stored text, not a computation
+
+A report that _Leather Armor_ "Armor Class: 8" must be wrong beside _Mail of the Dead +2_
+"Armor Class: 3" is a reading of AD&D's **descending** armor class: lower is better, so the mail
+(3) beats the leather (8). The window prints the ITM's `ItemDescIdentified` strref verbatim
+(`InventoryCommon.py:244` → `InventoryCommon.js:920`), and BG2:EE's `dialog.tlk` carries those
+two strings exactly (`LEAT01`/`VISLEAT1`: "Armor Class: 8 (10 vs. piercing and missile) … Weight:
+15"; `CHAN03`: "Armor Class: 3 (1 vs. slashing, 5 vs. crushing) … Weight: 10"). The numbers agree
+with the effect records — `LEAT01` equips `p2=16 p1=8` plus `p1=-2` on missile/piercing (⇒ 10 vs
+both), `CHAN03` equips `p2=16 p1=3` plus `p1=2` on slashing (⇒ 1) and `p1=-2` on crushing (⇒ 5) —
+because `ReverseToHit=1` for BG2 makes a positive per-type payload an improvement. Real-data totals
+through the ported handler chain: plate **3**, chain **5**, leather **8**, ring of protection +1
+**9**, `SPWI114` shield **4** (**2** vs missile). Audit:
+[`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
@@ -284,7 +339,7 @@ the host shows the effect with; every other mode is proven by synthetic
 records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
-engine state and is consumed by the effect pass (`Actor.js:3965–3973`), and
+engine state and is consumed by the effect pass (`Actor.js:3989–3997`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:591,:613`).
 
@@ -301,7 +356,7 @@ luck tail and before the haste APR tail (:2839), not rest-only. The engine ports
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:948`,
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:960`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`Actor.cpp:3164–3165`) is dead data on BG2.
 
@@ -356,6 +411,18 @@ Port answers:
   grow unbounded, so `setStat`/`setBase` pass `value >>> 0` into the clamp
   first: wrap to ieDword width before clamping (measured without it: equipping
   −3 AC onto AC 0 clamped to 32767 instead of reading back −3).
+
+- **Hit points below zero (SIGN-5, r2085).** `pcf_hitpoint` writes the signed JS number it clamped
+  (`hp | 0`) into `BaseStats[IE_HITPOINTS]`/`Modified[IE_HITPOINTS]`, where C++'s
+  `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
+  stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
+  `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
+  (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5685`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2050`) each take `>>> 0` first.
+  The HP paths that already folded (`Actor.js:4438–4540`, `Rest.js:39`, `ScriptLinks.js:396–398`)
+  were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
+  retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
+  [`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 9. Host-side presentation (deviations)
 
@@ -515,7 +582,7 @@ synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:3965–3973`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+suppression (`Actor.js:3989–3997`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
 engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
 Constitution-modifier copy of itself directly. The
 `STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

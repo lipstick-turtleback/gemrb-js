@@ -55,6 +55,9 @@ import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
 
+/** One warning per process for the `getGameTime` fallback (round-48 GT48-2). */
+let gameTimeFallbackWarned = false;
+
 export const MAX_GROUND_ICON_DRAWN = 3;
 export const MAX_TRAVELING_DISTANCE = 400;
 
@@ -299,6 +302,19 @@ export class Scriptable {
 		}
 
 		this.Type = type;
+		this.resetScriptableState();
+	}
+
+	/**
+	 * The field set a *fresh* Scriptable of `this.Type` carries (Scriptable.cpp's ctor).
+	 * `Game#reset` reuses it, because the port keeps one Game instance where upstream
+	 * destroys the object and constructs another (`game.reset()`, Interface.cpp:2491;
+	 * `game = std::move(newGame)`, :2608). One home for the fields, so a reset cannot
+	 * drift from the constructor. `globalID` is deliberately kept: it is the process-wide
+	 * handle (Scriptable.cpp:29) that identifies this object for its whole lifetime.
+	 */
+	resetScriptableState() {
+		const type = this.Type;
 		this.WaitCounter = 0;
 		this.scriptTimers = new Map();
 		this.triggers = [];
@@ -311,7 +327,7 @@ export class Scriptable {
 		this.Pos = new Point(0, 0);
 		this.SMPos = new SearchmapPoint(0, 0);
 		// Scriptable.h:292 — the floating-text queue owned by every scriptable.
-		this.overHead = new OverHeadText(this, services);
+		this.overHead = new OverHeadText(this, this.services);
 		this.BBox = new Region();
 		this.DialogName = ieStrRef.INVALID;
 		this.CurrentActionState = 0;
@@ -349,8 +365,26 @@ export class Scriptable {
 	svc() {
 		return memoSvc(this, "_svcScriptable", null, () => ({
 			hasFeature: () => false,
-			getGameTime: () =>
-				this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime ?? 0,
+			getGameTime: () => {
+				const time =
+					this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime;
+				if (time === undefined) {
+					// Rule 12: a silent 0 makes `TimerActive` true forever and `TimerExpired` never
+					// fire, so a hand-built Scriptable would look like a broken script (round-48
+					// GT48-2). The live boot always supplies one of the two (boot.js:5460,
+					// AREImporter.js:241), so this line is the diagnostic for a missing seam.
+					if (!gameTimeFallbackWarned) {
+						gameTimeFallbackWarned = true;
+						log(
+							LogLevel.WARNING,
+							"Scriptable",
+							"getGameTime has no game or script runtime; script timers read 0",
+						);
+					}
+					return 0;
+				}
+				return time;
+			},
 			defaultTicksPerSec: 15,
 			triggerSaved: (id) => this.services.scriptRuntime?.isSavedTrigger(id) ?? false,
 			getScriptableByGlobalID: () => null,
@@ -600,6 +634,20 @@ export class Scriptable {
 
 		let count = scriptCount;
 		if (actor) {
+			// Scriptable.cpp:337 narrows with `game->ControlStatus` and has no missing-game arm;
+			// the port's `game` is an injected seam, so a host that never installs it would run
+			// all eight slots for an in-party actor (measured 96 slot evaluations against the
+			// oracle's 12). Boot installs it (boot.js:3262/3369/3829), so this is a fail-open
+			// seam, not a live defect — and rule 12 wants it named rather than silent
+			// (AI23-F2). Logged once per actor: executeScript runs every tick.
+			if (this.InParty && !game && !this.loggedMissingGameSeam) {
+				this.loggedMissingGameSeam = true;
+				log(
+					LogLevel.WARNING,
+					"Scriptable",
+					`${this.scriptName ?? "Scriptable"} is in the party but the game seam is missing: party-AI narrowing skipped (rule-12 port addition)`,
+				);
+			}
 			if (this.InParty && game) {
 				const modal = this.Modal?.State; // act->Modal.State (:331); was an unset service
 				if (
@@ -1239,7 +1287,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * SpellCast (Scriptable.cpp:1346–1423) — the common cast-start: resolve
+	 * SpellCast (Scriptable.cpp:1346–1414) — the common cast-start: resolve
 	 * level/header, compute the casting time (mental speed, casting-speed
 	 * modifier cap), apply the casting glow and the casting feature block,
 	 * clear the one-shot force-surge, re-arm comments. Returns the duration

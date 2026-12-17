@@ -1,6 +1,6 @@
 # Action processing and registration audit, 2026-12-13
 
-Baseline 10a6f8c9. Documentation only. GemRB C++ was read directly. The runtime probes used grb-js and synthetic action records. The registration comparison used the indexed BG2 demo, BG:EE, BG2:EE and IWD:EE tables before game-specific GemRB overrides. No retail executable was tested.
+Baseline 10a6f8c9. Documentation only. GemRB C++ was read directly. The runtime probes used GemRB.js and synthetic action records. The registration comparison used the indexed BG2 demo, BG:EE, BG2:EE and IWD:EE tables before game-specific GemRB overrides. No retail executable was tested.
 
 ## Corrections
 

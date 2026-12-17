@@ -13,8 +13,8 @@
 // the OpcodeRegistry dispatch, following the FXOpcodes handler pattern.
 //
 // The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads arrive via the
-// ctx captured by buildPstOpcodes (the 3-arg dispatch is kept). The file's other declared
-// functions (PST's helper limb) are what the ledger's 25/44 partial figure counts.
+// ctx captured by buildPstOpcodes; the file's other declared functions are the 25/44 partial.
+import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
 import { personalDistance, ScriptableType } from "../../core/Core.js";
 import { FX_DURATION, FX_RESIST, FX_TARGET } from "../../core/Effect.js";
 import {
@@ -713,7 +713,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				// (unhardcoded in sshadow.spl with 10s as the flat bonus instead of rolling)
 				break;
 			case 6: // duplication
-				ctx.playSound?.("magic02", target?.Pos, "spatial", "magic");
+				ctx.playSound?.("magic02", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 				break;
 			case 7: {
 				// armor

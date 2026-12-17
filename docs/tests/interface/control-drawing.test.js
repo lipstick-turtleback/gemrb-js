@@ -180,11 +180,18 @@ test("ScrollBar: a horizontal bar still reads AxisPosFromValue().y, and a degene
 	frames[ScrollBarImage.Trough] = sprite(16, 20);
 	frames[ScrollBarImage.Thumb] = sprite(16, 10);
 	// Too short for up+thumb+down: SliderPxRange is a plain subtraction (no clamp,
-	// ScrollBar.cpp:37–40), so it goes negative and AxisPosFromValue parks at 0.
+	// ScrollBar.cpp:37–40), so it goes negative — and Init hands that `int` to a
+	// `SetValueRange(value_t, value_t)` (ScrollBar.h:70–83), i.e. it narrows unsigned
+	// (`-12` → 4294967287) while the fresh control's `Value` stays `INVALID_VALUE`
+	// (`Control.h:218`), so `Control.cpp:137`'s re-clamp never runs. AxisPosFromValue then
+	// computes with both: round((-12 / 4294967287) * 4294967295) = -12. The port used to keep
+	// the signed max and answer Point(0, 0) through its `max <= min` early return — the oracle
+	// parks the thumb *above* the trough instead (TA28-1, r2118).
 	const short = new ScrollBar(new Region(0, 0, 20, 30), frames);
 	assert.equal(short.sliderPxRange(), 30 - 10 - 16 - 16);
 	assert.ok(short.sliderPxRange() < 0);
-	assert.deepEqual(short.axisPosFromValue(), new Point(0, 0));
+	assert.deepEqual(short.getValueRange(), [0, (30 - 10 - 16 - 16) >>> 0]);
+	assert.deepEqual(short.axisPosFromValue(), new Point(0, -12));
 
 	const bar = new ScrollBar(new Region(0, 0, 20, 100), frames);
 	bar.setValueRange(0, bar.sliderPxRange());

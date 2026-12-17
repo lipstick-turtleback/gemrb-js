@@ -155,11 +155,11 @@ test("a name dropped from either side is reported in the direction that lost it"
 	assert.deepEqual(diff(["B", "A"], ["A", "B"]), { missing: [], extra: [] }, "equal sets");
 });
 
-test("the table is 278 keys: 214 function entries and 64 facade aliases", () => {
+test("the table is 278 keys: 213 function entries and 65 facade aliases", () => {
 	const aliases = portNames.filter((name) => typeof PY_BINDINGS[name] === "string");
 	assert.deepEqual(
 		[portNames.length, portNames.length - aliases.length, aliases.length],
-		[278, 214, 64],
+		[278, 213, 65],
 		"keys, function entries, alias entries",
 	);
 });
@@ -168,10 +168,10 @@ test("the arity gate resolves all three entry shapes: 274 of the 278 names carry
 	const inline = new Set(
 		[...portSource.matchAll(/^\t([A-Za-z_$][\w$]*): \(/gmu)].map((match) => match[1]),
 	);
-	assert.equal(inline.size, 175, "inline arrows");
+	assert.equal(inline.size, 174, "inline arrows");
 	assert.equal(
 		portNames.filter((name) => typeof PY_BINDINGS[name] === "string").length,
-		64,
+		65,
 		"string aliases",
 	);
 	assert.equal(
@@ -182,14 +182,14 @@ test("the arity gate resolves all three entry shapes: 274 of the 278 names carry
 
 	// Front half: the gate without a facade sees the inline arrows plus the 39 references.
 	const withoutFacade = bindingArities(portSource);
-	assert.equal(withoutFacade.size, 214, "175 inline + 39 references");
+	assert.equal(withoutFacade.size, 213, "174 inline + 39 references");
 	assert.deepEqual(
 		[...withoutFacade.keys()].filter((name) => !portNames.includes(name)),
 		[],
 		"the gate parses no name the table does not have",
 	);
 
-	// Second half: with `boot.js` as the facade, the 64 aliases resolve through their seam.
+	// Second half: with `boot.js` as the facade, the 65 aliases resolve through their seam.
 	const facadeSource = readFileSync(FACADE_FILE, "utf8");
 	const facadeDir = dirname(fileURLToPath(FACADE_FILE));
 	const readModule = (relativePath) => {

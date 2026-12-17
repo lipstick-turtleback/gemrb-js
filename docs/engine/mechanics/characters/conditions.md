@@ -53,7 +53,7 @@ return FX_APPLIED
 
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
 (0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
-gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1820–1827`):
+gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1846–1853`):
 `IE_CASTERHOLD` (`:6664`), `IE_HELD` (`:6667`), `STATE_STILL` (`:6670`) and
 `game->TimeStoppedFor(this)` (`:6674`). `STATE_HELPLESS` is **not** among them,
 which is why the attack roll tests sleep on its own line. The stunned actor

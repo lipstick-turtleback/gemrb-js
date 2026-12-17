@@ -444,7 +444,12 @@ export class WorldMapControl extends Control {
 			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_NORMAL) ?? null);
 			this.Area = closest;
 			if (oldArea !== closest) {
-				const str = this.services.getString?.(HCStrings.TravelTime) ?? "";
+				// `core->GetString(HCStrings::TravelTime)` (`WorldMapControl.cpp:247`) resolves through
+				// `DisplayMessage::GetStringReference` → the `strings.2da` table, i.e. the enum ordinal
+				// is a *row index*, not a TLK strref (`DisplayMessage.cpp:112–125`). Handing 184 to the
+				// raw TLK getter printed a Nalia dialog line where the row resolves to "Traveling
+				// Hours" (round-52 WMT52-1); `GUIMA.js:362` already used the resolved ref.
+				const str = this.services.getHCString?.(HCStrings.TravelTime) ?? "";
 				const hours = worldmap.getDistance(this.Area.AreaName);
 				if (str && hours >= 0) {
 					this.setTooltip(`${str}: ${hours}`);

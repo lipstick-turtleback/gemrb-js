@@ -30,7 +30,11 @@ import {
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button } from "../src/core/GUI/Button.js";
-import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import {
+	getGuiDictionary,
+	getScriptingView,
+	setGuiDictionary,
+} from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import {
@@ -100,6 +104,19 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 // the binding the real one installs.
 const GetView = (name, id = 0) => getScriptingView(name, id);
 
+/**
+ * A synthetic svc's option store must BE the engine dictionary: `Control_SetVarAssoc`
+ * (GUIScript.cpp:1863–1880) and `Slider::UpdateState` (Slider.cpp:84–90) read
+ * `core->GetDictionary()`, never the script's `GetVar` seam, so a fake svc whose
+ * `getOption` reads a private object leaves the sliders bound to an empty map (the
+ * oracle starts them from the live value). Returns the store the assertions read.
+ */
+function optionDictionary(options = { ...gameplayOptionDefaults }) {
+	const dict = new Map(Object.entries(options));
+	setGuiDictionary(dict);
+	return options;
+}
+
 test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
 	const manager = new WindowManager();
 	const window = manager.createWindow(8, new Region(0, 0, 640, 480));
@@ -120,7 +137,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 		control.controlId = id;
 		window.addSubview(control);
 	}
-	const options = { ...gameplayOptionDefaults };
+	const options = optionDictionary();
 	let saved = 0;
 	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
 	openGameplayOptions({
@@ -131,9 +148,11 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 		getString: (ref) => `[${ref}]`,
 		GetView,
 		gs: { gameData: { getFactoryResource: () => factory } },
-		getOption: (name) => options[name],
+		getOption: (name) => getGuiDictionary().get(name),
 		setOption: (name, value) => {
+			// keep the test's own view in step with the engine dictionary
 			options[name] = value;
+			getGuiDictionary().set(name, value);
 		},
 		saveConfig: () => saved++,
 	});
@@ -198,7 +217,7 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 	const soundHelp = new Label(new Region(10, 430, 200, 30));
 	soundHelp.controlId = 16;
 	sounds.addSubview(soundHelp);
-	const options = { ...gameplayOptionDefaults };
+	const options = optionDictionary();
 	let saved = 0;
 	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
 	const svc = {
@@ -206,9 +225,11 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 		getString: (ref) => `[${ref}]`,
 		GetView,
 		gs: { gameData: { getFactoryResource: () => factory } },
-		getOption: (name) => options[name],
+		getOption: (name) => getGuiDictionary().get(name),
 		setOption: (name, value) => {
+			// keep the test's own view in step with the engine dictionary
 			options[name] = value;
+			getGuiDictionary().set(name, value);
 		},
 		saveConfig: () => saved++,
 	};
@@ -298,8 +319,13 @@ for (const [edition, install, env] of [
 		await eng.loadCampaignTemplate();
 		const configuredSpeed = eng.dictionary.get("Mouse Scroll Speed");
 		assert.equal(eng.getMouseScrollSpeed(), Math.max(Math.trunc(configuredSpeed), 1) * 2);
-		// Pin the input value; the install's defaults need not be 10.
+		// Pin the input value; the install's defaults need not be 10. `Interface::Main` derives the
+		// step once (`Interface.cpp:996–1013`) and the canonical store is the law afterwards, so the
+		// pin moves the store the way the GUIOPT slider does — `GemRB.SetMouseScrollSpeed`
+		// (`GUIOPT.py:335–338`, `Interface.cpp:3541–3544`) — rather than rewriting the dictionary
+		// behind it (round-53 OPT53-6 retired the boot-private shadow that used to do that).
 		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
+		eng.guiScriptSvc().SetMouseScrollSpeed(10);
 		const pack = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
 		const manager = new WindowManager();
 		// GUIOPT ids only — GUISAVE:0 (opened by the Save Game button since r1659,
@@ -335,6 +361,10 @@ for (const [edition, install, env] of [
 			gs: eng.guiScript,
 			getOption: ref,
 			setOption: (name, value) => eng.setGameplayOption(name, value),
+			// GemRB.SetMouseScrollSpeed / GemRB.GetVar, the two bindings
+			// DisplayHelpMouseScrollingSpeed reaches (GUIOPT.py:335–338).
+			SetMouseScrollSpeed: (speed) => eng.guiScriptSvc().SetMouseScrollSpeed(speed),
+			getVar: (name) => eng.dictionary.get(name) ?? 0,
 			isDifficultyLocked: () => eng.game.hofMode,
 			saveConfig: () => persisted++,
 			// GUIOPT.py:454–456 / :450–453 — the buttons drive the engine mechanics now
@@ -378,9 +408,18 @@ for (const [edition, install, env] of [
 		assert.equal(eng.getMouseScrollSpeed(), 30);
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18018));
 		stepSlider(gameplay.getControl(3), -1);
-		assert.equal(ref("Keyboard Scroll Speed"), 45);
+		// The oracle's own wart, kept (rule 11): this slider has 11 steps and factor 5, so the
+		// install's default 64 is past `steps*factor` — `Slider::UpdateState`'s `Sum <=
+		// KnobStepsCount` guard (Slider.cpp:84–90) leaves the knob at 0 and
+		// `Control_SetVarAssoc` persists `5 * 0`, i.e. **opening Gameplay Options writes
+		// Keyboard Scroll Speed = 0**. The old port clamped 64 into range and restored it
+		// (OPT-27-1, r2117); a save-file diff that shows 0 is upstream-identical.
+		assert.equal(ref("Keyboard Scroll Speed"), 0);
 		stepSlider(gameplay.getControl(12));
-		assert.equal(eng.game.difficulty, 1);
+		// The slider starts from the store the engine reads: `Difficulty Level` is 3 in this
+		// install's config at boot, so one step lands on 4 (`Actor.cpp:1600–1601`; the field
+		// used to start at 0 and disagree with the dictionary — R15-2, r2105).
+		assert.equal(eng.game.difficulty, 4);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
 		pressOption(gameplay.getControl(6));

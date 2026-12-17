@@ -207,5 +207,9 @@ export function runStartBG1EE(svc) {
 	control(0)?.setText(svc.getString(24346));
 	const dlc = control(9);
 	if (dlc) buttonSetPicture(svc.gs, dlc, "DLCDN"); // :110–111
+	// Start.py:113 — the BG:EE start screen loads its own theme. Start.py has six
+	// LoadMusicPL calls and the port had five; the missing one is this arm, so the BG:EE
+	// menu played no theme (CGR14-1, r2104).
+	svc.loadMusicPL("oldthm.mus");
 	return window;
 }

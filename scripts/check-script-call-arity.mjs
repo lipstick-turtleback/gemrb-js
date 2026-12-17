@@ -104,7 +104,6 @@ export const UNDECIDED_SEAMS = new Map([
 	["saveConfig", "host"],
 	["saveGame", "host"],
 	["windowManager", "host"],
-	["windowPack", "host"],
 ]);
 
 /**

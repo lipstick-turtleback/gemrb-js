@@ -177,7 +177,12 @@ test("AddItemToLocation drops into pile (Map.cpp:3256–3260)", () => {
 	const m = new AreaMap("test");
 	const added = [];
 	const pile = { addItem: (item) => added.push(item) };
-	m.tileMap = { getContainerByPosition: () => pile };
+	m.tileMap = {
+		// Map.getPile asks the BBOX lookup (Map.cpp:3245 → TileMap.cpp:175–197), not the
+		// exact-Pos one: GetContainerByPosition is a different overload (TileMap.cpp:199–222).
+		getContainer: () => pile,
+		getContainerByPosition: () => pile,
+	};
 	m.addItemToLocation(new Point(0, 0), "item1");
 	assert.deepEqual(added, ["item1"]);
 });

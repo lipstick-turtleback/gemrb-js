@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { BitOp } from "../src/core/globals.js";
+import { BitOp, GFFlags } from "../src/core/globals.js";
+import { setGameFeatures } from "../src/core/Interface.js";
 import { Region } from "../src/core/Region.js";
 
 const makeFont = () => {
@@ -49,7 +50,7 @@ test("UpdateScrollview seats options below the dialog node and scrolls it to the
 
 test("dialogueScrolls uses the dialog target and animates instead of growing the options (:326–330)", () => {
 	const ta = area();
-	ta.dialogueScrolls = true; // GFFlags::DIALOGUE_SCROLLS seam (PST)
+	setGameFeatures([GFFlags.DIALOGUE_SCROLLS]); // GFFlags::DIALOGUE_SCROLLS, read live (GS-1)
 	ta.appendText("first\nsecond\n");
 	ta.markDialogStart();
 	const calls = [];

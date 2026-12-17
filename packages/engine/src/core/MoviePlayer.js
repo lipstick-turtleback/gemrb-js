@@ -118,8 +118,12 @@ export class MoviePlayer {
 	/** Stop (MoviePlayer.cpp:96–101). */
 	stop() {
 		this.isPlaying = false;
-		// update in case of early skipping.
-		if (this.services.windowManager) this.services.windowManager.FadeColor.a = 0;
+		// update in case of early skipping: a skipped movie must not leave the screen black.
+		// The manager's field is `fadeColor` (WindowManager.js:110, WindowManager.h's FadeColor
+		// member); reading `services.windowManager` alone left this arm dead (found-issues
+		// MOVIE-3, r2091) because no site ever injected the manager — Interface.playMovie does now.
+		const wm = this.services.windowManager;
+		if (wm?.fadeColor) wm.fadeColor.a = 0;
 	}
 
 	/** get_current_time (MoviePlayer.cpp:103–106) — `steady_clock::now()` upstream, i.e.

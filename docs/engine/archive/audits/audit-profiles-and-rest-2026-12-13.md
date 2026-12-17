@@ -6,7 +6,7 @@ Baseline 288a9e63. Documentation review only. No engine patch.
 - The rest section of the simulation chapter still references the retired simulation tree. Keep the time interface there. Put the conditional algorithm with rest encounters and describe the actual presentation service in Map.js.
 - The default GemRB path uses one probability draw per attempt. IESDP and some NearInfinity field names suggest an hourly draw. Keep the disagreement explicit. The installed ARE records contain no executable test of the roll cadence.
 - The port treats offset zero as absent while the upstream load path seeks to 32. Seventeen indexed BG:EE areas have zero offsets. A zero offset gives no evidence that bytes in the file header encode intentional encounters. Preserve this distinction when documenting malformed or absent records.
-- The EE extension bytes deserve separate coverage. Twenty-two gated records across BG:EE and BG2:EE carry mask 0x0400. NearInfinity supplies a label, while both GemRB and grb-js ignore that tail during encounter resolution. Validating retail behavior requires an independent observation.
+- The EE extension bytes deserve separate coverage. Twenty-two gated records across BG:EE and BG2:EE carry mask 0x0400. NearInfinity supplies a label, while both GemRB and GemRB.js ignore that tail during encounter resolution. Validating retail behavior requires an independent observation.
 
 The feature comparison used the 91 enum entries in globals.h, keys from Interface.cpp, six unhardcoded profiles and the port's IWD:EE composition. Replaying all seven through parseIni and loadGemRBFeatures matched the derived 637 Boolean values. The IWD rest flag and SpawnIni vary independently. Evidence and reproduction steps belong in the maintained chapters.
 

@@ -184,6 +184,108 @@ export class SaveFilesystem {
 		}
 	}
 
+	/**
+	 * Debug-export seam (port addition — host tooling, no upstream counterpart): run the
+	 * engine's own save writer into a throwaway draft and hand back the files it produced,
+	 * *without* publishing them. The caller gets the exact bytes a real save slot would
+	 * contain (GameName.sav/.gam, portraits, preview), so an external tool can read them.
+	 *
+	 * The draft is discarded: browser storage keeps its previous revision and the discarded
+	 * slot never appears in the load window. `#capture` is synchronous, so a caller must not
+	 * start this while another capture or a commit is in flight (the host serializes its
+	 * save entry points; a nested capture would swap `this.draft` out from under the outer
+	 * one).
+	 * @param {() => number} save
+	 * @returns {{ result: number, files: Map<string, Uint8Array> }} the engine result and
+	 *   the new/changed files of the abandoned slot (paths keep their game-path case)
+	 */
+	captureSave(save) {
+		const base = this.#view();
+		const { result, draft } = this.#capture(base, save);
+		const files = new Map();
+		for (const [key, file] of draft.files) {
+			// Inherited files keep the very object they had in the base state; anything the
+			// save wrote is a fresh object, so identity is the delta test (a byte compare of
+			// equal-length saves would be the same answer for more work).
+			if (base.files.get(key)?.bytes === file.bytes) continue;
+			files.set(file.path, file.bytes);
+		}
+		this.log("message", `Debug export captured ${files.size} file(s)`, { result });
+		return { result, files };
+	}
+
+	/**
+	 * Install ready-made slot files into browser storage (port addition — the import half
+	 * of the debug-export seam). Paths are game paths under `save/<slot>/`; the engine then
+	 * finds the slot through its ordinary SaveGameIterator scan and loads it like any save.
+	 *
+	 * Every path is validated before anything is written: outside the save tree, or a slot
+	 * folder that already holds files, is refused and logged (rule 12) rather than silently
+	 * overwriting a save the player owns.
+	 * @param {{ path: string, bytes: Uint8Array }[]} entries
+	 * @returns {Promise<{ slots: string[], files: number, refusal: string | null }>}
+	 */
+	async importSave(entries) {
+		await this.prepareSync();
+		const accepted = [];
+		const slots = new Set();
+		for (const entry of entries ?? []) {
+			const path = normalizeGamePath(String(entry?.path ?? ""));
+			const parts = path.split("/");
+			const refusal = !path.startsWith("save/")
+				? "outside the save tree"
+				: path.includes("\\")
+					? "a backslash is not a game-path separator"
+					: parts.length < 3
+						? "not a file inside a slot folder"
+						: !(entry.bytes instanceof Uint8Array) || !entry.bytes.length
+							? "no bytes"
+							: this.existsSync(parts.slice(0, 2).join("/"))
+								? `slot ${parts[1]} already exists`
+								: null;
+			if (refusal) {
+				this.log("warning", `Import refused: ${path || "(empty path)"} (${refusal})`);
+				continue;
+			}
+			slots.add(parts[1]);
+			accepted.push({ path, bytes: entry.bytes });
+		}
+		if (!accepted.length) {
+			return { slots: [], files: 0, refusal: "no usable save file in the bundle" };
+		}
+		const imported = await this.#enqueue(async () => {
+			const current = await this.#refresh();
+			const draft = {
+				revision: crypto.randomUUID(),
+				files: new Map(current.files),
+				dirs: new Map(current.dirs),
+				deleted: new Set(current.deleted),
+			};
+			for (const { path, bytes } of accepted) {
+				const parts = path.split("/");
+				// The slot folders must exist in the draft: SaveGameIterator::BuildSaveGame
+				// walks them with DirectoryIterator, which answers from dirs/files alike, and
+				// the VFS refuses a file whose parent is not a directory.
+				for (let depth = 1; depth < parts.length; depth++) {
+					const dir = parts.slice(0, depth).join("/");
+					draft.dirs.set(lower(dir), dir);
+				}
+				draft.files.set(lower(path), {
+					path,
+					bytes: new Uint8Array(bytes),
+					mtime: Date.now(),
+				});
+			}
+			await this.#publish(current, draft);
+			return accepted.length;
+		});
+		const names = [...slots].sort();
+		this.log("message", `Imported ${imported} save file(s) as ${names.join(", ")}`, {
+			slots: names,
+		});
+		return { slots: names, files: imported, refusal: null };
+	}
+
 	whenIdle() {
 		return this.queue;
 	}

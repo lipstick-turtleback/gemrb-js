@@ -17,15 +17,17 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import {
+	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
+	getPlayerStat,
 	getSlotType,
 	isDraggingItem,
 	setBAM,
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { displayAC, getActorClassTitle } from "./GUICommon.js";
+import { displayAC, getActorClassTitle, getPlayerName } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	bindItemSlotActions,
@@ -100,7 +102,10 @@ export function initInventoryWindow(window, svc) {
 	if (portrait) {
 		portrait.setState(ButtonState.LOCKED);
 		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
-		portrait.setTooltip("Auto-equip");
+		// GUIINV.py:63–66 sets only SetState(LOCKED), NO_IMAGE|PICTURE and the drag-drop action;
+		// the port's unlocalised "Auto-equip" tooltip was its own addition and showed on hover,
+		// because LOCKED is not DISABLED (Button.cpp:396–400) — char19-F2, r2109.
+
 		portrait.setAction(ControlAction.DragDropDest, () => onAutoEquip(svc));
 	}
 	// encumbrance
@@ -222,19 +227,20 @@ export function refreshInventoryWindow(window, svc) {
 	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) return;
 	const set = (id, text) => window.getControl(id)?.setText(String(text));
-	set(0x10000032, pc.getName()); // GetPlayerName(pc, 0)
+	// bg2/GUIINV.py:133–134 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	set(0x10000032, getPlayerName(pc, 0));
 	set(0x10000042, getActorClassTitle(pc, svc.gs.gameData, svc.getString)); // class
 	const portrait = window.getControl(50);
 	if (portrait) updatePaperDoll(svc, pc, portrait);
 	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
-	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
-	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
+	set(0x10000039, getPlayerStat(pc, IE.IE_HITPOINTS));
+	set(0x1000003a, getPlayerStat(pc, IE.IE_MAXHITPOINTS)); // :173 — GetPlayerStat narrows
 	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow
 	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.
 	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
 	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
-	set(0x10000040, svc.gs.getGame().partyGold); // party gold
+	set(0x10000040, gameGetPartyGold({ game: svc.gs.getGame() })); // GemRB.GameGetPartyGold (:180)
 	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
 	for (const [id, stat] of [
 		[62, IE.IE_MAJOR_COLOR],

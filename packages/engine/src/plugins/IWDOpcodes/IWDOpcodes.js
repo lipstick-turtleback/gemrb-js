@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
 // Faithful 1:1 port of GemRB plugins/IWDOpcodes/IWDOpcodes.cpp (round 434, wave 3, extended
 // since): every active EffectDesc row is registered (113/113, 0 missing — wave-14 census §4.1),
 // e.g. fx_draw_upon_holy_might (84), fx_ironskins (da), fx_cold_damage (ea), fx_crushing_damage
@@ -259,7 +260,11 @@ function fx_lich_touch(owner, target, fx, ctx) {
 /** fx_blinding_orb (IWDOpcodes.cpp:803–831) — fire damage + blind on failed save. */
 function fx_blinding_orb(owner, target, fx, ctx) {
 	let damage = fx.Parameter1;
-	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) damage *= 2;
+	// IWDOpcodes.cpp:806–810 — `damage` is an `ieDword`, so the undead doubling wraps at
+	// 2^32 before the save's `damage / 2` (both unsigned). A raw JS `*=` kept 64-bit
+	// precision, and 0xFFFFFFFB doubled then halved reached Damage() as 4294967291 where
+	// the oracle passes 2147483643 (CBT14-1, r2104).
+	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) damage = Math.imul(damage, 2) >>> 0;
 	// check saving throw (fortitude for EE, spell otherwise).
 	const st = ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)
 		? target.getSavingThrow(2, 0, fx)
@@ -2173,7 +2178,10 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
 	// GetAudioPlayback().Play(Resource2, AudioPreset::Spatial, SFXChannel::Monster, Pos)
-	ctx.playSound(fx.Resource2, target.Pos, "spatial", "monster");
+	// IWDOpcodes.cpp:1894 — `Play(Resource2, AudioPreset::Spatial, SFXChannel::Monster, Pos)`.
+	// The port passed the *names*, and `getVolumeByChannel` indexes by the enum, so the
+	// channel volume came back undefined and the write was refused (CBT14-2, r2104).
+	ctx.playSound(fx.Resource2, target.Pos, AudioPreset.SPATIAL, SFXChannel.MONSTER);
 	const area = target.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
 	let i = area.getActorCount(true);

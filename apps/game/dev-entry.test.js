@@ -313,6 +313,9 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	const abandonedSlot = abandoned.getSaveGames().find((save) => save.getName() === "Quick-Save");
 	assert.ok(abandonedSlot, "the old session can read the quick-save");
 	const abandonedLoad = abandoned.guiScriptSvc().loadGame(abandonedSlot);
+	// SAVELOAD24-F3 (r2114): the guard is *this* Interface’s lifetime — `close()` is the
+	// host seam apps/game/main.js calls on re-boot, not the process-wide game holder.
+	abandoned.close();
 	destroyInterface();
 	await assert.rejects(abandonedLoad, /closed game session/);
 	assert.equal(getWorldMap(), null, "the abandoned load cannot publish its world map");

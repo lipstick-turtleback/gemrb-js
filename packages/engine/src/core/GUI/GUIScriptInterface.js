@@ -57,6 +57,17 @@ export class ControlScriptingRef extends ViewScriptingRef {
 // state). Upstream reaches it through the core singleton; here the host
 // installs the same Map it exposes to the GUI scripts, and headless runs use
 // a private Map until one is installed.
+/**
+ * `Py_NoneAsInt` (GUIScript.cpp:3924) — the int32 a Python None becomes when it
+ * reaches the dictionary. `GemRB.SetVar(name, None)` stores this, and every reader
+ * that casts to `ieDword` (Interface.cpp:1927's `DialogChoose`, GUIScript.cpp:4061's
+ * `GetVar`) sees the raw −12345 bit pattern, NOT a "missing" sentinel. A JS `null`
+ * would compare unequal to -2/-3 and `null >>> 0 === 0`, i.e. it would silently
+ * become option 0 — the defect found in the dialog continue window (found-issues
+ * DLG-1). One home for the constant so no call site re-invents it.
+ */
+export const PY_NONE_AS_INT = -12345;
+
 let guiDictionary = new Map();
 
 // Port seam for core->HasFeature (Interface.cpp:1397–1400, Label.cpp:39,61): the live feature

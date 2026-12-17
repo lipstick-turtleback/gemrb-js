@@ -151,7 +151,7 @@ refuses costs nothing but the attempt — upstream reopens the resource for ever
 (`path->GetResource(ResRef, type2)` inside the loop, `core/ResourceManager.cpp:207–212`) — and the
 next one tries; that is exactly how a Bink stream and a native Interplay stream both live under
 `.mve`. The port mirrors the walk in `createMoviePlayer`, including the reopen (it rewinds the stream before each candidate — §5); the boot imports
-the Bink module before the MVE one (`packages/engine/src/boot.js:1187–1188`), so the Bink decoder is
+the Bink module before the MVE one (`packages/engine/src/boot.js:1188–1189`), so the Bink decoder is
 the first `.mve` candidate there and the native decoder the fallback.
 
 ## 5. The platform seams, and where each law is pinned
@@ -188,12 +188,12 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6283–6312`): a `windowServices.playMovie` override wins; without a
+(`packages/engine/src/boot.js:6444–6483`): a `windowServices.playMovie` override wins; without a
 `makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending is
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
-wires that function into the script bindings and the game (`boot.js:5360`, `:5541`, `:6572`,
-`:7012`). The host supplies the factory: `apps/game/main.js:500` passes
+wires that function into the script bindings and the game (`boot.js:5375`, `:5541`, `:6572`,
+`:7012`). The host supplies the factory: `apps/game/main.js:506` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:134`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:96–131`) which extends the ported `MoviePlayer` — so `isPlaying`,
@@ -216,3 +216,25 @@ The three `playGameMovie` branches above are **not pinned**: `playGameMovie` is 
 means lifting the seam into an exported factory —
 `makePlayGameMovie({ makeMoviePlayer, interfacePlayMovie, … })`, which a test then calls with a
 stub `makeMoviePlayer` to assert `-1` and the pending skip.
+
+## 6. Round 2091 — the double buffer, the played-once gate and the fade (first sweep)
+
+- **`CopyFrame` presents `gstData.back_buf1`, not "the frame".** `RenderFrame` swaps `back_buf1`/
+  `back_buf2` on every `MVE_VIDEO_DELTA_FRAME` (`MVEPlayer.cpp:419–423`), so the frame just decoded
+  lives at _alternating_ halves and `CopyFrame` blits whichever half the pointer names
+  (`MVEPlayer.cpp:187`). A view pinned at byte 0 therefore shows half A's older content every other
+  frame — half rate with ghosted deltas. `presentedPixels()` derives the plane from the live
+  `back_buf1` (a `guint16*`, so the byte base is `back_buf1 * 2` for both RGB555 and RGBPAL8). Reach:
+  classic BG2/BG1/IWD/PST and mods — no EE install ships a `.mve` (0 of 62 574 BG2:EE resources).
+- **`GemRB.PlayMovie(resref[, flag])` is a _gate_, not a call** (`GUIScript.cpp:4216–4220`):
+  `ind = GetDictionary().Get(resref, 0); if (flag) ind = 0; if (!ind) ind = PlayMovie(resref); return
+ind`. `Interface.playMovie` writes the marker on success (`Interface.cpp:2244–2246`); nothing read
+  it, so `GUIOPT`'s CREDITS button replayed on every click. One exported `playMovieBinding` in
+  `core/Interface.js` owns the law and boot's `playGameMovie` delegates to it.
+- **`Stop()` clears the fade** so an early skip leaves no black screen (`MoviePlayer.cpp:96–101`).
+  The port's arm read `services.windowManager` (never injected) and wrote `.FadeColor` for the
+  `fadeColor` member — dead code that threw when wired. `Interface.playMovie` now hands the player the
+  window manager it owns for its own modal window (`:2222–2226`), and `stop()` clears `fadeColor.a`.
+- Movies **play once by dictionary**, so a second `PlayMovie` answers 1 without opening a player, and
+  `flag` forces a replay. Subtitles, the `mvesnd` override, music/ambient stop-restart and the cutscene
+  flag are unchanged (`Interface.cpp:2107–2248`).

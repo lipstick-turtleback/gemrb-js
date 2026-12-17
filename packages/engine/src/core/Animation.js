@@ -62,7 +62,8 @@ export function setAnimationClock(fn) {
  * The engine's freeze query (Animation.cpp:61,85 `core->IsFreezed()`). Interface.js installs
  * its IsFreezed (Interface.cpp:1887–1890) here at module load, so every gameAnimation holds
  * its frame while the soft pause is on and shifts its start time by the gap on resume
- * (Animation.cpp:94–99). Before that install (a harness without Interface) nothing is frozen.
+ * (Animation.cpp:90–95, the shift at :93). Before that install (a harness without Interface)
+ * nothing is frozen.
  */
 let animationFreezeProbe = () => false;
 
@@ -159,7 +160,7 @@ export class Animation {
 			time = this.getMilliseconds();
 			if (this.paused) {
 				this.paused = false;
-				// :96 — adjust for the pause gap so frames do not skip.
+				// Animation.cpp:93 — adjust for the pause gap so frames do not skip.
 				this.starttime += time - this.lastTime;
 			}
 			this.lastTime = time;
@@ -167,9 +168,9 @@ export class Animation {
 			time = this.getMilliseconds();
 			this.lastTime = time;
 		}
-		if (this.starttime === 0) this.starttime = time; // :103
+		if (this.starttime === 0) this.starttime = time; // Animation.cpp:100
 
-		// :107–111 — skip whole frames when rendering is slow.
+		// Animation.cpp:102–108 — skip whole frames when rendering is slow.
 		if (time - this.starttime >= delta) {
 			const inc = Math.floor((time - this.starttime) / delta);
 			// Animation.h:38 — frameIdx is uint16_t, the increment wraps mod 65536.

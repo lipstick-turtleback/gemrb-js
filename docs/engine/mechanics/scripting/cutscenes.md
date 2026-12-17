@@ -17,7 +17,7 @@ Keep the cutscene screen bit C, dialogue flag D (DF_IN_DIALOG), optional runner 
 | 1   | 0   | yes          | true             | true                  |
 | 1   | 1   | yes          | true             | true                  |
 
-With no GameControl the query returns false. The interface still calls the view visibility and window or runner operations when setting mode. The script trigger InCutSceneMode uses the default query where registered (`core/GameScript/Triggers.cpp:3066–3069`).
+With no GameControl the query returns false. The interface still calls the view visibility and window or runner operations when setting mode. Hiding the `HIDE_CUT` views is also what raises `CS_HIDEGUI` on the game (`Interface.cpp:1841–1843`, [the visibility law](../interface/message-window-and-action-bar.md#hide_cut-visibility-law-alias-groups--cs_hidegui)); a mode change that reaches only the views leaves the bit clear and the next game-tick `EF_CONTROL` re-shows them (r2113 `SCENE23-F1`). The script trigger InCutSceneMode uses the default query where registered (`core/GameScript/Triggers.cpp:3066–3069`).
 
 | Operation                             | Changes in execution order                                                                                                                                                                     |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

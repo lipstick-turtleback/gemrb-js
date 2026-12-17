@@ -329,7 +329,8 @@ export class Item {
 		let ccount = charges[slot];
 		// if the item started from 0 charges, then it isn't depleting
 		if (ieh.Charges === 0) return CHG.NONE;
-		// Item.cpp:177–204 — the assignment lands in an ieWord, so 0 → 0xFFFF (wrap)
+		// Item.cpp:179–206 UseCharge; the assignment itself is :195–197 — it lands in an ieWord,
+		// so 0 → 0xFFFF (wrap)
 		if (expend) charges[slot] = --ccount & 0xffff;
 		if (ccount > 0) return CHG.NONE;
 		if (type === CHG.NONE) charges[slot] = 0;
@@ -423,7 +424,12 @@ export class Item {
 			}
 		}
 		if (isActor && selfqueue.getEffectsCount()) {
-			applyEffectQueue(selfqueue, self, self);
+			// Port deviation (owner directive 2026-12-16, SL39-F1): the SELF block of every
+			// equipped item is applied straight into the actor's queue (Item.cpp:112–114),
+			// so a restored queue already carrying it would get a second copy on each load.
+			// EffectQueue.claimSavedEffects drops what this actor's save already holds.
+			selfqueue.effects = self.fxqueue?.claimSavedEffects?.(selfqueue.effects) ?? selfqueue.effects;
+			if (selfqueue.getEffectsCount()) applyEffectQueue(selfqueue, self, self);
 		}
 		// PST weapon pulse: equipping block of a pulsating item
 		if (usage === -1 && this.WieldColor !== 0xffff && this.Flags & IE_ITEM.PULSATING) {

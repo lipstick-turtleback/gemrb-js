@@ -1,6 +1,6 @@
 # Full GemRB core port — strategy & subsystem map
 
-> **Historical (round 205).** The status column and the grb-js paths below predate the
+> **Historical (round 205).** The status column and the GemRB.js paths below predate the
 > `packages/engine` reorganisation: `sim/` is retired, and the modules in the
 > right-hand column now live at their upstream paths under `packages/engine/src/core/`. Current
 > figures: [port status](../port-status.md); per-file counterpart: [GemRB file index](../port-files.md).
@@ -30,14 +30,14 @@ but **faithfully** — every branch/quirk that affects behavior is kept and cite
 | `Stream::Read/Seek`                 | `core/Streams/DataStream.js` (`read`/`seek`, scalar `readDword`/`readWord`)                                                                                                                                             |
 | `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                                                                                                                                      |
 | `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                                                                                                                               |
-| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:915` uses `boot.js:3250`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
+| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:917` uses `boot.js:3251`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
 | `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                                                                                                                                    |
 
 **Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a
 "unused but working" field, a sign flip), keep it and cite `File.cpp:NNNN`. Do not
 "fix" it. Record any deliberate deviation in `decisions.md`.
 
-## Subsystem map (GemRB core → grb-js)
+## Subsystem map (GemRB core → GemRB.js)
 
 Status at round 205: ✅ faithful · 🟡 partial (selective) · ❌ not ported. Today's figures live in
 [port status](../port-status.md) and the [GemRB file index](../port-files.md): no must-port file is left
@@ -47,7 +47,7 @@ The right-hand column is the round-205 `sim/` layout, which no longer exists. Fo
 first column the current counterpart is `packages/engine/src/core/<same path>.js` (verified for every `.cpp`
 the table names; `Animation*.cpp` is a wildcard). Read the column as history, never as a path to open.
 
-| GemRB core                                                                               | grb-js at round 205 (retired `sim/`)        | Status | Notes                                                                                                            |
+| GemRB core                                                                               | GemRB.js at round 205 (retired `sim/`)      | Status | Notes                                                                                                            |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
 | `Scriptable/Scriptable.cpp`                                                              | `scriptable.js`                             | 🟡     | triggers/actions/queue exist; full update order to verify                                                        |
 | `Scriptable/Actor.cpp`                                                                   | `combat.js`,`stats.js`,`area-boot.js`       | 🟡     | hit chain/GetDefense/LuckyRoll faithful; RefreshEffects/stat rebuild partial                                     |

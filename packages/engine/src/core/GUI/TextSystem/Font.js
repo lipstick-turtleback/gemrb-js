@@ -10,7 +10,7 @@
 import { LogLevel } from "../../Logging/Logger.js";
 import { log as Log } from "../../Logging/Logging.js";
 import { Point, Region, Size } from "../../Region.js";
-import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
+import { Color, ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
 import { PixelFormat } from "../../Video/Pixels.js";
 
@@ -32,11 +32,24 @@ export const IE_FONT_ALIGN_MIDDLE = 0x20;
 export const IE_FONT_SINGLE_LINE = 0x40;
 export const IE_FONT_NO_CALC = 0x80;
 
+/**
+ * Copy one colour the way a C++ value member does (Font.h:82–88: `Color fg; Color bg;`,
+ * `PrintColors(const Color& fg, const Color& bg) : fg(fg), bg(bg)`). A caller that fades a
+ * `PrintColors` (OverHeadText.cpp:163–166) must not reach the shared `colors.2da` cache
+ * entry `GetColor` hands out (`GameData.cpp:564–571` returns a reference into the map):
+ * upstream's copy is what keeps the fade local (MWD-2, the same class as DM-1).
+ * @param {Color|null} c
+ * @returns {Color|null}
+ */
+function copyColor(c) {
+	return c && typeof c.packed === "function" ? new Color(c.packed()) : c;
+}
+
 /** PrintColors (Font.h:86–92) — fg + bg colors for colored glyph draws. */
 export class PrintColors {
 	constructor(fg, bg = null) {
-		this.fg = fg;
-		this.bg = bg;
+		this.fg = copyColor(fg);
+		this.bg = copyColor(bg);
 	}
 }
 
@@ -378,10 +391,12 @@ export class Font {
 		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
-			// `ieWord chrW = curGlyph.size.w` (:551) — a 16-bit unsigned advance, so the kerning
-			// subtraction wraps like the C++ and a glyph narrower than its left kerning becomes a
-			// huge step instead of a negative one (the same `& 0xffff` stringSize keeps at :377).
-			let chrW = g.size.w;
+			// `ieWord chrW = curGlyph.size.w;` (:551) — a 16-bit unsigned advance on **every**
+			// iteration, so both the first glyph's width and the kerning subtraction wrap like the
+			// C++ (the same `& 0xffff` stringSize keeps at :377). The port truncated only inside the
+			// `i > 0` branch, leaving the first glyph at full width where upstream wraps at 65536
+			// (TA28-5, r2118).
+			let chrW = g.size.w & 0xffff;
 			if (i > 0) {
 				chrW =
 					(chrW - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) & 0xffff;

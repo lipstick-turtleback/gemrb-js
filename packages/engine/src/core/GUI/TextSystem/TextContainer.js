@@ -377,14 +377,23 @@ export class ContentContainer extends View {
 	 * object, or the numeric Margin ctors (:112–114): 1 arg = all `top`, 2 args
 	 * bottom=top/left=right, 3 args left=right. */
 	setMargin(top, right = null, bottom = null, left = null) {
+		// TextContainer.h:104–114 — every Margin field is an `ieByte`, so a value (including the
+		// running sum `TextArea::SetScrollbar` adds, TextArea.cpp:660–663) truncates mod 256
+		// (TXT-04, r2106).
+		const b = (v) => Number(v ?? 0) & 0xff;
 		if (top && typeof top === "object") {
-			this.margin = { top: top.top, right: top.right, bottom: top.bottom, left: top.left };
+			this.margin = {
+				top: b(top.top),
+				right: b(top.right),
+				bottom: b(top.bottom),
+				left: b(top.left),
+			};
 		} else {
 			this.margin = {
-				top,
-				right: right ?? top,
-				bottom: bottom ?? top,
-				left: left ?? right ?? top,
+				top: b(top),
+				right: b(right ?? top),
+				bottom: b(bottom ?? top),
+				left: b(left ?? right ?? top),
 			};
 		}
 		this.layoutContentsFrom(0);
@@ -766,14 +775,19 @@ export class TextContainer extends ContentContainer {
 		this.appendTextStyled(text, null, this.colors);
 	}
 
-	/** AppendText(text, font, colors) (TextContainer.cpp:654–668). */
-	appendTextStyled(text, font = null, cols = null, frame = null) {
+	/** AppendText(text, font, colors) (TextContainer.cpp:654–668). `countLen` is false for the
+	 * markup path: upstream's `GemMarkupParser` builds its spans with `AppendContent`
+	 * (`GemMarkup.cpp:206`) and never goes through `AppendText`, so its text never reaches
+	 * `textLen` — only the plain runs the parser hands to `AppendText` (`:246`) do. `textLen`
+	 * drives `CursorEnd`, the DELETE guard and `AdvanceCursor`, so counting markup made an
+	 * editable area's caret land at the end instead of short (TXT-02, r2106). */
+	appendTextStyled(text, font = null, cols = null, frame = null, countLen = true) {
 		const len = text.length;
 		if (!len) return;
 		const span = new TextSpan(text, font, cols, frame);
 		span.alignment = this.alignment;
 		this.appendContent(span);
-		this.textLen += len; // :664
+		if (countLen) this.textLen += len; // :664
 		this.markDirty();
 	}
 
@@ -789,7 +803,7 @@ export class TextContainer extends ContentContainer {
 		background = ColorBlack,
 	) {
 		const frame = paragraph ? new Size(-1, 0) : null;
-		this.appendTextStyled(text, font, color ? { fg: color, bg: background } : null, frame);
+		this.appendTextStyled(text, font, color ? { fg: color, bg: background } : null, frame, false);
 	}
 
 	/** ContentRemoved (TextContainer.cpp:670–674). */

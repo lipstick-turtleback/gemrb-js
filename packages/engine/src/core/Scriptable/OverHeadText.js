@@ -123,13 +123,23 @@ export class OverHeadText {
 		// Interface.cpp:1674–1677), displaymsg (Interface.cpp:554) and
 		// getGameControl (core->GetGameControl). Boot wires them; a missing seam
 		// skips the paint with a logged refusal (rule 12 — upstream is silent).
+		// `core->Time` — the live TimeStruct the game already carries (`Scriptable.svc().getTime`
+		// answers the same object). The bag used to hard-code 15 ticks/second and a 15-based
+		// Ticks2Ms, so with any non-default Maximum Frame Rate a floating string lived 1800 ms
+		// instead of `1800·ticksPerSec/15` (3600 ms at 60 fps) and the PST anti-overlap gap
+		// stayed 150+30·lines instead of scaling (OverHeadText.cpp:51, :137;
+		// SCREENTEXT-1, r2117). The fallback keeps the 15 the oracle's defaultTicksPerSec is.
+		const clock = this.services?.game?.time ?? this.services?.time ?? null;
 		const s = {
 			hasFeature: () => false,
 			game: { gameTime: 0 },
 			time: {
-				ticksPerSec: 15,
-				defaultTicksPerSec: 15,
-				ticks2Ms: (t) => Math.trunc((t * 1000) / 15),
+				ticksPerSec: clock?.ticksPerSec ?? 15,
+				defaultTicksPerSec: clock?.defaultTicksPerSec ?? 15,
+				// Interface.h:116 — `ticks * 1000 / defaultTicksPerSec` in an `unsigned int`, so
+				// the product wraps at 2^32 before the division; a Number product does not
+				// (SCREENTEXT-2, r2117).
+				ticks2Ms: (n) => clock?.ticks2Ms?.(n) ?? Math.trunc((Math.imul(n, 1000) >>> 0) / 15),
 			},
 			video: null,
 			getTextFont: null,

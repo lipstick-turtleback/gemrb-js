@@ -172,7 +172,7 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
 > in `apps/game/gui-window.js:166` (`prepareHudWindowManager`, which attaches `GameControl`
 > as a `gameWin` subview) and `:378` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:815`) and container loot (`:1236–1238`, `:1248`) are engine-drawn windows, not DOM
+> (`apps/game/main.js:821`) and container loot (`:1236–1238`, `:1248`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.

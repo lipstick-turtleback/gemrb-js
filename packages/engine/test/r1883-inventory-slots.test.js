@@ -44,6 +44,8 @@ function harness({ gameType = "bg2ee", slot = makeSlot(), item = null, equipSlot
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({
 				ItemIcon: "ISW1H01",
 				MaxStackAmount: 1,

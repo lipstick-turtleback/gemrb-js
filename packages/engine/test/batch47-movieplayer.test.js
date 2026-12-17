@@ -20,12 +20,12 @@ test("subtitle state (MoviePlayer.cpp:13–26)", () => {
 });
 
 test("Stop clears playing + fade (MoviePlayer.cpp:94–99)", () => {
-	const wm = { FadeColor: { a: 255 } };
+	const wm = { fadeColor: { a: 255 } };
 	const mp = new MoviePlayer({ windowManager: wm });
 	mp.isPlaying = true;
 	mp.stop();
 	assert.equal(mp.isPlayingNow(), false);
-	assert.equal(wm.FadeColor.a, 0);
+	assert.equal(wm.fadeColor.a, 0);
 });
 
 test("timer_wait frameskip accounting (MoviePlayer.cpp:110–121)", () => {

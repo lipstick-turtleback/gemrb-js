@@ -55,13 +55,22 @@ between script `See` and `Detect` for invisible actors.
 [Pathfinding and line of sight](movement-and-pathfinding.md) ·
 [Script vision and selectors](../scripting/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
+**Exploring awards no experience, and GemRB keeps no exploration percentage.** The only bookkeeping
+is the per-area bitmap (`core/Map.h:295` `ExploredBitmap`), written by `Map::FillExplored`
+(`core/Map.cpp:3012–3015`) and `Map::ExploreMapChunk` (`core/Map.cpp:3032–3084`), plus the world-map
+visited bit (`core/Game.h:138–145`); `GameScript::Explore`/`UndoExplore`/`ExploreMapChunk`
+(`core/GameScript/Actions.cpp:5406–5426`) are fog writes that call `ShareXP` zero times, and neither
+`exploration.2da` nor a
+`GetXPForLevel`/`GetNextLevelXP` exists anywhere in the oracle (0 hits each, measured 2026-12-19).
+XP sources are the nine award sites listed on [progression](../characters/progression.md).
+
 Exploration remembers cells the party has seen. The bit grid, the visibility rays and the
 shading rule are [fog of war](fog-of-war.md)'s and are not restated here; what this page fixes is
 the grid they share with movement — the 16×12-px navmap of
 [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
 `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
 arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
-(`apps/game/main.js:1745–1755`) is a debug opt-out that ORs the engine's own
+(`apps/game/main.js:1751–1761`) is a debug opt-out that ORs the engine's own
 `DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
 `core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
 afterwards — it never skips the renderer.
@@ -99,14 +108,14 @@ The three operations are law:
 
 The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
 word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
-`AREFormat.js:799–820`) — and every built-in note is added `readonly=false`
+`AREFormat.js:802–823`) — and every built-in note is added `readonly=false`
 because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
 dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
 record — two point dwords, 500 bytes of text, a readonly dword and five unknown
 dwords, all in small-map space (`AREImporter.cpp:1294–1316`) — and
 `autonote.ini` entries are added as **readonly** notes after an exact-point
 `MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port imports only
-the 52-byte form and logs a skip for the PST one (`AREFormat.js:804–813`), so PST
+the 52-byte form and logs a skip for the PST one (`AREFormat.js:807–816`), so PST
 map notes are a named gap, not a silently empty map.
 
 There is **no GAM "seen" table for areas**. The only `visited` field in `Game.h`
@@ -166,10 +175,10 @@ through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 **Overland routes.** GemRB refreshes WMP reachability and visibility,
 finds routes across walkable nodes, and adds `DistanceScale × 4` per
 link. It traces the route in travel order and checks encounter chance
-on each link until an encounter occurs. grb-js reads WMP nodes, links,
+on each link until an encounter occurs. GemRB.js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:522–527`, feeding the
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:533–537`, feeding the
 `TravelTime` caption at `core/GUI/WorldMapControl.js:447`), visit state is
 written as areas are reached (`core/WorldMap.js:540`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control

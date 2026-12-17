@@ -48,6 +48,12 @@ Escape or a stationary right-click cancels the mode. The port applies the
 existing hover self-filter to Pick clicks as well, so clicking the selected
 thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–2586`).
 
+- The parameter is an **`ieWord`** (`Highlightable.h:57`), so C++ truncates the
+  lock difficulty at the call (`Highlightable.cpp:171`): `0x10064` is difficulty
+  **100** and `0x10000` is **0, a free pick**. The port narrows once with
+  `const difficulty = lockDifficulty & 0xffff` at entry (THF34-3, fixed r2127); retail
+  content never exceeds 150 (1 095 doors) / 101 (1 677 containers), so this only
+  bites a modded or corrupted ARE.
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
 - BG2: `stat = GetStat(IE_LOCKPICKING)`.
@@ -63,6 +69,10 @@ thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–
   (`Container.cpp:133–138`).
 
 ## Bashing — `Container::TryBashLock` (`Container.cpp:140–146`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–169`)
+
+The same **`ieWord lockDifficulty`** parameter (`Highlightable.h:56`), so the same
+16-bit truncation at entry (THF34-3, fixed r2127): `0x10064` bashes as
+difficulty 100 (the `lockDifficulty == 100` arm always fails) and `0x10000` as 0.
 
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
   `strmod[col*26 + clamp(str,0,25)]` + (`str == 18 && !RULES_3ED ?
@@ -97,6 +107,12 @@ lockDifficulty == 100`, where `adjLockDiff` starts as the lock difficulty
 
 ## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–238`)
 
+- The parameter is an **`int`** (`Highlightable.h:50`): a value whose signed form
+  is negative is _not_ caught by the cap below — it stays negative, `check` stays
+  ≤ 0 and nothing is detected (`Highlightable.cpp:215,222,231`). The port casts
+  with `skill | 0` at entry (THF34-2, fixed r2127). Both live callers already pass
+  a signed value (`FXOpcodes/handlers.js`, `GameControl.js`'s `256`), so the cast
+  is a law, not a live rescue.
 - Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]`.
   `CanDetectTrap` is **virtual** (base `Highlightable.h:21`: `return true`) —
   the overrides carry the law; see the section below.
@@ -108,6 +124,41 @@ lockDifficulty == 100`, where `adjLockDiff` starts as the lock difficulty
   `DS_FOUNDSECRET` and autopauses first (`Highlightable.cpp:259–267`), then
   ``trigger_detected` (0x54)` is queued, then `TrapFound` is displayed
   (`WHITE`, `FT_ANY`; :233–237).
+
+## The dice — `core->Roll`, and a seam nobody supplies reads as a constant (R17-TH-01, r2107)
+
+Every check in this page is one law: a skill value plus a die compared against a difficulty.
+
+| site            | oracle                      | shape                                                                   |
+| --------------- | --------------------------- | ----------------------------------------------------------------------- |
+| trap detect     | `Highlightable.cpp:231`     | `skill/2 + core->Roll(1, skill/2, 0)`, success on strict `>` difficulty |
+| 3ed trap detect | `Highlightable.cpp:224–229` | `skill * 7` (no die — capped later by the table)                        |
+| disarm, 2ed     | `Highlightable.cpp:288`     | `skill/2 + core->Roll(1, skill/2, 0) > TrapRemovalDiff`                 |
+| disarm, 3ed     | `Highlightable.cpp:281`     | `Roll(1, 20, 0) + skill >= 20 + TrapRemovalDiff/5`                      |
+| lockpick        | `Highlightable.cpp:143`     | `skill + Roll(1, 20, 0)` vs `LockDifficulty`, 100 always opens          |
+| lock bash       | `Highlightable.cpp:157`     | `skill + Roll(1, 20, 0)` (3ed: `Roll` + STR table)                      |
+| store steal     | `GUISTORE.py:1591–1600`     | `1d100 + StealFailureChance` vs Pick Pockets                            |
+
+`core->Roll(dice, size, add)` itself is four arms (`Interface.cpp:2250–2265`): `dice < 1` and
+`size < 1` answer `add`, `dice > 100` answers `add + dice*size/2`, otherwise one `RAND(1, size)`
+per die. The port's one implementation is `core/RNG.js` `roll()` and every seam
+(`mapServices.roll`, `StoreSession.sv.roll`, the `GemRB.Roll` binding) must delegate to it — the
+binding used to re-implement only the looping arm (`R17-TH-03`).
+
+**The failure this section exists for.** All four `Highlightable` call sites wrote
+`services.roll?.(…) ?? 0`, and the production map-services bag supplied no `roll` at all. The
+optional chain turned the wiring miss into a _plausible_ number: with `skill 60`, detect computed
+`30 + 0`, never exceeded a difficulty of 30, and no trap in the game could be found; every disarm
+roll was 0 as well, so every attempt failed and sprang the trap. Nothing logged. The ported
+function was right and the game was broken — **a die, a timer and an audio channel are
+`core->` calls, not optional services**: the live construction site must supply them, and a
+missing one is a logged wiring miss rather than a zero. Pinned by
+`r2107-round17-pins.test.js` (the seam changes the outcome, and `boot.js`'s `mapServices` literal
+carries `roll`).
+
+The same round moved the store's Pick Pockets read onto `GetCreatureStat`
+(`GUIScript.cpp:214–215`): with `RULES_3ED` and a skill stat, that returns `actor->GetSkill`, so an
+IWD2 thief steals against the skill rather than the raw stat (`R17-TH-02`).
 
 ## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`GameControl.js`, `Door.js`, `Container.js`, `InfoPoint.js`)
 
@@ -240,7 +291,7 @@ no per-tick detector behind it.
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
-(`Map`'s `#updateInfoPoints`, `Map.js:1056–1108`). For each trap region whose polygon (or bbox
+(`Map`'s `#updateInfoPoints`, `Map.js:1072`). For each trap region whose polygon (or bbox
 for the small clickable-radius regions) contains the actor:
 
 - `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).
@@ -379,14 +430,14 @@ active and an actor under the pointer, the click arms the mode the hover cursor
 already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 
 **Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
-`Door#getCursor` (`core/Scriptable/Door.js:219`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
+`Door#getCursor` (`core/Scriptable/Door.js:220`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
 `getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
 dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
 path (r1058). **Two links are still missing on the host side**: `GameControl` is not a
 `View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
 `Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
 default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
-the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:758`,
+the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:764`,
 `bottomPane = hudCanvas` at `:1566`, refreshed as `updateActionBar` at `:1473`) but the host
 routes no pointer events into the window manager, while the
 interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
@@ -408,6 +459,16 @@ The action rolls `1d100 + store StealFailure` against modified Pick Pockets.
 The skill must strictly beat the roll. Success moves one copy and marks it
 stolen. Failure applies `StealFailed` and closes the merchant
 (`GUIScript.cpp:11996–12031`).
+
+The skill is read with `GemRB.GetPlayerStat (pc, IE_PICKPOCKET)`
+(`GUISTORE.py:1591`), and that binding reports anything **above** `0x8000'0000`
+as its signed form (`int64_t StatValue` → `int32_t`, `GUIScript.cpp:6133–6136`;
+exactly `0x8000'0000` stays unsigned, and `0`/a positive skill is untouched).
+A pickpocket stat that wrapped negative — a `0x5C` "Pick Pockets Modifier" of
+−12 on skill 5 stores `0xFFFFFFF9` — is therefore **−7** for the comparison, so
+the store's `1d100` catches it. The port's `pickpocket` seam must be
+`getPlayerStat`, never the raw stat read (THF34-1, fixed r2127): reading the
+dword as 4 294 967 289 stole every time.
 
 ## XP + tables
 
@@ -494,8 +555,8 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4545`, read at
-`Actor.js:7189`; arrays of rows, row[0] =
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4553`, read at
+`Actor.js:7218`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by
 `thieving.skills.test.js`.

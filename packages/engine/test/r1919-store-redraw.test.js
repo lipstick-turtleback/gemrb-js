@@ -124,6 +124,11 @@ function mkStore({ items = 2, bag = false } = {}) {
 function mkSession(store) {
 	return {
 		store,
+		// no conditional stock in these fixtures: Store::GetRealStockSize/GetItem(idx, true)
+		// answer the whole list (Store.cpp:65–77, :162–180), so the view is the store itself.
+		stockView() {
+			return this.store.items;
+		},
 		game: { partyGold: 100 },
 		sv: { getItem: () => ITEM },
 		purchasePrice: () => 10,
@@ -171,6 +176,8 @@ function mkSvc(session, { gameType = "bg2ee", winInv = null } = {}) {
 		SetToken: (name, value) => tokens.set(name, value),
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ITEM,
 				getAnySprite: () => null,
 				getFactoryResource: () => null,

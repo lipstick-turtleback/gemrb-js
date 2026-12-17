@@ -504,7 +504,9 @@ test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground
 	const remote = new Container({ gameData: world.gameData });
 	remote.containerType = IE_CONTAINER_PILE;
 	remote.addItem(makeSlot("A"));
-	world.map.getPile = () => remote;
+	// The oracle resolves the pile through the tile map (`GUIScript.cpp:6929`), never through
+	// `Map::GetPile`, which would create one on a miss (found-issues INV-5, r2093).
+	world.map.tileMap = { getContainer: () => remote };
 	world.game.findPC = (id) => (id === 1 ? world.pc : null);
 	world.gs.getCurrentContainer = () => null;
 	changeContainerItem(world.gs, 1, 0, 1);

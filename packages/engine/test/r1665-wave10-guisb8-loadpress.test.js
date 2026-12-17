@@ -31,7 +31,7 @@ function add(window, id, control) {
 	return control;
 }
 
-function mkLoadWindow() {
+function mkLoadWindow({ portraits = 24 } = {}) {
 	const windows = new WindowManager();
 	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
 	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
@@ -44,7 +44,7 @@ function mkLoadWindow() {
 		add(root, 0x10000008 + row, new Label(new Region(50, row * 10, 40, 5)));
 		add(root, 0x10000010 + row, new Label(new Region(50, row * 10 + 5, 40, 5)));
 	}
-	for (let i = 0; i < 24; i++) button(root, 40 + i);
+	for (let i = 0; i < portraits; i++) button(root, 40 + i);
 	const modal = windows.createWindow(4, new Region(0, 0, 50, 50));
 	button(modal, 0);
 	button(modal, 1);
@@ -165,4 +165,35 @@ test("r1665: the scroll-wheel and row layout still bind (regression)", () => {
 		}),
 		true,
 	);
+});
+
+test("SVL-1 (r2104): a live campaign load still confirms and quits first (GUILOAD.py:112–114)", () => {
+	// `openLoadWindow` passes `loadReplacesSession: inGame`; the old branch preferred `onLoad`
+	// whenever that flag was set, so every *mid-game* load skipped AbandonGame — GemRB.QuitGame
+	// and the Interface::QuitGame tear-down — even though the confirmation was on screen.
+	const { windows, root, modal } = mkLoadWindow();
+	const { calls, services } = mkServices({ modal, ingame: true });
+	bindLoadWindow(root, { ...services, loadReplacesSession: true });
+	assert.equal(root.getControl(26).performAction(ControlAction.Click), true);
+	assert.equal(
+		windows.modalWindow(),
+		modal,
+		"the confirmation is up even with loadReplacesSession",
+	);
+	assert.deepEqual(calls, []);
+	modal.getControl(0).performAction(ControlAction.Click);
+	assert.deepEqual(calls, ["quitGame"], "AbandonGame, not the inline load");
+	updateTimers(Date.now() + 1);
+	assert.deepEqual(calls, ["quitGame", "load:Save 0", "startLoadScreen", "enterGame", "hardEndPL"]);
+});
+
+test("SVL-2 (r2104): the portrait block is min(6, MaxPartySize) wide (GUILOAD.py:55–56,95–97)", () => {
+	// A small party (MaxPartySize 4) uses a 4-wide block: ids 40 + row*4 + i. The window here
+	// only carries those 16 controls, so the old constant-6 stride reached 56/57 → null.
+	const { root } = mkLoadWindow({ portraits: 16 });
+	const { services } = mkServices({ modal: null, ingame: false });
+	assert.doesNotThrow(() => bindLoadWindow(root, { ...services, maxPartySize: 4 }));
+	// the default stays 6 when no variable is supplied
+	const six = mkLoadWindow({ portraits: 24 });
+	assert.doesNotThrow(() => bindLoadWindow(six.root, services));
 });

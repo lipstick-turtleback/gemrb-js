@@ -229,9 +229,12 @@ test("r1622 GC-10: IniSpawn::IniSpawn (IniSpawn.cpp:51–120) loads the area INI
 
 test("r1622 ST-6: profPoints follow the full LUProfsSelection law (:184–218)", () => {
 	// single class fighter, level 3 → 4, profs RATE=4, FIRST_LEVEL=4
+	// profs RATE/FIRST_LEVEL are read with GetValue(..., GTV_INT) — the signed reader
+	// (LUProfsSelection.py:187,191; one shared home since r2128).
 	const profs = {
 		getColumnIndex: (c) => (c === "RATE" ? 0 : c === "FIRST_LEVEL" ? 1 : -1),
 		getRowIndex: (name) => (name === "FIGHTER" ? 0 : -1),
+		queryFieldSigned: (row, col) => (col === 0 ? 4 : 4),
 		queryFieldUnsigned: (row, col) => (col === 0 ? 4 : 4),
 	};
 	// xplevel.2da stub: fighter thresholds 0/2000/.../ column i = level i+1 threshold

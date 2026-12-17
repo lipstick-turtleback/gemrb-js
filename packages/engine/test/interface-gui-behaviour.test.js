@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DF } from "../src/core/GUI/GameControl.js";
+import { PY_NONE_AS_INT } from "../src/core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../src/core/globals.js";
 import { handleGUIBehaviour } from "../src/core/Interface.js";
 
@@ -36,6 +37,18 @@ test("-1 opens the dialog then NextDialogState and resets to -3 (:1934–1948)",
 	const h = harness();
 	handleGUIBehaviour(h.gc, h.seams);
 	assert.deepEqual(h.calls, ["GUIWORLD.DialogStarted", "choose:-1", "GUIWORLD.NextDialogState"]);
+	assert.equal(h.vars.get("DialogChoose"), -3);
+});
+
+test("Py_NoneAsInt is forwarded as the option (the dialog stays), never as -2 (:1927–1941)", () => {
+	// GUIWORLD.py:71 copies a *missing* DialogOption, i.e. Python None →
+	// Py_NoneAsInt (GUIScript.cpp:3924). DialogHandler.cpp:406 then finds no such
+	// transition and returns false, so the dialog stays open — it must NOT look
+	// like the -2 close code, and the port must never hand the pump a JS null
+	// (null >>> 0 === 0 would run transition 0).
+	const h = harness(DF.IN_DIALOG, PY_NONE_AS_INT);
+	handleGUIBehaviour(h.gc, h.seams);
+	assert.deepEqual(h.calls, [`choose:${PY_NONE_AS_INT}`, "GUIWORLD.NextDialogState"]);
 	assert.equal(h.vars.get("DialogChoose"), -3);
 });
 

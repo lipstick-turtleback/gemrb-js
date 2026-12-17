@@ -54,8 +54,10 @@ test("r1672: read_samples hands out bounded chunks and reports the count it prod
 	assert.equal(reader.getChannels(), 1);
 	assert.equal(reader.getSampleRate(), 22050);
 	assert.equal(reader.getSampleCount(), 8);
-	// 8 samples at 8/1 channels and 22050 Hz → 8/22050 s ≈ 0.3628 ms.
-	assert.ok(Math.abs(reader.getLengthMs() - 0.3628) < 0.001, "GetLengthMs from samples/channels");
+	// 8 samples, 1 channel, 22050 Hz: `((8 / 1) * 1000) / 22050` is 0.3628 ms, and
+	// SoundMgr.h:29–35 both divides are INTEGER, so the answer is 0 — this pin used
+	// to assert the fraction, i.e. the port's own deviation (found-issues AUD-1).
+	assert.equal(reader.getLengthMs(), 0, "GetLengthMs truncates twice (SoundMgr.h:29–35)");
 
 	const out = new Int16Array(16);
 	// A request larger than one block still returns only what the block holds.

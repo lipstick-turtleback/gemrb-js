@@ -138,6 +138,8 @@ function harness({
 		getGame: () => game,
 		getVar: () => enhancements,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({
 				ItemResRef: SWORD,
 				ItemType: 0,

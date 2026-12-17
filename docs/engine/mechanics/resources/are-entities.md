@@ -121,8 +121,8 @@ The tile object is the one record whose reader and writer disagree upstream:
 `PutTiles` (`AREImporter.cpp:2493–2508`) writes `openCount` and `closedCount` as
 dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
 more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
-purpose — reader `0x68` (`AREFormat.js:925`), writer `0x6C`
-(`AREFormat.js:1402–1410`) — and the writer half is pinned by
+purpose — reader `0x68` (`AREFormat.js:928`), writer `0x6C`
+(`AREFormat.js:1405–1413`) — and the writer half is pinned by
 `packages/engine/test/are-write.test.js:341`. Consequence: a tile record written
 by GemRB reads back four bytes short per record, so only its count survives a
 round-trip.
@@ -264,6 +264,24 @@ order is startchance _then_ skipcycle, the struct declares them the other way
 round — palette ResRef(8), unknown dword. Record-relative offsets:
 flags 52, height 56, transparency 58, startFrameRange 60.
 
+**The live order is not the file order, and it is not stable across loads.**
+`GetAreaAnimation` hands each record to `Map::AddAnimation` as it reads it
+(`AREImporter.cpp:1226`), and that insert is an ordering pass (`Map.cpp:1588–1598`):
+scan from the front, stop at the first element whose `GetHeight()` is _not_ smaller,
+insert there. A height already in the list therefore lands **before** its equals, so a
+run of equal heights comes out reversed with respect to the file, and a shipped ARE that
+is not height-sorted (AR0602: 30 records starting with twelve `BUBBLES2`) is re-sorted on
+load. `GetHeight()` is the record's `height` except for a `Background` record
+(`0x100`), which answers `ANI_PRI_BACKGROUND` = -9999 (`AreaAnimation.h:18`,
+`AreaAnimation.cpp:124–127`) — one bucket ahead of every real height, negatives included.
+`PutAnimations` writes the live order back (`:2282–2314`), so the next load reverses those
+runs again: the order **flips every load and back every second one** (period 2), which is
+upstream's own behaviour, not a save bug (round 43 measured 14/14 against a transcription
+of the loop over three real cycles —
+[audit](../../archive/audits/audit-round43-area-animation-order-2026-12-16.md), pin
+`r2137-round43-area-animation-order.test.js`). `UseAsLibrary` skips the pass entirely
+(`Map.cpp:1588`, `push_back`).
+
 ### 3.8 Automap notes (`AREImporter.cpp:1262`, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
@@ -306,9 +324,9 @@ Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
-`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:599`,
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:619`,
 `AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
-true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:437–447`) →
+true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:444–454`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.
 `207` is NOTDOOR (ACTOR|AREAMASK), so the actor stamps survive the repaint;
 `pmdflags` is `DOOR_IMPASSABLE` (32) for a TRANSPARENT door and
@@ -341,7 +359,7 @@ the repository fixture, so that row is checked in every run. Model + BashDoor
 law: `mechanics/scripting/bcs-interpreter.md` §13; open/close state machine:
 `mechanics/world/doors.md`.
 
-## 4. Port mapping (grb-js)
+## 4. Port mapping (GemRB.js)
 
 [AREFormat.js](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) exposes parseAre for the header, parseAreEntities for section records, actorCreBytes for embedded creatures and serializeAre for writing. The [area importer](../../../../packages/engine/src/plugins/AREImporter/AREImporter.js) connects entity data to [Map](../../../../packages/engine/src/core/Map.js). Offsets are recomputed on write. The serializer preserves selected raw fields, with explicit exceptions including the rest label and extension. Compare [writer tests](../../../../packages/engine/test/are-write.test.js) and [real-data checks](../../../../packages/engine/test/are-write-real.test.js).
 

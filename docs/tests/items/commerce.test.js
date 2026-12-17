@@ -188,7 +188,7 @@ test("a quote is not a transfer: an unbought category still prices at 40 gp", ()
 	assert.equal(game.partyGold, 500);
 });
 
-test("identify: the flag is set, no gold moves in the session, refusals are named", () => {
+test("identify: the flag is set, nothing is refused, no gold moves in the session", () => {
 	const { sess, game } = session();
 	const item = { ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: 0 };
 	const pc = { inventory: { getSlotItem: () => item } };
@@ -197,13 +197,15 @@ test("identify: the flag is set, no gold moves in the session, refusals are name
 	assert.equal(item.Flags & IE_INV_ITEM.IDENTIFIED, IE_INV_ITEM.IDENTIFIED);
 	// GUISTORE.py:1471,1481 debits IDPrice * len(toID) one layer up, in the GUI script
 	assert.equal(game.partyGold, 500, "IdentifyItem itself never charges");
-	assert.deepEqual(sess.identify(pc, 0), { ok: false, reason: "identified" });
+	// ChangeStoreItem(..., ID) answers ASI_SUCCESS with a bare bit-set: no already-identified
+	// test and no store-flag test (GUIScript.cpp:7541–7552; STORE17-F4, r2107). The ID flag
+	// only enables the footer button (:7098–7099).
+	assert.deepEqual(sess.identify(pc, 0), { ok: true });
 
 	const noId = session({ rec: { flags: StoreActionFlags.Buy | StoreActionFlags.Sell } });
 	const fresh = { ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: 0 };
 	assert.deepEqual(noId.sess.identify({ inventory: { getSlotItem: () => fresh } }, 0), {
-		ok: false,
-		reason: "no-identify",
+		ok: true,
 	});
-	assert.equal(fresh.Flags & IE_INV_ITEM.IDENTIFIED, 0);
+	assert.equal(fresh.Flags & IE_INV_ITEM.IDENTIFIED, IE_INV_ITEM.IDENTIFIED);
 });

@@ -22,6 +22,7 @@ import { IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
+import { FEAT } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
 import { EXTRASETTINGS, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
@@ -1588,7 +1589,10 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 		// :759–768 — casting failure, with armored arcana eating into the misc bonus
 		const failure = svc.GetSpellFailure(pc);
 		let total = failure.Total;
-		const arcana = 5 * svc.HasFeat(pc, IE.IE_FEAT_ARMORED_ARCANA); // :765
+		// :765 — `FEAT_ARMORED_ARCANA` is the *feat index* (ie_feats.h:4), not the stat id
+		// `IE_FEAT_ARMORED_ARCANA` (102, a HasFeat row). Passing the stat id answered −1, so the
+		// row always showed a bogus "+5%" (found-issues PST-SAVE-1).
+		const arcana = 5 * svc.HasFeat(pc, FEAT.FEAT_ARMORED_ARCANA); // :765
 		const armor = 5 * (failure.Armor + failure.Shield); // :766
 		let other = armor - arcana; // :767
 		// :764–767 — account for armored arcana only if it doesn't cause a negative value

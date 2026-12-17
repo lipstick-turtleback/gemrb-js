@@ -43,7 +43,9 @@ import {
 	getSlotType,
 	hasSpecialItem,
 	hasSpecialSpell,
+	ITM_ACTIONS,
 	isDraggingItem,
+	itemFunction,
 	PY_BINDINGS,
 	setBAM,
 	setItemIcon,
@@ -232,13 +234,12 @@ function identifyItemWindow(svc, pc, entry, nativeSlot) {
 	window.displayModal(ModalShadow.Gray);
 }
 
-/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of GemRB.GetItem(). */
-export const ITM_ACTIONS = Object.freeze({
-	DRINK: 1, // potions
-	READ: 2, // scrolls
-	STUFF: 4, // containers
-	SELECT: 8, // items with more abilities
-});
+/**
+ * `ITM_ACTIONS` and `itemFunction` now live in the binding module, beside the `GemRB.GetItem`
+ * dict builder that reads them (round 39, `INV-36`: one home per law). Re-exported here for
+ * the script-side readers that predate the dict.
+ */
+export { ITM_ACTIONS, itemFunction };
 
 /** InventoryCommon.py:462–466: only mages and some bards learn spells from scrolls. */
 function scrollLearnerClass(pc) {
@@ -663,8 +664,17 @@ export function openItemAmountWindow(svc, button, ground) {
 	}
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
-	if (!(item?.MaxStackAmount > 1 && entry.Usages0 > 1)) return;
-	stackAmount = entry.Usages0; // :696–699
+	// :694–695 — "is it stackable at all?" returns *before* StackAmount is read, so this exit
+	// owes no repaint.
+	if (!(item?.MaxStackAmount > 1)) return;
+	stackAmount = entry.Usages0; // :697–700
+	// :701–703 — a stack of one is not split, but the emergency drop above may have changed
+	// the slot, so this exit *does* redraw it (DRAG22-F3: the port folded both tests into one
+	// and skipped the UpdateSlot).
+	if (stackAmount <= 1) {
+		updateSlot(svc, pc, slot - 1);
+		return;
+	}
 	// InventoryCommon.py:705 — the item amount window lives in the GUIINV pack.
 	const window = svc.loadWindow(4, "GUIINV");
 	itemAmountWindow = window;
@@ -673,15 +683,9 @@ export function openItemAmountWindow(svc, button, ground) {
 	const icon = window.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(gs, icon, entry.ItemResRef);
-	const displayIcon = window.getControl(7);
-	if (displayIcon && item.DescriptionIcon) {
-		displayIcon.setFlags(
-			ButtonFlags.NO_IMAGE | (svc.isEE ? 0 : ButtonFlags.CENTER_PICTURES),
-			BitOp.OR,
-		);
-		displayIcon.setState(ButtonState.LOCKED);
-		setItemIcon(gs, displayIcon, entry.ItemResRef, 2);
-	}
+	// The split window has no description icon: upstream touches only controls 0, 6, 4, 3, 2, 1
+	// here, and the DescriptionIcon paint belongs to the *item info* window (:1062, ported
+	// below). The port painted it here too, an invented extra graphic (r2112 DRAG22-F2).
 	const edit = window.getControl(6);
 	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
 	// :722–724 — IWD2 is the only game whose amount field is 40×40.
@@ -1029,7 +1033,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			svc.getString(strrefs[3]),
-			itemPress(window, () => svc.UseItem(pc, nativeSlot, 0, 5)),
+			itemPress(window, () => svc.UseItem(pc, slot, 0, 5)),
 		);
 	} else if (read) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
@@ -1080,7 +1084,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			svc.getString(4373),
-			itemPress(window, () => svc.UseItem(pc, nativeSlot, 0, 5)),
+			itemPress(window, () => svc.UseItem(pc, slot, 0, 5)),
 		);
 	}
 	const headers = item.extHeaders.slice(0, 3);
@@ -1150,43 +1154,6 @@ function cycleDisplayItem(svc, slot, direction) {
 		slot,
 		direction,
 	);
-}
-
-/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
- * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
- * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
- * `gs.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
- * (GUIScript.cpp:9181); an unresolved ref keeps opcode -1, so the scroll stays unread —
- * upstream's own behavior before the table binds. */
-export function itemFunction(gs, item, resref = item?.Name ?? "") {
-	let function_ = 0;
-	let spell = null;
-	if (gs.itemTypes.checkItemType(item, SLOT.SCROLL)) {
-		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
-		const headers = item.extHeaders;
-		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
-			const learn = gs.resolveEffect?.("Spell:Learn") ?? -1;
-			const feature = headers[1].features[0];
-			if (feature.Opcode === learn) {
-				function_ |= ITM_ACTIONS.READ;
-				spell = feature.Resource;
-			}
-		}
-	} else if (item.extHeaders.length > 1) {
-		function_ |= ITM_ACTIONS.SELECT;
-	}
-	if (gs.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
-	if (
-		gs.itemTypes.checkItemType(item, SLOT.BAG) &&
-		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
-		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
-		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
-		// left CAN_STUFF off for every real item (FA-58).
-		gs.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
-	) {
-		function_ |= ITM_ACTIONS.STUFF;
-	}
-	return { function: function_, spell };
 }
 
 /** The PST per-party-member strref offsets (InventoryCommon.py:920–926). */

@@ -331,10 +331,18 @@ export function bg2TimeStruct() {
  * Schedule (Core.cpp:259–262) + SCHEDULE_MASK (globals.h:158) — hours are
  * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
  */
+/**
+ * SCHEDULE_MASK (includes/globals.h:158) — the one home for the half-hour-offset hour
+ * bit. AmbientMgr used to inline this mask, a second copy of the same law (CLK25-04, r2115).
+ * @param {number} time GameTime (ieDword)
+ * @param {{ hour_size: number, getHour: (t: number) => number }} timeStruct the TimeStruct
+ */
+export function scheduleMask(time, timeStruct) {
+	// GetHour takes unsigned int (Interface.h:115), including at game start.
+	return 1 << timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);
+}
+
 /** Schedule (Core.cpp:259–262) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
 export function schedule(scheduleBits, time, timeStruct) {
-	// GetHour takes unsigned int (Interface.h:115), including at game start.
-	const hour = timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);
-	const mask = 1 << hour;
-	return (scheduleBits & mask) !== 0;
+	return (scheduleBits & scheduleMask(time, timeStruct)) !== 0;
 }

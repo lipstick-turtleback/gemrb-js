@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+	<title>GemRB.js</title>
+	<rect width="40" height="40" rx="9" fill="#11191e"/>
+	<path transform="translate(4 4)" d="M16 1 29 9 25 22 16 31 7 22 3 9Z M3 9l13 5 13-5M16 1l-6 10 6 20 6-20Z" fill="none" stroke="#edc68a" stroke-width="2" stroke-linejoin="round"/>
+</svg>

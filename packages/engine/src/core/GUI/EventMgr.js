@@ -445,7 +445,10 @@ export class EventMgr {
 		} else if (mask & AllKeyMask) {
 			if (e.type === EventType.KeyDown) {
 				if (e.keycode === this.repeatKey && e.time <= this.lastKeyDown + this.DPDelay) {
-					this.repeatCount++;
+					// `static unsigned char repeatCount` (EventMgr.cpp:190): the counter wraps at 255, so
+					// a long-held key re-fires the hotkey chain every 256 presses instead of growing
+					// without bound (KEY30-3, r2122). `& 0xff` is the `unsigned char` store.
+					this.repeatCount = (this.repeatCount + 1) & 0xff;
 				} else {
 					this.repeatCount = 1;
 				}
@@ -498,7 +501,11 @@ export class EventMgr {
 						e.time <= this.lastMouseDown + this.DCDelay &&
 						withinRadius(this.mouseRepeatPos, pos, MOUSE_CLICK_RADIUS)
 					) {
-						this.mouseRepeatCount++;
+						// `static unsigned char repeatCount` (EventMgr.cpp:252,265,276): the counter
+						// wraps at 255, so the 256th press in a row stores 0 and the 257th 1 —
+						// exactly the keyboard branch above (`& 0xff` is the `unsigned char` store;
+						// GCI56-1, r2149).
+						this.mouseRepeatCount = (this.mouseRepeatCount + 1) & 0xff;
 					} else {
 						this.mouseRepeatCount = 1;
 					}

@@ -10,7 +10,7 @@
 // claim is never checked. r2211 repaired every one of them and this gate keeps it that way.
 //
 // Rules:
-//   - every markdown file under `docs/`, plus `README.md` and `AGENTS.md`, is scanned;
+//   - every markdown file under `docs/`, plus `README.md`, `CONTRIBUTING.md` and `AGENTS.md`, is scanned;
 //   - code fences and inline code are stripped first (a `foo[bar](...)` in a snippet is not a link);
 //   - `http(s):`, `mailto:` and `file:` targets are out of scope;
 //   - a target is resolved against the page's own directory, percent-decoded, anchor and title
@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const SCAN_DIRS = ["docs"];
-export const SCAN_FILES = ["README.md", "AGENTS.md"];
+export const SCAN_FILES = ["README.md", "CONTRIBUTING.md", "AGENTS.md"];
 /** A broken-link run this high means the scanner broke, not the docs. */
 export const FLOOR = 1500;
 /** Same for anchors: the heading scan must keep seeing them. */

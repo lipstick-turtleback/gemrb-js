@@ -182,12 +182,15 @@ export class Window extends ScrollView {
 		return new Region(0, 0, this.frame.w, this.frame.h);
 	}
 
-	/** SizeChanged (Window.cpp:121–124). */
-	setFrame(r) {
-		const oldW = this.frame.w;
-		const oldH = this.frame.h;
-		super.setFrame(r);
-		if (oldW !== this.frame.w || oldH !== this.frame.h) this.recreateBuffer();
+	/** SizeChanged (Window.cpp:121–124 — `void Window::SizeChanged(const Size&)
+	 * { RecreateBuffer(); }`), fired by the virtual `View::SetFrameSize` (View.cpp:631).
+	 * It used to be folded into an override of `setFrame`, which only fired when the resize
+	 * arrived as `setFrame`: four call sites resize a window with `setFrameSize` directly
+	 * (the BG2:EE container loot window, the message pane's minimise/restore, IWD2's
+	 * inventory), and those kept the old back buffer — frame 200×40 over a 200×90 buffer,
+	 * with the scaled layer stale too (VIRTS17-F1, r2107). */
+	sizeChanged(_oldSize) {
+		this.recreateBuffer();
 	}
 
 	/** FlagsChanged (Window.cpp:126–137) — toggling AlphaChannel switches the
@@ -261,6 +264,31 @@ export class Window extends ScrollView {
 		}
 	}
 
+	/**
+	 * DrawBackground (View.cpp:204–235) for a window — the layer rebuild.
+	 *
+	 * Port deviation (owner directive 2026-12-15; rules 11/25). Upstream erases a
+	 * repainting window only by re-blitting its background art (`View::DrawBackground`
+	 * → `BlitSprite`, and `Video::BlitSprite` always ORs `BlitFlags::BLENDED`,
+	 * Video.cpp:201). The shipped BG2:EE panes are *translucent* 32-bit
+	 * art — the message pane's MOS (PVRZ V2) has alpha 202 in its text region — so
+	 * the erase leaves `1 − a` of the previous frame behind: every scrolled or
+	 * dialog line keeps a fading copy of the last four frames ("3–4 semi-transparent
+	 * previous frames"). Nothing else clears a window: its back buffer is a
+	 * persistent layer (Window.cpp:139–148) that only the background redraws.
+	 *
+	 * So the drawing target (`scaleBuffer` when WillDraw pushed one, else the back
+	 * buffer, Window.cpp:170–179) is cleared before the art is blitted, and a
+	 * repaint rebuilds the layer exactly like a fresh one. `VideoBuffer::Clear` is
+	 * upstream's own API (Video.h:42–43); the buffer is transparent afterwards, which
+	 * is what a `DISPLAY_ALPHA` window (Window.h:61, :139) needs to stay see-through
+	 * instead of accumulating. Pinned by gui-window-erase.test.js.
+	 */
+	drawBackground(video, frame = this.drawingFrame()) {
+		(this.scaleBuffer ?? this.backBuffer)?.clear?.();
+		super.drawBackground(video, frame);
+	}
+
 	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
 	 * buffer back for the manager's explicit composite (the modal path). */
 	drawWithoutComposition(video) {
@@ -298,12 +326,16 @@ export class Window extends ScrollView {
 		if (buf) this.video?.destroyBuffer(buf);
 	}
 
-	/** ~Window (Window.h: the backBuffer/scaleBuffer members die with it): release both. */
+	/** ~Window (Window.h: the backBuffer/scaleBuffer members die with it): release both,
+	 * then run the ~View pass (View.cpp:35–47) so every control's own destructor fires — for
+	 * a Button that is its global hotkey leaving the EventMgr table (found-issues
+	 * KEYS-FOCUS-2). */
 	dispose() {
 		this.releaseBuffer(this.scaleBuffer);
 		this.releaseBuffer(this.backBuffer);
 		this.scaleBuffer = null;
 		this.backBuffer = null;
+		super.dispose();
 	}
 
 	/** UseScaleBuffer(percent, force) (Window.cpp:718–735): recreate a scaled
@@ -714,11 +746,18 @@ export class Window extends ScrollView {
 				this.hoverView = target;
 				return inside || Boolean(tracking);
 			case EventType.MouseUp: {
+				// Window.cpp:582–584 — a null hit is retargeted to the window BEFORE
+				// DispatchMouseUp, which is load-bearing twice: the release still reaches
+				// the window (and its eventProxy), and `trackingView == target` succeeds
+				// when the press tracked the window itself (a panel click). Comparing the
+				// raw null instead skipped both (found-issues GUI-1: the Container
+				// window's proxy never closed it on a panel click).
+				const upTarget = target ?? this;
 				// DispatchEvent's first switch (Window.cpp:585–588) absorbs a disabled
 				// target BEFORE DispatchMouseUp's drag test (:404–407) — the release
 				// over a disabled target can complete no drop. A tracked control that
 				// became disabled is still reset (port-side cancel unwind).
-				if (target?.isDisabled()) {
+				if (upTarget !== this && upTarget.isDisabled()) {
 					if (tracking?.isDisabled()) this.cancelPointerTracking();
 					return true;
 				}
@@ -728,11 +767,11 @@ export class Window extends ScrollView {
 				// (DispatchEvent, Window.cpp:582–584), so nothing here assumes a control.
 				if (
 					this.drag &&
-					this.drag.dragView !== target &&
-					target?.acceptsDragOperation?.(this.drag)
+					this.drag.dragView !== upTarget &&
+					upTarget.acceptsDragOperation?.(this.drag)
 				) {
-					this.drag.dropView = target;
-					target.completeDragOperation?.(this.drag);
+					this.drag.dropView = upTarget;
+					upTarget.completeDragOperation?.(this.drag);
 				} else if (tracking) {
 					// Window.cpp:410–412 — `if (trackingView == target ||
 					// trackingView->TracksMouseDown()) trackingView->MouseUp(...)`.
@@ -743,7 +782,7 @@ export class Window extends ScrollView {
 					// panes, a scrollview): the control never got its MouseUp, so its
 					// dictionary value was never written and its Click action never ran
 					// (found-issues 13: the spellbook level tabs did nothing).
-					if (!tracking.isDisabled() && (tracking === target || tracking.tracksMouseDown()))
+					if (!tracking.isDisabled() && (tracking === upTarget || tracking.tracksMouseDown()))
 						this.#dispatchMouse(tracking, "onMouseUp", pos, event);
 					// Port addition (kept from the earlier port, now that it no longer
 					// swallows the dispatch): several cases fire nothing upstream — a
@@ -752,10 +791,8 @@ export class Window extends ScrollView {
 					// pressed until the next hover. Unwind the press; no action fires.
 					else this.cancelPointerTracking();
 				} else {
-					// Window.cpp:413–414 — no tracking view: dispatch to the target under
-					// the cursor (the window itself when the release is outside every
-					// control).
-					this.#dispatchMouse(target, "onMouseUp", pos, event);
+					// Window.cpp:413–414 — no tracking view: the (retargeted) hit takes it.
+					this.#dispatchMouse(upTarget, "onMouseUp", pos, event);
 				}
 				// Window.cpp:417–418 — `drag = NULL` runs the operation's "destructor"
 				// (the DragDropSource/DragDropDest actions, then the source's

@@ -55,6 +55,7 @@ import {
 	adjustWindowVisibility,
 	cantUseSpellbookWindow,
 	getGuiSpellButtonCount,
+	getPlayerName,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { hasSorcererBook } from "./Spellbook.js";
@@ -156,7 +157,8 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 		setTextRef(caption, 12137, svc);
 	}
 
-	setTextRef(win?.getControl(0x10000035), pc?.getName?.() ?? "", svc); // GetPlayerName(pc, 0)
+	// GUIPR.py:94–96 — `GetPlayerName (pc, 0)` is the short name (REC-1, r2148).
+	setTextRef(win?.getControl(0x10000035), getPlayerName(pc, 0), svc);
 
 	const sorcerer = hasSorcererBook(pc) > 0;
 	const memCnt = pc ? getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false) : 0;

@@ -221,9 +221,9 @@ test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and 
 	a.setFeat(last, BitOp.OR);
 	const word = IE.IE_FEATS1 + (last >> 5);
 	assert.equal(a.BaseStats[word] & (1 << (last & 31)), 1 << (last & 31));
-	const snapshot = [...a.BaseStats];
+	const snapshot = Array.from(a.BaseStats);
 	a.setFeat(Feat.count, BitOp.OR);
-	assert.deepEqual(a.BaseStats, snapshot, "out-of-range feats are ignored");
+	assert.deepEqual(Array.from(a.BaseStats), snapshot, "out-of-range feats are ignored");
 });
 
 test("a feat index outside 0–255 wraps to its low byte, because the enum is uint8_t (ie_feats.h:12)", () => {
@@ -232,10 +232,10 @@ test("a feat index outside 0–255 wraps to its low byte, because the enum is ui
 	// \`enum class Feat : uint8_t\`, so -1 becomes 255 and is out of range — it must not fold into a
 	// live bit of the last feats word (found-issues FEAT-1).
 	const a = new Actor();
-	const snapshot = [...a.BaseStats];
+	const snapshot = Array.from(a.BaseStats);
 	a.setFeat(-1, BitOp.OR);
 	a.setFeatValue(-1, 5);
-	assert.deepEqual(a.BaseStats, snapshot, "0xffffffff is feat 255, above Feat.count");
+	assert.deepEqual(Array.from(a.BaseStats), snapshot, "0xffffffff is feat 255, above Feat.count");
 	assert.equal(a.getFeat(-1), -1, "and reads back as out of range too");
 
 	// The wrap is the storage, not a clamp: -200 is 56 in a uint8_t, so it is a real feat.

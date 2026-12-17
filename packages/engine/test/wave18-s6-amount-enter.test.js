@@ -65,6 +65,11 @@ function mkSvc(pc, amountWindow) {
 			getRealStockSize: () => 1,
 			Capacity: 0,
 		},
+		// Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180): this fixture's
+		// store holds no conditional stock, so the trigger-aware view is the whole list.
+		stockView() {
+			return this.store.items;
+		},
 		game: { partyGold: 100, addGold() {} },
 		sv: {
 			getItem: (ref) => ({ Name: ref, ItemResRef: ref, MaxStackAmount: 1, getItemName: () => 100 }),
@@ -98,6 +103,7 @@ function mkSvc(pc, amountWindow) {
 					MaxStackAmount: 1,
 					getItemName: () => 100,
 				}),
+				freeItem() {},
 				getAnySprite: () => null,
 				getFactoryResource: () => null,
 				exists: () => false,

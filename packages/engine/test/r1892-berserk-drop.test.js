@@ -98,6 +98,8 @@ function harness({ berserkAfterEquip = true, slot = 1 } = {}) {
 		getGame: () => gs.game,
 		getVar: () => 0,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			GoldResRef: "GOLD",
 			getItem: () => item(),
 			getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 8, h: 8 } }),

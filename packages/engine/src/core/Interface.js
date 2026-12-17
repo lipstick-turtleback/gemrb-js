@@ -22,17 +22,18 @@ import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.j
 import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
 import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { setPvrzPageSource } from "../plugins/PVRZImporter/PVRZImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
-import { FT, GUIColors } from "./DisplayMessage.js";
+import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
 import { Control, ControlType, INVALID_VALUE } from "./GUI/Control.js";
-import { EventMgr } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
+import { EventMgr, EventType, GEM_MOD } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
 import { DF, GameControl, ScreenFlags } from "./GUI/GameControl.js";
 import { globalColorCycle } from "./GUI/GUIAnimation.js";
 import {
@@ -40,6 +41,7 @@ import {
 	getScriptingView,
 	getViews,
 	getWindow,
+	setGuiDictionary,
 	setLabelFeatureProvider,
 	viewAddAlias,
 } from "./GUI/GUIScriptInterface.js";
@@ -71,6 +73,7 @@ import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { CFGCache, Verbal } from "./Scriptable/Actor.js";
 import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { ScriptEngine } from "./ScriptEngine.js";
 import { Spellbook } from "./Spellbook.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
@@ -296,8 +299,10 @@ export class ItemTypeTable {
 		}
 		// if actor is supplied, check its usability fields
 		if (actor) {
-			const str = actor.disabled?.(item.Name, item.ItemType) ?? -1; // custom strings
-			if (str !== -1 && !equipped) {
+			// Interface.cpp:2957–2959 — `ieStrRef str = actor->Disabled(...)`; the test is
+			// `str != ieStrRef::INVALID`, i.e. the *unsigned* all-ones sentinel (INV-8, r2140).
+			const str = actor.disabled?.(item.Name, item.ItemType) ?? ieStrRef.INVALID; // custom strings
+			if (!isInvalidStrRef(str) && !equipped) {
 				if (feedback) say(str, true);
 				return 0;
 			}
@@ -1283,7 +1288,8 @@ export function resetLists() {
 }
 
 // Interface::DeathVarFormat (Interface.cpp:169): the death-variable format
-// string; LoadGame arms IWD2's "_DEAD{}" when the game has the feature (:584–586).
+// string; the Interface constructor arms IWD2's "_DEAD{}" for a game with
+// GFFlags::IWD2_DEATHVARFORMAT (Interface.cpp:584–586, inside `Interface::Interface` :281).
 const IWD2DeathVarFormat = "_DEAD{}"; // :168
 let deathVarFormat = "SPRITE_IS_DEAD{}"; // :169
 
@@ -1292,7 +1298,7 @@ export function getDeathVarFormat() {
 	return deathVarFormat;
 }
 
-/** LoadGame's arm (:584–586) — switch to the IWD2 format when the game flags it. */
+/** The Interface constructor's arm (:584–586) — switch to the IWD2 format when the game flags it. */
 export function setDeathVarFormatFromFeature(hasFeature) {
 	if (hasFeature?.(GFFlags.IWD2_DEATHVARFORMAT)) deathVarFormat = IWD2DeathVarFormat;
 	else deathVarFormat = "SPRITE_IS_DEAD{}";
@@ -1364,7 +1370,11 @@ export function setCurrentStore(resName, owner = 0, { gamedata = null, game = nu
 		varsStore.set("BARTER_PC", 0); // Interface.cpp:3529–3532
 		return null;
 	}
-	varsStore.set("BARTER_PC", game?.getSelectedPCSingle?.() ?? 0); // Interface.cpp:3533–3534
+	// Interface.cpp:3534 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())`: the **int**
+	// overload, i.e. `Game::SelectedSingle` (a party slot), not the Actor. Storing the actor
+	// object left `PortraitWindow`'s `=== pcID` compare permanently false, so the bartering
+	// portrait icon (155) could never appear (party20-F1, r2110).
+	varsStore.set("BARTER_PC", game?.selectedSingle ?? 0);
 	if (owner) currentStore.setOwnerID?.(owner); // Interface.cpp:3535–3537
 	return currentStore;
 }
@@ -1397,12 +1407,15 @@ export function setCutSceneRunner(runner) {
 /**
  * Interface::SetCutSceneMode (Interface.cpp:2435–2448): GameControl gets the
  * mode, GUI chrome toggles with the mode (`ToggleViewsVisible(!active,
- * "HIDE_CUT")` — no game member here, unlike the EF_CONTROL slice), entering
- * closes the top window, and **exiting clears the runner**.
+ * "HIDE_CUT")`, which also moves `Game::ControlStatus`'s `CS_HIDEGUI` bit —
+ * `Interface.cpp:1841–1843`), entering closes the top window, and **exiting
+ * clears the runner**. The `game` seam is what raises/lowers `CS_HIDEGUI`;
+ * without it the views hid but the status bit never changed, so a later
+ * `EF_CONTROL` re-showed the HIDE_CUT group inside a cutscene (SCENE23-F1).
  */
-export function setCutSceneMode(active, { gameControl = null, runGUI = null } = {}) {
+export function setCutSceneMode(active, { gameControl = null, runGUI = null, game = null } = {}) {
 	gameControl?.setCutSceneMode?.(Boolean(active)); // Interface.cpp:2437–2440
-	toggleViewsVisible(!active, "HIDE_CUT"); // Interface.cpp:2441
+	toggleViewsVisible(!active, "HIDE_CUT", game); // Interface.cpp:2441 → :1839–1847
 	if (active) {
 		runGUI?.("GUICommonWindows", "CloseTopWindow"); // Interface.cpp:2443–2445
 	} else {
@@ -1895,7 +1908,10 @@ export function getString(strref, options, seams = getStringSeams ?? {}) {
 	if (hasFeature?.(GFFlags.ALL_STRINGS_TAGGED)) {
 		opts |= STRING_FLAGS.RESOLVE_TAGS;
 	}
-	if (strings2 && strref !== ieStrRef.INVALID && strref & ieStrRef.ALTREF) {
+	// `str != ieStrRef::INVALID` in the *unsigned* spelling: a JS `-1` is the same sentinel and
+	// `-1 & ALTREF` is truthy, so the signed compare sent GetString(-1) to dialogf.tlk where the
+	// oracle reads the main table (round-50 MW50-3, the fifth sentinel case).
+	if (strings2 && !isInvalidStrRef(strref) && strref & ieStrRef.ALTREF) {
 		return strings2.getString(strref, flags | opts);
 	}
 	return getStringFrom(strref, flags | opts);
@@ -3656,6 +3672,9 @@ export class ItemDragOp extends DragOp {
 		this.cursor = icon
 			? (gameData.getAnySprite(icon, -1, 1, true) ?? gameData.getBAMSprite(icon, -1, 0, true))
 			: null;
+		// Interface.cpp:190 — `gamedata->FreeItem(i, item->ItemResRef, false)` right after the
+		// two icon lookups: a drag start must not pin the ITM in the cache (INV-31).
+		if (itm) gameData.freeItem(itm, item.ItemResRef, false);
 		// Interface.cpp:195–196 — "FIXME: this VarName is not consistent": the dummy
 		// source control is bound to the GUI variable "itembutton", the only
 		// variable-binding an interface drag ever carries.
@@ -4061,9 +4080,60 @@ export function createTooltip(displaymsg) {
 }
 
 /** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested (interface-handleflags.test.js). */
+/** The EventMgr the ctor's console hotkey is registered on (LI57-5). */
+let interfaceHotKeyOwner = null;
+
 export function setNextScript(script) {
 	nextScript = String(script);
 	quitFlag |= QuitFlags.CHANGESCRIPT;
+}
+
+/**
+ * The Interface ctor's Ctrl+Space console hotkey (Interface.cpp:660–671):
+ * `EventMgr::RegisterHotKeyCallback(ToggleConsole, ' ', GEM_MOD_CTRL)` on KeyDown.
+ *
+ * Upstream's EventMgr is a static singleton, so the constructor registers exactly
+ * one callback in the process's life. The port's EventMgr belongs to the host and
+ * the host attaches it on every boot, so a repeated attach used to *append* a
+ * second identical callback (LI57-5): two toggles per press, three after the third
+ * attach. The registration is therefore pinned to the instance it was made on — a
+ * repeat for the same instance is a no-op, and a different instance takes it over
+ * (unregister, then register), which is what "one static EventMgr" means here.
+ *
+ * @param {object|null} events the host's EventMgr (needs registerHotKeyCallback)
+ * @param {(module: string, fn: string) => unknown} [runConsole] `guiscript->RunFunction`
+ * @returns {boolean} whether the hotkey is registered on `events`
+ */
+export function registerInterfaceHotKeys(events, runConsole = null) {
+	if (typeof events?.registerHotKeyCallback !== "function") return false;
+	if (interfaceHotKeyOwner?.events === events) return true; // already on this instance
+	if (interfaceHotKeyOwner) {
+		// A new instance replaced the old one: move the callback, never duplicate it.
+		interfaceHotKeyOwner.events?.unRegisterHotKeyCallback?.(
+			interfaceHotKeyOwner.cb,
+			0x20 /* ' ' */,
+			GEM_MOD.CTRL,
+		);
+		interfaceHotKeyOwner = null;
+	}
+	const toggleConsole = (event) => {
+		if (event.type !== EventType.KeyDown) return false;
+		runConsole?.("Console", "ToggleConsole");
+		return true;
+	};
+	if (!events.registerHotKeyCallback(toggleConsole, 0x20 /* ' ' */, GEM_MOD.CTRL)) {
+		// RegisterHotKeyCallback refuses keys below 0x20 — ' ' is accepted, so a false
+		// here means the host's EventMgr refused for its own reason (rule 12).
+		Log(LogLevel.ERROR, "Interface", "Ctrl+Space console hotkey was refused by the EventMgr");
+		return false;
+	}
+	interfaceHotKeyOwner = { events, cb: toggleConsole };
+	return true;
+}
+
+/** Test seam (rule 8): forget the attached EventMgr without touching its table. */
+export function resetInterfaceHotKeys() {
+	interfaceHotKeyOwner = null;
 }
 
 /**
@@ -4145,6 +4215,25 @@ export function playingMovie(moviePlayer) {
 	return false;
 }
 
+/**
+ * GemRB.PlayMovie's binding law (GUIScript.cpp:4216–4220): a movie the config dictionary
+ * already marks as played does not replay, and the call answers the marker. `flag` forces one
+ * replay (`if (flag) ind = 0`). Interface.playMovie writes the marker on success
+ * (Interface.cpp:2244–2246), so the pair is what makes CREDITS play once.
+ *
+ * @param {{get: (name: string, fallback?: unknown) => unknown}} dictionary
+ * @param {string} movieRef
+ * @param {unknown} flag
+ * @param {(ref: string) => unknown} play the PlayMovie call itself
+ * @returns {unknown} the marker when skipped, else whatever `play` answered
+ */
+export function playMovieBinding(dictionary, movieRef, flag, play) {
+	let played = Number(dictionary?.get?.(movieRef, 0) ?? 0);
+	if (flag) played = 0;
+	if (played) return played;
+	return play(movieRef);
+}
+
 /** PlayMovie (Interface.cpp:2107–2248): the full law. `*` refuses (Interface.cpp:2109); the
  * `mvesnd` table overrides the movie and its sound (Interface.cpp:2114–2127); music hard-end,
  * ambients deactivate, speech stops (Interface.cpp:2130–2138); the player comes from the
@@ -4197,6 +4286,10 @@ export function playMovie(movieRef, seams = {}) {
 		if (typeof moviePlayer.services.getMicroseconds !== "function" && seams.getMicroseconds) {
 			moviePlayer.services.getMicroseconds = seams.getMicroseconds;
 		}
+		// Interface.cpp:2222–2226 owns the window manager here, and MoviePlayer::Stop
+		// (MoviePlayer.cpp:96–101) resets its fade so an early skip leaves no black screen;
+		// without the handle that arm is dead (found-issues MOVIE-3, r2091).
+		moviePlayer.services.windowManager ??= seams.windowManager ?? getWindowManager();
 	}
 	if (!moviePlayer) {
 		Log(LogLevel.ERROR, "Interface", `PlayMovie: cannot open movie '${actualMovieRef}'`); // Interface.cpp:2141–2143
@@ -4234,9 +4327,9 @@ export function playMovie(movieRef, seams = {}) {
 
 	// modal playback; remember whether the cutscene was already on (Interface.cpp:2213–2224)
 	const gc = seams.gameControl ?? null;
-	// ScreenFlags::Cutscene is bit 1<<2 (GameControl.js:80)
+	// ScreenFlags::Cutscene is bit 1<<2 (GameControlDefs.js:47)
 	const inCutScene = gc ? ((gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2)) !== 0 : false; // Interface.cpp:2213–2217
-	setCutSceneMode(true, { gameControl: gc }); // Interface.cpp:2219
+	setCutSceneMode(true, { gameControl: gc, game: seams.game ?? null }); // Interface.cpp:2219
 	const config = seams.config ?? getConfig();
 	const wm = seams.windowManager ?? getWindowManager();
 	const screen = new Region(0, 0, config?.Width ?? 0, config?.Height ?? 0); // Interface.cpp:2221
@@ -4251,7 +4344,7 @@ export function playMovie(movieRef, seams = {}) {
 	const finish = (played) => {
 		win?.close?.(); // Interface.cpp:2229
 		wm?.setCursorFeedback?.(cur); // Interface.cpp:2230
-		if (!inCutScene) setCutSceneMode(false, { gameControl: gc }); // Interface.cpp:2231–2234
+		if (!inCutScene) setCutSceneMode(false, { gameControl: gc, game: seams.game ?? null }); // Interface.cpp:2231–2234
 		soundOverride?.stop?.(); // Interface.cpp:2235–2237
 		seams.music?.start?.(); // Interface.cpp:2239–2242
 		seams.ambientManager?.activate?.();
@@ -4987,6 +5080,19 @@ export function destroyInterface() {
 	groundCircleBam.fill(null);
 	groundCircleScale.fill(0);
 	for (const row of groundCircles) row.fill(null);
+	// Interface.h:400–402 — the three palette stores, and Interface.h:358 `moviePlayer`, are
+	// *members*: a fresh Interface starts empty. Without these a boot that never asked for a
+	// palette kept the previous boot's rows, and a boot that ended mid-movie handed its dead
+	// player to the next one (RB-R25-2/RB-R25-3, r2115).
+	palettes16 = [];
+	palettes32 = [];
+	palettes256 = [];
+	currentMoviePlayer = null;
+	// Interface.h:366 — `int EventFlag = EF_CONTROL` is a *member initialiser*, so a new
+	// Interface starts at EF_CONTROL. Boot 2 used to inherit boot 1's pending flags (a stale
+	// EF_SELECTION made its first HandleEvents repaint the portraits and the action bar), the
+	// one thing a re-boot did not re-initialise (RB-R25-1, r2115).
+	eventFlagValue = EventFlags.CONTROL;
 	itemDragDummy = null;
 	quitFlag = QuitFlags.NORMAL;
 	nextScript = "";
@@ -4996,4 +5102,19 @@ export function destroyInterface() {
 	tooltipBackgroundStore = null;
 	timers.length = 0;
 	setTimerClock(null);
+	// PluginMgr::RunCleanup (PluginMgr.cpp:63–68), which upstream runs once at exit (GemRB.cpp:59).
+	// The port re-boots in one realm, so the teardown is the analogue: importers keep module-level
+	// caches (ITMImporter's lazy proftype rows capture the caller's `loadTable` closure, which
+	// reaches the whole boot scope) and nothing released them — one boot's closure pinned every
+	// later boot's graph, 68.7 MB heap + 124.9 MB ArrayBuffers measured on BG2:EE (CACHE28-1, r2118).
+	PluginMgr.Get().runCleanup();
+	// The four statics a boot installs through a seam and never removes: the label feature provider
+	// (setWindowManager), the GUI dictionary (setGuiDictionary), ScriptEngine's scripting refs and
+	// the PV​RZ page source. Upstream's equivalents are process statics destroyed with the Interface
+	// (~Interface, Interface.cpp:676–699), so a teardown must clear them or boot 2 inherits boot 1's
+	// WindowManager, Game and scheduler (CACHE28-4/5/7, r2118).
+	setLabelFeatureProvider(null);
+	setGuiDictionary(new Map());
+	ScriptEngine.GUIDict.clear();
+	setPvrzPageSource(null);
 }

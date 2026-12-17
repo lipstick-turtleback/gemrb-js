@@ -78,8 +78,13 @@ function latestRound() {
 	return Math.max(fromLog, Number(meta.round ?? 0)) || null;
 }
 const round = latestRound();
-const severityBuckets = ["P0", "P1", "P2", "P3", "P4"]
-	.filter((s) => s !== "P4" || (openDebt.bySeverity.P4 ?? 0) > 0)
+// P5 is a real severity in this ledger — a latent difference with no player-visible state
+// (round 54's OPT53-7/OPT53-9 are the first two open rows to carry it; the archive has more).
+// Only P0–P3 print when they are zero; every deeper bucket prints when a row landed in it, so
+// the line's parts always sum to its own total.
+const ZERO_BUCKETS = new Set(["P0", "P1", "P2", "P3"]);
+const severityBuckets = ["P0", "P1", "P2", "P3", "P4", "P5"]
+	.filter((s) => ZERO_BUCKETS.has(s) || (openDebt.bySeverity[s] ?? 0) > 0)
 	.concat((openDebt.bySeverity.other ?? 0) > 0 ? ["other"] : []);
 const severityLine = severityBuckets.map((s) => `${openDebt.bySeverity[s] ?? 0} ${s}`).join(" · ");
 

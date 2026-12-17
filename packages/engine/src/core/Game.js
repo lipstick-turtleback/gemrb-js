@@ -15,7 +15,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
-import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
+import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
@@ -142,6 +142,18 @@ export class Game extends Scriptable {
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
+		this.#initGame(services);
+	}
+
+	/**
+	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2730–2800 — the
+	 * slottype block — until R15-6, r2105). Kept as one method because
+	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
+	 * Game instance — every service, actor and the script runtime hold it by reference —
+	 * where upstream *replaces* the object (`game = std::move(newGame)`,
+	 * Interface.cpp:2608; `game.reset()`, :2491). Port addition, decisions.md 2026-12-16.
+	 */
+	#initGame(services) {
 		// Interface.cpp:2730–2800. Resource-free games may configure inventory manually.
 		const slots = services.gameData?.loadTable?.("slottype", true);
 		this.slotTable =
@@ -183,8 +195,12 @@ export class Game extends Scriptable {
 		this.reputation = 0;
 		// Game.h — the party's shared gold pool.
 		this.partyGold = 0;
-		// "Difficulty Level" config (Interface dictionary); the host sets it.
-		this.difficulty = services.difficulty ?? 0;
+		// "Difficulty Level" config. Upstream has no Game field: every reader goes through
+		// `GetDictionary()["Difficulty Level"]` (Actor.cpp:1600–1601) and a load never touches
+		// that dictionary (Interface.cpp:2507–2624). The port keeps a field for the trigger and
+		// config readers, so it is seeded from the same store on every (re)construction —
+		// otherwise a load zeroed the player's setting (R15-2, r2105).
+		this.difficulty = Number(services.getDifficulty?.() ?? services.difficulty ?? 0);
 		this.banterBlockFlag = 0;
 		this.banterBlockTime = 0;
 		this.nextBored = 0;
@@ -263,6 +279,29 @@ export class Game extends Scriptable {
 		}
 	}
 
+	/**
+	 * Interface::QuitGame's `game.reset()` (Interface.cpp:2491) and Interface::LoadGame's
+	 * `game = std::move(newGame)` (:2608), as an in-place re-initialization: every holder of
+	 * `game` (the boot services, each actor's `services.game`, the script runtime, the save
+	 * manager) keeps its reference, so a quit or a second load can never leave half the
+	 * engine pointing at a discarded object. `resetScriptableState()` restores the Scriptable
+	 * half (scripts, locals, action queue, position) exactly as a freshly constructed Game
+	 * would have it. The time *table* stays injected (`services.time`, the gametime.2da
+	 * struct) — LoadGame keeps it too; it replaces the calendar object instead, which boot's
+	 * `resetForLoad` does.
+	 */
+	reset() {
+		this.resetScriptableState();
+		this.#initGame(this.services);
+		// Game.cpp:69–72 — a freshly constructed Game arms `core->GlobalScript`
+		// (`SetScript(core->GlobalScript, 0)`), and the in-place reset is what stands in for that
+		// constructor on a load. Without the re-arm `updateScripts` walks an empty script array
+		// and the global BCS (chapter, quest, banter, autosave logic) never runs again after the
+		// first load (R15-1, r2105).
+		const master = this.services.getMasterScript?.();
+		if (master) this.setScript(master, SCR.OVERRIDE);
+	}
+
 	/** FindPlayer / InStore / InParty (Game.cpp:161–169,239–258). */
 	findPlayer(partyID) {
 		return this.pcs.findIndex((actor) => Number(actor.InParty) === partyID);
@@ -304,11 +343,15 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** AddGold (Game.cpp:1414–1427) — clamp at 0, then the GotGold/LostGold feedback. */
+	/** AddGold (Game.cpp:1414–1429) — `ieDword PartyGold = std::max(0, signed(PartyGold) + add)`
+	 * with an `int add`: the parameter narrows at entry, the sum wraps in int32, the clamp is at 0
+	 * and the field keeps the bit pattern (rule 26 — the purse is an `ieDword`, Game.h:257). */
 	addGold(add) {
-		if (!add) return;
+		const add32 = add | 0; // void Game::AddGold(int add)
+		if (!add32) return;
 		const old = this.partyGold;
-		this.partyGold = Math.max(0, (this.partyGold | 0) + add);
+		const sum = ((old | 0) + add32) | 0; // signed(PartyGold) + add, in int
+		this.partyGold = Math.max(0, sum) >>> 0; // std::max(0, …) into the ieDword field
 		const displaymsg = this.services.displaymsg;
 		if (old < this.partyGold) {
 			displaymsg?.displayConstantStringValue(
@@ -852,6 +895,13 @@ export class Game extends Scriptable {
 		};
 		for (let index = count - 1; index >= 0; index--) {
 			// GetPC indexes original roster positions even with onlyAlive set.
+			// DEVIATION (R-01, r2099): upstream dereferences `tar` unconditionally
+			// (`tar->ClearPath()`, Game.cpp:1881), and its own `GetPC(i, true)` returns
+			// null whenever the roster position i holds a *dead* member — verified by
+			// compiling the loop: [A, B†, C] gives GetPC(1,true) = null and GetPC(0,true)
+			// = A, so upstream would dereference null and C never rests either. The guard
+			// keeps the reachable behavior (PCs[k] if alive, skip otherwise) and refuses
+			// the crash; nothing else changes.
 			const actor = this.getPC(index, true);
 			if (!actor) continue;
 			prepare(actor);
@@ -878,7 +928,7 @@ export class Game extends Scriptable {
 		const tokens = this.services.getTokenDictionary?.(); // core->GetTokenDictionary()
 		tokens?.set("HOUR", String(hours));
 		// this would be bad
-		if (hoursMsg === STRREF_INVALID || restedMsg === STRREF_INVALID) return;
+		if (isInvalidStrRef(hoursMsg) || isInvalidStrRef(restedMsg)) return;
 		tokens?.set("DURATION", displaymsg.services.getString?.(hoursMsg, 0) ?? "");
 		displaymsg.displayString(
 			displaymsg.services.getString?.(restedMsg, 0) ?? "",
@@ -971,7 +1021,17 @@ export class Game extends Scriptable {
 		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1936–1953); an unset service before
 		if (!repeat || first.repeat) {
 			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
-			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
+			// Game.cpp:1937–1938/1952–1953 — `displaymsg->DisplayString(GetStringReference(idx),
+			// WHITE, STRING_FLAGS::NONE)`: the *ieStrRef* overload, whose INVALID guard
+			// (DisplayMessage.cpp:203) drops the message. BG2:EE's strings.2da stores both rows
+			// as -1 (BG2:EE strings.2da 193/194), so upstream prints nothing there; the
+			// HCStrings overload (`DisplayConstantString`) has no such guard and adds the SOUND
+			// flag, which printed a blank line on every rest in this port (R-02).
+			const displaymsg = this.services.displaymsg;
+			if (displaymsg) {
+				// the flags argument is STRING_FLAGS::NONE (0) — no sound, as upstream
+				displaymsg.displayStringRef?.(displaymsg.getStringReference(idx), GUIColors.WHITE, 0);
+			}
 		}
 		this.#suppressHealedMessages();
 		const cutscene = this.playRestDream(dream, map);

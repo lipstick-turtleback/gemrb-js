@@ -75,14 +75,17 @@ export function moveToNewArea(svc) {
 		return;
 	}
 	const movement = svc.CreateMovement(travel.Destination, entrance, travel.Direction ?? 0);
-	// GUIMACommon.py:35–40 runs after synchronous CreateMovement. The
-	// asynchronous loading seam retains that order for an uncached destination.
-	if (movement?.then) return movement.then((moved) => describeJourney(moved, hours, svc));
-	describeJourney(movement, hours, svc);
+	// GUIMACommon.py:34 runs CreateMovement and **ignores its answer** —
+	// `GemRB_CreateMovement` is `Py_RETURN_NONE` (`GUIScript.cpp:2650–2682`), and the
+	// clock advance and the journey message follow unconditionally (:36–57). The port
+	// read the seam's `false` as "do not travel" and skipped both (TRAVEL24-F1). The
+	// asynchronous loading seam keeps that order for an uncached destination.
+	if (movement?.then) return movement.then(() => describeJourney(hours, svc));
+	describeJourney(hours, svc);
 }
 
-function describeJourney(moved, hours, svc) {
-	if (moved === false || hours === 0) return;
+function describeJourney(hours, svc) {
+	if (hours === 0) return; // :36–37
 
 	// distance is stored in hours, but the action needs seconds
 	svc.executeString?.(`AdvanceTime(${hours * 300})`, 1);

@@ -96,6 +96,7 @@ function fakeControl() {
  */
 function harness({
 	stack = 6,
+	maxStack = 10,
 	gameType = "bg2ee",
 	classId = 2,
 	effects = 0,
@@ -143,9 +144,11 @@ function harness({
 		},
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ({
 					ItemResRef: "POTN01",
-					MaxStackAmount: 10,
+					MaxStackAmount: maxStack,
 					DescriptionIcon: "IPOTN01",
 					ItemIcon: "IPOTN01",
 					getWeaponHeader: () => null,
@@ -302,9 +305,13 @@ test("INV-21: the steppers clamp to [1, StackAmount] like Increase/DecreaseStack
 });
 
 test("A non-stackable item never opens the dialog", () => {
-	const h = harness({ stack: 1 });
+	// MaxStackAmount 1 is the "is it stackable at all?" exit (:694–695). A stackable item of a
+	// single unit is a *different* exit that still owes UpdateSlot (:701–703, r2112 DRAG22-F3),
+	// pinned in r2112-round22-pins.test.js; this harness has no WIN_INV view for it to paint.
+	const h = harness({ stack: 1, maxStack: 1 });
 	openAmount(h.svc, { value: 1 }, false);
 	assert.equal(h.windows.length, 0);
+	assert.deepEqual(h.redraws, [], "no redraw on this exit");
 });
 
 test("OnDragItem's monk check refuses the offhand and shows 61355 (:105–110)", () => {

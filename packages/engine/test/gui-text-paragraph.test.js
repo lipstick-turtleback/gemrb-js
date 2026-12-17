@@ -38,7 +38,12 @@ test("inline span flows at the layout point; paragraph span takes the line remai
 	assert.equal(block.region.x, 25, "the paragraph continues after the inline run");
 	assert.equal(block.region.w, 75, "frame.w=-1 takes the remainder (TextContainer.cpp:56–59)");
 	assert.equal(inline.region.y, block.region.y, "both runs share row 0");
-	assert.equal(container.textLen, 13);
+	// markup spans bypass `AppendText` upstream (`GemMarkup.cpp:206` AppendContent), so they never
+	// reach `textLen`; only the parser's plain runs (`:246`) and `AppendText` itself do
+	// (TXT-02, r2106). The old expectation of 13 pinned the port's appending path.
+	assert.equal(container.textLen, 0, "markup spans are not counted");
+	container.appendText("tail");
+	assert.equal(container.textLen, 4, "AppendText counts what it appends");
 });
 
 test("a paragraph wraps inside its remainder and later content resumes on a fresh line", () => {

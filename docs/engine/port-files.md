@@ -12,10 +12,10 @@ counterpart carries navigation metadata. The ledger determines coverage.
 `Status` prints the ledger's own value:
 
 - `not-started` (17) — no body yet.
-- `partial` (64) — behavioral coverage exists, no structural 1:1 counterpart.
+- `partial` (63) — behavioral coverage exists, no structural 1:1 counterpart.
 - `ported` (110) — faithful counterpart.
 - `verified` (273) — ported, with unit tests pinning the law.
-- `done` (28) — host-side counterpart finished (seam/replaced rows).
+- `done` (29) — host-side counterpart finished (seam/replaced rows).
 
 `Ported` prints the reviewed `portPercent` — `Unmeasured` for a partial record
 with no assessment (no row reads that way today), `—` on a host-side row, whose
@@ -32,7 +32,7 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 
 ## Partial
 
-48 files.
+47 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                           | Kind   | Status  | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------ | ------- | ------ |
@@ -60,7 +60,6 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 | [core/Scriptable/Actor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Actor.h)                               | [Actor.js](../../packages/engine/src/core/Scriptable/Actor.js)                       | —                                                                          | port   | partial | 68%    |
 | [core/Scriptable/Container.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Container.h)                       | [Container.js](../../packages/engine/src/core/Scriptable/Container.js)               | —                                                                          | port   | partial | 85%    |
 | [core/Scriptable/Door.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Door.cpp)                             | [Door.js](../../packages/engine/src/core/Scriptable/Door.js)                         | —                                                                          | port   | partial | 99%    |
-| [core/Scriptable/Door.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Door.h)                                 | [Door.js](../../packages/engine/src/core/Scriptable/Door.js)                         | —                                                                          | port   | partial | 75%    |
 | [core/Scriptable/Highlightable.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Highlightable.cpp)           | [Highlightable.js](../../packages/engine/src/core/Scriptable/Highlightable.js)       | —                                                                          | port   | partial | 99%    |
 | [core/Scriptable/Highlightable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Highlightable.h)               | [Highlightable.js](../../packages/engine/src/core/Scriptable/Highlightable.js)       | —                                                                          | port   | partial | 90%    |
 | [core/Scriptable/InfoPoint.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/InfoPoint.cpp)                   | [InfoPoint.js](../../packages/engine/src/core/Scriptable/InfoPoint.js)               | —                                                                          | port   | partial | 99%    |
@@ -87,7 +86,7 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 
 ## Complete
 
-324 files.
+325 files.
 
 | GemRB source                                                                                                                                                                          | Mirror                                                                                           | Alternate target                                                                     | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------ | -------- | ------ |
@@ -220,6 +219,7 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 | [core/Scriptable/CombatInfo.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/CombatInfo.cpp)                                   | [CombatInfo.js](../../packages/engine/src/core/Scriptable/CombatInfo.js)                         | —                                                                                    | port   | verified | 100%   |
 | [core/Scriptable/CombatInfo.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/CombatInfo.h)                                       | [CombatInfo.js](../../packages/engine/src/core/Scriptable/CombatInfo.js)                         | —                                                                                    | port   | verified | 100%   |
 | [core/Scriptable/Container.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Container.cpp)                                     | [Container.js](../../packages/engine/src/core/Scriptable/Container.js)                           | —                                                                                    | port   | ported   | 100%   |
+| [core/Scriptable/Door.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Door.h)                                                   | [Door.js](../../packages/engine/src/core/Scriptable/Door.js)                                     | —                                                                                    | port   | done     | 100%   |
 | [core/Scriptable/OverHeadText.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/OverHeadText.cpp)                               | [OverHeadText.js](../../packages/engine/src/core/Scriptable/OverHeadText.js)                     | —                                                                                    | port   | verified | 100%   |
 | [core/Scriptable/OverHeadText.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/OverHeadText.h)                                   | [OverHeadText.js](../../packages/engine/src/core/Scriptable/OverHeadText.js)                     | —                                                                                    | port   | verified | 100%   |
 | [core/Scriptable/PCStatStruct.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/PCStatStruct.cpp)                               | [PCStatStruct.js](../../packages/engine/src/core/Scriptable/PCStatStruct.js)                     | —                                                                                    | port   | verified | 100%   |

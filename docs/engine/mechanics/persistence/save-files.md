@@ -12,6 +12,26 @@ Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 
 See [variable records](../scripting/variables.md#crossing-a-save-boundary) for game, area and actor state.
 
+## The load guard is per Interface, not per process (r2114)
+
+`Interface::LoadGame` publishes the new game only to the Interface that ran it
+(`Interface.cpp:2607–2609`), so "the session closed mid-load" is a fact about _that_ Interface.
+The port tested the **process-wide** `core->GetGame()` holder (`Interface.js` `gameHolder`, one per
+process because upstream is one Interface per process), so a second engine booted in the same page
+made the first engine's in-flight load throw `Cannot finish loading a save from a closed game
+session` (`SAVELOAD24-F3`). A boot closure is one Interface: it now carries its own `interfaceClosed`
+flag, refuses on that alone, and exposes a `close()` seam the host calls when it replaces the
+engine (`apps/game/main.js` `boot()`). The host re-boots the whole engine on every "Open", which is
+the shape that made the process-wide comparison wrong in the first place.
+
+Round 24 measured the round trip itself and found it **clean**: 289 assertions, and a second load
+in one engine is identical to the first and to a fresh process' first load (28/28 and 29/29 fields;
+exactly `partySize` joins and zero `leaveParty`/`delPC`/`delNPC` per load; 43/43 module-level
+values). The owner's "second load breaks and Imoen leaves the party" is therefore **not** a
+save/load mechanism in the engine — the honest candidate left is the host boot path above, which
+is what `close()` addresses. [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
+
 ## 1. What a save slot is (BG2)
 
 Every slot path hangs from `PathJoin(config.SavePath, SaveDir())`, where `SaveDir()` is the
@@ -266,7 +286,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1132–1140`).
+  halves (`GAMImporter.js:1141–1149`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed
@@ -294,6 +314,23 @@ saved locations (`GAMImporter.cpp:568–677/1027–1080/1186–1249`). It
 regenerates offsets and normalizes unused gaps between sections. The
 demo template has 2,000 zero bytes between its NPC table and journal.
 
+### The base name, and what PST puts inside the familiar block
+
+`Interface::GameNameResRef` is **INIConfig with its extension chopped**
+(`Interface.cpp:485–489`): `baldur.ini` → `BALDUR`, `torment.ini` → `TORMENT`,
+`icewind2.ini` → `ICEWIND2`. It names the base GAM the engine loads
+(`Interface.cpp:2541`), the GAM/SAV/BMP a save writes (`:3834`) and the slot prefixes
+`SaveGameIterator` builds (`SaveGameIterator.cpp:234–238,339,446`). A game type whose
+`INIConfig` is not baldur.ini therefore has a different save base name; hard-coding
+`BALDUR` finds nothing (found-issues PST-SAVE-3, fixed r2090 with one
+`saveBaseName(iniConfig, override)` helper in `boot.js`).
+
+When the install ships `beasts.ini` (`HAS_BEASTS_INI`, PST), the bestiary rides **inside
+the familiar block**: 260 flag bytes after the nine familiar resrefs
+(`GAMImporter.cpp:1161–1172`, read back at `:281–288` into `Game.beasts`). A writer that
+drops them writes 260 zero bytes and the journal's Beasts page empties on reload
+(PST-SAVE-4, fixed r2090 in `exportGame`).
+
 ## 5. Area swap-out details (what makes ARE-save nontrivial)
 
 `Interface::SwapoutArea` writes the area back as a **full ARE** while
@@ -313,7 +350,7 @@ The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
 Each area local uses an 84-byte record with a 40-byte tail after its
 value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
-`Game.getMap(ref, change)` (`core/Game.js:456–486`): a cached saved ARE is
+`Game.getMap(ref, change)` (`core/Game.js:498–529`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
 AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a
@@ -350,7 +387,7 @@ dropped on its own; a trap table outside the file rejects the ARE.
 
 ## 6. Port mapping
 
-| GemRB              | grb-js, under `packages/engine/src/`                                           |
+| GemRB              | GemRB.js, under `packages/engine/src/`                                         |
 | ------------------ | ------------------------------------------------------------------------------ |
 | SaveGameIterator   | `core/SaveGameIterator.js` enumerates and writes native slots through the VFS  |
 | SAVImporter        | `plugins/SAVImporter/SAVImporter.js` indexes and packs SAV records             |
@@ -502,9 +539,26 @@ actual browser storage transaction (`GUISAVE.py:175–197,308–319`,
 `GUICommonWindows.py:130–167`).
 
 Save and Quit captures the same game-window preview as a direct save.
-Cancel clears `QuitAfterSave`. The start-screen transition follows a
-successful write (`GUIOPT.py:459–476`, `GUISAVE.py:187–197,308–319`).
+`QuitAfterSave` is honoured on **every** close of the save window, Cancel
+included: `CloseSaveWindow` closes, then quits and hands over to `Start` when the
+flag is set (`GUISAVE.py:308–317`), and only GUIOPT's plain save clears the flag
+(`GUIOPT.py:446–447`). `ConfirmedSaveGame` closes the window _before_ it writes
+(`:185–193`), so the quit happens first and the write still lands. The port's old
+rule — clear the flag on close and quit only after a successful write — was a
+deviation that left "save and quit" + Cancel in the game (`SVLW56-3`, r2149).
 The browser waits for the storage transaction before navigating.
+
+Three smaller laws from the same lane (round 56, r2149). `GemRB.SaveGame`'s third
+argument is the GAM version and upstream applies it under a guard —
+`if (Version > 0) game->version = Version` (`GUIScript.cpp:4349–4351`) — so IWD2's
+`GUISAVE.py:186` (`sav_version` 22, `versions.h:15`) is passed through while BG2's
+and PST's 0 leaves the loaded game's version alone (`SVLW56-4`). The PS:T detail
+window's `Edit.Focus ()` is `View_Focus` → `Window::SetFocused`
+(`GUIScript.cpp:2352–2364`): a _control_ has no `focus()`, so the port's
+`edit?.focus()` threw on every save-row click and the window never opened
+(`SVLW56-1`). And an **empty save directory is not an error**: `VFS.h:179`'s
+`operator bool` is "has entries", so `SaveGameIterator` returns silently and the
+port says why at `DEBUG` (`SVLW56-5`).
 
 The browser captures the world preview at one fifth the canvas dimensions
 when the menu opens, before any save controls are drawn. GemRB captures the
@@ -611,6 +665,32 @@ On entry, the party is consolidated and GameControl opens the first selected
 PC's area, falling back to slot 1 when nobody is selected. It centers the
 viewport through ChangeMap, then applies the saved zoom
 (`Interface.cpp:853–876,3573–3594`, `GameControl.cpp:2726–2764`).
+At entry the engine applies that zoom to the game control (`Interface.cpp:876`,
+`gc->SetScalePercent(GetGame()->zoomLevel)`, between ChangeMap and the game-window
+attach; port: `boot.js`'s `runEnterGame`), so a reload keeps the player's zoom and
+the next save writes the same value back through `GAMImporter.cpp:837–840`
+(`gc->GetScalePercent()`). The control clamps to 25…160 (`GameControl.cpp:2905`),
+and a fresh game's default 100 resets a control left zoomed by the previous session.
+Pinned on the retail disc by
+[`r2135-round39-f2-zoom-roundtrip.test.js`](../../../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js)
+(save 150 → load → control 150 → save → 150; before the fix the reload answered 100).
+A save also carries one `PORTRT<i>.bmp` per party member
+(`SaveGameIterator.cpp:428–442`: `Actor::CopyPortrait(true)` → the small portrait's
+sprite, written at its true size) plus the area preview under the game's resref
+(`:445–447`, the sprite `GemRB.SaveGame(…, preview)` receives — the GUI passes
+`gamePreview`, `WindowManager.cpp:756–762`; a caller that passes none gets an empty
+file, as upstream does). The load screen reads both back through
+`SaveGame.getPortrait`/`getPreview` (`SaveGameIterator.cpp:131–150`).
+
+**Harness rule:** the image importers build their sprites through the video driver
+(`BMPImporter.js:245–267` asks `services.videoDriver ?? VideoDriver`), and `VideoDriver`
+is installed only by `Interface::InitVideo` (`Interface.cpp:1086`). A headless boot has
+none, so `CopyPortrait`/`GetPreview` answer null there — an engine test that expects
+portrait or preview bytes must install a `Video` stub with `createSprite` (what the
+browser host's driver is), or it measures the harness. That is exactly how
+[SL39-F4](../../found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18)
+was mis-read; [`r2136-round42-save-portraits-pins.test.js`](../../../../packages/engine/test/r2136-round42-save-portraits-pins.test.js)
+pins both halves.
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
 `ignoredFields` (`GAMImporter.cpp:497,873`).
 
@@ -621,6 +701,129 @@ import calls it for an empty global table after resolving item expiry; area
 import calls it for an empty local table using the area's resref
 (`AREImporter.cpp:1581–1593`).
 KAPUTZ table import and its own default-value call remain pending.
+
+### Active engine: loading a second save (reload)
+
+`Interface::LoadGame` is written for a _running_ engine: it clears the token
+dictionary (`Interface.cpp:2517`), builds a fresh `Calendar` (`:2519`), deletes
+`CachePath` unless `KeepCache` (`:2530`), installs the selected slot's
+`SaveGameAREExtractor` (`:2533`), loads the GAM into a **new** `Game` and only
+then swaps — `game = std::move(newGame)`, `worldmap = std::move(newWorldmap)`
+(`:2608`) — with `ambientManager->Reset()` right before the swap (`:2604–2605`)
+and `UpdateActorConfig()` after the new Game exists (`:2583`). Failure leaves the
+old game untouched (`goto cleanup`).
+
+The port keeps **one** Game object: boot, `actorServices.game`, `fxctx.game`, the
+script runtime and the save manager hold it by reference, so a literal swap would
+leave half the engine on a discarded object. The equivalent end state is reached
+in place:
+
+- `Game#reset()` (`core/Game.js`) re-runs the constructor body (`#initGame`) after
+  `Scriptable#resetScriptableState()`; the field set has one home, so a reset
+  cannot drift from construction. `globalID` is kept — it is the process-wide
+  handle (`Scriptable.cpp:29`).
+- `boot.resetForLoad()` runs LoadGame's prologue over the Interface-owned stores:
+  `tokens.clear()`, a fresh calendar, a fresh `SaveGameAREExtractor`, and the
+  previous SAV's extracted resource source, which the port itself splices into
+  `searchPath` (`boot.js`, one source per load) — upstream purges `CachePath`
+  instead.
+- Both `loadSavedGame` and `loadCampaignTemplate` call it, so loading twice in one
+  engine equals loading once: the roster (campaign NPCs included, once), gold,
+  locals and tokens are those of a fresh boot of the same slot, and the reloaded
+  game can be saved again.
+- The prologue also does what upstream does _around_ the new objects: it saves
+  every cached store (`Interface.cpp:2515`, so a shop changed in the outgoing
+  session keeps its inventory), deletes the whole cache tree unless `KeepCache`
+  (`:2530`, both arms), and — because the port's `Game#reset` stands in for the
+  constructor — re-arms the master script the constructor armed
+  (`Game.cpp:69–72`) and re-seeds the difficulty from the Interface dictionary
+  (`Actor.cpp:1600–1601`). Those four were lost or partial before r2105
+  (`R15-1…4`). The four `LoadProgress` steps now report to the loading screen
+  (`:2529,2531,2593,2612`). `GAMImporter.importGame`'s empty-game check is kept as
+  an invariant that proves the reset happened.
+- `Interface::QuitGame`'s `game.reset()` (`:2491`) is the same call but its
+  `gameReset` seam stays unsupplied: the host returns to the start screen in
+  the same page, and that hand-off is pinned as a live-session one by
+  `apps/game/hud-entergame.test.js` (`found-issues` row `M1-GAMERESET`,
+  narrower: the engine side now exists).
+
+**A load is all-or-none** (r2151, PR57-1). Upstream builds the replacement in a
+`unique_ptr` and publishes it only at `Interface.cpp:2607–2608`; `cleanup:`
+(`:2618–2620`) logs and leaves the old `game` alive. The port has one Game in place, so the
+equivalence is **order**: every read that cannot be poisoned by the outgoing session (GAM
+decode, SAV parse, the WMP, the area's presence) happens _before_ `resetForLoad()`, and only
+then does the destructive prologue run — the previous SAV source is dropped and the saved
+lookups cleared before any cache-mediated read. A truncated GAM, a missing WMP or a missing
+area therefore costs the _load_, not the player's party: measured on a slot whose GAM was cut
+to 64 bytes, the session keeps its roster, area and purse, the console says
+`Unable to load game.`, and the engine still saves afterwards. The `!gam.party.length` refusal
+that used to sit in front of the import is gone: upstream imports nothing for an empty `PCs`
+(`GAMImporter.cpp:174–189`) and `ConsolidateParty` is a no-op at size 0 (`Game.cpp:305`), so
+such a save loads as the NPC roster it carries (PR57-2). Both arms also now report a mid-session
+failure to the host: the in-game `HandleFlags` loop carries the same `loadFailed` seam the
+pre-game one already had. Pins: `r2151-round57-party-roster.test.js` (both laws, on the retail
+disc), plus the reload law's `r2092-reload.test.js` / `r2092-reload-ee.test.js`.
+
+**The load decodes no area** (r2150, LI57-1). `Interface::LoadGame` opens GAM, SAV and WMP and decodes
+the _roster_; the active ARE is first read by `Game::ChangeMap` (`Game.cpp:847–854`) when the game control
+enters, after `QF_ENTERGAME`. The port had a bare `parseAreEntities(areaBytes, parseAre(...))` at the end
+of `loadSavedGame` whose result was thrown away — a pure decode of the saved area (0.7 ms of a 210.6 ms
+load on AR0602, ~190 records) that warmed nothing, since the decoder has no cache and the SAV fetch
+caches no bytes. It is gone; the `if (!areaBytes) throw` guard above it stays, because the same bytes are
+read for real when the map loads. Pinned in `r2150-round57-load-idempotence.test.js` (no statement in
+`boot.js` may call `parseAreEntities` and drop the result).
+
+### The load window's door: AbandonGame first (SVL-1)
+
+Upstream's load button never loads. `LoadGamePress` picks the slot's `SaveGame`,
+then asks `GUILOAD.py:112–114`'s confirmation, whose Load button is
+`AbandonGame` — `GemRB.QuitGame()` followed by
+`GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)`. `QuitGame` is what tears a
+live campaign down (`Interface.cpp:819–838`: music, ambient and music loop,
+`game.reset()`, `worldmap.reset()`), and the deferred `LoadGamePress` then finds
+no `GC` view and loads inline (`GUILOAD.py:135–151`).
+
+The port derived both the confirmation and the "replaces the session" flag from
+one `inGame` probe and preferred `onLoad` whenever that flag was set — so inside
+the confirmation branch `abandonGame` was unreachable and every mid-game load ran
+inline with the old campaign's music, ambient, game and world map still live
+(`SVL-1`, r2104). The law: **the confirmation's Load is always the abandon path**;
+`loadReplacesSession` only decides the not-confirmed/no-confirmation arm. Pinned
+by `r1665-wave10-guisb8-loadpress.test.js` ("a live campaign load still confirms
+and quits first").
+
+The same window's layout has a variable-derived stride (`SVL-2`): the portrait
+block is `min(6, MAX_PARTY_SIZE)` cells wide, from the `MaxPartySize` variable
+(`GUISAVE.py:76–79,145–146`; `GUILOAD.py:55–56,95–97`; `GameCheck.py:13`), not a
+constant 6 — a party cap of 1–5 shifted every row's portraits out of their CHU
+cells. **One reader serves all four windows**: `portraitsPerRow(svc)`
+(`GameCheck.js`) over `maxPartySize`, which reads the GUI dictionary. The save
+page spent round 42's fix reading the _GAM_ variable store, whose answer is 0, and
+`Number(0) || 6` then pinned the stride at six; the PST and IWD2 loaders used a
+module constant (`SVLW56-2`, r2149 — measured: with `MaxPartySize = 4` the save
+page filled six cells per row). And the IWD2 arm resizes **only the portraits**, with `SetSize` (which
+keeps the frame's x/y), never the area preview (`GUISAVE.py:80–82`;
+`GUIClasses.py:112–116`) — building a `Region(0,0,21,21)` instead collapsed all
+30 cells and the previews into a 21×21 stack at the window origin (`SVL-3`).
+Pins: the same `r1665` file (SVL-2) and the audit's measured probe (SVL-3).
+
+## Debug save transfer (host tooling, port addition)
+
+The browser host can also take a save **out of the browser**: Debug drawer → World → **Export**
+captures the running game with the same `DoSaveGame` (§2) and writes the slot it produced to one
+`.zip` on disk, and **Load file…** installs such a `.zip` back into browser save storage and loads
+it through the ordinary `?save=<slot>` path. Nothing about the format changes — the archive holds
+`save/<index>-<name>/` exactly as §1 describes, so NearInfinity and `unzip` read it directly — but
+two host-side rules are worth knowing:
+
+- a capture runs inside a throwaway draft, so the exported slot is never published to OPFS and
+  never appears in the load window;
+- if `CanSave` (§9) refuses — mid-combat, in dialog, in a cutscene — the export retries once
+  through upstream's own `force` parameter (`SaveGameIterator.h:28`) and logs both the refusal and
+  the retry, because a diagnostic capture is most useful exactly there. Any other failure is
+  final.
+
+Details, the bundle layout and its tests: [`verification/debug-save-transfer.md`](../../verification/debug-save-transfer.md).
 
 ## Records character export
 
@@ -638,3 +841,63 @@ names (`CREImporter.cpp:545–547,619–632`). The game's naming binding
 populates both names and marks the character exportable
 (`GUIScript.cpp:5497–5509`). The stock Records test reads back the CHR
 and the edited biography and reopens the list to verify the new entry.
+
+## The GAM's ViewPos and plane table: two arms the writer must respect (r2116)
+
+`PutActor` writes the actor's ViewPos as `Pos − config.Width/2, Pos − config.Height/2` unless
+`core->config.UseAsLibrary`, in which case it writes `ac->ignoredFields.viewPos` back unchanged
+(`GAMImporter.cpp:872–878`). The port's `writeGame` bag omitted both dimensions, so `exportGame`'s
+640×480 default wrote `{2680,1760}` where the oracle writes `{2360,1640}` for `Pos {3000,2000}` at
+1280×720 — on **every record of every save** (`SV-1`). The same round restored the reader half: the
+record's ViewPos is kept in `ignoredFields.viewPos` so a `UseAsLibrary` re-save round-trips it
+(`SV-3`, `:872–873`).
+
+`PutPlaneLocations` runs only `if (PPLocOffset)`, and `PutGame` sets that offset only for BG2/ToB
+(`:669–674`) while the header still carries the count (`:834–835`). Writing the table
+unconditionally made a BG/IWD/IWD2/PST save 12 bytes per entry longer than upstream's file (`SV-2`);
+no reader reaches the table without the offset (`:298`).
+
+Measured clean on a real BG2:EE save created headlessly through the port, 256 of 265 assertions: the
+SAV structure (all four corrupt-archive refusals, ARE-retention offsets), the GAM envelope (every
+header offset equal to the section it addresses, stride 0x160, every `CREOffset`, `GetStoredFileSize`
+== 68,308 bytes on disk), the six layout signatures, the whole PCStats quick block write→read, the
+400-byte familiar block and `FamiliarsOffset2`, slot metadata (name, id, folder, prefix, date,
+portrait count, preview gate), quicksave/autosave rules, `LoadGame`'s bookkeeping (28/28: `SaveAllStores`
+first, `LoadProgress [10,15,20,70]`, token clear, calendar, ambient reset before the swap), the
+`SavedExtension` family, the quicksave aging set across five saves, and the STO/ARE/WMP payloads.
+
+Retired premises: there is no `core/SaveGameMgr/` (`SaveGame`'s accessors live in
+`SaveGameIterator.cpp:113–172`); `SaveGame::Date` is the preview `.bmp`'s mtime, not the GAM's clock;
+a null preview writes a **0-byte** `.bmp` and the slot still lists; and `joinParty` re-orients the
+actor to 0, so the writer is innocent of the orientation value.
+
+## What a save writes that the reader restored (r2117)
+
+Three write-side laws that only a re-save shows, each pinned in `r2117-round27-pins.test.js`:
+
+- **One feature table for every CRE writer arm.** Upstream answers `core->HasFeature` from one global
+  (`CREImporter.cpp:843,1988–1994,2052–2055`); the port passes it as a service, and the GAM path never
+  supplied it, so `exportCreature` fell back to `() => false` and GAM-embedded characters came out
+  EE-off: 31 of 810 BG2:EE creatures differed from the ARE/CHR serialization at `0x3B` (the small
+  portrait's last character), the IWD `IE_INV_ITEM_MAGICAL ↔ UNDROPPABLE` remap was skipped and
+  `FixSaveFlags` took the non-EE arm. `exportGame` now resolves the bag from `game.svc().hasFeature`
+  (the same fallback `exportArea` uses) and forwards it to the CRE writer (CRE-27-1).
+- **The info point's dialog refs follow `ResRef::IsASCII()`.** `AREImporter.cpp:688–694` gates the
+  record's `Dialog`/`EnterWav` on "no byte ≥ 0x80" (`CString.h:301–304`), not on printable ASCII, so a
+  control byte is a legal name: 24 PST:EE regions keep their authored dialog, and a save now writes the
+  79 `EnterWav` + 77 `Dialog` fields the port used to blank (WT-27-1).
+- **A quit leaves no session behind.** `Interface::QuitGame` drops the Game (`Interface.cpp:2491`); the
+  port's in-place analogue is `Game#reset`, and the flag pump now supplies the `gameReset` seam that
+  was declared and read but never given. Before that, quitting kept the roster and a `No`
+  `protagonistMode`, which disables the _next_ session's `EveryoneDead` check — a load after a quit
+  inherited a party-invalid state (GO-27-1).
+
+## A reader-side memory must not overrule a writer-side skip (r2118)
+
+`Scriptable::SetScript` deliberately does not hold a script named `NONE`/`None`
+(`Scriptable.cpp:133–138`), so `Actor::GetScript(idx, empty=true)` answers `""` for such a slot and
+`PutActor` writes eight NULs (`CREImporter.cpp:2271–2275`). The port kept the file's names in
+`actor.creScripts` as a stand-in for a missing script runtime and let that fallback restore the
+literal name, so a re-save wrote `None` where the oracle writes blanks — 799 of 810 BG2:EE, 375 of 400
+BG1:EE and 348 of 400 IWD:EE creatures (CRE-27-2). The fallback still stands in for a _real_ name; it
+now filters the skipped one.

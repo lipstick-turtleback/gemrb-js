@@ -28,6 +28,18 @@ export function maxPartySize(svc) {
 	return svc?.getVar?.("MaxPartySize") ?? MAX_PARTY_SIZE;
 }
 
+/**
+ * `min(6, MAX_PARTY_SIZE)` — the portrait block's stride in the save and load windows
+ * (`GUISAVE.py:76–79`, `GUILOAD.py:55–56`). One home, because the save page, the load page and the
+ * PST/IWD2 variants each spelled it themselves and two of them read a constant instead
+ * (SVLW56-2, r2149).
+ * @param {object} svc the GUI-script facade
+ * @returns {number} the stride
+ */
+export function portraitsPerRow(svc) {
+	return Math.min(6, Number(maxPartySize(svc)) || 0);
+}
+
 function gameType(svc) {
 	return svc?.gameType ?? "";
 }
@@ -191,8 +203,16 @@ export function hasCA(svc) {
  * like every other engine path, hosts map it to their separator.
  */
 export function hasMod(svc, modName) {
-	const gamePath = svc?.getSystemVariable?.(SV_GAMEPATH) ?? "";
-	const weiduLogPath = `${gamePath}/weidu.log`;
+	// GemRB.GetSystemVariable(SV_GAMEPATH) answers the path or, when it is unset, the int 0
+	// (GUIScript.cpp:9690–9696) — `os.path.join(0, "weidu.log")` raises upstream, so the port names
+	// the miss and keeps the InterfaceConfig default "." (InterfaceConfig.h:38).
+	const raw = svc?.getSystemVariable?.(SV_GAMEPATH);
+	const gamePath = typeof raw === "string" && raw.length ? raw : null;
+	if (gamePath === null && raw !== 0 && raw !== undefined) {
+		Log(LogLevel.WARNING, "GameCheck", "HasMod: SV_GAMEPATH is not a path ({})", raw);
+	}
+	const base = gamePath ?? ".";
+	const weiduLogPath = `${base}/weidu.log`;
 	const readTextFile = svc?.readTextFile;
 	if (!readTextFile) {
 		Log(

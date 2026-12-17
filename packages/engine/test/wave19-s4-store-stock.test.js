@@ -190,11 +190,15 @@ test("isValidStoreItem: the bag-deposit refusal counts the conditional entry (W1
 		game,
 		services: { getItem: () => ({ ItemType: 5 }), getStore: () => bag, hasFeature: () => false },
 	});
-	// Capacity 1 and one conditional entry in stock ⇒ `getBagDepositRefusal` says "bag-full"
-	// and IsValidStoreItem collapses a bag refusal to None (:7248–7265). Without the Game on
-	// that bag the entry is invisible, the count is 0 and the deposit is accepted.
-	assert.equal(session.isValidStoreItem(shopper, DEPOSIT, 0), 0, "the bag is full");
-	assert.equal(session.depositServices.game, game, "…because the refusal reads the Game");
+	// Capacity 1 and one conditional entry in stock ⇒ the bag is full. Upstream does not
+	// collapse that to None: :7263–7265 answers `(ret | Capacity) & ~Sell`, so the caller still
+	// sees Capacity and the cleared Sell (GUIScript.cpp:7248–7265; the port's bag-only `None`
+	// arm was STORE17-F8 / ST26-1, r2116). Without the Game on that bag the entry is invisible,
+	// the count is 0 and the deposit is accepted.
+	const full = session.isValidStoreItem(shopper, DEPOSIT, 0);
+	assert.equal(full & StoreActionFlags.Sell, 0, "the bag is full: nothing may be deposited");
+	assert.ok(full & StoreActionFlags.Capacity, "…and the answer says Capacity, as upstream does");
+	assert.equal(session.depositServices.game, game, "…because the count reads the Game");
 });
 
 test("depositServices carries the session's own hasFeature as well (Store.cpp:84–142)", () => {

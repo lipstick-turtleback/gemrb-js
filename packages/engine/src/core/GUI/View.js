@@ -15,6 +15,7 @@ import { Point, Region, Size } from "../Region.js";
 import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed, ColorWhite } from "../RGBAColor.js";
 import { ScriptEngine } from "../ScriptEngine.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { trimString } from "../Strings/String.js";
 import {
 	ControllerButton,
 	GEM_MOD,
@@ -417,7 +418,11 @@ export class View {
 
 	/** SetTooltip (View.cpp:658–662) — TrimString for proper vertical alignment. */
 	setTooltip(string) {
-		this.tooltip = String(string ?? "").trim();
+		// SetTooltip (View.cpp:? / View.h:251) → `TrimString` over WHITESPACE_STRING
+		// (`"\n\t\r "`, String.h:21–25): JS's `String.trim` also strips NBSP, VT, FF, EN QUAD and the
+		// BOM, which upstream keeps (TT30-4, r2122 — unreachable from shipped TLK text, 0/207 198
+		// entries, and from the 24 literal script calls, but a different string is a different law).
+		this.tooltip = trimString(String(string ?? ""));
 	}
 
 	/** TooltipText (View.h:251) — the string WindowManager shows after its delay. */
@@ -544,6 +549,29 @@ export class View {
 		// View.cpp:419–428 notifies every ancestor about a newly attached view.
 		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
 			ancestor.subviewAdded(front, this);
+		}
+	}
+
+	/**
+	 * ~View (View.cpp:35–47) — the destructor law: clear the scripting refs, unlink from the
+	 * parent, and `delete` every subview so each child's own destructor runs. JavaScript has no
+	 * destructors, so `dispose()` is that pass; the scripting half is already done at close time
+	 * by `WindowManager.closeWindow` (a recorded deviation — several engines may share one
+	 * process-wide alias registry), so this owns the unlink + cascade. A Button's half of the
+	 * cascade is what unregisters its process-wide hotkey (`~Button`, Button.cpp:28–37).
+	 */
+	dispose() {
+		if (this.superView) {
+			const parent = this.superView;
+			this.superView = null;
+			const index = parent.subViews?.indexOf(this) ?? -1;
+			if (index >= 0) parent.subViews.splice(index, 1);
+		}
+		const children = [...this.subViews];
+		this.subViews.length = 0;
+		for (const child of children) {
+			child.superView = null;
+			child.dispose?.();
 		}
 	}
 

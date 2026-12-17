@@ -64,7 +64,7 @@ Monk unarmed APR is
 `GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
 the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 (BG2:EE: `MONK` 3, every other row 0), capped at 6
-(`core/GameData.js:1573–1606`; `GameData.cpp:820–856`).
+(`core/GameData.js:1581–1613`; `GameData.cpp:820–856`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2840–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
@@ -141,7 +141,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6677–6734`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6735–6822`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Inputs and draw order
 
@@ -211,6 +211,20 @@ at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
 [Damage types and resistances](../characters/stat-modifiers.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
 [Stunning damage](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
+The damage bonus is **signed**: `GetCombatDetails`' out-parameter is `int&`
+(`Actor.cpp:6985`), so `damageBonus = header + launcher` then the three
+`+= GetStat(IE_DAMAGEBONUS…)` adds (`:6998–7019`) convert the stored `ieDword` to
+an `int` and the total handed to `LuckyRoll`'s `int add` can be negative — a real
+case, not a theoretical one: `BRAC11.ITM` (Bracers of Binding) carries the
+equipping damage-bonus effect with `parameter1 = 0xFFFFFFFB`, i.e. −5 (the effect's
+id and its seven shipped writers are named in the
+[round's audit](../../archive/audits/audit-round9-combat-rounds-2026-12-16.md)). Adding the raw
+bit pattern made one 1d6 swing of 4 deal 4294967295, which `Damage()` took as a
+chunking blow and `Die()` applied (M-12, r2098). The port casts at the add with
+`signedStat(…)` and narrows the returned value once, and pins it in
+[r2098-damagebonus-signed.test.js](../../../../packages/engine/test/r2098-damagebonus-signed.test.js);
+the general rule is the [integer law](../runtime/integer-law.md).
+
 Resolve the weapon hit **before launch**. After ModifyWeaponDamage, a surviving
 critical logs a critical hit, emits feedback and voice outside dialogue and
 applies critical-hit effects. An ordinary success logs a hit. Call UseItem with
@@ -253,7 +267,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:4854–4983`; `Actor.cpp:5613–5753`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:4898–5035`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

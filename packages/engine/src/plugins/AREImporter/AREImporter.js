@@ -34,7 +34,7 @@ import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region, SearchmapPoint, Size } from "../../core/Region.js";
 import { roll as coreRoll } from "../../core/RNG.js";
-import { DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
+import { DOOR_DETECTABLE, DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { OwningTileProps, TileProperty, TileProps } from "../../core/TileProps.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -208,7 +208,22 @@ function areaDifficulty(orig, game) {
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
-	const { gameData, game, tileMap = null, tileProps = null, hasFeature, roll = null } = deps;
+	const { gameData, game, tileMap = null, tileProps = null, roll = null } = deps;
+	// `Interface::HasFeature` is a process global upstream (Interface.cpp), so a caller that
+	// omits the seam must not turn into a TypeError: the region path read
+	// `services.hasFeature` directly and threw on every record with a region, while the door
+	// branch three dozen lines down already defaulted (D19-F3, r2109). Rule 12: the default
+	// is logged once per import, never silent.
+	let hasFeature = deps.hasFeature;
+	if (typeof hasFeature !== "function") {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"importArea({}): no hasFeature seam; every feature test answers false",
+			name,
+		);
+		hasFeature = () => false;
+	}
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
@@ -339,7 +354,12 @@ export function importArea(record, deps = {}) {
 		door.OriginalName = e.longName; // AREImporter.cpp:951
 		door.setName(e.shortName);
 		door.setMap(map);
-		door.Flags = e.flags;
+		// AREImporter.cpp:918–925 — the IWD2 workaround: two ar6051 doors act as switches and
+		// their traps are detectable in the original engine, yet the flag is missing from the
+		// data while the records are marked detected ("it's just bonkers"). Forced here, after
+		// the WED indices and the REVERSE_DOOR flip, exactly where upstream forces them.
+		const switchDoor = e.longName === "AR6051_Lava_Switch" || e.longName === "AR6051_Acid_Switch";
+		door.Flags = switchDoor ? e.flags | DOOR_DETECTABLE : e.flags;
 		door.BBox = new Region(e.openedBBox.x, e.openedBBox.y, e.openedBBox.w, e.openedBBox.h);
 		door.ClosedBBox = new Region(e.closedBBox.x, e.closedBBox.y, e.closedBBox.w, e.closedBBox.h);
 		// DEVIATION (wave-14 S3-05): same Polygon.cpp:14–25 guard as the container outline —
@@ -360,10 +380,10 @@ export function importArea(record, deps = {}) {
 		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));
 		door.LockDifficulty = e.lockDifficulty;
 		door.DiscoveryDiff = e.discoveryDifficulty;
-		door.TrapDetectionDiff = e.trapDetectionDifficulty;
+		door.TrapDetectionDiff = switchDoor ? 30 : e.trapDetectionDifficulty; // AREImporter.cpp:923
 		door.TrapRemovalDiff = e.trapRemovalDifficulty;
 		door.Trapped = e.trapped;
-		door.TrapDetected = e.trapDetected;
+		door.TrapDetected = switchDoor ? 0 : e.trapDetected; // AREImporter.cpp:924
 		door.TrapLaunch = new Point(e.trapLaunch.x, e.trapLaunch.y);
 		door.KeyResRef = e.keyResRef;
 		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";
@@ -592,7 +612,7 @@ export function importArea(record, deps = {}) {
 		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
 	}
 
-	// AREImporter.cpp:1632–1636: apply the authored door state only after every actor exists
+	// AREImporter.cpp:1629–1631: apply the authored door state only after every actor exists
 	// ("so actors can be bumped if needed"); locked doors stay locked and the searchmap
 	// footprint is painted here, not at door creation.
 	for (const door of tileMap?.getDoors?.() ?? [])
@@ -679,7 +699,11 @@ export function exportArea(map, services = {}) {
 			});
 		}
 		return {
-			name: c.OriginalName || c.getScriptName(),
+			// PutContainers (AREImporter.cpp:2069) writes `GetOriginalName()` alone — the 32-byte
+			// field is the editor's name, not a script name. The fallback saved a heap-composed
+			// `heap_77.79` for a pile `Map::GetPile` created at runtime, where GemRB writes zeros
+			// (round-48 GP48-1).
+			name: c.OriginalName ?? "",
 			pos: point(c.Pos),
 			type: c.containerType,
 			lockDifficulty: c.LockDifficulty,

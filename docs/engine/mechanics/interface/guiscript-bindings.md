@@ -24,10 +24,26 @@ The second table exists only to implement `GUIClass.py` ("Internal module for Ge
 metaclasses", `GUIScript.cpp:13125–13128`). No name appears in both, so the union is 278
 distinct names, and that — not 279 — is the number the port must match. The flags column is
 `METH_VARARGS` on 253 rows and `METH_NOARGS` on 26. A `METH_NOARGS` row receives no argument from
-the script, and none of the port's 26 asks for one: 11 are inline arrows that declare no script
-argument (8 as `(gs) => …`, 3 as `() => …`), 3 are bare references and 12 are facade aliases. The
+the script, and none of the port's 26 asks for one: 10 are inline arrows that declare no script
+argument (9 as `(gs) => …`, 1 as `() => …` — `gs` is the facade, not a script argument), 3 are
+bare references and 13 are facade aliases. The
 split is pinned against the oracle's flag column in
 [the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js).
+
+## `GemRB.GetItem` publishes a dict, never the Item
+
+`GemRB_GetItem` (`GUIScript.cpp:9115–9201`) builds a `PyDict` of **23** names — the strref pair for
+name and description (both `(signed)` casts), the resrefs (`ItemIcon`, `DescIcon`, `BrokenItem`),
+`MaxStackAmount`, `Dialog`, `DialogName`, `Price`, `Type`, `AnimationType`, `Exclusion`, `LoreToID`,
+`Enchantment`, `MaxCharge` (the _last_ header's `Charges`, because the per-header loop overwrites the
+key), `UsabilityBitmask`, `KitUsability`, the `Tooltips`/`Locations` tuples, `Function`, and `Spell`
+only for a copyable scroll. It then frees the reference (`:9200`), so a script cannot hold the item
+at all. The port's seam returned the cached `Item` until r2132, which is why window closures kept
+engine objects alive (`INV-36`); `getItemDict` now builds the same dict and `svc.getItem` answers it,
+while the engine-side seams (`actorServices.getItem`, the store session's pricing `getItem`) keep the
+live object — they stand in for C++ callers, not for scripts. The `Function`/`Spell` law
+(`:9164–9202`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
+its two script-side callers.
 
 ## One row is duplicated
 
@@ -38,23 +54,30 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:2939–4763`) is one frozen
-object with 278 keys, and `installPythonBindings` (`:4776–4784`) copies every key onto the
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3088–4944`) is one frozen
+object with 278 keys, and `installPythonBindings` (`:4831–4839`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
 | ----------------------------------- | ------: | ----------------------------------------------------------------- |
-| inline arrow `(gs, …) => …`         |     175 | `impl(svc, ...args)` — the facade is the first argument           |
+| inline arrow `(gs, …) => …`         |     174 | `impl(svc, ...args)` — the facade is the first argument           |
 | bare reference `Name: someFunction` |      39 | same, through the referenced exported function of the same module |
-| string `Name: "seamName"`           |      64 | `callAlias` resolves `svc["seamName"]` per call (`:4798–4811`)    |
+| string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:4798–4811`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
-builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:6984`) and the host
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7032`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
 (`:4798–4811`, mirroring upstream's `Missing function: {} from {}` at
 `GUIScript.cpp:13420–13424`).
+
+**The surface is also pinned from the data side** (`guiscript-bindings-census.test.js`, r2122): a
+host-less boot's facade resolves **all 65 aliases** to real functions, and the **223 distinct
+`svc.<Name>` members** the 150 ported GUI scripts read all exist on it (measured 2026-12-19, 0
+missing in either direction). That is the FA-39/FA-40 class — an alias whose seam does not exist, or
+a script reading a member the facade never built — caught statically instead of when the window opens.
+A doc comment that names a binding is not a call, so the scan strips comments first.
 
 Both halves of that law are pinned by
 [the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js), which is the
@@ -85,9 +108,9 @@ This page does not restate it; it records only how much of _this_ table that gat
 
 ## The arity gate's coverage: 274 of 278
 
-`bindingArities` (`scripts/check-script-call-arity.mjs`) reads all three shapes above: the 175
+`bindingArities` (`scripts/check-script-call-arity.mjs`) reads all three shapes above: the 174
 inline arrows directly, the 39 bare references by following the identifier to its
-`export function`, and the 64 aliases through the facade member they name — so **274 of the 278**
+`export function`, and the 65 aliases through the facade member they name — so **274 of the 278**
 names carry an arity. The facade lookup also yields 117 camelCase seams, which is what lets the
 gate judge the call sites written in the port's own spelling (`svc.getString(…)`) as well as the
 upstream one (`svc.GetString(…)`): both land on the same function, `callAlias` forwarding the
@@ -110,11 +133,12 @@ a known gap changing shape. Seven call sites are counted but not judged (`Delete
 `KNOWN_OVERFLOWS` is empty, and the run fails if the measurement and that table ever disagree, so
 neither a new overflow nor a silent fix can pass. It is empty because the two seams it used to
 name now honour their second argument — `loadTable: (name, silent = true)` and
-`getSpell: (ref, silent = true)` in `boot.js:6503–6504` — and because the third "overflow" was
+`getSpell: (ref, silent = true)` in `boot.js:6669` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
-The test pins the split (175 / 39 / 64, 274 with an arity, the four host-overridable names) so a
-number cannot drift silently.
+The test pins the split (174 / 39 / 65, 274 with an arity, the four host-overridable names) so a
+number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to the `softEndPL`
+seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
 A module may also lift a binding out of the facade (`const { getString } = svc;`,
 `GUIScripts/GUISTORE.js:497`, `:689`) and call it unqualified, where a scanner reading only

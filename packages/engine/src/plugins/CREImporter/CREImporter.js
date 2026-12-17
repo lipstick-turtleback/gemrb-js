@@ -660,8 +660,12 @@ export function importCreature(
 		if (parsed.effects?.length) {
 			actor.fxqueue ??= new EffectQueue();
 			actor.fxqueue.setOwner(actor);
+			// Port deviation (owner directive 2026-12-16, SL39-F1): registered as restored,
+			// so the first-area equipping block that SetMap re-applies (Actor.cpp:5100–5134)
+			// can recognise the copy the save already carries instead of appending a
+			// duplicate — see EffectQueue.claimSavedEffects and Effect.savedSignature.
 			for (const entry of parsed.effects)
-				actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+				actor.fxqueue.addSavedEffect(importEffect(decodeCreEffect(entry.bytes), services));
 		}
 	} else {
 		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919
@@ -938,8 +942,15 @@ export function exportCreature(actor, services = {}) {
 	cre.moraleRecovery = byte(base[IE.IE_MORALERECOVERYTIME]);
 	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back (not for PST, :2263)
 	// GemRB always holds the CRE's script names; without a script runtime the loaded names stand in.
-	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map(
-		(slot, i) => actor.getScript(slot, true) || (actor.creScripts?.[i] ?? ""),
+	// A slot whose name is `None` is *not* held: `Scriptable::SetScript` skips it
+	// (Scriptable.cpp:133–138, "NONE is an 'invalid' script name, seldom used to reset the slot"),
+	// so `Actor::GetScript(idx, true)` answers "" for it and `PutHeader` writes eight NULs
+	// (CREImporter.cpp:2271–2275). The `creScripts` fallback used to restore the literal name and the
+	// port wrote `None` where the oracle writes blanks — 799/810 BG2:EE, 375/400 BG1:EE,
+	// 348/400 IWD:EE creatures (CRE-27-2, r2118).
+	const heldScript = (ref) => (ref && String(ref).toUpperCase() !== "NONE" ? ref : "");
+	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map((slot, i) =>
+		heldScript(actor.getScript(slot, true) || (actor.creScripts?.[i] ?? "")),
 	);
 
 	if (isPst) {
@@ -1126,9 +1137,12 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // Layout-preserving: parse decodes the fixed header, the eleven section
 // table entries and the six section arrays, keeping every uninterpreted
 // byte (reserved blocks, string-ref table, script-name block, opaque effect
-// entries) verbatim, so serializeCre(parseCre(x)) is byte-identical for
-// every classic CRE. Verified against all 3154 CREs in the BG2 demo's
-// Creature.bif (GRB_TEST_DATA=1 suite).
+// entries) verbatim, so serializeCre(parseCre(x)) is byte-identical for every
+// classic CRE whose resref fields hold no bytes after their NUL. Verified on all 3154 CREs of the
+// BG2 demo's Creature.bif (GRB_TEST_DATA=1) and on 810 BG2:EE + 400 IWD:EE creatures; **not** on
+// BG1:EE, where 30 of 400 differ for exactly that reason — a resref like `02 00 08 00 … ` decodes
+// to the same name and the trailing junk is dropped, as upstream's WriteResRef does
+// (DataStream.h:42; CRE-27-4, r2117).
 //
 // Engine-side transforms are deliberately NOT applied here (they belong to
 // the actor/fx layer and would break byte-identical round-trips):
@@ -1739,7 +1753,8 @@ export function parseCre({ name, bytes }) {
 }
 
 /**
- * Serialize a CRE; with no edits this is byte-identical to the input.
+ * Serialize a CRE; with no edits this is byte-identical to the input when every resref field
+ * terminates cleanly (BG1:EE has 30/400 records that do not — see the module header, CRE-27-4).
  *
  * @param {Cre} cre
  * @returns {Uint8Array}

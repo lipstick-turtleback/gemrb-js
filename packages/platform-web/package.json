@@ -12,6 +12,7 @@
 		"./http-filesystem": "./src/http-filesystem.js",
 		"./cache-filesystem": "./src/cache-filesystem.js",
 		"./save-filesystem": "./src/save-filesystem.js",
+		"./zip": "./src/zip.js",
 		"./video": "./src/video.js",
 		"./time": "./src/time.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",

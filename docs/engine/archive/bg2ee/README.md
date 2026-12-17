@@ -6,7 +6,7 @@ Historical research. Use the [current specification](../../mechanics/index.md) f
 
 The supplied **BG2EE-rules-specification** v0.1.0 is a research draft for unmodded BG2:EE 2.6. Its 37 Markdown documents also appear in `BG2EE-rules-complete.md`. This edition groups the 30 chapters by subject and retains the folder’s examples, opcode notes and verification files.
 
-**How to read this review (2026-12-12).** Each chapter opens with a grb-js assessment, followed by the supplied draft. Use the assessment when choosing expected results for this project. The review compares the central claims with our cited GemRB mechanics, implementation and tests. The exact retail build, external links, individual table cells and every opcode variant have not been independently verified. No retail executable was run.
+**How to read this review (2026-12-12).** Each chapter opens with a GemRB.js assessment, followed by the supplied draft. Use the assessment when choosing expected results for this project. The review compares the central claims with our cited GemRB mechanics, implementation and tests. The exact retail build, external links, individual table cells and every opcode variant have not been independently verified. No retail executable was run.
 
 - **Aligned** means the central example agrees under the stated conditions.
 - **Partial** means the example needs additional conditions or the draft leaves an outcome open.

@@ -127,8 +127,27 @@ The engine ports the container as a Scriptable with its own inventory. `OpenCont
 opens the GUI script's `Container.js` window (`core/Interface.js`). Lock picking
 (`Highlightable.tryPickLock`), trap detection and disarming, `MergePiles` and
 `AddItemToLocation` (`core/Map.js`), `SanitizeItem` / `ResolveExpiry` and ground-icon
-drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported. The retired sim's
-deviation and deferred lists are [archived](../../archive/containers-sim-notes.md).
+drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported.
+
+Two writer-side laws that a pile exercises (round 49), and one premise that did not survive.
+`PutContainers` (`AREImporter.cpp:2069`) writes **`GetOriginalName()` alone** into the 32-byte name
+field — it is the editor's name, not a script name — so a pile that `Map::GetPile` created at runtime
+saves zeros instead of a heap-composed `heap_77.79` (`GP48-1`). And `Map::MergePiles`'
+`assert(slot != -1)` (`Map.cpp:3171`) exists because `Container::CountItems` counts by resref while
+`FindItem(resref, 0, skip)` also skips `IE_INV_ITEM_UNDROPPABLE`: an undroppable duplicate exhausts
+the search. The port logs the unreconciled count and gives the item its own slot instead of
+dereferencing `undefined` (`GP48-2`, rule 12 — upstream aborts).
+
+**`GP48-3` was disproven while pinning it.** The round-48 lane read the port's entity-level
+`serializeAre` re-emitting a decoded `firstIndex` and a lower-case item resref where `PutContainers`
+keeps a running `VertIndex` (`:2061–2106`) and `PutItems` writes `WriteResRefUC` (`:2043`). But
+upstream's `VertIndex` is computed inside the same function that writes it, while the port splits the
+two: `exportArea` builds the vertex pool and passes the recomputed index (`at(slice)`), exactly as
+`PutVertices` runs before `PutContainers`. So the raw encoder's `firstIndex`/`resref` are **inputs**,
+and its only production caller supplies the recomputed, upper-cased values — 49/49 save sections are
+byte-identical on shipped areas. The apparent drift needs a decode→encode of the _decoded_ entity
+records, a shape no production path builds (and one upstream could not produce either, since its
+writer would rename and re-index it).
 
 ## 6. Lock bashing — `TryBashLock` (round 69, landed)
 
@@ -175,7 +194,7 @@ The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. The wiring is in place: the ARE importer mounts each
 container with its outline polygon and script
-(`plugins/AREImporter/AREImporter.js:305–330`), the area pass updates
+(`plugins/AREImporter/AREImporter.js:320–345`), the area pass updates
 containers beside doors (`Map.cpp:573–580` → `core/Map.js:868–869`), and the
 cursor hit-tests them through the point form of `TileMap.getContainer`
 (`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2854`). The
@@ -208,3 +227,26 @@ pick law itself is §2's, pinned by
   state in Pick mode. `TryUnlock` (`Container.cpp:168–173`) returns true when
   already unlocked and otherwise delegates with `removeKey=false`; opening a
   container never consumes its key.
+
+## A slot index is unsigned (r2115)
+
+`Inventory::GetSlotItem` takes an `ieDword` (`Inventory.cpp:894–900`), so a negative index is a huge
+unsigned one and the answer is `[[noreturn]] InvalidSlot` (`:45–49`) — a fatal, logged error, not
+`undefined`. `GemRB.GetContainerItem` guards the **upper** bound only (`GUIScript.cpp:6836`), so a negative
+index reaches that fatal upstream.
+
+The port cannot follow it all the way: `SLOT_FIST` and `SLOT_MAGIC` are `-1` on both sides
+(`Inventory.cpp:30`), and the port's `equipItem` relies on `getSlotItem(-1)` answering `undefined` to mean
+"nothing equipped". So the two arms stay a **documented deviation** and now name themselves on every call
+(rule 12): `GetSlotItem: negative slot …` and `GetContainerItem: negative index …`. No shipped GUI script
+can pass a negative index (all 12 oracle call sites pass `i + TopIndex`), so this is about not hiding a
+caller's bug rather than about a live symptom (`C-R25-1`, `C-R25-4`).
+
+Measured clean in the same round: the heap/container laws 37/37 on 817 real items,
+`ChangeContainerItem` 16/16, the loot window 44/44 over 5 authored CHU packs (ground 3×2 controls 0–5,
+backpack 2×2 controls 10–13, scrollbars 50–54, gold label `0x10000036`, both row formulas for
+`ItemCount 0…40` and `LeftIndex 3…8`), `MoveContainerContents` 6/6 (it drains in reverse), the pile law
+1,380 grid points twice, and save/reopen over 42 chests and 286 areas with 0 mismatches. Two premises are
+worth retiring: containers have **no** slot count and **no** weight or size gate (the answer is always
+`ASI_SUCCESS`), and there is **no** Take All control — quick loot is `GemRB.ConsolidateLoot` on action-bar
+button 63.

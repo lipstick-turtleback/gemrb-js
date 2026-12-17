@@ -96,6 +96,8 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({
 				ItemType: 0,
 				ItemExcl: 0,

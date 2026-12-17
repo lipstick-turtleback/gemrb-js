@@ -8,7 +8,7 @@ them (`AGENTS.md rule 22`), so never renumber; append new rules at the end.
 
 ## What this project is
 
-**grb-js** is a pure-JavaScript behavioral reimplementation of the
+**GemRB.js** is a pure-JavaScript behavioral reimplementation of the
 [GemRB](https://gemrb.org) Infinity Engine runtime. It loads **original,
 unconverted** game data on Node.js and the web with one shared engine core.
 GemRB (C++) is the **behavioral oracle**: we port behavior and structure, not
@@ -51,14 +51,14 @@ Record the contest and the winner in [`decisions.md`](docs/engine/decisions.md)
 
 Rules are numbered for citation and the numbers never change. By theme:
 
-| Theme                    | Rules                                  |
-| ------------------------ | -------------------------------------- |
-| Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23 |
-| Licensing and data       | 2                                      |
-| Docs and records         | 7, 17, 18, 20, 25                      |
-| Verification and commits | 8, 9, 16, 24                           |
-| Memory safety            | 19, 21, 22                             |
-| Host                     | 6                                      |
+| Theme                    | Rules                                      |
+| ------------------------ | ------------------------------------------ |
+| Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23, 26 |
+| Licensing and data       | 2                                          |
+| Docs and records         | 7, 17, 18, 20, 25                          |
+| Verification and commits | 8, 9, 16, 24                               |
+| Memory safety            | 19, 21, 22                                 |
+| Host                     | 6                                          |
 
 1. **GemRB parity is design law.** Every ported behavior cites the upstream
    source (`// DisplayMessage.cpp:151` style comments in code). Where we
@@ -108,7 +108,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 
    ```sh
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
-                                       # (GRB_TEST_EE=1 by default; GRB_TEST_EE=0 = unit-only)
+                                       # (GRB_TEST_EE=1 by default; npm run test:public needs no game data)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
                                        # spec bare cites, doc commands, pins, ledger,
                                        # catch/refusal logs, loops, doc links…)
@@ -451,9 +451,51 @@ look for X". The ones to know by heart:
 | [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                                              |
 | [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                                                  |
+| [`porting-ruleset.md`](docs/engine/verification/porting-ruleset.md)                   | the round procedure: family sweep, pins, records, verification ladder, definition of done (rule 27)                                                   |
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |
+
+26. **Numbers take the oracle's type — never a blanket sign.** (owner directive,
+    2026-12-15, after two signed/unsigned sweeps) Every signedness and overflow
+    defect this port has had came from the same three places; each now has one
+    home, stated once in
+    [`mechanics/runtime/integer-law.md`](docs/engine/mechanics/runtime/integer-law.md):
+    - **Storage holds the bit pattern.** `BaseStats`/`Modified` are `Uint32Array`
+      (`statArray`, mirroring `stats_t = ieDword[]`, Actor.h:448–452), so a write
+      of `-4` lands as `0xFFFFFFFC` and a consumer's `<= 0` is C++'s unsigned test
+      for free. Never keep a stat as a negative JS number.
+    - **The cast is written where C++ writes it.** A stored value becomes negative
+      only where the oracle says `(int)`/`(signed)` — `signedStat(...)` at that
+      line, with the cite. Do **not** convert the whole import to signed: three of
+      the five first-round defects were the opposite direction, and `ieStrRef`
+      INVALID, bitmask flags and offsets/counts are load-bearing unsigned. A ported
+      function whose C++ parameter is signed (`HandleFxBonus(int mod)`) casts at
+      entry.
+    - **Compound fields go through the shared reader.** `readPoint`/`readSize`/
+      `readRegion` carry the DataStream contract; never hand-roll
+      `{ x: readWord(), y: readWord() }` and pick the two signs per site.
+    - **Overflow is arithmetic, not a guess.** Where C++ computes in `ieDword`
+      (products before a `/100`, sums that wrap), use `Math.imul(...) >>> 0` and
+      say so. Labels print through `GemRB.GetPlayerStat`'s narrowing rule
+      (GUIScript.cpp:6132).
+      `npm run check:ie-numbers` (row 31 of the gate table, just before
+      `verify-status`) holds the two mechanically visible shapes at ratchets that only
+      fall.
+
+27. **Continue by the porting ruleset — sweep the class, prove it, retire the
+    old law.** (owner directive, 2026-12-15) Every porting, fix, audit and UI
+    round follows
+    [`docs/engine/verification/porting-ruleset.md`](docs/engine/verification/porting-ruleset.md):
+    read the oracle declaration and callers; fix the whole defect family in the
+    same round and close a candidate list with a disposition for every hit; pin
+    the boundary with a test; update the mechanics page, decisions, ledger and
+    manifest in the same commit; and remove any superseded workaround, helper or
+    stale prose rather than leaving two laws alive. "Checked clean" requires the
+    method, sample and counts — never a spot check. A green edit is not done
+    until the full verification ladder in the ruleset (targeted tests, `npm
+test`, `npm run check`, `npm run build:web`, demo/data where present) has
+    run with visible output and the slice is committed with its `Totals:` line.

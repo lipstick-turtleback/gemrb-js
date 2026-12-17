@@ -228,6 +228,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { ArmorType } from "./CharAnimations.js";
 // Inventory.cpp:523–525 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, GUIColors::XPCHANGE)
 import { FT, GUIColors } from "./DisplayMessage.js";
+import { Effect } from "./Effect.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
@@ -519,7 +520,7 @@ export class Inventory {
 					slot.Weight = 0;
 					continue;
 				}
-				slot.Weight = itm.Weight;
+				slot.Weight = itm.Weight | 0; // Inventory.cpp:152 — `ieDword` into `int Weight` (Inventory.h:156)
 				freeItem(itm, slot.ItemResRef, false); // Inventory.cpp:154
 				// some items can't be dropped once picked up (BG2 portal key)
 				if (!(slot.Flags & IE_INV_ITEM.MOVABLE)) {
@@ -538,6 +539,18 @@ export class Inventory {
 	/** GetSlotItem (Inventory.cpp:894–900). */
 	getSlotItem(slot) {
 		if (slot >= this.Slots.length) invalidSlot(slot);
+		// Inventory.cpp:894–900 takes an `ieDword`, so a negative JS slot is a huge unsigned
+		// index and upstream's `InvalidSlot` is fatal. The port keeps `SLOT_FIST`/`SLOT_MAGIC`
+		// as -1 (Inventory.cpp:30) and `equipItem` relies on `undefined` there, so this arm is
+		// a documented deviation — named once per call, never silent (rule 12, C-R25-4, r2115).
+		if (slot < 0) {
+			Log(
+				LogLevel.WARNING,
+				"Inventory",
+				"GetSlotItem: negative slot {} (port deviation; upstream InvalidSlot is fatal)",
+				slot,
+			);
+		}
 		return this.Slots[slot];
 	}
 
@@ -1393,12 +1406,44 @@ export class Inventory {
 		// equipping effects — always refresh (eqfx may be null but self-applied block
 		// exists). Upstream GetEffectBlock binds the core singleton; the port must
 		// pass the inventory's services or the queue cannot resolve opcodes.
-		this.Owner?.addEffects?.(
-			itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services),
-		);
+		// Owner-less inventories exist (a container's), and upstream's `Owner->AddEffects(...)`
+		// argument is only built when the call happens — the port must not dereference first.
+		const block = this.Owner
+			? itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services)
+			: null;
+		this.Owner?.addEffects?.(this.#claimSavedBlock(block) ?? block);
 		this.#releaseItem(ptr); // Inventory.cpp:195
 		// gui paperdoll animation changes
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+	}
+
+	/**
+	 * Port deviation (owner directive 2026-12-16, SL39-F1) — drop from an equipping block
+	 * every effect the restored queue already holds, and claim those copies.
+	 *
+	 * Upstream re-applies the whole block whenever an actor gets its first area
+	 * (`Actor::SetMap`, Actor.cpp:5100–5134 → `Inventory::EquipItem`/`SetEquippedSlot` →
+	 * `Inventory::AddSlotEffects`, Inventory.cpp:173–200), and a save stores the effect
+	 * queue verbatim, so every load appended a second copy of every equipped item's
+	 * block: AR0602's Smoke Mephit held 15 effects after a fresh load, 22 after one
+	 * save/load cycle, 29 after two, and `ar0602.are` grew +1 848 B each time — a save
+	 * made after a few reloads no longer round trips in GemRB itself.
+	 *
+	 * The deviation only suppresses a re-application: `EffectQueue.claimSavedEffects` drops
+	 * an effect when an unclaimed entry the CRE importer marked (`addSavedEffect`) shares
+	 * its `Effect.savedSignature`. Live equipping never matches — its own copies are
+	 * unmarked — so equipping the same item twice still applies the block twice, and
+	 * unequipping (which removes the block) still lets a later re-equip apply it. Claims
+	 * are one-shot: after a load has consumed them, the next import marks a new save's
+	 * effects again.
+	 */
+	#claimSavedBlock(block) {
+		const kept = this.Owner?.fxqueue?.claimSavedEffects?.(block?.effects);
+		if (!kept || kept.length === block.effects.length) return null;
+		// The block is a local queue built by Item::GetEffectBlock (Item.cpp:42 returns by
+		// value) and never shared, so trimming it in place is safe.
+		block.effects = kept;
+		return block;
 	}
 
 	/** RemoveSlotEffects (Inventory.cpp:206–215) — drop a slot's equipping effects. */
@@ -1494,6 +1539,10 @@ export class Inventory {
 			}
 		}
 		const hittingHeader = item.getExtHeader(headerIdx);
+		// Inventory.cpp:1467 — the reference `getItem` handed us is released on this path too
+		// (the moonblade case); without it the item's cache count climbs and the entry can never
+		// be evicted (rule 21, found-issues INV-1…4).
+		this.svc().freeItem?.(item, weapon.ItemResRef, false);
 		if (!hittingHeader) return; // e.g. moonblade with no headers
 		if (hittingHeader.AttackType === ITEM_AT.PROJECTILE) ranged = true; // throwing weapon
 		if (ranged) {
@@ -1773,6 +1822,10 @@ export class Inventory {
 					this.setEquippedSlot(IW_NO_EQUIPPED, 0);
 					effect = 0; // SetEquippedSlot already calls AddSlotEffects
 				} else {
+					// Inventory.cpp:956 — the reference `getItem` handed us is released on this path too
+					// (the fist path's refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				break;
@@ -1793,7 +1846,13 @@ export class Inventory {
 					if (eheader >= 0) newHeader = eheader;
 				}
 				const header = itm.getExtHeader(newHeader);
-				if (!header) return false; // broken saves
+				if (!header) {
+					// Inventory.cpp:981 — the broken-save refusal releases the reference `getItem`
+					// handed us; without it the item's cache count climbs and the entry can never be
+					// evicted (rule 21, found-issues INV-2).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
+					return false;
+				}
 				if (
 					header.AttackType === ITEM_AT.BOW ||
 					(header.AttackType === ITEM_AT.PROJECTILE && !header.Charges)
@@ -1807,6 +1866,10 @@ export class Inventory {
 				}
 				if (equip === this.Equipped && newHeader === this.EquippedHeader) {
 					if (!this.Owner.weaponInfo[0].extHeader) this.cacheAllWeaponInfo();
+					// Inventory.cpp:995 — the reference `getItem` handed us is released on this path too
+					// (the already-equipped refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				if (equip !== IW_NO_EQUIPPED) {
@@ -1820,12 +1883,21 @@ export class Inventory {
 				// ranged header of the projectile (allows throwing daggers)
 				newHeader = itm.getWeaponHeaderNumber(true);
 				const header = itm.getExtHeader(newHeader);
-				if (!header) return false;
+				if (!header) {
+					// Inventory.cpp:1012 — the broken-save refusal releases the reference `getItem`
+					// handed us (rule 21, found-issues INV-3).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
+					return false;
+				}
 				weaponslot = this.findTypedRangedWeapon(header.ProjectileQualifier);
 				if (
 					weaponslot === SLOT_FIST ||
 					(this.Equipped === s - SLOT_MELEE && this.EquippedHeader === newHeader)
 				) {
+					// Inventory.cpp:1017 — the reference `getItem` handed us is released on this path too
+					// (the no-launcher refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				if (IWD2) {

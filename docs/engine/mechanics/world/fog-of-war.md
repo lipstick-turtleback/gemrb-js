@@ -123,7 +123,7 @@ constructor builds both from `FogMapSize()` (`Map.cpp:193–194`) — so its nul
 only reachable through a `nullptr` argument. The port can hold a map with no fog bitmap at all
 (a harness map), and in that state `isVisible`/`isExplored` delegate to a
 `services.isVisible`/`isExplored` hook and answer false when none is supplied
-(`Map.js:1522–1535`). That is a test seam, not upstream behaviour; the bitmap path is what
+(`Map.js:1538`). That is a test seam, not upstream behaviour; the bitmap path is what
 [fog-of-war.bits.test.js](../../../tests/world/fog-of-war.bits.test.js) pins.
 
 `Explore()` and `UndoExplore()` fill or clear the explored mask only.
@@ -153,6 +153,19 @@ column, not a constant: `LargeFog = !HasFeature(SMALL_FOG)`
 10 × 12 tile map). The test also pins that each debug bit nulls only its own
 mask (`Map.h:243–244`) and that `DrawOverheadText` follows the fog call, as the
 oracle's own comment insists (`Map.cpp:1172–1173`).
+
+**Where the cell counts come from matters.** `XCellCount`/`YCellCount` are the WED
+overlays' max (`TileMap.cpp:125–132`; `AddRainOverlay` repeats it `:134–139` and
+`ClearOverlays` keeps it `:25–29`), and `AREImporter::GetMap` builds the TileMap
+**before** the Map (`AREImporter.cpp:1443`) so the constructor's `FogMapSize()`
+is already right. The port built an empty `TileMap` and filled it in
+`changeMapTerrain`, so the constructor fell back to a searchmap ÷ 32 guess: 8 of 18
+shipped areas got one fog row too many (`exploreTile` accepted a row the oracle
+reports out of bounds; AR0602's mask held 17 670 cells instead of 17 515). Fixed
+r2138 — `loadMapResource` seeds the TileMap from the area's **day** WED through
+`overlayCellCounts(wed)`, and a night WED cannot shrink it, so every live mask
+equals `WED cells × 2 + LargeFog`
+([audit](../../archive/audits/audit-round44-fog-map-size-2026-12-16.md)).
 
 The drawing half is pinned as far as it is arithmetic rather than pixels.
 [fog-of-war.edges.test.js](../../../tests/world/fog-of-war.edges.test.js) runs a

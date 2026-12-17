@@ -469,7 +469,11 @@ export class WorldMap {
 		ae.AreaResRef = area;
 		ae.LocCaptionName = ieStrRef.INVALID;
 		ae.LocTooltipName = ieStrRef.INVALID;
-		ae.IconSeq = -1;
+		// WorldMap.cpp:431 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
+		// 0xFFFFFFFF — which is exactly what GetMapIcon compares against (`:44`,
+		// `IconSeq == (ieDword) -1`). A JS -1 slipped past that guard, indexed `cycles[-1]` and
+		// threw on every draw after the first random encounter (WMT-1, r2103).
+		ae.IconSeq = 0xffffffff;
 		ae.LoadScreenResRef = "";
 		const src = this.area_entries[i];
 		const dest = this.area_entries[link.AreaIndex];
@@ -488,14 +492,20 @@ export class WorldMap {
 			);
 			return;
 		}
-		const ldest = Object.assign(new WMPAreaLink(), backLink, {
-			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
-			EncounterChance: 0,
-		});
-		const lsrc = Object.assign(new WMPAreaLink(), backLink, {
-			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
-			EncounterChance: 0,
-		});
+		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:444–450) is a
+		// **value** copy: every field, including the `std::array<Ref,5> EncounterAreaResRef`,
+		// is copied. `Object.assign` copies the array by reference, so the synthetic ambush
+		// links, the real table link and each other would share one array — a spread of the
+		// array restores the C++ copy (WALK-1). Nothing mutates it today, which is why the
+		// row is P4, but the shared value would surface the moment anything rewrites it.
+		const copyLink = () =>
+			Object.assign(new WMPAreaLink(), backLink, {
+				DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+				EncounterChance: 0,
+				EncounterAreaResRef: [...(backLink.EncounterAreaResRef ?? [])],
+			});
+		const ldest = copyLink();
+		const lsrc = copyLink();
 		const idx = this.area_links.length >>> 0;
 		this.addAreaLink(ldest);
 		this.addAreaLink(lsrc);
@@ -519,11 +529,18 @@ export class WorldMap {
 		this.encounterArea = -1;
 	}
 
-	/** GetDistance (WorldMap.cpp:483–490). */
+	/** GetDistance (WorldMap.cpp:483–490).
+	 *
+	 * `Distances` is sized by `calculateDistances` only for a non-`NONE` direction
+	 * (`:252–256`, `:265`), so an unsized table upstream is an out-of-bounds read with no defined
+	 * answer to copy. The port answered a JS `undefined`, which `GUIMACommon` then multiplied into
+	 * `AdvanceTime(NaN)` (round-52 WMT52-2), so an unsized table answers the `-1` sentinel here:
+	 * every caller already reads "blocked" for that value. */
 	getDistance(areaName) {
 		const { entry, index } = this.getAreaIndex(areaName);
-		if (entry) return this.Distances[index];
-		return -1;
+		if (!entry) return -1;
+		if (this.Distances.length === 0) return -1;
+		return this.Distances[index];
 	}
 
 	/** UpdateAreaVisibility (WorldMap.cpp:492–511). */

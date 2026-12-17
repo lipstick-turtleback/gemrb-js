@@ -7,7 +7,7 @@ import test from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
-import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -188,6 +188,10 @@ function makeGs() {
 
 function makeSvc({ views = {} } = {}) {
 	const options = new Map();
+	// ... and it must BE the engine dictionary: `Control_SetVarAssoc` (GUIScript.cpp:1863–1880)
+	// and `Slider::UpdateState` (Slider.cpp:84–90) read `core->GetDictionary()`, so the slider's
+	// starting knob position comes from here, not from the script's `GetVar` seam.
+	setGuiDictionary(options);
 	const calls = {
 		pause: [],
 		saveConfig: 0,

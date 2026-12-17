@@ -34,6 +34,26 @@ test("many small engine reads of one original file cost one fetch per 1 MiB bloc
 	assert.equal(fetches.length, 4);
 });
 
+test("HOST-2: a read running past EOF returns the tail instead of looping forever", () => {
+	// r2089 HOST-2 — with `pos` at EOF the stitched path saw `n = 0`, so `done`
+	// never advanced and the while loop spun (rule 21). The callers bound their
+	// reads, so this only pins the defensive guard.
+	blockCache.clear();
+	const size = BLOCK_SIZE + 10;
+	const file = new Uint8Array(size).map((_, i) => i & 0xff);
+	const fetch = (a, b) => file.slice(a, b);
+	const out = blockCache.read("eof", size, BLOCK_SIZE - 5, 20, fetch);
+	assert.equal(
+		out.length,
+		size - (BLOCK_SIZE - 5),
+		"a short tail, never padded with invented bytes (rule 12)",
+	);
+	assert.deepEqual([...out], [...file.slice(BLOCK_SIZE - 5)]);
+	// the single-block path clamps the same way
+	const tail = blockCache.read("eof", size, size - 4, 8, fetch);
+	assert.deepEqual([...tail], [...file.slice(size - 4)]);
+});
+
 test("the cache stays within its byte budget (LRU)", () => {
 	blockCache.clear();
 	const saved = blockCache.budget;

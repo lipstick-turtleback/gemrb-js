@@ -57,7 +57,7 @@ import {
 	sanitizeItem,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
-import { ieStrRef, isStar, resRefEquals } from "../ie_types.js";
+import { ieStrRef, isStar, resRefEquals, signedStat } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, error, log as Log, logData } from "../Logging/Logging.js";
 import {
@@ -851,13 +851,12 @@ export const actionLinksBatch = [
 	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
-	// IESDP: ContinueGame clears the "Last Save" in baldur.lua — host/menu state, nothing in-engine.
-	["continuegame", () => {}, 0],
-	// IESDP: DisableAI toggles creature scripts for the target; cutscene logic already
-	// suppresses them, so there is no extra engine state to flip.
-	["disableai", () => {}, 0],
-	// No voice channel is modelled (audio is a host seam): the channel is always ready.
-	["waitforvoicechannel", () => {}, 0],
+	// `continuegame`, `disableai` and `waitforvoicechannel` are **not** in the oracle's action
+	// table, and upstream's answer to an unbound id is not silence: `GameScript.cpp:2285–2290`
+	// installs `NoAction`, logs `Unknown Action: <id> <name>` once, releases the current action
+	// and never speaks again. Three silent `() => {}` bindings swallowed that (PARTY-AI-ACTIONS-2),
+	// so they are gone and the dispatcher's own unknown-action arm (`GameScript.js`) answers —
+	// the same arm, with the same once-per-action memory.
 	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
 	// GemRB leaves action 471 unbound (Actions.cpp:7951, only a comment), so this is our own
 	// binding; it takes PlaySound's speech limb (:1937–1939).
@@ -912,7 +911,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:845–853).
+	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
 	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.
@@ -939,7 +938,9 @@ export const actionLinksBatch = [
 		(_sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			let gold = game.partyGold;
+			// Actions.cpp:2901 — `int gold = core->GetGame()->PartyGold;`: the *signed* value, so a
+			// purse above 2^31 reads negative and the compare/add below run the other way (rule 26).
+			let gold = game.partyGold | 0;
 			if (gold > action.int0Parameter) gold = action.int0Parameter;
 			game.addGold(-gold);
 		},
@@ -1295,7 +1296,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// DayNight (Actions.cpp:5505–5513) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
+	// DayNight (Actions.cpp:5505–5512) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -1303,7 +1304,13 @@ export const actionLinksBatch = [
 			if (!game) return;
 			const hourSize = game.time.hour_size;
 			const daySize = game.time.day_size ?? 24 * hourSize;
-			let delta = action.int0Parameter * hourSize - (game.gameTime % daySize);
+			// Actions.cpp:5507 — `int delta = int0Parameter * Time.hour_size - GameTime %
+			// day_size`: the product is an `unsigned int` and the difference narrows to a
+			// signed `int` *before* the `< 0` test. Exact JS arithmetic first diverges at
+			// |param| = 477219 (the product passes 2^31), where the oracle's negative
+			// narrowed delta gains a day and the port's did not (CLK25-01, r2115). `| 0`
+			// is that narrowing, `Math.imul` the 32-bit product.
+			let delta = (Math.imul(action.int0Parameter, hourSize) - (game.gameTime % daySize)) | 0;
 			if (delta < 0) delta += daySize;
 			game.advanceTime(delta, false);
 		},
@@ -1321,7 +1328,9 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			const xp = actor.getStat(IE.IE_XPVALUE);
+			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
+			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
@@ -1349,9 +1358,12 @@ export const actionLinksBatch = [
 	[
 		"addexperiencepartyglobal",
 		(sender, action, runtime) => {
-			const xp =
+			// Actions.cpp:3000 — `ieDword xp = CheckVariable(…)` converted at
+			// `Game::ShareXP(int xp, …)` (Game.cpp:1228), so the sign is written here.
+			const xp = signedStat(
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
-				0;
+					0,
+			);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
@@ -1390,10 +1402,13 @@ export const actionLinksBatch = [
 			const oldMorale = act.getBase(IE.IE_MORALE);
 			act.setBase(IE.IE_MORALE, action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
-				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0)
+				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0).
+				// Actions.cpp:3040 — both operands are ieDword, so the delta wraps and
+				// ScriptEngine::Parameter stores it as an unsigned long
+				// (ScriptEngine.h:139–148): a -10 drop reaches Game.py as 4294967286.
 				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
 					act.getGlobalID(),
-					act.getBase(IE.IE_MORALE) - oldMorale,
+					(act.getBase(IE.IE_MORALE) - oldMorale) >>> 0,
 					0,
 				]);
 			}
@@ -1904,7 +1919,9 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			const xp = actor.getStat(IE.IE_XPVALUE);
+			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
+			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
@@ -5619,7 +5636,14 @@ export const actionLinksBatch = [
 		"enablefogdither",
 		(sender, action, runtime) => {
 			const gc = runtime.gameControl;
-			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) | 0x1800;
+			// `GameControl::DebugFlags` is a **static** upstream (GameControl.h) and every reader
+			// here takes the static too (`mapDebugFlags()`, boot's `getDebugFlags`,
+			// `Map.isVisible/isExplored`). Writing the instance field left the toggle inert:
+			// measured static 0 while the action set 0x1800 (FOG21-F1, r2111).
+			if (gc) {
+				gc.debugFlags = (gc.debugFlags ?? 0) | 0x1800;
+				gc.constructor.DebugFlags = gc.debugFlags;
+			}
 		},
 		0,
 	],
@@ -5628,7 +5652,10 @@ export const actionLinksBatch = [
 		"disablefogdither",
 		(sender, action, runtime) => {
 			const gc = runtime.gameControl;
-			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) & ~0x1800;
+			if (gc) {
+				gc.debugFlags = (gc.debugFlags ?? 0) & ~0x1800;
+				gc.constructor.DebugFlags = gc.debugFlags;
+			}
 		},
 		0,
 	],
@@ -6512,7 +6539,9 @@ export const actionLinksBatch = [
 			if (res !== -1) {
 				// it is gold and we got the party pool
 				if (scr.isInExtendedParty()) {
-					runtime.matching.game.partyGold += res;
+					// Actions.cpp:6388 — `core->GetGame()->PartyGold += res;` on an ieDword: the sum
+					// wraps at 32 bits (rule 26). The action deliberately skips AddGold's message.
+					runtime.matching.game.partyGold = (runtime.matching.game.partyGold + res) >>> 0;
 				} else {
 					scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) + res);
 				}

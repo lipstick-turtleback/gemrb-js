@@ -98,6 +98,11 @@ function mkStore({ items = 2, bag = false } = {}) {
 function mkSession(store, { idFlags = 0 } = {}) {
 	return {
 		store,
+		// no conditional stock in these fixtures: Store::GetRealStockSize/GetItem(idx, true)
+		// answer the whole list (Store.cpp:65–77, :162–180), so the view is the store itself.
+		stockView() {
+			return this.store.items;
+		},
 		game: { partyGold: 100 },
 		sv: { getItem: () => ITEM },
 		purchasePrice: () => 10,
@@ -151,6 +156,8 @@ function mkSvc(
 		SetToken: (name, value) => tokens.set(name, value),
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ITEM,
 				getAnySprite: () => null,
 				getFactoryResource: () => null,
@@ -203,17 +210,19 @@ test("r1920: the two action captions follow Inventory and the game family (:374�
 	}
 });
 
-test("r1920: without an inventory window the left column quotes the sell price (:1669–1671)", () => {
+test("r1920: without an inventory window the left column quotes the charge (:1671–1683)", () => {
+	// GUISTORE.py:1671 sets `Price = GetRealPrice(pc, "buy", …)` — the party's payout — and
+	// :1682–1683 overrides it with the "sell" price (the charge) only `if not Inventory`.
 	// An empty backpack: the right column draws no rows, so ITEMCOST is the left column's.
 	let svc = mkSvc(mkSession(mkStore()), { backpack: [] });
 	let win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
-	assert.equal(svc.tokens.get("ITEMCOST"), 5, "the token follows the sell side");
+	assert.equal(svc.tokens.get("ITEMCOST"), 10, "no inventory window: the markup charge");
 
 	svc = mkSvc(mkSession(mkStore()), { winInv: winInv(), backpack: [] });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
-	assert.equal(svc.tokens.get("ITEMCOST"), 10, "with the window the buy side is quoted");
+	assert.equal(svc.tokens.get("ITEMCOST"), 5, "with the window the payout side is quoted");
 });
 
 test("r1920: the sums count 1 per row with an inventory window (:1215–1228)", () => {

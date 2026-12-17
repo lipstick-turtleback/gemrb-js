@@ -39,6 +39,8 @@ function mkSvc(win, gameType = "bg2") {
 		loadWindow: () => win,
 		gs: {
 			gameData: {
+				getItemSound: () => null,
+				freeItem: () => {},
 				getItem: () => ({ ItemIcon: "IINV0A", ItemName: 1, ItemNameIdentified: 2 }),
 				getAnySprite: () => null,
 			},

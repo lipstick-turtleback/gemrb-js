@@ -166,8 +166,16 @@ function mkSvc({
 			this.partyGold += delta;
 		},
 	};
-	// GUISTORE.py:195 — the store is the module global now (r2101).
-	bindStoreSession({ store });
+	// GUISTORE.py:195 — the store is the module global now (r2101). The gold write is
+	// `GameSetPartyGold` (`StoreSession#setPartyGold`, STORE17-F1/r2107), so the fake must
+	// carry the session's own game — production binds the same Game as `svc.game`.
+	bindStoreSession({
+		store,
+		game,
+		setPartyGold(total) {
+			game.partyGold = total >>> 0;
+		},
+	});
 	const svc = {
 		gameType,
 		isEE: gameType === "bg2ee" || gameType === "bgee" || gameType === "pstee",

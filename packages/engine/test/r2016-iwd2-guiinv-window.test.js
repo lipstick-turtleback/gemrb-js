@@ -191,6 +191,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 	const pc = {
 		InParty: 1,
 		getName: () => "Test PC",
+		getShortName: () => "Test PC",
 		getStat: (stat) =>
 			({
 				[IE.IE_ARMORCLASS]: 5,
@@ -234,6 +235,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 					getItemName: () => "Sword",
 					getItemDesc: () => "A sword.",
 				},
+			freeItem() {}, // the reference every GetItem owes (INV-30…36)
 			getAnySprite: (ref) => {
 				sprites.push(ref);
 				return { ref };

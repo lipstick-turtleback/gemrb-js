@@ -211,7 +211,7 @@ const MAIN_STAT_REF_NAMES = [
 function handleMainStatBonus(target, stat, fx, ctx) {
 	if (!ctx.hasFeature(GFFlags.RULES_3ED) || fx.Parameter2 !== MOD_TYPE.ADDITIVE) return;
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) return; // potion of holy transference
-	let bonus = fx.Parameter1;
+	let bonus = fx.Parameter1 | 0; // FXOpcodes.cpp:900 — `int bonus = fx->Parameter1`
 	if (!bonus && fx.Parameter3 !== 0) {
 		bonus = fx.Parameter3;
 		fx.Parameter3 = 0;
@@ -1764,15 +1764,17 @@ function fxPowerWordSleep(owner, target, fx, ctx) {
 	let limit = 20;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	const stat = target.getStat(fx.Parameter2 & 0xffff);
-	let x = fx.Parameter2 >> 16; // rounds
+	let x = fx.Parameter2 >>> 16; // rounds — ieDword >> 16 is logical (FXOpcodes.cpp:6251, TIM25-F2)
 	if (!x) x = 5;
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	const gameTime = coreGameTime(ctx);
 	const roundSize = ctx.time?.round_size ?? 0;
 	fx.Duration = gameTime + x * roundSize;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
-	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794),
-	// NOT "State:Sleep" — on bg2/bg2ee that name is unbound (resolve → -2).
+	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794), NOT
+	// "State:Sleep". Both `State:Helpless` and `State:Sleep` are bound in the bg2 and bg2ee
+	// effect tables (`effects.ids:41`, both to 0x27), so the resolve succeeds either way;
+	// the name is what matters, not a fallback (TIM25-F5, r2115).
 	fx.Opcode = ctx.resolveEffect("State:Helpless");
 	if (!ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter2 = 0;
 	return fxSetUnconscious(owner, target, fx, ctx);
@@ -1817,7 +1819,7 @@ function fxPowerWordStun(owner, target, fx, ctx) {
 	let limit = 90;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	let stat = target.getStat(fx.Parameter2 & 0xffff);
-	const x = fx.Parameter2 >> 16; // dice sides
+	const x = fx.Parameter2 >>> 16; // dice sides — logical, not sign-extending (FXOpcodes.cpp:6003, TIM25-F1)
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	// delay is 1dx/2dx/3dx depending on the current stat
 	stat = Math.trunc((stat * 3 + limit - 1) / limit);
@@ -1863,40 +1865,53 @@ function fxSetCharmed(owner, target, fx, ctx) {
 		playercharmed = !!fx.DiceSides;
 	}
 
+	// FXOpcodes.cpp:1196–1250 — the display sits **above** each `case 100N` label ("intentional
+	// fallthrough"), so Parameter2 = 1000…1005 prints nothing at all; IESDP op005 lists the six
+	// as "no Feedback". The port had merged `case N` with `case 100N`, so every 100N charm also
+	// printed Charmed/DireCharmed/Controlled (C-F1, r2110).
+	const display = (str) => {
+		if (fx.FirstApply) ctx.displayConstantStringName?.(str, GUIColors.WHITE, target);
+	};
 	switch (fx.Parameter2) {
 		case 0: // charmed (neutral after charm)
+			display(HCStrings.Charmed);
+			break;
 		case 1000:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			break;
 		case 1: // charmed (hostile after charm)
+			display(HCStrings.Charmed);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
 		case 1001:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 2: // dire charmed (neutral after charm)
+			display(HCStrings.DireCharmed);
+			break;
 		case 1002:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			break;
 		case 3: // dire charmed (hostile after charm)
+			display(HCStrings.DireCharmed);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
 		case 1003:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 4: // controlled by cleric
+			display(HCStrings.Controlled);
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			target.setSpellState(OpcodeParams.SS_DOMINATION);
+			break;
 		case 1004:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Controlled, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			target.setSpellState(OpcodeParams.SS_DOMINATION);
 			break;
 		case 5: // thrall
+			display(HCStrings.Charmed);
+			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
+			STAT_SET(target, IE.IE_THRULLCHARM, 1);
+			return FX_RESULT.PERMANENT;
 		case 1005:
-			if (fx.FirstApply)
-				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
 			STAT_SET(target, IE.IE_THRULLCHARM, 1);
 			return FX_RESULT.PERMANENT;
@@ -2113,7 +2128,7 @@ function fxExperience(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_explore_modifier (op 0x126, FXOpcodes.cpp:7339).
+// fx_explore_modifier (op 0x10c in effects.ids — 0x126 is ExistanceDelayModifier; FXOpcodes.cpp:320, :7338; FOG21-F3, r2111).
 function fxExplore(_o, target, fx) {
 	if (fx.Parameter2) STAT_SET(target, IE.IE_EXPLORE, fx.Parameter1);
 	else STAT_SET(target, IE.IE_EXPLORE, 1);
@@ -2150,7 +2165,9 @@ function fxGold(_o, target, fx, ctx) {
 	let gold;
 	switch (fx.Parameter2) {
 		case MOD_TYPE.ADDITIVE:
-			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1;
+			// FXOpcodes.cpp:3617 — `gold = fx->Parameter1;` into an `int gold`, so a
+			// negative parameter stays negative on the classic-bg1 path too.
+			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1 | 0;
 			break;
 		case MOD_TYPE.ABSOLUTE:
 			gold = ((fx.Parameter1 - partyGold) >>> 0) | 0;
@@ -2457,7 +2474,7 @@ const DAMAGE_MOD_MAP = [4, 2, 9, 3, 1, 8, 6, 5, 10, 7, 11, 12, 13];
 /** fxSetStat (FXOpcodes.cpp:8128–8155). */
 function fxSetStat(owner, target, fx, ctx) {
 	let stat = fx.Parameter2 & 0x0000ffff;
-	const type = fx.Parameter2 >> 16;
+	const type = fx.Parameter2 >>> 16; // ieDword >> 16 logical, then narrowed to ieWord (FXOpcodes.cpp:8134, TIM25-F3)
 	if ((stat > 255 && stat < 387) || stat > 400) return FX_RESULT.NOT_APPLIED;
 	if (stat === 400) {
 		stat = IE.IE_ENCUMBRANCE;
@@ -3970,12 +3987,15 @@ function fxActivateSpellSequencer(owner, target, fx) {
 function fxRemoveProjectile(owner, target, fx, ctx) {
 	const area = target ? target.getCurrentArea() : owner.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
-	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectiles of
-	// that type whose radius holds the effect point, and the target's matching effects
+	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectile of that
+	// type when the effect point is inside its radius, and the target's matching effects.
+	// `piter` is declared but never advanced in the oracle's `while (cnt--)`, so every pass
+	// re-reads `projectiles.front()`: only the head can ever be cleaned, and a match behind it
+	// keeps flying. Ported verbatim (rule 11, quirks included) and recorded as PROJ-2; the port
+	// used to walk the whole list, which upstream never does.
 	const handle = (projectile) => {
-		for (const pro of [...(area.projectiles ?? [])]) {
-			if (pro.getType() === projectile && pro.pointInRadius(fx.Pos)) pro.cleanup();
-		}
+		const pro = area.projectiles?.[0];
+		if (pro?.getType() === projectile && pro.pointInRadius(fx.Pos)) pro.cleanup();
 		if (target) target.fxqueue.removeAllEffectsWithProjectile(projectile);
 	};
 	let listref;
@@ -4609,7 +4629,9 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			condition = hp < fx.IsVariable;
 			break;
 		case P.COND_HP_PERCENT_LT: // HPPercentLT(Myself, 'Extra')
-			condition = hp < Math.trunc((fx.IsVariable * maxhp) / 100);
+			// FXOpcodes.cpp:6621 — `IsVariable * GetStat(MAXHITPOINTS) / 100` is an unsigned
+			// product: it wraps at 2^32 before the division (SP33-3).
+			condition = hp < Math.trunc((Math.imul(fx.IsVariable, maxhp) >>> 0) / 100);
 			break;
 		case P.COND_SPELLSTATE: // CheckSpellState(Myself, 'Extra')
 			condition = target.hasSpellState(fx.IsVariable);
@@ -5022,7 +5044,7 @@ function fxAlterAnimation(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cutscene2 (op 0x152, FXOpcodes.cpp:7767–7815) — store the party's locations (1: the
+// fx_cutscene2 (op 0x12a "CutScene2", FXOpcodes.cpp:350, :7767–7815) — store the party's locations (1: the
 // saved locations, 2: none, else the plane locations), enter cutscene mode and run the
 // cut250a (or Resource) script's blocks.
 function fxCutScene2(_o, _target, fx, ctx) {
@@ -5525,9 +5547,15 @@ function fxWingBuffet(_o, target, fx, ctx) {
 			dir = reflectOrientation(target.getOrientation());
 			break;
 	}
+	// FXOpcodes.cpp:6810–6811 — coords * (signed) Parameter1 * ticks are two nested `int`
+	// products (each wraps), then `int / 16` / `/ 12` truncate toward zero (SP33-4).
 	const newpos = {
-		x: target.Pos.x + Math.trunc((WING_BUFFET_COORDS[dir][0] * (fx.Parameter1 | 0) * ticks) / 16),
-		y: target.Pos.y + Math.trunc((WING_BUFFET_COORDS[dir][1] * (fx.Parameter1 | 0) * ticks) / 12),
+		x:
+			target.Pos.x +
+			Math.trunc(Math.imul(Math.imul(WING_BUFFET_COORDS[dir][0], fx.Parameter1 | 0), ticks) / 16),
+		y:
+			target.Pos.y +
+			Math.trunc(Math.imul(Math.imul(WING_BUFFET_COORDS[dir][1], fx.Parameter1 | 0), ticks) / 12),
 	};
 	if (newpos.x === target.Pos.x && newpos.y === target.Pos.y) return FX_RESULT.APPLIED;
 	target.setPosition(newpos, true);
@@ -5642,7 +5670,7 @@ function fxCurrentHpModifier(owner, target, fx, ctx) {
 		case MOD_TYPE.PERCENT:
 			target.newBase(
 				IE.IE_HITPOINTS,
-				Math.trunc((target.getSafeStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+				Math.trunc((Math.imul(target.getSafeStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100),
 				MOD_TYPE.ABSOLUTE,
 			);
 			break;
@@ -5667,7 +5695,10 @@ function fxMaximumHpModifier(_o, target, fx) {
 	) {
 		return FX_RESULT.NOT_APPLIED;
 	}
-	if (target.getBase(IE.IE_HITPOINTS) <= 0) return FX_RESULT.NOT_APPLIED;
+	// FXOpcodes.cpp:1654 — BASE_GET is `target->BaseStats[IE_HITPOINTS]`, an
+	// ieDword, so `<= 0` only matches exactly 0: a member lying below zero still
+	// receives the maximum-HP change upstream (SIGN-5).
+	if (target.getBase(IE.IE_HITPOINTS) >>> 0 <= 0) return FX_RESULT.NOT_APPLIED;
 	const base = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
 	switch (fx.Parameter2) {
 		case 0:
@@ -5703,13 +5734,15 @@ function fxMaximumHpModifier(_o, target, fx) {
 			} else {
 				target.newStat(
 					IE.IE_MAXHITPOINTS,
-					Math.trunc((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+					Math.trunc((Math.imul(target.getStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100),
 					MOD_TYPE.ABSOLUTE,
 				);
 				if (fx.FirstApply && !(fx.IsVariable & 1)) {
+					// FXOpcodes.cpp:1702 — GetSafeStat is an ieDword and Parameter1 is an
+					// ieDword, so the product wraps at 2^32 and /100 is unsigned (SP33-1).
 					target.newBase(
 						IE.IE_HITPOINTS,
-						Math.trunc((target.getSafeStat(IE.IE_HITPOINTS) * fx.Parameter1) / 100),
+						Math.trunc((Math.imul(target.getSafeStat(IE.IE_HITPOINTS), fx.Parameter1) >>> 0) / 100),
 						MOD_TYPE.ABSOLUTE,
 					);
 					fx.IsVariable |= 1;

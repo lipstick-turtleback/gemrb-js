@@ -67,8 +67,9 @@ function harness() {
 	const gameData = {
 		loadTable: (name) => {
 			if (name === "weapprof") return twoDa(weapprofRows);
-			// the THAC0 row is looked up by class NAME and the saves by column
-			if (name === "thac0") return { queryFieldSigned: () => 15 };
+			// The THAC0 row is `Classes[1]-1` (the old class's CLASSID minus one, LevelUp.py:552),
+			// the saves are looked up by column.
+			if (name === "thac0") return { getRowCount: () => 20, queryFieldSigned: () => 15 };
 			if (name === "classes") return { queryField: (_row, col) => (col === "SAVE" ? "save" : "*") };
 			if (name === "save") return { queryFieldSigned: () => 18 };
 			if (name === "clskills") return { queryField: () => "*" };
@@ -82,6 +83,9 @@ function harness() {
 	return {
 		actor,
 		gameData,
+		// FIGHTER is CLASSID 2 in clastext.2da, so ReactivateBaseClass's THAC0 read is row 1
+		// (LevelUp.py:552 — `Classes[1]-1`, LVL34-1).
+		tables: { className2ID: { FIGHTER: 2 } },
 		applied,
 		toHit,
 		profSeen: () => seen.filter((stat) => profIds.has(stat)),
@@ -97,7 +101,7 @@ const refusal = () => lines.find(([level]) => level === LogLevel.ERROR);
 test("BG2 restores through ApplyEffect from row 8 and never writes the base stat", () => {
 	taken();
 	const h = harness();
-	reactivateBaseClass(h.actor, h.gameData, null, BASE, {
+	reactivateBaseClass(h.actor, h.gameData, h.tables, BASE, {
 		isBG2OrEE: true, // GameCheck.IsBG2OrEE() (GameCheck.py:39–40)
 		applyNamedEffect: (...args) => h.applied.push(args),
 	});
@@ -117,7 +121,7 @@ test("BG2 restores through ApplyEffect from row 8 and never writes the base stat
 test("a caller that reports BG1 has answered it: rows from 0, setBase, the BG1 shift", () => {
 	taken();
 	const h = harness();
-	reactivateBaseClass(h.actor, h.gameData, null, BASE, {
+	reactivateBaseClass(h.actor, h.gameData, h.tables, BASE, {
 		isBG1: true, // GameCheck.IsBG1() (GameCheck.py:30–31); disjoint from IsBG2OrEE
 	});
 	assert.deepEqual(
@@ -133,7 +137,7 @@ test("a caller that reports BG1 has answered it: rows from 0, setBase, the BG1 s
 test("an absent flag is not BG1: the proficiency limb refuses and logs, the rest still runs", () => {
 	taken();
 	const h = harness();
-	const result = reactivateBaseClass(h.actor, h.gameData, null, BASE, {
+	const result = reactivateBaseClass(h.actor, h.gameData, h.tables, BASE, {
 		applyNamedEffect: () => assert.fail("no mechanism may run on a guess"),
 	});
 	assert.deepEqual(result, BASE, "the reactivation itself still reports the restored class");
@@ -155,7 +159,7 @@ test("an absent flag is not BG1: the proficiency limb refuses and logs, the rest
 test("an explicit false stays the BG1 proficiency arm", () => {
 	taken();
 	const h = harness();
-	reactivateBaseClass(h.actor, h.gameData, null, BASE, { isBG2OrEE: false });
+	reactivateBaseClass(h.actor, h.gameData, h.tables, BASE, { isBG2OrEE: false });
 	assert.equal(h.profSeen()[0], 100, "row 0 without the BG1 shift");
 	assert.equal(h.profWrites().length, 10);
 	assert.equal(refusal(), undefined);

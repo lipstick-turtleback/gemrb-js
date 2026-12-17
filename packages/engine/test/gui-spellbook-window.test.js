@@ -242,6 +242,7 @@ function makeWizard(knownRefs, memorized = [], slots = null) {
 	return {
 		spellbook,
 		getName: () => "Jaheira",
+		getShortName: () => "Jaheira",
 		getStat: () => 1, // IE_CLASS; the CLSSKILL fake keys off the row name
 		validTarget: () => true,
 	};
@@ -259,6 +260,7 @@ function makePriest(knownRefs, memorized = [], slots = null) {
 	return {
 		spellbook,
 		getName: () => "Imoen",
+		getShortName: () => "Imoen",
 		getStat: () => 5, // CLERIC
 		validTarget: () => true,
 	};

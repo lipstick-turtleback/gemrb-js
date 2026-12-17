@@ -71,15 +71,20 @@ resize law below, not the CHU/geometry code.
 
 `GUICommon.GetWindowPack` resolves the GUI window name from the **video
 driver dimensions** — in the browser that is the SDL window's size, which
-`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:405–422`,
+`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:411–428`,
 `getStats().screenSize`), not the CSS size of the stage —
 and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
-`GUIW08`/`GUIW`. The host passes `canvas.width/height` (the backing store the
-SDL window set, i.e. the video mode) plus `gameData.exists(name, IE_CHU_CLASS_ID)`
-as the probe seam (`apps/game/main.js:842–851`), so a demo disc lacking
-`GUIW13/19/20` lawfully falls to `GUIW10`.
+`GUIW08`/`GUIW`. The port answers the same ladder in one place,
+`GUICommon.windowPack(svc)` (`GUIScripts/GUICommon.js`): it reads `SV_Width`/
+`SV_Height` off the facade (InterfaceConfig's `640`/`480` initialisers behind
+the video mode the host set) and probes with the facade's own `hasResource(ref,
+IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
+`GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
+its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
+one function (`eng.getWindowPack()`, `apps/game/main.js:851`), so the CHU loader
+and the GUIScripts cannot disagree.
 
 ## Message-window background (MWinBG)
 
@@ -153,10 +158,44 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:540–612`,
-`GUIScripts/MessageWindow.js:193–200`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:557–643`,
+`GUIScripts/MessageWindow.js:196–203`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
+
+### Round-50 measurements on this page's two surfaces
+
+A read-only audit drove both halves against transcriptions of `DisplayMessage.cpp`, `TextArea.cpp`,
+`ActionsWindow.py` and `Button.cpp` on a real BG2:EE boot (1 596 155 points; [audit](../../archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md)).
+Measured clean and now recorded rather than assumed: the pane's scroll offset (400/400 over the
+authored `GUIW10` window 12, 790×120, `LineHeight` 13), its colour table (662/662), the
+`RESOLVE_TAGS`/sound flag words, `SetFlags(OP_SET)`, the button table and the whole modal matrix
+(79 513 points), `ReinitQuickSlots` and the slot table (42 018) and the button-id → action map
+(6 974).
+
+Four defects the same audit found are fixed (round 51, `r2144`). `QSLOT50-1`:
+`ActionsWindow.py:1308–1314` writes a button's state **and then** its press gate, because
+`Button::SetState` derives the flag from the state (`Button.cpp:321–322`) and BG1's disabled frames
+are the saturated pressed ones — one helper (`applyActionButtonState`) now owns both halves, so a slot
+drawn `IE_GUI_BUTTON_DISABLED` still takes its press (the whole common arm: Cast/Innate for
+non-casters, Use, Bardsong, Turn Undead, thief skills). `QSLOT50-2`: `unshiftBookType` reads the
+**lowest** set bit like Python's `bin(v)[::-1].index("1")`, so with `QuickSpellBookType[0]` defaulting
+to `0xff` (`PCStatStruct.h:144`) a loaded party's first quick-spell slot is the priest book.
+`MW50-1`: the history trim is armed with `Interface.h:739`'s repeating `-1`; the repeat is what
+survives a dialogue, because `TrimHistory` returns _before_ `ClearHistoryTimer` while
+`dialogBeginNode` is set. `MW50-2`/`MW50-3`: `HCStrings` is an `index_t` = `uint32_t`
+(`TableMgr.h:35`), so `-1` is an out-of-range read answering `ieStrRef::INVALID`, and `GetString`'s
+`ALTREF` branch no longer lets `-1 & ALTREF` route the sentinel to `dialogf.tlk`.
+
+Still open from the same audit: `QSLOT50-3` (the `ActionButtonRow&` static), `QSLOT50-4` (`ieByte` book
+type), `QSLOT50-5` (`modal.2da` loaded silent) and `MW50-5` (the colour fallback). `MW50-4` is a
+**kept deviation**, not a defect: the host sink fires where upstream's if-chain writes nothing, which
+is how a host shows early-boot narration before `MsgSys` exists — the round-50 finding was that the
+comment called it an observation of the engine state, and it now says what it is.
+
+The disproven premise worth keeping: the log does **not** cap at 100 lines while it fills — every
+append re-arms the 500 ms timer, so 400 messages 132 ms apart trim zero times and settle at exactly
+1 300 px afterwards, in both engines.
 
 ## The action bar: twelve slots, and the controls around them
 
@@ -185,7 +224,7 @@ text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
 
 **The port binds the same ids** (ledger row ABAR-IWD2-1, closed): `bindActionsWindow` computes
 `barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0` and binds
-`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:266–267`,
+`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:269–270`,
 constant at `:98–100`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
 0–11. The clock (62) and the loot button (63) are the two readings upstream leaves unshifted
 (`ActionsWindow.py:124`, `:1323`) and the port keeps those ids raw. The id sets both arms ask
@@ -196,6 +235,63 @@ BG2 and `6–17, 62, 63` on IWD2 — and the twelve-slot harnesses
 `wave18-s6-missing-rows.test.js`, `wave19-s6-01-actionbar-setters.test.js`) now model the merged
 window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portrait controls at
 0–5, so a binder that forgets the offset binds the portrait row and the suite goes red.
+
+### The configure bar and the IWD2 quick-item row (r2113)
+
+`ActionQItemPressed (action, idx)` (`ActionsWindow.py:928–938`) does two different
+things: with `SettingButtons` set (the IWD2 configure row, `SetupButtonChoices`
+`:370–376`) it calls `SaveActionButton (ACT_IWDQITEM + idx)` — `SetupQuickSlot (pc,
+QuickSlotButton, action)` (`:376–379`) — and returns; otherwise it uses the item
+through `GemRB.UseItem (pc, -2, action, -1)`. A bar that always used the item drank the
+potion in configure mode and left `QSlots[QuickSlotButton]` untouched (`QSLOT23-F1`).
+
+`SetQSlotBtn (btn, pc, tmp, action)` (`:1382–1403`) answers `IE_GUI_BUTTON_DISABLED`
+for `action == ACT_IWDQITEM` twice: when the assignment is `0xffff` and when the
+assigned inventory slot holds nothing (`:1399–1402`). Every other arm ends at
+`IE_GUI_BUTTON_UNPRESSED`, and the BG2 `ACT_QSLOT1…5` rows have no DISABLED branch at
+all — the port's `setQSlotBtn` now takes the row's action and returns both
+(`QSLOT23-F2`). [Pins](../../../../packages/engine/test/r2113-round23-pins.test.js)
+
+**Which presses the configure row captures is a per-handler fact, not a bar-wide mode** (r2126).
+Most `Action*Pressed` handlers test `GetVar("SettingButtons")` and save the clicked action
+(`:756`, `:811–830`, `:861–863`, `:1013–1016`), but `ActionDancePressed` (`:877–882`) and
+`ActionQSpellPressed` (`:596–601`) do **not**: in the configure row a left click still dances and
+still casts, and only a quick spell's _right_ press opens the configuration (`:603–611`). The port
+wrapped all of them, so those four saved instead of performing (`LC-F3`). The set now lives in one
+exported table (`CONFIGURABLE_ACTION_HANDLERS`) so the next handler is a decision, not a default.
+
+**`CanUseActionButton` asks two different questions** (`:1405–1432`). IWD2 tests the _skills_ —
+`IE_STEALTH + IE_HIDEINSHADOWS` for Stealth, `IE_LOCKPICKING + IE_PICKPOCKET` for Thieving, and
+`1` for Search because everyone may try — while the other games test class **levels** so an
+inactive dual class keeps its buttons. The port used levels for both, so an untrained IWD2 thief
+showed a live Stealth button, a trained non-thief a dead one, and IWD2's Search was refused to
+every character without thief or shaman levels (`LC-F4`, 6 of 9 measured cases).
+
+### Where the row comes from: `DefaultButtons` is a static, and `InitButtons` writes through it (r2145)
+
+`Actor::InitButtons` (`core/Scriptable/Actor.cpp:9978–9999`) fills `PCStats->QSlots[0…GUIBT_COUNT)` from
+one of three sources, in this order:
+
+- `cls >= classcount` → the matching `OtherGUIButtons[i].buttons` row, if any;
+- otherwise → `GUIBTDefaults[cls]` (the `guibtbut.2da` row; see the id sets above);
+- and it returns early when `PCStats->QSlots[0] != 0xff` unless `forced` (`Actor.cpp:9983–9985`).
+
+The line that matters is `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:9987`). It is a **reference**, so
+the assignment below it (`myrow = …`, `Actor.cpp:9988–9997`) writes _through_ into the file static before
+`SetActionButtonRow(myrow)` (`Actor.cpp:9998`) copies the row into the actor (`:9081–9086`). Two consequences the
+port had to reproduce, and now pins:
+
+- after any `InitButtons`, `DefaultButtons` itself holds the row that was just loaded;
+- a later `InitButtons(cls)` whose class matches **nothing** leaves `myrow` pointing at the static, so the
+  actor inherits the last row written — not a reset, not its compile-time value.
+
+`SetActionButtonRow` copies, so the actor's `QSlots` is a snapshot: a later write to the static does not
+move an actor that already has its row. [Pins](../../../../packages/engine/test/r2145-round52-static-row-and-colors.test.js)
+
+The same round closed two silent paths on this page's other surface: an unknown `colors.2da` row (or no
+colour seam at all) answers **`ColorRed`** (`GameData.cpp:564–571`), the failure colour, not black — and
+`modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1636`, `GameData.h:142`), so an
+install without it logs and still gets six defaulted modal states.
 
 ## Drawing and clipping
 
@@ -211,7 +307,7 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
   (`Video.cpp:148–158`). Upstream has no resize path at all — `Interface::InitVideo` opens
   the driver once (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
   viewport. **The port has the same shape today:** one display at the video mode
-  (`apps/game/main.js:405–413` creates it at 1024×768), the engine's `Video` seam exposes no
+  (`apps/game/main.js:411–419` creates it at 1024×768), the engine's `Video` seam exposes no
   `resize` member at all (`packages/engine/src/core/Video/Video.js`), and every pane is drawn
   into that one frame buffer by `WindowManager.drawWindows`. The per-pane canvas display that
   once made this a host responsibility — each pane its own `Video`, needing
@@ -219,7 +315,7 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
   (`platform-web/src/sdl-video.js:158` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:422` asks `if (video.resize)` before calling one. So a grown pane cannot
+  `apps/game/main.js:428` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.
@@ -301,6 +397,11 @@ control-status bit — there is no per-window visibility API in play.
   `core/Game.h:68–75`) — then sets `View::Invisible` on every aliased view
   (NAND on show, OR on hide; `SetGroupViewFlags`, `:1832–1837`).
   `ToggleViewsEnabled` (`:1849–1853`) is the `View::Disabled` sibling.
+  **Every** caller is a path that must reach the bit — `SetCutSceneMode`
+  (`Interface.cpp:2435–2448`) through `ToggleViewsVisible(!active, "HIDE_CUT")`
+  included. The port's `setCutSceneMode` called it without its `game` seam, so the
+  views hid while `CS_HIDEGUI` stayed clear and the next `EF_CONTROL` re-showed the
+  group inside the cutscene (measured 0 vs 16; `SCENE23-F1`, r2113).
 - **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:1405–1412`, the flag at `:1408`), and
   **`Interface::HandleEvents`** consumes it after `EF_ACTION`
   (`core/Interface.cpp:746–755`): toggle **before** clearing the flag ("handle
@@ -361,6 +462,29 @@ BAM of the same stem, because the probe is for `RES_MOS` (`MessageWindow.py:108`
 fails, the single retry fails, and the pane keeps its authored height instead of showing the
 wrong art. All six lines, with their order and levels, are pinned verbatim in
 [the seam test](../../../tests/interface/message-window-and-action-bar.seams.test.js).
+
+## On-screen text, the two colour overloads, and the drop/level-up lines (r2102)
+
+`DisplayMessage`'s entry points take a colour in **two** C++ types — a `GUIColors` ordinal and a
+`const Color&` (`core/DisplayMessage.cpp:201–205` and `:262–265`; `DisplayMessage.h:120,122`) — and C++
+resolves them by type. The port keeps one JS entry (`displayStringRef`) that branches on
+`typeof color === "number"`, so the two arms are distinguishable only by convention: **an ordinal is
+a number, a colour is a `Color` object.** `GUICommon.gain` (the chargen/level-up "you have gained a
+special ability" line, `GUICommon.py:132–134`) passed the literal `0xffffffff` where upstream passes
+`ColorWhite`; the number was read as an ordinal, `getColorName(4294967295)` answered `""`, and the
+cache miss for `""` is `ColorRed` (`GameData.cpp:566–570`) — the announcement painted refusal-red
+(**MWD-1**, fixed r2102). Anything that ports a Python call passing a `Color` constant must import
+the constant, not spell its packed value.
+
+Both on-screen-text limbs gate on `core->HasFeature(GFFlags::ONSCREEN_TEXT)`
+(`DisplayMessage.cpp:378` for the floating object text, `:395` for the centred banner), and only PST
+sets `OnScreenText = 1` (`unhardcoded/pst/gemrb.ini:136`). The production `DisplayMessage` bag in
+`boot.js` carried `hasFeedback` but no `hasFeature`, so on PST every "lost an item", "inventory
+full, item dropped" and "can't save here" reason went to the message log instead of the centred
+`GameControl::SetDisplayText` banner, and "door locked"/"container locked"/pickpocket results never
+floated over the object — while the `setDisplayText` seam and the banner renderer
+(`core/GUI/GameControl.js` ≡ `GameControl.cpp:611–621`) both existed for the dead branch
+(**MWD-3**, fixed r2102; the bag now passes `hasFeature`).
 
 ## Gap: a live dialogue resize
 

@@ -316,10 +316,15 @@ export class ScriptRuntime {
 				noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
 				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 			});
-		this.journal =
-			journal ??
-			this.variables.game?.journal ??
-			new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
+		// core->GetGame()->journal, resolved at call time (Actions.cpp:3853–3869),
+		// DialogHandler.cpp:35–48). Game#reset() builds a fresh Journal — Interface::LoadGame
+		// replaces the whole Game upstream (Interface.cpp:2608) — so a Journal captured here
+		// goes stale on the first load and every AddJournalEntry/JournalEntryDone/SetQuestDone
+		// after it writes into an orphan (JRNL-STALE-1). The explicit option stays the override
+		// the unit tests use; the getter below is the live answer.
+		this.journalOverride = journal ?? null;
+		this.journalFallback =
+			journal ?? new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
 		this.dictionary = dictionary;
@@ -369,6 +374,18 @@ export class ScriptRuntime {
 		// core->Time — the game clock the Time/TimeOfDay triggers read (Interface.h:100).
 		this.timeStruct = timeStruct ?? bg2TimeStruct();
 		this.bcsCache = new RCCache();
+	}
+
+	/**
+	 * The live journal: `core->GetGame()->journal` at call time (Actions.cpp:3853–3869,
+	 * DialogHandler.cpp:35–48). `Game#reset()` builds a fresh `Journal` (the port's stand-in
+	 * for Interface::LoadGame's `game = std::move(newGame)`, Interface.cpp:2608), so a journal
+	 * captured at construction is an orphan after the first load — every AddJournalEntry,
+	 * JournalEntryDone and SetQuestDone would then update a journal no save ever writes
+	 * (JRNL-STALE-1). A journal passed to the constructor (tests, hosts) still wins.
+	 */
+	get journal() {
+		return this.journalOverride ?? this.variables?.game?.journal ?? this.journalFallback;
 	}
 
 	/** Trigger metadata used by Scriptable::SetLastTrigger (Scriptable.cpp:642–645). */

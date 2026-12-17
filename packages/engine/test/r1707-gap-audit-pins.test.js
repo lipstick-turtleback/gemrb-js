@@ -448,6 +448,7 @@ test("MAP-5: UpdateFog without a fog bitmap still runs the actor/spawn pass", ()
 	const spawn = { id: "spawn" };
 	const triggered = [];
 	let explored = 0;
+	map.spawns = [spawn]; // Map.cpp:3116–3118 triggers points from the map's own list, in order
 	map.getSpawnRadius = () => spawn;
 	map.triggerSpawn = (s) => triggered.push(s);
 	map.exploreMapChunk = () => {

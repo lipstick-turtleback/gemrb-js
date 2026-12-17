@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
-import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
+import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import {
+	getGuiDictionary,
+	registerScriptableWindow,
+	setGuiDictionary,
+} from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -46,6 +50,16 @@ function withLogCapture(fn, sink) {
 	}
 }
 
+/** A real primary-button click. The dictionary write happens on the release path
+ * (`DoToggle` → `UpdateDictValue`, Button.cpp:502/:592 → Control.cpp:148–177), not
+ * in the Click handler, so a radio must be clicked, not `performAction`-ed. */
+function clickControl(control) {
+	const event = { button: GEM_MB.ACTION, repeats: 1 };
+	control.onMouseDown({ x: 1, y: 1 }, event);
+	control.onMouseUp({ x: 1, y: 1 }, event);
+	return control;
+}
+
 function makeTables(raceRows = 3) {
 	const unused = new Table("2DA V1.0\n*\nDEFAULT\nROW 1\n");
 	const names = ["HUMAN", "ELF", "DWARF", "HALFLING", "GNOME"];
@@ -82,6 +96,18 @@ function makeHarness({
 	textControl = true,
 } = {}) {
 	resetCommonTables();
+	// BindDictVariable/UpdateDictValue write `core->GetDictionary()`
+	// (Control.cpp:148–177), so the harness installs that dictionary and the
+	// services share it — the same law boot.js wires (`setGuiDictionary(dictionary)`).
+	const priorDictionary = getGuiDictionary();
+	const vars = new Map();
+	setGuiDictionary(vars);
+	const readVar = (name) => {
+		const value = vars.get(String(name));
+		return value === undefined || value === -12345 ? null : value;
+	};
+	const writeVar = (name, value) =>
+		vars.set(String(name), value === null || value === undefined ? -12345 : Number(value) | 0);
 	const tables = makeTables(raceRows);
 	if (tablesLoaded) {
 		loadCommonTables({
@@ -117,14 +143,13 @@ function makeHarness({
 		setBase: (id, value) => stats.set(id, value),
 		createDerivedStats() {},
 	};
-	const vars = new Map();
 	const scripts = [];
 	const loads = [];
 	const services = {
 		gameType,
 		getString: (ref) => `String ${ref}`,
-		getVar: (name) => vars.get(name),
-		setVar: (name, value) => vars.set(name, value),
+		getVar: readVar,
+		setVar: writeVar,
 		setNextScript: (name) => scripts.push(name),
 		loadWindow: (id, pack) => {
 			loads.push([id, pack]);
@@ -145,6 +170,7 @@ function makeHarness({
 		close() {
 			window?.close();
 			main?.close();
+			setGuiDictionary(priorDictionary);
 		},
 	};
 }
@@ -160,7 +186,10 @@ for (const gameType of ["bg2", "bg2ee"]) {
 		assert.ok(opened);
 		assert.deepEqual(h.loads, [[8, "GUICG"]]);
 		assert.deepEqual([h.window.frame.x, h.window.frame.y], [80, 140]);
-		assert.equal(h.vars.get("Race"), null);
+		// BindDictVariable mirrors the value at BIND time (Control.cpp:179–199), so the
+		// SetVarAssoc loop leaves the last race written and its radio selected before
+		// any click; Done and the description stay untouched (GUICG8.py:44–47).
+		assert.equal(h.vars.get("Race"), 2);
 		assert.equal(h.window.getControl(12).text, "String 17237");
 		assert.equal(opened.selection.raceCount, 3);
 		assert.equal(getCommonTables().Races.getRowName(1), "ELF");
@@ -168,7 +197,7 @@ for (const gameType of ["bg2", "bg2ee"]) {
 			const button = h.window.getControl(i + 2);
 			assert.equal(button.text, `String ${1001 + i}`);
 			assert.equal(button.flags & ButtonFlags.RADIOBUTTON, ButtonFlags.RADIOBUTTON);
-			assert.equal(button.state, ButtonState.UNPRESSED);
+			assert.equal(button.state, i === 2 ? ButtonState.SELECTED : ButtonState.UNPRESSED);
 		}
 		const done = h.window.getControl(0);
 		const back = h.window.getControl(6);
@@ -179,7 +208,7 @@ for (const gameType of ["bg2", "bg2ee"]) {
 		assert.equal(done.state, ButtonState.DISABLED);
 		assert.equal(done.performAction(ControlAction.Click), false);
 
-		h.window.getControl(3).performAction(ControlAction.Click);
+		clickControl(h.window.getControl(3));
 		assert.equal(h.vars.get("Race"), 1);
 		assert.equal(h.window.getControl(12).text, "String 2002");
 		assert.equal(h.window.getControl(2).state, ButtonState.UNPRESSED);
@@ -199,7 +228,7 @@ test("BG2 chargen race Back discards the selection and returns to CharGen2", (t)
 		resetCommonTables();
 	});
 	assert.ok(openRaceWindow(h.pc, h.services));
-	h.window.getControl(2).performAction(ControlAction.Click);
+	clickControl(h.window.getControl(2));
 	assert.equal(h.vars.get("Race"), 0);
 	assert.equal(h.window.getControl(6).performAction(ControlAction.Click), true);
 	assert.equal(h.manager.isOpenWindow(h.window), false);
@@ -219,7 +248,7 @@ test("BG2 chargen race truncates table rows to the authored button count", (t) =
 	assert.equal(opened.selection.raceCount, 3);
 	assert.equal(opened.selection.buttons.length, 3);
 	assert.ok(h.window.getControl(6));
-	h.window.getControl(4).performAction(ControlAction.Click);
+	clickControl(h.window.getControl(4));
 	assert.equal(h.vars.get("Race"), 2);
 	assert.equal(h.window.getControl(12).text, "String 2003");
 });
@@ -305,13 +334,22 @@ for (const [edition, install, env] of [
 		const main = loadWindow(0);
 		assert.ok(main);
 		const pc = eng.createPartyMember({ classId: 2, level: 1, name: "FIGHTER" });
+		const priorDictionary = getGuiDictionary();
 		const vars = new Map();
+		setGuiDictionary(vars);
+		t.after(() => setGuiDictionary(priorDictionary));
+		const readVar = (name) => {
+			const value = vars.get(String(name));
+			return value === undefined || value === -12345 ? null : value;
+		};
+		const writeVar = (name, value) =>
+			vars.set(String(name), value === null || value === undefined ? -12345 : Number(value) | 0);
 		const scripts = [];
 		const services = {
 			gameType: eng.gameType,
 			getString: eng.getString,
-			getVar: (name) => vars.get(name),
-			setVar: (name, value) => vars.set(name, value),
+			getVar: readVar,
+			setVar: writeVar,
 			setNextScript: (name) => scripts.push(name),
 			loadWindow: (id, pack) => {
 				assert.equal(pack, "GUICG");
@@ -335,7 +373,7 @@ for (const [edition, install, env] of [
 		assert.equal(done.state, ButtonState.DISABLED);
 		const raceIndex = 1;
 		assert.ok(window.getControl(raceIndex + 2));
-		window.getControl(raceIndex + 2).performAction(ControlAction.Click);
+		clickControl(window.getControl(raceIndex + 2));
 		assert.equal(vars.get("Race"), raceIndex);
 		assert.equal(done.state, ButtonState.UNPRESSED);
 		const races = getCommonTables().Races;
@@ -349,7 +387,7 @@ for (const [edition, install, env] of [
 		assert.ok(second);
 		t.after(() => second.window.close());
 		const other = raceIndex === 0 ? 1 : 0;
-		second.window.getControl(other + 2).performAction(ControlAction.Click);
+		clickControl(second.window.getControl(other + 2));
 		assert.equal(vars.get("Race"), other);
 		assert.equal(second.window.getControl(10).performAction(ControlAction.Click), true);
 		assert.equal(manager.isOpenWindow(second.window), false);

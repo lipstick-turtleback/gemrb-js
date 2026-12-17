@@ -710,6 +710,10 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 	for (let i = 0; i < count; i++) {
 		const ms = book.getMemorizedSpell(bookType, level, i);
 		if (!ms) continue;
+		// Port deviation (recorded: decisions.md r2103, SPBK-2): the resref is folded to lower
+		// case because the shipped spell lists mix cases and upstream's own filter compares
+		// against the lowercase table key (`GUIMG.py:637,748`) — pinned by
+		// `casting-window.guimg.test.js`. Not a faithfulness defect.
 		const ref = ms.SpellResRef.toLowerCase();
 		const pos = spellResRefs.indexOf(ref);
 		if (pos !== -1) {

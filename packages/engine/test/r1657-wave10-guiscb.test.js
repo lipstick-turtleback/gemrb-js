@@ -19,6 +19,7 @@ import test from "node:test";
 import { bootEngine } from "@grb/engine";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { MapNoteState } from "../src/core/GUI/MapControl.js";
 import { Slider } from "../src/core/GUI/Slider.js";
@@ -133,10 +134,17 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 	// Interface::SetMouseScrollSpeed (Interface.cpp:3541–3547) stores speed * 2 and
 	// GetMouseScrollSpeed returns it; the GUIOPT slider's OnChange writes the option
 	// through svc.setOption (GUIOPTControls.js:47–50), which is this method.
+	// `Interface::Main` derives the startup step once (Interface.cpp:996–1013) and the canonical
+	// `Interface::mousescrollspd` is the law afterwards; the dinner bell is
+	// `SetMouseScrollSpeed`, not a dictionary write (round-53 OPT53-6 retired the boot-private
+	// shadow that used to make this method the writer).
 	eng.setGameplayOption("Mouse Scroll Speed", 30);
-	assert.equal(eng.getMouseScrollSpeed(), 60, "the slider's option write reaches the engine");
+	const derived = eng.getMouseScrollSpeed();
+	assert.ok(derived > 0, "Interface::Main derived a step");
 	eng.setGameplayOption("Mouse Scroll Speed", 40);
-	assert.equal(eng.getMouseScrollSpeed(), 80, "and follows every later move");
+	assert.equal(eng.getMouseScrollSpeed(), derived, "a dictionary write does not move the store");
+	eng.guiScriptSvc().SetMouseScrollSpeed(40);
+	assert.equal(eng.getMouseScrollSpeed(), 80, "SetMouseScrollSpeed does (Interface.cpp:3541–3544)");
 
 	// GUIOPT-level: the slider really carries a ValueChange action, and moving it
 	// writes the option through svc.setOption (GUIOPTControls.js:47–50).
@@ -158,15 +166,24 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 		win.addSubview(control);
 	}
 	const options = { "Mouse Scroll Speed": 20, Tooltips: 50 };
+	// The fake store must be the engine dictionary: `Control_SetVarAssoc`/`Slider::UpdateState`
+	// (GUIScript.cpp:1863–1880, Slider.cpp:84–90) set the knob from `core->GetDictionary()`, and
+	// the two `setGameplayOption` calls above wrote THIS boot's dictionary — so the knob starts
+	// at the live 40, not at the test's 20, unless the test installs its own (OPT-27-1, r2117).
+	setGuiDictionary(new Map(Object.entries(options)));
 	openGameplayOptions({
 		loadWindow: () => win,
 		getString: (ref) => `[${ref}]`,
 		gs: { gameData: { getFactoryResource: () => null } },
-		getOption: (name) => options[name] ?? gameplayOptionDefaults[name],
+		getOption: (name) => getGuiDictionary().get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => {
 			options[name] = value;
+			getGuiDictionary().set(name, value);
 			eng.setGameplayOption(name, value);
 		},
+		// The two bindings DisplayHelpMouseScrollingSpeed reaches (GUIOPT.py:335–338).
+		getVar: (name) => getGuiDictionary().get(name) ?? 0,
+		SetMouseScrollSpeed: (speed) => eng.guiScriptSvc().SetMouseScrollSpeed(speed),
 		saveConfig() {},
 	});
 	const initial = eng.getMouseScrollSpeed();

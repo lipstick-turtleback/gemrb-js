@@ -47,6 +47,8 @@ function harness({
 		getVar: () => 0,
 		getString: (ref) => `<${ref}>`,
 		gameData: {
+			getItemSound: () => null,
+			freeItem: () => {},
 			getItem: () => ({ ItemIcon: "ISW1H01", AnimationType: "", MaxStackAmount: 1, ItemType: 0 }),
 			getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 			getBAMSprite: () => null,

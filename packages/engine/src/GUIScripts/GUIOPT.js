@@ -15,6 +15,7 @@ import {
 	tableGetValue,
 	textAreaSetOptions,
 } from "../plugins/GUIScript/GUIScript.js";
+import { closeContainerWindow } from "./Container.js";
 import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
@@ -37,16 +38,21 @@ import { openSaveWindow } from "./GUISAVE.js";
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
 	Tooltips: 50,
-	"Mouse Scroll Speed": 10,
+	// unhardcoded/shared/defaults.ini:367 — the shipped default is 15, not the 10 this
+	// table used to carry (OPT-27-2, r2117).
+	"Mouse Scroll Speed": 15,
 	"Keyboard Scroll Speed": 64,
-	"Difficulty Level": 0,
+	// unhardcoded/shared/defaults.ini:352 — "Core Rules" is 3, and a fresh game starts there
+	// (Actor.js:301's Difficulty.Hard note is the same value).
+	"Difficulty Level": 3,
 	"Always Dither": 0,
 	Gore: 0,
 	Infravision: 1,
 	Weather: 1,
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
-	"Auto Pause Center": 0,
+	// unhardcoded/shared/defaults.ini:343 — centring is on by default.
+	"Auto Pause Center": 1,
 	"Effect Text Level": 126,
 	"GUI Feedback Level": 5,
 	"Locator Feedback Level": 2,
@@ -86,6 +92,11 @@ const AUTO_PAUSE = [
 
 /** InitOptionsWindow (GUIOPT.py:32–101) — every game but PST (pst/GUIOPT.py). */
 export function bindOptionsWindow(window, svc) {
+	// GUIOPT.py:35 — `Container.CloseContainerWindow()` is the **first** statement, so a
+	// loot window that is still up closes (chest window, MSGWIN/ACTWIN hidden, close
+	// sound) before the options frame appears. The port skipped it, leaving the chest open
+	// underneath the new page (GUIOPT-1). pst/GUIOPT.js:103 already had it.
+	closeContainerWindow(svc);
 	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
 	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
@@ -172,15 +183,24 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
+/** GUIOPT.py:30 — the module-level `QuitMsgWindow` handle. Upstream returns early while
+ * it is set (`:483–484`), so a second AskAndExit (Options → Quit Game, then the hotkey)
+ * cannot stack a second dialog on the first (GUIOPT-2). */
+let quitMsgWindow = null;
+
 /** OpenQuitMsgWindow (GUIOPT.py:480–516, called via RunFunction from
  * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
 export function openQuitMsgWindow(svc) {
+	if (quitMsgWindow) return; // GUIOPT.py:483–484
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
+	quitMsgWindow = window;
 	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
-	// quit dialog closes, whatever the choice.
+	// quit dialog closes, whatever the choice, and the handle is cleared so the next
+	// request opens a fresh dialog.
 	const closeQuitMsg = () => {
+		quitMsgWindow = null;
 		window.close();
 		svc.gs?.setVar?.("AskAndExit", 0);
 	};
@@ -232,14 +252,11 @@ function optHelp(svc, window, textId, strref) {
 	return svc;
 }
 
-/** OpenHotkeyOptionsWindow (GUIOPT.py:528–531) remains an authored button and a logged TODO. */
-function openHotkeyOptions() {
-	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
-}
-
 /** OpenGameplayOptionsWindow (GUIOPT.py:292–344). Changes take effect as controls move. */
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:297
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:298
 	// GUIOPT.py:300 — OptHelpText(40, 18042) registers the OPTHELP alias and seeds the text;
 	// the helpers below read it back through GemRB.GetView, as upstream does (:138,:159).
 	const controls = optHelp(svc, window, 40, 18042);
@@ -252,6 +269,25 @@ export function openGameplayOptions(svc) {
 		Tooltips: (show) => {
 			show();
 			applyTooltipDelay();
+		},
+		// DisplayHelpMouseScrollingSpeed (`GUIOPT.py:335–338`): the help text, then
+		// `GemRB.SetMouseScrollSpeed(GemRB.GetVar("Mouse Scroll Speed"))` →
+		// `Interface::SetMouseScrollSpeed` (`Interface.cpp:3541–3544`). The row had no action at all
+		// and the live speed was delivered by a name-keyed branch in `setGameplayOption` instead
+		// (round-53 OPT53-6).
+		"Mouse Scroll Speed": (show) => {
+			show();
+			// `GemRB.SetMouseScrollSpeed` is a façade binding, like `SetGamma` above; a harness
+			// that omits it says so instead of dropping the write (rule 12).
+			if (typeof svc.SetMouseScrollSpeed !== "function") {
+				Log(LogLevel.ERROR, "GUIOPT", "DisplayHelpMouseScrollingSpeed: no SetMouseScrollSpeed");
+				return;
+			}
+			if (typeof svc.getVar !== "function") {
+				Log(LogLevel.ERROR, "GUIOPT", "DisplayHelpMouseScrollingSpeed: no GemRB.GetVar");
+				return;
+			}
+			svc.SetMouseScrollSpeed(Number(svc.getVar("Mouse Scroll Speed")) || 0);
 		},
 	};
 	for (const [id, label, name, help, variable, factor] of [
@@ -321,7 +357,7 @@ export function openGameplayOptions(svc) {
 	}
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
 	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs.
-	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptions);
+	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptionsWindow); // GUIOPT.py:528–531 stub
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
@@ -344,6 +380,8 @@ export function setGfxCorrection(svc) {
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
 	const window = svc.loadWindow(6, "GUIOPT"); // GUIOPT.py:134
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:135
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:136
 	const controls = optHelp(svc, window, 33, 18038); // GUIOPT.py:138
 	if (!svc.isEE) {
 		optSlider(window, controls, {
@@ -383,6 +421,10 @@ export function openVideoOptions(svc) {
 				help: 18038,
 				variable: "BitsPerPixel",
 				value,
+				// GUIOPT.py:153–155 → `DisplayHelpBPP` (:180–182): pressing a depth radio
+				// puts 17205 into OPTHELP. `help` (18038) is the page's default text, so
+				// without the action the specific explanation never appeared (GUIOPT-3).
+				action: () => svc.GetView?.("OPTHELP")?.setText(svc.getString(17205)),
 			});
 		}
 	}
@@ -456,6 +498,8 @@ export function openVideoOptions(svc) {
  * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
+	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:212
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:213
 	const controls = optHelp(svc, window, 14, 18040); // GUIOPT.py:214
 	for (const [id, label, name, help, variable, liveVolume] of [
 		[1, 16, 16514, 18008, "Volume Ambients", 2],
@@ -503,6 +547,8 @@ export function openAudioOptions(svc) {
 /** OpenCharacterSoundsWindow (GUIOPT.py:242–282). */
 export function openCharacterSoundsWindow(svc) {
 	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:246
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:247
 	const controls = optHelp(svc, window, 16, 18041); // GUIOPT.py:248
 	for (const [id, label, name, help, variable] of [
 		[5, 20, 17138, 18015, "Subtitles"],
@@ -544,6 +590,8 @@ export function openCharacterSoundsWindow(svc) {
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
 export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:346
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:347
 	const controls = optHelp(svc, window, 28, 18043); // GUIOPT.py:349
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	const circleFeedback = "Circle Feedback";
@@ -591,6 +639,8 @@ export function openFeedbackOptions(svc) {
  * (control 6) and through RunFunction, like the other option pages. */
 export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
+	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:383
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:384
 	const controls = optHelp(svc, window, 15, 18044); // GUIOPT.py:386
 	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {

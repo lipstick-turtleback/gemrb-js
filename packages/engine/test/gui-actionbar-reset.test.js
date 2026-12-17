@@ -150,6 +150,7 @@ function fakeGameData({ icon = "IICON01", itm = true } = {}) {
 			calls.push(["bam", resref, frame]);
 			return { name: `pic:${resref}:${frame}` };
 		},
+		freeItem() {}, // Interface.cpp:190 — a drag start releases its ITM reference
 	};
 }
 

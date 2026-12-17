@@ -18,6 +18,7 @@ import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
+import { signedStat } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -188,9 +189,12 @@ function gsOf(svc) {
 	return svc?.gs ?? svc;
 }
 
-/** `GemRB.GetPlayerStat` for the port's actors. */
+/** `GemRB.GetPlayerStat` for the port's actors (GUIScript.cpp:6132–6136): a value
+ * above INT32_MAX is reported in its signed form, so a stat an effect pushed below
+ * zero prints "-2" and not "4294967294". */
 function stat(pc, which, base = 0) {
-	return (base ? pc?.getBase?.(which) : pc?.getStat?.(which)) ?? 0;
+	const value = (base ? pc?.getBase?.(which) : pc?.getStat?.(which)) ?? 0;
+	return value > 0x80000000 ? signedStat(value) : Number(value);
 }
 
 /** A table cell as the string a label should show (numbers are TLK refs). */
@@ -697,7 +701,7 @@ export function openLevelUpWindow(svc) {
 		window.getControl(CID_LEVELUP.CLASS),
 		tableGetValue(tables?.ClassText, classRow, "LOWER") ?? "", // :958 — an int strref (CHU-63)
 	);
-	window.getControl(CID_LEVELUP.AC)?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+	window.getControl(CID_LEVELUP.AC)?.setText(String(stat(pc, IE.IE_ARMORCLASS))); // :962 — GetPlayerStat
 
 	// :964–979 — the multiclass variables, overridden for TNO (fighter, mage, thief)
 	const multi = isMultiClassed(pc, 1, tables, svc?.gameType === "iwd2");
@@ -769,7 +773,7 @@ export function openLevelUpWindow(svc) {
 
 		// :1015–1019 — THAC0, and whether it improved
 		thac0 = getThac0(svc, classRow, nextLevel);
-		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+		if (thac0 < pc.getBase(IE.IE_TOHIT)) thac0Updated = true; // GetPlayerStat(pc, IE_TOHIT, 1)
 
 		// :1021–1036 — saving throws
 		if (tno) {
@@ -855,7 +859,8 @@ export function openLevelUpWindow(svc) {
 
 		// :1092–1097 — the multiclass THAC0 uses the primary class's level
 		thac0 = getThac0(svc, secondClass, primNextLevel);
-		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+		// :1096 — `GemRB.GetPlayerStat (pc, IE_TOHIT, 1)`: the BASE stat (UI-INT-4)
+		if (thac0 < stat(pc, IE.IE_TOHIT, 1)) thac0Updated = true;
 	}
 
 	// :1100–1115 — the five saving throws
@@ -866,8 +871,10 @@ export function openLevelUpWindow(svc) {
 	window.getControl(CID_LEVELUP.SAVE_SPELL)?.setText(String(savThrows[4]));
 
 	// :1117–1126 — both HP pools as they will stand after the level
-	const finalCurHP = pc.getStat(IE.IE_HITPOINTS) + hpGained;
-	const finalMaxHP = pc.getStat(IE.IE_MAXHITPOINTS) + hpGained;
+	// :1117–1118 — `GemRB.GetPlayerStat`, so a downed member's -4 stays -4 instead
+	// of printing 4294967292 (found-issues UI-INT-3)
+	const finalCurHP = stat(pc, IE.IE_HITPOINTS) + hpGained;
+	const finalMaxHP = stat(pc, IE.IE_MAXHITPOINTS) + hpGained;
 	window.getControl(CID_LEVELUP.HP)?.setText(String(finalCurHP));
 	window.getControl(CID_LEVELUP.HP_MAX)?.setText(String(finalMaxHP));
 
@@ -917,7 +924,7 @@ export function openLevelUpWindow(svc) {
 	// :1170–1173 — Dak'kon's lore: the specialist bonus the effect feedback never showed
 	if (pc.getStat(IE.IE_SPECIFIC) === 6) {
 		overview += `+${5 * numOfPrimLevUp} ${svc.getString(39439)}\n`;
-		svc.setPlayerStat?.(pc, IE.IE_LORE, pc.getStat(IE.IE_LORE, 1) + 5 * numOfPrimLevUp);
+		svc.setPlayerStat?.(pc, IE.IE_LORE, pc.getBase(IE.IE_LORE) + 5 * numOfPrimLevUp);
 	}
 	// :1175–1177 — Dak'kon's blade changes at its thresholds
 	if (checkKarachUpgrade(svc, pc, 0, numOfPrimLevUp) === true) {

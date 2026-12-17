@@ -60,7 +60,15 @@ import {
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
-import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
+import {
+	ieStrRef,
+	isStar,
+	RESREF_SIZE,
+	resRefEquals,
+	signedStat,
+	statArray,
+	variableEquals,
+} from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
 import {
@@ -1299,6 +1307,28 @@ export function resolveNonCriticalAttack({
 	return roll + rollMod > (reverseToHit ? toHit : defense);
 }
 
+/** `core->Time.attack_round_size` for any actor-shaped object — the orbit of seven call sites that
+ * used to write `services.attackRoundSize ?? 6` and swallow the fallback (round-52 USE52-4). It is a
+ * module function because several pins drive `Actor.prototype` methods on duck-typed actors that
+ * carry only `services`; the `Actor` method above is the discoverable spelling. */
+export function attackRoundSizeOf(actor) {
+	const seam = actor.services?.attackRoundSize;
+	if (seam != null) return seam;
+	const time = actor.svc?.().getTime?.()?.attack_round_size;
+	if (time != null) return time;
+	if (!noAttackRoundSizeWarned) {
+		noAttackRoundSizeWarned = true;
+		Log(
+			LogLevel.WARNING,
+			"Actor",
+			"no attackRoundSize seam; the round falls back to the port's 6 ms",
+		);
+	}
+	return 6;
+}
+
+let noAttackRoundSizeWarned = false;
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -1381,8 +1411,11 @@ export class Actor extends Movable {
 		CFGCache.stateInvisible = this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
 		CFGCache.checkAbilities = Boolean(services.hasFeature?.(GFFlags.CHECK_ABILITIES));
 
-		this.BaseStats = new Array(MAX_STATS).fill(0);
-		this.Modified = new Array(MAX_STATS).fill(0);
+		// stats_t is ieDword[] (Actor.h:451–452): the storage *is* the wrap. See
+		// ie_types.js `statArray` — a plain array here carried negatives that C++
+		// never has (found-issues SIGN-5 and the four sites it hid).
+		this.BaseStats = statArray(MAX_STATS);
+		this.Modified = statArray(MAX_STATS);
 		this.PrevStats = null;
 		this.pcfRegistry = new Map(); // stat index → fn(actor, old, new)
 		this.maximumValues = MAXIMUM_VALUES;
@@ -1585,7 +1618,12 @@ export class Actor extends Movable {
 	/** Heal (Actor.cpp:8162–8171). Nonpositive amounts restore full health. */
 	heal(hp) {
 		const max = this.getStat(IE.IE_MAXHITPOINTS);
-		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(max, this.getBase(IE.IE_HITPOINTS) + hp) : max);
+		// Actor.cpp:8165 — `stat_t newHp = BaseStats[IE_HITPOINTS] + hp;` is an
+		// UNSIGNED sum, so a downed member's -10 wraps and std::min picks the
+		// maximum: healing a corpse restores it to full. `>>> 0` is that sum
+		// (r2085 SIGN-5).
+		const newHp = (this.getBase(IE.IE_HITPOINTS) + hp) >>> 0;
+		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(newHp, max) : max);
 	}
 
 	/** Rest (Actor.cpp:9315–9349). Spellbook charging uses the actor's book interface. */
@@ -1675,6 +1713,15 @@ export class Actor extends Movable {
 		for (let i = 0; i < 4; i++) {
 			this.setupQuickSlot(i + 16 /* ACT_WEAPON1 */, Inventory.getWeaponSlotFromQuick(i), 0);
 		}
+	}
+
+	/** `core->Time.attack_round_size` — the combat round in ms (`Interface.h:107`, filled from the
+	 * 2DA cell `ATTACK_ROUND`/`DURATION` at `Interface.cpp:907`), so upstream has **no** default to
+	 * copy. The port's `6` is a marked fallback for a boot that never wired the seam; every read used
+	 * to take it silently (round-52 USE52-4), so the seven sites share this one accessor and a
+	 * missing seam is reported once per actor (rule 12). */
+	attackRoundSize() {
+		return attackRoundSizeOf(this);
 	}
 
 	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10461–10473) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
@@ -3464,7 +3511,7 @@ export class Actor extends Movable {
 			prev = [...this.Modified];
 		}
 		this.PrevStats = prev;
-		this.Modified = [...this.BaseStats];
+		this.Modified = statArray(MAX_STATS, this.BaseStats);
 		return prev;
 	}
 
@@ -4104,8 +4151,8 @@ export class Actor extends Movable {
 			dmgType,
 		);
 
-		// PST / BG1 may heal on negative damage; BG2 has no HEAL_ON_100PLUS
-		// behaviour change here beyond the flag below
+		// Negative damage heals only where the profile sets HEAL_ON_100PLUS — bg2ee's
+		// gemrb.ini:120 has `HealOn100Plus = 1`, so BG2:EE *does* heal (CBT14-3, r2104).
 		if (damage <= 0) {
 			resisted = DR_IMMUNE;
 			if (!s.hasFeature?.(GFFlags.HEAL_ON_100PLUS)) damage = 0;
@@ -4292,9 +4339,14 @@ export class Actor extends Movable {
 				dmg = this.getBase(IE.IE_HITPOINTS) - dmg; // :4328 — sets HP to the given value
 				break;
 			case MOD_TYPE.PERCENT: {
-				// :4329 — stat_t (ieDword) * int wraps mod 2^32 before the /100 trunc (r1389 law)
+				// :4329 — `damage = GetStat(IE_MAXHITPOINTS) * damage / 100;` with both sides in
+				// 32-bit arithmetic: the ieDword stat promotes the int to unsigned, the product
+				// wraps mod 2^32 and only then is the unsigned result divided. Math.imul gives
+				// that same low 32 bits (double precision would round the product first —
+				// r2112 SAVE22-F1), and `>>> 0` reads them unsigned for the division.
 				const maxHP = this.getStat(IE.IE_MAXHITPOINTS);
-				dmg = Math.trunc(((maxHP * dmg) >>> 0) / 100);
+				const product = Math.imul(maxHP, dmg) >>> 0;
+				dmg = Math.trunc(product / 100);
 				break;
 			}
 			default:
@@ -5168,8 +5220,12 @@ export class Actor extends Movable {
 					break;
 			}
 		}
-		// C++ int division truncates toward zero (Actor.cpp:8201) — negative xp matters
-		let e = Math.trunc((exp * (100 + bonus)) / 100) + this.BaseStats[xpStat];
+		// Actor.cpp:8201 `exp = ((exp * (100 + bonus)) / 100) + BaseStats[xpStat];` — `exp` is an
+		// `int` parameter (`Actor.h:824`), so the *product* is 32-bit and wraps before the division
+		// (rule 26: `Math.imul`), the division truncates toward zero, and the sum narrows back to
+		// `int` for the cap test. JS's exact product diverges once one award passes 21 447 483 XP
+		// at +100 % (demonstrated: exp 1e9 at +0 % is 12 157 521 upstream, 1e9 here — EXP30-2).
+		let e = (Math.trunc(Math.imul(exp, 100 + bonus) / 100) + this.BaseStats[xpStat]) | 0;
 		const classID = this.getActiveClass() - 1;
 		const xpCap = this.services.xpCap ?? [];
 		const classcount = this.services.classcount ?? 0;
@@ -5883,8 +5939,11 @@ export class Actor extends Movable {
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js). */
-	commandActor(action, clearPath) {
+	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js).
+	 * `clearPath` defaults to true (`Actor.h:729`), so a one-argument call stops the walk in
+	 * progress: the action-bar cast/use/talk and ConsolidatedLoot seams passed one argument and
+	 * left the character sliding to its old destination (found-issues PF-2, r2091). */
+	commandActor(action, clearPath = true) {
 		this.clearActions(); // stop what you were doing
 		if (clearPath) this.clearPath(true);
 		this.addAction(action); // now do this new thing
@@ -5919,7 +5978,9 @@ export class Actor extends Movable {
 	/** CopyPortrait (Actor.cpp:6478–6485) — verified, unit-tested (gui-partyreform.test.js). */
 	copyPortrait(which) {
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
-		if (portrait === "none") return null; // skip our fallback
+		// `ResRef("none")` compares caseless (ie_types.h, fixed-size strnicmp): the shipped CREs
+		// spell it "None", so the `=== "none"` this replaces never fired (SL39-F4 re-measure).
+		if (resRefEquals(portrait, "none")) return null; // skip our fallback
 		const im = portrait && this.services.gameData?.services.getImageMgr?.(portrait);
 		return im?.getSprite2D?.() ?? null;
 	}
@@ -5938,7 +5999,7 @@ export class Actor extends Movable {
 		newActor.setName(this.getName?.() ?? "", 1);
 		newActor.setScriptName?.("COPY");
 		newActor.creVersion = this.creVersion;
-		newActor.BaseStats = [...this.BaseStats];
+		newActor.BaseStats = statArray(MAX_STATS, this.BaseStats);
 		// illusions aren't worth any xp and don't explore
 		newActor.BaseStats[IE.IE_XPVALUE] = 0;
 		newActor.BaseStats[IE.IE_EXPLORE] = 0;
@@ -5950,7 +6011,7 @@ export class Actor extends Movable {
 			newActor.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 		else newActor.BaseStats[IE.IE_EA] = IE.EA_NEUTRAL;
 		// the creature importer does this too
-		newActor.Modified = [...newActor.BaseStats];
+		newActor.Modified = statArray(MAX_STATS, newActor.BaseStats);
 		// copy the inventory, but only if it is not the Mislead illusion
 		if (mislead) {
 			// these need to be called too to have a valid inventory
@@ -6131,7 +6192,11 @@ export class Actor extends Movable {
 		if (fx) return fx.Parameter1;
 		fx = this.fxqueue?.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, name);
 		if (fx && fx.Parameter3 === 1) return fx.IsVariable;
-		return -1; // ieStrRef::INVALID
+		// `ieStrRef::INVALID` is `ieDword(-1)` (ie_types.h:35–100, ie_types.js:23): the three
+		// arms above hand back `Parameter1`/`IsVariable` as the unsigned word they were parsed
+		// from, so the fallback must be unsigned too or the caller's guard reads two spellings
+		// of "no string" (INV-8, r2140).
+		return ieStrRef.INVALID;
 	}
 
 	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; `damageInfo()` is the dmginfo.2da table (one Map seam, r1702 S1). */
@@ -6296,7 +6361,10 @@ export class Actor extends Movable {
 		if (!this.renderable) return; // PST:EE SetRenderable (PSTEE-16): animation and effects hidden
 		if (!this.drawingRegion().intersectsRegion(vp)) return;
 		// explored or visibilitymap (bird animations are visible in fog); 0 means opaque
-		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT], 255);
+		// Actor.cpp:8689 — `std::min<uint8_t>(Modified[IE_TRANSLUCENT], 255)` converts
+		// both operands BEFORE comparing, so the stat truncates mod 256 and then clamps
+		// (300 → 44 → alpha 211); a plain clamp made 300 invisible (RND-2).
+		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT] & 0xff, 255);
 		const State = this.Modified[IE.IE_STATE_ID];
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
@@ -6354,9 +6422,9 @@ export class Actor extends Movable {
 		};
 		// mirror images behind the actor
 		for (let i = 0; i < 4; i++) drawMirror(i);
-		// blur sprites behind the actor
-		const blurdx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
-		const blurdy = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+		// blur sprites behind the actor — Actor.cpp:8644–8645: `(int)` cast, `int` product (SP33-2)
+		const blurdx = blurOffset(this, OrientdX, face);
+		const blurdy = blurOffset(this, OrientdY, face);
 		const blurPos = new Point(drawPos.x, drawPos.y);
 		if (State & IE.STATE_BLUR && (face < 4 || face >= 12)) {
 			blurPos.x -= 4 * blurdx;
@@ -6687,9 +6755,15 @@ export class Actor extends Movable {
 		this.ToHit.SetWeaponBonus(THAC0Bonus);
 		let dmg = hittingheader.DamageBonus + wi.launcherDmgBonus;
 		// get our dual wielding modifier
-		if (dualwielding)
-			dmg += this.getStat(leftOrRight ? IE.IE_DAMAGEBONUSLEFT : IE.IE_DAMAGEBONUSRIGHT);
-		dmg += this.getStat(IE.IE_DAMAGEBONUS);
+		// Actor.cpp:6998–7007 — `damageBonus` is `int&`, so `int + ieDword` converts the
+		// stored bit pattern to a signed int: a stored -5 (0xFFFFFFFB) must add -5, not
+		// +4294967291 (M-12, the damage sibling of UI-INT-1 below). The accumulator is an
+		// `int` too, hence the `| 0` wrap on each add.
+		if (dualwielding) {
+			const hand = leftOrRight ? IE.IE_DAMAGEBONUSLEFT : IE.IE_DAMAGEBONUSRIGHT;
+			dmg = (dmg + signedStat(this.getStat(hand))) | 0;
+		}
+		dmg = (dmg + signedStat(this.getStat(IE.IE_DAMAGEBONUS))) | 0;
 		// add in proficiency bonuses
 		let stars = this.getProficiency(wi.prof) & 0x07; // PROFS_MASK
 		// tenser's transformation makes the actor proficient in any weapons; conjured weapons wielded without penalties
@@ -6700,7 +6774,12 @@ export class Actor extends Movable {
 			stars = 1;
 		wi.profdmgbon = this.services.gameData?.getWSpecialBonus?.(1, stars) ?? 0;
 		dmg += wi.profdmgbon;
-		let spd = -this.getStat(IE.IE_PHYSICALSPEED);
+		// Actor.cpp:7020 — `speed = -(int) GetStat(IE_PHYSICALSPEED);`: the cast is
+		// written BEFORE the negation, so a stored -2 (a slower opening attack) adds
+		// +2 to the initiative factor. Negating the pattern instead gave -4294967294,
+		// which the `spdfactor < 0` clamp below (:7460) turned into the fastest
+		// possible attack (found-issues UI-INT-1).
+		let spd = -signedStat(this.getStat(IE.IE_PHYSICALSPEED));
 		// only bg2 wspecial.2da has this column, but all have 0 as the default
 		spd += this.services.gameData?.getWSpecialBonus?.(2, stars) ?? 0;
 		// racial enemies suffer 4hp more in all games
@@ -6730,7 +6809,16 @@ export class Actor extends Movable {
 		const th = this.getToHit(wi.wflags, target);
 		// pst increased critical hits
 		if (this.svc().pstflags && this.Modified[IE.IE_STATE_ID] & IE.STATE_CRIT_ENH) crit++;
-		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
+		// `int& damageBonus` is the oracle's out-param type (Actor.cpp:6985), so the value
+		// handed to LuckyRoll's `int add` is narrowed once here as well (M-12).
+		return {
+			ok: true,
+			toHit: th,
+			damageBonus: dmg | 0,
+			speed: spd,
+			criticalBonus: crit,
+			style: st,
+		};
 	}
 
 	/** GetCriticalType (Actor.cpp:2409–2417) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
@@ -6895,7 +6983,10 @@ export class Actor extends Movable {
 				this.services.getConstitutionBonus?.(this.services.statConHpNormal, stats[IE.IE_CON]) ?? 0;
 		}
 		// ensure the change does not kill the actor; leave them with 1hp/level worth of hp
-		if (this.BaseStats[IE.IE_HITPOINTS] + val * multiplier <= 0) {
+		// Actor.cpp:6168 — the sum is BaseStats (stat_t, ieDword) + int, so it is
+		// unsigned and `<= 0` is reachable only at exactly 0. The signed test made
+		// every sub-zero (downed) actor take the 1hp/level branch instead (SIGN-5).
+		if ((this.BaseStats[IE.IE_HITPOINTS] + val * multiplier) >>> 0 <= 0) {
 			return multiplier - this.BaseStats[IE.IE_HITPOINTS];
 		}
 		return val * multiplier;
@@ -7758,23 +7849,31 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** InitButtons (Actor.cpp:9978–9999) — verified, unit-tested (small-leaf-batch.test.js). */
+	/** InitButtons (Actor.cpp:9978–9999) — verified, unit-tested (small-leaf-batch.test.js).
+	 *
+	 * `ActionButtonRow& myrow = DefaultButtons;` (`:9985`) is a **reference**, not a copy: a class row
+	 * is assigned *into* the file static, so every later `InitButtons` that finds no row of its own
+	 * keeps the previous class's bar. The port rebound a local and left the static pristine, which
+	 * made a monster's bar differ from the oracle's in four slots (round-50 QSLOT50-3; 96 of the 115
+	 * distinct shipped `IE_CLASS` values are above `classcount`). */
 	initButtons(cls, forced) {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
-		let myrow = DefaultButtons;
 		const classcount = this.services.classcount ?? 0;
+		let source = null;
 		if (cls >= classcount) {
 			for (const otherButtons of this.services.otherGUIButtons ?? []) {
 				if (cls === otherButtons.clss) {
-					myrow = otherButtons.buttons;
+					source = otherButtons.buttons;
 					break;
 				}
 			}
 		} else {
-			myrow = (this.services.guiBTDefaults ?? [])[cls] ?? DefaultButtons;
+			source = (this.services.guiBTDefaults ?? [])[cls] ?? null;
 		}
-		this.setActionButtonRow(myrow);
+		// `myrow = …` on the reference — the static itself takes the row
+		if (source) for (let i = 0; i < GUIBT_COUNT; i++) DefaultButtons[i] = source[i];
+		this.setActionButtonRow(DefaultButtons);
 	}
 
 	/** InitRound (Actor.cpp:6814–6850) — verified, unit-tested (r1557-actor-round-cluster.test.js; COMBAT round log restored per rule 12, Actor.cpp:6843). */
@@ -7833,7 +7932,7 @@ export class Actor extends Movable {
 		this.setBaseHP(hp);
 		this.setupFist();
 		// initial setup of modified stats
-		this.Modified = [...this.BaseStats];
+		this.Modified = statArray(MAX_STATS, this.BaseStats);
 		// add wisdom/casting_ability bonus spells (typically done by RefreshEffects)
 		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:2721–2738)
 	}
@@ -8160,7 +8259,7 @@ export class Actor extends Movable {
 		}
 		if (
 			!this.Timers.roundStart ||
-			(gameTime - this.Timers.roundStart) >>> 0 > (this.services.attackRoundSize ?? 6) // Actor.cpp:7367 — ieDword sub wraps
+			(gameTime - this.Timers.roundStart) >>> 0 > attackRoundSizeOf(this) // Actor.cpp:7367 — ieDword sub wraps
 		) {
 			this.initRound(gameTime);
 		}
@@ -8236,7 +8335,7 @@ export class Actor extends Movable {
 			// -3: k/2 hardcoded to 6; -1 for the difference in rolls (original rolled 0-5)
 			spdfactor = Math.max(0, Math.min(spdfactor + this.luckyRoll(1, 6, -4, LR.NEGATIVE), 10));
 			// Actor.cpp:7465 — the unsigned product wraps before integer division.
-			const initiative = Math.imul(this.services.attackRoundSize ?? 6, spdfactor) >>> 0;
+			const initiative = Math.imul(attackRoundSizeOf(this), spdfactor) >>> 0;
 			const divisor = Math.imul(this.attacksperround, 10) >>> 0;
 			this.Timers.nextAttack = (Math.floor(initiative / divisor) + gameTime) >>> 0;
 			// we can still attack this round if we have a speed factor of 0
@@ -9078,7 +9177,8 @@ export class Actor extends Movable {
 		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
 		if (mrec) {
 			if (this.shouldModifyMorale() && !(game.gameTime % mrec)) {
-				const morale = this.BaseStats[IE.IE_MORALE];
+				// Actor.cpp:3064 — `int morale = (signed) BaseStats[IE_MORALE]`
+				const morale = this.BaseStats[IE.IE_MORALE] | 0;
 				if (morale < 10) this.newBase(IE.IE_MORALE, 1 + intoxMorale, MOD_TYPE.ADDITIVE);
 				else if (morale > 10 + intoxMorale)
 					this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 1);
@@ -9412,7 +9512,9 @@ export class Actor extends Movable {
 		if ((anims.getCircleSize?.() ?? 0) !== 0) this.BaseStats[IE.IE_DONOTJUMP] = 0;
 		else this.BaseStats[IE.IE_DONOTJUMP] = DNJ.BIRD;
 		this.setCircleSize();
-		anims.setColors?.(this.BaseStats.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+		// stats_t is a Uint32Array now; the animation seam takes plain numbers
+		// (C++ passes `&Modified[IE_COLORS]`, an ieDword*).
+		anims.setColors?.(Array.from(this.BaseStats.slice(IE.IE_COLORS, IE.IE_COLORS + 7)));
 		// PST and EE 2.0+ use an ini to define animation data, including walk and run speed
 		this.setBase(IE.IE_MOVEMENTRATE, 9); // just a fallback
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
@@ -10324,7 +10426,7 @@ export class Actor extends Movable {
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		anims.paletteLocked = false;
-		anims.setColors?.(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+		anims.setColors?.(Array.from(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7)));
 	}
 
 	/** Untargetable (Actor.cpp:11242–11253) — SF_TARGETS_INVISIBLE spells ignore invisibility;
@@ -10544,9 +10646,9 @@ export class Actor extends Movable {
 		}
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BLUR) {
 			const face = this.getOrientation();
-			// C++ int division truncates toward zero (Actor.cpp:8644–8645)
-			const blurx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
-			const blury = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+			// Actor.cpp:8783–8784 — the same cast-and-multiply, `int / 20` (SP33-2)
+			const blurx = blurOffset(this, OrientdX, face);
+			const blury = blurOffset(this, OrientdY, face);
 			const blurBox = rect(this.BBox);
 			blurBox.x -= blurx * 3;
 			blurBox.y -= blury * 3;
@@ -10691,7 +10793,7 @@ export class Actor extends Movable {
 		// Actor.cpp:7982 — ieDword sub wraps, then unsigned % before the int narrowing
 		const roundFraction =
 			((gameTime - (this.Modal.LastApplyTime ?? 0)) >>> 0) %
-			this.getAdjustedTime(this.services.attackRoundSize ?? 6);
+			this.getAdjustedTime(attackRoundSizeOf(this));
 		// iwd2 has autosearch, also useful for dayblindness; apply about every second
 		if (
 			this.InParty &&
@@ -10811,7 +10913,7 @@ export class Actor extends Movable {
 		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9848
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			this.AuraCooldown = attackRoundSizeOf(this);
 			return false;
 		}
 		// item is depleted for today (CHG_DAY=3, Item.h:98)
@@ -10836,7 +10938,7 @@ export class Actor extends Movable {
 			projectileAnim = which.ProjectileAnimation;
 		}
 		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = attackRoundSizeOf(this);
 		this.resetCommentTime();
 		if (!pro) return false;
 		pro.setCaster?.(
@@ -10913,7 +11015,7 @@ export class Actor extends Movable {
 		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9509
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			this.AuraCooldown = attackRoundSizeOf(this);
 			return false;
 		}
 		// item is depleted for today (CHG_DAY=3, Item.h:98)
@@ -10927,7 +11029,7 @@ export class Actor extends Movable {
 			this.services.itemServices ?? {},
 		);
 		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = attackRoundSizeOf(this);
 		this.resetCommentTime();
 		if (pro) {
 			pro.setCaster?.(
@@ -11161,9 +11263,12 @@ export function pcf_morale(actor, oldValue, newValue) {
 		const attacker = game?.getActorByGlobalID?.(actor.objects.LastAttacker) ?? null;
 		actor.panic(attacker, panicMode, true);
 	} else if (panicked && diff > 0) {
-		// recover only if we have really just recovered (not panic from elsewhere)
+		// recover only if we have really just recovered (not panic from elsewhere).
+		// Actor.cpp:852 — `Modified[] - diff` is an ieDword minus an int, so C++ subtracts and
+		// compares **unsigned**: a rise from below zero wraps past MORALEBREAK and never recovers.
 		const recovered =
-			actor.Modified[IE.IE_MORALE] - diff <= actor.Modified[IE.IE_MORALEBREAK] && !lowMorale;
+			(actor.Modified[IE.IE_MORALE] - diff) >>> 0 <= actor.Modified[IE.IE_MORALEBREAK] &&
+			!lowMorale;
 		if (recovered || actor.Modified[IE.IE_MORALEBREAK] === 0) {
 			actor.setBaseBit(IE.IE_STATE_ID, IE.STATE_PANIC, false);
 			actor.clearActions();
@@ -11579,7 +11684,10 @@ export function readModalStates(gameData) {
 		aoe_spell: 0,
 		repeat_msg: 0,
 	}));
-	const table = gameData?.loadTable("modal", true);
+	// `gamedata->LoadTable("modal")` (Actor.cpp:1636) is *not* silent (`GameData.h:142` defaults
+	// `silent` false), so a missing table logs there and answers six empty states here (round-50
+	// QSLOT50-5, rule 12).
+	const table = gameData?.loadTable("modal");
 	if (!table) return states;
 	if (table.getRowCount() > MODAL_COUNT) {
 		Log(LogLevel.ERROR, "Actor", "Found new modal state in data! Nothing will happen.");
@@ -11635,4 +11743,21 @@ export function loadOverlayTables(gameData) {
 		}
 	}
 	return { hcOverlays, hcLocations };
+}
+
+/**
+ * One blur offset: `(OrientdX|Y[face] * (int) Modified[IE_MOVEMENTRATE]) / 20`.
+ *
+ * Actor.cpp:8644–8645 (the blur sprites in DrawActorSprite) and :8783–8784
+ * (UpdateDrawingRegion) both write the cast explicitly, so the product is an `int` that wraps at
+ * 2^32 and `/20` is an `int` division truncating toward zero — not a float product over the
+ * unsigned stat, which for a negative rate produced a drawing region billions of pixels wide
+ * (SP33-2, `audit-round33-stat-products-2026-12-16.md`).
+ * @param {object} actor the actor whose MOVEMENTRATE is read
+ * @param {number[]} table OrientdX or OrientdY
+ * @param {number} face orientation 0–15
+ * @returns {number} the offset in pixels
+ */
+function blurOffset(actor, table, face) {
+	return Math.trunc(Math.imul(table[face], signedStat(actor.Modified[IE.IE_MOVEMENTRATE])) / 20);
 }

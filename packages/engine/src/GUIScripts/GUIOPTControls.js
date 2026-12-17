@@ -18,19 +18,27 @@ export function optButton(window, svc, id, strref, action) {
 	const button = window.getControl(id);
 	button.setText(svc.getString(strref));
 	button.setAction(ControlAction.Click, action);
-	if (!action) button.setState(ButtonState.DISABLED);
 	return button;
 }
 
-/** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164). */
+/** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164).
+ *
+ * The label is the CHU-authored buddy button: `SetFlags(NO_IMAGE)`, `SetState(LOCKED)`, and — PST
+ * only — `SetText(strRef)` (`:80–89`).
+ *
+ * **Kept deviation (round-53 OPT53-5, open).** `GUIOPT*.py` sets no tooltip anywhere; the port copies
+ * the row's name onto the control and its buddy. The four calls stay because four structural pins
+ * (`r1657`, `r1660` W10-GUISB-10) observe *which* row a per-game arm bound through that tooltip; the
+ * round that removes the invention must first re-point them at the `OPTHELP` text, so the deviation
+ * is recorded rather than half-removed. */
 function bindHelp(window, svc, control, label, help, copyTooltip = true) {
 	// :159 / :88 — the help textarea is the OPTHELP alias, not a control of this window.
 	const show = () => svc.GetView?.("OPTHELP")?.setText(help == null ? "" : svc.getString(help));
 	const buddy = window.getControl(label);
 	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	buddy.setState(ButtonState.LOCKED);
-	buddy.setAction(ControlAction.Click, show);
 	if (copyTooltip) buddy.setTooltip(control.tooltip);
+	buddy.setAction(ControlAction.Click, show);
 	return show;
 }
 
@@ -44,12 +52,18 @@ export function optSlider(
 	slider.setTooltip(svc.getString(name));
 	const show = bindHelp(window, svc, slider, label, help);
 	const dict = getGuiDictionary();
-	const value = svc.getOption(variable) ?? 0;
-	const last = Math.max(0, slider.knobStepsCount - 1);
-	// Older configuration can contain values outside the window's authored range.
-	dict.set(variable, Math.max(0, Math.min(last * factor, value)));
+	// `Control_SetVarAssoc` is the whole law: it binds, then for a slider runs
+	// `UpdateState(realVal)` and **writes the quantised value back** —
+	// `dict.Set(name, val * GetPosition())` (GUIScript.cpp:1876–1880, Slider.cpp:84–90). The port
+	// used to clamp the value into the authored range before the bind and restore the raw value
+	// after it, which is a different law twice:
+	//   (i) `Keyboard Scroll Speed` = 64 with factor 5 and 11 steps — the oracle lands on knob
+	//       position 0 and persists 0, the port pinned the knob at the top and persisted 64;
+	//   (ii) a value above `steps*factor` collapses the oracle's knob to 0 while the port pinned
+	//       it at the top; and a plain multiple of the factor kept the raw value where the oracle
+	//       persists `factor * position` (55 → 50). 17 slider sites share this helper
+	//       (OPT-27-1, r2117).
 	controlSetVarAssoc(svc.gs, slider, variable, factor);
-	dict.set(variable, value);
 	// GUIOPTControls.py:40–45 — OnChange runs the caller's action when one is
 	// given (DisplayHelpTooltipDelay, DisplayHelpMouseScrollingSpeed), otherwise
 	// the anonymous help-text lambda. `show` is that lambda, so a handler that

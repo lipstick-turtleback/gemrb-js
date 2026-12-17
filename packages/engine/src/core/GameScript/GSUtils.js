@@ -868,7 +868,9 @@ export function storeGetItemCore(item, storename, itemname, count, gameData, log
 	if (idx === -1) return false;
 	const si = store.getItem(idx, false);
 	item.copySTOItem(si);
-	if (item.MaxStackAmount) item.Usages[0] = count;
+	// GSUtils.cpp:251 — `item.Usages[0] = count;` into a `std::array<ieWord, …>`
+	// (Inventory.h:152), i.e. the count keeps its low 16 bits (UI-INT-6).
+	if (item.MaxStackAmount) item.Usages[0] = count & 0xffff;
 	if (si.InfiniteSupply !== -1) {
 		if (si.AmountInStock > count) si.AmountInStock -= count;
 		else store.removeItem(si);
@@ -1768,7 +1770,8 @@ export function interruptSpellcasting(sender, runtime) {
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 		const spl = gameData?.getSpell(sender.SpellResRef, true);
 		if (!spl) {
-			(runtime.log ?? defaultRuntimeLog)("warning", `Cast spell ${sender.SpellResRef} not found`);
+			// GSUtils.cpp:2218 `if (!spl) return false;` is silent; the log is a port addition (rule 12).
+			(runtime.log ?? defaultRuntimeLog)(`warning`, `Cast spell ${sender.SpellResRef} not found`);
 			return false;
 		}
 		const seh = spl.getExtHeader(0);

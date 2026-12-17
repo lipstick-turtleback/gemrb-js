@@ -454,6 +454,8 @@ export function buildPolygonTable(wed, pstStateFlags = false) {
 		count = Math.max(count, Math.ceil(delta / POLYGON_HEADER_SIZE) + size);
 		return start;
 	};
+	// Per-door ranges, keyed by door name: a kept deviation (D19-F4, r2109) — see
+	// `Map.setWallGeometry`, where the oracle's shared last-door range is described.
 	const ranges = doors.map((d) => ({
 		door: d,
 		open: groupStart(d.openPolyOffset, d.openPolyCount, d.name),
@@ -536,6 +538,27 @@ export function addOverlay(wed, tm, overlayIndex, rain, svc) {
 	if (rain) tm.addRainOverlay(over);
 	else tm.addOverlay(over);
 	return usedoverlays;
+}
+
+/**
+ * The WED's cell counts — `TileMap::AddOverlay` keeps the max of the overlay sizes
+ * (`core/TileMap.cpp:125–132`), `AddRainOverlay` repeats it (`:134–139`) and
+ * `ClearOverlays` keeps the result (`:25–29`). `Map::FogMapSize` is derived from them
+ * (`core/Map.cpp:711–717`), and `AREImporter::GetMap` builds the TileMap before the Map
+ * (`AREImporter.cpp:1443`) for exactly that reason — so a map that starts from an
+ * empty TileMap sizes its fog masks from a guess instead (FOG21-F2, r2138).
+ *
+ * @param {Wed | null | undefined} wed
+ * @returns {{ w: number, h: number }}
+ */
+export function overlayCellCounts(wed) {
+	let w = 0;
+	let h = 0;
+	for (const overlay of wed?.overlays ?? []) {
+		w = Math.max(w, overlay.size.w);
+		h = Math.max(h, overlay.size.h);
+	}
+	return { w, h };
 }
 
 /**
