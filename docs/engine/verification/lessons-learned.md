@@ -2,13 +2,16 @@
 
 Distilled from the commit history (`git log`): the sixteen numbered error classes came
 from rounds ~1106–1271, and the `Lesson N` and "Round refresh" entries after them were
-appended by later refreshes — the newest cites r2244. This file
+appended by later refreshes. This file
 is the **pre-flight checklist** for porting and UI work: read it before wiring a
 new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
 10–20 commits, re-audit the commits since the last refresh and append any new
 recurring error class as a generic rule (AGENTS.md rule 17). Generic rules only:
 each entry names the error family, not the one-off detail; the per-round history
 lives in [`decisions.md`](../decisions.md).
+
+For changes involving dispatch, replacement or repeated work, start with
+[Lesson 67](#lesson-67--choose-a-case-that-exposes-the-difference).
 
 ## The meta-rule
 
@@ -1762,3 +1765,29 @@ lockDifficulty, …)` (`:56–57`), `GetPlayerStat`'s local `int64_t → int32_t
   hands engine code a "stat read" must hand it _the binding's_ read
   (`GetPlayerStat`), never a lookalike (`GetCreatureStat`) — the difference between
   them is exactly the narrowing.
+
+## Lesson 67 — Choose a case that exposes the difference
+
+A test can execute the changed lines and still pass with the bug intact.
+Identify the starting state, the action and the result the next consumer
+should observe. What would that consumer have seen before the fix?
+Choose the relevant cases below.
+
+- **Dispatch.** Make the alternatives disagree. Give a skill a nonzero bonus
+  so its raw rank and the script binding yield different results. For an
+  injected writer, capture the value at the instant it writes. A later read
+  cannot detect a refresh that ran too late.
+- **Replacement.** Start with a recognizable old value and force the next
+  operation to fail. Derive the outcome from the upstream assignment and
+  cleanup order. A failed game import can leave the old party playable,
+  while a failed store lookup must clear the old store after saving it once.
+  Exercise the next read, close or retry to catch stale references and
+  duplicate cleanup.
+- **Repetition.** Compare a fresh result with the same state reached after
+  reuse. Repeat the operation again to distinguish setup cost from growth.
+  Count effects or callbacks per owner, or compare the repainted region
+  with a fresh render. Hold inputs constant and exclude genuine changes
+  such as elapsed game time.
+
+See the [weekly review](../archive/audits/audit-guidelines-2026-12-18.md)
+for examples from the commit history.

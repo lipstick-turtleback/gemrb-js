@@ -97,7 +97,7 @@ to find places the port forgot to use it.
 | Trigger                                 | Mandatory sweep                                                                                                      | Close condition                                                         |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Stat signedness / overflow              | `getStat(` / `getBase(` reads vs oracle `GetPlayerStat`, `(int)`/signed stat reads; raw `BaseStats[...]` writes      | every hit fixed or justified with a cite; redundant folds removed; gate |
-| Labels / UI numbers                     | every display/edit page printing a stat vs oracle `GemRB.GetPlayerStat` / signed 2DA accessor                        | every same-file sibling fixed, not just the reported label              |
+| Labels / UI numbers                     | every display/edit page printing a stat vs oracle `GemRB.GetPlayerStat` / signed 2DA accessor                        | all profile variants and equivalent inline reads accounted for          |
 | Signed C++ parameter / arithmetic       | every ported function whose oracle parameter is `int`/signed; `Math.floor`/`Math.round` divisions; `+`/`-`/`*` wraps | casts at function entry; products wrapped with `Math.imul`/`>>> 0`      |
 | Compound wire field (point/size/region) | `{ x: read…(), y: read…() }` and hand-rolled `readRegion` math in every importer                                     | all use `readPoint` / `readSize` / `readRegion`; ratchet falls          |
 | 2DA/table numeric accessor              | every `queryField(` call compared with the oracle's `QueryFieldSigned`/`Unsigned`/`AsStrRef`                         | accessor matches the table column type and the consumer's expected sign |
@@ -115,6 +115,12 @@ Record the sweep as a small closure table in the round's notes or audit report:
 | ----------- | --------- | ---------------------------------------------------------- | ----------------------------- |
 | …           | …         | fixed / confirmed-clean / open `FI-n` / out-of-scope (why) | test file or exact line proof |
 
+Build the candidate list from the operation's callers before searching for
+the faulty expression. Include game-specific copies, injected implementations
+and inline equivalents. Match each caller to the code it actually selects.
+If multiple callers share a helper, check for work they still do before or
+after it. Record any unmatched caller in the same table.
+
 Rules for the sweep:
 
 - Every candidate gets a **disposition**; "looked around, seems fine" is not one.
@@ -127,6 +133,20 @@ Rules for the sweep:
   (found-issues row + decisions entry); never silently delete a claim or row.
 
 ### Step 4 — Pin the behavior
+
+Use [Lesson 67](lessons-learned.md#lesson-67--choose-a-case-that-exposes-the-difference)
+to choose an observable difference. Apply the checks that fit the change.
+
+| If the change affects…       | Exercise…                                                                        | Assert…                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Dispatch or a binding        | the installed route and any supported fallback with inputs that distinguish them | the value or action seen by the downstream caller on each route                |
+| A guard or state replacement | success and failure with existing state                                          | which writes happened, in what order, and what survives for the next operation |
+| Reused state                 | initial setup, reuse and another cycle on the same owner                         | the expected change per cycle, including zero for stable state                 |
+
+For a regression, run the focused test against the old behavior when practical.
+Otherwise identify the assertion that would have failed and the old result
+from the trace or source. A test that passes both versions needs a different
+input, entry point or observation.
 
 - Add a unit test for the new or fixed behavior and for the boundary where the
   law changes. Feed the actual bad payload (e.g. the wrapped bit pattern), not
@@ -218,10 +238,10 @@ A port increment is done only when all boxes are true:
 
 - [ ] Oracle declaration, body and callers read; exact cites in code and docs.
 - [ ] Canonical home/helper used; no duplicated constant or interim workaround.
-- [ ] Family sweep table filled: every hit fixed or open in the ledger; no
-      unaccounted candidate remains for the searched shape.
-- [ ] Boundary + regression tests added and passing; old tests updated where
-      they encoded the old law.
+- [ ] Family sweep table filled: each caller accounted for, clean or excluded
+      cases justified, and unresolved findings in the ledger.
+- [ ] Boundary tests pass. Each regression test distinguishes the old behavior
+      on the affected route. Correct any expectations that encoded the bug.
 - [ ] Mechanics page/law updated; superseded text removed; audit report saved
       before fixes; decisions + found-issues + manifest updated.
 - [ ] Rule 12 logging, rule 21 bounds/retention and rule 26 numeric types checked
