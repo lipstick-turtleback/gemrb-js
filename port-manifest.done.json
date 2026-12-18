@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2170-host-world-dim",
+			"source": "core/GUI/WindowManager.cpp:694–705",
+			"target": "apps/game/main.js",
+			"status": "verified",
+			"round": 2170,
+			"notes": "The host draws no world dim; the modal shadow is WindowManager::DrawWindows' alone (UE-PI-2).",
+			"tests": [
+				"apps/game/host-input-law.test.js"
+			]
+		},
+		{
 			"id": "r2169-guistore-getitem-dict",
 			"source": "GUIScripts/GUISTORE.py:1521–1582,1643–1712 + plugins/GUIScript/GUIScript.cpp:9115–9201",
 			"target": "packages/engine/src/GUIScripts/GUISTORE.js",

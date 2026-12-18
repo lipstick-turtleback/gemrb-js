@@ -566,3 +566,6 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 75 · GUISTORE reads the GetItem dict (r2169).** [Inventory](mechanics/items/inventory.md) · [commerce](mechanics/items/commerce.md)
   - Read `getItemDict` in GUISTORE's `SetupItems` panes, the identify pane and result, and InfoWindow, and check usability through the `CanUseItemType` binding with the resref (GUISTORE.py:1657–1668). This closes INV-36. The store session keeps its engine `getItem` for pricing and stock.
   - Port InfoWindow's per-family branches (GUISTORE.py:1527–1564): PST's and the IWD/BG1 label and alias ids, the BG1/BG2/PST-only description icon, IWD1's TOOLFONT, and the slot bam's NO_IMAGE-only flags (STORE-INFO-1). The port had written BG2's ids for every game.
+
+- **2026-12-18 · Round 76 · no host world dim (r2170).** [Window drawing](mechanics/interface/window-drawing.md)
+  - Delete the host's alpha-136 black rect drawn over the world whenever a top or modal window was open (UE-PI-2). Upstream's only darkening is the modal window's shadow in `WindowManager::DrawWindows` (WindowManager.cpp:694–705), which the engine already paints; the rect doubled it under modals and dimmed the world under non-modal windows (rule 13).

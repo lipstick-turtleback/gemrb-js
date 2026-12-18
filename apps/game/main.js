@@ -10,7 +10,6 @@ import {
 	ASI,
 	avatarStance,
 	BitOp,
-	BlitFlags,
 	BufferFormat,
 	bootEngine,
 	Color,
@@ -1811,15 +1810,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		// the DOM label stand-in is retired (rule 13).
 		ema("floor", _t1 - _t0);
 		ema("ent", _t3 - _t1);
-		if (isWorldInputBlocked()) {
-			// "#0008" input-block darkening (UpdateRenderTarget: BLENDED → source-over).
-			gameVideo.drawRect(
-				new Region(0, 0, canvas.width, canvas.height),
-				{ r: 0, g: 0, b: 0, a: 136 },
-				true,
-				BlitFlags.BLENDED,
-			);
-		}
+		// No host dim here: the only darkening upstream draws over the world is the modal
+		// window's shadow, painted by WindowManager::DrawWindows (WindowManager.cpp:694–705,
+		// WindowManager.js:420). The host's own "#0008" rect doubled it under modals and
+		// dimmed the world under non-modal windows upstream leaves bright (UE-PI-2, rule 13).
 		// The selection rectangle is drawn by DrawSelf above (GameControl.cpp:597–600) in
 		// world space, so the host's zoomed copy is gone with the rest of the stand-in.
 		// Push the world layer, let the ported WindowManager push every GUI window

@@ -262,6 +262,9 @@ top.w) / 2`; left `(h_margin, v_margin)`, right `(screen.w − right.w − h_mar
 v_margin)`, top `(h_margin + left.w, v_margin)`, bottom `(h_margin + left.w,
 screen.h − bottom.Frame.h − v_margin)`. `frame_flags` is `HALFTRANS` when the modal
   window's shadow is `ModalShadow::Gray` (:700–703) and reaches all four edges.
+- That shadow is the only darkening drawn over the world. The web host once painted its own
+  alpha-136 black rect whenever a top or modal window was open, doubling the shadow under
+  modals and dimming the world under non-modal windows; it was deleted in r2170 (UE-PI-2).
 
 ## ContentContainer / TextContainer (TextContainer.cpp)
 

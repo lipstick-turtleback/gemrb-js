@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T23:00Z · Round 76 — the host world dim (UE-PI-2)
+
+[Window drawing](mechanics/interface/window-drawing.md) · method: every full-canvas draw in `apps/game/main.js`'s frame loop compared with `WindowManager::DrawWindows` (`WindowManager.cpp:694–705`); one host rect had no upstream counterpart.
+
+| id      | sev | port location                           | oracle cite                          | finding                                                                                                                                                                       | status                                                                                                                                                                                                                                              |
+| ------- | --- | --------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UE-PI-2 | P2  | presentation · `apps/game/main.js:1378` | `core/GUI/WindowManager.cpp:694–705` | The web host paints its own `#0008` world dim on top of the engine's modal shadow — modals are dimmed twice (≈77 %) and non-modal windows dim a world upstream leaves bright. | fixed r2170 — the host rect is deleted; the modal shadow is only WindowManager::DrawWindows' (WindowManager.js:420). Pinned by `apps/game/host-input-law.test.js` "UE-PI-2"; checked live on AR0601: the item-details modal dims the side bars once |
+
 ## 2026-12-18T22:30Z · Round 75 — GUISTORE reads the GetItem dict (INV-36 closed)
 
 [Inventory](mechanics/items/inventory.md#the-item-cache-reference-law) · [commerce](mechanics/items/commerce.md) · method: every item read in `GUISTORE.js` (6 sites: two `SetupItems` panes, the identify pane, the identify result, the identify details, the bag test) checked against `GUISTORE.py`; all read `GemRB.GetItem`. InfoWindow compared branch by branch with `GUISTORE.py:1521–1582`.
