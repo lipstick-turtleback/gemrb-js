@@ -5192,6 +5192,21 @@
 	},
 	"entries": [
 		{
+			"id": "r2154-option-context-help",
+			"source": "GUIScripts/GUIOPTControls.py:31–99,143–164 + GUIScripts/GUIOPTExtra.py:195–209,327–333",
+			"target": "packages/engine/src/GUIScripts/GUIOPTControls.js",
+			"status": "verified",
+			"round": 2154,
+			"notes": "Context help uses the authored buddy, game-specific hover and literal descriptions. The depth explanation is distinct from the default.",
+			"tests": [
+				"packages/engine/test/gui-options.test.js",
+				"packages/engine/test/r1460-guioptextra.test.js",
+				"packages/engine/test/r1660-wave10-guiscb4.test.js",
+				"packages/engine/test/r2038-pst-guiopt.test.js",
+				"packages/engine/test/r2234-chu-pass6.test.js"
+			]
+		},
+		{
 			"id": "r2280-ee-itemtype-party-ai",
 			"source": "core/Interface.cpp:342–396,2676–2700; override/bg2ee/itemtype.2da; GUIScripts/bg2/CharGenEnd.py:170–227; GUIScripts/demo/SetupGame.py:18",
 			"target": "packages/engine/src/core/Resources/game-sources.js",
@@ -6788,7 +6803,7 @@
 			"target": "packages/engine/src/core/Game.js",
 			"status": "verified",
 			"round": 1258,
-			"notes": "RandomEncounter ResRef& out-parameter fixed (bounty ambush now lands on XXXX10); ChangeSong pinned. InitActorPos unsigned PlayMode + logged missing tables; CheckForReplacementActor through GameData.loadCreature/GetNPC (no inline copy); ConsolidateParty and PartyMemberDied pinned.",
+			"notes": "PR57-3: bounded party slot repair preserves refresh order (r2154). RandomEncounter ResRef& out-parameter fixed (bounty ambush now lands on XXXX10); ChangeSong pinned. InitActorPos unsigned PlayMode + logged missing tables; CheckForReplacementActor through GameData.loadCreature/GetNPC (no inline copy); ConsolidateParty and PartyMemberDied pinned.",
 			"tests": [
 				"packages/engine/test/game-consolidate.test.js",
 				"packages/engine/test/game-replacement-actor.test.js",

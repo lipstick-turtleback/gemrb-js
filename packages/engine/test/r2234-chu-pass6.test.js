@@ -274,6 +274,10 @@ test("option checkboxes and radios use each family's BAM (GUIOPTControls.py:59â€
 		setOption: () => {},
 		gs: {
 			gameData: {
+				getAnySprite: (ref, cycle, frame) => {
+					drawn.push([gameType, ref, cycle, frame]);
+					return null;
+				},
 				getFactoryResource: (ref) => ({
 					getFrame: (frame, cycle) => {
 						drawn.push([gameType, ref, cycle, frame]);
@@ -300,7 +304,8 @@ test("option checkboxes and radios use each family's BAM (GUIOPTControls.py:59â€
 		["iwd", "GMPPARBC"],
 	]) {
 		optCheckbox(win(), svcFor(g), { id: 1, label: 2, variable: "X" });
-		assert.deepEqual(bams(g), [bam], `${g} checkbox`);
+		// GUIOPTControls.py:149â€“153 â€” PST also loads the buddy hotspot.
+		assert.deepEqual(bams(g), g === "pst" ? [bam, "GPERBU10"] : [bam], `${g} checkbox`);
 	}
 	drawn.length = 0;
 	optRadio(win(), svcFor("iwd"), { id: 1, label: 2, variable: "Y", value: 1 });

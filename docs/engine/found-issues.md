@@ -20,7 +20,6 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 The roster itself is faithful — three loads of one slot identical (`1c58cb4ae9136e7e`, 6 PCs, 17 NPCs), and the adversarial matrix (party-order gap, order 7, zero order, a record in both arrays, a party of 7, a dead PC, a shared external CRE) matches the oracle model. What is not faithful is what a load does when it **fails** or when it is asked for **twice**: the port destroys the running game before it knows the load can complete, and `GemRB.LoadGame` is wired to the immediate loader instead of upstream's queue, so the second request dies silently and the first slot wins.
 
-| PR57-3 | P3 | `core/Game.js:1889` | `Game.cpp:306` | `ConsolidateParty` has no progress clause, so a save with two records claiming one slot (or `InParty = 0`) spins: 226–314 M iterations in 4 s on both sides. Faithful, but it is where a bound belongs. | open |
 | PR57-4 | P4 | `plugins/GAMImporter/GAMImporter.js:251,270` | `GAMImporter.cpp:179`; `Game.cpp:498–500` | The viewed area is picked from the raw record's `PartyOrder`; the oracle compares the **post-join** `InParty`. Measured: `partyOrder = 0xffff` + `npcAreaViewed = 0xffff` gives AR0601 where the oracle falls back to `STARTARE` (AR0602). | open |
 | PR57-5 | P5 | `plugins/GAMImporter/GAMImporter.js:131–132` | n/a (port addition) | The "fresh game" guard is the only thing preventing a double import — a good addition, recorded so no later round cleans it away. | open — recorded |
 | PR57-6 | P5 | `core/Game.js` `addNPC` | `Game.cpp:446` | `AddNPC` never de-dupes by name, so a PC and an NPC can both be "Imoen"; identical to the oracle. | open — recorded |
@@ -53,7 +52,6 @@ invented 74 hover hints that `GUIOPT*.py` never sets; and the "Mouse Scroll Spee
 action at all, its effect arriving through an invented branch that wrote a boot-private shadow
 instead of `Interface::mousescrollspd`.
 
-| OPT53-5 | P4 | `GUIScripts/GUIOPTControls.js` (four sites) | `GUIOPTControls.py:87–88`; `GUIOPT*.py` has no `SetTooltip` | Four `setTooltip` calls put a hover hint on 74 controls the oracle never hints at; the label text is CHU-authored, and PST alone gets `SetText(strRef)`. **Kept deviation** (r2147): four structural pins (`r1657`, `r1660` W10-GUISB-10) observe which row a per-game arm bound through the tooltip, so the removal must re-point them at the `OPTHELP` text in the same round. | open — deviation kept |
 | OPT53-7 | P5 | `boot.js` (`startGameControl` at boot); `GUIScripts/GUIOPT.js:229–232` | `Interface.cpp:701–710`, `:867` | The `GC` alias is created at boot, so `getView("GC")` is always a GameControl and the quit dialog's Save-DISABLED arm is dead (measured state 0 where the oracle gives 3). The oracle aliases `GC` in the `QF_ENTERGAME` branch. Unreachable difference: both engines only open the dialog with a game loaded. | open |
 | OPT53-9 | P5 | `GUIScripts/GUIOPTControls.js:172` | `GUIOPT.py` (`MakeDefault` only) | `showOptionsDialog` calls `setFocused(doneButton)`; the oracle only sets the RETURN hotkey, never focus. No visible difference measured on these pages. | open |
 

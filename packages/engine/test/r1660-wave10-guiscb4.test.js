@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import {
 	openAutopauseOptions,
 	openGameplayOptions,
@@ -63,7 +64,7 @@ const baseSvc = (windows, gameType) => {
 			gameType,
 			getString: (ref) => `[${ref}]`,
 			gs: { gameData: { getFactoryResource: () => null } },
-			getView: () => null,
+			GetView: getScriptingView,
 			getOption: (name) => options[name] ?? 0,
 			setOption: (name, value) => {
 				options[name] = value;
@@ -76,6 +77,16 @@ const baseSvc = (windows, gameType) => {
 		},
 	};
 };
+
+function checkHelp(window, id, ref, hover = false) {
+	const control = window.getControl(id);
+	const area = getScriptingView("OPTHELP");
+	area.setText("before");
+	assert.equal(control.tooltip, "");
+	if (hover) control.onMouseEnter({});
+	else control.performAction(ControlAction.Click);
+	assert.equal(area.queryText(), `[${ref}]`, `control ${id} updates the help area`);
+}
 
 test("W10-GUISB-10: IWD2 gameplay shows Maximum HP and no Hotkey page", () => {
 	const manager = new WindowManager();
@@ -90,9 +101,14 @@ test("W10-GUISB-10: IWD2 gameplay shows Maximum HP and no Hotkey page", () => {
 	);
 	const { svc } = baseSvc({ 8: gameplay }, "iwd2");
 	openGameplayOptions(svc);
-	assert.equal(gameplay.getControl(50).tooltip, "[17378]", "Maximum HP strref (GUIOPT.py:322)");
-	assert.equal(gameplay.getControl(49).tooltip, "[17378]", "and its buddy label is 49");
-	assert.equal(gameplay.getControl(48).tooltip, "", "the BG2 Heal Party buddy is untouched");
+	checkHelp(gameplay, 50, 15136, true);
+	checkHelp(gameplay, 49, 15136, true);
+	gameplay.getControl(49).onMouseLeave({});
+	assert.equal(gameplay.getControl(40).queryText(), "[18042]");
+	checkHelp(gameplay, 1, 18017, true);
+	gameplay.getControl(1).onMouseLeave({});
+	assert.equal(gameplay.getControl(40).queryText(), "[18042]");
+	assert.equal(gameplay.getControl(48).actions.size, 0);
 	assert.equal(gameplay.getControl(51).text, "", "the Hotkey page is not bound outside BG2/EE");
 });
 
@@ -109,21 +125,13 @@ test("W10-GUISB-10: BG2:EE gameplay keeps Heal Party on Rest and the Hotkey page
 	);
 	const { svc } = baseSvc({ 8: gameplay }, "bg2ee");
 	openGameplayOptions(svc);
-	assert.equal(gameplay.getControl(50).tooltip, "[2241]", "Heal Party on Rest");
+	checkHelp(gameplay, 50, 2242);
+	checkHelp(gameplay, 48, 2242);
 	assert.equal(gameplay.getControl(51).text, "[816]", "the Hotkey page is bound");
 });
 
 test("W10-GUISB-10: the autopause page uses the IWD ids on IWD and the BG2 ids elsewhere", () => {
-	for (const [gameType, expected] of [
-		[
-			"iwd2",
-			{ enemy: 30, trap: 26, spell: 36, centre: 33, bg2Spell: 31, bg2Trap: 34, bg2Centre: 37 },
-		],
-		[
-			"bg2ee",
-			{ enemy: 26, trap: 34, spell: 31, centre: 37, bg2Spell: 31, bg2Trap: 34, bg2Centre: 37 },
-		],
-	]) {
+	for (const gameType of ["iwd2", "bg2ee"]) {
 		const manager = new WindowManager();
 		const auto = page(
 			manager,
@@ -136,24 +144,24 @@ test("W10-GUISB-10: the autopause page uses the IWD ids on IWD and the BG2 ids e
 		);
 		const { svc } = baseSvc({ 10: auto }, gameType);
 		openAutopauseOptions(svc);
-		assert.equal(auto.getControl(expected.enemy).tooltip, "[23516]", `${gameType}: enemy row`);
-		// Control 31 is the IWD enemy row's buddy and the BG2 spell button, so the
-		// discriminating assertions are the rows that only one family binds.
-		// Control 26 is the trap button on IWD (26/28) and the enemy button on the other
-		// windows (26/27), which makes it the cleanest discriminator; 36 exists only in
-		// the IWD arm and 37/31 only in the BG2 one.
 		if (gameType === "iwd2") {
-			assert.equal(auto.getControl(26).tooltip, "[16519]", "iwd: trap row 26");
-			assert.equal(auto.getControl(28).tooltip, "[16519]", "iwd: trap buddy 28");
-			assert.equal(auto.getControl(30).tooltip, "[23516]", "iwd: enemy row 30");
-			assert.equal(auto.getControl(36).tooltip, "[26310]", "iwd: spell row 36");
-			assert.equal(auto.getControl(33).tooltip, "[10574]", "iwd: centre row 33");
+			for (const [id, ref] of [
+				[26, 18560],
+				[28, 18560],
+				[30, 23514],
+				[36, 26311],
+				[33, 24888],
+			])
+				checkHelp(auto, id, ref, true);
 		} else {
-			assert.equal(auto.getControl(26).tooltip, "[23516]", "bg2: enemy row 26");
-			assert.equal(auto.getControl(31).tooltip, "[31875]", "bg2: spell row 31");
-			assert.equal(auto.getControl(34).tooltip, "[57354]", "bg2: trap row 34");
-			assert.equal(auto.getControl(37).tooltip, "[10574]", "bg2: centre row 37");
-			assert.equal(auto.getControl(28).tooltip, "", "the IWD trap buddy 28 is never bound here");
+			for (const [id, ref] of [
+				[26, 23514],
+				[31, 31872],
+				[34, 58171],
+				[37, 10571],
+			])
+				checkHelp(auto, id, ref);
+			assert.equal(auto.getControl(28).actions.size, 0);
 		}
 	}
 });
@@ -168,10 +176,16 @@ test("W10-GUISB-10: IWD video options add TranslucentBlt and StaticAnims", () =>
 	);
 	const { svc } = baseSvc({ 6: video }, "iwd2");
 	openVideoOptions(svc);
-	assert.equal(video.getControl(56).tooltip, "[14447]", "TranslucentBlt (GUIOPT.py:168)");
-	assert.equal(video.getControl(52).tooltip, "[14447]", "with buddy 52");
-	assert.equal(video.getControl(57).tooltip, "[14578]", "StaticAnims (GUIOPT.py:169)");
-	assert.equal(video.getControl(54).tooltip, "[14578]", "with buddy 54");
+	for (const [id, ref] of [
+		[56, 15141],
+		[52, 15141],
+		[57, 18004],
+		[54, 18004],
+		[37, 17205],
+	])
+		checkHelp(video, id, ref, true);
+	video.getControl(37).onMouseLeave({});
+	assert.equal(video.getControl(33).queryText(), "[18038]");
 	// the shared arm still ran
 	video.getControl(9).doToggle();
 	video.getControl(9).performAction(ControlAction.Click);

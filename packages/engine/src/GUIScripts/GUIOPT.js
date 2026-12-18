@@ -417,14 +417,11 @@ export function openVideoOptions(svc) {
 			optRadio(window, controls, {
 				id,
 				label: 37,
-				name: 17205,
-				help: 18038,
+				help: 17205,
+				defaultHelp: 18038,
 				variable: "BitsPerPixel",
 				value,
-				// GUIOPT.py:153–155 → `DisplayHelpBPP` (:180–182): pressing a depth radio
-				// puts 17205 into OPTHELP. `help` (18038) is the page's default text, so
-				// without the action the specific explanation never appeared (GUIOPT-3).
-				action: () => svc.GetView?.("OPTHELP")?.setText(svc.getString(17205)),
+				// GUIOPT.py:153–155,180–182 — DisplayHelpBPP and the buddy share 17205.
 			});
 		}
 	}

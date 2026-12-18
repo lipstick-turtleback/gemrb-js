@@ -50,7 +50,7 @@ import {
 	reparentSubview,
 	setPos,
 } from "./GUIClasses.js";
-import { optCheckbox, showOptionsDialog } from "./GUIOPTControls.js";
+import { optBuddyLabel, optCheckbox, showOptionsDialog } from "./GUIOPTControls.js";
 import { GUI_ENHANCEMENTS } from "./InventoryCommon.js";
 
 /** GUIDefines.py:315,319 — the two system variables this window reads. */
@@ -300,7 +300,6 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 	if (help) {
 		help.setText(introText);
 		viewAddAlias(help, "OPTHELP", 0, true);
-		help.setValue(introText);
 	}
 	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
@@ -487,11 +486,8 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 		Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: control {} could not be created", firstID);
 		return null;
 	}
-	// OptBuddyLabel (firstID, None, desc, introText)
-	labelBtn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
-	labelBtn.setState(ButtonState.LOCKED);
-	const help = svc.getView?.("OPTHELP") ?? null;
-	labelBtn.setAction(ControlAction.Click, () => help?.setText(desc));
+	// GUIOPTExtra.py:195–197 — the checkbox must not rebind this aligned label.
+	optBuddyLabel(window, svc, firstID, null, desc, introText);
 	labelBtn.setFlags(ButtonFlags.ALIGN_RIGHT, BitOp.OR);
 	labelBtn.setText(key);
 	const btnFrame = labelBtn.frame;
@@ -525,7 +521,7 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 		// the dictionary variable and the generic value 1.
 		return optCheckbox(window, svc, {
 			id: secondID,
-			label: firstID,
+			label: null,
 			name: null,
 			help: desc,
 			variable: key,
@@ -665,9 +661,8 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	const intro = "Here you can toggle various little improvements over the originals.";
 	const help = window.getControl(ids.help);
 	if (help) {
-		help.setText(intro); // NOTE: not a strref, so reverting to default does not work
+		help.setText(intro); // Literal default is passed directly to each buddy.
 		viewAddAlias(help, "OPTHELP", 0, true);
-		help.setValue(intro);
 	}
 	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.
 	// The option helpers write their help to the OPTHELP textarea (GemRB.GetView("OPTHELP")).
@@ -685,7 +680,8 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
-			name: null,
+			name: ENHANCEMENTS[index].title,
+			defaultHelp: intro,
 			help: ENHANCEMENTS[index].desc,
 			variable: "GUIEnhancements",
 			bit: ENHANCEMENTS[index].bit,

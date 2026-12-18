@@ -55,22 +55,19 @@ The **quit dialog** is the one window that takes the flag and no alias: `LoadWin
 `SetFlags(WF_BORDERLESS, OP_OR)` (`GUIOPT.py:486–487`). It is modal, never aliased `SUB_WIN`, and the
 two statements are why it has no frame either.
 
-## Controls: the buddy label, not a tooltip
+## Option labels and context help
 
-`OptSlider` / `OptButton` / `OptRadio` (`GUIOPTControls.py:31–107`) pair a control with a **buddy
-label** — a CHU-authored button turned into text by `SetFlags(IE_GUI_BUTTON_NO_IMAGE, OP_SET)` and
-`SetState(IE_GUI_BUTTON_LOCKED)` (`OptBuddyLabel`, `:67–90`). PST alone gets `SetText(strRef)`
-(`:87–88`), because its own CHU label has no text.
+Each slider, checkbox and radio row uses the locked buddy button from
+`GUIOPTControls.py:143–164`. PST loads GPERBU10 and writes the row title. The other
+families keep their authored labels. The row name does not generate a tooltip.
 
-There is **no `SetTooltip` anywhere in `GUIOPT*.py`**: the option name is the authored label, and the
-help line goes to the `OPTHELP` alias through `OnMouseEnter`/`OnMouseLeave` (`:44–46`) or the buddy
-label's press. The port's four added `setTooltip` calls put a hover hint on 74 controls — a **kept
-deviation** (`OPT53-5`, open), because four structural pins (`r1657`, `r1660` W10-GUISB-10) observe
-_which_ row a per-game arm bound through that tooltip; removing it means re-pointing them at the
-`OPTHELP` text in the same round.
-
-`OptHelpText`/`OptBuddyLabel` also register the `OPTHELP` alias, which is why the pages read the help
-area back through `GemRB.GetView("OPTHELP")` rather than through a control of their own window.
+The page registers its help area under `OPTHELP`. On PST and IWD2, entering a buddy
+or slider shows its description and leaving restores the default. A checkbox without
+a custom handler shows help on entry. Other families show help on a press.
+The depth buddy uses 17205 for its explanation and 18038 for the default.
+Extra options pass literal titles and descriptions directly to the control
+(`GUIOPTExtra.py:195–209,327–333`). Only numeric references go through the string table.
+The hidden-option label keeps its right alignment because the adjacent checkbox has no buddy.
 
 ## The sliders' actions
 

@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T08:44Z · Round 60 — option text, CHU inspection and party slots
+
+[Audit](archive/audits/audit-chu-party-2026-12-18.md) · [options](mechanics/interface/options-window.md) · [save files](mechanics/persistence/save-files.md)
+
+| PR57-3 | P3 | `core/Game.js:1889` | `Game.cpp:306` | `ConsolidateParty` has no progress clause, so a save with two records claiming one slot (or `InParty = 0`) spins: 226–314 M iterations in 4 s on both sides. Faithful, but it is where a bound belongs. | fixed r2154, game-consolidate.test.js |
+| OPT53-5 | P4 | `GUIScripts/GUIOPTControls.js` (four sites) | `GUIOPTControls.py:87–88`; `GUIOPT*.py` has no `SetTooltip` | Four `setTooltip` calls put a hover hint on 74 controls the oracle never hints at; the label text is CHU-authored, and PST alone gets `SetText(strRef)`. **Kept deviation** (r2147): four structural pins (`r1657`, `r1660` W10-GUISB-10) observe which row a per-game arm bound through the tooltip, so the removal must re-point them at the `OPTHELP` text in the same round. | fixed r2154, gui-options.test.js and r1660-wave10-guiscb4.test.js |
+| CH60-1 | P4 | `tools/chu-gallery.mjs`, `tools/chu-interact.mjs` | `CHUImporter.cpp:299–320` | The gallery read an absent record field and the interaction sweep ignored display size. | fixed r2154, chu:interact and chu:gallery |
+| CH60-2 | P3 | `GUIScripts/GUIOPTExtra.js` | `GUIOPTExtra.py:195–209,327–333` | Literal help went through numeric lookup and clamping, and the checkbox rebound its aligned label. | fixed r2154, r1460-guioptextra.test.js |
+
 ## 2026-12-17T12:00Z · Round 59 — RV59-1…3 fixed: GetPlayerStat's skill path on IWD2, the stride's one home, the journal seed (rule 18)
 
 [Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · pins [`r2153-round59-review-pins.test.js`](../../packages/engine/test/r2153-round59-review-pins.test.js) · [action bar](mechanics/interface/message-window-and-action-bar.md) · [journal](mechanics/scripting/journal.md) · [save files](mechanics/persistence/save-files.md)

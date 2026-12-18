@@ -18,7 +18,7 @@
  *   npm run mem:guard -- --limit 4G --label chu-interact -- \
  *     node --max-old-space-size=1024 tools/chu-interact.mjs --pack GUIINV
  *
- * Flags: --pack NAME, --root GAME_DIR, --out FILE (default grb-tmp/chu-interact.json)
+ * Flags: --size WxH, --pack NAME, --root GAME_DIR, --out FILE (default grb-tmp/chu-interact.json)
  */
 
 import { resolve } from "node:path";
@@ -37,7 +37,10 @@ const args = parseArgs(process.argv.slice(2), { out: "grb-tmp/chu-interact.json"
 const outFile = resolve(String(args.out));
 const onlyPack = typeof args.pack === "string" ? args.pack.toUpperCase() : null;
 
-const harness = await openHarness({ root: args.root });
+const [width, height] = String(args.size ?? "1024x768")
+	.split("x")
+	.map(Number);
+const harness = await openHarness({ root: args.root, width, height });
 let packs = await listChuPacks(harness);
 if (onlyPack) packs = packs.filter((name) => name === onlyPack);
 
@@ -92,6 +95,14 @@ for (const pack of packs) {
 					consumed: {},
 					errors: [],
 				};
+				if (spec.textStrRef != null && control) {
+					entry.textStrRef = spec.textStrRef;
+					entry.text = control.queryText();
+					entry.hasFont = Boolean(control.font);
+					if (entry.text !== harness.engine.getString(spec.textStrRef)) {
+						entry.errors.push("Label differs from resolved string");
+					}
+				}
 				if (control?.actions instanceof Map)
 					entry.actions = [...control.actions.keys()].map((key) => `0x${(key >>> 0).toString(16)}`);
 				if (control && control.frame.w > 0 && control.frame.h > 0) {
@@ -143,6 +154,9 @@ console.log(
 			windows: out.length,
 			windowsErrored: out.length - windows.length,
 			controls: controls.length,
+			controlsExercised: controls.filter((control) => Object.keys(control.consumed).length === 4)
+				.length,
+			labels: controls.filter((control) => control.textStrRef != null).length,
 			controlsMissing: controls.filter((control) => !control.created).length,
 			controlsWithAction: controls.filter((control) => control.actions.length > 0).length,
 			exceptions,
@@ -161,6 +175,6 @@ if (
 	windows.length === 0 ||
 	windows.length !== out.length ||
 	exceptions ||
-	controls.some((control) => !control.created)
+	controls.some((control) => !control.created || control.errors.length)
 )
 	process.exitCode = 1;

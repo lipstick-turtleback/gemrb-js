@@ -439,7 +439,13 @@ test("the main page's Quit/Load presses open their question windows (:47, :55)",
 
 test("the video page binds its sliders, checkboxes and the Done/Cancel pair (:94–116)", () => {
 	const svc = makeSvc();
+	svc.GetView = (name) => (name === "OPTHELP" ? svc.windows["GUIOPT:1"].getControl(9) : null);
 	const window = openVideoOptionsWindow(svc);
+	const buddy = window.getControl(15);
+	assert.equal(buddy.text, "STR:30898");
+	buddy.actions[ControlAction.HoverBegin]();
+	assert.equal(window.getControl(9).text, "STR:31221");
+	buddy.actions[ControlAction.HoverEnd]();
 	assert.deepEqual(svc.calls.loads.at(-1), [1, "GUIOPT"]);
 	assert.equal(window.getControl(9).text, "STR:31052", "OptHelpText's default (:104)");
 	assert.equal(window.getControl(9).value, 31052, ":140 keeps the strref as the value");

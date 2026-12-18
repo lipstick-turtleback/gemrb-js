@@ -903,3 +903,11 @@ Three write-side laws that only a re-save shows, each pinned in `r2117-round27-p
 literal name, so a re-save wrote `None` where the oracle writes blanks — 799 of 810 BG2:EE, 375 of 400
 BG1:EE and 348 of 400 IWD:EE creatures (CRE-27-2). The fallback still stands in for a _real_ name; it
 now filters the skipped one.
+
+## Party slots at game entry
+
+`Game.cpp:304–333` closes gaps before refreshing effects and restoring modal songs.
+The port assigns consecutive positions on a stable sorted copy and keeps the original
+actor array for refreshes. Duplicate slots retain roster order. Missing or invalid
+positions follow numbered ones. The engine logs these repairs. This bounds work by
+the number of members even when the upstream loop cannot advance (PR57-3).
