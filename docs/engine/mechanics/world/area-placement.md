@@ -238,10 +238,18 @@ the source point if the effect point is zero or invalid. It then expires.
 (`FXOpcodes.cpp:617,5492–5536`, `EffectQueue.cpp:432–444`,
 `Game.cpp:828–844,882–889,955–978`, `Actor.cpp:5755–5776`).
 
-The direct engine also attaches pending roster actors when selecting a
-resident destination. The upstream loader skips roster placement on
-cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
-quick-slot initialization remain outside this slice.
+**Port deviation (rule 25, UE-WR-2): a resident destination attaches its
+pending roster actors.** Upstream's `GetMap(area, true)` places no actors on
+a `LoadMap` cache hit (`Game.cpp:685–699,851–853`). An NPC that opcode 186
+sent to an area that is loaded but not current is on no map
+(`FXOpcodes.cpp:5504–5514`), and only a map's own effect pass could finish
+the move (`:5518–5531`). No other upstream path reattaches it, so it stays
+lost until the area is evicted and loaded again (`Game.cpp:832–842`). The
+port's `Game.getMap(…, true)` runs `placePersistents` on the cache hit as
+well, which attaches only roster actors that are on no map. Pinned by
+`movement-effect.test.js` "a resident destination attaches pending actors".
+NPC level replacement stays a fresh-load step (`loading` is false here), and
+persistent quick-slot initialization remains outside this slice.
 
 The browser stages the destination view (`prepareArea`, `apps/game/main.js:647`)
 and swaps it in only once the engine's current area changes (`swapToArea`,

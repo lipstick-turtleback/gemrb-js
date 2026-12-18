@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2173-resident-destination-deviation",
+			"source": "core/Game.cpp:685–715",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 2173,
+			"notes": "Kept, marked port deviation: GetMap(change) on a resident area attaches pending roster NPCs that upstream would leave on no map (UE-WR-2).",
+			"tests": [
+				"packages/engine/test/movement-effect.test.js"
+			]
+		},
+		{
 			"id": "r2172-gamedata-resrefmap-keys",
 			"source": "core/GameData.h:237–254",
 			"target": "packages/engine/src/core/GameData.js",

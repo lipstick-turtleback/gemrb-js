@@ -351,7 +351,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the actor is already disarming (`:195–198`), and on the `TRAP_NPC` side match calls
   `TriggerTrap` (`:130–148`) before marking the object (`:200–209`).
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
-  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1150`; the page used to call it
+  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1154`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
   (the `picklock` and `removetraps` actions, `ActionLinks.js:6467,8044`) — as
   does the host UI path.

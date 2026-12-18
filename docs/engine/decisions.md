@@ -577,3 +577,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 78 · The GameData caches compare resrefs without case (r2172).** [Game-data tables](mechanics/resources/game-data-tables.md)
   - Key `tables`, `EffectCache`, `AreaAliasTable` and `itemAnims` through `resRefCacheKey`, because upstream declares all four as `ResRefMap`s (GameData.h:237–254). Before this, a table asked for under two spellings was read and kept twice, and a lowercase row in `wmaplay.2da` or `itemanim.2da` never matched an upper-case lookup (UE-RES-4).
   - The family sweep covered all 11 upstream `ResRefMap` members. The other seven were already right.
+
+- **2026-12-18 · Round 79 · A resident destination keeps attaching pending NPCs (r2173).** [Area placement](mechanics/world/area-placement.md#deferred-npc-transfers)
+  - Keep `Game.getMap(…, true)`'s `placePersistents` on a cache hit as a marked port deviation (rule 25, UE-WR-2), not remove it. Upstream places no actors on that path (Game.cpp:851–853), and an NPC that `fx_move_to_area` moved to a loaded, non-current area is then on no map, so its effect never runs again (FXOpcodes.cpp:5504–5531). The NPC is lost until eviction.
+  - Measured by removing the call: one test turns red, the resident-destination transfer in `movement-effect.test.js`.

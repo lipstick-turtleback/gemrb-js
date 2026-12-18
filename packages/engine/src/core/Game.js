@@ -509,8 +509,12 @@ export class Game extends Scriptable {
 		this.mapIndex = index;
 		this.setMap(map);
 		this.currentArea = name;
-		// LoadMap is a cache hit for resident destinations. Attach transfers that
-		// started after the area was loaded so its effect pass can finish them.
+		// Port deviation (rule 25, UE-WR-2): upstream's GetMap places no actors on a LoadMap cache
+		// hit (Game.cpp:685–699, :851–853). An NPC that fx_move_to_area sent to an area that is
+		// resident but not current is then on no map (FXOpcodes.cpp:5504–5514), so nothing runs
+		// the effect that would finish the move (:5518–5531) until the area is evicted and loaded
+		// again (Game.cpp:832–842): the creature is lost. Placing the off-map roster here
+		// attaches it; actors already on a map are skipped. Pinned by movement-effect.test.js.
 		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
 		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
