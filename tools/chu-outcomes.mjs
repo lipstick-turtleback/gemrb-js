@@ -421,6 +421,61 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 
 	checkRecords();
 	checkDialog();
+	checkDialogReply();
+	/** DialogHandler.cpp:432–438: a numbered reply on the message text area chooses its transition. */
+	function checkDialogReply() {
+		const handler = engine.dialogHandler;
+		const speaker = game.findPC(2);
+		const area = speaker.getCurrentArea();
+		const r = {
+			pack,
+			window: "MsgSys",
+			id: 0,
+			action: "select",
+			expect: "a numbered reply is printed and chosen",
+		};
+		rows.push(r);
+		const ta = getScriptingView("MsgSys", 0);
+		let guest = null;
+		try {
+			assert.ok(ta, "no message text area");
+			// AR0601 has no stranger whose opening has replies. The campaign template holds
+			// the recruitable NPCs; place each beside the party in turn (fixture setup) and
+			// talk to the first whose opening state lists replies. Bound: the template's NPCs.
+			for (const npc of game.npcs.filter((a) => !a.InParty && a.getDialog(0))) {
+				area.addActor(npc, true);
+				npc.setPosition?.(speaker.Pos, true);
+				handler.dictionary.set("DialogChoose", -1);
+				if (handler.initDialog(speaker, npc, npc.getDialog(0))) {
+					engine.updateGameLoop();
+					engine.updateGameLoop();
+					if ((ta.selectOptions?.numOpts?.() ?? 0) > 0) {
+						guest = npc;
+						break;
+					}
+					if (handler.inDialog(speaker)) handler.endDialog(true);
+					engine.updateGameLoop();
+				}
+				area.removeActor(npc);
+			}
+			assert.ok(guest, "no template NPC opened on a state with replies");
+			const state = handler.ds;
+			const options = ta.selectOptions.numOpts();
+			const text = engine.getString(state.transitions[ta.values[0]].textStrRef);
+			r.detail = `${guest.creResRef} ${guest.getDialog(0)}: ${options} replies`;
+			// DialogHandler.cpp:436–438 — the Select action calls DialogChoose with the value.
+			ta.selectAvailableOption(0);
+			engine.updateGameLoop();
+			assert.ok(ta.text.includes(text), "the chosen reply was not printed");
+			assert.ok(handler.ds !== state || !handler.inDialog(speaker), "the reply did not advance");
+		} catch (e) {
+			r.error = e.message;
+		} finally {
+			if (handler.inDialog?.(speaker)) handler.endDialog?.(true);
+			engine.updateGameLoop();
+			if (guest && area.actors.includes(guest)) area.removeActor(guest);
+		}
+	}
 	/** DialogHandler.cpp:264–435: the message window lists the replies, and picking one moves on. */
 	function checkDialog() {
 		const handler = engine.dialogHandler;

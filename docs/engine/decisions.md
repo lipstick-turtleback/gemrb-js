@@ -549,3 +549,6 @@ verbatim when this log passed 500 lines (rule 7).
 
 - **2026-12-18 · Round 71 · dialog outcome check (r2165).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
   - Start the `chu:live --outcomes` dialog as `BeginDialog` does (`DialogChoose = -1`, then `InitDialog`) and let `HandleGUIBehaviour` drive `DialogStarted`, the opening line and the Continue/End button, one loop tick at a time (CH71-1, tooling).
+
+- **2026-12-18 · Round 72 · dialog reply outcome (r2166).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
+  - Cover numbered replies live by placing the template's recruitable NPCs in AR0601 one at a time and choosing a reply from the first opening that lists them (MINSC7). The placement is fixture setup; the dialog itself runs through `BeginDialog`'s variables and the loop.
