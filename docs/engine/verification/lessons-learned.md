@@ -1791,3 +1791,35 @@ Choose the relevant cases below.
 
 See the [weekly review](../archive/audits/audit-guidelines-2026-12-18.md)
 for examples from the commit history.
+
+## Lesson 68 — a harness that skips the engine's path tests the harness
+
+Refresh of the commits since round 63 (`1785e299`…`f8b15ef9`). Every failure
+that `chu:live --outcomes` reported in that stretch except CH63-2 (the
+sorcerer book) was the harness, not the engine. Most came from a shortcut
+around the path a real player's input takes.
+
+- **Calling the action instead of releasing the mouse.** `performAction(Click)`
+  skips Button::DoToggle (Button.cpp:501–505), so a bound `LeftIndex` was
+  never written and the handler would read a stale index (round 70).
+- **Repainting instead of stepping the loop.** A manual window refresh after a
+  selection change skipped EF_SELECTION, and with it the top window's
+  `SelectionChangeHandler` (CH70-1). The round-68 inventory hand-off passed
+  only because it also called `updateInventoryWindow` by hand.
+- **Calling the inner step instead of the entry point.** A direct
+  `dialogChoose()` skipped `GUIWORLD.DialogStarted`, so no Continue window
+  existed (CH71-1). A tick-deferred effect such as `DF_OPENCONTINUEWINDOW`
+  needs the extra tick that `HandleGUIBehaviour` takes.
+- **Fixture state that the skipped step would have set.** Without chargen,
+  party reputation stayed 0 and every store quote read REPMODST's default
+  column, ten times too high (CH69-1).
+- **Misreading a correct refusal as a bug.** The CRE gives Jaheira a sword
+  her class cannot use, and the template fighter already holds SW1H01. Both
+  first looked like defects (round 68).
+
+Prevention: enter where the player enters (mouse release, portrait click,
+`BeginDialog`'s variables) and advance with `updateGameLoop()`, never by
+calling the handler or a repaint directly. When a row fails, look for the
+skipped step before you touch the engine. When it passes, check that the
+assertion could have failed: an `x?.isVisible?.() !== false` on a missing
+button is always true.
