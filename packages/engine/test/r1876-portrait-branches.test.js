@@ -294,5 +294,9 @@ test("SetupDamageInfo: the BG2:EE HP label prints its severity colour (port addi
 	const label = slot.subViews.find((v) => v.controlId === 99 + 1);
 	assert.ok(label instanceof Label);
 	assert.ok(label.flags & LabelFlags.UseColor, "Label.cpp:25–33 prints colours only with UseColor");
-	assert.deepEqual([label.textColor.r, label.textColor.g, label.textColor.b], [255, 255, 0]);
+	assert.deepEqual(
+		[label.textColor.r, label.textColor.g, label.textColor.b, label.textColor.a],
+		[255, 255, 0, 255],
+		"ColorFromPy fills a missing alpha with 0xff (PythonConversions.cpp:28–34, COL65-1)",
+	);
 });

@@ -541,3 +541,8 @@ verbatim when this log passed 500 lines (rule 7).
   - Drive a purchase and a sale through GUISTORE's own Buy, Sell and Done buttons in `chu:live --outcomes`, asserting the gold delta, the backpack count and the closed pane.
   - Set the harness party reputation to 100 after the party forms. Chargen sets it upstream, and at 0 every quote read REPMODST's default column (CH69-1, tooling).
   - Correct the commerce page's REPMODST description from the dumped table (CH69-2), and end the `SetReputation` cite at Game.cpp:1403, its closing brace.
+
+- **2026-12-18 · Round 70 · container and records outcome checks (r2164).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
+  - Release the mouse on container slots in `chu:live --outcomes`, so the bound `LeftIndex`/`RightIndex` is written before Take/Drop reads it.
+  - Drive selection changes through the portrait and `updateGameLoop()`, the EF_SELECTION path, never a manual window refresh (CH70-1, tooling).
+  - Port `ColorFromPy` as `colorFromPy` in `PythonConversions.js` and build every script colour dict through it, so a dict without `a` is opaque. The 12 three-channel sites move to it (COL65-1, which round 65 had left open).

@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2164-color-from-py",
+			"source": "plugins/GUIScript/PythonConversions.cpp:16–39",
+			"target": "packages/engine/src/plugins/GUIScript/PythonConversions.js",
+			"status": "verified",
+			"round": 2164,
+			"notes": "ColorFromPy: script colour dicts without alpha are opaque; the 12 three-channel GUIScript sites build through colorFromPy.",
+			"tests": [
+				"packages/engine/test/r2164-color-from-py.test.js",
+				"packages/engine/test/r1876-portrait-branches.test.js"
+			]
+		},
+		{
 			"id": "r2159-script-setcolor",
 			"source": "plugins/GUIScript/GUIScript.cpp:1227–1252 + GUIScripts/pst/Start.py:34",
 			"target": "packages/engine/src/GUIScripts/pst/Start.js",

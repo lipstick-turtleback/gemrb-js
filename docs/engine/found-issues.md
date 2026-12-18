@@ -2,12 +2,6 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-18T17:30Z · Round 65 — script SetColor family: one open row
-
-[Window drawing](mechanics/interface/window-drawing.md) · [control drawing](mechanics/interface/control-drawing.md) · method: every `setColors(` caller under `packages/engine/src` (9 sites) traced against `Control_SetColor` (GUIScript.cpp:1227–1252). The PST version label is fixed (r2159) and moved to the [verification history](found-issues-archive.md). GUIREC, GUIJRNL and `controlSetColor` already set `UseColor`; DisplayMessage's MsgSys label is CHU-authored.
-
-| COL65-1 | P5 | GUIScripts that port `SetColor({'r','g','b'})` as `new Color(r, g, b)` (for example `pst/PortraitWindow.js:305`, `PortraitWindow.js` severity colours) | `PythonConversions.cpp:28–34` | `ColorFromPy` fills alpha 0xff when the dict has no `a`. The port's three-argument `Color` leaves alpha 0. Text prints are unaffected: `Font` blits with `COLOR_MOD` only (Font.cpp:124–167, no `ALPHA_MOD`). A consumer that reads alpha, or compares with `ColorBlack`, would differ. Not measured across all sites. | open |
-
 ## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
 
 [Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).

@@ -14,8 +14,8 @@ import { getCurrentContainer, getUseContainer } from "../packages/engine/src/cor
 import { SLOT } from "../packages/engine/src/core/Inventory.js";
 import { LogLevel } from "../packages/engine/src/core/Logging/Logger.js";
 import { log as Log } from "../packages/engine/src/core/Logging/Logging.js";
+import { Point } from "../packages/engine/src/core/Region.js";
 import { setActionLevel } from "../packages/engine/src/GUIScripts/ActionsWindow.js";
-import { updateInventoryWindow } from "../packages/engine/src/GUIScripts/GUIINV.js";
 import { getStoreSession } from "../packages/engine/src/GUIScripts/GUISTORE.js";
 import { DeathWindowEnd } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
 import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
@@ -249,6 +249,33 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	const pile = getScriptingView(pack, 8);
 	assert.ok(pile, "missing loot window");
 	click(pile, 62, "toggle pause twice", toggleClock);
+	// Container.py:263–272 / 249–261: a slot click writes its LeftIndex/RightIndex through
+	// Button::DoToggle (Button.cpp:501–505) before the handler reads it, so these rows release
+	// the mouse on the button instead of calling the action directly.
+	const release = (c) => c.onMouseUp(new Point(1, 1), { button: GEM_MB.ACTION, repeats: 1 });
+	const taker = game.getFirstSelectedPC(false);
+	const pileItems = () => getCurrentContainer()?.inventory.Slots.filter(Boolean).length ?? 0;
+	const carried = () => taker.inventory.Slots.filter(Boolean).length;
+	const groundButton = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+		.map((i) => pile.getControl(i))
+		.find((c) => c?.supportsAction(Action.Click));
+	check(pile, groundButton?.controlId ?? 0, Action.Click, "take a pile item into the pack", () => {
+		assert.ok(groundButton, "no pile item to take");
+		const [items, held] = [pileItems(), carried()];
+		release(groundButton);
+		assert.equal(pileItems(), items - 1);
+		assert.equal(carried(), held + 1);
+	});
+	const packButton = [10, 11, 12, 13]
+		.map((i) => pile.getControl(i))
+		.find((c) => c?.supportsAction(Action.Click));
+	check(pile, packButton?.controlId ?? 10, Action.Click, "drop a pack item on the pile", () => {
+		assert.ok(packButton, "no pack item to drop");
+		const [items, held] = [pileItems(), carried()];
+		release(packButton);
+		assert.equal(pileItems(), items + 1);
+		assert.equal(carried(), held - 1);
+	});
 	click(pile, 51, "release container and close on update", (send) => {
 		assert.ok(getCurrentContainer() && getUseContainer());
 		send();
@@ -331,11 +358,12 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 		});
 		// Pass the item: select a fighter while it is on the cursor, then equip it there.
 		const fighter = game.pcs.find((a) => a !== hero && a.getStat(IE.IE_CLASS) === 2);
+		// The portrait click's path: select, then the loop's EF_SELECTION runs the inventory's
+		// SelectionChangeHandler (GUICommonWindows.py:343–363).
 		const refresh = (pc) => {
-			game.selectActor(pc, true, 1);
-			game.selectPCSingle(pc.InParty);
-			windows.refresh();
-			updateInventoryWindow(win, svc);
+			partyWin.getControl(pc.InParty - 1).performAction(Action.Click);
+			engine.updateGameLoop();
+			assert.equal(game.getSelectedPCSingle(), pc, "portrait did not select");
 		};
 		const fighterAt = (entry) => {
 			const t = getSlotType(gs, entry.index + 1, fighter);
@@ -388,6 +416,65 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 		if (held())
 			Log(LogLevel.ERROR, "chu-outcomes", "inventory check left {} on the cursor", held());
 		win.close();
+		manager.destroyClosedWindows();
+	}
+
+	checkRecords();
+	/** GUIREC.py:33–215: the sheet follows the selected PC and each button opens its page. */
+	function checkRecords() {
+		const [first, second] = [game.findPC(1), game.findPC(2)];
+		game.selectActor(first, true, 1);
+		game.selectPCSingle(first.InParty);
+		const rec = windows.toggleRecords();
+		const name = () => rec.getControl(0x1000000e)?.queryText();
+		const overview = () => rec.getControl(45)?.queryText();
+		const opened = (fn) => {
+			const before = new Set(manager.windows);
+			fn();
+			return manager.windows.filter((w) => !before.has(w) && manager.isOpenWindow(w));
+		};
+		const closeNew = (list) => {
+			for (const w of list) w.close();
+			manager.destroyClosedWindows();
+		};
+		check(partyWin, 1, Action.Click, "records sheet follows the selected PC", (send) => {
+			assert.equal(name(), first.getName());
+			const text = overview();
+			// Game::SelectActor raises EF_SELECTION; the loop's HandleEvents runs
+			// GUICommonWindows.SelectionChanged and the top window's handler (GUICommonWindows.py:343–363).
+			send();
+			engine.updateGameLoop();
+			assert.equal(name(), second.getName());
+			assert.notEqual(overview(), text, "description kept the previous PC");
+			partyWin.getControl(0).performAction(Action.Click);
+			engine.updateGameLoop();
+			assert.equal(name(), first.getName());
+		});
+		for (const [id, expect] of [
+			[1, "information opens the party statistics"],
+			[52, "kit information opens its window"],
+			[50, "customize opens its window"],
+		])
+			check(rec, id, Action.Click, expect, (send) => {
+				const added = opened(send);
+				try {
+					assert.ok(added.length > 0, "no window opened");
+					assert.ok(manager.isOpenWindow(rec), "records closed");
+				} finally {
+					closeNew(added);
+				}
+			});
+		check(rec, 51, Action.Click, "reform closes the sheet and opens the reform page", (send) => {
+			const added = opened(send);
+			manager.destroyClosedWindows();
+			try {
+				assert.ok(!manager.isOpenWindow(rec), "records stayed open");
+				assert.ok(added.length > 0, "no reform window");
+			} finally {
+				closeNew(added);
+			}
+		});
+		if (manager.isOpenWindow(rec)) rec.close();
 		manager.destroyClosedWindows();
 	}
 

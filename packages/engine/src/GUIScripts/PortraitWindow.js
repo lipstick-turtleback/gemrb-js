@@ -31,6 +31,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { colorFromPy } from "../plugins/GUIScript/PythonConversions.js";
 import { isBG2EE, SV_HEIGHT } from "./GameCheck.js";
 import { createTextArea } from "./GUIClasses.js";
 import { selectAllOnPress } from "./GUICommon.js";
@@ -349,19 +350,19 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	let color;
 	if (ratio === 1.0) {
 		band = 0;
-		color = new Color(255, 255, 255);
+		color = colorFromPy({ r: 255, g: 255, b: 255 });
 	} else if (ratio >= 0.75) {
 		band = 1;
-		color = new Color(0, 255, 0);
+		color = colorFromPy({ r: 0, g: 255, b: 0 });
 	} else if (ratio >= 0.5) {
 		band = 2;
-		color = new Color(255, 255, 0);
+		color = colorFromPy({ r: 255, g: 255, b: 0 });
 	} else if (ratio >= 0.25) {
 		band = 3;
-		color = new Color(255, 128, 0);
+		color = colorFromPy({ r: 255, g: 128, b: 0 });
 	} else {
 		band = 4;
-		color = new Color(255, 0, 0);
+		color = colorFromPy({ r: 255, g: 0, b: 0 });
 	}
 
 	if (svc.getVar?.("Old Portrait Health") || !isIWD2) {

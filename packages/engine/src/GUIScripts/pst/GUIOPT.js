@@ -27,13 +27,13 @@ import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
 import {
 	controlSetColor,
 	controlSetVarAssoc,
 	tableGetValue,
 	textAreaSetOptions,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { colorFromPy } from "../../plugins/GUIScript/PythonConversions.js";
 import { closeContainerWindow } from "../Container.js";
 import {
 	createTopWinLoader,
@@ -575,7 +575,7 @@ export function keysSetupPage(svc, window, pageno) {
 			// :399–406 — a section header: cyan text, no key binding.
 			keyCell?.setText("");
 			nameCell?.setText(label);
-			if (nameCell) controlSetColor(svc.gs, nameCell, new Color(0, 255, 255));
+			if (nameCell) controlSetColor(svc.gs, nameCell, colorFromPy({ r: 0, g: 255, b: 255 }));
 			continue;
 		}
 		keyCell?.setText(key);
@@ -595,7 +595,7 @@ export function keysSetupPage(svc, window, pageno) {
  */
 export function onActionLabelPress(svc, window) {
 	const i = svc.getVar?.("KeyAction") ?? 0; // :423
-	const white = new Color(255, 255, 255);
+	const white = colorFromPy({ r: 255, g: 255, b: 255 });
 	if (lastKeyAction != null) {
 		// :425–429 — the previous row goes back to white.
 		const keyCell = window.getControl(0x10000005 + lastKeyAction);
@@ -606,8 +606,8 @@ export function onActionLabelPress(svc, window) {
 	// :431–434 — the pressed row turns yellow.
 	const keyCell = window.getControl(0x10000005 + i);
 	const nameCell = window.getControl(0x10000041 + i);
-	if (keyCell) controlSetColor(svc.gs, keyCell, new Color(255, 255, 0));
-	if (nameCell) controlSetColor(svc.gs, nameCell, new Color(255, 255, 0));
+	if (keyCell) controlSetColor(svc.gs, keyCell, colorFromPy({ r: 255, g: 255, b: 0 }));
+	if (nameCell) controlSetColor(svc.gs, nameCell, colorFromPy({ r: 255, g: 255, b: 0 }));
 	lastKeyAction = i; // :436
 }
 

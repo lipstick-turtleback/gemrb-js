@@ -28,6 +28,18 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T19:45Z · Round 70 — ColorFromPy for three-channel colour dicts
+
+[Window drawing](mechanics/interface/window-drawing.md) · method: every three-argument `new Color(` under `packages/engine/src/GUIScripts` and `plugins/GUIScript` (12 sites), each checked against its upstream dict literal; all 12 omit `a`.
+
+| COL65-1 | P5 | GUIScripts that port `SetColor({'r','g','b'})` as `new Color(r, g, b)` (for example `pst/PortraitWindow.js:305`, `PortraitWindow.js` severity colours) | `PythonConversions.cpp:28–34` | `ColorFromPy` fills alpha 0xff when the dict has no `a`. The port's three-argument `Color` leaves alpha 0. Text prints are unaffected: `Font` blits with `COLOR_MOD` only (Font.cpp:124–167, no `ALPHA_MOD`). A consumer that reads alpha, or compares with `ColorBlack`, would differ. Not measured across all sites. | fixed r2164 — `colorFromPy` (plugins/GUIScript/PythonConversions.js) ports ColorFromPy, and all 12 three-channel dict sites (PortraitWindow severity colours, pst GUIOPT, pst PortraitWindow HP bar, pst GUIREC) build through it; pinned by `r2164-color-from-py.test.js` and the HP label alpha in `r1876-portrait-branches.test.js` |
+
+## 2026-12-18T19:30Z · Round 70 — container take/drop and the record sheet
+
+[CHU audit harness](verification/chu-window-audit-harness.md) · method: `chu:live --outcomes --pack GUIW10`, two GUIWORLD container rows and five GUIREC rows.
+
+| CH70-1 | P5 | tools/chu-outcomes.mjs | GUICommonWindows.py:343–363 | The record sheet kept the previous PC's name after a portrait click. The harness had repainted through the HUD's `refresh()` instead of letting the loop handle EF_SELECTION, which runs the top window's SelectionChangeHandler. | disproven r2164 — the engine updates the sheet through `updateGameLoop()`; the records row and the inventory hand-off now select that way |
+
 ## 2026-12-18T18:55Z · Round 69 — store buy, sell and done through GUISTORE's buttons
 
 [Commerce](mechanics/items/commerce.md) · method: `chu:live --outcomes --pack GUIW10`, five store rows on ROGER.

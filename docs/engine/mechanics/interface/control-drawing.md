@@ -258,7 +258,12 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
   colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`
   (`Label.h:56`, `Font.h:82–85`), so a label recoloured with only a foreground prints
-  over a transparent background (LBL64-1). The ctor centres it
+  over a transparent background (LBL64-1). A script colour dict reaches `SetColor`
+  through `ColorFromPy` (`PythonConversions.cpp:16–39`), which makes a dict without
+  `a` opaque (0xff), reads a missing channel as 0 and wraps out-of-range values as
+  `unsigned char`. Ported scripts build such colours with `colorFromPy({r, g, b})`
+  (`plugins/GUIScript/PythonConversions.js`), never a three-argument `Color`, whose
+  alpha would be 0 (COL65-1). The ctor centres it
   (`CENTER|MIDDLE`, `Label.cpp:19–21`, plus `IgnoreEvents`) and `SetAlignment`
   (`:52–65`) derives the auto flags from the frame height against
   `font.LineHeight`: `frame.h <= LineHeight` (or no font) → `IE_FONT_SINGLE_LINE`;
