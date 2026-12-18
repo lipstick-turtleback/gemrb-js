@@ -416,3 +416,7 @@ reads (65/65), level-up slot grants for mage/specialist/kit/cleric/druid/multi (
 capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
 [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
+
+## Spellbook dialog ownership
+
+The sequencer uses the party slot in P0 (FXOpcodes.cpp lines 6734–6742 and 7184–7190). An absent actor cancels the setup before the editor opens. On the unused GUIPR 5 removal path the callback refreshes the priest book after removing a known spell. This corrects the button argument inherited from GUIPR.py lines 310–320. The normal priest information dialog still offers no erase command. See r1627-guimg-sequencer.test.js and gui-spellbook-window.test.js.

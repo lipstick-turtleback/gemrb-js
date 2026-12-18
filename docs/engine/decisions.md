@@ -504,3 +504,9 @@ verbatim when this log passed 500 lines (rule 7).
   - Use the shared buddy binding from GUIOPTControls.py lines 31–99 and 143–164. PST and IWD2 respond to hover. Literal descriptions from GUIOPTExtra.py bypass TLK lookup and numeric control values. The checks observe the help area, including restoration on leave.
   - Game.cpp lines 304–333 can spin forever on a duplicate or zero party slot. Under rule 21, rank a copy in stable slot order, put invalid slots last, log repairs and refresh in original roster order.
   - Compare imported label strings with the engine's resolution of the authored reference. Track positive-area input targets separately from created controls.
+
+- **2026-12-18 · Round 61 · Scripted CHU interaction (r2155).** [Audit](archive/audits/audit-scripted-chu-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [options](mechanics/interface/options-window.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+  - Mirror GUIScript.cpp lines 1345–1348 when clearing text. Release the quit confirmation guard on external close. Validate the sequencer target before opening and refresh the actual priest book on removal. The audit describes the upstream exception for the unused priest path.
+  - Report disposable control probes separately from real game callbacks. Keep the original importer warnings after checking them against raw files.
+  - Expose one font resolver through guiScript and the outer facade. A successful outer lookup did not prove that the sequencer could set its button font.
+  - Use the original segment width to distinguish a short remainder from a full line. StringSize overwrites the break flag. Keep the two-line bound for repeated exclusions.

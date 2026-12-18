@@ -125,3 +125,7 @@ writes. [`r2147-round54-options.test.js`](../../../../packages/engine/test/r2147
 and [`gui-options.test.js`](../../../../packages/engine/test/gui-options.test.js) carry the same laws
 against the shipped CHU. The oracle-side measurements are in
 [the round-53 options audit](../../archive/audits/audit-round53-options-2026-12-16.md).
+
+## Closing the quit prompt
+
+GUIOPT.py lines 483–484 suppress duplicate live prompts. The JS object survives removal from the window manager. WindowAction.Closed releases that reference and resets AskAndExit, just as Cancel does. A subsequent request opens a fresh window (r2102-round12-pins.test.js).

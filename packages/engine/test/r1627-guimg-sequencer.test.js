@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGUIScriptFunction } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { Region } from "../src/core/Region.js";
 import { openContingenciesWindow, openSequencerWindow } from "../src/GUIScripts/GUIMG.js";
 import { getMemorizedSpells } from "../src/GUIScripts/Spellbook.js";
 
@@ -319,4 +321,25 @@ test("r1627 G1: contingencies window lists effects and the hand button dispels (
 	// hand button dispels CastSpellOnCondition with Param2 (the :818 quirk)
 	controls.get(43).handler();
 	assert.deepEqual(pc.fxqueue.dispelled, ["CastSpellOnCondition", 0]);
+});
+
+test("GUIMG clears unused contingency labels before drawing the list", () => {
+	const { svc, controls } = scene();
+	const frame = new Region(0, 0, 90, 20);
+	const label = new Label(
+		frame,
+		{ print: () => assert.fail("cleared label drew stale text") },
+		"Old target",
+	);
+	controls.set(0x10000000 + 43, label);
+	openContingenciesWindow(svc);
+	label.drawSelf({}, frame, frame);
+	assert.equal(label.queryText(), "");
+});
+
+test("a missing sequencer target leaves the current editor untouched", () => {
+	const { svc, vars, controls } = scene();
+	vars.set("P0", 4);
+	openSequencerWindow(svc);
+	assert.equal(controls.size, 0);
 });

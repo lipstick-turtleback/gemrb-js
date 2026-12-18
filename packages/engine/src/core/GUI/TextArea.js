@@ -345,10 +345,10 @@ export class TextArea extends Control {
 	}
 
 	/** SetText (TextArea.cpp:382–389) — clear, append, and park the caret at the
-	 * end when the area is editable. */
+	 * end when editable. GUIScript.cpp:1345–1348 clears on SetText(None). */
 	setText(text) {
 		this.clearText();
-		this.appendText(String(text));
+		this.appendText(String(text ?? ""));
 		if (this.isEditable()) this.textContainer.cursorEnd();
 	}
 

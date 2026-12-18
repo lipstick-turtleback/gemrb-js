@@ -199,10 +199,16 @@ export function openQuitMsgWindow(svc) {
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
 	// quit dialog closes, whatever the choice, and the handle is cleared so the next
 	// request opens a fresh dialog.
-	const closeQuitMsg = () => {
+	// A JS reference stays truthy after an external close (GUIOPT.py:483–484).
+	const release = () => {
+		if (quitMsgWindow !== window) return;
 		quitMsgWindow = null;
-		window.close();
 		svc.gs?.setVar?.("AskAndExit", 0);
+	};
+	window.setEventHandler?.(WindowAction.Closed, release);
+	const closeQuitMsg = () => {
+		release();
+		window.close();
 	};
 	optButton(window, svc, 0, 15589, () => {
 		// SaveGamePress (GUIOPT.py:459–464): CloseQuitMsgWindow, arm the GUI variable,

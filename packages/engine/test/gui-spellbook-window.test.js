@@ -32,7 +32,6 @@ import {
 import {
 	initPriestWindow,
 	onPriestMemorizeSpell,
-	onPriestRemoveSpell,
 	onPriestUnmemorizeSpell,
 	openPriestSpellInfoWindow,
 	openPriestSpellRemoveWindow,
@@ -723,22 +722,16 @@ test("priest pages hide sorcerer slots and disable classes with no priest book (
 	assert.equal(monkWin.disabledState, true);
 });
 
-test("OnPriestRemoveSpell preserves the upstream button-as-window quirk (:310–320)", () => {
+test("GUIPR confirmation removes the selected spell and refreshes the owning book", () => {
 	const pc = makePriest(["SPPR112"]);
 	const svc = makeSvc({ gameType: "bg2ee", pc });
 	loadFakeTables(svc);
 	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
-	const buttonAsWindow = {
-		value: 0,
-		getValue: () => 0,
-		getControl: (id) => win.getControl(id),
-		setDisabled: (disabled) => {
-			win.disabledState = disabled;
-		},
-		focus: () => win.focus(),
-	};
-
-	onPriestRemoveSpell(buttonAsWindow, svc);
+	const confirm = openPriestSpellRemoveWindow(svc);
+	const remove = confirm.getControl(0);
+	remove.setValue(0);
+	remove.actions.get(ControlAction.Click)();
+	assert.equal(confirm.closed, true);
 	assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 0);
 	assert.equal(win.getControl(27).actions.get(ControlAction.Click) ?? null, null);
 });

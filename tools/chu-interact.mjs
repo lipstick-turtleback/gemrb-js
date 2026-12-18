@@ -18,11 +18,12 @@
  *   npm run mem:guard -- --limit 4G --label chu-interact -- \
  *     node --max-old-space-size=1024 tools/chu-interact.mjs --pack GUIINV
  *
- * Flags: --size WxH, --pack NAME, --root GAME_DIR, --out FILE (default grb-tmp/chu-interact.json)
+ * Flags: --scripted, --size WxH, --pack NAME, --root GAME_DIR, --out FILE (default grb-tmp/chu-interact.json)
  */
 
+import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { EventMgr, GEM_MB, Point } from "@grb/engine";
+import { ControlAction, ControlType, EventMgr, GEM_MB, Point, WindowAction } from "@grb/engine";
 import {
 	listChuPacks,
 	makeWindow,
@@ -32,6 +33,73 @@ import {
 	renderToRgba,
 	writeOut,
 } from "./chu-harness.mjs";
+
+/** Exercise the scripting interface on a disposable, freshly imported window.
+ * Keep audit bindings separate from the counts of game-script actions.
+ * A linked scrollbar already has a handler: observe its real scroll view.
+ */
+function probeControl(control) {
+	const type = control.ControlType;
+	if (type === ControlType.SCROLLBAR && control.superView?.vscroll === control) {
+		const view = control.superView;
+		const area = view.superView;
+		assert.equal(area.scrollview, view);
+		area.setText("Audit line\n".repeat(150));
+		view.update();
+		assert.ok(control.frame.w > 0);
+		control.setValue(0);
+		control.setValue(1);
+		assert.equal(view.contentView.frame.origin.y, -1);
+		control.setValue(0);
+		assert.equal(view.contentView.frame.origin.y, 0);
+		return "linked scroll";
+	}
+	if (type === ControlType.SLIDER) {
+		control.setPosition(control.knobStepsCount);
+		assert.equal(control.getPosition(), control.knobStepsCount);
+		control.setPosition(0);
+		assert.equal(control.getPosition(), 0);
+		return "slider endpoints";
+	}
+	if (type === ControlType.SCROLLBAR) {
+		control.setValueRange(0, 10);
+		control.setValue(0);
+		let seen;
+		control.setAction(ControlAction.ValueChange, (c) => {
+			seen = c.getValue();
+		});
+		control.setValue(7);
+		assert.equal(seen, 7);
+		return "value change";
+	}
+	if (type === ControlType.BUTTON) {
+		let presses = 0;
+		control.setAction(ControlAction.Click, (btn) => {
+			assert.equal(btn, control);
+			presses++;
+			btn.setText("A");
+		});
+		control.setDisabled(true);
+		control.performAction();
+		assert.equal(presses, 0);
+		control.setDisabled(false);
+		control.performAction();
+		assert.equal(presses, 1);
+		assert.equal(control.queryText().toUpperCase(), "A");
+		control.setAction(ControlAction.Click, null);
+		assert.equal(control.performAction(), false);
+		return "press and unbind";
+	}
+	if ([ControlType.LABEL, ControlType.TEXTAREA, ControlType.EDIT].includes(type)) {
+		control.setText("A");
+		if (type !== ControlType.EDIT || control.max > 0)
+			assert.equal(control.queryText().toUpperCase(), "A");
+		control.setText(null);
+		assert.equal(control.queryText(), "");
+		return "write and clear";
+	}
+	throw new Error(`Unhandled control type ${type}`);
+}
 
 const args = parseArgs(process.argv.slice(2), { out: "grb-tmp/chu-interact.json" });
 const outFile = resolve(String(args.out));
@@ -135,7 +203,23 @@ for (const pack of packs) {
 				row.drawError = error.message;
 				exceptions++;
 			}
+			if (args.scripted) {
+				for (const entry of row.controls) {
+					try {
+						entry.probe = probeControl(win.getControl(entry.id));
+					} catch (error) {
+						entry.errors.push(`Script: ${error.message}`);
+						exceptions++;
+					}
+				}
+				renderToRgba(harness, manager, 1, 1);
+				row.closed = 0;
+				win.setEventHandler(WindowAction.Closed, () => {
+					row.closed++;
+				});
+			}
 			win.close();
+			if (args.scripted) assert.equal(row.closed, 1);
 		} catch (error) {
 			row.error = error.stack ?? String(error);
 			exceptions++;

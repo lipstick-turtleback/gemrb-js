@@ -664,15 +664,22 @@ function loadExclusions(svc) {
 /** OpenSequencerWindow (GUIMG.py:442–545) — the contingency/sequencer editor
  * (window 6), opened by EF_SEQUENCER with dict vars P0/P1/P2. */
 export function openSequencerWindow(svc) {
+	// FXOpcodes.cpp:6737–6740,7187–7190 post a slot. The actor can
+	// leave before Interface.cpp:762–765 consumes the queued event.
+	const p0 = Number(svc.getVar?.("P0") ?? 0);
+	const target = svc.game?.findPC?.(p0);
+	if (!target) {
+		Log(LogLevel.ERROR, "GUIMG", "OpenSequencerWindow: no party member in slot {}", p0);
+		return;
+	}
 	if (!contCond) loadCondition(svc);
 	seqLevel = 1;
 	spell1 = "";
 	spell2 = "";
 	spell3 = "";
 	const gs = svc.gs;
-	const p0 = Number(svc.getVar?.("P0") ?? 0);
-	seqPc = svc.game?.findPC?.(p0) ?? null;
-	const className = getClassRowName(seqPc ?? p0, -1);
+	seqPc = target;
+	const className = getClassRowName(seqPc, -1);
 	seqMaxLevel = Number(svc.getVar?.("P1") ?? 1);
 	const p2 = Number(svc.getVar?.("P2") ?? 0) >>> 0;
 	seqSource = getSpellCastOn(gs, p0) ?? "";

@@ -5,6 +5,7 @@ import { formatName } from "../src/core/DisplayMessage.js";
 import { INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
+import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
@@ -182,4 +183,15 @@ test("DisplayMessage speaker markup resolves to colored runs (DisplayMessage.cpp
 		],
 		"speaker name keeps its palette color, body keeps the message color",
 	);
+});
+
+test("GUIScript.cpp:1345–1348 clears both multi-line and single-line controls", () => {
+	const edit = new TextEdit(new Region(0, 0, 100, 30));
+	edit.setFont(makeFont());
+	for (const control of [makeTextArea(), edit]) {
+		control.setText("AA");
+		assert.equal(control.queryText(), "AA");
+		control.setText(null);
+		assert.equal(control.queryText(), "");
+	}
 });

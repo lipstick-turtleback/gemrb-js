@@ -7146,7 +7146,7 @@ export async function bootEngine({
 			 * resolved Font, so the facade carries Interface::GetFont
 			 * (Interface.cpp:1665–1672, over the fonts.2da map). Prefer
 			 * `svc.Control_SetFont(control, name)` when the script sets a control's font. */
-			getFont: (ref) => getFont(ref) ?? cache.peekBamFont?.(ref) ?? null,
+			getFont: (ref) => guiScript.getFont(ref),
 			/** **Port addition** — upstream's level-up check is the *script-layer* function
 			 * `LUCommon.CanLevelUp(actor)` (LUCommon.py:80–128), not a `GemRB` binding, so the
 			 * three GUI scripts that read it (`GUIREC.py:108`, `PortraitWindow.py:338`,
@@ -7448,8 +7448,8 @@ export async function bootEngine({
 		// the inventory entry points (DragItem … SetItemIcon, GUIScript.cpp)
 		gameData,
 		getGame: () => gameRef.game,
-		// Interface::GetString seam — GUIScript resolves tooltip StrRefs through it
-		// (GUIScript.cpp:1399–1405 SetViewTooltipFromRef).
+		// Control_SetFont (GUIScript.cpp:2552–2572) also runs through svc.gs.
+		getFont: (ref) => getFont(ref) ?? cache.peekBamFont?.(ref) ?? null,
 		/** GemRB.GetString (GUIScript.cpp:4053 area) — `PARSE_ARGS(args, "O|i")` with
 		 * `flags = 0`, then `core->GetString(strref, STRING_FLAGS(flags))`
 		 * (Interface.cpp:1353–1372). The flag word is *not* optional upstream: NONE is what

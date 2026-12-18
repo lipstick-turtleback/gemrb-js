@@ -28,6 +28,17 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T11:15Z · Round 61 — scripted CHU interaction
+
+[Audit](archive/audits/audit-scripted-chu-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [options](mechanics/interface/options-window.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+
+| CH61-1 | P2 | core/GUI/Label.js, TextEdit.js, TextArea.js | GUIScript.cpp:1345–1348 | Clearing unused contingency labels crashes drawing. Other text controls throw or print null. | fixed r2155, gui-textarea-api.test.js and r1627-guimg-sequencer.test.js |
+| CH61-2 | P3 | GUIScripts/GUIPR.js | GUIPR.py:310–320 | Unused removal callback refreshes a button as a window. | fixed r2155, gui-spellbook-window.test.js |
+| CH61-3 | P3 | GUIScripts/GUIMG.js | FXOpcodes.cpp:6734–6742 | Sequencer accepts a missing actor. | fixed r2155, r1627-guimg-sequencer.test.js |
+| CH61-4 | P3 | GUIScripts/GUIOPT.js | GUIOPT.py:483–484 | Direct close blocks future quit requests. | fixed r2155, r2102-round12-pins.test.js |
+| CH61-5 | P3 | boot.js | GUIScript.cpp:2552–2572 | Sequencer cannot resolve NUMBER through the nested binding services. | fixed r2155, r2072-svc-font.test.js |
+| CH61-6 | P3 | core/GUI/TextSystem/TextContainer.js | TextContainer.cpp:165–181 | A partial line that fits no word drops the rest of the text span. | fixed r2155, r1715-textcontainer-exclusion.test.js |
+
 ## 2026-12-18T08:44Z · Round 60 — option text, CHU inspection and party slots
 
 [Audit](archive/audits/audit-chu-party-2026-12-18.md) · [options](mechanics/interface/options-window.md) · [save files](mechanics/persistence/save-files.md)

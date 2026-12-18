@@ -71,7 +71,9 @@ export class TextEdit extends Control {
 	/** SetText (TextEdit.cpp:91–102) — wipe the contents, clamp to max, caret
 	 * to the end. DeleteContentsInRect over the whole frame is upstream's
 	 * "reset" (:92–93). */
-	setText(string) {
+	setText(value) {
+		// GUIScript.cpp:1345–1348 — SetText(None) clears the control.
+		const string = String(value ?? "");
 		const rect = new Region(0, 0, this.frame.w, this.frame.h);
 		this.textContainer.deleteContentsInRect(rect);
 		this.textContainer.appendText(string.length > this.max ? string.slice(0, this.max) : string);
