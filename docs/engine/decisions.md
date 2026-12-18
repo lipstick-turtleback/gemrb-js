@@ -573,3 +573,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 77 · gemrb.ini through the search path (r2171).** [Boot order](mechanics/runtime/boot-order.md)
   - Read gemrb.ini as the `gemrb` resref through the search path, as `Interface::LoadGemRBINI` does (Interface.cpp:1499), so a mod's `override/gemrb.ini` applies (UE-UA-3). The old deviation's reason, bg2ee's set mounted for every game, went away in r1693.
   - Keep the vendored map as a logged fallback for a type whose search path has no copy, which is what the unknown-type boot relied on.
+
+- **2026-12-18 · Round 78 · The GameData caches compare resrefs without case (r2172).** [Game-data tables](mechanics/resources/game-data-tables.md)
+  - Key `tables`, `EffectCache`, `AreaAliasTable` and `itemAnims` through `resRefCacheKey`, because upstream declares all four as `ResRefMap`s (GameData.h:237–254). Before this, a table asked for under two spellings was read and kept twice, and a lowercase row in `wmaplay.2da` or `itemanim.2da` never matched an upper-case lookup (UE-RES-4).
+  - The family sweep covered all 11 upstream `ResRefMap` members. The other seven were already right.

@@ -84,7 +84,7 @@ Two fallbacks sit behind that, in this order:
    table default too, so `monkfist`'s `MFIST8` answers every level past 40.
    Upstream does not null-check that second `LoadTable` (`GameData.cpp:801–805`): an install
    with neither `fistweap` nor `monkfist` dereferences null. The port logs and answers `FIST`
-   instead (`packages/engine/src/core/GameData.js:1472–1476`), which is the only place
+   instead (`packages/engine/src/core/GameData.js:1479–1483`), which is the only place
    the two disagree on this path.
 2. `fistweap` missing and no EE flag → set `_ignoreFist` and return `"FIST"`
    for the rest of the boot.
@@ -97,6 +97,16 @@ reached — the game's own `MONKFIST.2DA` is dead weight there. Only an install
 without the unhardcoded overlay reads it. Both branches are pinned
 ([fixture](../../../tests/resources/game-data-tables.test.js),
 [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js)).
+
+## The caches are ResRefMaps
+
+`GameData`'s per-resource caches are `ResRefMap`s (`GameData.h:237–254`, `Resource.h:28`),
+which hash and compare their keys without case (`CstrHashCI`). So one resource under two
+spellings is one entry: `LoadTable("wmaplay")` and `LoadTable("WMAPLAY")` read the 2DA once,
+and `GetAreaAlias`/`GetItemAnimation` find a row whatever case the 2DA wrote it in. The port
+keys all six (`tables`, `EffectCache`, `PaletteCache`, `stores`, `AreaAliasTable`, `itemAnims`)
+through `resRefCacheKey`, upper case; `ItemCache`/`SpellCache` go through `RCCache` with the
+same key (UE-RES-4, r2172, pinned by `batch283-gamedata-tables.test.js` "UE-RES-4").
 
 ## GetAreaAlias — `GameData.cpp:689–715`
 
@@ -125,7 +135,7 @@ then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
 (`Interface.cpp:4163-4170`), **not** 0: callers compare against the sentinel.
 The same module-level `translateStat` serves `readDamageTypeTable`,
 `readSpellProtTable`, `getItemUse` and `resolveStatBonus`
-(`packages/engine/src/core/GameData.js:797,1166,1561,1842`).
+(`packages/engine/src/core/GameData.js:800,1170,1568,1849`).
 
 ## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
 

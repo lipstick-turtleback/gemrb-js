@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2172-gamedata-resrefmap-keys",
+			"source": "core/GameData.h:237–254",
+			"target": "packages/engine/src/core/GameData.js",
+			"status": "verified",
+			"round": 2172,
+			"notes": "tables, EffectCache, AreaAliasTable and itemAnims key without case, as ResRefMaps (UE-RES-4).",
+			"tests": [
+				"packages/engine/test/batch283-gamedata-tables.test.js"
+			]
+		},
+		{
 			"id": "r2171-gemrbini-search-path",
 			"source": "core/Interface.cpp:1497–1503",
 			"target": "packages/engine/src/boot.js",
