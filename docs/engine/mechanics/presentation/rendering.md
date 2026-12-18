@@ -200,3 +200,8 @@ NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
 (2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
 credits). Pinned by `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.
+
+**Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of
+JS per frame, about 340 draws, and no GPU sync points. The one visible cost is GC pauses from allocation
+churn in the SDL proxy. Measurements and the ranked fixes are in the
+[render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).
