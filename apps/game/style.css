@@ -680,6 +680,9 @@ input[type="range"] {
 	padding: 20px;
 	overflow: auto;
 	background: #0c171e url("./dusk.svg") center / cover no-repeat;
+	/* above the shader overlay (.shader-post, z-index 4): a post-processed frame of
+	   the idle canvas must never cover the welcome screen */
+	z-index: 5;
 }
 .welcome {
 	padding-bottom: 10vh;

@@ -11,12 +11,19 @@ import { parseLibretroShader } from "./shader-lib.js";
 
 const IDENTITY_MVP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-// The shader passes always render at a fixed integer multiple of the game frame
-// (xBR's native XBR_SCALE is 3.0); the overlay element is then CSS-scaled to the
-// game canvas's displayed size. This keeps the shader effective at every engine
-// zoom level — the engine magnifies the world inside the frame, and the post pass
-// always works on the raw frame with full upscale headroom before display scaling.
-const POST_SCALE = 3;
+// Output resolution: the last pass renders at the overlay's *displayed* size in device
+// pixels (ResizeObserver device-pixel-content-box, else CSS size × devicePixelRatio),
+// never below the game frame. The old fixed 3× frame (3072×2304 for GUIW10's 1024×768)
+// cost ~7 Mpx per pass and left the browser to shrink it with bilinear filtering,
+// which smeared upscaler edges and turned CRT scanlines into moiré. libretro presets
+// call this `scale_type = viewport`.
+/** @param {{w:number,h:number}} source @param {{w:number,h:number}|null} display */
+export function postOutputSize(source, display) {
+	const sw = Math.max(1, source.w | 0);
+	const sh = Math.max(1, source.h | 0);
+	if (!display || !(display.w > 0) || !(display.h > 0)) return { w: sw, h: sh };
+	return { w: Math.max(sw, Math.round(display.w)), h: Math.max(sh, Math.round(display.h)) };
+}
 
 // Interleaved fullscreen quad: VertexCoord.xy (clip space), Color.rgba, TexCoord.xy.
 // One triangle strip; TexCoord (0,0) is the bottom-left of the sampled image (the
@@ -65,7 +72,7 @@ const QUAD = new Float32Array([
 	1,
 ]);
 
-/** @param {WebGLRenderingContext} gl @param {number} type @param {string} src @param {string} name */
+/** @param {WebGL2RenderingContext} gl @param {number} type @param {string} src @param {string} name */
 function compileShader(gl, type, src, name, log) {
 	const sh = gl.createShader(type);
 	gl.shaderSource(sh, src);
@@ -79,11 +86,16 @@ function compileShader(gl, type, src, name, log) {
 	return sh;
 }
 
+/** Sampler names the vendored libretro shaders read their input from. */
+const SAMPLER_NAMES = ["decal", "Texture", "s_p"];
+
 /**
  * Compile+link one libretro shader pass and collect its active attribute/uniform
- * locations (sampler name is `decal` in classic glsl-shaders, `Texture` in some others).
+ * locations (the input sampler is `decal` in classic glsl-shaders, `Texture` in the
+ * newer ones, `s_p` in Hyllian's).
  */
-function compilePass(gl, source, name, paramValues, log) {
+function compilePass(gl, spec, log) {
+	const { source, name } = spec;
 	const parsed = parseLibretroShader(source);
 	const vs = compileShader(gl, gl.VERTEX_SHADER, parsed.vertexSource, `${name}#vertex`, log);
 	const fs = compileShader(gl, gl.FRAGMENT_SHADER, parsed.fragmentSource, `${name}#fragment`, log);
@@ -115,8 +127,7 @@ function compilePass(gl, source, name, paramValues, log) {
 	}
 	const uniforms = {};
 	const wanted = [
-		"decal",
-		"Texture",
+		...SAMPLER_NAMES,
 		"MVPMatrix",
 		"OutputSize",
 		"TextureSize",
@@ -129,58 +140,72 @@ function compilePass(gl, source, name, paramValues, log) {
 		const loc = gl.getUniformLocation(program, u);
 		if (loc) uniforms[u] = loc;
 	}
-	if (!uniforms.decal && !uniforms.Texture)
-		log(`shader "${name}" has no decal/Texture sampler — pass will render black`);
-	return { name, program, attribs, uniforms, params: parsed.params, paramValues };
+	const sampler = SAMPLER_NAMES.map((n) => uniforms[n]).find(Boolean) ?? null;
+	if (!sampler)
+		log(`shader "${name}" has no ${SAMPLER_NAMES.join("/")} sampler — pass will render black`);
+	// libretro presets' `filter_linearN`: how this pass samples its input texture.
+	const filter = spec.filter === "linear" ? gl.LINEAR : gl.NEAREST;
+	// libretro presets' `scale_typeN` + `scale_xN`/`scale_yN`: "source" renders at the
+	// input's size (a sharpen before the upscale), {x, y} at a multiple of it per axis
+	// (NNEDI3 doubles one axis per pass), the default "viewport" at the overlay's size.
+	const scale =
+		spec.scale === "source"
+			? { x: 1, y: 1 }
+			: spec.scale && typeof spec.scale === "object"
+				? { x: spec.scale.x, y: spec.scale.y }
+				: "viewport";
+	return { name, program, attribs, uniforms, sampler, filter, scale, params: parsed.params };
 }
 
 /**
  * Create the post-processing chain over `sourceCanvas`.
  *
+ * The chain draws on its own animation-frame tick, so every host loop (start menu,
+ * character generation, loading screens, the world) is post-processed without that
+ * loop knowing about it. A loop may also call `render()` right after it presents; that
+ * frame is then not drawn again by the tick (no double work, no one-frame lag).
+ *
  * @param {object} opts
- * @param {HTMLCanvasElement} opts.sourceCanvas the 2D game canvas to post-process
- * @param {Array<{ name: string, source: string }>} opts.shaders shader passes in order
+ * @param {HTMLCanvasElement} opts.sourceCanvas the presented game canvas to post-process
+ * @param {Array<{ name: string, source: string, filter?: "linear" | "nearest",
+ *   scale?: "source" | "viewport" | { x: number, y: number } }>} opts.shaders
+ *   shader passes in order
  * @param {Record<string, number>} [opts.paramOverrides] `#pragma parameter` overrides
  * @param {(msg: string) => void} [opts.log] error/info sink (rule 12: never silent)
- * @returns {{ render: () => void, setShader: (shaders: Array<{name:string, source:string}>) => void,
- *   setParam: (name: string, value: number) => void, params: Array<object>, names: string[],
- *   canvas: HTMLCanvasElement | null, error: string | null }}
+ * @param {(cb: () => void) => number} [opts.requestFrame] frame scheduler (tests)
+ * @param {(id: number) => void} [opts.cancelFrame]
  */
 export function createShaderPost({
 	sourceCanvas,
 	shaders,
 	paramOverrides = {},
 	log = console.error,
+	requestFrame = globalThis.requestAnimationFrame?.bind(globalThis),
+	cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis),
 }) {
 	const overlay = document.createElement("canvas");
 	overlay.className = "shader-post";
 	sourceCanvas.parentElement?.appendChild(overlay);
-	// WebGL2 first (libretro shaders are desktop GLSL, compiled as #version 300 es —
-	// ES 1.00 lacks mat4x3/texture()); fall back to WebGL1 for ES 1.00-style sources.
-	const gl =
-		overlay.getContext("webgl2", {
-			alpha: false,
-			antialias: false,
-			depth: false,
-			stencil: false,
-			preserveDrawingBuffer: false,
-			powerPreference: "high-performance",
-		}) ??
-		overlay.getContext("webgl", {
-			alpha: false,
-			antialias: false,
-			depth: false,
-			stencil: false,
-			preserveDrawingBuffer: false,
-			powerPreference: "high-performance",
-		});
+	// WebGL2 only: every pass is compiled as GLSL ES 3.00 (shader-lib.js).
+	const attrs = {
+		alpha: false,
+		antialias: false,
+		depth: false,
+		stencil: false,
+		preserveDrawingBuffer: false,
+		powerPreference: "high-performance",
+	};
+	const gl = overlay.getContext("webgl2", attrs);
 	if (!gl) {
-		const msg = "shader-post: WebGL context unavailable — post-processing disabled";
+		const msg = "shader-post: WebGL2 context unavailable — post-processing disabled";
 		log(msg);
+		overlay.remove();
 		return {
 			render() {},
 			setShader() {},
 			setParam() {},
+			setEnabled() {},
+			dispose() {},
 			params: [],
 			names: [],
 			canvas: null,
@@ -192,17 +217,23 @@ export function createShaderPost({
 	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
 	gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);
 
-	// Overlay placement: mirror the game canvas's displayed rect, but only when it
-	// actually changes (ResizeObserver) — not with per-frame layout reads.
+	// Overlay placement mirrors the game canvas's displayed rect. The host letterboxes
+	// the canvas by flex-centring it in the stage, so a stage resize along the axis that
+	// does not limit the scale MOVES the canvas without resizing it. Observing only the
+	// canvas missed that move and left the shaded picture beside the raw one; the stage
+	// (the overlay's containing block) is observed too.
 	let enabled = true;
 	let lastRect = null;
+	/** Displayed size in device pixels, or null before the first observation. */
+	let displayPx = null;
 	const syncOverlayRect = () => {
 		const src = sourceCanvas.getBoundingClientRect();
-		const parent = overlay.offsetParent?.getBoundingClientRect();
+		const parentEl = overlay.offsetParent;
+		const parent = parentEl?.getBoundingClientRect();
 		if (!parent) return;
 		const rect = {
-			left: src.left - parent.left,
-			top: src.top - parent.top,
+			left: src.left - parent.left - (parentEl.clientLeft ?? 0),
+			top: src.top - parent.top - (parentEl.clientTop ?? 0),
 			width: src.width,
 			height: src.height,
 		};
@@ -220,17 +251,42 @@ export function createShaderPost({
 		overlay.style.width = `${rect.width}px`;
 		overlay.style.height = `${rect.height}px`;
 	};
-	const rectObserver = new ResizeObserver(syncOverlayRect);
-	rectObserver.observe(sourceCanvas);
+	const dpr = () => globalThis.devicePixelRatio || 1;
+	const rectObserver = new ResizeObserver((entries) => {
+		for (const entry of entries) {
+			if (entry.target !== sourceCanvas) continue;
+			const dp = entry.devicePixelContentBoxSize?.[0];
+			displayPx = dp
+				? { w: dp.inlineSize, h: dp.blockSize }
+				: {
+						w: (entry.contentRect?.width ?? 0) * dpr(),
+						h: (entry.contentRect?.height ?? 0) * dpr(),
+					};
+		}
+		syncOverlayRect();
+	});
+	const observeCanvas = () => {
+		try {
+			rectObserver.observe(sourceCanvas, { box: "device-pixel-content-box" });
+		} catch (error) {
+			// Engines without device-pixel-content-box fall back to CSS px × devicePixelRatio.
+			log(`shader-post: device-pixel-content-box unsupported (${error.message}); using CSS size`);
+			rectObserver.observe(sourceCanvas);
+		}
+	};
+	observeCanvas();
+	if (sourceCanvas.parentElement) rectObserver.observe(sourceCanvas.parentElement);
 	syncOverlayRect();
 
 	// One texture per intermediate pass (ping-pong); the last pass renders to the overlay.
 	/** @type {Array<{ tex: WebGLTexture, fbo: WebGLFramebuffer, w: number, h: number }>} */
 	const targets = [];
 	const sourceTex = gl.createTexture();
+	let sourceSize = { w: 0, h: 0 };
 
-	const paramValues = {};
-	/** @type {Array<ReturnType<typeof compilePass>>} */
+	/** @type {Record<string, number>} */
+	let paramValues = { ...paramOverrides };
+	/** @type {Array<NonNullable<ReturnType<typeof compilePass>>>} */
 	let passes = [];
 	let frameCount = 0;
 	let lastError = null;
@@ -240,7 +296,7 @@ export function createShaderPost({
 		passes = [];
 		lastError = null;
 		for (const s of list) {
-			const pass = compilePass(gl, s.source, s.name, paramValues, log);
+			const pass = compilePass(gl, s, log);
 			if (pass) passes.push(pass);
 			else lastError = `shader "${s.name}" failed to compile — dropped from chain`;
 		}
@@ -248,29 +304,55 @@ export function createShaderPost({
 			lastError = lastError ?? "shader-post: no usable passes";
 			log(lastError);
 		}
+		syncVisibility();
 	}
 
-	function ensureTargets(w, h) {
+	// The overlay covers the raw canvas only while it has a chain to draw: an empty
+	// chain (every pass failed to compile) used to leave a black canvas over the game.
+	function syncVisibility() {
+		overlay.style.display = enabled && passes.length ? "" : "none";
+	}
+
+	/**
+	 * Size the intermediate targets: target i holds pass i's output, sized per that
+	 * pass's scale (libretro `scale_typeN`): a source scale multiplies its input's size
+	 * per axis, "viewport" renders at the overlay's output size. The last pass always
+	 * draws the overlay.
+	 * @returns {Array<{ w: number, h: number }>} each pass's output size
+	 */
+	function ensureTargets(srcW, srcH, outW, outH) {
 		while (targets.length < Math.max(0, passes.length - 1)) {
 			const tex = gl.createTexture();
 			gl.bindTexture(gl.TEXTURE_2D, tex);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			const fbo = gl.createFramebuffer();
 			targets.push({ tex, fbo, w: 0, h: 0 });
 		}
-		for (const t of targets) {
-			if (t.w === w && t.h === h) continue;
+		const sizes = [];
+		let w = srcW;
+		let h = srcH;
+		passes.forEach((pass, i) => {
+			const isLast = i === passes.length - 1;
+			if (isLast || pass.scale === "viewport") {
+				w = outW;
+				h = outH;
+			} else {
+				w = Math.max(1, Math.round(w * pass.scale.x));
+				h = Math.max(1, Math.round(h * pass.scale.y));
+			}
+			sizes.push({ w, h });
+			const t = targets[i];
+			if (isLast || (t.w === w && t.h === h)) return;
 			gl.bindTexture(gl.TEXTURE_2D, t.tex);
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
 			t.w = w;
 			t.h = h;
-		}
+		});
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		return sizes;
 	}
 
 	function setPassUniforms(pass, inputW, inputH, outputW, outputH) {
@@ -290,27 +372,36 @@ export function createShaderPost({
 		}
 	}
 
-	function render() {
-		if (!enabled || !passes.length || !gl) return;
-		// The overlay rect is kept in sync by the ResizeObserver above.
-		const outW = Math.max(1, sourceCanvas.width * POST_SCALE);
-		const outH = Math.max(1, sourceCanvas.height * POST_SCALE);
-		if (overlay.width !== outW || overlay.height !== outH) {
-			overlay.width = outW;
-			overlay.height = outH;
-		}
-		ensureTargets(outW, outH);
-		frameCount++;
-		// Upload the freshly drawn 2D game frame.
+	/** Upload the presented game frame; reallocate only when its size changes. */
+	function uploadSource() {
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, sourceTex);
 		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+		const w = sourceCanvas.width;
+		const h = sourceCanvas.height;
+		if (sourceSize.w !== w || sourceSize.h !== h) {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+			sourceSize = { w, h };
+		} else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
 		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	}
+
+	// Set by an explicit render() and cleared by the next tick: a frame the host loop
+	// already post-processed right after presenting is not drawn a second time.
+	let renderedSinceTick = false;
+
+	function draw() {
+		if (!enabled || !passes.length) return;
+		const out = postOutputSize({ w: sourceCanvas.width, h: sourceCanvas.height }, displayPx);
+		if (overlay.width !== out.w || overlay.height !== out.h) {
+			overlay.width = out.w;
+			overlay.height = out.h;
+		}
+		const sizes = ensureTargets(sourceCanvas.width, sourceCanvas.height, out.w, out.h);
+		frameCount++;
+		uploadSource();
 
 		let inputTex = sourceTex;
 		let inputW = sourceCanvas.width;
@@ -319,7 +410,8 @@ export function createShaderPost({
 			const isLast = i === passes.length - 1;
 			const target = isLast ? null : targets[i];
 			gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
-			gl.viewport(0, 0, outW, outH);
+			const size = sizes[i];
+			gl.viewport(0, 0, size.w, size.h);
 			gl.useProgram(pass.program);
 			gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
 			const stride = 40;
@@ -337,24 +429,52 @@ export function createShaderPost({
 			}
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, inputTex);
-			const sampler = pass.uniforms.decal ?? pass.uniforms.Texture;
-			if (sampler) gl.uniform1i(sampler, 0);
-			setPassUniforms(pass, inputW, inputH, outW, outH);
+			// Per-pass input filter (libretro `filter_linearN`): sharp-bilinear and FSR
+			// depend on hardware bilinear taps; the edge/CRT shaders filter themselves.
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pass.filter);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pass.filter);
+			if (pass.sampler) gl.uniform1i(pass.sampler, 0);
+			setPassUniforms(pass, inputW, inputH, size.w, size.h);
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 			if (!isLast) {
 				inputTex = target.tex;
-				inputW = outW;
-				inputH = outH;
+				inputW = size.w;
+				inputH = size.h;
 			}
 		});
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
+	let tickId = null;
+	const tick = () => {
+		tickId = null;
+		if (!enabled) return;
+		if (!renderedSinceTick) draw();
+		renderedSinceTick = false;
+		schedule();
+	};
+	const schedule = () => {
+		if (tickId !== null || !enabled) return;
+		if (!requestFrame) {
+			log("shader-post: no animation-frame scheduler — only explicit render() calls draw");
+			return;
+		}
+		tickId = requestFrame(tick);
+	};
+	const unschedule = () => {
+		if (tickId !== null) cancelFrame?.(tickId);
+		tickId = null;
+	};
+
 	buildPasses(shaders);
-	for (const [k, v] of Object.entries(paramOverrides)) paramValues[k] = v;
+	schedule();
 
 	return {
-		render,
+		/** Post-process the frame just presented (call right after SwapBuffers). */
+		render() {
+			draw();
+			renderedSinceTick = true;
+		},
 		canvas: overlay,
 		names: passes.map((p) => p.name),
 		params: passes[0]?.params ?? [],
@@ -362,10 +482,20 @@ export function createShaderPost({
 		setEnabled(on) {
 			enabled = on;
 			// Never leave a stale post-processed frame covering the raw canvas.
-			overlay.style.display = on ? "" : "none";
+			syncVisibility();
+			if (on) {
+				syncOverlayRect();
+				schedule();
+			} else unschedule();
 		},
-		setShader(list) {
+		/**
+		 * Swap the chain. Parameter values start over from `overrides`: a value tuned
+		 * for the previous shader must not leak into a new one that shares its name
+		 * (MASK_STRENGTH, GAMMA_OUTPUT…).
+		 */
+		setShader(list, overrides = {}) {
 			buildPasses(list);
+			paramValues = { ...overrides };
 			this.names = passes.map((p) => p.name);
 			this.params = passes[0]?.params ?? [];
 			// `error` was bound once at creation, so a later selection whose pass fails
@@ -376,7 +506,9 @@ export function createShaderPost({
 			paramValues[name] = value;
 		},
 		dispose() {
+			unschedule();
 			rectObserver.disconnect();
+			for (const p of passes) gl.deleteProgram(p.program);
 			overlay.remove();
 		},
 	};

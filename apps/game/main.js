@@ -261,7 +261,7 @@ function persistedShaderChoice() {
 }
 
 /**
- * Apply a toolbar/`?shader=` selection: "off", a registry name ("xbr-lv2") or a raw
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
  * @param {string} value
@@ -278,8 +278,13 @@ async function applyShaderPost(value) {
 	// context with preserveDrawingBuffer: true (packages/sdl/src/render/{webgl,pixi}.js), so
 	// the presented frame stays readable after SDL_RenderPresent.
 	try {
-		const { passes } = await resolveShader(value);
-		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
+		const { passes, params: defaults } = await resolveShader(value);
+		// The registry's per-shader defaults (e.g. CRT-Lottes with its warp off), then
+		// any ?shaderParam= override on top.
+		const overrides = {
+			...defaults,
+			...parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam")),
+		};
 		if (!shaderPost)
 			shaderPost = createShaderPost({
 				sourceCanvas: canvas,
@@ -287,7 +292,7 @@ async function applyShaderPost(value) {
 				paramOverrides: overrides,
 				log,
 			});
-		else shaderPost.setShader(passes); // reuse the overlay/WebGL context
+		else shaderPost.setShader(passes, overrides); // reuse the overlay/WebGL context
 		shaderPost.setEnabled(true);
 		if (shaderPost.error) log(shaderPost.error);
 		else
@@ -298,7 +303,7 @@ async function applyShaderPost(value) {
 				"post-processing on: {}",
 				shaderPost.names.join(", "),
 			);
-		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("XBR_Y_WEIGHT", 60)
+		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("MASK_STRENGTH", 0.5)
 		persistShaderChoice(value);
 	} catch (error) {
 		log(`shader "${value}" failed to load: ${error.message}`);
@@ -438,6 +443,15 @@ async function boot(gameFilesystem, label, source = {}) {
 	canvas.style.imageRendering = "pixelated";
 	const fitCanvas = () => fitCanvasToStage(canvas, stage);
 	fitCanvas();
+	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
+	// mirrors it); without the param, restore the last persisted choice. Applied as soon
+	// as the video mode is set, so the start menu, chargen and loading screens are
+	// post-processed too (the chain draws on its own frame tick, shader-post.js).
+	const initialShader = params.get("shader") ?? persistedShaderChoice();
+	if (!shaderPost && initialShader && initialShader !== "off") {
+		if (shaderEl) shaderEl.value = initialShader;
+		await applyShaderPost(initialShader);
+	}
 	const viewportObserver = new ResizeObserver(fitCanvas);
 	viewportObserver.observe(stage);
 	keyboard.signal.addEventListener("abort", () => viewportObserver.disconnect(), { once: true });
@@ -1103,13 +1117,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// fallback) — under a GL driver (SDL, Pixi) the canvas holds the GL context and
 	// getContext("2d") is null (perfGpu drain is skipped).
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
-	// mirrors it); without the param, restore the last persisted choice.
-	const initialShader = params.get("shader") ?? persistedShaderChoice();
-	if (initialShader && initialShader !== "off") {
-		if (shaderEl) shaderEl.value = initialShader;
-		await applyShaderPost(initialShader);
-	}
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -1830,7 +1837,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		gameVideo.swapBuffers();
 		// Host post-processing runs over the presented frame (after SwapBuffers); the
-		// engine is unaware of it. No-op unless a shader is selected in the toolbar.
+		// engine is unaware of it. No-op unless a shader is selected in the toolbar. The
+		// chain's own tick covers loops that do not call this (start menu, chargen).
 		shaderPost?.render();
 	};
 	drawWorld();

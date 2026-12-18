@@ -1172,9 +1172,9 @@ not host work.
    all present with the atlas drawing through the video seam.
 3. **Retire stand-ins** in rule 13's order (port → make visible → delete) — **verified done at
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
-   `.title` writes in `apps/game` are host chrome only (`main.js:347` status bar, `:1565`
+   `.title` writes in `apps/game` are host chrome only (`main.js:352` status bar, `:1565`
    save, `:2493` imported copy, `:335` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1767–1772`; the host only hides the native pointer,
+   engine-drawn (`main.js:1774–1779`; the host only hides the native pointer,
    `style.css:589`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
