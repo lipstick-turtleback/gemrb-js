@@ -17,7 +17,7 @@ import { log as Log } from "../packages/engine/src/core/Logging/Logging.js";
 import { Point } from "../packages/engine/src/core/Region.js";
 import { setActionLevel } from "../packages/engine/src/GUIScripts/ActionsWindow.js";
 import { getStoreSession } from "../packages/engine/src/GUIScripts/GUISTORE.js";
-import { DeathWindowEnd } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
+import { DeathWindowEnd, GetContinueWindow } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
 import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
 import { IE } from "../packages/engine/src/includes/ie_stats.js";
 import {
@@ -420,6 +420,71 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	}
 
 	checkRecords();
+	checkDialog();
+	/** DialogHandler.cpp:264–435: the message window lists the replies, and picking one moves on. */
+	function checkDialog() {
+		const handler = engine.dialogHandler;
+		// AR0601's mephits carry no dialog; Jaheira (PC 1) does, so another PC talks to her.
+		const speaker = game.findPC(2);
+		const area = speaker.getCurrentArea?.() ?? game.getCurrentArea?.();
+		const r = {
+			pack,
+			window: "MsgSys",
+			id: 0,
+			action: "dialog",
+			expect: "dialog lists replies and a choice advances it",
+		};
+		rows.push(r);
+		try {
+			const npc = area.getAllActors().find((a) => a !== speaker && a.getDialog(0));
+			assert.ok(npc, "no actor with a dialog in the area");
+			r.detail = `${npc.getScriptName?.() ?? npc.getName()} ${npc.getDialog(0)}`;
+			// GSUtils BeginDialog (GameScript/GSUtils.cpp): DialogChoose = -1, then InitDialog.
+			// The loop's HandleGUIBehaviour runs GUIWORLD.DialogStarted and the first
+			// DialogChoose (Interface.cpp:1924–1955).
+			handler.dictionary.set("DialogChoose", -1);
+			assert.ok(handler.initDialog(speaker, npc, npc.getDialog(0)), "initDialog refused");
+			// HandleGUIBehaviour reads the dialogue flags before DialogChoose sets
+			// DF_OPENCONTINUEWINDOW (Interface.cpp:1919), so that window opens a tick later.
+			engine.updateGameLoop();
+			engine.updateGameLoop();
+			const ta = getScriptingView("MsgSys", 0);
+			assert.ok(ta, "no message text area");
+			assert.ok(
+				ta.text.includes(engine.getString(handler.ds.StrRef)),
+				"the NPC line was not printed",
+			);
+			const state = handler.ds;
+			const options = ta.selectOptions?.numOpts?.() ?? 0;
+			r.detail += ` options=${options}`;
+			if (options > 0) {
+				ta.selectAvailableOption(0);
+			} else {
+				// DialogHandler.cpp:398–416: a textless transition opens the Continue or End
+				// button (GUIWORLD.py:81–105), whose press sets DialogChoose for the loop.
+				const button = GetContinueWindow()?.getControl(0);
+				assert.ok(button, "no continue window");
+				assert.ok(button.isVisible() && !button.isDisabled(), "continue button hidden");
+				const label = button.queryText?.() ?? button.text;
+				assert.ok(
+					[9371, 9372].some((ref) => label === engine.getString(ref).toUpperCase()),
+					`button reads ${label}`,
+				);
+				r.detail += ` button=${label}`;
+				assert.ok(button.performAction(Action.Click), "action refused");
+			}
+			// The press only sets DialogChoose; the next loop tick applies it.
+			engine.updateGameLoop();
+			if (r.detail.endsWith(engine.getString(9371).toUpperCase()))
+				assert.ok(!handler.inDialog(speaker), "End did not close the dialog");
+			else assert.notEqual(handler.ds, state, "the choice did not advance");
+		} catch (e) {
+			r.error = e.message;
+		} finally {
+			if (handler.inDialog?.(speaker)) handler.endDialog?.(true);
+			engine.updateGameLoop();
+		}
+	}
 	/** GUIREC.py:33–215: the sheet follows the selected PC and each button opens its page. */
 	function checkRecords() {
 		const [first, second] = [game.findPC(1), game.findPC(2)];

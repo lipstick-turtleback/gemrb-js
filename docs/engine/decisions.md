@@ -546,3 +546,6 @@ verbatim when this log passed 500 lines (rule 7).
   - Release the mouse on container slots in `chu:live --outcomes`, so the bound `LeftIndex`/`RightIndex` is written before Take/Drop reads it.
   - Drive selection changes through the portrait and `updateGameLoop()`, the EF_SELECTION path, never a manual window refresh (CH70-1, tooling).
   - Port `ColorFromPy` as `colorFromPy` in `PythonConversions.js` and build every script colour dict through it, so a dict without `a` is opaque. The 12 three-channel sites move to it (COL65-1, which round 65 had left open).
+
+- **2026-12-18 · Round 71 · dialog outcome check (r2165).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
+  - Start the `chu:live --outcomes` dialog as `BeginDialog` does (`DialogChoose = -1`, then `InitDialog`) and let `HandleGUIBehaviour` drive `DialogStarted`, the opening line and the Continue/End button, one loop tick at a time (CH71-1, tooling).

@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T20:20Z · Round 71 — dialog through HandleGUIBehaviour
+
+[CHU audit harness](verification/chu-window-audit-harness.md) · method: `chu:live --outcomes --pack GUIW10`, one dialog row with MAGE talking to Jaheira on AR0601.
+
+| CH71-1 | P5 | tools/chu-outcomes.mjs | Interface.cpp:1916–1955; GUIWORLD.py:81–105 | No End button appeared and its caption read empty. The harness had called `dialogChoose()` directly, skipping `DialogStarted`, and read the button before the tick on which `HandleGUIBehaviour` acts on `DF_OPENCONTINUEWINDOW`. | disproven r2165 — the engine opens the End button a tick later and the press closes the dialog; the row now starts as `BeginDialog` does |
+
 ## 2026-12-18T19:45Z · Round 70 — ColorFromPy for three-channel colour dicts
 
 [Window drawing](mechanics/interface/window-drawing.md) · method: every three-argument `new Color(` under `packages/engine/src/GUIScripts` and `plugins/GUIScript` (12 sites), each checked against its upstream dict literal; all 12 omit `a`.
