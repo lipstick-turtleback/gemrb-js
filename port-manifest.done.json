@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2180-gametype-comments",
+			"source": "plugins/GUIScript/GUIScript.cpp:13256–13283",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2180,
+			"notes": "detectGameType's doc comment names the ported Autodetect modules and the heuristic it really runs (UE-UA-8).",
+			"tests": [
+				"packages/engine/test/ue-ua-4-boot-matrix.test.js"
+			]
+		},
+		{
 			"id": "r2179-containr-missing-abort",
 			"source": "GUIScripts/Container.py:197–220",
 			"target": "packages/engine/src/GUIScripts/Container.js",

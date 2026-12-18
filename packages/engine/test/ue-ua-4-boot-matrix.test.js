@@ -122,3 +122,19 @@ test("UE-UA-3: a gemrb.ini in the game's override/ beats the mounted unhardcoded
 	assert.equal(eng.gameType, "bg2");
 	assert.equal(Number(hasFeature(GFFlags.HAS_KAPUTZ)), 1, "the override's gemrb.ini answered");
 });
+
+test("UE-UA-8: detectGameType's comment names exactly the ported Autodetect modules", async () => {
+	const { readFileSync } = await import("node:fs");
+	const { AUTODETECT_MODULES } = await import("../src/boot.js");
+	const src = readFileSync(
+		new URL("../src/core/Resources/game-sources.js", import.meta.url),
+		"utf8",
+	);
+	const doc = /boot injects the ported ([\w ,]+) bodies/u.exec(src.replace(/\n \* {0,3}/gu, " "));
+	assert.ok(doc, "the doc comment names the injected modules");
+	const named = doc[1]
+		.split(/,\s*|\s+and\s+/u)
+		.filter(Boolean)
+		.sort();
+	assert.deepEqual(named, Object.keys(AUTODETECT_MODULES).sort());
+});

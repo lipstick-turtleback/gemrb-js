@@ -141,24 +141,20 @@ export class ResourceBytes {
 }
 
 /**
- * GameType (GemRB.cfg `GameType`, InterfaceConfig.cpp:249). GemRB takes it from the config and
- * only autodetects classic games ("auto" → GUIScripts/<game>/Autodetect.py, which has no EE
- * hint). Deviation (no GemRB.cfg in our hosts): an unset type is "bg2ee" when the install has
- * `engine.lua` at its root — the same EE marker GemRB checks for the profile overrides
- * (Interface.cpp:219–225) — else "bg2" (bg2/Autodetect.py's verdict for SoA/ToB and the demo).
- * @param {import("./contracts.js").GameFilesystem} filesystem
- * @param {import("./contracts.js").GameConfig} config
- */
-/**
- * The port's detection of GemRB's game type. Upstream ships eight `GUIScripts/Autodetect*.py`
- * modules whose `CheckFiles` probes START.CHU/STARTPOS.2DA/KITLIST.2DA/SONGLIST.2DA (and the
- * demo's `benevent`/`feine22` TTFs) and adds a priority-90 hint; the port has no Autodetect
- * module at all and treats "an `engine.lua` next to the data" as the EE marker, with
- * `config.gameType` as the explicit override (the counterpart of GemRB's `GameType` config).
- * Recorded deviation: docs/engine/decisions.md (r1744 S6-08). Keep every downstream branch
- * data-driven so IWD2/PST slot in as `detectGameType` grows (AGENTS.md rule 15).
+ * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:249).
+ * - An explicit `config.gameType` wins, as the config line does upstream.
+ * - `"auto"` runs GemRB's own mechanism: `GUIScript::Autodetect` executes every game's
+ *   `Autodetect.py` and the heaviest hint wins (GUIScript.cpp:13256–13283). The pinned checkout
+ *   ships seven (bg1, bg2, demo, iwd, iwd2, pst, test); boot injects the ported bg2, iwd2 and
+ *   pst bodies as `autodetect` (boot.js `AUTODETECT_MODULES`; the other four are AUTODET-1).
+ * - Otherwise, and as a logged fallback when no hint matched, the port uses a heuristic in
+ *   place of the GemRB.cfg its hosts do not have (recorded deviation, decisions.md r1744 S6-08):
+ *   no `engine.lua` at the root is "bg2" (bg2/Autodetect.py's verdict for SoA/ToB and the demo),
+ *   and an `engine.lua` names the EE game through `engine_mode` (port extension, r2275/r2276).
+ * Downstream branches stay data-driven so every game type slots in (AGENTS.md rule 15).
  * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
  * @param {{ gameType?: string }} [config]
+ * @param {(() => string) | null} [autodetect] the injected Autodetect runner
  * @returns {string}
  */
 export function detectGameType(filesystem, config = {}, autodetect = null) {
@@ -191,14 +187,14 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 	// 2026-12-14 (port extension): engine_mode 3 is PST:EE's (its engine.lua:2).
 	if (mode === 3) return "pstee";
 	if (mode !== 1) {
-		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or one this heuristic
-		// does not know (an EE game GemRB has no profile for, e.g. PST:EE), used to become bg2ee
-		// silently. It still does — there is no upstream profile to choose instead — but says so.
+		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or a mode this heuristic
+		// does not know, used to become bg2ee silently. It still does — there is no profile to
+		// choose instead — but says so.
 		logTo(
 			mainLogger,
 			LOG_LEVEL.WARNING,
 			"Resources",
-			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE); booting as bg2ee — set GameType to override`,
+			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE, 3 PSTEE); booting as bg2ee — set GameType to override`,
 		);
 	}
 	return "bg2ee";

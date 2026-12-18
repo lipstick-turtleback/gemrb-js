@@ -609,3 +609,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 87 · OpenContainerWindow stops where a missing containr.2da raises (r2179).** [Containers](mechanics/world/containers.md)
   - Without `containr.2da`, upstream's `LoadTable("containr", False, True)` raises (GUIScript.cpp:581–586) and the rest of `OpenContainerWindow` is skipped (Container.py:198). The port now returns at the same point with a logged ERROR instead of finishing the window (B-F1).
   - The close site needed no change: its raise comes after the window closes and the panes return (Container.py:228–236). No shared `noerror` law was introduced, because the GUIScripts read tables through `gameData.loadTable` directly.
+
+- **2026-12-19 · Round 88 · The game-type comments match the code (r2180).** [Game profiles](mechanics/runtime/game-profiles.md)
+  - Replace `detectGameType`'s two doc blocks with one that is true (UE-UA-8). The old ones said the port had no Autodetect module, counted eight upstream modules where the checkout has seven, and duplicated each other. A test now holds the comment to `AUTODETECT_MODULES`.
+  - The engine_mode warning names PST:EE's mode 3, which the code already maps.
