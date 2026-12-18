@@ -78,6 +78,16 @@ BG:EE moved those strrefs, and the port maps them per install while the oracle h
 `34881|18622` / 2240 for every game. Do not "restore" the oracle's numbers — see
 [the strref audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
 
+## IWD2's party-share rows
+
+IWD2's miscellaneous record page (`iwd2/GUIREC.py:861–907`) prints each PC's share of the party's
+kill XP and kill count. Both shares are guarded on the party's kill XP, `TotalPartyExp`
+(`:894`, `:901`), so a party whose kills gave no XP shows 0% for the kill share even when the
+counts differ. The port follows that guard (PST-SAVE-7, r2177; it used to guard on the count and
+show the real share). With kill XP but no counted kills the oracle divides by `TotalCount = 0` and
+the Python raises, which aborts the page before the last row. The port prints 0% and logs a
+warning instead (rule 12). Pinned by `r1980-iwd2-guirec-window.test.js` "PST-SAVE-7".
+
 ## Pins
 
 [`docs/tests/interface/records-and-names.test.js`](../../../tests/interface/records-and-names.test.js) —

@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2177-iwd2-kill-share-guard",
+			"source": "GUIScripts/iwd2/GUIREC.py:892–904",
+			"target": "packages/engine/src/GUIScripts/iwd2/GUIREC.js",
+			"status": "verified",
+			"round": 2177,
+			"notes": "The kill share is guarded on TotalPartyExp; the oracle's divide-by-zero case shows 0% and logs (PST-SAVE-7).",
+			"tests": [
+				"packages/engine/test/r1980-iwd2-guirec-window.test.js"
+			]
+		},
+		{
 			"id": "r2176-optdone-no-focus",
 			"source": "GUIScripts/GUIOPTControls.py:109–116",
 			"target": "packages/engine/src/GUIScripts/GUIOPTControls.js",

@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T02:00Z · Round 83 — IWD2's kill share takes the oracle's guard (PST-SAVE-7)
+
+[Records and names](mechanics/interface/records-and-names.md#iwd2s-party-share-rows) · method: `iwd2/GUIREC.py:892–904` against `displayMisc`, all three (xp, count) zero/non-zero cases.
+
+| id         | sev | port location                              | oracle cite              | finding                                                                                                                                          | status                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | --- | ------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PST-SAVE-7 | P4  | `GUIScripts/iwd2/GUIREC.js` kill-share row | `iwd2/GUIREC.py:893–906` | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills. | fixed r2177 — the kill share is guarded on `totalPartyExp`, as `:901` is; with XP but no counted kills (the oracle's ZeroDivisionError) the port shows 0% and logs. The row's "hiding a row" wording was wrong: the old port showed the real share, not a hidden row. Pinned by `r1980-iwd2-guirec-window.test.js` "PST-SAVE-7" (fails on the old code) |
+| PST-SAVE-7 | P4  | `GUIScripts/iwd2/GUIREC.js` kill-share row | `iwd2/GUIREC.py:893–906` | The misc page guards the kill-share row on `totalCount` where upstream guards on `TotalPartyExp`, hiding a row for a party with XP and no kills. | fixed r2177 — duplicate of the row above (the same finding was entered in two tables); closed with it                                                                                                                                                                                                                                                   |
+
 ## 2026-12-19T01:30Z · Round 82 — the options dialog does not force focus (OPT53-9)
 
 [Options window](mechanics/interface/options-window.md) · method: grep of every `GUIOPT*.py` for `Focus` (none) and `OptDone`'s body; a live BG2:EE Feedback window measured with and without the call. MW50-4's status was corrected to `documented` in the same round.

@@ -300,6 +300,22 @@ test("r1980 DisplayMisc divides by zero defensively and logs a missing PCStats r
 	assert.ok(text.includes("[p]str11952: 0%[/p]"));
 });
 
+test("PST-SAVE-7: the kill share is guarded on the party's kill XP, not its kill count (GUIREC.py:900–904)", () => {
+	// kills worth no XP: the oracle prints 0% because TotalPartyExp is 0, though 5 of 10 kills are mine
+	const svc = spySvc({
+		pcStats: {
+			1: { KillsTotalXP: 0, KillsTotalCount: 5, JoinDate: 0, AwayTime: 0 },
+			2: { KillsTotalXP: 0, KillsTotalCount: 5 },
+		},
+		partySize: 2,
+		game: { gameTime: 0, services: { getTokenDictionary: () => new Map() } },
+	});
+	svc.time = { defaultTicksPerSec: 15 };
+	const out = area();
+	displayMisc(svc, 1, out);
+	assert.ok(out.parts.join("").includes("[p]str11952: 0%[/p]"), "no kill XP → 0%, not 50%");
+});
+
 test("r1980 the record window's day/hour tokens come from the game clock (GUIREC.py:882–883)", () => {
 	const tokens = new Map();
 	const me = { JoinDate: 0, AwayTime: 0, KillsTotalXP: 0, KillsTotalCount: 0 };

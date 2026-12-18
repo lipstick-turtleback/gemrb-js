@@ -594,3 +594,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 82 · The options dialog leaves focus alone (r2176).** [Options window](mechanics/interface/options-window.md)
   - Remove `showOptionsDialog`'s `setFocused(doneButton)` (OPT53-9). Upstream's `OptDone` only calls `MakeDefault` (GUIOPTControls.py:109–116), and no `GUIOPT*.py` moves focus. Measured on BG2:EE's Feedback window: focus was Done (26), now control 8.
   - Set MW50-4's ledger status to `documented`. The round-50 entry already records it as a kept deviation, but the row still said `open`.
+
+- **2026-12-19 · Round 83 · IWD2's kill share follows the party's kill XP (r2177).** [Records and names](mechanics/interface/records-and-names.md#iwd2s-party-share-rows)
+  - Guard the kill-share percentage on `TotalPartyExp`, as iwd2/GUIREC.py:901 does, not on the kill count (PST-SAVE-7). Kills worth no XP now show 0%. Where the oracle would divide by zero (XP but no counted kills), the port prints 0% and logs, a rule-12 addition.
+  - Close the ledger's duplicate PST-SAVE-7 row with it.
