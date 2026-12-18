@@ -50,8 +50,6 @@ invented 74 hover hints that `GUIOPT*.py` never sets; and the "Mouse Scroll Spee
 action at all, its effect arriving through an invented branch that wrote a boot-private shadow
 instead of `Interface::mousescrollspd`.
 
-| OPT53-7 | P5 | `boot.js` (`startGameControl` at boot); `GUIScripts/GUIOPT.js:229–232` | `Interface.cpp:701–710`, `:867` | The `GC` alias is created at boot, so `getView("GC")` is always a GameControl and the quit dialog's Save-DISABLED arm is dead (measured state 0 where the oracle gives 3). The oracle aliases `GC` in the `QF_ENTERGAME` branch. Unreachable difference: both engines only open the dialog with a game loaded. | open |
-
 ## 2026-12-16T20:20Z · Round 53 — the seven round-52 audit rows are closed
 
 [Audit](archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · pins [`r2146-round53-itemuse-and-worldmap.test.js`](../../packages/engine/test/r2146-round53-itemuse-and-worldmap.test.js) · [`gui-worldmap-control.test.js`](../../packages/engine/test/gui-worldmap-control.test.js) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · [decisions](decisions.md) 2026-12-16 · all seven rows moved to the [verification history](found-issues-archive.md) (rule 18).

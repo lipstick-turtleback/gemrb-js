@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2178-gamecontrol-at-entergame",
+			"source": "core/Interface.cpp:701–710, :867",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2178,
+			"notes": "Boot builds the GameControl; runEnterGame stores and aliases it as GC, so GetView(\"GC\") is empty before a game is entered (OPT53-7).",
+			"tests": [
+				"packages/engine/test/save-pipeline-expiry-ee.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			]
+		},
+		{
 			"id": "r2177-iwd2-kill-share-guard",
 			"source": "GUIScripts/iwd2/GUIREC.py:892–904",
 			"target": "packages/engine/src/GUIScripts/iwd2/GUIREC.js",

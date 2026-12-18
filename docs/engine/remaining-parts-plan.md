@@ -767,7 +767,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
    **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
    `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
-   `boot.js:5324`, so the engine function could hand an item to a non-member; the gate (plus the `:167` MsgSys
+   `boot.js:5328`, so the engine function could hand an item to a non-member; the gate (plus the `:167` MsgSys
    clear and `:170` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
    pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
    `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
@@ -1477,7 +1477,7 @@ The order follows AGENTS.md "Default target and sequencing".
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3784` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:5826`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
+   `boot.js:5830`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -2137,7 +2137,7 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5968`) is followed by
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:5972`) is followed by
     `installPythonBindings(svc)` (`GUIScript.js:4584`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
@@ -2462,7 +2462,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6812`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6816`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`

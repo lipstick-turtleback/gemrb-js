@@ -4824,9 +4824,13 @@ export async function bootEngine({
 	} catch (error) {
 		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
 	}
-	// Interface::StartGameControl (Interface.cpp:701–710) — the engine owns the
-	// creation, the "GC" alias (:707) and the canonical store.
-	const coreGameControl = startGameControl(
+	// Interface::StartGameControl (Interface.cpp:701–710) runs only in the QF_ENTERGAME branch
+	// (:867), so before a game is entered `gamectrl` is null and GetView("GC") finds nothing —
+	// the probe GUILOAD.py:133 and GUIOPT.py use for "are we ingame?" (OPT53-7). The port builds
+	// its one control here, because the host and the boot wiring hold it, but leaves the store
+	// and the "GC" alias to runEnterGame's startGameControl.
+	const buildGameControl = (factory, width, height) => factory(new Region(0, 0, width, height)); // :705
+	const coreGameControl = buildGameControl(
 		(screen) =>
 			new GameControl(screen, {
 				get game() {
@@ -4925,8 +4929,8 @@ export async function bootEngine({
 		config.Width ?? 0,
 		config.Height ?? 0,
 	);
-	// Interface::gamectrl canonical store (core->GetGameControl) — set by
-	// startGameControl (:701–710).
+	// Interface::gamectrl canonical store (core->GetGameControl) — set by runEnterGame's
+	// startGameControl (:701–710, :867), as upstream.
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	// Interface::vars canonical store (Interface.h; GetDictionary (Interface.cpp:2010–2013))

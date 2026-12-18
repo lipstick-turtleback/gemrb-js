@@ -106,9 +106,11 @@ the dump does not see is the classic symptom of a stale `CFGCache` (see "One val
 
 ## Deviations and known gaps
 
-- **`OPT53-7`** (P5, open): the port aliases `GC` at boot, so the quit dialog's Save-DISABLED arm
-  cannot fire; the oracle aliases it in the `QF_ENTERGAME` branch (`Interface.cpp:867`) and the dialog
-  is only reachable with a game loaded, so no player state differs.
+- **`OPT53-7`** (P5, fixed r2178): boot builds the GameControl but no longer stores it or aliases it
+  as `GC`; `runEnterGame`'s `startGameControl` does both, as `Interface.cpp:867` does. Before a game
+  is entered `GetView("GC")` is empty, so the quit dialog's Save arm is DISABLED and, the reachable
+  half, GUILOAD's main-menu Load no longer asks the in-game "abandon" confirmation
+  (`GUILOAD.py:133–141`). Pinned by `save-pipeline-expiry-ee.test.js`.
 - **`OPT53-9`** (P5, fixed r2176): `showOptionsDialog` no longer focuses the Done button. `OptDone`'s
   `MakeDefault` only sets the RETURN hotkey (`GUIOPTControls.py:109–116`), so focus stays where
   `Window::SubviewAdded` put it (`Window.cpp:88–90`): control 8 on BG2:EE's Feedback window, not

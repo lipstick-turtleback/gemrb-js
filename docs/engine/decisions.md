@@ -601,3 +601,7 @@ verbatim when this log passed 500 lines (rule 7).
 
 - **2026-12-19 · Round 84 · Keep the headless DialogChoose arm, and record it.** [Dialog](mechanics/scripting/dialog.md)
   - `DialogChoose` with no message text area ends the dialogue upstream (DialogHandler.cpp:371–376). The port does that once it has seen a message area, and otherwise carries on headless with a warning (DLG50-1). In the live host `MsgSys` always exists first, so players get upstream's path. Making the abort unconditional turns 14 headless dialogue tests red, so the arm stays as a recorded deviation, now named on the mechanics page.
+
+- **2026-12-19 · Round 85 · The GameControl is stored and aliased at EnterGame, not at boot (r2178).** [Options window](mechanics/interface/options-window.md)
+  - Boot still builds the one GameControl, which the host and boot wiring hold, but no longer calls `startGameControl`. `runEnterGame` does, as Interface.cpp:867 does, so before a game is entered `GetView("GC")` is empty (OPT53-7).
+  - The row called the difference unreachable. It was reachable: GUILOAD's "are we ingame?" is the same probe (GUILOAD.py:133), so loading a save from the main menu showed the in-game abandon confirmation. A BG2:EE save-pipeline fixture had pinned that confirmation and now pins its absence; the spellbar harness, which skips EnterGame, calls `startGameControl` itself.
