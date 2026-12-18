@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T21:00Z · Round 73 — GemRB.LoadGame queues (PR57-7)
+
+[Boot order](mechanics/runtime/boot-order.md) · method: every `loadGame` wiring in `boot.js` (5) traced to its upstream role. The four flag-pump seams are Interface::LoadGame and stay immediate. Only the GemRB binding was wrong. The host's `apps/game` override is the r1314 page-reload seam.
+
+| PR57-7 | P2 | `boot.js:6896` (`loadGame: pumpLoadGame`) | `GUIScript.cpp:324–331`; `Interface.cpp:2500–2504,845–851` | `GemRB.LoadGame` is the immediate loader, not upstream's queue: two requests run concurrently on the same in-place game, the second is rejected inside the binding with no message, and the roster ends up as the _first_ slot — measured A (3 members) winning over B (4 members). Upstream replaces the queued holder: last request wins, one load at a time. | fixed r2167 — the binding queues through `queueLoadGame` (Interface::SetupLoadGame); pinned by `interface-handleflags.test.js` (last request wins) and `apps/game/dev-entry.test.js` (queued, not immediate; the abandoned load is refused for the closed session) |
+
 ## 2026-12-18T20:20Z · Round 71 — dialog through HandleGUIBehaviour
 
 [CHU audit harness](verification/chu-window-audit-harness.md) · method: `chu:live --outcomes --pack GUIW10`, one dialog row with MAGE talking to Jaheira on AR0601.

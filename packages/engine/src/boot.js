@@ -6890,10 +6890,17 @@ export async function bootEngine({
 			// — GUILOAD.py:189.
 			deleteSaveGame:
 				guiHooks.windowServices?.deleteSaveGame ?? ((save) => saveGames.deleteSaveGame(save)),
-			loadGame: pumpLoadGame,
-			/** GemRB.LoadGame(save) (GUIScript.cpp:324–331) → Interface::SetupLoadGame
-			 * (Interface.cpp:2500–2504): queue the holder; HandleFlags loads it (BO-6 holds
-			 * QF_ENTERGAME until the port's async load settles). */
+			/** GemRB.LoadGame(save[, version]) (GUIScript.cpp:324–331) is
+			 * `core->SetupLoadGame` and nothing else: it replaces the queued holder
+			 * (Interface.cpp:2500–2504), so a second request before the next frame wins
+			 * and two loads never interleave. HandleFlags loads it (:845–851), and BO-6
+			 * holds QF_ENTERGAME until the port's async load settles. It used to be the
+			 * immediate loader, which let two requests race on one Game and kept the
+			 * first (PR57-7). Returns true so GUILOAD's host-seam await proceeds. */
+			loadGame: (save, versionOverride = GAMVersion.GemRB) => {
+				queueLoadGame(save, versionOverride);
+				return true;
+			},
 			setupLoadGame: queueLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.

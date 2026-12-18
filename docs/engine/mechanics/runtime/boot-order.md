@@ -54,6 +54,13 @@ the load happens in the next `HandleFlags`. The demo's comment says why
 `SetupGame` is a separate script: "so the game loop runs and the load happens
 before other code (eg. CreatePlayer) depending on it".
 
+The port's `GemRB.LoadGame` binding (`boot.js`, `guiScriptSvc().loadGame`) is that
+queue too. A second request before the next frame replaces the first, so the last
+request wins and two loads never run on the same `Game`. Until r2167 the binding was
+the immediate loader. Two requests then raced, and the first slot's party survived
+(PR57-7). The host's own `loadGame` in `apps/game` is still a page reload bound to
+the slot (r1314). That is a platform seam, not this binding.
+
 ## 2. What the port does today and where it differs
 
 ### 2.1 The engine side — `bootEngine` (`packages/engine/src/boot.js:2727`)

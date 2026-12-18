@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2167-loadgame-queue",
+			"source": "plugins/GUIScript/GUIScript.cpp:324–331 + core/Interface.cpp:2500–2504,845–851",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2167,
+			"notes": "GemRB.LoadGame queues through SetupLoadGame: the last request before a frame wins (PR57-7).",
+			"tests": [
+				"packages/engine/test/interface-handleflags.test.js",
+				"apps/game/dev-entry.test.js"
+			]
+		},
+		{
 			"id": "r2164-color-from-py",
 			"source": "plugins/GUIScript/PythonConversions.cpp:16–39",
 			"target": "packages/engine/src/plugins/GUIScript/PythonConversions.js",

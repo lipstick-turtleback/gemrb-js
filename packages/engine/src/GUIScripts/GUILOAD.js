@@ -366,8 +366,10 @@ export function onLoad(svc) {
 		async loadGame(save) {
 			window.setDisabled(true);
 			try {
-				// The filesystem adapter can settle asynchronously. Only queue entry
-				// after Interface::LoadGame has published the restored campaign.
+				// GemRB.LoadGame (GUIScript.cpp:324–331) only queues the save; the engine
+				// binding returns true at once and HandleFlags loads it, holding QF_ENTERGAME
+				// until it settles (BO-6). The await serves the host's page-reload seam (r1314),
+				// whose answer decides whether this session should enter at all.
 				if (await svc.loadGame(save)) {
 					// LoadGamePress (GUILOAD.py:135–151). IWD1 skips the load screen and
 					// hands the party formation to a script; every other game starts the

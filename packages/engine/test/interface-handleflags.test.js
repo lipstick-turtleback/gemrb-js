@@ -46,6 +46,16 @@ test("HandleFlags drains LOADGAME and clears the queued holder (:845–851)", ()
 	assert.equal(getEventFlag(), EventFlags.CONTROL); // :819 context clear
 });
 
+test("PR57-7: a second SetupLoadGame before the frame replaces the first (:2500–2504)", () => {
+	setQuitFlag(QuitFlags.NORMAL);
+	const other = { ...fakeSave, getName: () => "B" };
+	setupLoadGame(fakeSave);
+	setupLoadGame(other, GAMVersion.BG2);
+	const loaded = [];
+	handleFlags({ loadGame: (save, ver) => loaded.push({ save, ver }) });
+	assert.deepEqual(loaded, [{ save: other, ver: GAMVersion.BG2 }], "one load, the last request");
+});
+
 test("EXITGAME tears down then becomes KILL (:821–843)", () => {
 	setQuitFlag(QuitFlags.EXITGAME);
 	const calls = [];
