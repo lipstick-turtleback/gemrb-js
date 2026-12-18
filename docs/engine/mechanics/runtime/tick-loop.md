@@ -271,6 +271,14 @@ scripts can mark themselves dead when replaced or cleared. Their resources
 remain alive through the current update and are released after it, while a
 replacement keeps its slot (`Scriptable.cpp:120–138,347–369`).
 
+**Port deviation (UE-SCR-1): a slot that throws is caught.** Upstream's slot
+loop has no handler (`Scriptable.cpp:348–359`), so a fault ends the process.
+In the port a throw from `GameScript.update` is a port defect, and the loop
+catches it so the tick goes on to the next slot. The ERROR is logged once per
+script instance and message, because the loop runs every tick: a script
+failing the same way 600 times logs one line, and a different message logs
+again. Pinned by `r2113-round23-pins.test.js` "UE-SCR-1".
+
 The engine takes the viewport, dialog and cutscene state from its game-control
 interface. Actor circle, modal, hardcoded override and idle behavior use
 injected services pending their direct ports.

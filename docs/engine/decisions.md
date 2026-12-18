@@ -581,3 +581,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 79 · A resident destination keeps attaching pending NPCs (r2173).** [Area placement](mechanics/world/area-placement.md#deferred-npc-transfers)
   - Keep `Game.getMap(…, true)`'s `placePersistents` on a cache hit as a marked port deviation (rule 25, UE-WR-2), not remove it. Upstream places no actors on that path (Game.cpp:851–853), and an NPC that `fx_move_to_area` moved to a loaded, non-current area is then on no map, so its effect never runs again (FXOpcodes.cpp:5504–5531). The NPC is lost until eviction.
   - Measured by removing the call: one test turns red, the resident-destination transfer in `movement-effect.test.js`.
+
+- **2026-12-19 · Round 80 · A throwing script slot is caught and logged once (r2174).** [Tick loop](mechanics/runtime/tick-loop.md)
+  - Keep the catch around `GameScript.update` in `Scriptable.executeScript` as a port deviation (UE-SCR-1). Upstream has none (Scriptable.cpp:348–359), but in the port a throw is a port defect, and letting it escape would stop every other actor's scripts for that tick.
+  - Bound its log to one ERROR per script instance and message (rule 21). It used to log every tick: 20 ticks gave 20 identical lines, now 1.

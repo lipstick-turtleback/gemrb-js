@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2174-script-failure-log-bound",
+			"source": "core/Scriptable/Scriptable.cpp:348–359",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2174,
+			"notes": "A throwing script slot is caught (port deviation) and logged once per instance and message (UE-SCR-1).",
+			"tests": [
+				"packages/engine/test/r2113-round23-pins.test.js"
+			]
+		},
+		{
 			"id": "r2173-resident-destination-deviation",
 			"source": "core/Game.cpp:685–715",
 			"target": "packages/engine/src/core/Game.js",

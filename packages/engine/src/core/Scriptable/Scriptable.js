@@ -676,12 +676,21 @@ export class Scriptable {
 				try {
 					changed = script.update(continuing, done) || changed;
 				} catch (error) {
-					// Repository logging addition: upstream lets this exception escape.
-					log(
-						LogLevel.ERROR,
-						"Scriptable",
-						`Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`,
-					);
+					// Port deviation (rule 12/21, UE-SCR-1; decisions.md Round 80): Scriptable.cpp:351
+					// has no handler, so a fault in GameScript::Update ends the C++ process. Here a
+					// throw is a port defect, and catching it keeps the tick alive. It is logged once
+					// per script instance and message, because ExecuteScript runs every tick and an
+					// unbounded ERROR per script per tick floods the console (the remembered message
+					// is one string per slot, at most scriptCount of them).
+					const message = String(error?.message ?? error);
+					if (script.lastUpdateFailure !== message) {
+						script.lastUpdateFailure = message;
+						log(
+							LogLevel.ERROR,
+							"Scriptable",
+							`Script ${script.getName?.() ?? this.scriptName} failed: ${message} (repeats of this failure are not logged)`,
+						);
+					}
 				}
 				// DELIBERATE DEVIATION (r1707, docs/engine/decisions.md; rule 13/21):
 				// Scriptable.cpp:349–354 copies the Holder, so `script.reset()` only drops

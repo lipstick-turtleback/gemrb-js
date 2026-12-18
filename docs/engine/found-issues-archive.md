@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T00:20Z · Round 80 — the script-failure log is bounded (UE-SCR-1)
+
+[Tick loop](mechanics/runtime/tick-loop.md) · method: the slot loop's catch against `Scriptable.cpp:348–359`, then a 20-tick drive of a throwing slot. Round 79 (UE-WR-2) stays in the open ledger as `documented`.
+
+| id       | sev | port location                                       | oracle cite              | finding                                                                                                                                                                      | status                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | --- | --------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UE-SCR-1 | P3  | scripting · `core/Scriptable/Scriptable.js:643–650` | `Scriptable.cpp:348–359` | Every `GameScript::Update` exception is caught and logged where upstream aborts; marked in code, absent from `decisions.md`, and unbounded at one ERROR per script per tick. | fixed r2174 — the catch stays (a throw is a port defect, and ending the tick for one script would stop the game) but logs once per script instance and message; the deviation is recorded in decisions Round 80 and on [the tick loop](mechanics/runtime/tick-loop.md). Pinned by `r2113-round23-pins.test.js` "UE-SCR-1" (20 ticks, two messages → 2 lines; 20 on the old code) |
+
 ## 2026-12-18T23:50Z · Round 78 — GameData caches are case-insensitive (UE-RES-4)
 
 [Game-data tables](mechanics/resources/game-data-tables.md) · method: every upstream `ResRefMap` member (11, from a grep of `core/**/*.h`) traced to its port container and its key: 6 already folded, 1 built upper case, 4 case-sensitive (all fixed here).

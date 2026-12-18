@@ -351,3 +351,32 @@ test("SCENE23-F4: the ambient interval wraps like `interval * 1000` in tick_t", 
 	assert.match(src, /Math\.imul\(rd\.readDword\(\), 1000\) >>> 0; \/\/ ms in the engine/);
 	assert.doesNotMatch(src, /rd\.readDword\(\) \* 1000; \/\/ ms in the engine/);
 });
+
+// ---------------------------------------------------------------------------------------------
+// UE-SCR-1 — a throwing script is logged once per instance and message, not once per tick.
+test("UE-SCR-1: a script that throws every tick logs one ERROR, and a new message logs again", () => {
+	const a = new Actor({});
+	a.svc = () => ({ hasFeature: () => false, gameControl: null, game: null });
+	a.Type = ScriptableType.ST_ACTOR;
+	a.scriptName = "BROKEN";
+	a.CurrentActionInterruptible = true;
+	let message = "boom";
+	let calls = 0;
+	a.Scripts[0] = {
+		update() {
+			calls++;
+			throw new TypeError(message);
+		},
+		getName: () => "BROKEN",
+		dead: false,
+	};
+	const linesBefore = logLines.length;
+	for (let i = 0; i < 10; i++) a.executeScript(1);
+	message = "other";
+	for (let i = 0; i < 10; i++) a.executeScript(1);
+	assert.equal(calls, 20, "the script keeps being evaluated every tick");
+	const mine = logLines.slice(linesBefore).filter((l) => l.includes("Script BROKEN failed"));
+	assert.equal(mine.length, 2, `one line per distinct failure, got ${mine.length}`);
+	assert.match(mine[0], /boom/);
+	assert.match(mine[1], /other/);
+});
