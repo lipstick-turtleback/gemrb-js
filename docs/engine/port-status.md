@@ -70,7 +70,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/SDLVideo/SDL20Video.cpp` | **47.9%** | 90% | 1,121 |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 56% | 8,677 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 51% | 3,372 |
-| `core/Interface.cpp` | **52.1%** | 99% | 4,291 |
+| `core/Interface.cpp` | **51.7%** | 99% | 4,291 |
 | `core/Game.cpp` | **52.5%** | 99% | 2,621 |
 | `core/Scriptable/InfoPoint.cpp` | **53.1%** | 99% | 260 |
 | `core/Scriptable/Door.cpp` | **54.4%** | 99% | 388 |
@@ -150,7 +150,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 77 open row(s) in [`found-issues.md`](found-issues.md)
+   **Third gap — known divergences:** 75 open row(s) in [`found-issues.md`](found-issues.md)
    (6 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".

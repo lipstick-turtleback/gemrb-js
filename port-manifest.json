@@ -354,7 +354,7 @@
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/interface-music-sound.test.js"
 			],
-			"depthPercent": 52.1,
+			"depthPercent": 51.7,
 			"methodsCensus": true,
 			"portPercent": 99
 		},

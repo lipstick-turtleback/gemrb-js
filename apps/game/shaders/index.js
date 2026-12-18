@@ -15,6 +15,10 @@ import crtGuestSm from "./crt-guest-sm.glsl.js";
 import crtLottes from "./crt-lottes.glsl.js";
 import fsrEasu from "./fsr-easu.glsl.js";
 import fsrRcas from "./fsr-rcas.glsl.js";
+import jinc2 from "./jinc2.glsl.js";
+import jinc2CshiftRgb from "./jinc2-cshift-rgb.glsl.js";
+import nnedi3Pass1 from "./nnedi3-nns16-pass1-rgb.glsl.js";
+import nnedi3Pass2 from "./nnedi3-nns16-pass2-rgb.glsl.js";
 import sharpBilinearSimple from "./sharp-bilinear-simple.glsl.js";
 
 const GH = "https://github.com/libretro/glsl-shaders/blob/master";
@@ -44,8 +48,8 @@ const linear = (source) => ({ source, filter: /** @type {const} */ ("linear") })
 // every candidate compiled as GLSL ES 3.00 and was compared at device-pixel resolution.
 // Dropped: CRT-geom (its curvature bends the picture), Jinc2 (dark halos round text),
 // SABR (no visible gain), xBR-lv2/CRT-Hyllian (do not compile as ES 3.00), and
-// Pixellate/Scanline (superseded by sharp-bilinear and the flat CRTs). NNEDI3 is
-// LGPL-3.0-or-later and waits on an owner licensing decision (rule 2).
+// Pixellate/Scanline (superseded by sharp-bilinear and the flat CRTs). NNEDI3's two
+// neural passes are LGPL-3.0-or-later, shipped by owner decision (2026-12-19).
 /** @type {ShaderEntry[]} — kept sorted by cost ascending (dropdown order). */
 export const shaderRegistry = [
 	{
@@ -99,6 +103,20 @@ export const shaderRegistry = [
 		url: `${GH}/fsr/shaders/fsr-pass0.glsl`,
 		cost: 4,
 		passes: [linear(fsrEasu), linear(fsrRcas)], // fsr.glslp: pass0 viewport, pass1 source(=viewport)
+	},
+	{
+		// nnedi3/nnedi3-nns16-2x-rgb.glslp: two neural edge-directed doubling passes
+		// (1×2 then 2×1 of the source), the chroma-shift fix, then Jinc2 to the display.
+		name: "nnedi3",
+		label: "NNEDI3 2× (neural edge upscale, high-end)",
+		url: "https://github.com/libretro/glsl-shaders/tree/master/nnedi3",
+		cost: 6,
+		passes: [
+			nearest(nnedi3Pass1, { x: 1, y: 2 }),
+			nearest(nnedi3Pass2, { x: 2, y: 1 }),
+			nearest(jinc2CshiftRgb, "source"),
+			nearest(jinc2),
+		],
 	},
 ];
 

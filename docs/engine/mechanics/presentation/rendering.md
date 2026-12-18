@@ -192,8 +192,11 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
 The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
 menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and
 CRT-Lottes with its warp off (all flat, no curvature); 5xBRZ; adaptive sharpen followed by
-sharp bilinear; AMD FSR 1.0 (EASU+RCAS). CRT-geom was dropped because its curvature bends the picture,
+sharp bilinear; AMD FSR 1.0 (EASU+RCAS); NNEDI3 2× (two neural edge-directed doubling
+passes at 1×2 then 2×1 of the frame, the chroma-shift fix, then Jinc2 to the display, as
+`nnedi3-nns16-2x-rgb.glslp`). CRT-geom was dropped because its curvature bends the picture,
 Jinc2 because it puts dark halos round text, and SABR because it gave no visible gain.
-NNEDI3 2× renders well but is LGPL-3.0-or-later; it waits on an owner licensing
-decision (rule 2). Pinned by `apps/game/shader-post.test.js` and
+NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
+(2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
+credits). Pinned by `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.

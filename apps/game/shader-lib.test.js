@@ -90,3 +90,39 @@ describe("parseShaderParams", () => {
 		assert.deepEqual(parseShaderParams(undefined), {});
 	});
 });
+
+describe("shader registry", () => {
+	it("resolves every entry with its preset's filter/scale, cheapest first", async () => {
+		const { shaderRegistry, resolveShader } = await import("./shaders/index.js");
+		const costs = shaderRegistry.map((s) => s.cost);
+		assert.deepEqual(
+			costs,
+			[...costs].sort((a, b) => a - b),
+			"dropdown order is cost order",
+		);
+		for (const entry of shaderRegistry) {
+			const { passes } = await resolveShader(entry.name);
+			assert.ok(passes.length > 0, entry.name);
+			for (const p of passes) {
+				assert.ok(p.filter === "linear" || p.filter === "nearest", `${entry.name} filter`);
+				// every source compiles as GLSL ES 3.00 (the parser accepts it)
+				assert.ok(parseLibretroShader(p.source).fragmentSource.startsWith("#version 300 es\n"));
+			}
+		}
+	});
+
+	it("NNEDI3 follows nnedi3-nns16-2x-rgb.glslp: 1×2, 2×1, source, then the display", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		const { passes } = await resolveShader("nnedi3");
+		assert.deepEqual(
+			passes.map((p) => p.scale),
+			[{ x: 1, y: 2 }, { x: 2, y: 1 }, "source", "viewport"],
+		);
+		assert.ok(passes.every((p) => p.filter === "nearest"));
+	});
+
+	it("CRT-Lottes ships flat (its warp defaults off)", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		assert.deepEqual((await resolveShader("crt-lottes")).params, { warpX: 0, warpY: 0 });
+	});
+});
