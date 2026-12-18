@@ -605,3 +605,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 85 · The GameControl is stored and aliased at EnterGame, not at boot (r2178).** [Options window](mechanics/interface/options-window.md)
   - Boot still builds the one GameControl, which the host and boot wiring hold, but no longer calls `startGameControl`. `runEnterGame` does, as Interface.cpp:867 does, so before a game is entered `GetView("GC")` is empty (OPT53-7).
   - The row called the difference unreachable. It was reachable: GUILOAD's "are we ingame?" is the same probe (GUILOAD.py:133), so loading a save from the main menu showed the in-game abandon confirmation. A BG2:EE save-pipeline fixture had pinned that confirmation and now pins its absence; the spellbar harness, which skips EnterGame, calls `startGameControl` itself.
+
+- **2026-12-19 · Round 87 · OpenContainerWindow stops where a missing containr.2da raises (r2179).** [Containers](mechanics/world/containers.md)
+  - Without `containr.2da`, upstream's `LoadTable("containr", False, True)` raises (GUIScript.cpp:581–586) and the rest of `OpenContainerWindow` is skipped (Container.py:198). The port now returns at the same point with a logged ERROR instead of finishing the window (B-F1).
+  - The close site needed no change: its raise comes after the window closes and the panes return (Container.py:228–236). No shared `noerror` law was introduced, because the GUIScripts read tables through `gameData.loadTable` directly.

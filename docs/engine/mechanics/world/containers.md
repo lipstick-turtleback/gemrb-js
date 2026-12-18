@@ -181,6 +181,15 @@ arrow data and the transfer in both directions. The port verifies that the
 container and its window are available before hiding the two HUD panes, and
 releases container access when the window fails to load.
 
+The type sound and icon come from `containr.2da`, read with `noerror` off
+(`Container.py:198`). Without the table `GemRB.LoadTable` raises "Can't find
+resource" (`GUIScript.cpp:581–586`), so the rest of `OpenContainerWindow` never
+runs: the Done button gets no action or Escape key and the scroll indices are
+not reset. The port stops at the same point and logs an ERROR (B-F1, r2179;
+unreachable on a retail install). On close the raise comes after the window
+has closed and the panes are back (`Container.py:236`), so the port's logged
+skip of the CLOSE sound changes nothing a player sees.
+
 `AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
 container on the map, attaches its position, lock/trap state and key, copies
 its item records to the container's own inventory, and attaches its script.

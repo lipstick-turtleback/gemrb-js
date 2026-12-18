@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2179-containr-missing-abort",
+			"source": "GUIScripts/Container.py:197–220",
+			"target": "packages/engine/src/GUIScripts/Container.js",
+			"status": "verified",
+			"round": 2179,
+			"notes": "A missing containr.2da stops OpenContainerWindow before Done, as LoadTable's raise does (B-F1).",
+			"tests": [
+				"packages/engine/test/gui-container.test.js"
+			]
+		},
+		{
 			"id": "r2178-gamecontrol-at-entergame",
 			"source": "core/Interface.cpp:701–710, :867",
 			"target": "packages/engine/src/boot.js",

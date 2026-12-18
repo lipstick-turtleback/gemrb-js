@@ -679,6 +679,26 @@ test("Container.py open wires the BG2 loot window, scroll ranges, slot actions, 
 	}
 });
 
+test("B-F1: a missing containr.2da aborts OpenContainerWindow before Done, as the raise does (Container.py:198)", () => {
+	const world = makeWorld();
+	world.gameData.loadTable = () => null;
+	const { svc, window } = makeContainerSvc(world);
+	bindContainer(svc);
+	try {
+		assert.equal(openContainerWindow(), window, "the window was already loaded and shown");
+		assert.equal(
+			window.getControl(51).actions.get(ControlAction.Click),
+			undefined,
+			"no Done action",
+		);
+		assert.notDeepEqual(window.getControl(51).hotkey, [GEM_KEY.ESCAPE, 0, false], "no MakeEscape");
+		assert.equal(world.vars.has("LeftTopIndex"), false, "the scroll reset never ran");
+	} finally {
+		closeContainerWindow(svc);
+		bindContainer(null);
+	}
+});
+
 test("RedrawContainerWindow scrolls in column units and shades a full backpack icon (Container.py:52–105)", () => {
 	const pileRefs = Array.from({ length: 8 }, (_, i) => `A${i}`);
 	const packed = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [30 + i, `B${i}`]));
