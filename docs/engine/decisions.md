@@ -585,3 +585,8 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 80 · A throwing script slot is caught and logged once (r2174).** [Tick loop](mechanics/runtime/tick-loop.md)
   - Keep the catch around `GameScript.update` in `Scriptable.executeScript` as a port deviation (UE-SCR-1). Upstream has none (Scriptable.cpp:348–359), but in the port a throw is a port defect, and letting it escape would stop every other actor's scripts for that tick.
   - Bound its log to one ERROR per script instance and message (rule 21). It used to log every tick: 20 ticks gave 20 identical lines, now 1.
+
+- **2026-12-19 · Round 81 · An unset feature seam reads the one store (r2175).** [Game features](mechanics/runtime/game-features.md#an-unset-feature-seam-reads-the-one-store-r2175)
+  - Default every unset `hasFeature` seam to the canonical `GameFeatures` store instead of `() => false` (UE-UA-5). Upstream's `HasFeature` cannot be unset (Interface.cpp:1397–1400), and the constant-false default ran base rules silently. The sweep found 16 sites, not the row's ten.
+  - Move the store's bits from `Interface.js` to `core/globals.js` beside `GFFlags`, a structural deviation. `Scriptable.js` and `Spellbook.js` sit inside `Interface.js`'s own import graph, and importing back into it left `Scriptable` and `IE_IWD2_SPELL_*` uninitialised (113 test failures on the first attempt). `Interface.js` re-exports the four functions, so callers are unchanged.
+  - Teach `check-script-call-arity.mjs` to follow one re-export hop, bounded at two, so `SetFeature` keeps its arity through `Interface.js`.

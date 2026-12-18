@@ -31,7 +31,8 @@ import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { squaredDistance } from "../Geometry.js";
-import { GFFlags } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, GFFlags } from "../globals.js";
 import { resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -254,7 +255,7 @@ export class WorldMapControl extends Control {
 		}
 		video.blitSprite(mos, mapToScreen(new Point()));
 
-		const hasFeature = (flag) => this.services.hasFeature?.(flag) ?? false;
+		const hasFeature = (flag) => (this.services.hasFeature ?? coreHasFeature)(flag);
 
 		const potentialIndicators = [];
 		const ec = worldmap.getEntryCount();

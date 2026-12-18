@@ -324,7 +324,7 @@ Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
-`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:619`,
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:620`,
 `AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
 true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:444–454`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.

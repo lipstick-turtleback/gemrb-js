@@ -2345,7 +2345,7 @@ export function createGameDataServices(cache, opts = {}) {
 				return getAudioSpatialMonitor();
 			},
 		},
-		hasFeature: opts.hasFeature ?? (() => false),
+		hasFeature: opts.hasFeature ?? interfaceHasFeature,
 		getDictionaryValue: opts.getDictionaryValue ?? ((_name, def) => def),
 		getReputation: opts.getReputation ?? (() => 0),
 		getMaximumAbility: opts.getMaximumAbility ?? (() => 25),
@@ -2367,7 +2367,7 @@ export function createGameDataServices(cache, opts = {}) {
 			loadSymbol: services.loadSymbol,
 			resolveEffect: (effectRef) => effectRefResolver?.(effectRef) ?? -1,
 			isPST: opts.isPST ?? false,
-			hasFeature: opts.hasFeature ?? (() => false),
+			hasFeature: opts.hasFeature ?? interfaceHasFeature,
 		}); // GameData.cpp:166–168, GetItem(resname, silent)
 	return services;
 }

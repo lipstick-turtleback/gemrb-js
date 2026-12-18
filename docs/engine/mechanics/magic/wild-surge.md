@@ -118,7 +118,7 @@ Consequences worth knowing before reading a `wildmag` row:
 
 Port: `fxForceSurge` writes through the same macro
 (`packages/engine/src/plugins/FXOpcodes/handlers.js:2284–2289`) and `spellCast`
-performs the same removal (`core/Scriptable/Scriptable.js:1357–1362`). Pinned by
+performs the same removal (`core/Scriptable/Scriptable.js:1358–1363`). Pinned by
 [`wild-surge.forcesurge.test.js`](../../../tests/magic/wild-surge.forcesurge.test.js):
 the constant value, the additive and percent arms, the Parameter2-vs-Parameter1
 matchers, and the cast-time spend with its `0` / `7` controls.
@@ -256,7 +256,7 @@ Each case-'3' iteration calls the port's own `castSpell`/`castSpellPoint`, and
 those run `checkWildSurge` first (`Scriptable.cpp:1329`), so the chain really
 does reroll per iteration. One caveat remains: the `+` arm reaches
 `core->ApplySpell` through the `svc().applySpell` seam, whose bare default is a
-no-op (`Scriptable.js:384`); boot installs the real one (`boot.js:3258`), so only
+no-op (`Scriptable.js:385`); boot installs the real one (`boot.js:3258`), so only
 a `Scriptable` built without services skips that extra cast.
 
 ## Case '3' exact law (dug round 377)

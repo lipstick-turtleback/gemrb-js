@@ -233,7 +233,7 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 (`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1367–1393`), `applyGlobalTint`
 (`:1627–1640`, doc comment `:1620–1626`), `startRainOrSnow` (`:1492–1535`), `drawWeather`
 (`:1846–1861`);
-`packages/engine/src/core/TileOverlay.js:57–60` for the tile-pass tint;
+`packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 
 The port's `getGlobalTint` reads the hour through `this.time?.getHour?.(this.gameTime) ?? 0`

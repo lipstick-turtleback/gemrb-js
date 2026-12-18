@@ -102,7 +102,7 @@ remainder is then an ordinary percentage, below the subtraction: a 101 link ambu
 then 1 % of the time, and nothing spends the remainder a second time (the branch needs
 `>= 100`). The importer writes the mutated value back
 (`WMPImporter.cpp:260`), so the spend survives a save. The port keeps that order:
-`core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:186` subtracts.
+`core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:187` subtracts.
 Pinned by [`worldmap.chance.test.js`](../../../tests/world/worldmap.chance.test.js).
 
 ## 3. The link record — 216 bytes (`WMPImporter.cpp:169–182`)
@@ -166,7 +166,7 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
 - **Cost.** The route search accumulates `DistanceScale × 4` per traversed link
   (`WorldMap.cpp:301–310`, inside `CalculateDistances`, `:248–316`); `GetDistance` then just
   reads the precomputed `Distances[]` (`:483–490`). The port mirrors both
-  (`core/WorldMap.js:347` for the accumulation, `:522–527` for `getDistance`).
+  (`core/WorldMap.js:348` for the accumulation, `:522–527` for `getDistance`).
 - **Route search.** `WorldMap::CalculateDistances` (`WorldMap.h:148`) first refreshes
   reachability and visibility (`:250–252`), then returns early for direction `NONE` (`:253–255`),
   and relaxes every walkable neighbour; a link is followed only when the destination's status is
@@ -228,7 +228,7 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 - **The roll and the spend are pinned** (`worldmap.chance.test.js`): `getEncounterLink` rolls a
   scripted `rand(0, 99)` link by link — 0 loses at 0, 5 wins at 4 and loses at 5, 100 wins at
   99 — and leaves the stored chance alone; the map window's `≥ 100 → −100` step
-  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:186`) runs only after a winning roll, so 100
+  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:187`) runs only after a winning roll, so 100
   spends to 0 and 101 to 1. What is _not_ pinned is the shipped link graph itself: the test
   builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the

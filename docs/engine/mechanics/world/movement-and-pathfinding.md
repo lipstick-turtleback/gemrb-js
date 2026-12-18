@@ -432,7 +432,7 @@ multiplies y by 0.75 (the isometric projection) and, when the point is unreachab
 arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — up to
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
-(`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:212`) owns the law and
+(`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
 `boot.js` injects the loaded table (`boot.js:4648–4651`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8504–8509`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned

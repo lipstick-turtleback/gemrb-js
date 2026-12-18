@@ -36,9 +36,11 @@ import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { CursorFeedback } from "../GUI/WindowManager.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
 	checkItemType,
+	hasFeature as coreHasFeature,
 	getAmbientManager,
 	getConfig,
 	getGuiScriptEngine,
@@ -369,7 +371,10 @@ function restActor(sender, restoreSpells) {
  */
 function itemCoreSvc(runtime) {
 	const gameData = runtime?.gameData ?? runtime?.matching?.game?.services?.gameData ?? null;
-	const svc = readItemServices({ gameData, hasFeature: (f) => runtime?.hasFeature?.(f) ?? false });
+	const svc = readItemServices({
+		gameData,
+		hasFeature: (f) => (runtime?.hasFeature ?? coreHasFeature)(f),
+	});
 	return { ...svc, sanitizeItem: (item) => sanitizeItem(item, svc) };
 }
 

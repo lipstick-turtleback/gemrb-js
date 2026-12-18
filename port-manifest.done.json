@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2175-feature-seam-default",
+			"source": "core/Interface.cpp:1387–1400",
+			"target": "packages/engine/src/core/globals.js",
+			"status": "verified",
+			"round": 2175,
+			"notes": "Unset hasFeature seams default to the one GameFeatures store, now in globals.js and re-exported by Interface.js (UE-UA-5).",
+			"tests": [
+				"packages/engine/test/r2175-feature-seam-default.test.js"
+			]
+		},
+		{
 			"id": "r2174-script-failure-log-bound",
 			"source": "core/Scriptable/Scriptable.cpp:348–359",
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",

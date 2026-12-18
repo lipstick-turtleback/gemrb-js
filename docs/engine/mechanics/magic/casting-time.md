@@ -142,7 +142,7 @@ another spell.
   through `DirectlyCastSpell(Point)`, which passes `instant = true, noInterrupt = true`
   (`:1231`, `:1253`), so op 146 and the other internal casts never dirty the aura.
 - Item use arms the same cooldown (`Actor::UseItemPoint` `:9513,9525`, `Actor::UseItem`
-  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:10843,10839,10916,10930`).
+  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:10847,10843,10920,10934`).
 - `Scriptable::Update` decrements it once per tick while it is non-zero (`:165`), so the recovery
   is 100 ticks — a different number from the 90-tick round the casting time uses.
 - `Scriptable::AuraPolluted` (`:1626–1642`) reports `false` for a non-actor and for a clean aura;
@@ -157,15 +157,15 @@ another spell.
   [`casting-time.aura.test.js`](../../../tests/magic/casting-time.aura.test.js) drives the
   real `spellCore` with the same aura on both sides of the marker.
 
-Port: `Scriptable.js:1889,1931` (assignment), `:476` (decrement), `:1029–1040`
+Port: `Scriptable.js:1890,1932` (assignment), `:476` (decrement), `:1029–1040`
 (`auraPolluted`), `GSUtils.js:1895,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
 chain, including that the assignment reads `attack_round_size` and not `round_size`.
 
 ## Port mapping
 
-`Scriptable.spellCast` (`Scriptable.js:1298–1402`) computes the delay for both actor- and
+`Scriptable.spellCast` (`Scriptable.js:1299–1403`) computes the delay for both actor- and
 point-targeted casts. It resolves the cap from the caster's effect queue and reads mental speed as
-signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1334`) uses the resulting
+signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1335`) uses the resulting
 delay as the glow's duration (`Scriptable.cpp:1384–1391`).
 
 ### Spell lookup during scripted casts
@@ -198,7 +198,7 @@ gamedata->GetSpell(SpellResRef);` then `Spell spl(*splBase)` (`:1348–1349`), b
 - **The surge check** fetches the record once (`:1444`) and frees it on the HLA/trigger early
   return (`:1447`) and at the end (`:1491`) — but **not** on the taming-opcode early return
   (`:1451–1453`), which is an upstream leak, not a law. The port does not reproduce it: its
-  clone/free pair is a `try/finally` (`Scriptable.js:1758–1761`) and releases on that arm too.
+  clone/free pair is a `try/finally` (`Scriptable.js:1759–1762`) and releases on that arm too.
 
 The `SpellResRef` value itself outlives the cast that set it; that lifetime is
 [spellcasting.md](spellcasting.md)'s, not this page's.

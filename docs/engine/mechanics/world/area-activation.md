@@ -284,7 +284,7 @@ and `RestorePartyLocations`, including forced uncached return trips. The focused
 travel/escape tests cover those paths. `TeleportParty` remains headless-only because the shipped `action.ids` does not
 define the symbol (452 symbols in BG2:EE, BG:EE and IWD:EE alike; measured
 2026-12-14), so no script can name it and only the headless tests reach the
-handler at `ActionLinks.js:3234–3244`. The forced AR0603 probe completed
+handler at `ActionLinks.js:3239–3249`. The forced AR0603 probe completed
 preparation, map load, party transfer and selection, but headless Chromium then
 stopped delivering animation frames while every host suspension gate was clear
 and the engine was unpaused. A manually delivered frame completed the host

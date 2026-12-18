@@ -37,7 +37,8 @@ import {
 	MAX_TRIGGERS,
 } from "../GameScript/ScriptFlags.js";
 import { DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
-import { GFFlags, setBits, strtosigned } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { error, log, logData } from "../Logging/Logging.js";
@@ -289,7 +290,7 @@ const MAX_ACTIONS_PER_TICK = 1000;
 export class Scriptable {
 	constructor(type, services = {}) {
 		this.services = services;
-		const hasFeature = services.hasFeature ?? (() => false);
+		const hasFeature = services.hasFeature ?? coreHasFeature;
 		this.startActive = hasFeature(GFFlags.START_ACTIVE);
 		this.third = hasFeature(GFFlags.RULES_3ED);
 		this.pst_flags = hasFeature(GFFlags.PST_STATE_FLAGS);

@@ -137,7 +137,7 @@ open by design and one is gated:
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
 (`boot.js:8201`) refuses a session that already holds a game — "Save loading requires a fresh game"
 (`boot.js:8205–8206`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
-the flag pump drops the queued follow-up actions (`Interface.js:3943–3944`). In GemRB, `LoadGame` swaps the
+the flag pump drops the queued follow-up actions (`Interface.js:3933–3934`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
 a quick-load with no restart — meets the refusal. Ledger BO-7.
@@ -283,7 +283,7 @@ the callback moving with the instance).
 - `Interface::QuitGame` (`Interface.cpp:2476–2496`) stops the cutscene, hard-ends the music, stops the
   ambients, then `game.reset()` + `worldmap.reset()`, `SetNextScript("Start")` only when
   `BackToMain`, and `GSUpdate(true)`. The port's `quitGame` seam list was complete except the Game
-  reset: `gameReset` was declared, read at `Interface.js:1480`, and **never supplied by any caller**
+  reset: `gameReset` was declared, read at `Interface.js:1488`, and **never supplied by any caller**
   (`grep -rn gameReset packages/engine/src` = 3 hits, all inside `Interface.js`). A quit therefore left
   the dead session's Game alive — roster, area graph and `protagonistMode` (a `No` from a game over
   disables the next session's `EveryoneDead`) — where upstream has no Game object at all. The flag pump

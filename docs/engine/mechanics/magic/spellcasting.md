@@ -20,7 +20,7 @@ are separate state, `memorizeSpell` respects the slot limit, and
 `haveSpell(resref, flags)` walks the memorized copies — a copy whose usable
 flag is clear does not count, and `HS_DEPLETE` spends it (the "does
 `HaveSpell` ignore the flag" question this page used to raise is answered by
-the flag argument itself, `core/Spellbook.js:401–418`; `Spellbook.cpp:281–301`).
+the flag argument itself, `core/Spellbook.js:402–419`; `Spellbook.cpp:281–301`).
 Casting depletes through the same code (`depleteSpell`, sorcerer level
 pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
@@ -76,7 +76,7 @@ defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
 record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
-port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1142–1152`) and
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1143–1153`) and
 [`spellcasting.split.test.js`](../../../tests/magic/spellcasting.split.test.js) pins the observable
 law: two casts of one cached record leave it byte-for-byte unchanged.
 
@@ -126,7 +126,7 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1031,
 :1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget` (32,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
-`core/GUI/GameControl.js:2428–2432` and `core/GUI/GameControl.js:2899–2901`.
+`core/GUI/GameControl.js:2430–2434` and `core/GUI/GameControl.js:2901–2903`.
 `core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2042`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)

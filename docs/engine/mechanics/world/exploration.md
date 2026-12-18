@@ -178,11 +178,11 @@ link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. GemRB.js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:533–537`, feeding the
-`TravelTime` caption at `core/GUI/WorldMapControl.js:447`), visit state is
-written as areas are reached (`core/WorldMap.js:540`), and ambush resolution
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:534–538`, feeding the
+`TravelTime` caption at `core/GUI/WorldMapControl.js:448`), visit state is
+written as areas are reached (`core/WorldMap.js:541`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control
-(`core/GUI/WorldMapControl.js:186–215`). Both shipped installs carry a WMP —
+(`core/GUI/WorldMapControl.js:187–216`). Both shipped installs carry a WMP —
 BG2:EE's `WORLDMAP.WMP` has 32 areas and 1,315 links, the classic demo's has
 26 and 141 — so the browser test can read either instead of supplying
 synthetic map data. `core/WorldMap.cpp:248–315,361–395`,

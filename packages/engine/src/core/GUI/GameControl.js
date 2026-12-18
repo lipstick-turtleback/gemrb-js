@@ -32,8 +32,10 @@ import { SpecialSpell } from "../GameData.js";
 import { moveBetweenAreasCore } from "../GameScript/GSUtils.js";
 import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	cheatEnabled,
+	hasFeature as coreHasFeature,
 	EventFlags,
 	getConfig,
 	getDictionary,
@@ -2068,7 +2070,7 @@ export class GameControl extends View {
 		}
 		// "heh, i found no better place"
 		this.services.closeCurrentContainer?.();
-		const floatMenu = this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) ?? false;
+		const floatMenu = (this.services.hasFeature ?? coreHasFeature)(GFFlags.HAS_FLOAT_MENU);
 		const conv = this.convertPointFromScreen(new Point(me.x, me.y));
 		let p = new Point(conv.x + this.viewport.x, conv.y + this.viewport.y);
 		const isDoubleClick = me.repeats === 2;

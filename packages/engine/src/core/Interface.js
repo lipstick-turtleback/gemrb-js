@@ -49,7 +49,15 @@ import { Tooltip } from "./GUI/Tooltip.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
 import { WindowFlags } from "./GUI/Window.js";
 import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
-import { BitOp, GFFlags, strtounsigned } from "./globals.js";
+import {
+	BitOp,
+	clearFeature,
+	GFFlags,
+	hasFeature,
+	setFeature,
+	setGameFeatures,
+	strtounsigned,
+} from "./globals.js";
 import { GEMRB_STRING } from "./InterfaceConfig.js";
 import {
 	IE_INV_ITEM,
@@ -3038,28 +3046,10 @@ export function getEffect(resname, level, p, seams = {}) {
 	return effect;
 }
 
-// Interface::GameFeatures (Interface.h:306) — canonical GFFlags store.
-let gameFeatures = new Set();
-
-/** Bulk install of the flags parsed from [resources] (LoadGemRBINI :1584–1591). */
-export function setGameFeatures(flags) {
-	gameFeatures = flags instanceof Set ? flags : new Set(flags ?? []);
-}
-
-/** Interface::SetFeature (Interface.cpp:1387–1390). */
-export function setFeature(flag) {
-	gameFeatures.add(flag);
-}
-
-/** Interface::ClearFeature (Interface.cpp:1392–1395). */
-export function clearFeature(flag) {
-	gameFeatures.delete(flag);
-}
-
-/** Interface::HasFeature (Interface.cpp:1397–1400). */
-export function hasFeature(flag) {
-	return gameFeatures.has(flag);
-}
+// Interface::GameFeatures (Interface.h:306) and SetFeature/ClearFeature/HasFeature
+// (Interface.cpp:1387–1400) live in globals.js beside GFFlags (UE-UA-5: modules this file's
+// import graph loads read the same store without a cycle); re-exported as Interface's API.
+export { clearFeature, hasFeature, setFeature, setGameFeatures };
 
 // Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
 const musiclist = [];
@@ -3535,7 +3525,7 @@ export function readItemServices(services = {}) {
 		resolveRandomItem: (itm) => gameData?.resolveRandomItem?.(itm) ?? true,
 		getItem: services.getItem ?? ((ref, silent) => gameData?.getItem?.(ref, silent) ?? null),
 		freeItem: services.freeItem ?? ((itm, ref, free) => gameData?.freeItem?.(itm, ref, free)),
-		hasFeature: services.hasFeature ?? (() => false),
+		hasFeature: services.hasFeature ?? hasFeature,
 	};
 }
 
@@ -5069,7 +5059,7 @@ export function destroyInterface() {
 	iniConfig = "baldur.ini";
 	textCursorResRef = "";
 	spellCoreStore = null;
-	gameFeatures = new Set();
+	setGameFeatures(new Set());
 	musiclist.length = 0;
 	loadedFonts.clear();
 	textFontResRef = "";

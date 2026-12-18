@@ -73,7 +73,7 @@ Post-load merges, in GemRB's order:
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8949–8983`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8953–8987`,
   `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -155,7 +155,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10020–10050`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10024–10054`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
@@ -374,7 +374,7 @@ index, its rows 1..N are that index's replacement gradients, the pick is a unifo
 back to the first column's browns (`:787–799`). **The table is not absent**: both
 the BG2 demo and BG2:EE index `randcolr.2da` (type `0x3F4`), measured by
 [the palette measurement test](../../../tests/presentation/avatar-selection.palette.test.js),
-so this is a live path; the port implements it (`CREImporter.js:101–135`).
+so this is a live path; the port implements it (`CREImporter.js:102–136`).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and

@@ -23,7 +23,8 @@
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
-import { readItem, readItemServices } from "../../core/Interface.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { isStar, makeVariable, resRefEquals } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -596,7 +597,7 @@ export function importCreature(
 	if (parsed.shortStrRef !== 0xffffffff) actor.ShortStrRef = parsed.shortStrRef;
 	// GetActor portrait transforms (CREImporter.cpp:872–885): EE rewrites the small
 	// portrait's last byte to 'S'; non-EE defaults empty portraits to "NONE".
-	const ee = services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) ?? false;
+	const ee = (services.hasFeature ?? coreHasFeature)(GFFlags.HAS_EE_EFFECTS);
 	actor.SmallPortrait = parsed.smallPortrait ?? "";
 	actor.LargePortrait = parsed.largePortrait ?? "";
 	if (ee) {
@@ -798,7 +799,7 @@ export function exportCreature(actor, services = {}) {
 		throw new UnsupportedFormatError(`Cannot write CRE version ${version}`);
 	}
 	const isPst = version === CREVersion.V1_2;
-	const hasFeature = services.hasFeature ?? (() => false);
+	const hasFeature = services.hasFeature ?? coreHasFeature;
 	const base = actor.BaseStats;
 	const cre = new Cre();
 	const ignoredPst = actor.ignoredFields ?? {};

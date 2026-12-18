@@ -286,7 +286,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1141–1149`).
+  halves (`GAMImporter.js:1142–1150`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed

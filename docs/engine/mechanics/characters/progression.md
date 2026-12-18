@@ -272,7 +272,7 @@ triggers write it, merchant buys and donations read it, `GetReaction`
 (`core/GameScript/GSUtils.js:301`, pinned by `batch71-reaction.test.js`)
 applies the charisma/reputation reaction with upstream's own clamped
 `rmodchr` quirk, and the value rides the GAM in both directions
-(`plugins/GAMImporter/GAMImporter.js:152,:361`) — a save round-trips it and
+(`plugins/GAMImporter/GAMImporter.js:153,:362`) — a save round-trips it and
 the paladin-fall check reacts to it. What stays outside the engine is
 data/script territory: automatic crime consequences and companion barks,
 which the game's own scripts drive. [Store reputation and donations](../items/commerce.md) ·

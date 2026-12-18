@@ -17,7 +17,8 @@ import {
 	MAZE_ENTRY_SIZE,
 } from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
-import { getBeastsIni } from "../../core/Interface.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, getBeastsIni } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -294,7 +295,7 @@ export function exportGame(game, services) {
 	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
 	// from the ARE/CHR path at `0x3B` (small portrait), the IWD magical⇄undroppable remap was
 	// skipped and FixSaveFlags took the non-EE branch (CRE-27-1, r2117).
-	const hasFeature = services.hasFeature ?? game.svc?.().hasFeature ?? (() => false);
+	const hasFeature = services.hasFeature ?? game.svc?.().hasFeature ?? coreHasFeature;
 	// ... and the CRE writer needs the resolved one, not just the injected one.
 	const putActor =
 		services.putActor ?? ((actor) => putCreature(actor, { ...services, hasFeature }));

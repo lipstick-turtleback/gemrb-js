@@ -10,7 +10,7 @@ GemRB `core/Interface.cpp:418–428,1387–1399,1497–1513,1584–1591`. After 
 
 The game_flags array maps enum ordinals to INI keys. For each ordinal read the Boolean with default false, then explicitly set or clear that slot. Treat these numbers as array indices. A single 32-bit mask cannot store them. Reapplying a shorter setup clears omitted features. Later calls to SetFeature or ClearFeature can change individual values. The matrix below is the initial state before such changes.
 
-In [GemRB.js boot](../../../../packages/engine/src/boot.js) lines 2476–2496 (`loadGemRBINI`) and 2876–2880 (its call, the feature read and `setGameFeatures`) the setup comes from a type-indexed vendored collection. An unknown collection logs a warning and uses bg2 (`boot.js:2480–2490`). A selected collection that is present but carries no `gemrb.ini` string throws (`:2488–2490`): the fallback picks the set, not the property. Every shipped type is keyed — bg1 `boot.js:2437`, bg2 `:2437`, iwd `:2441`, how `:2446`, the EE types after them — so bg1, iwd and how each get their own setup, and the columns below are each type's shipped values. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../../tests/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted map entry fails the test. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
+In [GemRB.js boot](../../../../packages/engine/src/boot.js), `loadGemRBINI` reads the `gemrb` INI resref through the search path, as `Interface.cpp:1499` does, so a `gemrb.ini` in the game's `override/` beats the mounted `unhardcoded/<GameType>` copy (UE-UA-3, r2171). The mount is the game's own set, so every shipped type reads its own setup; only a type whose search path has no copy falls back to the type-indexed vendored map, with a warning, and an unknown type there uses bg2's. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../../tests/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted entry fails the test. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
 
 ## Non-Boolean settings
 
@@ -166,6 +166,20 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 | EfficientORTrigger off in every column | The script interpreter still evaluates subsequent triggers inside a successful OR block. An implementation using short-circuit Boolean expressions can lose side effects.                                                                      |
 
 Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–897`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
+
+## An unset feature seam reads the one store (r2175)
+
+Upstream has one `GameFeatures` bitset on `Interface` (`Interface.h:306`), and `HasFeature`
+(`Interface.cpp:1397–1400`) can never be missing. The port injects `hasFeature` as a seam, and 16
+seams across `core/` and `plugins/` used to default an unset seam to `() => false`. A store, tile
+overlay, world map or CRE read built without the seam then ran the base rules whatever `gemrb.ini`
+said (UE-UA-5). Each now defaults to the canonical store. Its bits live in `core/globals.js` beside
+`GFFlags`, a structural deviation: `Scriptable.js` and `Spellbook.js` are loaded by `Interface.js`'s
+own import graph, so an import back into it left their classes and constants uninitialised.
+`Interface.js` imports and re-exports `setGameFeatures`/`setFeature`/`clearFeature`/`hasFeature`, so
+its API is unchanged. Pinned by `r2175-feature-seam-default.test.js`, which drives
+`Store.acceptableItemType` without a seam under both feature sets and scans `src/` for any
+constant-false fallback.
 
 ## A feature flag is read live, never cached in a field (r2116)
 

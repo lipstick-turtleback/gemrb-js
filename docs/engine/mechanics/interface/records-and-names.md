@@ -20,7 +20,7 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 `ImportFile.py:49` and `LevelUp.py:84` rely on that.
 
 **The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
-`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1099–1121`), so a
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1100–1122`), so a
 label written as `setText(actor.getName())` prints the long name even when the line above it says
 `GetPlayerName (pc, 0)`.
 

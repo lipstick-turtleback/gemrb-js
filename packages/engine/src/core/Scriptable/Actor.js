@@ -44,8 +44,10 @@ import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
+	hasFeature as coreHasFeature,
 	EventFlags,
 	getGroundCircle,
 	applySpellPoint as interfaceApplySpellPoint,
@@ -3094,7 +3096,7 @@ export class Actor extends Movable {
 			// w9-SCRIPTABLE-6). `iwd2fx` is the IWD2 special-feature latch upstream keys off
 			// HasFeature(GFFlags::ENHANCED_EFFECTS), EffectQueue.cpp:68.
 			third: this.third,
-			iwd2fx: this.services.hasFeature?.(GFFlags.ENHANCED_EFFECTS) ?? false,
+			iwd2fx: (this.services.hasFeature ?? coreHasFeature)(GFFlags.ENHANCED_EFFECTS),
 			pstflags: this.pst_flags,
 			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
@@ -8723,7 +8725,9 @@ export class Actor extends Movable {
 		const inAudibleRange =
 			this.services.withinAudibleRange ??
 			((a, dest) =>
-				withinAudibleRange(a, dest, { hasFeature: (f) => this.services.hasFeature?.(f) ?? false }));
+				withinAudibleRange(a, dest, {
+					hasFeature: (f) => (this.services.hasFeature ?? coreHasFeature)(f),
+				}));
 		if (this.Timers.nextComment && !this.immobile() && inAudibleRange(this, listener)) {
 			const strref = this.getVerbalConstant(Verbal.Existence1, 5);
 			if (strref == null || strref === -1) {

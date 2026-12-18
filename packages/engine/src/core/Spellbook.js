@@ -18,7 +18,8 @@
  */
 
 import { SpecialSpell } from "./GameData.js";
-import { GFFlags } from "./globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -187,7 +188,7 @@ export class Spellbook {
 		// book count and IWD2 flag. r1686 W10-FXA-12: only boot.js called it, so a
 		// `new Spellbook()` made earlier (tests, tools, an embedding host) silently kept
 		// 3 book types and IWD2Style=false.
-		if (!SBInitialized) Spellbook.initializeSpellbook(services.hasFeature ?? (() => false));
+		if (!SBInitialized) Spellbook.initializeSpellbook(services.hasFeature ?? coreHasFeature);
 		this.services = services;
 		/** @type {CRESpellMemorization[][]} */
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);

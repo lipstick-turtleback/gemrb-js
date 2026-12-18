@@ -16,7 +16,8 @@
 // Deviations: the VideoDriver (BlitGameSprite), the Game global tint and
 // core->HasFeature are injected via options; the raster is the host's.
 
-import { GFFlags } from "./globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, GFFlags } from "./globals.js";
 import { Point } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
@@ -29,7 +30,7 @@ export class TileOverlay {
 		this.tiles = []; // TileOverlay.h:17
 		this._videoDriver = options.videoDriver ?? null;
 		this.game = options.game ?? null;
-		this.hasFeature = options.hasFeature ?? (() => false);
+		this.hasFeature = options.hasFeature ?? coreHasFeature;
 	}
 
 	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */

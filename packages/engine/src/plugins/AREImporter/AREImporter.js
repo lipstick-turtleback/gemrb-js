@@ -23,7 +23,8 @@ import {
 } from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
-import { readItem, readItemServices } from "../../core/Interface.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -349,7 +350,7 @@ export function importArea(record, deps = {}) {
 	// AREImporter.cpp:802–993: engine doors own the flags, names, outlines and
 	// impeded search cells. The WED tile art is projected separately by the host.
 	for (const e of entities.doors ?? []) {
-		const door = new Door({ ...map.services, hasFeature: hasFeature ?? (() => false) });
+		const door = new Door({ ...map.services, hasFeature: hasFeature ?? coreHasFeature });
 		door.setScriptName(e.longName);
 		door.OriginalName = e.longName; // AREImporter.cpp:951
 		door.setName(e.shortName);
@@ -640,7 +641,7 @@ const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 })
  * @param {{ game?: object, hasFeature?: Function, putActor?: Function }} [services]
  */
 export function exportArea(map, services = {}) {
-	const hasFeature = services.hasFeature ?? map.services.hasFeature ?? (() => false);
+	const hasFeature = services.hasFeature ?? map.services.hasFeature ?? coreHasFeature;
 	// core->config.UseAsLibrary (AREImporter.cpp:1812): a library area keeps its own
 	// LastSaveTime instead of the running game's clock.
 	const useAsLibrary = services.useAsLibrary ?? map.services.useAsLibrary ?? false;
