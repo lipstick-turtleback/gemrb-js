@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags } from "../globals.js";
+import { Color } from "../RGBAColor.js";
 import { Control, ControlType } from "./Control.js";
 import { labelFeature } from "./GUIScriptInterface.js";
 import {
@@ -31,8 +32,11 @@ export class Label extends Control {
 		this.ControlType = ControlType.LABEL;
 		this.font = font;
 		this.text = "";
-		this.textColor = null;
-		this.bgColor = null;
+		// Label.h:56 `Font::PrintColors colors` is value-initialised: both are Color()
+		// = {0,0,0,0} (RGBAColor.h:15–17, Font.h:82–85), never absent. Null defaults
+		// crashed the UseColor print of a label whose background was never set.
+		this.textColor = new Color();
+		this.bgColor = new Color();
 		// Label.cpp:18–23 — center/middle, then the label ignores events entirely,
 		// then the initial string goes through SetText (lowercase pass included).
 		this.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);

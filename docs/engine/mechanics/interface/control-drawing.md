@@ -256,7 +256,9 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
 
 - **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
-  colors (the plain white pass). The ctor centres it
+  colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`
+  (`Label.h:56`, `Font.h:82–85`), so a label recoloured with only a foreground prints
+  over a transparent background (LBL64-1). The ctor centres it
   (`CENTER|MIDDLE`, `Label.cpp:19–21`, plus `IgnoreEvents`) and `SetAlignment`
   (`:52–65`) derives the auto flags from the frame height against
   `font.LineHeight`: `frame.h <= LineHeight` (or no font) → `IE_FONT_SINGLE_LINE`;

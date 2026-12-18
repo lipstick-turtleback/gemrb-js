@@ -106,6 +106,27 @@ test("pcf_gold pools party gold unless used as a library (Actor.cpp:1277–1287)
 	assert.equal(b.BaseStats[IE.IE_GOLD], 7);
 });
 
+test("the first RefreshEffects of a party member runs pcf_gold (Actor.cpp:2858–2864, LI57-2)", () => {
+	// A restored PC with carried gold donates it on its first refresh after a load:
+	// `first` runs every post-change function regardless of the stat's change. This is
+	// upstream's GemRB-only donation, not a load defect.
+	let pool = 0;
+	const game = { addGold: (g) => (pool += g), infravision() {} };
+	const pc = mkActor({ game });
+	pc.InParty = 1;
+	pc.BaseStats[IE.IE_GOLD] = 100;
+	pc.refreshEffects();
+	assert.equal(pool, 100);
+	assert.equal(pc.BaseStats[IE.IE_GOLD], 0);
+	pc.refreshEffects();
+	assert.equal(pool, 100, "an unchanged stat runs no post-change function after the first pass");
+	const npc = mkActor({ game });
+	npc.BaseStats[IE.IE_GOLD] = 40;
+	npc.refreshEffects();
+	assert.equal(npc.BaseStats[IE.IE_GOLD], 40, "outside the party the purse is untouched");
+	assert.equal(pool, 100);
+});
+
 test("pcf_reputation: rangers fall at the cut-off unless fallen.2da exempts the kit (Actor.cpp:904–931)", () => {
 	const fell = [];
 	const exempt = { value: 1 };

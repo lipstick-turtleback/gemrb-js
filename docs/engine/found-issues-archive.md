@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T16:30Z · Round 64 — char19-F3 and LBL64-1 fixed, LI57-2 disproven
+
+[Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · [commerce](mechanics/items/commerce.md) · [window drawing](mechanics/interface/window-drawing.md)
+
+| char19-F3 | P3 | `PortraitWindow.js` HP label + its recolour | `PortraitWindow.py:234` (`Button.CreateTextArea`), `:79` (`SetColor(color, TA_COLOR_NORMAL)`) | IWD's portrait HP label is a `Label` where upstream builds an `IE_GUI_TEXTAREA`, and the per-severity recolour never sets `UseColor`, so it does not draw. Fix shape: build the TextArea through the CHU helper and recolour with `setColor(color, TA_COLOR_NORMAL)`; re-check the IWD portrait CHU ids first. | fixed r2158, r1876-portrait-branches.test.js — IWD builds the TextArea and recolours TA_COLOR_NORMAL; the EE Label addition now carries UseColor |
+| LBL64-1 | P2 | core/GUI/Label.js | Label.h:56, Font.h:82–85, RGBAColor.h:15–17 | A Label defaulted both colours to null, so a UseColor print of a label recoloured with only a foreground dereferenced a null background. hud-entergame.test.js crashed once char19-F3 set UseColor. Upstream value-initialises both to Color(). | fixed r2158, gui-button-label.test.js and hud-entergame.test.js |
+| LI57-2 | P3 | `core/Scriptable/Actor.js:11587–11596` (`pcf_gold`) | `Actor.cpp:1277–1287` (`post_change_functions[IE_GOLD]`) | A restored party member's carried gold lands in the purse on a load (4 242 + 100 → 4 342 + 0), which a direct `BaseStats[IE_GOLD]` restore must not do. It does not compound (the purse is re-seeded from the GAM) and it fires in 9/9 uninstrumented runs but 0/4 instrumented ones, so the firing caller is not isolated yet. | **disproven r2158** — `RefreshEffects(first, …)` runs every post-change function on an actor's first pass (Actor.cpp:2858–2864), and a GAM party member's first pass after the swap has `InParty` set, so upstream donates the same gold. The instrumented runs perturbed the first refresh. Pinned in actor-pcfs.test.js; r2209-save-state-matrix.test.js records the same law |
+
 ## 2026-12-18T15:30Z · Round 63 — CHU outcome checks
 
 [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)

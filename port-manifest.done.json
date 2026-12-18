@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2158-portrait-hp-text",
+			"source": "GUIScripts/PortraitWindow.py:79,231–237 + core/Scriptable/Actor.cpp:2858–2864",
+			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",
+			"status": "verified",
+			"round": 2158,
+			"notes": "IWD portrait HP text is a TextArea recoloured through TA_COLOR_NORMAL; EE label prints its colour; first-refresh gold donation pinned.",
+			"tests": [
+				"packages/engine/test/r1876-portrait-branches.test.js",
+				"packages/engine/test/actor-pcfs.test.js"
+			]
+		},
+		{
 			"id": "r2157-chu-outcomes",
 			"source": "GUIScripts/GUIMG.py:216 + core/Spellbook.cpp:746–761",
 			"target": "packages/engine/src/GUIScripts/GUIMG.js",

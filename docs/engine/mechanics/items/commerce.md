@@ -102,6 +102,13 @@ largest shipped sale credits 24 750 gp and the only 10^9-price item is carried b
 resource). Pinned by `r2142-round48-party-gold.test.js`, whose last case fails the day a GUI page
 touches the field again.
 
+A party member's carried gold (`BaseStats[IE_GOLD]`) is not a second purse. `pcf_gold`
+(`Actor.cpp:1277–1287`, a GemRB-only rule) moves it into `PartyGold` whenever the post-change
+function runs for a party member, and `RefreshEffects(first, …)` runs every post-change function
+on the actor's first pass (`Actor.cpp:2858–2864`). A save holding 4 242 party gold plus 100
+carried therefore loads as 4 342 plus 0, upstream and here (LI57-2 disproven, pinned in
+`actor-pcfs.test.js`). `UseAsLibrary` disables the donation.
+
 The **container deposit** shares the shop arm's vanish rule (`GUIScript.cpp:7588–7593`): the
 item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it into the store —
 "well, it shouldn't be sold at all, but if it is here it will vanish!!!". The selected bit is

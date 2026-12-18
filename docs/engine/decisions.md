@@ -519,3 +519,9 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 63 · CHU outcome checks (r2157).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
   - Check each CHU event against game state outside the clicked control. `tools/chu-outcomes.mjs` backs `chu:live --outcomes`.
   - Keep preparation off the shared sorcerer book. This deliberately deviates from GUIMG.py line 216. Spellbook.cpp lines 746–761 still allow the extra copies that charging needs.
+
+- **2026-12-18 · Round 64 · portrait HP text and LI57-2 (r2158).** [Commerce](mechanics/items/commerce.md) · [window drawing](mechanics/interface/window-drawing.md)
+  - Build the IWD portrait HP text as upstream's TextArea (PortraitWindow.py:231–237) and recolour `TA_COLOR_NORMAL`. Give the EE Label addition `UseColor`, so the severity colour it was added for actually prints (char19-F3).
+  - Default Label colours to `Color()` as Label.h line 56 value-initialises them. The null defaults crashed the first UseColor label without a background (LBL64-1).
+  - A party member's carried gold donates on its first refresh after a load. Upstream runs every post-change function when `first` is set (Actor.cpp:2858–2864). Keep the donation and pin it through `refreshEffects`.
+  - Defer PR57-7. Routing `GemRB.LoadGame` through `SetupLoadGame` needs a host load-boundary pass, because `apps/game` reloads the page bound to the slot (r1314).

@@ -326,7 +326,12 @@ the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded w
 238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
 (control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for
 IWD1/IWD2 only; the EEs print it on every portrait, with EE's standard UI font
-because `fonts.2da` ships no `NUMFONT` row. See the 2026-12-02 decision
+because `fonts.2da` ships no `NUMFONT` row, in a Label that carries `UseColor` so the
+band colour prints (`Label.cpp:25–33`). On IWD1/IWD2 the text is upstream's
+`Button.CreateTextArea(99 + i, x, y, w, 10, "NUMFONT")`, a TextArea subview of the
+portrait with a `ColorBlackish` background, recoloured through `SetColor(color,
+TA_COLOR_NORMAL)` (`PortraitWindow.py:79,231–237`). Before r2158 both paths used a Label
+without `UseColor`, so the band colour never drew (char19-F3). See the 2026-12-02 decision
 ([`2026-11-30-to-12-03.md` "BG2:EE portrait pane"](../../archive/decisions/2026-11-30-to-12-03.md#2026-12-02--bg2ee-portrait-pane-authored-ai-art-and-the-ee-hp-label)).
 
 The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame

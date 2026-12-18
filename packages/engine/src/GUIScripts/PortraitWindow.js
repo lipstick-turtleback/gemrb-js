@@ -8,6 +8,8 @@ import {
 	registerScriptableControl,
 	viewAddAlias,
 } from "../core/GUI/GUIScriptInterface.js";
+import { LabelFlags } from "../core/GUI/Label.js";
+import { COLOR_TYPE, TextArea } from "../core/GUI/TextArea.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_RIGHT,
@@ -30,6 +32,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2EE, SV_HEIGHT } from "./GameCheck.js";
+import { createTextArea } from "./GUIClasses.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
@@ -47,6 +50,9 @@ export const FRAME_PC_SELECTED = 0;
 const FRAME_PC_TARGET = 1;
 // GUIDefines.py:180 GS_PORTRAITPANE — the portrait-pane hide bit (GameScreen flags).
 const GS_PORTRAITPANE = 64;
+// GUIDefines.py:63,65 — the TextArea colour slots AddHPLabel and SetupDamageInfo use.
+const TA_COLOR_NORMAL = COLOR_TYPE.NORMAL;
+const TA_COLOR_BACKGROUND = COLOR_TYPE.BACKGROUND;
 
 /** MinimizePortraits (PortraitWindow.py:252–253): BG2/EE hiding of the portrait
  * pane via the GS_ screen flags. */
@@ -266,30 +272,37 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	return label;
 }
 
-/** AddHPLabel (PortraitWindow.py:231–237) — the HP text label created on the
- * portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish background).
- * Label's ctor already sets IgnoreEvents (Label.cpp:21).
+/** AddHPLabel (PortraitWindow.py:231–237) — the HP text created on the portrait
+ * button (control 99 + pcID). IWD builds it as `Button.CreateTextArea(99 + i, x, y,
+ * w, 10, "NUMFONT")` (:234), a TextArea subview of the button, so the severity
+ * recolour is `SetColor(color, TA_COLOR_NORMAL)` (:79). A Label stood in before
+ * r2158 and its recolour never drew: Label prints its colours only with the CHU
+ * UseColor flag (Label.cpp:25–33, char19-F3).
  *
- * Port addition (BG2:EE): upstream creates this label for IWD1/IWD2 only
+ * Port addition (BG2:EE): upstream creates this text for IWD1/IWD2 only
  * (`:210–215`, `:77–81`), yet the EE engine prints the very same `hp/maxhp` text
  * — in the same severity colour, in the same top-left inset — on every party
  * portrait (the BG2:EE pane in the owner's reference capture). EE's fonts.2da
  * carries no `NUMFONT` row (that font is IWD's), so the game's standard UI font
- * draws it and the frame is one font line tall instead of the authored 10 px,
- * which a 14 px TTF would clip. Recorded in docs/engine/decisions.md.
+ * draws it in a Label one font line tall instead of the authored 10 px, which a
+ * 14 px TTF would clip. The Label carries UseColor so the severity colour draws.
+ * Recorded in docs/engine/decisions.md.
  */
 function addHPLabel(button, pcID, svc) {
-	const iwd = svc.isIWD1 || svc.isIWD2;
 	const iwd1 = svc.isIWD1;
 	const f = button.getInsetFrame(3 + iwd1 * 3, 2, 2, 1 + iwd1);
-	const font = svc.getFont(iwd ? "NUMFONT" : "NORMAL");
-	const label = createButtonLabel(button, 99 + pcID, font, "", 0);
-	const height = iwd ? 10 : (font?.LineHeight ?? 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
-	label.frame = new Region(f.x, f.y, f.w, height);
-	if (iwd) {
+	if (svc.isIWD1 || svc.isIWD2) {
+		const font = svc.getFont("NUMFONT");
+		const area = createTextArea(button, 99 + pcID, f.x, f.y, f.w, 10, font, svc);
 		// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
-		label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+		area.setColor(new Color(33, 44, 44, 205), TA_COLOR_BACKGROUND); // :235
+		area.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // :236
+		return area;
 	}
+	const font = svc.getFont("NORMAL");
+	const label = createButtonLabel(button, 99 + pcID, font, "", 0);
+	label.frame = new Region(f.x, f.y, f.w, font?.LineHeight ?? 10);
+	label.setFlags(LabelFlags.UseColor, BitOp.OR);
 	registerScriptableControl(label, 99 + pcID);
 	return label;
 }
@@ -402,7 +415,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	if (svc.isIWD1 || isIWD2 || svc.isEE) {
 		let hpLabel = button.window?.getControl(99 + button.value);
 		if (!hpLabel) hpLabel = addHPLabel(button, button.value, svc);
-		hpLabel.setColors(color, hpLabel.bgColor); // SetColor(color, TA_COLOR_NORMAL)
+		// :79 SetColor(color, TA_COLOR_NORMAL); the EE Label addition takes the same colour.
+		if (hpLabel instanceof TextArea) hpLabel.setColor(color, TA_COLOR_NORMAL);
+		else hpLabel.setColors(color, hpLabel.bgColor);
 		hpLabel.setText(`${hp}/${maxHP}`); // SetText(ratio_str) — hp is numeric here
 	}
 

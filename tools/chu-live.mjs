@@ -30,7 +30,7 @@
  *        --area ARE (default AR0601, the area the panels are opened over),
  *        --crop x,y,w,h (render one strip at 1:1 instead of the whole window)
  *
- * Outputs: <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
+ * Outputs: <out>/hud.png (the bare HUD), <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
  *          <out>/report.json, <out>/summary.txt
  */
 
@@ -53,6 +53,7 @@ import {
 } from "@grb/engine";
 import { openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
 import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
+import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
 import { CREItem } from "../packages/engine/src/core/Inventory.js";
 import { ADIRF } from "../packages/engine/src/core/Map.js";
 // The spellbook openers are module-level in the GUI scripts, not re-exported by the
@@ -432,6 +433,14 @@ if (only)
 // The hidden options panel toggles Strref On and other global settings.
 // Keep button interactions within a scenario, then restore the boot values
 // in place so controls retain the dictionary they were bound to.
+// The bare HUD (portraits, actions, messages) before any panel covers it.
+// EndLoadScreen closes LOADWIN through a 500 ms SetTimer (bg2/LoadScreen.py), and the
+// harness clock does not run, so close it here as the timer would.
+if (!args.layouts) {
+	getScriptingView("LOADWIN", 0)?.close();
+	manager.destroyClosedWindows?.();
+	await render("hud.png");
+}
 const dictionary = getGuiDictionary();
 const initialVars = new Map(dictionary);
 const report = [];
