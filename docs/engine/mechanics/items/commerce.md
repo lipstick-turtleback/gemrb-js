@@ -257,5 +257,10 @@ buy-mode quote — the recorded `TRADE-STORES-4` deviation).
 Two premises worth retiring: `Store::Init`/`GetBuyPrice`/`GetSellPrice`/`BuyItem`/`SellItem`/
 `StealItem` exist in **neither** tree, and the whole price law lives in `GUISTORE.py`, not
 `Store.cpp`; there is no `MaxBuyable`/`MaxSellable` either — the caps are `Capacity`,
-`AmountInStock`, `InfiniteSupply` and party gold, and `repmodst.2da` is one row of 20 columns with
-`Default 1000`, so the reputation term is a constant ×10 at every reachable reputation.
+`AmountInStock`, `InfiniteSupply` and party gold. BG2:EE's `repmodst.2da` is one row of 20
+columns, one per reputation point 1–20, with `Default 1000`: 1000% at reputation 1–2, 200% at 3,
+falling through 100% at 10–15 to 70% at 20. The default only answers reputation 0, whose column
+`0 // 10 - 1` is −1. No reachable game reputation gets there, because `SetReputation` clamps to
+10–200 (Game.cpp:1391–1403). A harness that skips chargen does get there, though: party
+reputation then stays at the first member's `IE_REPUTATION` (Game.cpp:471), and every quote
+comes out ten times too high (CH69-1).

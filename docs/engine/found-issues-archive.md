@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T18:55Z · Round 69 — store buy, sell and done through GUISTORE's buttons
+
+[Commerce](mechanics/items/commerce.md) · method: `chu:live --outcomes --pack GUIW10`, five store rows on ROGER.
+
+| CH69-1 | P5 | tools/chu-live.mjs | GUISTORE.py:1793–1796; Game.cpp:471 | The harness bought POTN04 for 10500, ten times its 1050 quote. The party reputation was 0 because chargen never ran and `JoinParty` copied the first member's `IE_REPUTATION`, so REPMODST read column −1 and its default of 1000%. | disproven r2163 — fixture defect; the port's pricing is faithful. The fixture sets reputation 100. |
+| CH69-2 | P5 | docs/engine/mechanics/items/commerce.md | repmodst.2da (BG2:EE) | The page said REPMODST makes the reputation term a constant ×10 at every reachable reputation. The table runs from 1000% at reputation 1–2 to 70% at 20, and the default answers only reputation 0. | fixed r2163 — page corrected from the dumped table (`grb 2da … repmodst`) |
+
 ## 2026-12-18T18:15Z · Round 67 — scripted CHU sweep over the four EE installs
 
 [CHU audit harness](verification/chu-window-audit-harness.md) · method: `chu:interact --scripted` on BG2:EE, BGEE, IWD:EE and PST:EE, plus `chu:gallery` on IWD:EE and PST:EE.

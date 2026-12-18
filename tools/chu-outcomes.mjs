@@ -16,6 +16,7 @@ import { LogLevel } from "../packages/engine/src/core/Logging/Logger.js";
 import { log as Log } from "../packages/engine/src/core/Logging/Logging.js";
 import { setActionLevel } from "../packages/engine/src/GUIScripts/ActionsWindow.js";
 import { updateInventoryWindow } from "../packages/engine/src/GUIScripts/GUIINV.js";
+import { getStoreSession } from "../packages/engine/src/GUIScripts/GUISTORE.js";
 import { DeathWindowEnd } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
 import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
 import { IE } from "../packages/engine/src/includes/ie_stats.js";
@@ -414,6 +415,93 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 		assert.equal(c.queryText(), svc.getString(15417).toUpperCase());
 		send();
 		assert.deepEqual(exit, ["quit", "Start"]);
+	});
+	return rows;
+}
+
+/**
+ * A purchase and a sale through the shopping window's own buttons (GUISTORE.py:1066–1133):
+ * Buy debits the quoted price and puts the item in the backpack; Sell credits SellSum and
+ * hands the item back to the store; Done (GUISTORE:3 control 0) closes the pane.
+ */
+export async function checkStore(windows, manager, engine, pack, ref = "ROGER") {
+	const game = engine.game;
+	const rows = [];
+	const row = (win, id, action, expect, fn) => {
+		const r = { pack, window: win?.windowId, id, action, expect };
+		rows.push(r);
+		try {
+			assert.ok(win, "missing window");
+			fn(win.getControl(id));
+		} catch (e) {
+			r.error = e.message;
+		}
+	};
+	const hero = game.findPC(1);
+	game.selectActor(hero, true, 1);
+	game.selectPCSingle(hero.InParty);
+	game.partyGold = 50000;
+	const bar = await windows.openStore(ref);
+	const shop = getScriptingView("WIN_TOP", 0);
+	const session = getStoreSession();
+	const name = (entry) =>
+		engine.getString(
+			engine.gameData.getItem(entry.ItemResRef, true).getItemName(Boolean(entry.Flags & 1)),
+		);
+	const count = (resref) =>
+		hero.inventory.Slots.filter((it) => it?.ItemResRef?.toUpperCase() === resref).length;
+	const visible = (base) =>
+		[0, 1, 2, 3, 4, 5]
+			.map((i) => shop?.getControl(base + i))
+			.filter((c) => c && c.state !== 3 /* DISABLED */ && c.tooltip);
+	// The first affordable, droppable stock row the store sells (GUISTORE.py:1679 SHOP_BUY).
+	const stock = visible(5).find((c) => {
+		const entry = session.store.items[c.value - 1 + engine.guiScript.getVar("LeftTopIndex")];
+		return entry && session.purchasePrice(entry, hero) <= game.partyGold;
+	});
+	let bought = null;
+	let price = 0;
+	row(shop, stock?.controlId ?? 5, Action.Click, "select stock and quote its price", (c) => {
+		assert.ok(stock, "no selectable stock row");
+		assert.ok(c.performAction(Action.Click), "action refused");
+		bought = session.store.items.find((e) => name(e) === c.tooltip);
+		assert.ok(bought, `no stock entry named ${c.tooltip}`);
+		price = session.purchasePrice(bought, hero) || 1;
+		assert.equal(shop.getControl(0x1000002b).queryText(), String(price));
+	});
+	const resref = bought?.ItemResRef?.toUpperCase();
+	const had = resref ? count(resref) : 0;
+	row(shop, 2, Action.Click, "buy debits gold and fills the backpack", (c) => {
+		assert.ok(bought, "nothing selected");
+		const gold = game.partyGold;
+		assert.ok(c.performAction(Action.Click), "action refused");
+		assert.equal(game.partyGold, gold - price);
+		assert.equal(count(resref), had + 1);
+		assert.equal(shop.getControl(0x1000002a).queryText(), String(game.partyGold));
+		rows.at(-1).detail = `${resref} for ${price}`;
+	});
+	let quote = 0;
+	const sale = () => visible(13).find((c) => bought && c.tooltip === name(bought));
+	row(shop, sale()?.controlId ?? 13, Action.Click, "select the purchase for sale", (c) => {
+		assert.ok(sale(), "the purchase is not on the sale side");
+		assert.ok(c.performAction(Action.Click), "action refused");
+		const slot = hero.inventory.Slots.findIndex((it) => it?.ItemResRef?.toUpperCase() === resref);
+		quote = session.saleQuote(hero, hero.inventory.getSlotItem(slot));
+		assert.equal(shop.getControl(0x1000002c).queryText(), String(quote));
+	});
+	row(shop, 3, Action.Click, "sell credits the quote and empties the slot", (c) => {
+		const gold = game.partyGold;
+		assert.ok(c.performAction(Action.Click), "action refused");
+		assert.equal(game.partyGold, gold + quote);
+		assert.equal(count(resref), had);
+		rows.at(-1).detail = `${resref} for ${quote}`;
+	});
+	row(bar, 0, Action.Click, "done closes the store and resumes the game", (c) => {
+		assert.ok(c.performAction(Action.Click), "action refused");
+		manager.destroyClosedWindows();
+		assert.ok(!manager.isOpenWindow(shop), "shopping window still open");
+		assert.ok(!manager.isOpenWindow(bar), "service bar still open");
+		assert.equal(engine.isPaused(), false);
 	});
 	return rows;
 }

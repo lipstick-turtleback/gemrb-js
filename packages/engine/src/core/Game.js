@@ -1134,7 +1134,7 @@ export class Game extends Scriptable {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1391–1407) — r is ieDword (negative wraps unsigned)
+	/** SetReputation (Game.cpp:1391–1403) — r is ieDword (negative wraps unsigned)
 	 * and the default min is 10 (Game.h:426), so a negative r wraps to ~4G and
 	 * clamps to 200 upstream. */
 	setReputation(r, min = 10) {

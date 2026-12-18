@@ -67,7 +67,7 @@ import {
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
-import { checkOutcomes } from "./chu-outcomes.mjs";
+import { checkOutcomes, checkStore } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
@@ -118,6 +118,11 @@ const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" }
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
 	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_PRIEST));
 engine.game.joinParty(cleric);
+// Character generation sets the party reputation (BGCommon.py:25–27, REPSTART; bg2/Game.py:134
+// uses 100). The harness skips chargen, and JoinParty copied the first member's IE_REPUTATION
+// (Game.cpp:471), which the campaign CRE leaves at 0. At 0, GUISTORE's `reputation // 10 - 1`
+// reads the REPMODST default column, so every store quote came out ten times its price.
+engine.game.setReputation(100);
 if (args.outcomes) {
 	if (args.layouts || args.extended || args.panel || !doClicks)
 		throw new Error("--outcomes requires a standalone HUD");
@@ -447,6 +452,7 @@ const report = [];
 const summary = [];
 if (args.outcomes) {
 	report.push(...checkOutcomes(harness, windows, manager, svc, pack, mage));
+	report.push(...(await checkStore(windows, manager, engine, pack)));
 	for (const r of report) summary.push(`${r.window}.${r.id} ${r.expect} ${r.error ?? "passed"}`);
 } else if (args.layouts) {
 	if (only || args.extended || !doClicks)

@@ -536,3 +536,8 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 68 · inventory outcome checks (r2162).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
   - Drive GUIINV through its own handlers in `chu:live --outcomes`: information, pick-up, refused and accepted drops, a hand-off between party members and a swap. Drops go through `IE_ACT_DRAG_DROP_DST`.
   - Correct the round-63 audit's row count from 104 to the 81 the run produced. The number had not been counted.
+
+- **2026-12-18 · Round 69 · store outcome checks (r2163).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md) · [commerce](mechanics/items/commerce.md)
+  - Drive a purchase and a sale through GUISTORE's own Buy, Sell and Done buttons in `chu:live --outcomes`, asserting the gold delta, the backpack count and the closed pane.
+  - Set the harness party reputation to 100 after the party forms. Chargen sets it upstream, and at 0 every quote read REPMODST's default column (CH69-1, tooling).
+  - Correct the commerce page's REPMODST description from the dumped table (CH69-2), and end the `SetReputation` cite at Game.cpp:1403, its closing brace.
