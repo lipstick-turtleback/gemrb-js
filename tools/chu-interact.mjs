@@ -44,6 +44,10 @@ function probeControl(control) {
 		const view = control.superView;
 		const area = view.superView;
 		assert.equal(area.scrollview, view);
+		// A TextArea whose CHU font this install lacks lays out no lines. PST:EE's unused
+		// GUIREC window 2 names BG2's STONESML. Upstream would dereference the null font
+		// (CHUImporter.cpp:269–278) if a script opened it; none does, so report it as data.
+		if (!area.font) return "linked scroll, text area font missing from this install";
 		area.setText("Audit line\n".repeat(150));
 		view.update();
 		assert.ok(control.frame.w > 0);

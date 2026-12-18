@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T18:15Z · Round 67 — scripted CHU sweep over the four EE installs
+
+[CHU audit harness](verification/chu-window-audit-harness.md) · method: `chu:interact --scripted` on BG2:EE, BGEE, IWD:EE and PST:EE, plus `chu:gallery` on IWD:EE and PST:EE.
+
+| CHU67-1 | P5 | tools/chu-interact.mjs | CHUImporter.cpp:269–278 | PST:EE's GUIREC window 2 links five scrollbars to TextAreas whose CHU font (`STONESML`) PST:EE does not ship, so the linked-scroll probe failed on zero layout. PST opens only GUIREC windows 3, 4, 5 and 12 (pst/GUIREC.py:245–246, :612, :719, :899). | disproven r2161 — unreachable data; the probe now reports a fontless text area as data. Clean on all four installs: 0 exceptions, 0 missing controls, 0 control errors |
+
 ## 2026-12-18T17:30Z · Round 65 — script SetColor family
 
 [Window drawing](mechanics/interface/window-drawing.md) · [control drawing](mechanics/interface/control-drawing.md)
