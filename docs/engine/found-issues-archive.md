@@ -28,6 +28,13 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T12:30Z · Round 62 — CHU action replay
+
+[Audit](archive/audits/audit-chu-action-replay-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+
+| CH62-1 | P2 | core/GUI/TextArea.js | TextArea.h:197 | Drawing an editable biography dereferences a null color. | fixed r2156, hud-entergame.test.js and gui-message-window.test.js |
+| CH62-2 | P2 | GUIScripts/GUIMG.js | GUIMG.py:818–824 | Disarm targets the wrong stored effect. | fixed r2156, hud-entergame.test.js and r1627-guimg-sequencer.test.js |
+
 ## 2026-12-18T11:15Z · Round 61 — scripted CHU interaction
 
 [Audit](archive/audits/audit-scripted-chu-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [options](mechanics/interface/options-window.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)

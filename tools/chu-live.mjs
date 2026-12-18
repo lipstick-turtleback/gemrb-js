@@ -20,6 +20,7 @@
  * Usage (always through the memory guard, rule 22):
  *   npm run chu:live
  *   npm run chu:live -- --extended
+ *   npm run chu:live -- --layouts  (all addressable IDs through the script service)
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
@@ -62,6 +63,7 @@ import {
 	getSlotItem,
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
+import { replayLayouts } from "./chu-layouts.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
@@ -423,7 +425,16 @@ const dictionary = getGuiDictionary();
 const initialVars = new Map(dictionary);
 const report = [];
 const summary = [];
-for (const panel of panels) {
+if (args.layouts) {
+	if (only || args.extended || !doClicks)
+		throw new Error("--layouts runs independently of panel options");
+	report.push(...(await replayLayouts(harness, svc, manager, events)));
+	for (const row of report) {
+		const status = row.error ?? (row.duplicate ? "duplicate ID" : "reopened");
+		summary.push(`${row.pack}[${row.index}] id=${row.windowId} ${status}`);
+	}
+}
+for (const panel of args.layouts ? [] : panels) {
 	if (only && !only.includes(panel.name)) continue;
 	for (const win of [...manager.windows]) win.close?.();
 	manager.destroyClosedWindows?.();

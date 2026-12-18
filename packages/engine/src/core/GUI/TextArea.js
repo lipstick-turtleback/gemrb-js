@@ -286,8 +286,8 @@ export class TextArea extends Control {
 		// the wrong selection colour (TXT-03, r2106). The vendored values stay only as the
 		// pre-boot default a harness without a DisplayMessage sees.
 		// TextArea.h:197 `colors[COLOR_TYPE_COUNT] = { ColorWhite }` — COLOR_NORMAL
-		// starts white; INITIALS/BACKGROUND take the zero Color (the port keeps
-		// BACKGROUND null as the "no background" sentinel for setColors).
+		// starts white. INITIALS and BACKGROUND are zero Colors. Shaded fonts
+		// pass both colors to the renderer (Font.cpp:151–161).
 		const displaymsg = getDisplayMessage();
 		const listColor = (name, fallback) => displaymsg?.getColor?.(GUIColors[name]) ?? fallback;
 		this.colors = {
@@ -296,7 +296,7 @@ export class TextArea extends Control {
 			options: listColor("TA_LB_OPTIONS", new Color(0xd7d7d7ff)),
 			hover: listColor("TA_LB_HOVER", new Color(0xffb400ff)),
 			selected: listColor("TA_LB_SELECTED", new Color(0x376400ff)),
-			background: null,
+			background: new Color(0),
 		};
 		this.values = [];
 		this.selectOptions = null;

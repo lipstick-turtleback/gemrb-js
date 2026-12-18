@@ -510,3 +510,8 @@ verbatim when this log passed 500 lines (rule 7).
   - Report disposable control probes separately from real game callbacks. Keep the original importer warnings after checking them against raw files.
   - Expose one font resolver through guiScript and the outer facade. A successful outer lookup did not prove that the sequencer could set its button font.
   - Use the original segment width to distinguish a short remainder from a full line. StringSize overwrites the break flag. Keep the two-line bound for repeated exclusions.
+
+- **2026-12-18 · Round 62 · CHU action replay (r2156).** [Audit](archive/audits/audit-chu-action-replay-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+  - Draw the editable biography before cancellation. Use the transparent default from TextArea.h line 197.
+  - Disarm the selected stored effect by identity. This deliberately corrects GUIMG.py lines 818–824. Keep the public effect projection unchanged.
+  - Separate layout input, normal action dispatch and disabled callback probes. Preserve the guard in production.

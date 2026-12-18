@@ -23,6 +23,7 @@ import { getCombatDetailsReport } from "../../core/CombatDetails.js";
 import { ScriptableType, squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
+import { isLive } from "../../core/EffectQueue.js";
 import {
 	GAME_TOB,
 	MAZE_ENTRY_COUNT,
@@ -360,6 +361,17 @@ export function applyNamedEffect(
 /** GemRB.GetEffects (GUIScript.cpp:11932–11990) — the matching effects as dicts:
  * Param1/Param2, Resource1–3, and Spell1Icon–3 (the spells' SpellbookIcon). */
 export function getEffects(gs, globalID, name) {
+	return collectEffects(gs, globalID, name, false);
+}
+
+/** Port deviation (owner directive, CH62-2): the stored-spell list needs
+ * a per-instance removal action. DispelEffect removes every effect with
+ * the same parameter (GUIScript.cpp:8547–8560). Keep GetEffects unchanged. */
+export function getStoredSpellRows(gs, globalID, name) {
+	return collectEffects(gs, globalID, name, true);
+}
+
+function collectEffects(gs, globalID, name, stored) {
 	const game = gs.getGame();
 	if (!game) return scriptError("GetEffects", "No game loaded");
 	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
@@ -375,7 +387,8 @@ export function getEffects(gs, globalID, name) {
 	const out = [];
 	for (const fx of actor.fxqueue.effects) {
 		if (fx.Opcode >>> 0 !== opcode >>> 0) continue;
-		out.push({
+		if (stored && !isLive(fx.TimingMode)) continue;
+		const row = {
 			Param1: fx.Parameter1,
 			Param2: fx.Parameter2,
 			Resource1: fx.Resource ?? "",
@@ -384,7 +397,22 @@ export function getEffects(gs, globalID, name) {
 			Spell1Icon: iconOf(fx.Resource),
 			Spell2Icon: iconOf(fx.Resource2),
 			Spell3Icon: iconOf(fx.Resource3),
-		});
+		};
+		if (stored) {
+			row.disarm = () => {
+				// The queue retains expired effects until cleanup. A delayed click
+				// must never select a replacement with an identical parameter.
+				if (!actor.fxqueue.effects.includes(fx) || !isLive(fx.TimingMode)) return false;
+				fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+				// GUIMG.py:662–666 also taught the release innate on creation.
+				const source = fx.SourceRef;
+				if (source && !actor.fxqueue.hasEffectWithSource(name, source)) {
+					actor.spellbook.removeSpell(`${source}d`);
+				}
+				return true;
+			};
+		}
+		out.push(row);
 	}
 	return out;
 }

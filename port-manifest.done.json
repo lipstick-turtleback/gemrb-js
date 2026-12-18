@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2156-chu-action-replay",
+			"source": "core/GUI/TextArea.h:197 + GUIScripts/GUIMG.py:818–824",
+			"target": "packages/engine/src/core/GUI/TextArea.js",
+			"status": "verified",
+			"round": 2156,
+			"notes": "Draw editable text with a transparent default and disarm the selected stored effect.",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1627-guimg-sequencer.test.js"
+			]
+		},
+		{
 			"id": "r2155-chu-clear-text",
 			"source": "plugins/GUIScript/GUIScript.cpp:1345–1348 + GUIScripts/GUIMG.py:815–830",
 			"target": "packages/engine/src/core/GUI/Label.js",

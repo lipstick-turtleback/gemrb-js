@@ -479,3 +479,5 @@ GUIScript.cpp lines 1345–1348 turn None into empty text. Labels, text edits an
 Control_SetFont resolves NUMBER through the nested guiScript services used by the sequencer. The outer facade shares the same resolver (GUIScript.cpp lines 2552–2572, r2072-svc-font.test.js).
 
 When a word cannot fit beside another span, the remainder is reserved and the same word gets a fresh line (TextContainer.cpp lines 165–181). A full line that cannot advance still stops. Two consecutive empty lines bound repeated exclusions (r1715-textcontainer-exclusion.test.js).
+
+The editable biography in GUIREC 23 draws its caret and text with the transparent default background from TextArea.h line 197. The HUD test draws before closing and reopening the editor.

@@ -420,3 +420,5 @@ capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
 ## Spellbook dialog ownership
 
 The sequencer uses the party slot in P0 (FXOpcodes.cpp lines 6734–6742 and 7184–7190). An absent actor cancels the setup before the editor opens. On the unused GUIPR 5 removal path the callback refreshes the priest book after removing a known spell. This corrects the button argument inherited from GUIPR.py lines 310–320. The normal priest information dialog still offers no erase command. See r1627-guimg-sequencer.test.js and gui-spellbook-window.test.js.
+
+GUIMG 7 disarms only the displayed effect. A stale selection cannot expire a replacement with matching parameters. The last matching effect releases its associated ability. This deviates from GUIMG.py lines 818–824 which always targets a contingency. The HUD and r1627-guimg-sequencer tests cover both opcodes.

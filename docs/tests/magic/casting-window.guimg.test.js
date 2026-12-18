@@ -10,12 +10,13 @@
 //   Spellbook.py:127–148 GetMemorizedSpells ↔ GUIScripts/Spellbook.js getMemorizedSpells: one entry per
 //                                             resref, MemoCount = the summed Flags (the copy count)
 //   GUIMG.py:610–630 the picked-copy subtraction (a sorcerer book decrements *every* entry)
-//   GUIMG.py:823–824 window 7's hand buttons (a sequencer row dispels CastSpellOnCondition too)
+//   GUIMG.py:823–824 window 7's hand buttons (correct the shared dispel target)
 // GemRB.CountEffects itself is pinned by casting-window.test.js; here the queue only has to answer
 // CountEffects/GetEffects/DispelEffect by name. `exclusions` is a module global in both trees
 // (`if not Exclusions: LoadExclusions()`), so every scene below shares ONE contingx fixture.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "../../../packages/engine/src/core/Effect.js";
 import { ButtonState } from "../../../packages/engine/src/core/GUI/Button.js";
 import { ControlAction } from "../../../packages/engine/src/core/GUI/Control.js";
 import {
@@ -280,13 +281,14 @@ test("a sorcerer book subtracts the pick count from every entry, a mage book one
 	assert.equal(sorc.controls.get("6:11").text, "");
 });
 
-test("window 7's sequencer rows dispel through CastSpellOnCondition with their own Param2 (GUIMG.py:823–824)", (t) => {
+test("window 7's hand buttons expire only the selected sequencer (GUIMG.py:823–824)", (t) => {
 	t.after(() => resetCommonTables());
 	const { svc, controls, dispelled, pc } = scene();
 	// two stored sequencers (Sequencer:Store), each carrying its condition id in Parameter2
 	pc.fxqueue.effects.push(
 		{
 			Opcode: 0x100,
+			TimingMode: 0,
 			Parameter1: 0,
 			Parameter2: 5,
 			Resource: "spwi101",
@@ -295,6 +297,7 @@ test("window 7's sequencer rows dispel through CastSpellOnCondition with their o
 		},
 		{
 			Opcode: 0x100,
+			TimingMode: 0,
 			Parameter1: 0,
 			Parameter2: 7,
 			Resource: "spwi101",
@@ -308,12 +311,16 @@ test("window 7's sequencer rows dispel through CastSpellOnCondition with their o
 		"#25951",
 		"a sequencer row's condition cell",
 	);
+	const [first, second] = pc.fxqueue.effects;
+	const contingency = { ...first, Opcode: 0xea };
+	pc.fxqueue.effects.push(contingency);
 	controls.get("7:43").handler();
+	assert.equal(first.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(second.TimingMode, 0);
 	controls.get("7:44").handler();
-	assert.deepEqual(dispelled, [
-		["CastSpellOnCondition", 5],
-		["CastSpellOnCondition", 7],
-	]);
+	assert.equal(second.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(contingency.TimingMode, 0);
+	assert.deepEqual(dispelled, [], "no broad dispel by parameter");
 });
 
 // ContingencyCancel (GUIMG.py:671–676) — the Cancel arm the page used to leave as a line-claim:

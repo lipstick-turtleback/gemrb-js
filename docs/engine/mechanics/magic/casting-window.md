@@ -68,8 +68,8 @@ port's own GUIScript counterparts of `LoadExclusions` (`GUIMG.py:735–750`),
 `BuildSpellList` (`:598–640`), the exclusion test (`:637`) and window 7's hand
 buttons (`:823–824`): the `contingx` columns are spell levels indexed 0-based, `*`
 ends a column so an entry listed after it never excludes anything, and the
-sequencer row's hand button dispels `CastSpellOnCondition` with that row's own
-`Parameter2`. It also pins the picked-copy subtraction (`:610–630`) — a mage book
+sequencer hand button expires only the effect selected in that row. This corrects
+the upstream behavior at line 824 and preserves contingencies with the same parameter. It also pins the picked-copy subtraction (`:610–630`) — a mage book
 debits one copy per match, a sorcerer book debits _every_ entry by the number of
 picks — and the case deviation described above.
 
