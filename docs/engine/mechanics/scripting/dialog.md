@@ -200,7 +200,7 @@ Redirected states enter through the transition path (`core/DialogHandler.cpp:306
 
 ### Build the reply list
 
-For a missing message area, speaker or target, GemRB ends dialogue and returns false. The JS port permits a headless session until it has seen a message area. Losing it later aborts the conversation. A non-initial choice outside the current state's transition range returns false without dispatch. An unavailable destination state ends the dialogue (DialogHandler.cpp:369–418).
+For a missing message area, speaker or target, GemRB ends dialogue and returns false. **Port deviation (DLG50-1, kept):** the JS port permits a headless session until it has seen a message area, and losing it later aborts the conversation as upstream does. The live host always has `MsgSys` by the time a dialogue starts, so there the oracle's abort is the only path. The headless arm serves the 14 dialogue tests and tools that run with no GUI (measured 2026-12-19: making the abort unconditional turns exactly those 14 red), and it logs a warning on every headless choose. A non-initial choice outside the current state's transition range returns false without dispatch. An unavailable destination state ends the dialogue (DialogHandler.cpp:369–418).
 
 Display the target's portrait when the target is an actor. Print the state string using DIALOG color and SOUND and SPEECH flags. Then apply DialogHandler.cpp:195–228,420–448. Index x is **local to the state's transition slice**. The disk record is firstTransitionIndex + x.
 

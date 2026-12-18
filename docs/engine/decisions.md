@@ -598,3 +598,6 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 83 · IWD2's kill share follows the party's kill XP (r2177).** [Records and names](mechanics/interface/records-and-names.md#iwd2s-party-share-rows)
   - Guard the kill-share percentage on `TotalPartyExp`, as iwd2/GUIREC.py:901 does, not on the kill count (PST-SAVE-7). Kills worth no XP now show 0%. Where the oracle would divide by zero (XP but no counted kills), the port prints 0% and logs, a rule-12 addition.
   - Close the ledger's duplicate PST-SAVE-7 row with it.
+
+- **2026-12-19 · Round 84 · Keep the headless DialogChoose arm, and record it.** [Dialog](mechanics/scripting/dialog.md)
+  - `DialogChoose` with no message text area ends the dialogue upstream (DialogHandler.cpp:371–376). The port does that once it has seen a message area, and otherwise carries on headless with a warning (DLG50-1). In the live host `MsgSys` always exists first, so players get upstream's path. Making the abort unconditional turns 14 headless dialogue tests red, so the arm stays as a recorded deviation, now named on the mechanics page.
