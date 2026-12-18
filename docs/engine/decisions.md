@@ -556,3 +556,9 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 73 · GemRB.LoadGame queues (r2167).** [Boot order](mechanics/runtime/boot-order.md)
   - Point the `GemRB.LoadGame` binding at `SetupLoadGame`, as GUIScript.cpp:324–331 does. The last request before a frame wins, and the BO-6 hold keeps `QF_ENTERGAME` until the async load settles (PR57-7, deferred in round 64).
   - The host's page-reload override stays. It is the platform boundary (r1314), and GUILOAD's await only serves it; the engine binding returns true at once.
+
+- **2026-12-18 · Round 74 · GUIScripts read GemRB.GetItem's dict (r2168).** [Inventory](mechanics/items/inventory.md) · [bindings](mechanics/interface/guiscript-bindings.md)
+  - Migrate the INV-36 call sites (inventory slot, drag and info windows, abilities window, container, paperdoll, PST inventory, chargen starting items, action-bar item abilities) from the cached `Item` to `getItemDict`, and their usability checks to the `CanUseItemType` binding with the resref, as the Python does.
+  - Free the item in `CanUseItemType` (GUIScript.cpp:8967). The binding kept every reference, so each repaint raised the cache count.
+  - The bag deposit now tests `Function & ITM_F_CONTAINER`, which needs a `.sto`; the PST pickup log reads `DescIcon` from the dict, where the old read of the `Item` always found nothing.
+  - Leave the record sheet's favourites on the engine read, as `GetPCStats` is C++ (GUIScript.cpp:5751–5766), now freeing both. GUISTORE stays on the store session seam (INV-36 remainder).

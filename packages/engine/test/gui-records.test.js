@@ -207,6 +207,9 @@ test("Records opens Information as a modal with live party shares and closes by 
 		getItem: (resource) => ({
 			getItemName: (identified) => (resource === "WPN" && identified ? 207 : 208),
 		}),
+		// GemRB_GetPCStats frees both favourite reads (GUIScript.cpp:5754, :5763)
+		freeSpell: () => {},
+		freeItem: () => {},
 	};
 	const stats = new PCStatsStruct();
 	Object.assign(stats, {

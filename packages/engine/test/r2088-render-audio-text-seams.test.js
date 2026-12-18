@@ -102,7 +102,12 @@ test("TXT-1: the unidentified-name ladder compares the signed value (GUIScript.c
 	// name reads 0xFFFFFFFF and only the cast makes `=== -1` fire. 74 of 730 shipped
 	// PST:EE ITMs are in exactly this state, and PST has no identification mechanic,
 	// so the pile and quick-slot tooltips were blank (found-issues TXT-1).
-	const item = { ItemName: 11, ItemNameIdentified: 0xffffffff, MaxStackAmount: 1 };
+	const item = {
+		ItemName: 11,
+		ItemNameIdentified: 0xffffffff,
+		MaxStackAmount: 1,
+		extHeaders: [],
+	};
 	const tips = [];
 	// any method the icon/action plumbing asks for is a no-op; only the tooltip is read
 	const button = new Proxy(
@@ -121,6 +126,7 @@ test("TXT-1: the unidentified-name ladder compares the signed value (GUIScript.c
 					{ get: (t, k) => (k in t ? t[k] : () => null) },
 				),
 				getString: (ref) => `#${ref}`,
+				itemTypes: { checkItemType: () => false }, // GemRB.GetItem's Function bits
 			},
 			{ get: (t, k) => (k in t ? t[k] : () => null) },
 		),

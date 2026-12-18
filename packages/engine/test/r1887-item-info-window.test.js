@@ -150,8 +150,11 @@ function harness({
 				ItemIcon: "ISW1H01",
 				DescriptionIcon: "ISW1H01D",
 				getExtHeader: () => null,
-				getItemName: (identified) => `name:${identified ? "id" : "raw"}`,
-				getItemDesc: (identified) => `desc:${identified ? "id" : "raw"}`,
+				// GemRB.GetItem publishes strrefs (GUIScript.cpp:9127–9131), and every real Item
+				// carries its LoreToID; 100 keeps the lore check from identifying it here.
+				LoreToID: 100,
+				getItemName: (identified) => (identified ? 501 : 500),
+				getItemDesc: (identified) => (identified ? 601 : 600),
 				...item,
 			}),
 			// setItemIcon resolves through GetAnySprite (GUIScript.js:1400–1416).
@@ -160,6 +163,8 @@ function harness({
 			exists: () => true,
 			// Interface::SetCurrentStore's lookup (Interface.cpp:3527).
 			getStore: (ref) => ({ Name: ref }),
+			// the resolver's home, which GemRB.GetItem's Function bits read (r2132)
+			services: { resolveEffect: () => 146 },
 		},
 		itemTypes: {
 			checkItemType: (it, type) => Boolean(types[type]),
@@ -349,7 +354,7 @@ test("INV-12: PST's description window cycles to the next occupied slot", () => 
 	assert.deepEqual(right.hotKey, [0x82, 0, true], "GEM_RIGHT, global");
 	right.action();
 	assert.equal(h.windows.length, 2, "a second info window opened for the next item");
-	assert.equal(h.windows[1].getControl(0x10000000).text, "name:id");
+	assert.equal(h.windows[1].getControl(0x10000000).text, "@501", "the identified name");
 
 	// Exhausted: an inventory that answers nothing at all → a WARNING, not a hang
 	// (rule 21/12). The wrap finds the current slot again otherwise, exactly as upstream.

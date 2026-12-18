@@ -241,9 +241,11 @@ test("The item description window dispatches special uses in the upstream order 
 			gameData: {
 				getItemSound: () => null,
 				freeItem: () => {},
-				getItem: (ref) => (ref === "scr01" ? scrollItem : potionItem),
+				getItem: (ref) => (ref.toLowerCase() === "scr01" ? scrollItem : potionItem), // ResRef compares case-insensitively
 				exists: () => false,
 				getAnySprite: () => null,
+				// the resolver's home, which GemRB.GetItem's Function bits read (r2132)
+				services: { resolveEffect: (ref) => (ref === "Spell:Learn" ? LEARN_OPCODE : -1) },
 			},
 			resolveEffect: (ref) => (ref === "Spell:Learn" ? LEARN_OPCODE : -1),
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
@@ -367,7 +369,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			gameData: {
 				getItemSound: () => null,
 				freeItem: () => {},
-				getItem: (ref) => (ref === "fam01" ? familiarItem : talkItem),
+				getItem: (ref) => (ref.toLowerCase() === "fam01" ? familiarItem : talkItem),
 				exists: () => false,
 				getAnySprite: () => null,
 			},

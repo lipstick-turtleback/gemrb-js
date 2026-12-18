@@ -20,7 +20,14 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { IE } from "../includes/ie_stats.js";
-import { GTV, getSlots, getSlotType, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import {
+	GTV,
+	getItemDict,
+	getSlots,
+	getSlotType,
+	PY_BINDINGS,
+	tableGetValue,
+} from "../plugins/GUIScript/GUIScript.js";
 import { setReputation } from "./BGCommon.js";
 import { getCharGenWindow, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
@@ -253,7 +260,7 @@ export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) 
 	const [resref, stack = "0"] = cell.split(",");
 	const ref = resref === "LEATH14" ? "LEAT14" : resref;
 	if (inventory.findItem(ref, IE_INV_ITEM.UNDROPPABLE) !== -1) return false;
-	const item = gameData.getItem(ref, true);
+	const item = getItemDict(gs, ref); // CharGenEnd.py:208 GemRB.GetItem
 	if (!item) {
 		Log(
 			LogLevel.ERROR,
@@ -265,12 +272,13 @@ export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) 
 	}
 	// GemRB tries each matching slot through item usability. The final slot
 	// is kept as fallback when no candidate passes (CharGenEnd.py:205–224).
-	const conflicts = state.exclusion & item.ItemExcl;
+	const conflicts = state.exclusion & item.Exclusion;
 	let target = conflicts ? inventorySlots()[0] : choices.at(-1);
 	if (!conflicts) {
 		target =
 			choices.find((slot) =>
-				gs.itemTypes.canUseItemType(getSlotType(gs, slot, pc).Type, item, pc, false),
+				// CharGenEnd.py:219 — GemRB.CanUseItemType(SlotType, item_resref, MyChar)
+				PY_BINDINGS.CanUseItemType(gs, getSlotType(gs, slot, pc).Type, ref, pc),
 			) ?? target;
 	}
 	if (target === undefined) {
@@ -279,6 +287,6 @@ export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) 
 	}
 	svc.createItem(pc, ref, target, Number(stack), 0, 0);
 	inventory.changeItemFlag(slotTable.querySlot(target), IE_INV_ITEM.IDENTIFIED, BitOp.OR);
-	state.exclusion |= item.ItemExcl;
+	state.exclusion |= item.Exclusion;
 	return true;
 }

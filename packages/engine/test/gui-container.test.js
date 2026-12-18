@@ -346,7 +346,7 @@ function makeWorld({
 	const gs = {
 		gameData,
 		// Interface::CanUseItemType (UpdateInventorySlot's overlay law): usable here
-		itemTypes: { canUseItemType: () => 1 },
+		itemTypes: { canUseItemType: () => 1, checkItemType: () => false },
 		getGame: () => game,
 		getCurrentContainer: () => pile,
 		closeCurrentContainer: () => {

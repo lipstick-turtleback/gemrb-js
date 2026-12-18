@@ -159,8 +159,10 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 			getExtHeader: () => null,
 			ItemExcl: 0,
 			ItemType: 0,
+			extHeaders: [],
 		}),
 		freeItem() {}, // the reference every GetItem owes (INV-30…36)
+		exists: () => false, // GetItem's CAN_STUFF probe (GUIScript.cpp:9199–9200)
 		getItemSound: () => null, // the drop's OverrideSound (GUIScript.cpp:6865–6882)
 		getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 		getBAMSprite: () => ({ Frame: { x: 0, y: 0, w: 10, h: 10 } }),

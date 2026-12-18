@@ -138,14 +138,19 @@ test("BG2 Inventory stacks both doll halves and the equipped overlays (bg2/GUIIN
 			getGame: () => ({ slotTable: slots }),
 			getPlt: () => null,
 			getTranslucentShadows: () => false,
-			itemTypes: { canUseItemType: (type, item) => type === 256 && item.AnimationType === "D1" },
+			itemTypes: {
+				canUseItemType: (type, item) => type === 256 && item.AnimationType === "D1",
+				checkItemType: () => false,
+			},
 			gameData: {
 				loadTable: () => ({
 					getRowIndex: () => 0,
 					getColumnIndex: (name) => (name === "SIZE" ? 0 : 1),
 					queryField: (_row, col) => (col === 0 ? "H" : "CHMT2INV"),
 				}),
-				getItem: (ref) => ({ AnimationType: animations[ref] }),
+				// a real Item carries its headers; GemRB.GetItem frees what it reads (:9200)
+				getItem: (ref) => ({ Name: ref, AnimationType: animations[ref], extHeaders: [] }),
+				freeItem: () => {},
 				getFactoryResource: (ref) => {
 					loaded.push(ref);
 					const halves = [20, 72].map((y) => ({

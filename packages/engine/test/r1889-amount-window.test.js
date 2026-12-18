@@ -149,6 +149,8 @@ function harness({
 				getItem: () => ({
 					ItemResRef: "POTN01",
 					MaxStackAmount: maxStack,
+					ItemType: 9,
+					extHeaders: [],
 					DescriptionIcon: "IPOTN01",
 					ItemIcon: "IPOTN01",
 					getWeaponHeader: () => null,

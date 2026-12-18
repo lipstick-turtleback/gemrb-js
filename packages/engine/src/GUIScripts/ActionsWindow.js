@@ -46,6 +46,7 @@ import {
 	EXTRASETTINGS,
 	GTV,
 	getInventoryInfo,
+	getItemDict,
 	getKnownSpellsCount,
 	getMemorizedSpellsCount,
 	getPlayerStat,
@@ -1502,7 +1503,9 @@ export function bindActionsWindow(win, svc) {
 	 * Ranged ammo choices precede headers. A single choice returns to standard. */
 	function setupItemAbilities(pc, slot, only) {
 		const slotItem = pc.inventory.getSlotItem(slot);
-		const item = slotItem && gs.gameData.getItem(slotItem.ItemResRef, true);
+		// ActionsWindow.py:159–161 — GemRB.GetItem's dict: Tooltips/Locations per header,
+		// the reference freed (GUIScript.cpp:9200, INV-36).
+		const item = slotItem && getItemDict(gs, slotItem.ItemResRef);
 		if (!item) {
 			Log(
 				LogLevel.WARNING,
@@ -1513,7 +1516,7 @@ export function bindActionsWindow(win, svc) {
 			);
 			return false;
 		}
-		const headers = item.extHeaders ?? [];
+		const headers = item.Locations.map((Location, i) => ({ Location, Tooltip: item.Tooltips[i] }));
 		const itemtype = gs.gameData.loadTable("itemtype");
 		// EE's itemtype.2da uses numeric row names, so fall back to the stable IE type IDs.
 		const rowIdx = (n, id) => {
@@ -1522,9 +1525,9 @@ export function bindActionsWindow(win, svc) {
 		};
 		// ranged weapons list their quiver ammo first (SetupItemAbilities:212–258)
 		let ammotype = 0;
-		if (item.ItemType === rowIdx("BOW", 15)) ammotype = rowIdx("ARROW", 5);
-		else if (item.ItemType === rowIdx("XBOW", 27)) ammotype = rowIdx("BOLT", 31);
-		else if (item.ItemType === rowIdx("SLING", 18)) ammotype = rowIdx("BULLET", 14);
+		if (item.Type === rowIdx("BOW", 15)) ammotype = rowIdx("ARROW", 5);
+		else if (item.Type === rowIdx("XBOW", 27)) ammotype = rowIdx("BOLT", 31);
+		else if (item.Type === rowIdx("SLING", 18)) ammotype = rowIdx("BULLET", 14);
 		let ammoSlotCount = 0;
 		let currentButton = null;
 		if (ammotype && only === UAW.QWEAPONS) {
@@ -1535,8 +1538,8 @@ export function bindActionsWindow(win, svc) {
 				if (st.querySlotType(qslot) !== SLOT.QUIVER) continue;
 				const ammoItem = pc.inventory.getSlotItem(qslot);
 				if (!ammoItem) continue;
-				const ammoData = gs.gameData.getItem(ammoItem.ItemResRef, true);
-				if (!ammoData || ammoData.ItemType !== ammotype) continue;
+				const ammoData = getItemDict(gs, ammoItem.ItemResRef); // :186
+				if (!ammoData || ammoData.Type !== ammotype) continue;
 				const btn = buttons[ammoSlotCount];
 				btn.setFlags(
 					ButtonFlags.RADIOBUTTON | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
@@ -1549,8 +1552,9 @@ export function bindActionsWindow(win, svc) {
 				btn.setAction(ControlAction.RightClick, () => selectQuiverSlot(pc, row));
 				btn.setState(ButtonState.UNPRESSED);
 				btn.enableBorder(1, false);
-				const tip = ammoData.extHeaders?.[0]?.Tooltip;
-				if (tip != null && tip >= 0) btn.setTooltip(svc.getString?.(tip) ?? "");
+				const tip = ammoData.Tooltips[0];
+				// :198 `if Tips[0] != -1` — the strref is unsigned in the header
+				if (tip != null && (tip | 0) !== -1) btn.setTooltip(svc.getString?.(tip) ?? "");
 				if (currentAmmo === row) currentButton = btn;
 				ammoSlotCount++;
 			}
@@ -1591,7 +1595,8 @@ export function bindActionsWindow(win, svc) {
 			btn.setState(ButtonState.UNPRESSED);
 			btn.enableBorder(1, false);
 			const tip = headers[hdr].Tooltip;
-			if (tip != null && tip >= 0) btn.setTooltip(`F${hdr} - ${svc.getString?.(tip) ?? ""}`);
+			if (tip != null && (tip | 0) !== -1)
+				btn.setTooltip(`F${hdr} - ${svc.getString?.(tip) ?? ""}`);
 		}
 	}
 

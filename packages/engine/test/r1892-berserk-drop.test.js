@@ -79,6 +79,7 @@ function harness({ berserkAfterEquip = true, slot = 1 } = {}) {
 		AnimationType: "",
 		MaxStackAmount: 1,
 		ItemType: 0,
+		extHeaders: [],
 		ItemExcl: 0,
 		getWeaponHeader: () => null,
 		getExtHeader: () => null,

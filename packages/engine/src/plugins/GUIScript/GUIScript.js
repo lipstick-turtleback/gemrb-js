@@ -3877,7 +3877,9 @@ export const PY_BINDINGS = Object.freeze({
 			if (!actor) return scriptError("CanUseItemType", "actor not found", String(globalID));
 		}
 		if (!gs.itemTypes?.canUseItemType) return scriptError("CanUseItemType", "no slot-type law");
-		return gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
+		const ret = gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
+		gs.gameData.freeItem(item, resref, false); // :8967 — the GetItem reference is released
+		return ret;
 	},
 	/** ChangeItemFlag (GUIScript.cpp:5706?) — Inventory::ChangeItemFlag at the resolved
 	 * Interface slot. */

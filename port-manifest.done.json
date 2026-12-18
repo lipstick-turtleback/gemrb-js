@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2168-getitem-dict-callers",
+			"source": "plugins/GUIScript/GUIScript.cpp:9115–9201,8935–8969 + GUIScripts/InventoryCommon.py, Container.py, PaperDoll.py, bg2/CharGenEnd.py, ActionsWindow.py",
+			"target": "packages/engine/src/GUIScripts/InventoryCommon.js",
+			"status": "verified",
+			"round": 2168,
+			"notes": "The GUIScripts read GemRB.GetItem's dict and CanUseItemType frees its load (INV-36 part 2).",
+			"tests": [
+				"packages/engine/test/r2168-getitem-dict-callers.test.js",
+				"packages/engine/test/r1885-bag-deposit.test.js"
+			]
+		},
+		{
 			"id": "r2167-loadgame-queue",
 			"source": "plugins/GUIScript/GUIScript.cpp:324–331 + core/Interface.cpp:2500–2504,845–851",
 			"target": "packages/engine/src/boot.js",

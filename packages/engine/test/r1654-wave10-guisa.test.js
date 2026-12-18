@@ -244,20 +244,26 @@ test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache u
 				getFactoryResource: () => null,
 				getBAMSprite: () => null,
 				getAnySprite: () => null,
-				getItem: () => null,
+				// AbilitiesItemWindow reads `GemRB.GetItem(...)["Tooltips"]` (InventoryCommon.py:1038–1040)
+				getItem: () => {
+					const it = {
+						Name: "SW1H01",
+						ItemType: 20,
+						extHeaders: [
+							{ Tooltip: 1001, Location: 1 },
+							{ Tooltip: 1002, Location: 1 },
+						],
+					};
+					it.getExtHeader = (i) => it.extHeaders[i] ?? null; // SetItemIcon's header read
+					return it;
+				},
+				freeItem: () => {},
+				exists: () => false,
 			},
+			itemTypes: { checkItemType: () => false },
 		},
 	};
-	openAbilitiesWindow(
-		svc,
-		pc,
-		{ ItemResRef: "SW1H01", Header: 0 },
-		[
-			{ Tooltip: 1001, Header: 6 },
-			{ Tooltip: 1002, Header: 7 },
-		],
-		1,
-	);
+	openAbilitiesWindow(svc, pc, { ItemResRef: "SW1H01", Header: 0 }, 1);
 	// Pick ability #2, then Done (control 7).
 	controls.get(2).performAction((await import("@grb/engine")).ControlAction.Click);
 	controls.get(7).performAction((await import("@grb/engine")).ControlAction.Click);

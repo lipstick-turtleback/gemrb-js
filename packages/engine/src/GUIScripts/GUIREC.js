@@ -137,8 +137,13 @@ function openInformationWindow(actor, services) {
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
 	const weapon = favouriteResource(stats.FavouriteWeapons);
-	set(0x10000007, spell ? text(gameData.getSpell(spell, true)?.SpellName) : "");
-	set(0x10000008, weapon ? text(gameData.getItem(weapon, true)?.getItemName(true)) : "");
+	// GemRB_GetPCStats (GUIScript.cpp:5751–5766) frees what it reads for each favourite.
+	const favSpell = spell ? gameData.getSpell(spell, true) : null;
+	set(0x10000007, favSpell ? text(favSpell.SpellName) : "");
+	if (favSpell) gameData.freeSpell(favSpell, spell, false);
+	const favWeapon = weapon ? gameData.getItem(weapon, true) : null;
+	set(0x10000008, favWeapon ? text(favWeapon.getItemName(true)) : "");
+	if (favWeapon) gameData.freeItem(favWeapon, weapon, false);
 
 	for (const [key, amount, percent] of PARTY_STATS) {
 		let total = 0;

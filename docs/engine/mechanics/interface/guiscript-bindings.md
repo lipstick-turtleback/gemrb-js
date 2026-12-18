@@ -43,7 +43,8 @@ engine objects alive (`INV-36`); `getItemDict` now builds the same dict and `svc
 while the engine-side seams (`actorServices.getItem`, the store session's pricing `getItem`) keep the
 live object — they stand in for C++ callers, not for scripts. The `Function`/`Spell` law
 (`:9164–9202`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
-its two script-side callers.
+its two script-side callers. Since r2168 the script call sites read the dict as well, and
+`PY_BINDINGS.CanUseItemType` frees the item it loads, as `:8967` does.
 
 ## One row is duplicated
 

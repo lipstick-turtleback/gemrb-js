@@ -24,6 +24,12 @@ function item(over = {}) {
 	};
 }
 
+/** GemRB.CanUseItemType resolves its actor argument (GUIScript.cpp:8952–8962); the port's
+ * `actorOf` takes an actor object, recognised by its `getStat`. */
+function fakeActor() {
+	return { getStat: () => 0 };
+}
+
 function svc(it, usable, vars = {}) {
 	const calls = [];
 	return {
@@ -56,7 +62,7 @@ const state = (btn) => btn.borders.slice(0, 3).map((b) => (b ? Boolean(b.enabled
 
 test("UpdateInventorySlot: unidentified + unusable lights borders 0 and 2", () => {
 	const btn = new Button(new Region(0, 0, 32, 32));
-	const pc = {};
+	const pc = fakeActor();
 	const s = svc(item(), 0);
 	updateInventorySlot(
 		s,
@@ -77,9 +83,9 @@ test("UpdateInventorySlot: unidentified + unusable lights borders 0 and 2", () =
 test("UpdateInventorySlot: identified usable item shows no overlay; UMD turns yellow", () => {
 	const btn = new Button(new Region(0, 0, 32, 32));
 	const slot = { ItemResRef: "SW1H01", Flags: IE_INV_ITEM.IDENTIFIED, Usages0: 1 };
-	updateInventorySlot(svc(item(), 1), btn, slot, "inventory", {});
+	updateInventorySlot(svc(item(), 1), btn, slot, "inventory", fakeActor());
 	assert.deepEqual(state(btn), [false, null, false]);
-	updateInventorySlot(svc(item(), 1 | SLOT.UMD), btn, slot, "inventory", {});
+	updateInventorySlot(svc(item(), 1 | SLOT.UMD), btn, slot, "inventory", fakeActor());
 	assert.equal(btn.borders[2].enabled, true);
 	assert.deepEqual(
 		[btn.borders[2].color.r, btn.borders[2].color.g, btn.borders[2].color.b],
@@ -94,9 +100,9 @@ test("UpdateInventorySlot: mundane items auto-identify; empty slots clear every 
 		btn,
 		{ ItemResRef: "X", Flags: 0 },
 		"inventory",
-		{},
+		fakeActor(),
 	);
 	assert.equal(btn.borders[0].enabled, false, "LoreToID 0 → identified");
-	updateInventorySlot(svc(item(), 1), btn, null, "inventory", {});
+	updateInventorySlot(svc(item(), 1), btn, null, "inventory", fakeActor());
 	assert.deepEqual(state(btn), [false, null, false]);
 });

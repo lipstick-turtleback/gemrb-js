@@ -37,6 +37,7 @@ import {
 	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
+	getItemDict,
 	getSlotItem,
 	getSlots,
 	leaveContainer as leaveCurrentContainer,
@@ -450,7 +451,7 @@ export function takeItemContainer(svc = boundSvc) {
 export function setItemButton(svc, button, slot, pressHandler, rightPressHandler) {
 	if (!button) return;
 	if (slot) {
-		const item = svc.gs.gameData.getItem(slot.ItemResRef);
+		const item = getItemDict(svc.gs, slot.ItemResRef); // Container.py:277 GemRB.GetItem
 		const identified = slot.Flags & IE_INV_ITEM.IDENTIFIED;
 		setItemIcon(svc.gs, button, slot.ItemResRef, 0);
 

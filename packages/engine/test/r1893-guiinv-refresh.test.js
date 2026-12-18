@@ -148,6 +148,7 @@ const fakeItem = {
 	AnimationType: "",
 	MaxStackAmount: 1,
 	ItemType: 0,
+	extHeaders: [],
 	ItemExcl: 0,
 	getItemName: () => "Long Sword",
 	getItemDesc: () => "A sword.",

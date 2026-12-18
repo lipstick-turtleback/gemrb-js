@@ -62,7 +62,7 @@ function slotItem(overrides = {}) {
 
 test("INV-15: a successful arcana roll reports 39264 with lore, INT bonus and the DC", () => {
 	const h = harness({ lore: 20, int: 18, rolls: 1 }); // bonus 18//2-5 = 4
-	const item = { LoreToID: 15, ItemType: 0 };
+	const item = { LoreToID: 15, Type: 0 };
 	assert.equal(tryAutoIdentification(h.svc, h.pc, item, 4, slotItem(), true, true), true);
 	assert.equal(h.appended[0], "s39264 20/4/15\n");
 	assert.deepEqual(h.flags[0], [4, IE_INV_ITEM.IDENTIFIED, BitOp.OR]);
@@ -70,7 +70,7 @@ test("INV-15: a successful arcana roll reports 39264 with lore, INT bonus and th
 
 test("INV-15: a failed arcana roll reports 39263, and with no other roll answers false", () => {
 	const h = harness({ lore: 5, int: 10, bardLevel: 0, rolls: 1 });
-	const item = { LoreToID: 30, ItemType: 0 };
+	const item = { LoreToID: 30, Type: 0 };
 	assert.equal(tryAutoIdentification(h.svc, h.pc, item, 4, slotItem(), true, true), false);
 	assert.equal(h.appended.length, 1, "only the arcana line");
 	assert.equal(h.appended[0], "s39263 5/0/30\n"); // INT 10 → bonus 0
@@ -79,7 +79,7 @@ test("INV-15: a failed arcana roll reports 39263, and with no other roll answers
 
 test("INV-15: a potion falls through to alchemy and reports 39261/39262", () => {
 	const ok = harness({ lore: 5, int: 10, alchemy: 40, rolls: 1 });
-	const potion = { LoreToID: 30, ItemType: 9 };
+	const potion = { LoreToID: 30, Type: 9 };
 	assert.equal(tryAutoIdentification(ok.svc, ok.pc, potion, 4, slotItem(), true, true), true);
 	assert.deepEqual(ok.appended, ["s39263 5/0/30\n", "s39261 40/0/30\n"]);
 
@@ -90,7 +90,7 @@ test("INV-15: a potion falls through to alchemy and reports 39261/39262", () => 
 
 test("INV-15: bardic lore is the third roll and answers the result", () => {
 	const h = harness({ lore: 5, int: 18, bardLevel: 20, rolls: 1 }); // bonus 4
-	const item = { LoreToID: 20, ItemType: 0 };
+	const item = { LoreToID: 20, Type: 0 };
 	assert.equal(tryAutoIdentification(h.svc, h.pc, item, 4, slotItem(), true, true), true);
 	// 39259 + success: bardLevel, itemIdDC, intBon — note the different argument order.
 	assert.deepEqual(h.appended, ["s39263 5/4/20\n", "s39260 20/20/4\n"]);
@@ -106,7 +106,7 @@ test("INV-15: bardic lore is the third roll and answers the result", () => {
 
 test("INV-15: no feedback without the EnableRollFeedback variable (or the flag)", () => {
 	const off = harness({ lore: 5, int: 10, rolls: 0 });
-	const item = { LoreToID: 30, ItemType: 0 };
+	const item = { LoreToID: 30, Type: 0 };
 	tryAutoIdentification(off.svc, off.pc, item, 4, slotItem(), true, true);
 	assert.deepEqual(off.appended, [], "the variable is off");
 
@@ -117,7 +117,7 @@ test("INV-15: no feedback without the EnableRollFeedback variable (or the flag)"
 
 test("A non-IWD2 family keeps the plain lore check and never reaches the rolls", () => {
 	const h = harness({ gameType: "bg2ee", lore: 20, rolls: 1 });
-	const item = { LoreToID: 15, ItemType: 9 };
+	const item = { LoreToID: 15, Type: 9 };
 	assert.equal(tryAutoIdentification(h.svc, h.pc, item, 4, slotItem(), true, true), true);
 	assert.deepEqual(h.appended, [], "no roll feedback outside IWD2");
 });
