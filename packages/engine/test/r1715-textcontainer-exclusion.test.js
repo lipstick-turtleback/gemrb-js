@@ -40,3 +40,15 @@ test("without an exclusion the same text still lays out at the origin", () => {
 	container.appendSpan("abcdefghij", null, false, false);
 	assert.deepEqual(rows(container), [[0, 50]], "10 glyphs of 5px");
 });
+
+test("a word that cannot fit beside an exclusion gets the next full line", () => {
+	const container = new TextContainer(new Region(0, 0, 100, 100));
+	container.font = stubFont();
+	const first = new Region(0, 0, 80, 10);
+	container.contentRegionForRect = (rect) => (rect.intersectsRegion(first) ? first : null);
+	container.appendSpan("gem-baldur.ini", null, false, false);
+	assert.deepEqual(rows(container), [
+		[0, 20],
+		[10, 70],
+	]);
+});

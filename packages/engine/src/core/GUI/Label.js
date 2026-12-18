@@ -43,7 +43,8 @@ export class Label extends Control {
 	/** Label::SetText (Label.cpp:36–43). SetColors (Label.cpp:45–49) — UseColor is
 	 * an authored (CHU) flag, not set here. */
 	setText(t) {
-		this.text = t;
+		// GUIScript.cpp:1345–1348 — SetText(None) clears the control.
+		this.text = String(t ?? "");
 		this.#lowerForFeature();
 		this.markDirty();
 	}

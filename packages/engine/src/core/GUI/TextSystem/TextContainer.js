@@ -249,11 +249,11 @@ export class TextSpan extends Content {
 						};
 						const printSize = layoutFont.stringSize(substr, metrics);
 						numOnLine = metrics.numChars;
-						if (!numOnLine) {
-							// assert(numOnLine || !metrics.forceBreak) (:167) aborts
-							// upstream; the port logs the refusal and stops the wrap
-							// (rule 12) — continuing with numPrinted unchanged would
-							// spin the loop (owner's memory-leak report, round 1208).
+						if (!numOnLine && lineSegment.w === lineRgn.w) {
+							// TextContainer.cpp:165–181 retries a word that does not
+							// fit a partial line via noFit below. StringSize overwrites
+							// metrics.forceBreak, so check the original width here.
+							// On a full line another attempt would repeat the failure.
 							log(LogLevel.ERROR, "TextSpan", "StringSize fit 0 chars — layout stops");
 							break;
 						}

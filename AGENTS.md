@@ -56,7 +56,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 | Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23, 26 |
 | Licensing and data       | 2                                          |
 | Docs and records         | 7, 17, 18, 20, 25                          |
-| Verification and commits | 8, 9, 16, 24                               |
+| Verification and commits | 8, 9, 16, 24, 27                           |
 | Memory safety            | 19, 21, 22                                 |
 | Host                     | 6                                          |
 
@@ -486,16 +486,19 @@ look for X". The ones to know by heart:
       `verify-status`) holds the two mechanically visible shapes at ratchets that only
       fall.
 
-27. **Continue by the porting ruleset — sweep the class, prove it, retire the
-    old law.** (owner directive, 2026-12-15) Every porting, fix, audit and UI
-    round follows
-    [`docs/engine/verification/porting-ruleset.md`](docs/engine/verification/porting-ruleset.md):
-    read the oracle declaration and callers; fix the whole defect family in the
-    same round and close a candidate list with a disposition for every hit; pin
-    the boundary with a test; update the mechanics page, decisions, ledger and
-    manifest in the same commit; and remove any superseded workaround, helper or
-    stale prose rather than leaving two laws alive. "Checked clean" requires the
-    method, sample and counts — never a spot check. A green edit is not done
-    until the full verification ladder in the ruleset (targeted tests, `npm
-test`, `npm run check`, `npm run build:web`, demo/data where present) has
-    run with visible output and the slice is committed with its `Totals:` line.
+27. **Follow the [porting ruleset](docs/engine/verification/porting-ruleset.md)
+    for every port, fix, audit and UI change.** (owner directive, 2026-12-15)
+    - **Find the whole defect family.** Read the oracle declaration and its
+      callers. Trace each caller to the implementation it selects. Fix related
+      defects in the same round and record the outcome for every candidate.
+      A clean finding requires the method, sample and counts.
+    - **Prove the difference.** Choose a case where the old and intended
+      behavior differ. Exercise the affected path through its caller and
+      assert what the next consumer observes.
+    - **Retire the old behavior.** Remove superseded workarounds, helpers and
+      stale explanations. Update the mechanics page, decisions, ledger and
+      manifest in the same commit.
+    - **Verify and commit.** Inspect the output of the full verification
+      ladder, including targeted tests, `npm test`, `npm run check:fix`,
+      `npm run check`, `npm run build:web` and demo/data suites where present.
+      Commit the verified slice with its `Totals:` line.

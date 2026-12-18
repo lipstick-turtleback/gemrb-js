@@ -134,7 +134,7 @@ test("TextArea ctor colors: normal starts white (TextArea.h:197), options/hover/
 	assert.deepEqual(ta.colors.options, new Color(0xd7d7d7ff)); // TA_LB_OPTIONS
 	assert.deepEqual(ta.colors.hover, new Color(0xffb400ff)); // TA_LB_HOVER
 	assert.deepEqual(ta.colors.selected, new Color(0x376400ff)); // TA_LB_SELECTED
-	assert.equal(ta.colors.background, null); // no background sentinel
+	assert.deepEqual(ta.colors.background, new Color(0)); // TextArea.h:197
 });
 
 test("TextArea::SetColor recolors the text container and subsequent markup (TextArea.cpp:391–397)", () => {

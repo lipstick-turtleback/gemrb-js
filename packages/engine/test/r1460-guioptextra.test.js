@@ -328,7 +328,13 @@ test("r1460 the extras menu wires Enhancements / Hidden options / Back on window
 test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per row (GUIOPTExtra.py:314–333)", () => {
 	const pack = guioptPack();
 	const vars = new Map([["GUIEnhancements", 0]]);
-	openGUIEnhancementsWindow(optionsSvc(pack, "bg2ee", { vars }));
+	const svc = optionsSvc(pack, "bg2ee", { vars });
+	svc.GetView = svc.getView;
+	svc.getString = (ref) => {
+		assert.equal(typeof ref, "number");
+		return String(ref);
+	};
+	openGUIEnhancementsWindow(svc);
 	const window = pack(10);
 	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:342 order
 	const rows = [1, 2, 3, 4, 5, 13, 25];
@@ -347,6 +353,11 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 		assert.equal(box.state, ButtonState.UNPRESSED, `row ${id} starts unchecked`);
 		box.doToggle(); // Button.cpp:501–505, before the click callback.
 		box.performAction(ControlAction.Click);
+		if (index === 0) {
+			const help = window.getControl(15);
+			assert.match(help.queryText(), /^Chests, stashes/);
+			assert.ok(Number.isFinite(help.getValue()));
+		}
 		assert.equal(vars.get("GUIEnhancements"), bits[index], `row ${id} owns its bit`);
 		assert.equal(box.state, ButtonState.SELECTED, `row ${id} shows the new state`);
 		box.doToggle(); // Button.cpp:501–505, before the click callback.

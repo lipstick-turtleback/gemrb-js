@@ -188,7 +188,17 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 		assert.equal(Number(picks.queryText()), required);
 		assert.equal(spellDone.isDisabled(), true);
 		assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1), 0);
-		spellWindow.getControl(40).setValue(0);
+		const scroll = spellWindow.getControl(40);
+		scroll.setValue(0);
+		assert.equal(scroll.performAction(ControlAction.ValueChange), true);
+		for (let i = 0; i < 25; i++) {
+			const button = spellWindow.getControl(i);
+			if (!button || button.state !== ButtonState.UNPRESSED) continue;
+			assert.equal(button.performAction(ControlAction.Click), true);
+			assert.equal(Number(picks.queryText()), required - 1);
+			assert.equal(button.performAction(ControlAction.Click), true);
+			assert.equal(Number(picks.queryText()), required, "undo restores the spell budget");
+		}
 		const available = Array.from({ length: 25 }, (_, i) => spellWindow.getControl(i)).filter(
 			(button) => button?.state === ButtonState.UNPRESSED,
 		);

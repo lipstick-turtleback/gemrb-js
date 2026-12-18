@@ -1076,6 +1076,21 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 		"Identify disabled until selected",
 	);
 	const identifyBar = ident.getControl(7);
+	// At the last page all six rows address unidentified stock.
+	identifyBar.setValue(identifyBar.max);
+	for (let i = 0; i < 6; i++) {
+		const button = ident.getControl(8 + i);
+		const slot = occupiedSlots[identifyBar.max + i];
+		const item = fighter.inventory.getSlotItem(slot);
+		const flags = item.Flags;
+		click(button);
+		assert.equal(item.Flags, flags ^ IE_INV_ITEM.SELECTED);
+		assert.equal(ident.getControl(0x10000003).queryText(), String(session.store.IDPrice));
+		click(button);
+		assert.equal(item.Flags, flags);
+		assert.equal(ident.getControl(0x10000003).queryText(), "0");
+	}
+	identifyBar.setValue(0);
 	assert.equal(identifyBar.max, occupiedSlots.length - 6, "scrolls only through occupied slots");
 	for (let i = 0; i < targetIndex; i++) click(identifyBar, identifyBar.frame.h - 1);
 	assert.equal(eng.guiScript.getVar("TopIndex"), targetIndex);
@@ -1273,6 +1288,21 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, mouse, true));
 		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, mouse, false));
 	};
+	for (let i = 0; i < 6; i++) {
+		const button = cure.getControl(8 + i);
+		if (button.isDisabled()) continue;
+		const entry = store.getCure(i);
+		const spell = eng.gameData.getSpell(entry.CureResRef, true);
+		click(button);
+		assert.equal(eng.guiScript.getVar("Index"), i);
+		assert.equal(cure.getControl(0x10000003).queryText(), String(entry.Price));
+		click(button, GEM_MB.MENU);
+		const dialog = manager.modalWindow();
+		assert.equal(dialog?.windowId, 14);
+		assert.equal(dialog.getControl(0x10000000).queryText(), eng.getString(spell.SpellName));
+		click(dialog.getControl(5));
+		assert.equal(eng.game.partyGold, 5000, "previews never charge the party");
+	}
 	const details = eng.gameData.getSpell(store.getCure(2).CureResRef, true);
 	click(cure.getControl(10), GEM_MB.MENU);
 	const info = manager.modalWindow();
@@ -1283,6 +1313,18 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 	const scrollbar = cure.getControl(7);
 	click(scrollbar, GEM_MB.ACTION, scrollbar.frame.h - 1);
 	assert.equal(eng.guiScript.getVar("TopIndex"), 1);
+	// The last row initially shows Raise Dead. Scroll it to a valid
+	// service and check that both preview and quoted price use the new index.
+	const lastCure = store.getCure(6);
+	const lastSpell = eng.gameData.getSpell(lastCure.CureResRef, true);
+	click(cure.getControl(13), GEM_MB.MENU);
+	const scrolledInfo = manager.modalWindow();
+	assert.equal(scrolledInfo?.windowId, 14);
+	assert.equal(scrolledInfo.getControl(0x10000000).queryText(), eng.getString(lastSpell.SpellName));
+	click(scrolledInfo.getControl(5));
+	click(cure.getControl(13));
+	assert.equal(eng.guiScript.getVar("Index"), 5);
+	assert.equal(cure.getControl(0x10000003).queryText(), String(lastCure.Price));
 	cure.getControl(11).performAction(ControlAction.Click); // row 3 is valid at offset 1
 	click(scrollbar, GEM_MB.ACTION, scrollbar.frame.h - 1); // row 3 now shows Raise Dead
 	assert.equal(eng.guiScript.getVar("TopIndex"), 2);

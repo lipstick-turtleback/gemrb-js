@@ -1887,15 +1887,27 @@ export class Game extends Scriptable {
 	/** ConsolidateParty (Game.cpp:304–333) — close the InParty numbering gaps,
 	 * refresh effects and restore each PC's modal (bard song) spell. Verified. */
 	consolidateParty() {
-		const max = this.pcs.length;
-		for (let i = 1; i <= max; ) {
-			if (this.findPlayer(i) !== -1) {
-				i++;
-				continue;
+		// Game.cpp:306–317 closes gaps without changing the PCs vector. Rank a
+		// copy so even a large gap costs only a roster sort. Port deviation
+		// (rule 21, PR57-3): duplicate or zero orders stall the upstream loop.
+		// Break ties in roster order and place unnumbered members last.
+		const order = (pc) =>
+			Number.isSafeInteger(pc.InParty) && pc.InParty > 0 ? pc.InParty : Number.MAX_SAFE_INTEGER;
+		const ranked = this.pcs.slice().sort((a, b) => order(a) - order(b));
+		let previous = 0;
+		for (const [index, pc] of ranked.entries()) {
+			const slot = order(pc);
+			if (slot === Number.MAX_SAFE_INTEGER || slot === previous) {
+				Log(
+					LogLevel.WARNING,
+					"Game",
+					"ConsolidateParty: invalid or duplicate slot {}, assigning {}",
+					pc.InParty,
+					index + 1,
+				);
 			}
-			for (const pc of this.pcs) {
-				if (pc.InParty > i) pc.InParty--;
-			}
+			previous = slot;
+			if (pc.InParty !== index + 1) pc.InParty = index + 1;
 		}
 		for (const pc of this.pcs) {
 			pc.refreshEffects?.();

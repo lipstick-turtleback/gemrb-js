@@ -21,25 +21,19 @@ export function optButton(window, svc, id, strref, action) {
 	return button;
 }
 
-/** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164).
- *
- * The label is the CHU-authored buddy button: `SetFlags(NO_IMAGE)`, `SetState(LOCKED)`, and — PST
- * only — `SetText(strRef)` (`:80–89`).
- *
- * **Kept deviation (round-53 OPT53-5, open).** `GUIOPT*.py` sets no tooltip anywhere; the port copies
- * the row's name onto the control and its buddy. The four calls stay because four structural pins
- * (`r1657`, `r1660` W10-GUISB-10) observe *which* row a per-game arm bound through that tooltip; the
- * round that removes the invention must first re-point them at the `OPTHELP` text, so the deviation
- * is recorded rather than half-removed. */
-function bindHelp(window, svc, control, label, help, copyTooltip = true) {
-	// :159 / :88 — the help textarea is the OPTHELP alias, not a control of this window.
-	const show = () => svc.GetView?.("OPTHELP")?.setText(help == null ? "" : svc.getString(help));
-	const buddy = window.getControl(label);
-	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
-	buddy.setState(ButtonState.LOCKED);
-	if (copyTooltip) buddy.setTooltip(control.tooltip);
-	buddy.setAction(ControlAction.Click, show);
-	return show;
+// GUIOPTExtra.py:195–209,327–333 passes literal help alongside GUIOPT.py's strrefs.
+function optionText(svc, ref) {
+	return typeof ref === "number" ? svc.getString(ref) : (ref ?? "");
+}
+
+/** GUIOPTControls.py:36–48,88–97,159–164. Resolve the page before a nested
+ * options window can replace OPTHELP. Only the buddy carries the row name. */
+function bindHelp(window, svc, label, name, help, defaultHelp) {
+	const area = svc.GetView?.("OPTHELP");
+	const fallback = defaultHelp === undefined ? (area?.getValue?.() ?? area?.value) : defaultHelp;
+	const focused = optionText(svc, help);
+	optBuddyLabel(window, svc, label, name, focused, optionText(svc, fallback));
+	return () => area?.setText(focused);
 }
 
 /** OptSlider (GUIOPTControls.py:31–49), using Slider's dictionary multiplier. */
@@ -49,8 +43,14 @@ export function optSlider(
 	{ id, label, name, help, variable, factor = 1, enabled = true, onChange = null },
 ) {
 	const slider = window.getControl(id);
-	slider.setTooltip(svc.getString(name));
-	const show = bindHelp(window, svc, slider, label, help);
+	const show = bindHelp(window, svc, label, name, help);
+	if (hasMouseOver(svc)) {
+		const area = svc.GetView?.("OPTHELP");
+		slider.setAction(ControlAction.HoverBegin, show);
+		slider.setAction(ControlAction.HoverEnd, () =>
+			area?.setText(svc.getString(area.getValue?.() ?? area.value)),
+		);
+	}
 	const dict = getGuiDictionary();
 	// `Control_SetVarAssoc` is the whole law: it binds, then for a slider runs
 	// `UpdateState(realVal)` and **writes the quantised value back** —
@@ -80,7 +80,7 @@ export function optSlider(
 export function optCheckbox(
 	window,
 	svc,
-	{ id, label, name, help, variable, bit = 1, onPress = null },
+	{ id, label, name, help, variable, bit = 1, onPress = null, defaultHelp },
 ) {
 	const button = window.getControl(id);
 	button.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
@@ -90,18 +90,20 @@ export function optCheckbox(
 	else if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
 	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "GMPPARBC", 3, 1, 2, 3, 5);
 	else if (isPST(svc)) setSprites(svc.gs, button, "GPERBUT4", 0, 0, 1, 2, 3);
-	button.setTooltip(svc.getString(name));
-	const show = bindHelp(window, svc, button, label, help);
+	const show = bindHelp(window, svc, label, name, help, defaultHelp);
+	const hover = hasMouseOver(svc) && !onPress;
+	if (hover) button.setAction(ControlAction.HoverBegin, show);
 	const dict = getGuiDictionary();
 	dict.set(variable, svc.getOption(variable) ?? 0);
 	controlSetVarAssoc(svc.gs, button, variable, bit);
 	button.setAction(ControlAction.Click, () => {
 		// Button.cpp:501–505 and :592–595 update the associated bit before OnPress.
 		svc.setOption(variable, dict.get(variable));
-		show();
+		if (!hover) show();
 		// DisplayHelp* side effects (GUIOPT.py:174–178 SetFullScreen, :181+ gamma/volume)
 		onPress?.();
 	});
+	return button; // GUIOPTControls.py:99
 }
 
 /** OptRadio (GUIOPTControls.py:51–66) + PreselectRadioGroup (GUIOPT.py:116–125):
@@ -109,15 +111,14 @@ export function optCheckbox(
 export function optRadio(
 	window,
 	svc,
-	{ id, label, name = null, help = null, variable, value, action = null },
+	{ id, label, name = null, help = null, defaultHelp = null, variable, value, action = null },
 ) {
 	const button = window.getControl(id);
 	button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 	// GUIOPTControls.py:59–62 — the IWD and BG1 radios carry their own sprites (CHU-74).
 	if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
 	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "TOGGLE", 0, 0, 1, 3, 2);
-	if (name != null) button.setTooltip(svc.getString(name));
-	const show = bindHelp(window, svc, button, label, help, name != null);
+	const show = bindHelp(window, svc, label, name, help, defaultHelp);
 	const dict = getGuiDictionary();
 	const selected = svc.getOption(variable) ?? 0;
 	controlSetVarAssoc(svc.gs, button, variable, value);
@@ -235,7 +236,7 @@ export function optBuddyLabel(
 	if (isPST(svc)) setBAM(svc.gs, button, "GPERBU10", 0, 0); // :149–153
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :155
 	button.setState(ButtonState.LOCKED); // :156
-	if (strref && isPST(svc)) button.setText(svc.getString(strref)); // :157–158
+	if (strref && isPST(svc)) button.setText(optionText(svc, strref)); // :157–158
 	const help = svc.GetView?.("OPTHELP") ?? null; // :159 GemRB.GetView("OPTHELP")
 	if (!help) {
 		Log(LogLevel.WARNING, "GUIOPTControls", "OptBuddyLabel: no help textarea on the page");

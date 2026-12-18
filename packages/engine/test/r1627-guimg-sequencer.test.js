@@ -7,7 +7,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGUIScriptFunction } from "../src/boot.js";
+import { FX_DURATION } from "../src/core/Effect.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { Region } from "../src/core/Region.js";
 import { openContingenciesWindow, openSequencerWindow } from "../src/GUIScripts/GUIMG.js";
 import { getMemorizedSpells } from "../src/GUIScripts/Spellbook.js";
 
@@ -79,7 +82,7 @@ function mkControl(id) {
 			return c;
 		},
 		setAction(a, fn) {
-			if (typeof fn === "function" && a === ControlAction.Click) c.handler = fn;
+			if (a === ControlAction.Click) c.handler = fn;
 			return c;
 		},
 		setHotKey() {
@@ -140,9 +143,6 @@ function scene({ target = 0, count = 2, memorized = ["spwi101", "spwi102"] } = {
 			}),
 			resolveEffect: ({ name }) =>
 				name === "CastSpellOnCondition" ? 0xea : name === "Sequencer:Store" ? 0x100 : -1,
-			removeAllEffectsWithParam(op, p) {
-				pc.fxqueue.dispelled = [op.name, p];
-			},
 		},
 		services: { applyEffect: (fx) => applied.push(fx) },
 		spellbook: {
@@ -316,7 +316,47 @@ test("r1627 G1: contingencies window lists effects and the hand button dispels (
 	// rows 1..4 cleared + disabled
 	assert.equal(controls.get(0x10000000 + 32).text, null);
 	assert.equal(controls.get(25 + 1).state, 3);
-	// hand button dispels CastSpellOnCondition with Param2 (the :818 quirk)
 	controls.get(43).handler();
-	assert.deepEqual(pc.fxqueue.dispelled, ["CastSpellOnCondition", 0]);
+	assert.equal(pc.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(controls.get(43).handler, null);
+	assert.equal(controls.get(0x10000000 + 31).text, null);
+});
+
+test("GUIMG clears unused contingency labels before drawing the list", () => {
+	const { svc, controls } = scene();
+	const frame = new Region(0, 0, 90, 20);
+	const label = new Label(
+		frame,
+		{ print: () => assert.fail("cleared label drew stale text") },
+		"Old target",
+	);
+	controls.set(0x10000000 + 43, label);
+	openContingenciesWindow(svc);
+	label.drawSelf({}, frame, frame);
+	assert.equal(label.queryText(), "");
+});
+
+test("a missing sequencer target leaves the current editor untouched", () => {
+	const { svc, vars, controls } = scene();
+	vars.set("P0", 4);
+	openSequencerWindow(svc);
+	assert.equal(controls.size, 0);
+});
+
+test("dismissal targets the displayed instance even with equal spell parameters", () => {
+	const { svc, controls, pc } = scene();
+	const effect = { Opcode: 0xea, Parameter1: 0, Parameter2: 0, Resource: "spwi101", TimingMode: 0 };
+	const other = { ...effect };
+	pc.fxqueue.effects.push(effect, other);
+	openContingenciesWindow(svc);
+	const dismiss = controls.get(44).handler;
+	dismiss();
+	assert.equal(other.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(effect.TimingMode, 0);
+	openContingenciesWindow(svc);
+	assert.equal(controls.get(44).handler, null);
+	assert.equal(controls.get(0x10000000 + 32).text, null);
+	pc.fxqueue.effects.splice(0, 2, { ...effect });
+	dismiss();
+	assert.equal(pc.fxqueue.effects[0].TimingMode, 0);
 });

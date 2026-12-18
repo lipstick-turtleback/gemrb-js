@@ -235,6 +235,15 @@ for (const [edition, install, env, packs] of [
 		}
 		assert.equal(level.memorizedSpells.length, 13);
 		otherBook.chargeAllSpells();
+		// In the ten-slot page, shift-casting a mage spell must use that
+		// slot's spell index and restore the ordinary action bar.
+		for (let i = 1; i <= 10; i++) {
+			win.getControl(castIdx).performAction(ControlAction.Click);
+			const start = casts.length;
+			assert.equal(win.getControl(i).performAction(ControlAction.ShiftClick), true);
+			assert.deepEqual(casts[start], [1 << 1, i - 1]);
+			assert.equal(win.getControl(0).tooltip, eng.getString(4933));
+		}
 		win.getControl(castIdx).performAction(ControlAction.Click);
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RIGHT, true));
 		assert.equal(eng.dictionary.get("TopIndex"), 10, "Right advances the spell page");

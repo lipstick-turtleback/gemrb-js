@@ -28,6 +28,33 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T12:30Z · Round 62 — CHU action replay
+
+[Audit](archive/audits/audit-chu-action-replay-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+
+| CH62-1 | P2 | core/GUI/TextArea.js | TextArea.h:197 | Drawing an editable biography dereferences a null color. | fixed r2156, hud-entergame.test.js and gui-message-window.test.js |
+| CH62-2 | P2 | GUIScripts/GUIMG.js | GUIMG.py:818–824 | Disarm targets the wrong stored effect. | fixed r2156, hud-entergame.test.js and r1627-guimg-sequencer.test.js |
+
+## 2026-12-18T11:15Z · Round 61 — scripted CHU interaction
+
+[Audit](archive/audits/audit-scripted-chu-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [options](mechanics/interface/options-window.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+
+| CH61-1 | P2 | core/GUI/Label.js, TextEdit.js, TextArea.js | GUIScript.cpp:1345–1348 | Clearing unused contingency labels crashes drawing. Other text controls throw or print null. | fixed r2155, gui-textarea-api.test.js and r1627-guimg-sequencer.test.js |
+| CH61-2 | P3 | GUIScripts/GUIPR.js | GUIPR.py:310–320 | Unused removal callback refreshes a button as a window. | fixed r2155, gui-spellbook-window.test.js |
+| CH61-3 | P3 | GUIScripts/GUIMG.js | FXOpcodes.cpp:6734–6742 | Sequencer accepts a missing actor. | fixed r2155, r1627-guimg-sequencer.test.js |
+| CH61-4 | P3 | GUIScripts/GUIOPT.js | GUIOPT.py:483–484 | Direct close blocks future quit requests. | fixed r2155, r2102-round12-pins.test.js |
+| CH61-5 | P3 | boot.js | GUIScript.cpp:2552–2572 | Sequencer cannot resolve NUMBER through the nested binding services. | fixed r2155, r2072-svc-font.test.js |
+| CH61-6 | P3 | core/GUI/TextSystem/TextContainer.js | TextContainer.cpp:165–181 | A partial line that fits no word drops the rest of the text span. | fixed r2155, r1715-textcontainer-exclusion.test.js |
+
+## 2026-12-18T08:44Z · Round 60 — option text, CHU inspection and party slots
+
+[Audit](archive/audits/audit-chu-party-2026-12-18.md) · [options](mechanics/interface/options-window.md) · [save files](mechanics/persistence/save-files.md)
+
+| PR57-3 | P3 | `core/Game.js:1889` | `Game.cpp:306` | `ConsolidateParty` has no progress clause, so a save with two records claiming one slot (or `InParty = 0`) spins: 226–314 M iterations in 4 s on both sides. Faithful, but it is where a bound belongs. | fixed r2154, game-consolidate.test.js |
+| OPT53-5 | P4 | `GUIScripts/GUIOPTControls.js` (four sites) | `GUIOPTControls.py:87–88`; `GUIOPT*.py` has no `SetTooltip` | Four `setTooltip` calls put a hover hint on 74 controls the oracle never hints at; the label text is CHU-authored, and PST alone gets `SetText(strRef)`. **Kept deviation** (r2147): four structural pins (`r1657`, `r1660` W10-GUISB-10) observe which row a per-game arm bound through the tooltip, so the removal must re-point them at the `OPTHELP` text in the same round. | fixed r2154, gui-options.test.js and r1660-wave10-guiscb4.test.js |
+| CH60-1 | P4 | `tools/chu-gallery.mjs`, `tools/chu-interact.mjs` | `CHUImporter.cpp:299–320` | The gallery read an absent record field and the interaction sweep ignored display size. | fixed r2154, chu:interact and chu:gallery |
+| CH60-2 | P3 | `GUIScripts/GUIOPTExtra.js` | `GUIOPTExtra.py:195–209,327–333` | Literal help went through numeric lookup and clamping, and the checkbox rebound its aligned label. | fixed r2154, r1460-guioptextra.test.js |
+
 ## 2026-12-17T12:00Z · Round 59 — RV59-1…3 fixed: GetPlayerStat's skill path on IWD2, the stride's one home, the journal seed (rule 18)
 
 [Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · pins [`r2153-round59-review-pins.test.js`](../../packages/engine/test/r2153-round59-review-pins.test.js) · [action bar](mechanics/interface/message-window-and-action-bar.md) · [journal](mechanics/scripting/journal.md) · [save files](mechanics/persistence/save-files.md)

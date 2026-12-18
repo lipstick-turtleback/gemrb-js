@@ -51,6 +51,30 @@ test("ConsolidateParty: contiguous party unchanged", () => {
 	);
 });
 
+test("ConsolidateParty repairs duplicate and absent slots without reordering effect refreshes", () => {
+	const refreshed = [];
+	const pcs = [7, 0, 3, 3, 65535].map((InParty, id) => ({
+		InParty,
+		refreshEffects() {
+			refreshed.push([id, this.InParty]);
+		},
+	}));
+	const game = new Game();
+	game.pcs = pcs;
+	game.consolidateParty();
+	assert.deepEqual(refreshed, [
+		[0, 3],
+		[1, 5],
+		[2, 1],
+		[3, 2],
+		[4, 4],
+	]);
+	assert.deepEqual(
+		[1, 2, 3, 4, 5].map((slot) => game.findPlayer(slot)),
+		[2, 3, 0, 4, 1],
+	);
+});
+
 test("ConsolidateParty restores a song as the modal spell, else clears it (Game.cpp:319–331)", () => {
 	const modal = [];
 	const mk = (n, song) => ({

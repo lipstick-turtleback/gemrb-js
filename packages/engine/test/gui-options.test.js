@@ -158,22 +158,22 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	});
 	const tooltips = window.getControl(1);
 	assert.equal(tooltips.getPosition(), 5);
-	assert.equal(tooltips.tooltip, "[17143]");
-	assert.equal(window.getControl(21).tooltip, "[17143]");
+	assert.equal(tooltips.tooltip, "");
+	assert.equal(window.getControl(21).tooltip, "");
 	pressOption(window.getControl(21));
 	assert.equal(window.getControl(40).queryText(), "[18017]");
 	stepSlider(tooltips);
 	assert.equal(options.Tooltips, 60);
 	assert.equal(window.getControl(40).queryText(), "[18017]");
-	for (const [id, label, variable, name, help, initial] of [
+	for (const [id, label, variable, , help, initial] of [
 		[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
 		[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
 		[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
 	]) {
 		const checkbox = window.getControl(id);
 		assert.equal(checkbox.state, initial);
-		assert.equal(checkbox.tooltip, `[${name}]`);
-		assert.equal(window.getControl(label).tooltip, `[${name}]`);
+		assert.equal(checkbox.tooltip, "");
+		assert.equal(window.getControl(label).tooltip, "");
 		pressOption(window.getControl(label));
 		assert.equal(window.getControl(40).queryText(), `[${help}]`);
 		pressOption(checkbox);
@@ -241,15 +241,15 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 	assert.equal(pressOption(characterSounds), true);
 	assert.equal(manager.modalWindow(), sounds);
 	assert.equal(soundHelp.queryText(), "[18041]");
-	for (const [id, label, variable, name, help, initial] of [
+	for (const [id, label, variable, , help, initial] of [
 		[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
 		[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
 		[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
 	]) {
 		const checkbox = sounds.getControl(id);
 		assert.equal(checkbox.state, initial);
-		assert.equal(checkbox.tooltip, `[${name}]`);
-		assert.equal(sounds.getControl(label).tooltip, `[${name}]`);
+		assert.equal(checkbox.tooltip, "");
+		assert.equal(sounds.getControl(label).tooltip, "");
 		pressOption(sounds.getControl(label));
 		assert.equal(soundHelp.queryText(), `[${help}]`);
 		pressOption(checkbox);
@@ -382,20 +382,20 @@ for (const [edition, install, env] of [
 		assert.equal(gameplay.windowId, 8);
 		const tooltips = gameplay.getControl(1);
 		assert.equal(tooltips.getPosition(), 5);
-		assert.equal(tooltips.tooltip, eng.getString(17143));
+		assert.equal(tooltips.tooltip, "");
 		pressOption(gameplay.getControl(21));
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
 		stepSlider(tooltips);
 		assert.equal(ref("Tooltips"), 60);
-		for (const [id, label, variable, name, help, initial] of [
+		for (const [id, label, variable, , help, initial] of [
 			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
 			[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
 			[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
 		]) {
 			const checkbox = gameplay.getControl(id);
 			assert.equal(checkbox.state, initial);
-			assert.equal(checkbox.tooltip, eng.getString(name));
-			assert.equal(gameplay.getControl(label).tooltip, eng.getString(name));
+			assert.equal(checkbox.tooltip, "");
+			assert.equal(gameplay.getControl(label).tooltip, "");
 			pressOption(gameplay.getControl(label));
 			assert.equal(gameplay.getControl(40).queryText(), eng.getString(help));
 			pressOption(checkbox);
@@ -665,15 +665,15 @@ for (const [edition, install, env] of [
 		const sounds = manager.modalWindow();
 		assert.equal(sounds.windowId, 12, "Character Sounds opens above Audio Options");
 		assert.equal(sounds.getControl(16).queryText(), eng.getString(18041));
-		for (const [id, label, variable, name, help, initial] of [
+		for (const [id, label, variable, , help, initial] of [
 			[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
 			[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
 			[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
 		]) {
 			const checkbox = sounds.getControl(id);
 			assert.equal(checkbox.state, initial);
-			assert.equal(checkbox.tooltip, eng.getString(name));
-			assert.equal(sounds.getControl(label).tooltip, eng.getString(name));
+			assert.equal(checkbox.tooltip, "");
+			assert.equal(sounds.getControl(label).tooltip, "");
 			pressOption(sounds.getControl(label));
 			assert.equal(sounds.getControl(16).queryText(), eng.getString(help));
 			pressOption(checkbox);

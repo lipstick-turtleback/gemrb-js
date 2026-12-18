@@ -397,8 +397,14 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		new Color(123, 90, 78, 255),
 	);
 	click(customize, 9);
-	const bioEditor = hud.manager.modalWindow();
+	let bioEditor = hud.manager.modalWindow();
 	assert.equal(bioEditor?.windowId, 23, "Biography opens GUIREC:23");
+	hud.manager.drawWindows(video);
+	click(bioEditor, 5);
+	click(bioEditor, 2);
+	assert.equal(hud.manager.modalWindow(), customize, "Cancel returns to customization");
+	click(customize, 9);
+	bioEditor = hud.manager.modalWindow();
 	const bioText = bioEditor.getControl(4);
 	assert.equal(bioText.queryText(), eng.getString(10645));
 	assert.ok(bioText.scrollview.vscroll);
@@ -1016,6 +1022,18 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(spellEffects.getControl(0x10000000 + 38).queryText(), eng.getString(25951));
 	assert.ok(spellEffects.getControl(25).picture, "the contingency row has the stored spell icon");
 	assert.ok(spellEffects.getControl(26).picture, "the sequencer row has the stored spell icon");
+	click(spellEffects, 44);
+	assert.ok(
+		!mage.fxqueue.hasEffectWithSource("Sequencer:Store", "SPWI420"),
+		"disarm the selected sequence",
+	);
+	assert.ok(
+		mage.fxqueue.hasEffectWithSource("CastSpellOnCondition", "SPWI617"),
+		"the other row is still armed",
+	);
+	assert.equal(spellEffects.getControl(26).picture, null);
+	assert.equal(spellEffects.getControl(44).isDisabled(), true);
+	assert.equal(mage.spellbook.haveSpell("SPWI420d"), false, "no stale release ability");
 	click(spellEffects, 43);
 	assert.ok(
 		!mage.fxqueue.hasEffectWithSource("CastSpellOnCondition", "SPWI617"),

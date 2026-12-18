@@ -499,3 +499,19 @@ verbatim when this log passed 500 lines (rule 7).
   - **Port `GetPlayerStat` as the binding.** In a RULES_3ED game the binding answers `Actor::GetSkill` for a skill id (`GUIScript.cpp:186–216`) and narrows bit 31 (`:6132–6136`). Round 34a's IWD2 Stealth/Thieving arm and the older Taming and identify reads used raw `pc.getStat`, so IWD2 tested trained ranks without the ability bonus. All seven sites now call `getPlayerStat(pc, stat, 0, hasFeature)` (`RV59-1`).
   - **A family fix is not done until the last copy is.** JRN30-1 floored `hours` in bg2's `GUIJRNL.js` but left the `STARTTIME // 4500` seed truncating, the exact line round 36 then fixed in the iwd2 copy (`RV59-3`). Round 56 declared `portraitsPerRow` the stride's one home, but bg2's load page kept its own `|| 6` (`RV59-2`). The arithmetic is now `portraitStride`, which both use.
   - **Recorded, not fixed:** the platform-web adapters default `log` to a no-op (`RV59-4`, P5, open). Two commits in the window have no `Totals:` line, and `7decde20` has a garbled message; published history is not rewritten.
+
+- **2026-12-18 · Round 60 · CHU input, option help and party ordering (r2154).** [Audit](archive/audits/audit-chu-party-2026-12-18.md) · [options](mechanics/interface/options-window.md) · [save files](mechanics/persistence/save-files.md)
+  - Use the shared buddy binding from GUIOPTControls.py lines 31–99 and 143–164. PST and IWD2 respond to hover. Literal descriptions from GUIOPTExtra.py bypass TLK lookup and numeric control values. The checks observe the help area, including restoration on leave.
+  - Game.cpp lines 304–333 can spin forever on a duplicate or zero party slot. Under rule 21, rank a copy in stable slot order, put invalid slots last, log repairs and refresh in original roster order.
+  - Compare imported label strings with the engine's resolution of the authored reference. Track positive-area input targets separately from created controls.
+
+- **2026-12-18 · Round 61 · Scripted CHU interaction (r2155).** [Audit](archive/audits/audit-scripted-chu-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [options](mechanics/interface/options-window.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+  - Mirror GUIScript.cpp lines 1345–1348 when clearing text. Release the quit confirmation guard on external close. Validate the sequencer target before opening and refresh the actual priest book on removal. The audit describes the upstream exception for the unused priest path.
+  - Report disposable control probes separately from real game callbacks. Keep the original importer warnings after checking them against raw files.
+  - Expose one font resolver through guiScript and the outer facade. A successful outer lookup did not prove that the sequencer could set its button font.
+  - Use the original segment width to distinguish a short remainder from a full line. StringSize overwrites the break flag. Keep the two-line bound for repeated exclusions.
+
+- **2026-12-18 · Round 62 · CHU action replay (r2156).** [Audit](archive/audits/audit-chu-action-replay-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+  - Draw the editable biography before cancellation. Use the transparent default from TextArea.h line 197.
+  - Disarm the selected stored effect by identity. This deliberately corrects GUIMG.py lines 818–824. Keep the public effect projection unchanged.
+  - Separate layout input, normal action dispatch and disabled callback probes. Preserve the guard in production.

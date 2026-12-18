@@ -16,6 +16,7 @@ import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
 import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_TOP,
@@ -197,6 +198,7 @@ test("GUIOPT-2: a second OpenQuitMsgWindow is refused while the dialog is up (GU
 	const loadWindow = () => {
 		loads++;
 		const w = manager.createWindow(5, new Region(0, 0, 300, 200));
+		registerScriptableWindow(w, "GUIOPT", 5);
 		for (const cid of [0, 1, 2]) {
 			const b = new Button(new Region(10, cid * 25, 80, 20));
 			b.controlId = cid;
@@ -216,6 +218,10 @@ test("GUIOPT-2: a second OpenQuitMsgWindow is refused while the dialog is up (GU
 	assert.equal(manager.modalWindow(), null, "Cancel closes it");
 	openQuitMsgWindow(svc);
 	assert.equal(loads, 2, "after closing, a new request opens again");
+	manager.modalWindow().close();
+	openQuitMsgWindow(svc);
+	assert.equal(loads, 3, "a direct close also releases the guard");
+	manager.modalWindow().close();
 });
 
 // --- GUIOPT-3 ----------------------------------------------------------------------------------

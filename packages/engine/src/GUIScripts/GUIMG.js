@@ -36,14 +36,13 @@ import {
 	controlSetFont,
 	controlSetVarAssoc,
 	countEffects,
-	dispelEffect,
-	getEffects,
 	getKnownSpell,
 	getKnownSpellsCount,
 	getMemorizableSpellsCount,
 	getMemorizedSpell,
 	getMemorizedSpellsCount,
 	getSpellCastOn,
+	getStoredSpellRows,
 	memorizeSpell,
 	removeSpell,
 	setAnimation,
@@ -664,15 +663,22 @@ function loadExclusions(svc) {
 /** OpenSequencerWindow (GUIMG.py:442–545) — the contingency/sequencer editor
  * (window 6), opened by EF_SEQUENCER with dict vars P0/P1/P2. */
 export function openSequencerWindow(svc) {
+	// FXOpcodes.cpp:6737–6740,7187–7190 post a slot. The actor can
+	// leave before Interface.cpp:762–765 consumes the queued event.
+	const p0 = Number(svc.getVar?.("P0") ?? 0);
+	const target = svc.game?.findPC?.(p0);
+	if (!target) {
+		Log(LogLevel.ERROR, "GUIMG", "OpenSequencerWindow: no party member in slot {}", p0);
+		return;
+	}
 	if (!contCond) loadCondition(svc);
 	seqLevel = 1;
 	spell1 = "";
 	spell2 = "";
 	spell3 = "";
 	const gs = svc.gs;
-	const p0 = Number(svc.getVar?.("P0") ?? 0);
-	seqPc = svc.game?.findPC?.(p0) ?? null;
-	const className = getClassRowName(seqPc ?? p0, -1);
+	seqPc = target;
+	const className = getClassRowName(seqPc, -1);
 	seqMaxLevel = Number(svc.getVar?.("P1") ?? 1);
 	const p2 = Number(svc.getVar?.("P2") ?? 0) >>> 0;
 	seqSource = getSpellCastOn(gs, p0) ?? "";
@@ -951,9 +957,9 @@ function levelDecrease(svc) {
 }
 
 /** OpenContingenciesWindow (GUIMG.py:768–839) — the list of stored contingencies
- * and sequencers (window 7), each row with a hand button that dispels it. The
- * upstream quirk at GUIMG.py:823–824 (sequencer rows also dispel CastSpellOnCondition —
- * "can take out too many") is preserved verbatim. */
+ * and sequencers (window 7), each row with a hand button that dispels it. Port
+ * deviation (owner directive, CH62-2): GUIMG.py:818–824 targets the wrong
+ * opcode on sequencer rows and can remove unrelated effects. */
 export function openContingenciesWindow(svc) {
 	const gs = svc.gs;
 	otherWindow = svc.loadWindow(7, "GUIMG");
@@ -970,8 +976,8 @@ export function openContingenciesWindow(svc) {
 	const pc = svc.game?.getSelectedPCSingle?.();
 	if (!pc) return;
 	const gid = pc.getGlobalID();
-	const contingencies = getEffects(gs, gid, "CastSpellOnCondition") ?? [];
-	const sequencers = getEffects(gs, gid, "Sequencer:Store") ?? [];
+	const contingencies = getStoredSpellRows(gs, gid, "CastSpellOnCondition") ?? [];
+	const sequencers = getStoredSpellRows(gs, gid, "Sequencer:Store") ?? [];
 	const targets = [30992, 30990, 30994, "Anyone"];
 	const conditions = [
 		"Was hit",
@@ -1009,43 +1015,33 @@ export function openContingenciesWindow(svc) {
 			b?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 			b?.setState(ButtonState.LOCKED);
 		}
-		if (cidx < contingencies.length) {
-			const cont = contingencies[cidx];
-			setTextRef(rowID1, String(cidx + 1), svc);
-			setTextRef(rowID2, conditions[cont.Param2] ?? "", svc);
-			setTextRef(rowID3, targets[cont.Param1] ?? "", svc);
-			setBAM(gs, spellBtn1, `${cont.Spell1Icon}`.slice(0, -1) + "b", 0, 0);
-			if (cont.Resource2 !== "")
-				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
-			if (cont.Resource3 !== "")
-				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
-			// warning: can take out too many (GUIMG.py:823–824 quirk, preserved)
-			handBtn?.setAction(ControlAction.Click, () =>
-				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
-			);
-		} else if (cidx < contingencies.length + sequencers.length) {
-			const cont = sequencers[cidx - contingencies.length];
-			setTextRef(rowID1, String(cidx + 1), svc);
-			setTextRef(rowID2, 25951, svc);
-			setTextRef(rowID3, null, svc);
-			setBAM(gs, spellBtn1, `${cont.Spell1Icon}`.slice(0, -1) + "b", 0, 0);
-			if (cont.Resource2 !== "")
-				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
-			if (cont.Resource3 !== "")
-				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
-			// warning: can take out too many (GUIMG.py:823–824 quirk, preserved)
-			handBtn?.setAction(ControlAction.Click, () =>
-				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
-			);
-		} else {
-			setTextRef(rowID1, null, svc);
-			setTextRef(rowID2, null, svc);
-			setTextRef(rowID3, null, svc);
+		const clearRow = () => {
+			for (const label of [rowID1, rowID2, rowID3]) setTextRef(label, null, svc);
 			for (const b of [spellBtn1, spellBtn2, spellBtn3]) {
 				b?.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 				b?.setState(ButtonState.DISABLED);
+				b?.setPicture?.(null);
 			}
 			handBtn?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			handBtn?.setAction(ControlAction.Click, null);
+			handBtn?.setState(ButtonState.DISABLED);
+		};
+		const contingency = cidx < contingencies.length;
+		const row = contingency ? contingencies[cidx] : sequencers[cidx - contingencies.length];
+		if (!row) {
+			clearRow();
+			continue;
 		}
+		setTextRef(rowID1, String(cidx + 1), svc);
+		setTextRef(rowID2, contingency ? (conditions[row.Param2] ?? "") : 25951, svc);
+		setTextRef(rowID3, contingency ? (targets[row.Param1] ?? "") : null, svc);
+		for (const [i, button] of [spellBtn1, spellBtn2, spellBtn3].entries()) {
+			const icon = row[`Spell${i + 1}Icon`];
+			if (icon && button) setBAM(gs, button, `${icon.slice(0, -1)}b`, 0, 0);
+		}
+		handBtn?.setAction(ControlAction.Click, () => {
+			row.disarm();
+			clearRow();
+		});
 	}
 }

@@ -471,3 +471,13 @@ child, both real-data packs, dictionary writes, `CFGCache`, help clearing and
 the parent/child save boundary. Live stock BG2:EE AR0601 verification opens the
 window from Audio Options, clicks every checkbox and both radio groups, checks
 help text and selected states, then closes child and parent with no page errors.
+
+## Clearing a caption
+
+GUIScript.cpp lines 1345–1348 turn None into empty text. Labels, text edits and text areas accept the same clear request as buttons. This matters when GUIMG.py lines 815–830 empty the remaining contingency rows before redrawing. See gui-textarea-api.test.js and r1627-guimg-sequencer.test.js.
+
+Control_SetFont resolves NUMBER through the nested guiScript services used by the sequencer. The outer facade shares the same resolver (GUIScript.cpp lines 2552–2572, r2072-svc-font.test.js).
+
+When a word cannot fit beside another span, the remainder is reserved and the same word gets a fresh line (TextContainer.cpp lines 165–181). A full line that cannot advance still stops. Two consecutive empty lines bound repeated exclusions (r1715-textcontainer-exclusion.test.js).
+
+The editable biography in GUIREC 23 draws its caret and text with the transparent default background from TextArea.h line 197. The HUD test draws before closing and reopening the editor.

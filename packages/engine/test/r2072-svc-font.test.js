@@ -11,6 +11,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Button } from "../src/core/GUI/Button.js";
+import { Region } from "../src/core/Region.js";
+import { controlSetFont } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
@@ -45,6 +48,10 @@ test("FONT-1: the GUI-script facade resolves a fonts.2da name to a Font", { skip
 	assert.equal(typeof svc.getFont, "function", "port addition present (boot.js guiScriptSvc)");
 	const font = svc.getFont("NUMBER");
 	assert.ok(font, "fonts.2da carries NUMBER on BG2:EE");
+	// GUIMG.UpdateSpellList passes the nested binding services, not the facade.
+	const button = new Button(new Region(0, 0, 32, 32));
+	assert.equal(controlSetFont(svc.gs, button, "NUMBER"), true);
+	assert.equal(button.font, font);
 	// A Font carries the metrics the label/button painters read
 	// (core/GUI/TextSystem/Font.js: Font.stringSize/stringSizeWidth/findGlyph).
 	assert.equal(typeof font.stringSizeWidth, "function");

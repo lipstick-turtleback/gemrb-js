@@ -428,14 +428,18 @@ export function onPriestUnmemorizeSpell(btn, svc) {
 }
 
 /** OnPriestRemoveSpell (GUIPR.py:310–320) — ported but never called upstream.
- * Note the upstream passes the pressed button as the window argument
- * (GUIPR.py:319); the quirk is preserved, unexercised. */
+ * Port deviation (CH61-2): :319 passes the confirmation button as a
+ * window. Refresh the book as in OnPriestUnmemorizeSpell (:304–307). */
 export function onPriestRemoveSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = priestSpellLevel;
 	const index = btn.getValue();
 
+	if (!pc || !Number.isInteger(index) || !pc.spellbook.getKnownSpell(SPELL_TYPE, level, index)) {
+		Log(LogLevel.WARNING, "GUIPR", "OnPriestRemoveSpell: no known spell at index {}", index);
+		return;
+	}
 	removeSpell(gs, pc, SPELL_TYPE, level, index);
-	updatePriestWindow(btn, svc);
+	if (priestSpellWindow) updatePriestWindow(priestSpellWindow, svc);
 }

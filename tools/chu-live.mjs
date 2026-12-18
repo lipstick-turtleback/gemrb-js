@@ -19,6 +19,8 @@
  *
  * Usage (always through the memory guard, rule 22):
  *   npm run chu:live
+ *   npm run chu:live -- --extended
+ *   npm run chu:live -- --layouts  (all addressable IDs through the script service)
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
@@ -38,6 +40,7 @@ import {
 	EventMgr,
 	extToType,
 	GEM_MB,
+	getGuiDictionary,
 	openInventoryWindow,
 	openJournalWindow,
 	openMapWindow,
@@ -60,6 +63,8 @@ import {
 	getSlotItem,
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
+import { replayLayouts } from "./chu-layouts.mjs";
+import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
 	out: "grb-tmp/chu-live",
@@ -107,6 +112,12 @@ const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" }
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
 	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
 engine.game.joinParty(cleric);
+let sorcerer;
+if (args.extended) {
+	sorcerer = engine.createPartyMember({ classId: 19, level: 9, name: "SORCERER" });
+	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, 2));
+	engine.game.joinParty(sorcerer);
+}
 // Game::MovePCs uses the regular area transfer path and sets each actor's map.
 // Merely loading the map and joining the party leaves GetContainer without an area.
 const spawn = area.getEntrance(0);
@@ -171,8 +182,28 @@ const { events, manager } = prepared;
 // panel would fail on the harness's gap (`svc.getFont is not a function`, FA-83).
 const svc = { ...engine.guiScriptSvc(), ...engine.guiHooks.windowServices };
 // Never let an audit click write to the install or leave the process.
-const stubs = { saveConfig: () => {}, quitGame: () => 0, exit: () => 0, loadGame: () => 0 };
-for (const [name, fn] of Object.entries(stubs)) if (typeof svc[name] === "function") svc[name] = fn;
+console.log(`GUI script game type: ${svc.gameType}`);
+const effects = [];
+for (const name of [
+	"saveGame",
+	"deleteSaveGame",
+	"playMovie",
+	"loadMusicPL",
+	"quit",
+	"setNextScript",
+	"setFullScreen",
+	"saveConfig",
+	"quitGame",
+	"exit",
+	"loadGame",
+]) {
+	svc[name] = () => {
+		effects.push(name);
+		return 0;
+	};
+}
+svc.getSaveGames = () => [];
+svc.gs = { ...svc.gs, writeCharacter: () => effects.push("writeCharacter") };
 
 /* ------------------------------- rendering ------------------------------- */
 
@@ -216,6 +247,11 @@ const describe = (control) => {
 	const state = {};
 	try {
 		state.text = control.queryText?.() ?? control.text ?? null;
+		if (
+			typeof state.text === "string" &&
+			/\b(?:undefined|NaN)\b|^null$|\[object Object\]|\uFFFD/.test(state.text)
+		)
+			state.error = "Malformed control text";
 		state.value = control.value ?? null;
 		state.visible = control.isVisible?.() ?? null;
 		state.disabled = control.isDisabled?.() ?? null;
@@ -303,6 +339,7 @@ async function clickSweep(firstWin, panel, reopen = null) {
 				`  ctl ${control.controlId} -> hit ${target?.controlId ?? "-"}${target === control ? " (itself)" : ""}`,
 			);
 		}
+		effects.length = 0;
 		const before = describe(control);
 		const winsBefore = windowCount();
 		const openBefore = new Set(manager.windows);
@@ -316,11 +353,14 @@ async function clickSweep(firstWin, panel, reopen = null) {
 			console.error(`live: ${panel} control ${row.id}: ${error.message}`);
 		}
 		row.after = describe(control);
+		if (effects.length) row.effects = effects.slice();
+		if (before.error || row.after.error) row.error = before.error ?? row.after.error;
 		row.windowsOpened = windowCount() - winsBefore;
 		const windowAfter = topWindow() === win ? fingerprint(win) : windowBefore;
 		row.windowChanged = windowBefore !== windowAfter;
 		row.changed =
 			JSON.stringify(row.before) !== JSON.stringify(row.after) ||
+			effects.length > 0 ||
 			row.windowsOpened !== 0 ||
 			row.windowChanged;
 		rows.push(row);
@@ -346,8 +386,14 @@ async function clickSweep(firstWin, panel, reopen = null) {
 			win = again;
 		}
 	}
-	const interesting = rows.filter((row) => row.changed || row.error);
-	return { panel, controls: rows.length, reopens, changed: interesting.length, rows: interesting };
+	return {
+		panel,
+		controls: rows.length,
+		expected: total,
+		reopens,
+		changed: rows.filter((row) => row.changed).length,
+		rows,
+	};
 }
 
 /* -------------------------------- panels --------------------------------- */
@@ -365,14 +411,35 @@ const panels = [
 	{ name: "map", open: (s) => openMapWindow(s) },
 	{ name: "options", open: (s) => openOptionsWindow(s) },
 ];
+if (args.extended) panels.push(...extendedPanels(pc, mage, cleric, sorcerer, selectPartyMember));
 const only = args.panel ? [].concat(args.panel) : null;
 
+if (only)
+	for (const name of only)
+		if (!panels.some((panel) => panel.name === name))
+			throw new Error(`Unknown panel ${name}. Use --extended for additional panels.`);
+// The hidden options panel toggles Strref On and other global settings.
+// Keep button interactions within a scenario, then restore the boot values
+// in place so controls retain the dictionary they were bound to.
+const dictionary = getGuiDictionary();
+const initialVars = new Map(dictionary);
 const report = [];
 const summary = [];
-for (const panel of panels) {
+if (args.layouts) {
+	if (only || args.extended || !doClicks)
+		throw new Error("--layouts runs independently of panel options");
+	report.push(...(await replayLayouts(harness, svc, manager, events)));
+	for (const row of report) {
+		const status = row.error ?? (row.duplicate ? "duplicate ID" : "reopened");
+		summary.push(`${row.pack}[${row.index}] id=${row.windowId} ${status}`);
+	}
+}
+for (const panel of args.layouts ? [] : panels) {
 	if (only && !only.includes(panel.name)) continue;
 	for (const win of [...manager.windows]) win.close?.();
 	manager.destroyClosedWindows?.();
+	dictionary.clear();
+	for (const [key, value] of initialVars) dictionary.set(key, value);
 	const entry = { panel: panel.name };
 	try {
 		if (panel.select) panel.select();
@@ -381,7 +448,13 @@ for (const panel of panels) {
 		const opened = await panel.open(svc);
 		const win = opened?.frame ? opened : topWindow();
 		if (!win) throw new Error("no window opened");
-		entry.window = { w: win.frame.w, h: win.frame.h, controls: win.controls?.size ?? 0 };
+		entry.window = {
+			id: win.windowId,
+			pack: win.firstScriptingRef?.()?.scriptingGroup?.(),
+			w: win.frame.w,
+			h: win.frame.h,
+			controls: win.controls?.size ?? 0,
+		};
 		await render(`${panel.name}-before.png`);
 		if (doClicks) {
 			if (panel.name === "inventory") entry.groundPickupAndDrop = verifyInventoryGroundSlot(win);
@@ -393,6 +466,8 @@ for (const panel of panels) {
 				return again?.frame ? again : topWindow();
 			});
 			entry.clicks = sweep;
+			if (sweep.controls !== sweep.expected)
+				throw new Error(`Incomplete sweep of ${panel.name}: ${sweep.controls}/${sweep.expected}`);
 			await render(`${panel.name}-after.png`);
 		}
 		summary.push(

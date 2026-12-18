@@ -95,7 +95,8 @@ for (const pack of packs) {
 					w: control.width,
 					h: control.height,
 					image: control.image,
-					text: control.text ?? null,
+					textStrRef: control.textStrRef,
+					text: null,
 				})),
 		};
 		const logStart = harness.diagnostics.length;
@@ -103,6 +104,10 @@ for (const pack of packs) {
 			const { manager, win } = makeWindow(harness.engine, chu, index, harness.screen);
 			if (!win) throw new Error("createWindowFromChu returned null");
 			manager.setCursorFeedback(CursorFeedback.MOUSE_NONE);
+			for (const control of row.controls) {
+				if (control.textStrRef != null)
+					control.text = win.getControl(control.id)?.queryText() ?? null;
+			}
 			const w = Math.max(1, Math.min(win.frame.w, screenW));
 			const h = Math.max(1, Math.min(win.frame.h, screenH));
 			const rgba = renderToRgba(harness, manager, w, h);

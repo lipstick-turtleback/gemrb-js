@@ -38,7 +38,7 @@ video/input/filesystem/time only).
 
 ```sh
 npm run chu:gallery                      # every pack into grb-tmp/chu-gallery
-npm run chu:interact                     # input sweep into grb-tmp/chu-interact.json
+npm run chu:interact -- --size 2048x1537 # input sweep into grb-tmp/chu-interact.json
 npm run chu:live                         # real-data panels + click sweep
 npm run chu:live -- --panel mage --crop 100,640,760,120   # one panel, one strip
 
@@ -117,6 +117,12 @@ write to the install or leave the process. `--crop x,y,w,h` renders one strip at
 answered.
 
 ## Reading the results
+
+The interaction report includes the imported label text, its textStrRef and a font presence flag.
+A difference from the resolved string fails the sweep. Look at diagnostics too, since an absent
+string can resolve to the same empty text on both paths. The gallery records the label text
+from the actual control. Controls without a positive frame remain in the report with an empty
+consumption map. Only controls receiving all four events count toward controlsExercised.
 
 - Geometry: compare `manifest.json` against the authored CHU record
   (`plugins/CHUImporter/CHUImporter.js`, oracle `plugins/CHUImporter/CHUImporter.cpp`)
