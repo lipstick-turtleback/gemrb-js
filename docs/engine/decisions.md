@@ -532,3 +532,7 @@ verbatim when this log passed 500 lines (rule 7).
 
 - **2026-12-18 · Round 66 · party reform confirm (r2160).** [Interaction](mechanics/interface/interaction.md)
   - Keep the confirm guard that refuses when the slot no longer holds the named companion. Upstream re-resolves the slot at confirm time (GUIScript.cpp:123–129), and a second non-modal prompt would dismiss the next member (party20-F3).
+
+- **2026-12-18 · Round 68 · inventory outcome checks (r2162).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md)
+  - Drive GUIINV through its own handlers in `chu:live --outcomes`: information, pick-up, refused and accepted drops, a hand-off between party members and a swap. Drops go through `IE_ACT_DRAG_DROP_DST`.
+  - Correct the round-63 audit's row count from 104 to the 81 the run produced. The number had not been counted.

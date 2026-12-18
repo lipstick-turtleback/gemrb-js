@@ -11,11 +11,19 @@ import {
 } from "@grb/engine";
 import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
 import { getCurrentContainer, getUseContainer } from "../packages/engine/src/core/Interface.js";
-
+import { SLOT } from "../packages/engine/src/core/Inventory.js";
+import { LogLevel } from "../packages/engine/src/core/Logging/Logger.js";
+import { log as Log } from "../packages/engine/src/core/Logging/Logging.js";
 import { setActionLevel } from "../packages/engine/src/GUIScripts/ActionsWindow.js";
+import { updateInventoryWindow } from "../packages/engine/src/GUIScripts/GUIINV.js";
 import { DeathWindowEnd } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
 import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
-import { consolidateLoot } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { IE } from "../packages/engine/src/includes/ie_stats.js";
+import {
+	consolidateLoot,
+	getSlotItem,
+	getSlotType,
+} from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	const { engine, video, screenBuffer } = harness;
 	const game = engine.game;
@@ -232,6 +240,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	});
 	if (manager.isOpenWindow(inventory)) inventory.close();
 	manager.destroyClosedWindows();
+	checkInventory();
 	select();
 	consolidateLoot(svc.gs);
 	mage.processActions();
@@ -246,6 +255,141 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 		engine.updateGameLoop();
 		assert.ok(!manager.isOpenWindow(pile));
 	});
+	/** Item moves through GUIINV's own pick-up and drop handlers (InventoryCommon.py). */
+	function checkInventory() {
+		const hero = game.findPC(1);
+		game.selectActor(hero, true, 1);
+		game.selectPCSingle(hero.InParty);
+		const win = openInventoryWindow(svc);
+		const gs = svc.gs;
+		const slots = [];
+		// GUIINV.py: the slot table names each slot's button (GetSlotType ID).
+		const count = getSlotType(gs, -1).Count;
+		for (let i = 0; i < count; i++) {
+			const type = getSlotType(gs, i + 1, hero);
+			const c = type.ID ? win.getControl(type.ID) : null;
+			if (!c) continue;
+			const item = hero.inventory.isSlotEmpty(type.Slot)
+				? null
+				: hero.inventory.getSlotItem(type.Slot);
+			slots.push({ c, index: i, slot: type.Slot, type: type.Type, item });
+		}
+		const held = () => getSlotItem(gs, null, 0)?.ItemResRef ?? null;
+		const at = (s) =>
+			hero.inventory.isSlotEmpty(s.slot) ? null : hero.inventory.getSlotItem(s.slot).ItemResRef;
+		const source = slots.find((s) => s.item && s.type & SLOT.WEAPON);
+		const helm = slots.find((s) => !s.item && s.type === SLOT.HELM);
+		const weapon = slots.find((s) => !s.item && s.type === SLOT.WEAPON && s !== source);
+		const ref = source?.item?.ItemResRef;
+		const row = (c, action, expect, fn) => {
+			const r = { pack, window: win.windowId, id: c?.controlId, action, expect };
+			rows.push(r);
+			try {
+				assert.ok(c, "missing slot");
+				fn();
+			} catch (e) {
+				r.error = e.message;
+			}
+		};
+		row(source?.c, Action.RightClick, "item information names the item", () => {
+			assert.ok(source.c.performAction(Action.RightClick), "action refused");
+			const info = manager.modalWindow();
+			assert.ok(info && info !== win, "no item window");
+			try {
+				const name = engine.getString(gs.gameData.getItem(ref, true).getItemName(true));
+				const texts = [...info.controls].map((c) => String(c.queryText?.() ?? ""));
+				assert.ok(
+					texts.some((t) => t.includes(name)),
+					`no control shows ${name}`,
+				);
+			} finally {
+				info.close();
+				manager.destroyClosedWindows();
+			}
+		});
+		row(source?.c, Action.Click, "pick up the equipped weapon", () => {
+			assert.ok(source.c.performAction(Action.Click), "action refused");
+			assert.equal(held(), ref);
+			assert.equal(at(source), null);
+		});
+		// InventoryCommon.py:790 — every slot drops through IE_ACT_DRAG_DROP_DST; an empty
+		// slot has no OnPress (:844).
+		row(helm?.c, Action.DragDropDest, "refuse a weapon in the helmet slot", () => {
+			assert.ok(helm.c.performAction(Action.DragDropDest), "action refused");
+			assert.equal(at(helm), null, "helmet slot accepted a weapon");
+			assert.equal(held(), ref, "the weapon left the cursor");
+		});
+		// GUIScript.cpp:9557–9566 — CanUseItemType applies the class bits: a fighter/druid
+		// cannot wield a long sword, and the drop fails without moving the cursor item.
+		row(weapon?.c, Action.DragDropDest, "refuse a weapon the class cannot use", () => {
+			const it = gs.gameData.getItem(ref, true);
+			assert.equal(gs.itemTypes.canUseItemType(SLOT.WEAPON, it, hero, false), 0, "fixture: usable");
+			assert.ok(weapon.c.performAction(Action.DragDropDest), "action refused");
+			assert.equal(at(weapon), null);
+			assert.equal(held(), ref);
+		});
+		// Pass the item: select a fighter while it is on the cursor, then equip it there.
+		const fighter = game.pcs.find((a) => a !== hero && a.getStat(IE.IE_CLASS) === 2);
+		const refresh = (pc) => {
+			game.selectActor(pc, true, 1);
+			game.selectPCSingle(pc.InParty);
+			windows.refresh();
+			updateInventoryWindow(win, svc);
+		};
+		const fighterAt = (entry) => {
+			const t = getSlotType(gs, entry.index + 1, fighter);
+			return fighter.inventory.isSlotEmpty(t.Slot)
+				? null
+				: fighter.inventory.getSlotItem(t.Slot).ItemResRef;
+		};
+		const weapons = slots.filter((x) => x.type === SLOT.WEAPON);
+		const full = weapons.find((x) => fighter && fighterAt(x));
+		const empty = weapons.find((x) => fighter && !fighterAt(x));
+		row(empty?.c, Action.DragDropDest, "equip the held weapon on another party member", () => {
+			assert.ok(fighter, "no fighter in the party");
+			refresh(fighter);
+			assert.equal(held(), ref, "selection change dropped the cursor item");
+			assert.ok(empty.c.performAction(Action.DragDropDest), "action refused");
+			assert.equal(fighterAt(empty), ref);
+			assert.equal(held(), null);
+		});
+		// GUIScript.cpp:9589–9600 — an occupied slot swaps: the old item goes on the cursor.
+		row(full?.c, Action.DragDropDest, "swap with an occupied weapon slot", () => {
+			const old = fighterAt(full);
+			assert.ok(empty.c.performAction(Action.Click), "pick up refused");
+			assert.ok(full.c.performAction(Action.DragDropDest), "action refused");
+			assert.equal(fighterAt(full), ref);
+			assert.equal(held(), old);
+			assert.ok(empty.c.performAction(Action.DragDropDest), "drop refused");
+			assert.equal(fighterAt(empty), old);
+			assert.equal(held(), null);
+			// Undo the swap so the fighter keeps its own weapon in its own slot.
+			assert.ok(full.c.performAction(Action.Click), "pick up refused");
+			assert.ok(empty.c.performAction(Action.DragDropDest), "swap back refused");
+			assert.ok(full.c.performAction(Action.DragDropDest), "drop back refused");
+			assert.equal(fighterAt(full), old);
+			assert.equal(fighterAt(empty), ref);
+			assert.equal(held(), null);
+		});
+		// The CRE equipped a sword the class cannot use; the GUI will not re-equip it, so
+		// the owner takes it back into the backpack, which accepts anything.
+		const backpack = slots.find((x) => x.type === -1 && !x.item);
+		row(backpack?.c, Action.DragDropDest, "return the weapon to its owner's backpack", () => {
+			assert.ok(empty.c.performAction(Action.Click), "pick up refused");
+			assert.equal(fighterAt(empty), null);
+			refresh(hero);
+			assert.ok(source.c.performAction(Action.DragDropDest), "action refused");
+			assert.equal(at(source), null, "the class check let the sword back into the equip slot");
+			assert.ok(backpack.c.performAction(Action.DragDropDest), "drop refused");
+			assert.equal(at(backpack), ref);
+			assert.equal(held(), null);
+		});
+		if (held())
+			Log(LogLevel.ERROR, "chu-outcomes", "inventory check left {} on the cursor", held());
+		win.close();
+		manager.destroyClosedWindows();
+	}
+
 	const exit = [];
 	const local = {
 		...svc,

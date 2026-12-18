@@ -12,4 +12,10 @@ CH63-3. The live audit memorized SPWI109, which BG2:EE does not ship. The action
 
 ## Outcome
 
-`npm run chu:live -- --outcomes --pack GUIW10` passes all 104 rows: party selection, locate, reorder, pause, pane height, message log, AI, select-all, reveal, rest, twelve cast and inspect pairs, inventory close, loot release, reform protection and the death exit. CH63-2 is fixed in GUIMG.js and pinned in gui-spellbook-window.test.js. CH63-1 and CH63-3 are fixed in the tool.
+`npm run chu:live -- --outcomes --pack GUIW10` passes all 81 rows: party selection, locate, reorder, pause, pane height, message log, AI, select-all, reveal, rest, twelve cast and inspect pairs, inventory close, loot release, reform protection and the death exit. CH63-2 is fixed in GUIMG.js and pinned in gui-spellbook-window.test.js. CH63-1 and CH63-3 are fixed in the tool.
+
+## Round 68 extension (inventory)
+
+Seven GUIINV rows drive the real handlers: right-click item information, pick-up, a refused helmet drop, the class refusal for a fighter/druid holding a long sword (GUIScript.cpp:9557–9566), a hand-off to a fighter by changing the selection with the sword on the cursor, the swap with an occupied weapon slot (:9589–9600) and the return into the owner's backpack. Drops use `IE_ACT_DRAG_DROP_DST` as InventoryCommon.py:790 binds them; empty slots have no press handler (:844). All 88 rows pass.
+
+Two apparent failures were fixture errors, recorded so they are not re-dug. The fighter template already holds SW1H01 in slot 35, so a drop there swaps rather than duplicating the item. The CRE equips a sword Jaheira's class cannot use, so the GUI correctly refuses to re-equip it.
