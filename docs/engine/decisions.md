@@ -525,3 +525,7 @@ verbatim when this log passed 500 lines (rule 7).
   - Default Label colours to `Color()` as Label.h line 56 value-initialises them. The null defaults crashed the first UseColor label without a background (LBL64-1).
   - A party member's carried gold donates on its first refresh after a load. Upstream runs every post-change function when `first` is set (Actor.cpp:2858–2864). Keep the donation and pin it through `refreshEffects`.
   - Defer PR57-7. Routing `GemRB.LoadGame` through `SetupLoadGame` needs a host load-boundary pass, because `apps/game` reloads the page bound to the slot (r1314).
+
+- **2026-12-18 · Round 65 · script SetColor family (r2159).** [Window drawing](mechanics/interface/window-drawing.md)
+  - Port every script `SetColor` through `controlSetColor`, the `Control_SetColor` binding, never a bare `setColors`. The PST version label and the portrait HP recolour now do.
+  - Leave three-channel colours with alpha 0 for now (COL65-1). Font prints ignore fg alpha.

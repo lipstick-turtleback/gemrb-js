@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2159-script-setcolor",
+			"source": "plugins/GUIScript/GUIScript.cpp:1227–1252 + GUIScripts/pst/Start.py:34",
+			"target": "packages/engine/src/GUIScripts/pst/Start.js",
+			"status": "verified",
+			"round": 2159,
+			"notes": "Script SetColor on labels goes through Control_SetColor so UseColor is set.",
+			"tests": [
+				"packages/engine/test/r2026-pst-start.test.js",
+				"packages/engine/test/r1876-portrait-branches.test.js"
+			]
+		},
+		{
 			"id": "r2158-portrait-hp-text",
 			"source": "GUIScripts/PortraitWindow.py:79,231–237 + core/Scriptable/Actor.cpp:2858–2864",
 			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",

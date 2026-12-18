@@ -28,6 +28,12 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T17:30Z · Round 65 — script SetColor family
+
+[Window drawing](mechanics/interface/window-drawing.md) · [control drawing](mechanics/interface/control-drawing.md)
+
+| CL65-1 | P4 | GUIScripts/pst/Start.js | pst/Start.py:34, GUIScript.cpp:1241–1243 | The PST version label's `SetColor` was ported as a bare `setColors`, so `UseColor` was never set and the white never printed. | fixed r2159, r2026-pst-start.test.js — routed through `controlSetColor`; the portrait HP recolour uses the same binding |
+
 ## 2026-12-18T16:30Z · Round 64 — char19-F3 and LBL64-1 fixed, LI57-2 disproven
 
 [Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · [commerce](mechanics/items/commerce.md) · [window drawing](mechanics/interface/window-drawing.md)
