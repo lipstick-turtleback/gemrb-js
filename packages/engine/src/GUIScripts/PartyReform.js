@@ -132,8 +132,11 @@ export function removePlayer(svc, select) {
 	const confirm = window.getControl(1);
 	setTextRef(confirm, svc.isPST ? 42514 : 17507, svc);
 	confirm?.setAction(ControlAction.Click, () => {
-		// PartyReform.py:78–87 addresses a party slot. Validate that it still contains
-		// the companion named by the selection before calling LeaveParty.
+		// Deliberate deviation from PartyReform.py:78–87 (party20-F3): upstream's
+		// LeaveParty(select) re-resolves the slot through FindPC at confirm time
+		// (GUIScript.cpp:123–129). The prompt is not modal, so a second prompt would
+		// dismiss whoever shifted into the slot. Refuse unless the slot still holds
+		// the companion this prompt named.
 		if (svc.game.findPC(select) !== actor || !canDismiss(actor)) {
 			Log(
 				LogLevel.DEBUG,

@@ -477,6 +477,15 @@ Nothing else can drop a portrait: the leave path — sheet → Reform Party → 
 75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
 `portrait.2da` swap) cannot fire from the party bar.
 
+Two kept deviations guard the Remove step. `UpdateReformWindow` clears the Remove action for an
+exportable selection, where `PartyReform.py:31–35` leaves an earlier callback bound (party20-F4).
+The confirm handler refuses when its slot no longer holds the companion the prompt named.
+`RemovePlayerConfirm` (`PartyReform.py:78–87`) calls `LeaveParty(select)`, and `GET_ACTOR_GLOBAL`
+resolves a number up to 1000 through `FindPC` at confirm time (`GUIScript.cpp:123–129`). The prompt
+is not modal, so two Remove presses leave two prompts: after the first leave the next companion
+shifts into the slot, and upstream's second confirm would dismiss them (party20-F3).
+`gui-partyreform.test.js` pins both.
+
 ## Overhead text runs on the live clock, and the option sliders quantise (r2117)
 
 Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both pinned in

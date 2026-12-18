@@ -529,3 +529,6 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-18 · Round 65 · script SetColor family (r2159).** [Window drawing](mechanics/interface/window-drawing.md)
   - Port every script `SetColor` through `controlSetColor`, the `Control_SetColor` binding, never a bare `setColors`. The PST version label and the portrait HP recolour now do.
   - Leave three-channel colours with alpha 0 for now (COL65-1). Font prints ignore fg alpha.
+
+- **2026-12-18 · Round 66 · party reform confirm (r2160).** [Interaction](mechanics/interface/interaction.md)
+  - Keep the confirm guard that refuses when the slot no longer holds the named companion. Upstream re-resolves the slot at confirm time (GUIScript.cpp:123–129), and a second non-modal prompt would dismiss the next member (party20-F3).
