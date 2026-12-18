@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T15:30Z · Round 63 — CHU outcome checks
+
+[Audit](archive/audits/audit-chu-outcomes-2026-12-18.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+
+| CH63-1 | P3 | tools/chu-live.mjs | Spellbook.h:50–51 | The live audit used the wrong book types and spell levels. | fixed r2157, tooling; chu:live --outcomes |
+| CH63-2 | P2 | GUIScripts/GUIMG.js | GUIMG.py:216, Spellbook.cpp:746–761 | Shared-book spell buttons add spent copies on every press. | fixed r2157, gui-spellbook-window.test.js |
+| CH63-3 | P3 | tools/chu-outcomes.mjs | — | The fixture memorized SPWI109, which BG2:EE lacks. | fixed r2157, tooling; chu:live --outcomes |
+
 ## 2026-12-18T12:30Z · Round 62 — CHU action replay
 
 [Audit](archive/audits/audit-chu-action-replay-2026-12-18.md) · [control drawing](mechanics/interface/control-drawing.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)

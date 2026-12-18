@@ -515,3 +515,7 @@ verbatim when this log passed 500 lines (rule 7).
   - Draw the editable biography before cancellation. Use the transparent default from TextArea.h line 197.
   - Disarm the selected stored effect by identity. This deliberately corrects GUIMG.py lines 818–824. Keep the public effect projection unchanged.
   - Separate layout input, normal action dispatch and disabled callback probes. Preserve the guard in production.
+
+- **2026-12-18 · Round 63 · CHU outcome checks (r2157).** [Audit](archive/audits/audit-chu-outcomes-2026-12-18.md) · [spellbooks](mechanics/magic/spellbook-and-learning.md)
+  - Check each CHU event against game state outside the clicked control. `tools/chu-outcomes.mjs` backs `chu:live --outcomes`.
+  - Keep preparation off the shared sorcerer book. This deliberately deviates from GUIMG.py line 216. Spellbook.cpp lines 746–761 still allow the extra copies that charging needs.

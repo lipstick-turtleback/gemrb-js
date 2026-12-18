@@ -311,7 +311,13 @@ export function updateMageWindow(win = mageWindow, svc) {
 		const ks = knownSpells[i][0];
 		bookButton.setValue(knownSpells[i][1]); // the book index, for RemoveSpell
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
-		bookButton.setAction(ControlAction.Click, () => onMageMemorizeSpell(bookButton, svc));
+		// CH63-2, deliberate deviation from GUIMG.py:216. Shared books
+		// already hold a copy per spell per charge. Spellbook.cpp:746–761
+		// permits extra copies for charging, so never offer manual preparation.
+		bookButton.setAction(
+			ControlAction.Click,
+			sorcerer ? null : () => onMageMemorizeSpell(bookButton, svc),
+		);
 		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
 		// GUIMG.py:214,298,410–417 — RemoveSpell wants the original book index.
 		// Correct :218's use of the sorted display position. GetSpell returns
@@ -468,6 +474,8 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 export function onMageMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
+	// The selection can change before the old page receives its refresh.
+	if (!pc || hasSorcererBook(pc) > 0) return;
 	const level = mageSpellLevel;
 	const win = btn.getWindow(); // btn.Window (GUIMG.py:325)
 

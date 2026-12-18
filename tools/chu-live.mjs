@@ -19,6 +19,7 @@
  *
  * Usage (always through the memory guard, rule 22):
  *   npm run chu:live
+ *   npm run chu:live -- --outcomes --pack GUIW10
  *   npm run chu:live -- --extended
  *   npm run chu:live -- --layouts  (all addressable IDs through the script service)
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
@@ -58,12 +59,14 @@ import { ADIRF } from "../packages/engine/src/core/Map.js";
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
 import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
 import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
+import { IE } from "../packages/engine/src/includes/ie_stats.js";
 import {
 	getContainerItem,
 	getSlotItem,
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
+import { checkOutcomes } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
@@ -98,24 +101,32 @@ area.fillExplored(true); // Use the Explore action's engine path to show the map
 const pc =
 	engine.game.npcs.find((actor) => actor.creResRef.toUpperCase() === "JAHEIR7") ??
 	engine.createPartyMember({ classId: 2, level: 9, name: "FIGHTER" });
+// Match JoinParty's allegiance change for an actor from the campaign template.
+pc.setBase(IE.IE_EA, IE.EA_PC);
 engine.game.joinParty(pc);
 engine.game.selectPCSingle(pc.InParty);
 
 // The spellbook panels need a caster with real SPL resources, so the party also
 // holds a mage and a cleric; the panel list selects the right one per window.
-const { CREKnownSpell } = await import("@grb/engine");
+const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import("@grb/engine");
 const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
 for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
-	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 2 /* IE_SPELL_TYPE_WIZARD */));
+	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_WIZARD));
 engine.game.joinParty(mage);
 const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" });
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
-	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
+	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_PRIEST));
 engine.game.joinParty(cleric);
+if (args.outcomes) {
+	if (args.layouts || args.extended || args.panel || !doClicks)
+		throw new Error("--outcomes requires a standalone HUD");
+	for (let i = 0; i < 3; i++)
+		engine.game.joinParty(engine.createPartyMember({ classId: 2, level: 6, name: "Fighter" + i }));
+}
 let sorcerer;
 if (args.extended) {
 	sorcerer = engine.createPartyMember({ classId: 19, level: 9, name: "SORCERER" });
-	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, 2));
+	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
 	engine.game.joinParty(sorcerer);
 }
 // Game::MovePCs uses the regular area transfer path and sets each actor's map.
@@ -163,7 +174,7 @@ const windows = await openHudCanvas(
 		// The host's HUD facade: only these four names are read through it, and an
 		// audit needs none of them to do anything (no DOM, no portrait strip).
 		hud: {
-			closeTop: () => manager?.closeTopWindow?.(),
+			closeTop: () => windows.closeTop(),
 			locatePortrait: () => {},
 			giveItem: () => {},
 			invoke: () => {},
@@ -425,7 +436,10 @@ const dictionary = getGuiDictionary();
 const initialVars = new Map(dictionary);
 const report = [];
 const summary = [];
-if (args.layouts) {
+if (args.outcomes) {
+	report.push(...checkOutcomes(harness, windows, manager, svc, pack, mage));
+	for (const r of report) summary.push(`${r.window}.${r.id} ${r.expect} ${r.error ?? "passed"}`);
+} else if (args.layouts) {
 	if (only || args.extended || !doClicks)
 		throw new Error("--layouts runs independently of panel options");
 	report.push(...(await replayLayouts(harness, svc, manager, events)));
@@ -434,7 +448,7 @@ if (args.layouts) {
 		summary.push(`${row.pack}[${row.index}] id=${row.windowId} ${status}`);
 	}
 }
-for (const panel of args.layouts ? [] : panels) {
+for (const panel of args.layouts || args.outcomes ? [] : panels) {
 	if (only && !only.includes(panel.name)) continue;
 	for (const win of [...manager.windows]) win.close?.();
 	manager.destroyClosedWindows?.();

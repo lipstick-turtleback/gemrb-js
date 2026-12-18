@@ -856,6 +856,11 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			mage.spellbook.addKnownSpell(new CREKnownSpell(spell.Name, 0, IE_SPELL_TYPE_WIZARD));
 		eng.game.joinParty(mage);
 		eng.game.joinParty(sorcerer);
+		const wizard = IE_SPELL_TYPE_WIZARD;
+		for (const ref of ["SPWI112", "SPWI114", "SPWI115"])
+			sorcerer.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, wizard));
+		sorcerer.spellbook.setMemorizableSpellsCount(6, wizard, 0);
+		sorcerer.spellbook.chargeAllSpells();
 		assert.equal(eng.game.selectActor(mage, true, 1 /* SELECT_REPLACE */), true);
 		assert.equal(eng.game.selectPCSingle(mage.InParty), true);
 		bindActionsWindow(actions, {
@@ -996,6 +1001,20 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			"selection event swaps to sorcerer page",
 		);
 		assert.equal(eng.isPaused(), true);
+		const shared = getScriptingView("WIN_TOP", 0);
+		const pool = () => sorcerer.spellbook.getMemorizedSpellsCount(wizard, 0, false);
+		assert.equal(pool(), 18);
+		for (const id of [27, 28, 29]) {
+			const spell = shared.getControl(id);
+			click(spell);
+			assert.equal(pool(), 18, "inspecting a shared book cannot add spent copies");
+			assert.equal(shared.getControl(0x10000040).queryText(), `${eng.getString(61256)} 6/6`);
+			click(spell, GEM_MB.MENU);
+			const info = manager.modalWindow();
+			assert.equal(info?.windowId, 3);
+			assert.equal(info.getControl(0x0fffffff).queryText(), spell.tooltip);
+			click(info.getControl(5));
+		}
 		assert.equal(actions.isVisible(), false, "sorcerer repage stays decluttered");
 		assert.equal(messages.isVisible(), false, "sorcerer repage stays decluttered");
 		assert.equal(eng.game.selectPCSingle(mage.InParty), true);

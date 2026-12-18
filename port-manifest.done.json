@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2157-chu-outcomes",
+			"source": "GUIScripts/GUIMG.py:216 + core/Spellbook.cpp:746–761",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"round": 2157,
+			"notes": "Keep manual preparation off shared spellbooks; check CHU event outcomes against game state.",
+			"tests": [
+				"packages/engine/test/gui-spellbook-window.test.js"
+			]
+		},
+		{
 			"id": "r2156-chu-action-replay",
 			"source": "core/GUI/TextArea.h:197 + GUIScripts/GUIMG.py:818–824",
 			"target": "packages/engine/src/core/GUI/TextArea.js",
