@@ -590,3 +590,7 @@ verbatim when this log passed 500 lines (rule 7).
   - Default every unset `hasFeature` seam to the canonical `GameFeatures` store instead of `() => false` (UE-UA-5). Upstream's `HasFeature` cannot be unset (Interface.cpp:1397–1400), and the constant-false default ran base rules silently. The sweep found 16 sites, not the row's ten.
   - Move the store's bits from `Interface.js` to `core/globals.js` beside `GFFlags`, a structural deviation. `Scriptable.js` and `Spellbook.js` sit inside `Interface.js`'s own import graph, and importing back into it left `Scriptable` and `IE_IWD2_SPELL_*` uninitialised (113 test failures on the first attempt). `Interface.js` re-exports the four functions, so callers are unchanged.
   - Teach `check-script-call-arity.mjs` to follow one re-export hop, bounded at two, so `SetFeature` keeps its arity through `Interface.js`.
+
+- **2026-12-19 · Round 82 · The options dialog leaves focus alone (r2176).** [Options window](mechanics/interface/options-window.md)
+  - Remove `showOptionsDialog`'s `setFocused(doneButton)` (OPT53-9). Upstream's `OptDone` only calls `MakeDefault` (GUIOPTControls.py:109–116), and no `GUIOPT*.py` moves focus. Measured on BG2:EE's Feedback window: focus was Done (26), now control 8.
+  - Set MW50-4's ledger status to `documented`. The round-50 entry already records it as a kept deviation, but the row still said `open`.

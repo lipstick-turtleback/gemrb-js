@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2176-optdone-no-focus",
+			"source": "GUIScripts/GUIOPTControls.py:109–116",
+			"target": "packages/engine/src/GUIScripts/GUIOPTControls.js",
+			"status": "verified",
+			"round": 2176,
+			"notes": "showOptionsDialog sets Done as the RETURN default only and moves no focus (OPT53-9).",
+			"tests": [
+				"packages/engine/test/gui-options.test.js"
+			]
+		},
+		{
 			"id": "r2175-feature-seam-default",
 			"source": "core/Interface.cpp:1387–1400",
 			"target": "packages/engine/src/core/globals.js",

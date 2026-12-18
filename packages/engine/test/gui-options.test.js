@@ -578,6 +578,9 @@ for (const [edition, install, env] of [
 		});
 		const fb = manager.modalWindow();
 		assert.equal(fb.windowId, 9, "Feedback window opens modally");
+		// OPT53-9: Done is only the RETURN default (GUIOPTControls.py:113), never focused; focus
+		// stays where Window::SubviewAdded's TrySetFocus put it (Window.cpp:88–90)
+		assert.equal(fb.focused?.controlId, 8, "focus is the window's own, not Done (26)");
 		// control 10 is the to-hit bit (1); toggling flips that bit
 		const toHit = fb.getControl(10);
 		const wasSelected = toHit.state === ButtonState.SELECTED;

@@ -109,8 +109,10 @@ the dump does not see is the classic symptom of a stale `CFGCache` (see "One val
 - **`OPT53-7`** (P5, open): the port aliases `GC` at boot, so the quit dialog's Save-DISABLED arm
   cannot fire; the oracle aliases it in the `QF_ENTERGAME` branch (`Interface.cpp:867`) and the dialog
   is only reachable with a game loaded, so no player state differs.
-- **`OPT53-9`** (P5, open): `showOptionsDialog` focuses the Done button where `MakeDefault` only sets
-  the RETURN hotkey.
+- **`OPT53-9`** (P5, fixed r2176): `showOptionsDialog` no longer focuses the Done button. `OptDone`'s
+  `MakeDefault` only sets the RETURN hotkey (`GUIOPTControls.py:109–116`), so focus stays where
+  `Window::SubviewAdded` put it (`Window.cpp:88–90`): control 8 on BG2:EE's Feedback window, not
+  Done (26). Pinned in `gui-options.test.js` "BG2 EE Feedback window".
 - `ApplyDifficulty`, `GetOption`/`SetOption` as oracle bindings, and a "lookup key" for the option
   rows do not exist upstream; the port's fallback table is inert.
 

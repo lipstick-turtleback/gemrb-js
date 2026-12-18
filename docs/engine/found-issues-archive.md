@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T01:30Z · Round 82 — the options dialog does not force focus (OPT53-9)
+
+[Options window](mechanics/interface/options-window.md) · method: grep of every `GUIOPT*.py` for `Focus` (none) and `OptDone`'s body; a live BG2:EE Feedback window measured with and without the call. MW50-4's status was corrected to `documented` in the same round.
+
+| id      | sev | port location                      | oracle cite                      | finding                                                                                                                                                 | status                                                                                                                                                                                                                                                       |
+| ------- | --- | ---------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| OPT53-9 | P5  | `GUIScripts/GUIOPTControls.js:172` | `GUIOPT.py` (`MakeDefault` only) | `showOptionsDialog` calls `setFocused(doneButton)`; the oracle only sets the RETURN hotkey, never focus. No visible difference measured on these pages. | fixed r2176 — the `setFocused(doneButton)` call is gone; on BG2:EE's Feedback window focus is control 8 (the window's own TrySetFocus) where the old code forced Done (26). Pinned in `gui-options.test.js` "BG2 EE Feedback window" (fails on the old code) |
+
 ## 2026-12-19T01:00Z · Round 81 — unset feature seams read the one store (UE-UA-5)
 
 [Game features](mechanics/runtime/game-features.md#an-unset-feature-seam-reads-the-one-store-r2175) · method: a grep of `packages/engine/src` for both fallback shapes (16 sites), each repointed; a whole-suite run caught the two import cycles that moved the store to `globals.js`. Round 80½ marks UE-RES-5 `disproven` in the open ledger (no compressed BIF in any of the four EE installs).

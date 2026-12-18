@@ -177,8 +177,9 @@ export function showOptionsDialog(
 		doneButton?.bindDictVariable("Cancel", 0); // :118–119
 		cancelButton?.bindDictVariable("Cancel", 1); // :130–131
 	}
+	// The oracle only makes Done the RETURN default (:113) and never moves focus (OPT53-9);
+	// the port used to call setFocused(doneButton) here.
 	window.displayModal(ModalShadow.Gray);
-	window.setFocused(doneButton);
 }
 
 /** HasMouseOver (GUIOPTControls.py:170–171) — PST and IWD2 are hover-driven. */
