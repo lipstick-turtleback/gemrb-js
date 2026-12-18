@@ -126,7 +126,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2532`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2553`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE

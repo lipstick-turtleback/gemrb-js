@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-18T23:30Z · Round 77 — gemrb.ini through the search path (UE-UA-3)
+
+[Boot order](mechanics/runtime/boot-order.md) · method: `loadGemRBINI`'s source compared with `Interface::LoadGemRBINI` (`Interface.cpp:1497–1503`); the stated reason for the deviation (the search path mounting bg2ee's set for every game) was retired in r1693, so it was re-measured: every vendored type's mount answers its own gemrb.ini (the `ue-ua-4` matrix, 10 types).
+
+| id      | sev | port location                                  | oracle cite                    | finding                                                                                                                                                           | status                                                                                                                                                                                                                                                                                                            |
+| ------- | --- | ---------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UE-UA-3 | P2  | boot · `packages/engine/src/boot.js:2445–2469` | `core/Interface.cpp:1497–1503` | `loadGemRBINI` reads a static JS map instead of `gamedata->GetResourceStream("gemrb")`, so a `gemrb.ini` installed in `override/` (the mod mechanism) is ignored. | fixed r2171 — `loadGemRBINI` reads the `gemrb` resref through the search path (the mount is the game's own set since r1693), the static map only when it has no copy; pinned by `ue-ua-4-boot-matrix.test.js` "UE-UA-3" (an override gemrb.ini turns HasKaputz on; fails on the old code) and the per-type matrix |
+
 ## 2026-12-18T23:00Z · Round 76 — the host world dim (UE-PI-2)
 
 [Window drawing](mechanics/interface/window-drawing.md) · method: every full-canvas draw in `apps/game/main.js`'s frame loop compared with `WindowManager::DrawWindows` (`WindowManager.cpp:694–705`); one host rect had no upstream counterpart.

@@ -104,3 +104,21 @@ test("UE-UA-4: a profile's unique table does not leak into another type", async 
 		"iwd2's aligstan.2da is not mounted for bg2",
 	);
 });
+
+test("UE-UA-3: a gemrb.ini in the game's override/ beats the mounted unhardcoded set (Interface.cpp:1499)", async () => {
+	// GetResourceStream("gemrb", IE_INI_CLASS_ID) walks the search path, override first, so a mod
+	// that ships its own gemrb.ini changes the game's features. The port read a static map.
+	const stock = (await boot("bg2")).eng;
+	assert.equal(stock.gameType, "bg2");
+	assert.equal(Number(hasFeature(GFFlags.HAS_KAPUTZ)), 0, "bg2's own gemrb.ini:109");
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/gemrb.ini", "[resources]\nHasKaputz = 1\n");
+	const eng = await bootEngine({
+		filesystem,
+		config: { gameType: "bg2" },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, getLevel: () => 0 },
+	});
+	assert.equal(eng.gameType, "bg2");
+	assert.equal(Number(hasFeature(GFFlags.HAS_KAPUTZ)), 1, "the override's gemrb.ini answered");
+});

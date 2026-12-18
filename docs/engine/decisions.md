@@ -569,3 +569,7 @@ verbatim when this log passed 500 lines (rule 7).
 
 - **2026-12-18 · Round 76 · no host world dim (r2170).** [Window drawing](mechanics/interface/window-drawing.md)
   - Delete the host's alpha-136 black rect drawn over the world whenever a top or modal window was open (UE-PI-2). Upstream's only darkening is the modal window's shadow in `WindowManager::DrawWindows` (WindowManager.cpp:694–705), which the engine already paints; the rect doubled it under modals and dimmed the world under non-modal windows (rule 13).
+
+- **2026-12-18 · Round 77 · gemrb.ini through the search path (r2171).** [Boot order](mechanics/runtime/boot-order.md)
+  - Read gemrb.ini as the `gemrb` resref through the search path, as `Interface::LoadGemRBINI` does (Interface.cpp:1499), so a mod's `override/gemrb.ini` applies (UE-UA-3). The old deviation's reason, bg2ee's set mounted for every game, went away in r1693.
+  - Keep the vendored map as a logged fallback for a type whose search path has no copy, which is what the unknown-type boot relied on.

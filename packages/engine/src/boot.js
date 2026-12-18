@@ -2519,7 +2519,28 @@ export function saveBaseName(iniConfig, override) {
 	return (dot > 0 ? name.slice(0, dot) : name).toUpperCase();
 }
 
-export function loadGemRBINI(gameType, logger = mainLogger) {
+export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
+	// Interface.cpp:1499 — `gamedata->GetResourceStream("gemrb", IE_INI_CLASS_ID)` walks the
+	// whole search path, so a gemrb.ini in the game's override/ (the mod mechanism) beats the
+	// mounted unhardcoded/<GameType> copy (UE-UA-3). Since r1693 the mount is the game's own
+	// set, so the search path answers with the right file for every vendored type.
+	const iniType = extToType("ini");
+	// getTextSync answers "" for a miss, so ask whether the resource exists first
+	const mounted = scheduler?.hasSync?.("GEMRB", iniType)
+		? scheduler.getTextSync("GEMRB", iniType)
+		: null;
+	if (typeof mounted === "string") {
+		logger.message("Core", "Loading game type-specific GemRB setup '{}'", "gemrb.ini");
+		return parseIni(mounted);
+	}
+	if (scheduler) {
+		Log(
+			LogLevel.WARNING,
+			"Core",
+			"gemrb.ini is not on the search path for game type {}; reading the vendored set",
+			gameType,
+		);
+	}
 	const set = GEMRB_INI_BY_TYPE[gameType];
 	if (!set) {
 		// A type with no vendored set (every upstream directory is keyed since wave 22; a mod or a
@@ -2947,11 +2968,10 @@ export async function bootEngine({
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
 	// Interface::LoadGemRBINI (Interface.cpp:1497–1591, called at :427): the game type's
-	// gemrb.ini `[resources]` sets every GFFlags feature. Deviation: read straight from the
-	// vendored unhardcoded/<GameType> set, because our search path mounts bg2ee's set first for
-	// every game (game-sources.js), which would hand the classic demo EE's HasEEEffects=1.
-	// A host may still inject `hasFeature` (tests).
-	const gameIni = loadGemRBINI(gameType, logger);
+	// gemrb.ini `[resources]` sets every GFFlags feature, read through the search path, which
+	// mounts only the game's own unhardcoded/<GameType> set (r1693). A host may still inject
+	// `hasFeature` (tests).
+	const gameIni = loadGemRBINI(gameType, logger, scheduler);
 	// config fills config.GameName from [resources] WindowTitle (Interface.cpp:1545–1553)
 	const features = loadGemRBFeatures(gameIni, config);
 	// Interface::GameFeatures canonical store (Interface.h:698)

@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2171-gemrbini-search-path",
+			"source": "core/Interface.cpp:1497–1503",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2171,
+			"notes": "gemrb.ini is read through the search path, so an override copy applies (UE-UA-3).",
+			"tests": [
+				"packages/engine/test/ue-ua-4-boot-matrix.test.js",
+				"packages/engine/test/r2054-gemrb-ini-per-gametype.test.js"
+			]
+		},
+		{
 			"id": "r2170-host-world-dim",
 			"source": "core/GUI/WindowManager.cpp:694–705",
 			"target": "apps/game/main.js",
