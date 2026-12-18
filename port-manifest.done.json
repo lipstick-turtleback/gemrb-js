@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2169-guistore-getitem-dict",
+			"source": "GUIScripts/GUISTORE.py:1521–1582,1643–1712 + plugins/GUIScript/GUIScript.cpp:9115–9201",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2169,
+			"notes": "GUISTORE reads GemRB.GetItem's dict; InfoWindow ports its per-family branches (INV-36 closed, STORE-INFO-1).",
+			"tests": [
+				"packages/engine/test/r1755-s6-05-store-info-window.test.js",
+				"packages/engine/test/r1921-store-identify.test.js"
+			]
+		},
+		{
 			"id": "r2168-getitem-dict-callers",
 			"source": "plugins/GUIScript/GUIScript.cpp:9115–9201,8935–8969 + GUIScripts/InventoryCommon.py, Container.py, PaperDoll.py, bg2/CharGenEnd.py, ActionsWindow.py",
 			"target": "packages/engine/src/GUIScripts/InventoryCommon.js",

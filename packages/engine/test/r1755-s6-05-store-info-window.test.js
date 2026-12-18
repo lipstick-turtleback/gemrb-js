@@ -31,6 +31,25 @@ function mkInfoWindow() {
 	return win;
 }
 
+/** PST's info window: 0x0fffffff name, 0x10000000 fake label, 4 description, 6 the
+ * description icon, 3 Done (GUISTORE.py:1530–1532, :1538). */
+function mkPstInfoWindow() {
+	const win = new WindowManager().createWindow(12, new Region(0, 0, 400, 300));
+	const add = (id, control) => {
+		control.controlId = id;
+		win.addSubview(control);
+		return control;
+	};
+	add(0x0fffffff, new Label(new Region(0, 0, 200, 20)));
+	add(0x10000000, new Label(new Region(0, 20, 200, 20)));
+	add(4, new TextArea(new Region(0, 40, 380, 200)));
+	add(2, new Button(new Region(0, 240, 40, 40)));
+	add(6, new Button(new Region(40, 240, 40, 40)));
+	add(9, new Button(new Region(80, 240, 40, 40)));
+	add(3, new Button(new Region(300, 250, 80, 24)));
+	return win;
+}
+
 /** A store-pane service bag: only what InfoWindow reads. */
 function mkSvc(win, gameType = "bg2") {
 	return {
@@ -48,14 +67,12 @@ function mkSvc(win, gameType = "bg2") {
 	};
 }
 
-/** The Item-resource accessors InfoWindow reads (Item.getItemName/GetItemDesc). */
+/** The `GemRB.GetItem` dict InfoWindow reads (GUISTORE.py:1565–1570). */
 const ITEM = {
 	ItemName: 100,
 	ItemNameIdentified: 101,
 	ItemDesc: 200,
 	ItemDescIdentified: 201,
-	getItemName: (identified) => (identified ? 101 : 100),
-	getItemDesc: (identified) => (identified ? 201 : 200),
 };
 
 test("r1755 S6-05: BG2's InfoWindow deletes control 9 instead of hiding it", () => {
@@ -71,7 +88,12 @@ test("r1755 S6-05: BG2's InfoWindow deletes control 9 instead of hiding it", () 
 });
 
 test("r1755 S6-05: a non-BG2 game keeps control 9 (the Python branch is gated)", () => {
-	const win = mkInfoWindow();
+	const win = mkPstInfoWindow();
 	infoWindow(mkSvc(win, "pst"), { ItemResRef: "sw1h01", Flags: 0 }, ITEM);
 	assert.ok(win.getControl(9), "PST does not take the BG2-only branch");
+	// :1530–1532, :1538 — PST names through 0x0fffffff, describes in 4 and blanks 0x10000000
+	assert.equal(win.getControl(0x0fffffff).text, "str100");
+	assert.equal(win.getControl(4).text, "str200");
+	assert.equal(win.getControl(0x10000000).text, "");
+	assert.equal(win.getControl(3).text, "str1403", "PST's Done strref on its own button");
 });

@@ -562,3 +562,7 @@ verbatim when this log passed 500 lines (rule 7).
   - Free the item in `CanUseItemType` (GUIScript.cpp:8967). The binding kept every reference, so each repaint raised the cache count.
   - The bag deposit now tests `Function & ITM_F_CONTAINER`, which needs a `.sto`; the PST pickup log reads `DescIcon` from the dict, where the old read of the `Item` always found nothing.
   - Leave the record sheet's favourites on the engine read, as `GetPCStats` is C++ (GUIScript.cpp:5751–5766), now freeing both. GUISTORE stays on the store session seam (INV-36 remainder).
+
+- **2026-12-18 · Round 75 · GUISTORE reads the GetItem dict (r2169).** [Inventory](mechanics/items/inventory.md) · [commerce](mechanics/items/commerce.md)
+  - Read `getItemDict` in GUISTORE's `SetupItems` panes, the identify pane and result, and InfoWindow, and check usability through the `CanUseItemType` binding with the resref (GUISTORE.py:1657–1668). This closes INV-36. The store session keeps its engine `getItem` for pricing and stock.
+  - Port InfoWindow's per-family branches (GUISTORE.py:1527–1564): PST's and the IWD/BG1 label and alias ids, the BG1/BG2/PST-only description icon, IWD1's TOOLFONT, and the slot bam's NO_IMAGE-only flags (STORE-INFO-1). The port had written BG2's ids for every game.

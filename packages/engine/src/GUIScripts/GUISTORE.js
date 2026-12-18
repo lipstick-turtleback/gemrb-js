@@ -35,6 +35,8 @@ import {
 	controlSetColor,
 	gameGetPartyGold,
 	gameSetPartyGold,
+	getItemDict,
+	PY_BINDINGS,
 	setAnimation,
 	setItemIcon,
 	setSpellIcon,
@@ -54,12 +56,7 @@ import {
 // GUISTORE.py:135–138 imports GUIINV inside CloseStoreWindow to dodge a cycle; GUIINV does not
 // import this module, so the port can hoist it.
 import { openInventoryWindow } from "./GUIINV.js";
-import {
-	createButtonLabel,
-	ITM_ACTIONS,
-	itemFunction,
-	setEncumbranceLabels,
-} from "./InventoryCommon.js";
+import { createButtonLabel, ITM_ACTIONS, setEncumbranceLabels } from "./InventoryCommon.js";
 
 /** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
  * then the host svc seam. */
@@ -197,10 +194,11 @@ function itemButtonCount(svc) {
 }
 
 /**
- * InfoWindow (GUISTORE.py:1521–1582), the BG2/BG2:EE controls. Exported as
- * `infoWindow`: a Python module function is reachable from the module surface
- * (`GUISTORE.InfoWindow` in a GUIScript), so the port keeps that reachability — the GUI
- * harness drives it directly instead of faking a whole store pane (port addition, rule 13).
+ * InfoWindow (GUISTORE.py:1521–1582). `item` is the `GemRB.GetItem` dict (INV-36), as the
+ * Python passes it. Exported as `infoWindow`: a Python module function is reachable from
+ * the module surface (`GUISTORE.InfoWindow` in a GUIScript), so the port keeps that
+ * reachability — the GUI harness drives it directly instead of faking a whole store pane
+ * (port addition, rule 13).
  */
 export function infoWindow(svc, entry, item) {
 	const win = svc.loadWindow?.(storeWindowIDs(svc).iteminfo, "GUISTORE", storeWindowPlacement(svc));
@@ -208,32 +206,55 @@ export function infoWindow(svc, entry, item) {
 		Log(
 			LogLevel.ERROR,
 			"GUISTORE",
-			"InfoWindow: GUISTORE:12 is unavailable for '{}'",
+			"InfoWindow: GUISTORE:{} is unavailable for '{}'",
+			storeWindowIDs(svc).iteminfo,
 			entry.ItemResRef,
 		);
 		return;
 	}
+	if (!item) {
+		// upstream subscripts the None GetItem answered and raises; a logged refusal instead
+		Log(LogLevel.ERROR, "GUISTORE", "InfoWindow: no item data for '{}'", entry.ItemResRef);
+		return;
+	}
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
-	win.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
-	win.getControl(0x10000007).setText("");
-	win.getControl(5).setText(svc.getString(item.getItemDesc(identified)));
-	for (const [id, icon] of [
-		[2, 0],
-		[7, 2],
-	]) {
-		const button = win.getControl(id);
+	const pst = isPST(svc);
+	// :1527–1535 — which label carries the name differs per family
+	const [nameId, fakeId] = isBG2OrEE(svc)
+		? [0x10000000, 0x10000007]
+		: pst
+			? [0x0fffffff, 0x10000000]
+			: [0x10000007, 0x10000000];
+	// :1537–1541 — Window.AliasControls: the text area, Done and description-icon ids
+	const alias = pst ? { INFTA: 4, INFBTN: 3, INFIMG: 6 } : { INFTA: 5, INFBTN: 4, INFIMG: 7 };
+	win.getControl(fakeId)?.setText(""); // :1543–1544 fake label
+	// :1546–1554 — the description bam, only in BG1, BG2/EE and PST
+	if (isBG1(svc) || isBG2OrEE(svc) || pst) {
+		const button = win.getControl(alias.INFIMG);
 		button.setFlags(
-			ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE | ButtonFlags.CENTER_PICTURES,
+			ButtonFlags.PICTURE | ButtonFlags.CENTER_PICTURES | ButtonFlags.NO_IMAGE,
 			BitOp.OR,
 		);
 		button.setState(ButtonState.LOCKED);
-		setItemIcon(svc.gs, button, entry.ItemResRef, icon);
+		setItemIcon(svc.gs, button, entry.ItemResRef, pst ? 1 : 2);
 	}
+	// :1556–1560 — the slot bam
+	const slot = win.getControl(2);
+	slot.setState(ButtonState.LOCKED);
+	slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+	setItemIcon(svc.gs, slot, entry.ItemResRef, 0);
+	const text = win.getControl(alias.INFTA);
+	if (isIWD1(svc)) svc.Control_SetFont?.(text, "TOOLFONT", 1); // :1563–1564
+	// :1565–1570 — Label/TextArea.SetText resolve the strref
+	win
+		.getControl(nameId)
+		?.setText(svc.getString(identified ? item.ItemNameIdentified : item.ItemName));
+	text?.setText(svc.getString(identified ? item.ItemDescIdentified : item.ItemDesc));
 	// GUISTORE.py:1577–1579 — "hide the empty button": BG2/EE and IWD2 DELETE control 9
 	// (Window.DeleteControl), they do not just hide it. A hidden control stays in the window's
 	// control list, so it keeps focus/hotkey/mouse dispatch upstream's removal takes away.
 	if (isBG2OrEE(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
-	const done = press(win, 4, svc.getString(storeStrrefs(svc).done), () => win.close());
+	const done = press(win, alias.INFBTN, svc.getString(storeStrrefs(svc).done), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(done);
 }
@@ -564,13 +585,19 @@ export function bindStoreStealWindow(win, footer, svc) {
 				button.enableBorder(0, false);
 				button.enableBorder(1, false);
 				button.enableBorder(2, false);
-				const item = setItemIcon(svc.gs, button, entry?.ItemResRef);
+				// SetupItems (GUISTORE.py:1657–1658): `Item = GemRB.GetItem(...)`, then the icon
+				const item = entry ? getItemDict(svc.gs, entry.ItemResRef) : null;
+				setItemIcon(svc.gs, button, item ? entry.ItemResRef : "");
 				if (item) {
-					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					// :1668 — GemRB.CanUseItemType(SLOT_ANY, Slot['ItemResRef'], pc)
+					if (!PY_BINDINGS.CanUseItemType(svc.gs, SLOT.ANY, entry.ItemResRef, pc))
+						button.enableBorder(1, true);
 					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
 				}
 				const name = item
-					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
+					? getString(
+							entry.Flags & IE_INV_ITEM.IDENTIFIED ? item.ItemNameIdentified : item.ItemName,
+						)
 					: "";
 				const eligible = !side && item && session.canSteal(entry, pc);
 				button.setState(
@@ -780,13 +807,12 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	/**
 	 * ITM_F_CONTAINER (GUIDefines.py:377 = ITMActions::CAN_STUFF) — `Item['Function'] &
 	 * ITM_F_CONTAINER` (:1148, :1694), where the word is what `GemRB.GetItem` computes: a
-	 * SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204). The port owns that
-	 * law once, as `itemFunction` (InventoryCommon.js); the old read was an invented
-	 * `svc.storeExists`, which no facade defines — so on a real boot no bag could ever open.
+	 * SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204). `item` is that dict
+	 * (`getItemDict`, INV-36); the word's law lives once, in `itemFunction`.
 	 */
 	function isContainer(item) {
 		if (!item) return false;
-		return Boolean(itemFunction(svc.gs, item).function & ITM_ACTIONS.STUFF);
+		return Boolean(item.Function & ITM_ACTIONS.STUFF); // the dict's Function word
 	}
 
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
@@ -956,7 +982,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				button.enableBorder(0, false);
 				button.enableBorder(1, false);
 				button.enableBorder(2, false);
-				const item = setItemIcon(svc.gs, button, row?.entry.ItemResRef);
+				// SetupItems (GUISTORE.py:1657–1658): `Item = GemRB.GetItem(...)`, then the icon
+				const item = row ? getItemDict(svc.gs, row.entry.ItemResRef) : null;
+				setItemIcon(svc.gs, button, item ? row.entry.ItemResRef : "");
 				const entry = item && row.entry;
 				const canOpenBag =
 					side === 1 &&
@@ -964,12 +992,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					!inventory &&
 					!getRighthandStore() &&
 					session.store.Type !== StoreType.Temple &&
-					isContainer(session.sv.getItem(entry.ItemResRef));
+					isContainer(item);
 				label.setVisible(Boolean(entry));
 				if (entry) {
 					const pc = storePC(svc).pc;
 					// :1667–1668 — not usable by this PC
-					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					if (!PY_BINDINGS.CanUseItemType(svc.gs, SLOT.ANY, entry.ItemResRef, pc))
+						button.enableBorder(1, true);
 					// :1701–1702 — the right (PC) side greys what the store will not take
 					if (side && !row.allowed && !canOpenBag && !selected[side].has(entry))
 						button.enableBorder(2, true);
@@ -999,7 +1028,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 						button.setAction(action, null);
 					continue;
 				}
-				const name = getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)));
+				const name = getString(
+					entry.Flags & IE_INV_ITEM.IDENTIFIED ? item.ItemNameIdentified : item.ItemName,
+				);
 				svc.SetToken("ITEMNAME", name);
 				svc.SetToken("ITEMCOST", row.price);
 				const count =
@@ -1387,7 +1418,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		for (const [i, row] of rowButtons.entries()) {
 			const slot = top + i < slots.length ? pc.inventory.getSlotItem(slots[top + i]) : null;
 			if (slot) {
-				const item = storeSession?.sv?.getItem(slot.ItemResRef);
+				const item = getItemDict(svc.gs, slot.ItemResRef); // GemRB.GetItem
 				setItemIcon(svc.gs, row.button, slot.ItemResRef, 0);
 				row.button.setText(item && item.MaxStackAmount > 1 ? String(slot.Usages?.[0] ?? 0) : "");
 				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
@@ -1449,7 +1480,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 				Log(LogLevel.WARNING, "GUISTORE", "Identify failed for slot {} ({})", index, result.reason);
 			} else {
 				const item = pc.inventory.getSlotItem(index);
-				const gameItem = session.sv.getItem(item?.ItemResRef ?? "");
+				const gameItem = item ? getItemDict(svc.gs, item.ItemResRef) : null; // GemRB.GetItem
 				if (textarea) {
 					textarea.appendText(getString(gameItem?.ItemNameIdentified ?? -1));
 					textarea.appendText("\n\n");
@@ -1482,7 +1513,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		const slot = Number.isInteger(row)
 			? storePC(svc).pc?.inventory.getSlotItem(slots[top + row])
 			: null;
-		const item = slot && session.sv.getItem(slot.ItemResRef);
+		const item = slot && getItemDict(svc.gs, slot.ItemResRef); // GemRB.GetItem
 		if (!item) {
 			Log(LogLevel.DEBUG, "GUISTORE", "Identify details: no item on row {} at offset {}", row, top);
 			return;

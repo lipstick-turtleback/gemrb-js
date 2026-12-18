@@ -201,6 +201,17 @@ price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), desc
   with the tavern's `Rumours` ref (`GUIScripts/GUISTORE.js`, fixed r2208).
   `GUIScripts/GUISTORE.py:1906–1933`.
 
+## The item details window
+
+Right-clicking a store row opens InfoWindow (`GUISTORE.py:1521–1582`), which reads the
+`GemRB.GetItem` dict: the identified or plain name and description by the slot's IDENTIFIED flag
+(`:1565–1570`). The control ids differ per family (`:1527–1541`): BG2/EE names through `0x10000000`,
+PST through `0x0fffffff` and IWD/BG1 through `0x10000007`, with the other label blanked; PST's text
+area, Done and description icon are 4, 3 and 6, everyone else's 5, 4 and 7. Only BG1, BG2/EE and PST
+show the description icon (cycle 1 in PST, 2 elsewhere), IWD1 sets `TOOLFONT` on the text, and
+BG2/EE and IWD2 delete the empty button 9. The port follows each branch since r2169 (STORE-INFO-1);
+it had used BG2's ids for every game.
+
 ## Rooms and rest
 
 Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1945`).

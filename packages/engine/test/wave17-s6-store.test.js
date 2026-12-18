@@ -135,6 +135,7 @@ function mkSvc(session, pc) {
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
+					extHeaders: [], // a real Item always carries its headers
 					Name: ref,
 					ItemIcon: ref,
 					DescriptionIcon: ref,

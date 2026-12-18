@@ -303,6 +303,9 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 	const svc = mkSvc(session);
 	// CAN_STUFF = SLOT_BAG *and* an existing .sto (GUIScript.cpp:9197–9206).
 	svc.gs.gameData.exists = (ref, type) => type === 0x3f6 && ref === "BAG03";
+	// SetupItems reads GemRB.GetItem (GUISTORE.py:1657), the same item the session sees
+	const shownItem = svc.gs.gameData.getItem;
+	svc.gs.gameData.getItem = (ref) => ({ ...shownItem(ref), ...session.sv.getItem(ref) });
 	const bagPC = mkPc("BAG03");
 	// one stable Actor: the PC-change law compares identity (GUISTORE.py:995)
 	svc.GameGetSelectedPCSingle = () => bagPC;

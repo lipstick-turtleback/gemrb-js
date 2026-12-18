@@ -196,9 +196,11 @@ with it: a slot redraw or usability check no longer raises the item's cache coun
 BG2:EE: five checks left `SW1H01` at 6 references before, 1 after), and the bag branch of
 `OnDragItem` takes the dict's `Function & ITM_F_CONTAINER`, which also needs the bag's `.sto`
 (every retail BG2:EE bag ships one, so only a modded bag differs). The record sheet's favourite
-weapon and spell keep the engine read, as `GetPCStats` does, and free it. GUISTORE's item reads go
-through the store session's own seam and are the open remainder of INV-36. Pinned by
-`r2168-getitem-dict-callers.test.js` and `r1885-bag-deposit.test.js`.
+weapon and spell keep the engine read, as `GetPCStats` does, and free it. Since r2169 GUISTORE reads
+the dict too (`SetupItems`, the identify pane and InfoWindow), which closes INV-36; the store
+session keeps its own engine-side `getItem` for pricing and stock, the C++ `StoreSession` work.
+Pinned by `r2168-getitem-dict-callers.test.js`, `r1885-bag-deposit.test.js` and
+`r1755-s6-05-store-info-window.test.js`.
 
 Two slot-index notes. `Inventory::Init` leaves every slot static at `-1`
 (`core/Inventory.cpp:76–81`), so an engine without a slot table reads sentinels such as
