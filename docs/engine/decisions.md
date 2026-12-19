@@ -637,3 +637,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 90 · The journal reopens where upstream does; the quick-spell type is a byte (r2182).** [Journal](mechanics/scripting/journal.md)
   - LANEA-F3 is disproven. Upstream's `Section` is a module global that `UpdateLogWindow` keeps at the last section (GUIJRNL.py:15–16, 46, 180–185), so the port's restore is upstream behaviour, not a deviation. The code comment, test text and journal page now say so.
   - QSLOT50-4: `SetupQuickSpell` narrows the book type with `& 0xff`, as `static_cast<ieByte>` does (GUIScript.cpp:10826).
+
+- **2026-12-19 · Round 91 · `GameType=auto` runs all seven Autodetect bodies (r2183).** [Game profiles](mechanics/runtime/game-profiles.md)
+  - Port bg1, demo, iwd and test's `Autodetect.py` (AUTODET-1). Before, a BG1, IWD or HoW install under `GameType=auto` matched nothing and fell back to the engine.lua heuristic, which says "bg2".
+  - The modules keep the checkout's alphabetical order. A hint replaces the winner only when strictly heavier (GUIScript.cpp:12679), so a tie would go to the first directory, though no two shipped bodies can tie on one install.

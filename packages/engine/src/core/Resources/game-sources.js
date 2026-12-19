@@ -145,8 +145,8 @@ export class ResourceBytes {
  * - An explicit `config.gameType` wins, as the config line does upstream.
  * - `"auto"` runs GemRB's own mechanism: `GUIScript::Autodetect` executes every game's
  *   `Autodetect.py` and the heaviest hint wins (GUIScript.cpp:13256–13283). The pinned checkout
- *   ships seven (bg1, bg2, demo, iwd, iwd2, pst, test); boot injects the ported bg2, iwd2 and
- *   pst bodies as `autodetect` (boot.js `AUTODETECT_MODULES`; the other four are AUTODET-1).
+ *   ships seven, and boot injects the ported bg1, bg2, demo, iwd, iwd2, pst and test bodies as
+ *   `autodetect` (boot.js `AUTODETECT_MODULES`).
  * - Otherwise, and as a logged fallback when no hint matched, the port uses a heuristic in
  *   place of the GemRB.cfg its hosts do not have (recorded deviation, decisions.md r1744 S6-08):
  *   no `engine.lua` at the root is "bg2" (bg2/Autodetect.py's verdict for SoA/ToB and the demo),

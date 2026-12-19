@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2183-autodetect-all-modules",
+			"source": "GUIScripts/{bg1,demo,iwd,test}/Autodetect.py",
+			"target": "packages/engine/src/GUIScripts/{bg1,demo,iwd,test}/Autodetect.js",
+			"status": "verified",
+			"round": 2183,
+			"notes": "GameType=auto runs all seven Autodetect bodies (AUTODET-1).",
+			"tests": [
+				"packages/engine/test/r2004-gametype-autodetect.test.js"
+			]
+		},
+		{
 			"id": "r2182-quickspell-byte-journal-section",
 			"source": "plugins/GUIScript/GUIScript.cpp:10826; GUIScripts/bg2/GUIJRNL.py:46",
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",

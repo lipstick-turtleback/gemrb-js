@@ -384,6 +384,7 @@ import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
 import * as AutodetectBg2Gui from "./GUIScripts/Autodetect.js";
 import { isBg2Demo } from "./GUIScripts/Autodetect.js";
 import { loadFileDict } from "./GUIScripts/AutodetectCommon.js";
+import * as AutodetectBg1Gui from "./GUIScripts/bg1/Autodetect.js";
 import * as CharGenGui from "./GUIScripts/CharGen.js";
 import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
 import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
@@ -404,6 +405,7 @@ import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as DevSetupGui from "./GUIScripts/DevSetup.js";
 import * as DevStartGui from "./GUIScripts/DevStart.js";
 import { dumpUnusableItems, grantDualClassSpells } from "./GUIScripts/DualClass.js";
+import * as AutodetectDemoGui from "./GUIScripts/demo/Autodetect.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -464,6 +466,7 @@ import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+import * as AutodetectIwdGui from "./GUIScripts/iwd/Autodetect.js";
 import * as AlignmentIwd2Gui from "./GUIScripts/iwd2/Alignment.js";
 import * as AppearanceIwd2Gui from "./GUIScripts/iwd2/Appearance.js";
 import * as AutodetectIwd2Gui from "./GUIScripts/iwd2/Autodetect.js";
@@ -537,6 +540,7 @@ import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
 import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
+import * as AutodetectTestGui from "./GUIScripts/test/Autodetect.js";
 import { Feat } from "./includes/ie_feats.js";
 import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { getCreatureStat, getItemDict } from "./plugins/GUIScript/GUIScript.js";
@@ -912,17 +916,29 @@ const GAME_SCRIPT_MODULES = Object.freeze({
 });
 
 /**
- * The per-game `Autodetect` modules `GameType=auto` runs (GUIScript.cpp:13256–13283 walks
- * the same set on disk). Each entry is the game's `Autodetect.py` body: it probes the file
- * dictionary `AutodetectCommon` built from the game path and adds a weighted hint. The flat
- * directory is BG2's, the way every other bg2 script in this port is flat.
+ * The per-game `Autodetect` modules `GameType=auto` runs: all seven the pinned checkout ships
+ * (`GUIScripts/<dir>/Autodetect.py`). GUIScript.cpp:13256–13283 walks the directories and runs
+ * each body; a hint replaces the winner only when strictly heavier (GUIScript.cpp:12679), so
+ * on a tie the first directory wins. The keys keep the checkout's alphabetical order for
+ * that tie, though no two shipped bodies can tie on one install (AUTODET-1, r2183). Each
+ * entry probes the file dictionary `AutodetectCommon` built from the game path and adds a
+ * weighted hint. The flat directory is BG2's, the way every other bg2 script is flat.
  */
 export const AUTODETECT_MODULES = Object.freeze({
+	// bg1/Autodetect.py — the three shared start-up files, priority 80.
+	bg1: AutodetectBg1Gui,
 	bg2: AutodetectBg2Gui,
+	// demo/Autodetect.py — GemRB's GPL demo (three PNG screens + riddler.dlg), priority 110.
+	demo: AutodetectDemoGui,
+	// iwd/Autodetect.py — EXPTABLE/MUSIC on top of the shared files: iwd 90, or how 95 with
+	// CHMB1A1.BAM and TRACKING.2DA.
+	iwd: AutodetectIwdGui,
 	iwd2: AutodetectIwd2Gui,
 	// pst/Autodetect.py — START.CHU + STARTPOS/STARTARE.2DA and the three PST-only files
 	// VAR.VAR, RESDATA.INI, BEAST.INI, for a priority-100 hint.
 	pst: AutodetectPstGui,
+	// test/Autodetect.py — PALETTE0.PNG (listed twice upstream), priority 110.
+	test: AutodetectTestGui,
 });
 
 /**

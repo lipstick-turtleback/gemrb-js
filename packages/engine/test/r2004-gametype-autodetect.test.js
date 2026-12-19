@@ -301,3 +301,47 @@ test("game-sources.js — detectGameType prefers the hint for `auto` and keeps a
 	);
 	assert.equal(detectGameType({}, {}, null), "bg2", "no config, no detector: classic bg2");
 });
+
+test("AUTODET-1: all seven Autodetect bodies run, and each game's files pick its own type", async () => {
+	const { AUTODETECT_MODULES } = await import("../src/boot.js");
+	assert.deepEqual(Object.keys(AUTODETECT_MODULES), [
+		"bg1",
+		"bg2",
+		"demo",
+		"iwd",
+		"iwd2",
+		"pst",
+		"test",
+	]);
+	const shared = ["START.CHU", "STARTPOS.2DA", "STARTARE.2DA"];
+	const cases = [
+		["bg1", shared], // bg1/Autodetect.py:16–17 — 80
+		["bg2", [...shared, "KITLIST.2DA", "SONGLIST.2DA"]], // 90 beats bg1's 80
+		["iwd", [...shared, "EXPTABLE.2DA", "MUSIC.2DA"]], // iwd/Autodetect.py:27 — 90
+		["how", [...shared, "EXPTABLE.2DA", "MUSIC.2DA", "CHMB1A1.BAM", "TRACKING.2DA"]], // :25 — 95
+		[
+			"iwd2",
+			[...shared, "EXPTABLE.2DA", "MUSIC.2DA", "CHMB1A1.BAM", "TRACKING.2DA", "SUBRACES.2DA"],
+		], // 100 beats how's 95
+		["pst", [...shared, "VAR.VAR", "RESDATA.INI", "BEAST.INI"]],
+		["demo", ["ITINFWIN.PNG", "MAPWINBG.PNG", "WORLDMAP.PNG", "RIDDLER.DLG"]], // 110
+		["test", ["PALETTE0.PNG"]], // test/Autodetect.py:15–16 — 110
+	];
+	for (const [expected, files] of cases) {
+		resetGameTypeHint();
+		resetBg2Autodetect();
+		resetAutodetectCommon();
+		withFs(files, () => {
+			loadFileDict("");
+			captureLogs(() => {
+				assert.equal(
+					autodetectGameType(hintFace, Object.values(AUTODETECT_MODULES)),
+					expected,
+					files.join(" "),
+				);
+			});
+		});
+	}
+	resetGameTypeHint();
+	resetAutodetectCommon();
+});

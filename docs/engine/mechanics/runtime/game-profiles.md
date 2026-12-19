@@ -32,7 +32,7 @@ Let **base** mean all three of START.CHU, STARTPOS.2DA and STARTARE.2DA. Each ro
 | iwd       | EXPTABLE.2DA and MUSIC.2DA                          | 90 if either HoW marker below is missing                                                                                                                            |
 | how       | IWD prerequisites plus CHMB1A1.BAM and TRACKING.2DA | 95 instead of the iwd hint                                                                                                                                          |
 
-GemRB `GUIScripts/bg1/Autodetect.py:9–17`, `GUIScripts/bg2/Autodetect.py:9–29`, `GUIScripts/iwd/Autodetect.py:9–27`. Other games have independent modules. This checkout has no separate bgee, bg2ee or iwdee detector. Passing the classic BG2 test cannot disambiguate the EE installations below.
+GemRB `GUIScripts/bg1/Autodetect.py:9–17`, `GUIScripts/bg2/Autodetect.py:9–29`, `GUIScripts/iwd/Autodetect.py:9–27`. Other games have independent modules: iwd2 (100), pst (100), demo (GemRB's GPL demo: three PNG screens and `riddler.dlg`, 110) and test (`PALETTE0.PNG`, 110). The port runs all seven, in the checkout's alphabetical order (`boot.js` `AUTODETECT_MODULES`; AUTODET-1, r2183). This checkout has no separate bgee, bg2ee or iwdee detector. Passing the classic BG2 test cannot disambiguate the EE installations below.
 
 ### Executable example for the three modules
 
