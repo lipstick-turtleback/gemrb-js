@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2185-dialog-silent-paths",
+			"source": "core/DialogHandler.cpp:59–66,195–228,406",
+			"target": "packages/engine/src/core/DialogHandler.js",
+			"status": "verified",
+			"round": 2185,
+			"notes": "A decoder throw takes the Cannot-start-dialog arm; out-of-range choices and missing records are logged (DLG50-2, DLG50-3).",
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			]
+		},
+		{
 			"id": "r2184-chargen-oracle-laws",
 			"source": "core/Scriptable/Actor.cpp:1683; GUIScripts/LUCommon.py:255; core/Interface.cpp:2250–2265",
 			"target": "packages/engine/src/core/CharGen.js",

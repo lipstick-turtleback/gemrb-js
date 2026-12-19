@@ -668,3 +668,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 95 · Three CharGen laws follow the oracle (r2184).** [Character creation](mechanics/characters/character-creation.md)
   - Size the class pass by `clskills.2da`'s rows, upstream's one `classcount` (Actor.cpp:1683, PRG-1). Bound `getLevelFromExp` by row 0's width (LUCommon.py:255, PRG-2). Roll starting gold and HP through `RNG.roll`, the shared `Interface::Roll` port with its guards (PRG-4).
   - None of the three changes a shipped install's numbers (the rows measured them inert). They were fixed because each was a second copy of an oracle law that differed from it.
+
+- **2026-12-19 · Round 96 · The dialog handler neither throws nor fails silently (r2185).** [Dialogue](mechanics/scripting/dialog.md)
+  - A DLG decoder throw is caught in `initDialog` and takes the "Cannot start dialog" arm, as a null `GetDialog()` does upstream (DialogHandler.cpp:59–66, DLG50-2).
+  - An out-of-range choice (`:406`) and a missing transition record are logged before the upstream outcome, which is return false or skip (DLG50-3). Both logs are marked rule-12 additions.

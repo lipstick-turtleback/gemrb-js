@@ -229,6 +229,8 @@ if accepted == 0:
     log warning (:443) and request End (:444)
 ```
 
+Upstream dereferences every `transitions[x]`, because the DLG importer fills each slot. The port skips a missing record with a logged ERROR. A player choice outside `transitionsCount` returns false (`DialogHandler.cpp:406`), and the port logs that too (DLG50-3, r2185). A DLG that fails to decode takes `InitDialog`'s "Cannot start dialog" arm, as a null `GetDialog()` does upstream (`DialogHandler.cpp:59–66`); the decoder's error never reaches the action processor (DLG50-2).
+
 The window bits are a request, not a window: the presentation pass only ORs them into the dialogue flags. `Interface::HandleGUIBehaviour` reads the flag word once at entry and afterwards opens `GUIWORLD.OpenContinueMessageWindow` or `GUIWORLD.OpenEndMessageWindow`, clearing both bits. A choose that ends the dialogue is therefore decided by the flags the entry sample saw, not by the state the choose reaches. `GUIWORLD.CloseContinueWindow` stores the selected index in `DialogChoose` and `HandleGUIBehaviour` passes that value to `DialogChoose`, so the continue window re-enters through the same dictionary slot as a reply selection (`core/Interface.cpp:1919–1954`, `GUIScripts/GUIWORLD.py:69–71`). The [window test](../../../tests/scripting/dialog.windows.test.js) pins that producer and consumer pair.
 
 A missing transition record is distinct from a missing condition. The port skips null records during presentation. The native loop dereferences each record directly and supplies no defined recovery for such malformed input. A missing condition on a present transition passes the filter, even with its trigger bit set.

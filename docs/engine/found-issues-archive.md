@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T12:10Z · Round 96 — the dialog handler's silent and throwing paths (DLG50-2, DLG50-3)
+
+[Dialogue](mechanics/scripting/dialog.md) · method: `InitDialog`, `GetDialogOptions` and `DialogChoose`'s range check (`DialogHandler.cpp:51–66`, `195–228`, `406`) against `DialogHandler.js`.
+
+| id      | sev | port location                               | oracle cite                 | finding                                                                                                                                                                          | status                                                                                                                                                                                                                                             |
+| ------- | --- | ------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DLG50-2 | P4  | `core/DialogHandler.js:139–152`             | `DialogHandler.cpp:59–66`   | A `loadDialog` throw escapes into the action processor where the oracle leaves `dlg` null, logs "Cannot start dialog" and returns false. 0 of 5 208 shipped DLGs fail to decode. | fixed r2185 — `initDialog` catches the decoder's throw, logs it, and falls into the "Cannot start dialog" arm with `dlg` null. Pinned by `dialog-handler.test.js` "DLG50-2" (fails on the old code)                                                |
+| DLG50-3 | P4  | `core/DialogHandler.js:340–342`, `:447–448` | `DialogHandler.cpp:198–205` | A transition index past the table is skipped silently; 0 of 79 571 shipped states reach it, but it is a silent failure path (rule 12).                                           | fixed r2185 — the choice path checks `transitionsCount` explicitly (`:406`) and logs a miss; `GetDialogOptions` logs a missing record before skipping it. Both logs are marked rule-12 port additions. Pinned by "DLG50-3" (fails on the old code) |
+
 ## 2026-12-19T11:40Z · Round 95 — three CharGen laws follow the oracle (PRG-1, PRG-2, PRG-4)
 
 [Character creation](mechanics/characters/character-creation.md) · method: `classcount`, `getLevelFromExp` and `rollDice` read against `Actor.cpp:1683`, `LUCommon.py:250–260` and `Interface.cpp:2250–2265`.
