@@ -24,10 +24,12 @@ const table = (text) => new Table(text);
  */
 function gameData({ iwd2 }) {
 	const tables = {
-		// four rows so the CLASSID-indexed slots (2 and 3 → indexes 1 and 2) exist
+		// four rows (with clskills' four) so the CLASSID-indexed slots (2 and 3 → indexes 1 and 2) exist
 		classes: table("2DA V1.0\n*\nMULTI CONBONLVL\nROGUE 0 0\nWIZARD 0 0\nFILL1 0 0\nFILL2 0 0"),
 		clastext: table("2DA V1.0\n*\nCLASSID\nROGUE 3\nWIZARD 2\nFILL1 0\nFILL2 0"),
 		xpcap: table("2DA V1.0\n*\nVALUE\nROGUE 8000000\nWIZARD 8000000"),
+		// classcount is clskills.2da's row count (Actor.cpp:1683, r2184 PRG-1)
+		clskills: table("2DA V1.0\n*\nDRUIDSPELL\nR1 *\nR2 *\nR3 *\nR4 *"),
 	};
 	const hasFeature = (flag) => iwd2 && flag === GFFlags.LEVELSLOT_PER_CLASS;
 	return {

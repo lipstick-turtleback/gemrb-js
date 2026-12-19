@@ -176,7 +176,10 @@ the next level. Starting level is therefore data-driven.
 **GemRB.js.** `getStartingXP` and `setupStartingXP` implement `SetClass`: ToB
 uses `STARTXP2`, BGT's BG1 mode uses zero, Classic Adventures uses 100, and
 normal SoA uses `STARTXP`; barbarians read the fighter row. `getLevelFromExp`
-ports `GetNextLevelFromExp`, including threshold equality and the table cap.
+ports `GetNextLevelFromExp`, including threshold equality and the table cap. The cap is
+row 0's width for every class, because upstream calls `GetColumnCount()` with no row
+(`LUCommon.py:255`; PRG-2, r2184). Starting gold and HP rolls go through the shared
+`Interface::Roll` port, guards included (`Interface.cpp:2250–2265`; PRG-4).
 `setupStartingXP` divides XP across the class-row components and assigns
 `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`. `finishChargen` runs this before HP,
 THAC0, saves, lore, class abilities and gold so those rules see the derived

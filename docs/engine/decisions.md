@@ -664,3 +664,7 @@ verbatim when this log passed 500 lines (rule 7).
   - `Color tint = Color()` defaults become one frozen `NO_TINT`, so a callee writing to it throws instead of changing later defaults (rule 12).
   - A5-7 (`MurmurHash3_32.feed`) is disproven, not fixed: warm, it allocates nothing; the profile saw interpreter boxing before the JIT. The `Uint32Array` attempt cost more and was reverted.
   - Result: a frozen world frame allocates 0.39 MB (from 0.84), live churn about 36 MB/s; the p95 frame time is unchanged.
+
+- **2026-12-19 · Round 95 · Three CharGen laws follow the oracle (r2184).** [Character creation](mechanics/characters/character-creation.md)
+  - Size the class pass by `clskills.2da`'s rows, upstream's one `classcount` (Actor.cpp:1683, PRG-1). Bound `getLevelFromExp` by row 0's width (LUCommon.py:255, PRG-2). Roll starting gold and HP through `RNG.roll`, the shared `Interface::Roll` port with its guards (PRG-4).
+  - None of the three changes a shipped install's numbers (the rows measured them inert). They were fixed because each was a second copy of an oracle law that differed from it.

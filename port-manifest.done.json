@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2184-chargen-oracle-laws",
+			"source": "core/Scriptable/Actor.cpp:1683; GUIScripts/LUCommon.py:255; core/Interface.cpp:2250–2265",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"round": 2184,
+			"notes": "classcount from clskills, xplevel cap from row 0, rolls through Interface::Roll (PRG-1, PRG-2, PRG-4).",
+			"tests": [
+				"packages/engine/test/r2184-chargen-oracle-laws.test.js"
+			]
+		},
+		{
 			"id": "r2183-autodetect-all-modules",
 			"source": "GUIScripts/{bg1,demo,iwd,test}/Autodetect.py",
 			"target": "packages/engine/src/GUIScripts/{bg1,demo,iwd,test}/Autodetect.js",

@@ -34,7 +34,7 @@ import { countBits, GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
-import { RAND } from "./RNG.js";
+import { roll as interfaceRoll } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 /** ISCLASS indices (Actor.h:181–195) — keep synchronized with ie_stats. */
@@ -153,12 +153,9 @@ export function isClassFromName(name, names = ISCLASS_NAMES) {
 	return names.indexOf(name);
 }
 
-/** GemRB.Roll(rolls, sides, bonus) — the engine RAND is uniform(min,max), not dice. */
-const rollDice = (rolls, sides, bonus = 0) => {
-	let total = bonus;
-	for (let i = 0; i < rolls; i++) total += RAND(1, sides);
-	return total;
-};
+/** GemRB.Roll(rolls, sides, bonus) → Interface::Roll (Interface.cpp:2250–2265), guards
+ * included; the shared port lives in RNG.js (PRG-4, r2184: a local copy dropped them). */
+const rollDice = (rolls, sides, bonus = 0) => interfaceRoll(rolls, sides, bonus);
 
 const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "chr"];
 
@@ -475,7 +472,10 @@ export function initActorTables(gameData) {
 	}
 	const clasText = gameData.loadTable("clastext", true);
 	const xpcap = gameData.loadTable("xpcap", true);
-	const classcount = classes?.getRowCount() ?? 0;
+	// Actor.cpp:1683 — classcount is clskills.2da's row count (the one static every class
+	// array is sized by), not classes.2da's; rows past the end of classes.2da read a blank
+	// name and are skipped (2DAImporter.cpp:150–156) (PRG-1, r2184).
+	const classcount = gameData.loadTable("clskills", true)?.getRowCount() ?? 0;
 	const levelStats = Array.from({ length: classcount }, () => new Array(ISCLASSES).fill(0));
 	const multiclassIDs = new Array(classcount).fill(0);
 	const dualSwap = new Array(classcount).fill(0);
@@ -606,7 +606,8 @@ export function getLevelFromExp(gameData, className, xp) {
 		Log(LogLevel.ERROR, "CharGen", "Unknown class {} in xplevel; using table cap.", className);
 		return table.getColumnCount(0);
 	}
-	const columns = table.getColumnCount(row);
+	// LUCommon.py:255 — GetColumnCount() with no row: row 0's width bounds every class (PRG-2).
+	const columns = table.getColumnCount(0);
 	for (let level = 1; level < columns; level++) {
 		if (xp < table.queryFieldSigned(row, level)) return level;
 	}
