@@ -59,12 +59,16 @@ export class TileOverlay {
 		let blitFlags = flags;
 		if (globalTint) blitFlags |= BlitFlags.COLOR_MOD;
 		const tintcol = globalTint ?? new Color();
+		// `Point p` is a stack value per tile (:46): one Point refilled per tile, which every
+		// blit below reads and none keeps (ALC-5 A5-6).
+		const p = new Point(0, 0);
 
 		for (let y = sy; y < dy && y < this.size.h; y++) {
 			for (let x = sx; x < dx && x < this.size.w; x++) {
 				const tile = this.tiles[y * this.size.w + x];
 				const anim = tile.getAnimation(); // :41–42 — door tiles if any
-				const p = new Point(x * 64 - viewport.x, y * 64 - viewport.y); // :46
+				p.x = x * 64 - viewport.x; // :46
+				p.y = y * 64 - viewport.y;
 				const frame = anim.nextFrame();
 
 				// Port deviation (owner directive 2026-12-12, WATER-1): EE water cells are

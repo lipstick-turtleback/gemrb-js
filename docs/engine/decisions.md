@@ -658,3 +658,9 @@ verbatim when this log passed 500 lines (rule 7).
   - `SDL_SetPaletteColors` accepts the bytes as `const SDL_Color*` (rule 23 data shape; `SDLSurfaceSprite2D.cpp:247`). `ShadePalette` shades from the block into a reused buffer, like upstream's stack `Palette::Colors`. `CharAnimations` reads `.colors` where upstream indexes `ColorData()`, and the inverted BAM font palette is now a real `Palette`.
   - Correction to Round 92: the "544 call sites" counted every `.colors` property in the tree, not palette readers.
   - Result: the frozen world frame goes 1.23 → 0.84 MB headless; palette copies about 330 → 4 KB a frame.
+
+- **2026-12-19 · Round 94 · The blit path's stack values stop being heap objects (r2187).** [audit](archive/audits/audit-render-perf-2026-12-19.md) · [rendering](mechanics/presentation/rendering.md)
+  - Fix ALC-5 (owner request), broken into seven sites in the audit first (rule 20). Where upstream keeps a `Region`, `Point` or `SDL_Rect` on the stack (`SDLVideo.cpp:376–381, 406–483`, `SDL20Video.cpp:390–391`, `TileOverlay.cpp:46`, `Polygon.cpp:121–136`), the port refills one driver- or call-owned value; `clippedDrawingRect` takes an optional output Region (`Video.cpp:54–69`). Each reuse is safe because the value is read synchronously and every keeper copies (SDL rects, `appliedTint`).
+  - `Color tint = Color()` defaults become one frozen `NO_TINT`, so a callee writing to it throws instead of changing later defaults (rule 12).
+  - A5-7 (`MurmurHash3_32.feed`) is disproven, not fixed: warm, it allocates nothing; the profile saw interpreter boxing before the JIT. The `Uint32Array` attempt cost more and was reverted.
+  - Result: a frozen world frame allocates 0.39 MB (from 0.84), live churn about 36 MB/s; the p95 frame time is unchanged.

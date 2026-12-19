@@ -119,10 +119,20 @@ export class GemPolygon {
 
 	/** PointIn (Polygon.cpp:119–139). The first segment starting before x decides the result. */
 	pointIn(pointOrX, y) {
-		const point = typeof pointOrX === "number" ? new Point(pointOrX, y) : pointOrX;
-		const relative = new Point(point.x - this.BBox.x, point.y - this.BBox.y);
-		const seg = this.rasterData[relative.y]?.find((seg) => relative.x >= seg.start);
-		return Boolean(seg && relative.x <= seg.end);
+		// `Point relative = p - BBox.origin` is a stack value upstream (Polygon.cpp:123): plain
+		// locals here, no Point or closure per call (ALC-5 A5-1, door hover runs it per frame).
+		const px = typeof pointOrX === "number" ? pointOrX : pointOrX.x;
+		const py = typeof pointOrX === "number" ? y : pointOrX.y;
+		const rx = px - this.BBox.x;
+		const ry = py - this.BBox.y;
+		// :125–127
+		if (ry < 0 || ry >= this.rasterData.length) return false;
+		// :129–133 — the first segment starting at or left of x decides
+		const row = this.rasterData[ry];
+		for (let i = 0; i < row.length; i++) {
+			if (rx >= row[i].start) return rx <= row[i].end;
+		}
+		return false;
 	}
 
 	/** IntersectsRect (Polygon.cpp:141–171). */

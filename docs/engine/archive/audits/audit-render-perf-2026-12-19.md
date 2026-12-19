@@ -210,3 +210,57 @@ are 20 engine files, and only two wrote whole palette entries.
 
 What remains in a frame is ALC-5's rects and points, `Door.hitTest`, the ACM decoder's sample
 slices and the version hash.
+
+## ALC-5 broken down — site list before the fix (r2187)
+
+Method: the Round 90 sampling heap profile, frozen AR0602 frame after r2186 (0.84 MB a frame),
+grouped by allocating function and its two callers. Every site is a value upstream keeps on
+the C++ stack, passes by value, or keeps in a register.
+
+| site | port location                                              | KB/frame | what it allocates                                                            | oracle                                                         |
+| ---- | ---------------------------------------------------------- | -------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A5-1 | `Polygon.pointIn` (door hover via `TileMap.getDoor`)       | ~93      | two `Point`s and a `find` closure per call                                   | `Polygon.cpp:121–136` (`Point relative` on the stack)          |
+| A5-2 | `Video.clippedDrawingRect`                                 | ~80      | a buffer `Region` plus one `Region` per `intersect` (3 objects each)         | `Video.cpp:54–69` (returns by value)                           |
+| A5-3 | `Video.blitGameSprite`                                     | ~60      | `srect`, `drect` (6 objects) and a default `new Color()` tint                | `SDLVideo.cpp:376–381`, `Video.h:156` (`Color tint = Color()`) |
+| A5-4 | `SDLVideo.blitSpriteClipped`                               | ~50      | two `Region` copies of `src` used only for the trim test                     | `SDLVideo.cpp:406–483` (`Region src`, `originalSrc` by value)  |
+| A5-5 | `SDL20Video` `RectFromRegion` in `blitSpriteNativeClipped` | ~45      | two `SDL_Rect` objects per native blit                                       | `SDL20Video.cpp:384–441` (stack `SDL_Rect`)                    |
+| A5-6 | `TileOverlay.draw`                                         | ~45      | a `Point` per tile                                                           | `TileOverlay.cpp:46` (`Point p` on the stack)                  |
+| A5-7 | `MurmurHash3_32.feed` (palette `updateVersion`)            | ~40      | a boxed number per feed: the uint32 `state` exceeds V8's small-integer range | `MurmurHash.cpp:27–37` (a `uint32_t` member)                   |
+
+Smaller sites, left as they are (each under 11 KB a frame): `AreaAnimation.drawingRegion`,
+`Actor.updateDrawingRegion`, `FogRenderer.fillFog`, `View.draw`'s `setScreenClip`.
+
+Not ALC-5: the ACM decoder's sample slices (audio, ~130 KB, outside the frame path) and
+`resetStats`/`GameData.svc` during ticks.
+
+## Follow-up — ALC-5 landed (r2187)
+
+[decisions](../../decisions.md) Round 94 · pins: `packages/engine/test/r2187-blit-stack-values.test.js`
+(each mutation-checked; the allocation pins measure with the sampling heap profiler).
+
+- **A5-1 fixed.** `Polygon.pointIn` uses locals and an index loop (`Polygon.cpp:121–136`).
+- **A5-2 fixed.** `clippedDrawingRect` folds its three intersections into numbers and fills an
+  optional output Region; the result is unchanged against the chained `Intersect` on 500 random cases.
+- **A5-3 fixed.** `blitGameSprite` refills the driver's `blitRects`; the `Color tint = Color()`
+  default is one frozen `NO_TINT` (drivers copy a tint they keep, `SDLSurfaceSprite2D.js:303`).
+- **A5-4 fixed.** `SDLVideo.blitSpriteClipped` runs the trim test on two numbers and passes the
+  caller's src on, which is what `originalSrc` was (`SDLVideo.cpp:417`).
+- **A5-5 fixed.** `blitSpriteNativeClipped` fills the driver's two `SDL_Rect`s; `SDL_RenderCopyEx`
+  and `SDL_RenderFillRect` copy rect values, so nothing keeps them.
+- **A5-6 fixed.** `TileOverlay.draw` refills one Point per draw.
+- **A5-7 disproven.** Measured directly, a warm `MurmurHash3_32.feed` allocates nothing, in the old
+  form too. The ~40 KB in the profile is interpreter boxing of intermediate uint32 values before the
+  JIT optimizes `feed`. A `Uint32Array` state was tried and reverted: it allocated more per hasher
+  (519 KB against 119 KB over 2000 palette hashes) and did not remove the cold boxing.
+
+| measurement (same probe)            | after ALC-6              | after ALC-5              |
+| ----------------------------------- | ------------------------ | ------------------------ |
+| frozen world frame, headless        | 0.84 MB, 1.41 ms         | 0.39 MB, 1.16 ms         |
+| world frame with a tick every 4th   | 1.33 MB, 2.56 ms         | 0.83 MB, 2.23 ms         |
+| live churn, 15 s visible, 40 actors | 47.1 MB/s, 28 heap drops | 35.5 MB/s, 17 heap drops |
+| live p95 frame time                 | 24.8 ms                  | 25.2 ms                  |
+
+The live rows are one run each, not an A/B in one session. Across ALC-1…6 a frozen frame went
+from 2.99 MB to 0.39 MB. The p95 frame time has not moved at any step: the long frames at this
+load are not garbage collection. What a frame still allocates is spread thin: the cold-hash boxing,
+`AreaAnimation.drawingRegion`, `Actor.updateDrawingRegion`, `fillViewRects`'s argument array.
