@@ -37,9 +37,19 @@ RGBModifier.BRIGHTEN = 3;
 
 export const PALETTE_SIZE = 256;
 
+// copy()'s constructor argument: skip building default colours and hashing them, because the
+// copy overwrites both at once (ALC-3, audit-render-perf-2026-12-19). Module-private.
+const COPY_INIT = Symbol("Palette copy");
+
 /** Palette (Palette.h:41–83). */
 export class Palette {
 	constructor(colorOrNamed = false, back = null) {
+		if (colorOrNamed === COPY_INIT) {
+			this.colors = null; // filled by copy()
+			this.named = false;
+			this.version = null;
+			return;
+		}
 		this.colors = Array.from({ length: PALETTE_SIZE }, () => new Color());
 		this.named = false;
 		this.version = null;
@@ -61,10 +71,21 @@ export class Palette {
 		}
 	}
 
-	/** copy — the implicit C++ copy ctor: deep-copy colors, carry named/version. */
+	/**
+	 * copy — the implicit C++ copy ctor: deep-copy colors, carry named/version. Builds the
+	 * 256 entries once; the old path also built and hashed a default set first, so every
+	 * copy (two per paletted blit, Video.cpp:207–211) made 512 colours and a hash (ALC-3).
+	 */
 	copy() {
-		const p = new Palette(this.named);
-		p.colors = this.colors.map((c) => new Color(c.r, c.g, c.b, c.a));
+		const p = new Palette(COPY_INIT);
+		const colors = new Array(PALETTE_SIZE);
+		const src = this.colors;
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			const c = src[i];
+			colors[i] = new Color(c.r, c.g, c.b, c.a);
+		}
+		p.colors = colors;
+		p.named = this.named;
 		p.version = this.version;
 		return p;
 	}

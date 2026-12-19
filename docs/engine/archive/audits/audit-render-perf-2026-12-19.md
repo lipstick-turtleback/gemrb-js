@@ -151,3 +151,35 @@ the 3.0 MB frozen frame and most of each tick. ALC-3 needs a design choice first
 copy semantics stay, but the copy should become one typed-array copy rather than 257
 objects, which touches `Palette`'s representation and its consumers (texture cache keys,
 `version`).
+
+## Follow-up — ALC-1…4 landed (r2190)
+
+[decisions](../../decisions.md) Round 92 · pins: `packages/engine/test/r2190-alloc-reuse.test.js`
+(each mutation-checked: putting the allocation back fails its test).
+
+- **ALC-1.** `FogRenderer` keeps one scratch cell, neighbour probe and screen point, calls
+  the neighbour test directly instead of through a closure per cell, and writes the 12
+  `fogColors` entries in place (`FogRenderer.cpp:70, 218, 270`).
+- **ALC-2.** `SDL_RenderGeometryRaw` fills grow-only scratch arrays on the renderer, reads
+  the index list in place and writes colours without a temporary per vertex.
+- **ALC-3.** `Palette.copy()` builds its 256 entries once and carries the version; the old
+  path also built and hashed a default set first, so each copy made 512 colours and a
+  hash. `SDL_SetPaletteColors` copies into the palette's existing slots. The copy itself
+  stays (upstream copies too, `Sprite2D.cpp:110–111`), at about 330 KB a frame: making it one
+  typed-array copy would change `Palette`'s representation, which 544 call sites read
+  directly. That residual is ALC-6, P5, open.
+- **ALC-4.** `exploreMapChunk` reassigns one `tile` and one `fogTile` per sample
+  (`Map.cpp:3034–3050`), with the `FogPoint(SearchmapPoint)` arithmetic written out
+  (truncating, so negative samples near an edge land where they did).
+
+| measurement (same probe as above)     | before                     | after                    |
+| ------------------------------------- | -------------------------- | ------------------------ |
+| frozen world frame, headless          | 2.99 MB, 2.7 ms            | 1.23 MB, 1.5 ms          |
+| world frame with a tick every 4th     | 4.21 MB, 4.6 ms            | 1.64 MB, 2.6 ms          |
+| live churn, A/B in one session (30 s) | 101.7 MB/s, 164 heap drops | 64.2 MB/s, 84 heap drops |
+| live frames over 30 ms (30 s)         | 5 (max 53 ms)              | 4 (max 42 ms)            |
+| live p95 frame time                   | 23.7 ms                    | 24.3 ms                  |
+
+GC load roughly halved. The p95 frame time did not move: at this load the occasional long
+frame is not GC-bound, and the remaining churn is spread thin (ALC-5's rects and points, the
+palette copy, `Door.hitTest`, `MurmurHash.feed`).

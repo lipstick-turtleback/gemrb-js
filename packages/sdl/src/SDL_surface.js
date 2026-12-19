@@ -137,9 +137,22 @@ export function SDL_SetPaletteColors(palette, colors, firstcolor, ncolors) {
 		n = palette.ncolors - firstcolor;
 		status = SDL_SetError("SDL_SetPaletteColors: ncolors out of palette range"); // SDL2 returns -1 here
 	}
+	// SDL_memcpy into the palette's own SDL_Color array: values copied into the existing
+	// slots, no new objects per call (ALC-3, audit-render-perf-2026-12-19). Every reader
+	// copies the values out of a slot, so in-place writes alias nothing.
 	for (let i = 0; i < n; i++) {
-		const c = colors[i] ?? { r: 0, g: 0, b: 0, a: 255 };
-		palette.colors[firstcolor + i] = { r: c.r, g: c.g, b: c.b, a: c.a ?? 255 };
+		const c = colors[i];
+		const slot = palette.colors[firstcolor + i];
+		if (slot) {
+			slot.r = c ? c.r : 0;
+			slot.g = c ? c.g : 0;
+			slot.b = c ? c.b : 0;
+			slot.a = c ? (c.a ?? 255) : 255;
+		} else {
+			palette.colors[firstcolor + i] = c
+				? { r: c.r, g: c.g, b: c.b, a: c.a ?? 255 }
+				: { r: 0, g: 0, b: 0, a: 255 };
+		}
 	}
 	palette.version++;
 	return status;

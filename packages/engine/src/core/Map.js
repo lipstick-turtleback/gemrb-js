@@ -28,7 +28,7 @@ import {
 } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
-import { FogMapData, FogPoint } from "./FogRenderer.js";
+import { CELL_SIZE, FogMapData, FogPoint } from "./FogRenderer.js";
 import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
@@ -1626,6 +1626,11 @@ export class AreaMap extends Scriptable {
 			return false;
 		}
 		const end = Math.min(range, MAX_VISIBILITY); // Explore::MaxVisibility
+		// Map.cpp:3034–3035 declares `tile` and `fogTile` once and reassigns them per sample;
+		// so does the port (ALC-4, audit-render-perf-2026-12-19), instead of two objects per
+		// sample. Both are read within the sample only (querySearchMap, Bitmap.setPoint).
+		const tile = new SearchmapPoint(0, 0);
+		const fogTile = new FogPoint(0, 0);
 		let explored = false;
 		let p = explore.VisibilityPerimeter;
 		while (p--) {
@@ -1634,8 +1639,12 @@ export class AreaMap extends Scriptable {
 			let sidewall = false;
 			let fogOnly = false;
 			for (let i = 0; i < end; i++) {
-				const tile = pos.add(explore.VisibilityMasks[i][p]);
-				const fogTile = new FogPoint(tile);
+				const mask = explore.VisibilityMasks[i][p];
+				tile.x = pos.x + mask.x; // pos + VisibilityMasks[i][p] (Map.cpp:3049)
+				tile.y = pos.y + mask.y;
+				// FogPoint(tile) (Map.cpp:3050): the navmap origin, C++ int division by the cell
+				fogTile.x = ((tile.x * SEARCHMAP_TILE_WIDTH) / CELL_SIZE) | 0;
+				fogTile.y = ((tile.y * SEARCHMAP_TILE_HEIGHT) / CELL_SIZE) | 0;
 				if (!los) {
 					if (this.exploreTile(fogTile, fogOnly)) explored = true;
 					continue;

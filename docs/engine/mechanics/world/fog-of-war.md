@@ -48,6 +48,12 @@ for half-transparent fog, and submit them to that same driver's
 when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
 `Video.h:146,185–189`).
 
+The port allocates nothing per fog cell, as upstream does with its stack points and
+member vectors: one scratch cell, neighbour probe and screen point per renderer, and
+the twelve `fogColors` entries written in place (`FogRenderer.cpp:70,218,270`).
+`ExploreMapChunk` likewise reassigns one `tile` and one `fogTile` per sample
+(`Map.cpp:3034–3050`). Why: [render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
+
 `Map::DrawMap` passes the tile map's pixel extent to the fog renderer:
 `XCellCount * 64` by `YCellCount * 64`. This is separate from the rounded
 search-map dimensions; the extent determines where viewport overscan becomes

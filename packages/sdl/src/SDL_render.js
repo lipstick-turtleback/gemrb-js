@@ -90,6 +90,8 @@ export class SDL_Renderer {
 			size: { w: 0, h: 0 },
 			mod: { r: 255, g: 255, b: 255, a: 255 },
 			clip: { x: 0, y: 0, w: 0, h: 0 },
+			geoPos: new Float32Array(0), // SDL_RenderGeometryRaw vertices (grow-only)
+			geoCol: new Uint8Array(0),
 		};
 		this.updateDefaultView();
 	}
@@ -723,21 +725,39 @@ export function SDL_RenderGeometryRaw(
 	const colorStep = packedColor && colorStride ? colorStride : 4;
 	if (!Number.isInteger(xyStep) || xyStep < 2 || colorStep < 4)
 		return SDL_SetError(`SDL_RenderGeometryRaw: bad stride xy=${xyStride} color=${colorStride}`);
-	const order = indices && numIndices ? Array.from(indices).slice(0, numIndices) : null;
-	const count = order ? order.length : numVertices;
-	const pos = new Float32Array(count * 2);
-	const col = new Uint8Array(count * 4);
+	const order = indices && numIndices ? indices : null;
+	const count = order ? Math.min(numIndices, indices.length) : numVertices;
+	// Grow-only scratch vertex arrays (ALC-2, audit-render-perf-2026-12-19): SDL copies the
+	// vertices into its command queue (QueueCmdGeometry) and allocates nothing per call. The
+	// backend reads `count` vertices before returning and keeps no reference.
+	const g = renderer.scratch;
+	if (g.geoPos.length < count * 2) {
+		let cap = g.geoPos.length / 2 || 64;
+		while (cap < count) cap *= 2;
+		g.geoPos = new Float32Array(cap * 2);
+		g.geoCol = new Uint8Array(cap * 4);
+	}
+	const pos = g.geoPos;
+	const col = g.geoCol;
 	const v = renderer.view;
 	for (let i = 0; i < count; i++) {
 		const k = order ? order[i] : i;
 		pos[i * 2] = v.viewport.x + xy[k * xyStep] * v.scale.x;
 		pos[i * 2 + 1] = v.viewport.y + xy[k * xyStep + 1] * v.scale.y;
-		const c = color[k];
-		const o = k * colorStep;
-		col.set(
-			packedColor ? [color[o], color[o + 1], color[o + 2], color[o + 3]] : [c.r, c.g, c.b, c.a],
-			i * 4,
-		);
+		const o = i * 4;
+		if (packedColor) {
+			const ko = k * colorStep;
+			col[o] = color[ko];
+			col[o + 1] = color[ko + 1];
+			col[o + 2] = color[ko + 2];
+			col[o + 3] = color[ko + 3];
+		} else {
+			const c = color[k];
+			col[o] = c.r;
+			col[o + 1] = c.g;
+			col[o + 2] = c.b;
+			col[o + 3] = c.a;
+		}
 	}
 	renderer.bind();
 	renderer.backend.geometry(pos, col, count, drawFactors(renderer), renderer.pixelClip());

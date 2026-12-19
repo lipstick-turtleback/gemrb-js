@@ -2,14 +2,11 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-19T10:40Z · Round 90 — allocation profile of a world frame: four open rows
+## 2026-12-19T10:40Z · Round 90 — allocation profile of a world frame: one open row
 
-[Audit](archive/audits/audit-render-perf-2026-12-19.md#allocation-profile--where-the-remaining-churn-comes-from-r2182) · [decisions](decisions.md) 2026-12-19 · Node sampling heap profile (4 KB interval) of a headless BG2:EE boot in AR0602 running the host's draw steps over a no-op SDL backend, plus a live split of the browser frame loop. ALC-5 (rects and points per blit, ~0.4 MB a frame) is recorded in the audit only.
+[Audit](archive/audits/audit-render-perf-2026-12-19.md#allocation-profile--where-the-remaining-churn-comes-from-r2182) · [decisions](decisions.md) 2026-12-19 · Node sampling heap profile (4 KB interval) of a headless BG2:EE boot in AR0602 running the host's draw steps over a no-op SDL backend, plus a live split of the browser frame loop. ALC-5 (rects and points per blit, ~0.4 MB a frame) is recorded in the audit only. ALC-1…4 are fixed (r2190) and moved to the [verification history](found-issues-archive.md); ALC-6 is the palette copy left after ALC-3.
 
-| ALC-1 | P3 | `packages/engine/src/core/FogRenderer.js` `drawVisibleCell`, `drawExploredCell`, `drawFogCellVertices`, `drawFogSmoothing` | `FogRenderer.cpp:40–41, 217–218` | Per fog cell the port builds closures, neighbour `{x, y}` objects, a `baseColor` and 12 new `Color`s; upstream writes its member `fogColors` in place. About 0.93 MB a frame. | open |
-| ALC-2 | P3 | `packages/sdl/src/SDL_render.js` `SDL_RenderGeometryRaw` | `SDL_render.c` `SDL_RenderGeometryRaw` → `QueueCmdGeometry` | Per call: an index array copy, new position and colour typed arrays, and a 4-element array per vertex. About 0.61 MB a frame. | open |
-| ALC-3 | P3 | `packages/engine/src/core/Sprite2D.js` `setPalette`; `core/Video/Video.js` `blitGameSpriteWithPalette` | `Sprite2D.cpp:110–111`; `Video.cpp:207–211` | Upstream's palette copy is one 1 KB block; the port's is 257 objects, made twice per paletted blit (set and restore). About 0.70 MB a frame. Needs a `Palette` representation decision. | open |
-| ALC-4 | P3 | `packages/engine/src/core/Map.js` `exploreMapChunk` | `Map.cpp:3034–3051` | A `Point` and a `FogPoint` per visibility-ray sample, where upstream reassigns two locals. About 3.2 MB a tick. | open |
+| ALC-6 | P5 | `packages/engine/src/core/Palette.js` `copy`, `colors` | `Sprite2D.cpp:110–111` | After ALC-3 a palette copy is still 256 `Color` objects (about 330 KB a frame, two copies per paletted blit), where upstream copies one 1 KB block. Making it one typed-array copy changes `Palette`'s representation, which 544 call sites read directly. | open |
 
 ## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
 
