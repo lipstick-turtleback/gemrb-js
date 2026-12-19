@@ -143,40 +143,121 @@ export function createWebGLBackend(opts) {
 		flipY: gl.getUniformLocation(prog, "u_flipY"),
 		tex: gl.getUniformLocation(prog, "u_tex"),
 	};
-	const vao = gl.createVertexArray();
-	const posBuf = gl.createBuffer();
-	const uvBuf = gl.createBuffer();
-	const colBuf = gl.createBuffer();
-	gl.bindVertexArray(vao);
-	const attrib = (buf, at, n, type, norm) => {
-		gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-		gl.enableVertexAttribArray(at);
-		gl.vertexAttribPointer(at, n, type, norm, 0, 0);
-	};
-	attrib(posBuf, loc.pos, 2, gl.FLOAT, false);
-	attrib(uvBuf, loc.uv, 2, gl.FLOAT, false);
-	attrib(colBuf, loc.color, 4, gl.UNSIGNED_BYTE, true);
-	gl.bindVertexArray(null);
 	const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+	gl.useProgram(prog);
+	gl.uniform1i(loc.tex, 0); // the sampler always reads unit 0
+	gl.useProgram(null);
+
+	// Interleaved vertex layout, one buffer per flush as SDL's GLES2 renderer uploads it
+	// (GLES2_RunCommandQueue): x, y, u, v as float32, then r, g, b, a as bytes. 20 bytes,
+	// i.e. 5 float slots per vertex.
+	const STRIDE = 20;
+	const FPV = STRIDE / 4;
+	// SDL rotates through 8 vertex buffers so a flush never writes into a buffer the GPU may
+	// still read from the previous one (GLES2_RunCommandQueue `vboidx`, `data->vertex_buffers[8]`).
+	const VBO_RING = 8;
+	const ring = [];
+	for (let i = 0; i < VBO_RING; i++) {
+		const vbo = gl.createBuffer();
+		const vao = gl.createVertexArray();
+		gl.bindVertexArray(vao);
+		gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+		gl.enableVertexAttribArray(loc.pos);
+		gl.vertexAttribPointer(loc.pos, 2, gl.FLOAT, false, STRIDE, 0);
+		gl.enableVertexAttribArray(loc.uv);
+		gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, STRIDE, 8);
+		gl.enableVertexAttribArray(loc.color);
+		gl.vertexAttribPointer(loc.color, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16);
+		ring.push({ vbo, vao, bytes: 0 });
+	}
+	gl.bindVertexArray(null);
+	let ringIdx = 0;
 
 	/** @type {{tex: WebGLTexture, fbo: WebGLFramebuffer|null, w:number, h:number}|null} */
 	let target = null;
 	const outputSize = () => ({ w: canvas.width, h: canvas.height });
-	const targetSize = () => (target ? { w: target.w, h: target.h } : outputSize());
+	const targetW = () => (target ? target.w : canvas.width);
+	const targetH = () => (target ? target.h : canvas.height);
 
+	// GL state as last sent (SDL's GLES2 renderer keeps `data->drawstate` across commands
+	// and flushes; PERF-4). Only this backend draws on its own context, so the cache stays
+	// true between calls. A context handed in through `opts.gl` is shared with its owner,
+	// so the cache is dropped at every entry point that touches GL.
+	const shared = !!opts.gl;
+	const st = {
+		fbo: undefined,
+		vw: -1,
+		vh: -1,
+		prog: undefined,
+		vao: undefined,
+		uw: -1,
+		uh: -1,
+		flip: 0,
+		tex: undefined,
+		blendOn: undefined,
+		bf: undefined,
+		scissorOn: undefined,
+		sx: 0,
+		sy: 0,
+		sw: -1,
+		sh: -1,
+		active: false,
+	};
+	const invalidate = () => {
+		st.fbo = st.prog = st.vao = st.tex = st.blendOn = st.bf = st.scissorOn = undefined;
+		st.vw = st.vh = st.uw = st.uh = st.sw = st.sh = -1;
+		st.flip = 0;
+		st.active = false;
+	};
+	const enter = () => {
+		if (shared) invalidate();
+		if (!st.active) {
+			gl.activeTexture(gl.TEXTURE0);
+			st.active = true;
+		}
+	};
+	const bindTex = (tex) => {
+		if (st.tex === tex) return;
+		st.tex = tex;
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+	};
 	const bindTarget = () => {
-		gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
-		const s = targetSize();
-		gl.viewport(0, 0, s.w, s.h);
+		const fbo = target?.fbo ?? null;
+		if (st.fbo !== fbo) {
+			st.fbo = fbo;
+			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+		}
+		const w = targetW();
+		const h = targetH();
+		if (st.vw !== w || st.vh !== h) {
+			st.vw = w;
+			st.vh = h;
+			gl.viewport(0, 0, w, h);
+		}
 	};
 	const scissor = (clip) => {
-		const s = targetSize();
-		gl.enable(gl.SCISSOR_TEST);
-		const y = target ? clip.y : s.h - (clip.y + clip.h);
-		gl.scissor(clip.x, y, Math.max(0, clip.w), Math.max(0, clip.h));
+		if (st.scissorOn !== true) {
+			st.scissorOn = true;
+			gl.enable(gl.SCISSOR_TEST);
+		}
+		const x = clip.x;
+		const y = target ? clip.y : targetH() - (clip.y + clip.h);
+		const w = Math.max(0, clip.w);
+		const h = Math.max(0, clip.h);
+		if (st.sx === x && st.sy === y && st.sw === w && st.sh === h) return;
+		st.sx = x;
+		st.sy = y;
+		st.sw = w;
+		st.sh = h;
+		gl.scissor(x, y, w, h);
 	};
 	const blend = (bf) => {
-		gl.enable(gl.BLEND);
+		if (st.blendOn !== true) {
+			st.blendOn = true;
+			gl.enable(gl.BLEND);
+		}
+		if (st.bf === bf) return; // factor objects are cached per mode (blendModeFactors)
+		st.bf = bf;
 		gl.blendFuncSeparate(
 			glBlendFactor(gl, bf.srcColor),
 			glBlendFactor(gl, bf.dstColor),
@@ -192,35 +273,48 @@ export function createWebGLBackend(opts) {
 	// and clip are merged into one drawArrays — their triangles rasterize and blend in
 	// submission order, so the pixels are identical. The queue flushes when SDL would:
 	// target switch, texture update/destroy, readback, clear, present, SDL_RenderFlush.
-	let qPos = new Float32Array(6 * 2 * 256);
-	let qUV = new Float32Array(6 * 2 * 256);
-	let qCol = new Uint8Array(6 * 4 * 256);
+	let qBuf = new ArrayBuffer(6 * STRIDE * 256);
+	let qF = new Float32Array(qBuf);
+	let qB = new Uint8Array(qBuf);
 	let qVerts = 0;
-	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, clip:object}[]} */
-	const cmds = [];
+	// Command objects are pooled and reused flush after flush (PERF-2): opening a command
+	// copies the clip into the pooled object instead of allocating one.
+	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, clip:{x:number,y:number,w:number,h:number}}[]} */
+	const cmdPool = [];
+	let cmdCount = 0;
 	const reserve = (n) => {
 		const need = qVerts + n;
-		if (need * 2 <= qPos.length) return;
-		let cap = qPos.length / 2;
+		if (need * STRIDE <= qBuf.byteLength) return;
+		let cap = qBuf.byteLength / STRIDE;
 		while (cap < need) cap *= 2;
-		const grow = (old, per, Type) => {
-			const a = new Type(cap * per);
-			a.set(old.subarray(0, qVerts * per));
-			return a;
-		};
-		qPos = grow(qPos, 2, Float32Array);
-		qUV = grow(qUV, 2, Float32Array);
-		qCol = grow(qCol, 4, Uint8Array);
+		const next = new ArrayBuffer(cap * STRIDE);
+		new Uint8Array(next).set(qB.subarray(0, qVerts * STRIDE));
+		qBuf = next;
+		qF = new Float32Array(qBuf);
+		qB = new Uint8Array(qBuf);
 	};
 	const sameClip = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 	/** Open (or extend) the command for `n` vertices; returns the first vertex index. */
 	const begin = (n, tex, bf, clip) => {
 		reserve(n);
-		const last = cmds[cmds.length - 1];
+		const last = cmdCount ? cmdPool[cmdCount - 1] : null;
 		if (last && last.tex === tex && last.bf === bf && sameClip(last.clip, clip)) {
 			last.count += n;
 		} else {
-			cmds.push({ first: qVerts, count: n, tex, bf, clip: { ...clip } });
+			let c = cmdPool[cmdCount];
+			if (!c) {
+				c = { first: 0, count: 0, tex: null, bf: null, clip: { x: 0, y: 0, w: 0, h: 0 } };
+				cmdPool.push(c);
+			}
+			c.first = qVerts;
+			c.count = n;
+			c.tex = tex;
+			c.bf = bf;
+			c.clip.x = clip.x;
+			c.clip.y = clip.y;
+			c.clip.w = clip.w;
+			c.clip.h = clip.h;
+			cmdCount++;
 		}
 		const first = qVerts;
 		qVerts += n;
@@ -228,74 +322,94 @@ export function createWebGLBackend(opts) {
 	};
 	const setColor = (first, n, c) => {
 		for (let v = first; v < first + n; v++) {
-			const o = v * 4;
-			qCol[o] = c.r;
-			qCol[o + 1] = c.g;
-			qCol[o + 2] = c.b;
-			qCol[o + 3] = c.a;
+			const o = v * STRIDE + 16;
+			qB[o] = c.r;
+			qB[o + 1] = c.g;
+			qB[o + 2] = c.b;
+			qB[o + 3] = c.a;
 		}
 	};
-	const quadAt = (v, x0, y0, x1, y1, arr = qPos) => {
-		const o = v * 2;
-		arr[o] = x0;
-		arr[o + 1] = y0;
-		arr[o + 2] = x1;
-		arr[o + 3] = y0;
-		arr[o + 4] = x0;
-		arr[o + 5] = y1;
-		arr[o + 6] = x0;
-		arr[o + 7] = y1;
-		arr[o + 8] = x1;
-		arr[o + 9] = y0;
-		arr[o + 10] = x1;
-		arr[o + 11] = y1;
+	/** Two triangles' corners at float slot `slot` (0 = position, 2 = uv) of vertex `v`. */
+	const quadAt = (v, x0, y0, x1, y1, slot) => {
+		let o = v * FPV + slot;
+		qF[o] = x0;
+		qF[o + 1] = y0;
+		o += FPV;
+		qF[o] = x1;
+		qF[o + 1] = y0;
+		o += FPV;
+		qF[o] = x0;
+		qF[o + 1] = y1;
+		o += FPV;
+		qF[o] = x0;
+		qF[o + 1] = y1;
+		o += FPV;
+		qF[o] = x1;
+		qF[o + 1] = y0;
+		o += FPV;
+		qF[o] = x1;
+		qF[o + 1] = y1;
+	};
+	const zeroUV = (first, n) => {
+		for (let v = first; v < first + n; v++) {
+			const o = v * FPV + 2;
+			qF[o] = 0;
+			qF[o + 1] = 0;
+		}
 	};
 	const runQueue = () => {
-		if (!cmds.length) return;
+		if (!cmdCount) return;
+		enter();
 		bindTarget();
-		gl.useProgram(prog);
-		const s = targetSize();
-		gl.uniform2f(loc.size, s.w, s.h);
-		gl.uniform1f(loc.flipY, target ? 1 : -1);
-		gl.uniform1i(loc.tex, 0);
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindVertexArray(vao);
-		gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, qPos.subarray(0, qVerts * 2), gl.STREAM_DRAW);
-		gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, qUV.subarray(0, qVerts * 2), gl.STREAM_DRAW);
-		gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, qCol.subarray(0, qVerts * 4), gl.STREAM_DRAW);
-		let boundTex;
-		let boundBf = null;
-		let boundClip = null;
-		for (const c of cmds) {
+		if (st.prog !== prog) {
+			st.prog = prog;
+			gl.useProgram(prog);
+		}
+		const w = targetW();
+		const h = targetH();
+		if (st.uw !== w || st.uh !== h) {
+			st.uw = w;
+			st.uh = h;
+			gl.uniform2f(loc.size, w, h);
+		}
+		const flip = target ? 1 : -1;
+		if (st.flip !== flip) {
+			st.flip = flip;
+			gl.uniform1f(loc.flipY, flip);
+		}
+		const slot = ring[ringIdx];
+		ringIdx = (ringIdx + 1) % VBO_RING;
+		st.vao = slot.vao;
+		gl.bindVertexArray(slot.vao);
+		gl.bindBuffer(gl.ARRAY_BUFFER, slot.vbo);
+		const bytes = qVerts * STRIDE;
+		const data = qB.subarray(0, bytes);
+		if (slot.bytes < bytes) {
+			gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+			slot.bytes = bytes;
+		} else gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+		for (let i = 0; i < cmdCount; i++) {
+			const c = cmdPool[i];
 			// untextured draws sample a 1×1 white texture (texel × colour = colour). Always
 			// binding unit 0 also keeps a render target's own texture off the sampler —
-			// WebGL refuses draws into a framebuffer whose texture a sampler can read.
-			const tex = c.tex ?? white;
-			if (tex !== boundTex) {
-				boundTex = tex;
-				gl.bindTexture(gl.TEXTURE_2D, tex);
-			}
-			if (c.bf !== boundBf) {
-				boundBf = c.bf;
-				blend(c.bf);
-			}
-			if (!boundClip || !sameClip(boundClip, c.clip)) {
-				boundClip = c.clip;
-				scissor(c.clip);
-			}
+			// WebGL refuses draws into a framebuffer whose texture a sampler can read. A
+			// command never samples its own target (SDL refuses that copy), so the bind
+			// below always moves the target's texture off unit 0 before the first draw.
+			bindTex(c.tex ?? white);
+			blend(c.bf);
+			scissor(c.clip);
 			gl.drawArrays(gl.TRIANGLES, c.first, c.count);
 		}
 		gl.bindVertexArray(null);
-		cmds.length = 0;
+		st.vao = null;
+		for (let i = 0; i < cmdCount; i++) cmdPool[i].tex = null; // drop texture references
+		cmdCount = 0;
 		qVerts = 0;
 	};
 	const filterFor = (scaleMode) => (scaleMode ? gl.LINEAR : gl.NEAREST); // GLES2_SetTextureScaleMode
 	const newTexture = (w, h, scaleMode = 0) => {
 		const tex = gl.createTexture();
-		gl.bindTexture(gl.TEXTURE_2D, tex);
+		bindTex(tex);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -305,6 +419,7 @@ export function createWebGLBackend(opts) {
 	};
 	gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 	gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+	enter();
 	const white = newTexture(1, 1);
 	gl.texSubImage2D(
 		gl.TEXTURE_2D,
@@ -328,6 +443,7 @@ export function createWebGLBackend(opts) {
 		gl,
 		outputSize,
 		createTexture(w, h, isTarget, scaleMode = 0) {
+			enter();
 			const tex = newTexture(w, h, scaleMode);
 			let fbo = null;
 			if (isTarget) {
@@ -337,29 +453,36 @@ export function createWebGLBackend(opts) {
 				if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
 					log(`webgl2: incomplete framebuffer for a ${w}x${h} target texture`);
 				gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
+				st.fbo = target?.fbo ?? null;
 			}
 			return { tex, fbo, w, h };
 		},
 		setScaleMode(h, scaleMode) {
 			runQueue(); // queued copies sampled with the old filter
-			gl.bindTexture(gl.TEXTURE_2D, h.tex);
+			enter();
+			bindTex(h.tex);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
 		},
 		destroyTexture(h) {
 			runQueue(); // SDL_DestroyTexture flushes commands that sample it (FlushRenderCommandsIfTextureNeeded)
 			if (target === h) target = null;
+			// a deleted name can be reissued by createTexture; never trust a cached binding to it
+			if (st.tex === h.tex) st.tex = undefined;
+			if (h.fbo && st.fbo === h.fbo) st.fbo = undefined;
 			gl.deleteTexture(h.tex);
 			if (h.fbo) gl.deleteFramebuffer(h.fbo);
 		},
 		updateTexture(h, r, rgba) {
 			runQueue(); // SDL_UpdateTexture: FlushRenderCommandsIfTextureNeeded
-			gl.bindTexture(gl.TEXTURE_2D, h.tex);
+			enter();
+			bindTex(h.tex);
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
 		},
 		uploadImage(h, image) {
 			runQueue();
-			gl.bindTexture(gl.TEXTURE_2D, h.tex);
+			enter();
+			bindTex(h.tex);
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
 		},
 		setTarget(h) {
@@ -369,8 +492,12 @@ export function createWebGLBackend(opts) {
 		},
 		clear(r, g, b, a) {
 			runQueue();
+			enter();
 			bindTarget();
-			gl.disable(gl.SCISSOR_TEST);
+			if (st.scissorOn !== false) {
+				st.scissorOn = false;
+				gl.disable(gl.SCISSOR_TEST);
+			}
 			gl.clearColor(r / 255, g / 255, b / 255, a / 255);
 			gl.clear(gl.COLOR_BUFFER_BIT);
 		},
@@ -381,32 +508,51 @@ export function createWebGLBackend(opts) {
 			for (let i = 0; i < n; i++) {
 				const x = rects[i * 4];
 				const y = rects[i * 4 + 1];
-				quadAt(first + i * 6, x, y, x + rects[i * 4 + 2], y + rects[i * 4 + 3]);
+				quadAt(first + i * 6, x, y, x + rects[i * 4 + 2], y + rects[i * 4 + 3], 0);
 			}
-			qUV.fill(0, first * 2, (first + n * 6) * 2);
+			zeroUV(first, n * 6);
 			setColor(first, n * 6, color);
 		},
 		copy(h, size, src, dst, flip, mod, bf, clip) {
 			const first = begin(6, h.tex, bf, clip);
-			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h);
+			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, 0);
 			let u0 = src.x / size.w;
 			let u1 = (src.x + src.w) / size.w;
 			let v0 = src.y / size.h;
 			let v1 = (src.y + src.h) / size.h;
-			if (flip & 1) [u0, u1] = [u1, u0];
-			if (flip & 2) [v0, v1] = [v1, v0];
-			quadAt(first, u0, v0, u1, v1, qUV);
+			if (flip & 1) {
+				const t = u0;
+				u0 = u1;
+				u1 = t;
+			}
+			if (flip & 2) {
+				const t = v0;
+				v0 = v1;
+				v1 = t;
+			}
+			quadAt(first, u0, v0, u1, v1, 2);
 			setColor(first, 6, mod);
 		},
 		geometry(pos, col, count, bf, clip) {
 			if (!count) return;
 			const first = begin(count, null, bf, clip);
-			qPos.set(pos.subarray(0, count * 2), first * 2);
-			qUV.fill(0, first * 2, (first + count) * 2);
-			qCol.set(col.subarray(0, count * 4), first * 4);
+			for (let i = 0; i < count; i++) {
+				const v = first + i;
+				const o = v * FPV;
+				qF[o] = pos[i * 2];
+				qF[o + 1] = pos[i * 2 + 1];
+				qF[o + 2] = 0;
+				qF[o + 3] = 0;
+				const b = v * STRIDE + 16;
+				qB[b] = col[i * 4];
+				qB[b + 1] = col[i * 4 + 1];
+				qB[b + 2] = col[i * 4 + 2];
+				qB[b + 3] = col[i * 4 + 3];
+			}
 		},
 		readPixels(r) {
 			runQueue();
+			enter();
 			bindTarget();
 			const out = new Uint8Array(r.w * r.h * 4);
 			if (target) {
@@ -435,10 +581,10 @@ export function createWebGLBackend(opts) {
 			runQueue();
 			gl.deleteTexture(white);
 			gl.deleteProgram(prog);
-			gl.deleteBuffer(posBuf);
-			gl.deleteBuffer(uvBuf);
-			gl.deleteBuffer(colBuf);
-			gl.deleteVertexArray(vao);
+			for (const { vbo, vao } of ring) {
+				gl.deleteBuffer(vbo);
+				gl.deleteVertexArray(vao);
+			}
 		},
 	};
 }

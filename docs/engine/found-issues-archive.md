@@ -28,6 +28,17 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T09:50Z · Round 89 — SDL proxy render performance (PERF-1…PERF-4)
+
+[Audit](archive/audits/audit-render-perf-2026-12-19.md) · [Rendering · performance](mechanics/presentation/rendering.md) · method: `SDL_render.js` copy path and `render/webgl.js` read end to end against `SDL_render_gles2.c`'s `GLES2_RunCommandQueue`; GL entry points counted per frame live in AR0602, and the old and new proxy A/B-timed in one session.
+
+| id     | sev | port location                                                     | oracle cite                                               | finding                                                                                                      | status                                                          |
+| ------ | --- | ----------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| PERF-1 | P3  | `packages/sdl/src/SDL_render.js` `SDL_RenderCopyEx`, `pixelClip`  | SDL allocates nothing per copy (`SDL_RenderCopyF`)        | About 8 temporaries per copy. Real, but live A/B shows it was ~5% of the GC churn, not its main source.      | fixed r2181, `packages/sdl/test/r2181-webgl-queue-perf.test.js` |
+| PERF-2 | P4  | `packages/sdl/src/render/webgl.js` `begin`                        | n/a                                                       | Each new command cloned its clip.                                                                            | fixed r2181, same test                                          |
+| PERF-3 | P4  | `packages/sdl/src/render/webgl.js` `runQueue`                     | `GLES2_RunCommandQueue` (one upload, `vertex_buffers[8]`) | Three `bufferData` reallocations per flush; now one `bufferSubData` into a ring slot.                        | fixed r2181, same test                                          |
+| PERF-4 | P5  | `packages/sdl/src/render/webgl.js` `blend`, `scissor`, `runQueue` | `data->drawstate`                                         | Program, uniforms, blend and scissor state re-sent every flush; now cached, and dropped on a shared context. | fixed r2181, same test                                          |
+
 ## 2026-12-19T04:20Z · Round 89 — the area tick reads core's GameControl when no seam is set (UE-WR-3)
 
 [Area activation](mechanics/world/area-activation.md) · method: every `gameControl` read in `core/Map.js` (6 sites) set against `core->GetGameControl()` / `core->InCutSceneMode()` at Map.cpp:472, 553, 929, 1152, 3089.

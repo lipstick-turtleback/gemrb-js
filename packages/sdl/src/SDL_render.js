@@ -80,6 +80,17 @@ export class SDL_Renderer {
 		this.defaultView = null; // saved while a texture is the target
 		this.outputSeen = { w: 0, h: 0 };
 		this.textures = new Set();
+		// Per-call scratch rects (PERF-1, audit-render-perf-2026-12-19): SDL's C copy path
+		// allocates nothing per draw. These are rewritten on every call and handed to the
+		// backend, which reads them before returning and keeps no reference (the WebGL
+		// queue copies the clip into a command it opens; Pixi copies it into its slot).
+		this.scratch = {
+			src: { x: 0, y: 0, w: 0, h: 0 },
+			dst: { x: 0, y: 0, w: 0, h: 0 },
+			size: { w: 0, h: 0 },
+			mod: { r: 255, g: 255, b: 255, a: 255 },
+			clip: { x: 0, y: 0, w: 0, h: 0 },
+		};
 		this.updateDefaultView();
 	}
 
@@ -127,16 +138,35 @@ export class SDL_Renderer {
 		return { x: v.viewport.x + x * v.scale.x, y: v.viewport.y + y * v.scale.y };
 	}
 
-	/** The clip in target pixels: the viewport, intersected with the clip rect. */
+	/**
+	 * The clip in target pixels: the viewport, intersected with the clip rect. Returns the
+	 * renderer's scratch rect (rewritten on the next call): callers hand it straight to the
+	 * backend, which copies what it keeps.
+	 */
 	pixelClip() {
 		const v = this.view;
-		let c = { ...v.viewport };
+		const vp = v.viewport;
+		let x = vp.x;
+		let y = vp.y;
+		let w = vp.w;
+		let h = vp.h;
 		if (v.clip) {
-			const p = this.px(v.clip.x, v.clip.y);
-			const r = { x: p.x, y: p.y, w: v.clip.w * v.scale.x, h: v.clip.h * v.scale.y };
-			c = intersect(c, r);
+			// intersect(viewport, clip in target pixels), as before, without the temporaries
+			const cx = vp.x + v.clip.x * v.scale.x;
+			const cy = vp.y + v.clip.y * v.scale.y;
+			const x2 = Math.min(x + w, cx + v.clip.w * v.scale.x);
+			const y2 = Math.min(y + h, cy + v.clip.h * v.scale.y);
+			x = Math.max(x, cx);
+			y = Math.max(y, cy);
+			w = Math.max(0, x2 - x);
+			h = Math.max(0, y2 - y);
 		}
-		return { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
+		const out = this.scratch.clip;
+		out.x = Math.round(x);
+		out.y = Math.round(y);
+		out.w = Math.round(w);
+		out.h = Math.round(h);
+		return out;
 	}
 }
 
@@ -623,21 +653,40 @@ export function SDL_RenderCopyEx(renderer, texture, srcrect, dstrect, angle, _ce
 		return SDL_SetError("Texture was not created with this renderer");
 	if (angle) return SDL_Unsupported("SDL_RenderCopyEx rotation");
 	if (texture === renderer.target) return SDL_SetError("Texture is the current render target");
+	// No temporaries per copy (PERF-1): the rects go through the renderer's scratch.
+	const { src, dst, size, mod } = renderer.scratch;
 	// the source is clamped to the texture (SDL_IntersectRect with the texture rect)
-	const full = { x: 0, y: 0, w: texture.w, h: texture.h };
-	const src = srcrect ? intersect(full, srcrect) : full;
+	if (srcrect) {
+		const x2 = Math.min(texture.w, srcrect.x + srcrect.w);
+		const y2 = Math.min(texture.h, srcrect.y + srcrect.h);
+		src.x = Math.max(0, srcrect.x);
+		src.y = Math.max(0, srcrect.y);
+		src.w = Math.max(0, x2 - src.x);
+		src.h = Math.max(0, y2 - src.y);
+	} else {
+		src.x = 0;
+		src.y = 0;
+		src.w = texture.w;
+		src.h = texture.h;
+	}
 	if (src.w <= 0 || src.h <= 0) return 0;
-	const view = SDL_RenderGetViewport(renderer);
-	const d = dstrect ?? view;
+	const d = dstrect ?? SDL_RenderGetViewport(renderer);
 	if (d.w <= 0 || d.h <= 0) return 0;
 	renderer.bind();
 	const v = renderer.view;
-	const p = renderer.px(d.x, d.y);
-	const dst = { x: p.x, y: p.y, w: d.w * v.scale.x, h: d.h * v.scale.y };
-	const mod = { r: texture.r, g: texture.g, b: texture.b, a: texture.a };
+	dst.x = v.viewport.x + d.x * v.scale.x; // renderer.px(d.x, d.y)
+	dst.y = v.viewport.y + d.y * v.scale.y;
+	dst.w = d.w * v.scale.x;
+	dst.h = d.h * v.scale.y;
+	size.w = texture.w;
+	size.h = texture.h;
+	mod.r = texture.r;
+	mod.g = texture.g;
+	mod.b = texture.b;
+	mod.a = texture.a;
 	renderer.backend.copy(
 		texture.handle,
-		{ w: texture.w, h: texture.h },
+		size,
 		src,
 		dst,
 		flip,

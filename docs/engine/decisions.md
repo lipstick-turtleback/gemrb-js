@@ -624,6 +624,12 @@ verbatim when this log passed 500 lines (rule 7).
   - Replace `detectGameType`'s two doc blocks with one that is true (UE-UA-8). The old ones said the port had no Autodetect module, counted eight upstream modules where the checkout has seven, and duplicated each other. A test now holds the comment to `AUTODETECT_MODULES`.
   - The engine_mode warning names PST:EE's mode 3, which the code already maps.
 
+- **2026-12-19 · Round 89 · The SDL proxy's WebGL2 backend uploads and binds like SDL's GLES2 renderer (r2181).** [Rendering · performance](mechanics/presentation/rendering.md)
+  - Fix PERF-1…4 of the [render performance audit](archive/audits/audit-render-perf-2026-12-19.md) (owner request). `SDL_RenderCopyEx` and `pixelClip` reuse per-renderer scratch rects, which every backend reads before returning; WebGL commands are pooled.
+  - One interleaved vertex buffer (x, y, u, v as floats, RGBA bytes; 20 bytes a vertex) per flush, from an 8-buffer ring, as `GLES2_RunCommandQueue` uploads into `vertex_buffers[8]`. A slot is allocated once with `bufferData` and then updated with `bufferSubData`.
+  - The backend caches the GL state it last sent (SDL's `data->drawstate`). The cache is dropped at every entry point when the context came in through `opts.gl`, because its owner may change state between calls, and a deleted texture or framebuffer leaves the cache, because GL can reissue the name.
+  - Live A/B showed the proxy was only ~5% of the ~100 MB/s allocation churn behind the GC pauses; the audit's PERF-1 attribution is corrected in its follow-up section. The rest needs an allocation profile before any change.
+
 - **2026-12-19 · Round 89 · The area tick falls back to core's GameControl (r2181).** [Area activation](mechanics/world/area-activation.md)
   - When neither the map nor the game has a `gameControl` seam, Map.js now reads `Interface.getGameControl()`, as each Map.cpp site reads `core->GetGameControl()`. Cutscene checks apply `Interface::InCutSceneMode` (Interface.cpp:2452–2463) to that control (UE-WR-3). Previously an unset seam, or a control without the facade's `inCutSceneMode`, silently skipped the freeze gate, the stuck-actor bump and the fog's cutscene guard.
   - Kept the immediate path finder for a map with no game: every `Game` constructs a scheduler, so this fallback serves only mapless unit tests.

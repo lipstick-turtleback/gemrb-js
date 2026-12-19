@@ -71,3 +71,26 @@ pauses. In order:
 3. **PERF-6:** attribute the 530 MB with a heap snapshot (Chrome DevTools or
    `node --heapsnapshot-signal` on a headless boot) before changing any cache. Per rule 19,
    assume retention until proven otherwise.
+
+## Follow-up — PERF-1…4 landed (r2181)
+
+[decisions](../../decisions.md) Round 89 · pins: `packages/sdl/test/r2181-webgl-queue-perf.test.js`.
+
+- **Fixes.** `SDL_RenderCopyEx` and `pixelClip` write per-renderer scratch rects; the
+  backend's commands are pooled; each flush uploads one 20-byte interleaved vertex buffer
+  from an 8-buffer ring (`bufferSubData` once a slot is sized), as
+  `GLES2_RunCommandQueue` does; and the backend caches the GL state it last sent, dropping
+  the cache on a context shared through `opts.gl` and on a deleted texture or framebuffer
+  name.
+- **GL calls, live in AR0602 (same probe as above).** Vertex uploads went from 65–76
+  `bufferData` to 20–25 `bufferSubData` (0–1 `bufferData`) for the same ~138 KB; `enable`
+  from 134 to 1; `useProgram` from 22–25 to 0. Blend (94), `viewport`/`uniform2f` (22) and
+  `bindFramebuffer` (24) remain: those are real changes between render targets and blend
+  modes, not re-sends.
+- **GC, A/B in one session (30 s each, pane visible).** The old proxy churned 106.8 MB/s
+  (182 heap drops over 1 MB, p95 frame 21.4 ms, 3 frames over 30 ms); the new proxy
+  churned 101.7 MB/s (163 drops, p95 21.6 ms, 3 frames over 30 ms).
+- **Correction to PERF-1.** The proxy's per-copy objects were real but only about 5% of
+  the churn. The ~100 MB/s comes from elsewhere — engine-side per-frame or per-tick
+  allocation — and is not attributed yet. PERF-6's heap snapshot should become an
+  allocation profile (allocation sampling on a headless boot) before any further GC work.

@@ -202,6 +202,8 @@ credits). Pinned by `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.
 
 **Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of
-JS per frame, about 340 draws, and no GPU sync points. The one visible cost is GC pauses from allocation
-churn in the SDL proxy. Measurements and the ranked fixes are in the
-[render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).
+JS per frame, about 340 draws, and no GPU sync points. The SDL proxy's WebGL2 backend follows SDL's GLES2
+renderer: one interleaved vertex upload per flush from an 8-buffer ring, GL state sent only when it
+changes, and no per-copy allocations in `SDL_RenderCopyEx` (r2181). The one visible cost left is GC from
+about 100 MB/s of allocation churn that comes from outside the proxy and is not attributed yet. Measurements
+are in the [render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).
