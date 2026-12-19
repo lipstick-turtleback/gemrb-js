@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T13:20Z · Round 98 — `runfollow` binds what the oracle binds (ACTION-REG-1)
+
+[Action queue](mechanics/scripting/action-queue.md) · method: `GameScript.cpp:922` against `ActionLinks.js`; the four EE installs' BIFs searched for a `RunFollow(` action entry.
+
+| id           | sev | port location                                  | oracle cite          | finding                                                                                                                                                                                                             | status                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------ | --- | ---------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ACTION-REG-1 | P4  | `core/GameScript/ActionLinks.js` (`runfollow`) | `GameScript.cpp:922` | The oracle binds `runfollow` to `RunAwayFrom` (its own `RunFollow` is registered nowhere); the port binds `RunFollow`. Inert: no classic action list carries the token, so this is a recorded deviation, not a fix. | fixed r2187 — `runfollow` joins the RunAwayFrom family with RunAwayFrom's flags (`GameScript.cpp:922`), and the unregistered RunFollow body is gone (rule 11). A byte search of the four EE installs' BIFs found no `RunFollow` action entry, while `RunAwayFrom` turns up in `Default.bif`, so no live script changes. Pinned by `r2187-runfollow-binding.test.js` (fails on the old code) |
+
 ## 2026-12-19T12:40Z · Round 97 — the quit drain is bounded; a stale action row closes (UE-LOOP-1, UE-SCR-2)
 
 [Tick loop](mechanics/runtime/tick-loop.md) · method: `Interface::Main`'s drain (`Interface.cpp:1040–1043`) against `mainLoopFrame`; `ActionLinks.js` searched for the three action names.

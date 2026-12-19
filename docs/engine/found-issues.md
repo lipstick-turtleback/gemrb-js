@@ -584,9 +584,8 @@ settled.
 
 **These rows are open** — recorded, not fixed:
 
-| id           | sev | port location                                  | oracle cite          | finding                                                                                                                                                                                                             | status |
-| ------------ | --- | ---------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| ACTION-REG-1 | P4  | `core/GameScript/ActionLinks.js` (`runfollow`) | `GameScript.cpp:922` | The oracle binds `runfollow` to `RunAwayFrom` (its own `RunFollow` is registered nowhere); the port binds `RunFollow`. Inert: no classic action list carries the token, so this is a recorded deviation, not a fix. | open   |
+| id  | sev | port location | oracle cite | finding | status |
+| --- | --- | ------------- | ----------- | ------- | ------ |
 
 ## 2026-12-15T21:40Z · Stores and trade, world time, info points, keyboard focus, PST/IWD2 saves, scripted actions
 

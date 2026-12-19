@@ -574,6 +574,11 @@ export const actionLinksBatch = [
 		["runawayfromnoleavearea", 0],
 		["runawayfromnointerruptnoleavearea", RunAway.NoInterrupt],
 		["runawayfrompoint", RunAway.LeaveArea | RunAway.UsePoint],
+		// GameScript.cpp:922 binds `runfollow` to GameScript::RunAwayFrom; upstream's own
+		// RunFollow (Actions.cpp:7163–7182) is registered nowhere. The port had bound that body
+		// instead (ACTION-REG-1, r2187). No shipped action.ids lists the token (4 EE installs
+		// searched), so this changes no live script.
+		["runfollow", RunAway.LeaveArea],
 	].map(([name, flags]) => [
 		name,
 		(sender, action, runtime) => runAwayFromCore(sender, action, runtime, flags),
@@ -3699,30 +3704,6 @@ export const actionLinksBatch = [
 			else scr.FollowOffset = new Point(-1, -1);
 			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
 				scr.walkTo(actor.Pos, 0, 1);
-			}
-		},
-		AF_BLOCKING | AF_ALIVE,
-	],
-	// RunFollow (Actions.cpp:7163–7182) — verified (2026-11-20 sweep):
-	[
-		"runfollow",
-		(sender, action, runtime) => {
-			const scr = asActor(sender);
-			if (!scr) {
-				sender.releaseCurrentAction();
-				return;
-			}
-			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
-			if (!actor) {
-				sender.releaseCurrentAction();
-				return;
-			}
-			scr.objects.LastFollowed = actor.getGlobalID();
-			// FollowOffset.Invalidate(): keep the Point (a plain object lost isInvalid & co.)
-			if (scr.FollowOffset?.invalidate) scr.FollowOffset.invalidate();
-			else scr.FollowOffset = new Point(-1, -1);
-			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
-				scr.walkTo(actor.Pos, IF.RUNNING, 1);
 			}
 		},
 		AF_BLOCKING | AF_ALIVE,

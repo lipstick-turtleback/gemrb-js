@@ -676,3 +676,6 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 97 · The quit drain stops on a pass that makes no progress (r2186).** [Tick loop](mechanics/runtime/tick-loop.md)
   - Upstream's `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()` has no bound (Interface.cpp:1041). A flag no arm clears would freeze the host silently, so the port breaks after a pass that changes nothing, logs it and retries next frame (rule 21, UE-LOOP-1).
   - UE-SCR-2 was already fixed under PARTY-AI-ACTIONS-2. The row was stale and now moves to the archive with that reference.
+
+- **2026-12-19 · Round 98 · `runfollow` is RunAwayFrom, as GameScript.cpp:922 binds it (r2187).**
+  - The port bound upstream's RunFollow body, which upstream registers nowhere. It now maps the name to RunAwayFrom with RunAwayFrom's flags and deletes the unregistered body (ACTION-REG-1, rule 11). No EE install lists the action, so no live script changes.
