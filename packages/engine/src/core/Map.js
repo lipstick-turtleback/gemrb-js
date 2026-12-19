@@ -36,7 +36,13 @@ import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
 import { IniSpawn } from "./IniSpawn.js";
-import { AUTOPAUSE, getConfig, checkItemType as interfaceCheckItemType } from "./Interface.js";
+import {
+	AUTOPAUSE,
+	getConfig,
+	checkItemType as interfaceCheckItemType,
+	getGameControl as interfaceGetGameControl,
+	inCutSceneMode as interfaceInCutSceneMode,
+} from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -322,6 +328,27 @@ function warnNoTileGrid(map) {
 		"Map",
 		`UpdateTraversabilityCache: area ${map.getScriptRef?.() ?? ""} has no tile properties; the cache reports "not updated"`,
 	);
+}
+
+/**
+ * core->GetGameControl() (Interface.h:530), as every Map.cpp call site reads it: the map's
+ * seam, then the game's, then the one control `StartGameControl` stored
+ * (Interface.cpp:701–710). UE-WR-3: an unset seam used to read `undefined` and silently
+ * drop the DF_FREEZE_SCRIPTS gate, the NPCBump limb and the fog/draw gates.
+ */
+function mapGameControl(map, game = map.game) {
+	return (
+		map.services?.gameControl ??
+		(game ?? map.game)?.services?.gameControl ??
+		interfaceGetGameControl()
+	);
+}
+
+/** core->InCutSceneMode() (Interface.cpp:2452–2463) over the resolved control: the facade's
+ * own method where it has one, else the Interface law over the GameControl itself. */
+function mapInCutSceneMode(control) {
+	if (typeof control?.inCutSceneMode === "function") return control.inCutSceneMode();
+	return interfaceInCutSceneMode(() => control);
 }
 
 export class AreaMap extends Scriptable {
@@ -852,8 +879,8 @@ export class AreaMap extends Scriptable {
 		if (hasPCs) this.update();
 		else this.processActions();
 
-		const control = this.services.gameControl ?? game.services.gameControl;
-		if (control?.getDialogueFlags?.() & DF_FREEZE_SCRIPTS) return;
+		const control = mapGameControl(this, game);
+		if (control?.getDialogueFlags?.() & DF_FREEZE_SCRIPTS) return; // Map.cpp:472
 		if (!game.isTimestopActive()) game.timestopper = null;
 		const time = game.Ticks;
 		const runQueue = this.runQueue;
@@ -1002,7 +1029,7 @@ export class AreaMap extends Scriptable {
 			actor.updatePosCounter(lastPos.equals(actor.Pos));
 			if (
 				actor.Timers.lastPosTicks > 10 &&
-				(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
+				mapInCutSceneMode(control) &&
 				!actor.validTarget(GA.CAN_BUMP, null, game)
 			)
 				this.#applyNPCBump(actor, game);
@@ -1649,12 +1676,12 @@ export class AreaMap extends Scriptable {
 
 	/** UpdateFog (Map.cpp:3086–3118). */
 	updateFog() {
-		const control = this.services.gameControl ?? this.game?.services.gameControl;
+		const control = mapGameControl(this);
 		// Map.cpp:3089 fills the visible bitmap only when not in cutscene mode. The port
 		// used to bail out entirely when the map had no fog bitmap and forward to a seam no
 		// host provides, which also skipped the actor/exploration/spawn half below — so
 		// TriggerSpawn never fired on such a map (r1707). Guard only the fill.
-		if (!(control?.inCutSceneMode?.() ?? control?.inCutscene?.())) {
+		if (!mapInCutSceneMode(control)) {
 			if (this.visibleBitmap) this.visibleBitmap.fill(0);
 			else this.#noFogBitmap();
 		}
@@ -2309,7 +2336,7 @@ export class AreaMap extends Scriptable {
 		}
 		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
-		const gc = this.services.gameControl;
+		const gc = mapGameControl(this, game);
 		if (
 			this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) &&
 			(gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS

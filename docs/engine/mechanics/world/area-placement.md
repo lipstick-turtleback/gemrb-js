@@ -51,7 +51,7 @@ entrance x directly. The y is unchanged.
   games use the campaign start tables below, and saves carry actor positions.
 - ARE `SPAC` spawn points are **monster spawners**: name, position,
   creature resrefs, frequency (`AREImporter.cpp:996–1039`); `Map` keeps them
-  as `map.spawns` (`core/Map.js:395`, fed from the ARE entities), never used
+  as `map.spawns` (`core/Map.js:422`, fed from the ARE entities), never used
   for the party.
 - ARE **actor** records carry their own `pos` — creatures placed in the
   area stand exactly there (`AREImporter.cpp:1124` `act->SetPos(pos)`).
@@ -89,7 +89,7 @@ the recorded GAM placements through the [campaign save flow](../persistence/save
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `Map.resolveEntrance` (`core/Map.js:1116`, called by
+travel continues through `Map.resolveEntrance` (`core/Map.js:1143`, called by
 `moveToNewArea` at `:1196`) and keeps the offset.
 
 ## Live area transfer and return trips
@@ -255,7 +255,7 @@ The browser stages the destination view (`prepareArea`, `apps/game/main.js:661`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
 `:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
 loading the source remains current and the session clock holds. The party
-moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1151`)
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1178`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)
 places the actor on the destination map. The host keeps the `Game`, clock, RNG,
 dialog and combat hooks, inventory, queued engine actions and global state. The

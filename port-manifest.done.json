@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2181-map-gamecontrol-fallback",
+			"source": "core/Map.cpp:472,553,3089",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 2181,
+			"notes": "Map.js reads core's stored GameControl when no seam is set, and applies Interface::InCutSceneMode to it (UE-WR-3).",
+			"tests": [
+				"packages/engine/test/map-update.test.js"
+			]
+		},
+		{
 			"id": "r2180-gametype-comments",
 			"source": "plugins/GUIScript/GUIScript.cpp:13256–13283",
 			"target": "packages/engine/src/core/Resources/game-sources.js",

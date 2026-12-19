@@ -175,7 +175,7 @@ removed. The tombstone does not survive the frame: `Map::UpdateScripts`
 (`Map.cpp:424`) runs `actor->fxqueue.Cleanup()` at the head of the actor pass
 (`:501`, and again for the display queue at `:570`), and `EffectQueue::Cleanup`
 (`EffectQueue.cpp:446–455`) erases every `FX_DURATION_JUST_EXPIRED` record. The
-port keeps the same two sweeps (`core/Map.js:848,867`).
+port keeps the same two sweeps (`core/Map.js:875,894`).
 
 JUST_EXPIRED's own delayType is "permanent", so a tombstone **re-runs its
 handler** until `EffectQueue::Cleanup` sweeps it — which is why the sweep sits
@@ -431,7 +431,7 @@ Port answers:
   longer exists.
 - Unequip's recompute is unconditional (the map tick _is_ the `RefreshEffects`
   upstream only calls on `true`); the tombstone is swept by the per-tick
-  `fxqueue.cleanup()` in `Map.js:848`, the port of `Map.cpp:501`.
+  `fxqueue.cleanup()` in `Map.js:875`, the port of `Map.cpp:501`.
 
 ## 10. Weapon dice and bonuses — the ITM extended header
 

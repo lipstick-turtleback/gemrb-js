@@ -623,3 +623,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 88 · The game-type comments match the code (r2180).** [Game profiles](mechanics/runtime/game-profiles.md)
   - Replace `detectGameType`'s two doc blocks with one that is true (UE-UA-8). The old ones said the port had no Autodetect module, counted eight upstream modules where the checkout has seven, and duplicated each other. A test now holds the comment to `AUTODETECT_MODULES`.
   - The engine_mode warning names PST:EE's mode 3, which the code already maps.
+
+- **2026-12-19 · Round 89 · The area tick falls back to core's GameControl (r2181).** [Area activation](mechanics/world/area-activation.md)
+  - When neither the map nor the game has a `gameControl` seam, Map.js now reads `Interface.getGameControl()`, as each Map.cpp site reads `core->GetGameControl()`. Cutscene checks apply `Interface::InCutSceneMode` (Interface.cpp:2452–2463) to that control (UE-WR-3). Previously an unset seam, or a control without the facade's `inCutSceneMode`, silently skipped the freeze gate, the stuck-actor bump and the fog's cutscene guard.
+  - Kept the immediate path finder for a map with no game: every `Game` constructs a scheduler, so this fallback serves only mapless unit tests.
