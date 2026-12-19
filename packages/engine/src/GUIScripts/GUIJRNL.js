@@ -143,12 +143,12 @@ export function initJournalWindow(journalWindow, svc) {
 		setTextRef(button, ref, svc);
 		button.setAction(ControlAction.Click, update);
 	}
-	// Deviation, stated (r1702 H2): GUIJRNL.py:15–16,46 does `Section = 1` and
-	// `GemRB.SetVar("Section", Section)` **before** the four binds, so upstream's journal
-	// always reopens on Quests. The port restores the *remembered* section instead and
-	// re-selects its radio here, which is what a returning player expects; writing
-	// upstream's order makes the chapter breadcrumb regress (hud-entergame.test.js), so
-	// the behaviour stays and the claim that "the binds write the variable" is deleted.
+	// GUIJRNL.py:46 — `GemRB.SetVar("Section", Section)` writes the module global back.
+	// `Section = 1` (:15–16) runs once, at import; UpdateLogWindow (:180–185) then rewrites
+	// the global from the variable each refresh, so a reopen restores the last section
+	// (LANEA-F3, r2182: the old "always Quests" deviation note was wrong). Upstream writes
+	// before the four binds pick their radio; the port writes after them and redraws the
+	// group, which selects the same radio.
 	svc.setVar?.("Section", section);
 	journalWindow.redrawControls("Section");
 

@@ -105,9 +105,11 @@ player sees today because the port's own wiring passes `entry = null`; the diver
 `LANEA-F2` for the owner to settle (keep the working delete as a marked deviation, or match the
 no-op).
 
-The window's section is upstream **constant 1 on every open** (`GUIJRNL.py`); the port restores the
-section it remembered (measured 4 vs 1), open as `LANEA-F3` with the measurement the older `DLG-2`
-row was missing.
+A reopened window shows the last section, upstream and port alike. `Section = 1` is a module global
+set once at import (`bg2/GUIJRNL.py:15–16`), `UpdateLogWindow` rewrites it from the `Section`
+variable on every refresh (`:180–185`), and `InitJournalWindow` writes it back before the radios
+bind (`:46`). Python keeps the imported module, so the value survives the window. An earlier note
+here said "constant 1 on every open"; that was wrong (`LANEA-F3`, disproven r2182).
 
 ### Date calculation
 

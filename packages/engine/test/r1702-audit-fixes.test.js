@@ -375,12 +375,11 @@ test("r1702 G1: View.mouseEnter passes (event, drag) through to the button", () 
 
 // ---------- H2: the journal restores Section before binding the radios ----------
 
-test("r1702 H2: the journal's section restore is documented, not silently claimed (GUIJRNL.py:46)", () => {
-	// Upstream writes Section *before* the four binds (`Section = 1`), so its journal always
-	// reopens on Quests; the port restores the remembered section instead (a deviation that
-	// `apps/game/hud-entergame.test.js` pins). What this test pins is the part that was
-	// wrong regardless of order: the restore reaches the dictionary and the radios are
-	// re-synced from it, so the remembered section is actually visible.
+test("r1702 H2 / LANEA-F3: the journal reopens on the section UpdateLogWindow last stored (GUIJRNL.py:46, 180–185)", () => {
+	// GUIJRNL.py:46 writes the module global `Section` back; UpdateLogWindow (:180–185)
+	// keeps that global at the last section, so upstream reopens where the player left it
+	// (LANEA-F3, r2182). What this test pins: the remembered section reaches the dictionary
+	// and all four radios are bound, so the remembered section is visible.
 	const order = [];
 	const radio = () => ({
 		setFlags: () => {},

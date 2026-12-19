@@ -5192,6 +5192,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2182-quickspell-byte-journal-section",
+			"source": "plugins/GUIScript/GUIScript.cpp:10826; GUIScripts/bg2/GUIJRNL.py:46",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"round": 2182,
+			"notes": "SetupQuickSpell narrows the book type to a byte (QSLOT50-4); the journal's section restore is upstream behaviour (LANEA-F3 disproven).",
+			"tests": [
+				"packages/engine/test/r2182-quickspell-byte.test.js",
+				"packages/engine/test/r1702-audit-fixes.test.js"
+			]
+		},
+		{
 			"id": "r2181-map-gamecontrol-fallback",
 			"source": "core/Map.cpp:472,553,3089",
 			"target": "packages/engine/src/core/Map.js",

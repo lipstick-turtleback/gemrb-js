@@ -2214,7 +2214,7 @@ export function setupQuickSpell(gs, actor, slot, which, type) {
 	const spelldata = actor.spellbook.getSpellInfo(type, which);
 	if (!spelldata?.spellName) return scriptError("SetupQuickSpell", "Spell not found");
 	actor.PCStats.QuickSpells[slot] = spelldata.spellName;
-	actor.PCStats.QuickSpellBookType[slot] = type;
+	actor.PCStats.QuickSpellBookType[slot] = type & 0xff; // GUIScript.cpp:10826 static_cast<ieByte> (QSLOT50-4)
 	return spelldata.Target;
 }
 

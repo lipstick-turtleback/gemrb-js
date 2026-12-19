@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-19T10:20Z · Round 90 — the quick-spell book type is a byte (QSLOT50-4)
+
+[Message window and action bar](mechanics/interface/message-window-and-action-bar.md) · method: `GemRB_SetupQuickSpell` (`GUIScript.cpp:10805–10829`) against `setupQuickSpell`.
+
+| id        | sev | port location                         | oracle cite                                 | finding                                                                                                                | status                                                                                                               |
+| --------- | --- | ------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| QSLOT50-4 | P4  | `plugins/GUIScript/GUIScript.js:2189` | `GUIScript.cpp:10826` `static_cast<ieByte>` | The store omits the byte cast; only IWD2's `1 << IE_IWD2_SPELL_SONG` = 256 reaches it and no IWD2 install exists here. | fixed r2182 — `type & 0xff` at the store. Pinned by `r2182-quickspell-byte.test.js` (256 → 0; fails on the old code) |
+
 ## 2026-12-19T09:50Z · Round 89 — SDL proxy render performance (PERF-1…PERF-4)
 
 [Audit](archive/audits/audit-render-perf-2026-12-19.md) · [Rendering · performance](mechanics/presentation/rendering.md) · method: `SDL_render.js` copy path and `render/webgl.js` read end to end against `SDL_render_gles2.c`'s `GLES2_RunCommandQueue`; GL entry points counted per frame live in AR0602, and the old and new proxy A/B-timed in one session.

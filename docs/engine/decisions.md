@@ -633,3 +633,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 89 · The area tick falls back to core's GameControl (r2181).** [Area activation](mechanics/world/area-activation.md)
   - When neither the map nor the game has a `gameControl` seam, Map.js now reads `Interface.getGameControl()`, as each Map.cpp site reads `core->GetGameControl()`. Cutscene checks apply `Interface::InCutSceneMode` (Interface.cpp:2452–2463) to that control (UE-WR-3). Previously an unset seam, or a control without the facade's `inCutSceneMode`, silently skipped the freeze gate, the stuck-actor bump and the fog's cutscene guard.
   - Kept the immediate path finder for a map with no game: every `Game` constructs a scheduler, so this fallback serves only mapless unit tests.
+
+- **2026-12-19 · Round 90 · The journal reopens where upstream does; the quick-spell type is a byte (r2182).** [Journal](mechanics/scripting/journal.md)
+  - LANEA-F3 is disproven. Upstream's `Section` is a module global that `UpdateLogWindow` keeps at the last section (GUIJRNL.py:15–16, 46, 180–185), so the port's restore is upstream behaviour, not a deviation. The code comment, test text and journal page now say so.
+  - QSLOT50-4: `SetupQuickSpell` narrows the book type with `& 0xff`, as `static_cast<ieByte>` does (GUIScript.cpp:10826).
