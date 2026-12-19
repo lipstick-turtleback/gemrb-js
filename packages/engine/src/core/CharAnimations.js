@@ -178,7 +178,7 @@ function applyMod(src, dest, mod) {
 export function setupGlobalRGBModification(src, mod) {
 	const pal = new Palette();
 	const buffer = Array.from({ length: 256 }, () => new Color());
-	const srcData = src.colorData();
+	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:2865, 2915)
 	// :2915–2918 — don't modify the transparency and shadow colour.
 	for (let i = 0; i < 2; i++) buffer[i] = srcData[i];
 	for (let i = 2; i < 256; i++) applyMod(srcData[i], buffer[i], mod);
@@ -195,7 +195,7 @@ export function setupGlobalRGBModification(src, mod) {
 export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
 	const buffer = Array.from({ length: 256 }, () => new Color());
-	const srcData = src.colorData();
+	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:2865, 2915)
 	const base = 8 * type;
 	const tm = (n) => mods[base + n];
 	const range = (start, count, mod) => {

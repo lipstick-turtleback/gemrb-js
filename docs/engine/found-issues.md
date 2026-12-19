@@ -2,12 +2,6 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-19T10:40Z · Round 90 — allocation profile of a world frame: one open row
-
-[Audit](archive/audits/audit-render-perf-2026-12-19.md#allocation-profile--where-the-remaining-churn-comes-from-r2182) · [decisions](decisions.md) 2026-12-19 · Node sampling heap profile (4 KB interval) of a headless BG2:EE boot in AR0602 running the host's draw steps over a no-op SDL backend, plus a live split of the browser frame loop. ALC-5 (rects and points per blit, ~0.4 MB a frame) is recorded in the audit only. ALC-1…4 are fixed (r2190) and moved to the [verification history](found-issues-archive.md); ALC-6 is the palette copy left after ALC-3.
-
-| ALC-6 | P5 | `packages/engine/src/core/Palette.js` `copy`, `colors` | `Sprite2D.cpp:110–111` | After ALC-3 a palette copy is still 256 `Color` objects (about 330 KB a frame, two copies per paletted blit), where upstream copies one 1 KB block. Making it one typed-array copy changes `Palette`'s representation, which 544 call sites read directly. | open |
-
 ## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
 
 [Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).

@@ -167,7 +167,7 @@ objects, which touches `Palette`'s representation and its consumers (texture cac
   hash. `SDL_SetPaletteColors` copies into the palette's existing slots. The copy itself
   stays (upstream copies too, `Sprite2D.cpp:110–111`), at about 330 KB a frame: making it one
   typed-array copy would change `Palette`'s representation, which 544 call sites read
-  directly. That residual is ALC-6, P5, open.
+  directly. That residual was ALC-6, fixed in r2186 (below).
 - **ALC-4.** `exploreMapChunk` reassigns one `tile` and one `fogTile` per sample
   (`Map.cpp:3034–3050`), with the `FogPoint(SearchmapPoint)` arithmetic written out
   (truncating, so negative samples near an edge land where they did).
@@ -183,3 +183,30 @@ objects, which touches `Palette`'s representation and its consumers (texture cac
 GC load roughly halved. The p95 frame time did not move: at this load the occasional long
 frame is not GC-bound, and the remaining churn is spread thin (ALC-5's rects and points, the
 palette copy, `Door.hitTest`, `MurmurHash.feed`).
+
+## Follow-up — ALC-6 landed (r2186)
+
+[decisions](../../decisions.md) Round 93 · pins: `packages/engine/test/r2186-palette-block.test.js`
+(mutation-checked).
+
+`Palette` now stores what upstream stores, one `std::array<Color, 256>` (`Palette.h:34, 73`): a
+1024-byte `rgba` block, r g b a per entry. `copy()` is one `slice()`, `ColorData()` returns the
+block (`Palette.cpp:68–71`), and `SDL_SetPaletteColors` reads it as the `const SDL_Color*` GemRB
+hands it (`SDLSurfaceSprite2D.cpp:247`). `colors` stays an array of `Color` for its readers;
+each entry's r/g/b/a read and write the block, built on first read and frozen so a whole-entry
+replacement throws instead of detaching. `ShadePalette` shades from the block into one reused
+buffer, as upstream shades into a stack array (`SDLSurfaceSprite2D.cpp:163–188`); before, it
+read the fresh copy's entries one by one, and a first version of this change made that build 256
+entry views per tinted blit (caught by the profile, pinned).
+
+Correction: "544 call sites" above counted every `.colors` property in the tree. Palette readers
+are 20 engine files, and only two wrote whole palette entries.
+
+| measurement (same probe)          | after ALC-1…4 | after ALC-6 |
+| --------------------------------- | ------------- | ----------- |
+| frozen world frame, headless      | 1.23 MB       | 0.84 MB     |
+| world frame with a tick every 4th | 1.64 MB       | 1.34 MB     |
+| palette copies per frame          | about 330 KB  | about 4 KB  |
+
+What remains in a frame is ALC-5's rects and points, `Door.hitTest`, the ACM decoder's sample
+slices and the version hash.

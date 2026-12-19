@@ -651,3 +651,10 @@ verbatim when this log passed 500 lines (rule 7).
   - Keep upstream's palette copy (`Sprite2D.cpp:110–111`) but build it once: the old copy also built and hashed a throwaway default set. A typed-array palette would remove the rest (ALC-6, open) but changes a representation 544 call sites read, so it waits for its own round.
   - The fog cell methods now call `isUncoveredAt`/`cellToScreen` (the scratch forms of `IsUncovered`/`ConvertFogPointToScreen`); `fog-border-direction.test.js`'s fake context gained both.
   - Result: a frozen world frame allocates 1.23 MB instead of 2.99 MB, live churn fell from 101.7 to 64.2 MB/s and heap drops halved; the live p95 frame time did not move (23.7 → 24.3 ms, within noise).
+
+- **2026-12-19 · Round 93 · `Palette` stores one 1 KB colour block, as upstream does (r2186).** [audit](archive/audits/audit-render-perf-2026-12-19.md) · [rendering](mechanics/presentation/rendering.md)
+  - Fix ALC-6 (owner request). `Palette.rgba` is the `std::array<Color, 256>` (`Palette.h:34, 73`): `copy()` is one `slice()`, `colorData()` is the block (`Palette.cpp:68–71`), the version hash reads the bytes (`Palette.cpp:93–104`).
+  - `colors` stays for its readers: an array of `Color`s whose fields read and write the block, built on first read and frozen, so replacing a whole entry throws (rule 12) rather than detaching it. Rejected: dropping `colors` (20 engine files read it) and plain `Color` copies (the copy problem again).
+  - `SDL_SetPaletteColors` accepts the bytes as `const SDL_Color*` (rule 23 data shape; `SDLSurfaceSprite2D.cpp:247`). `ShadePalette` shades from the block into a reused buffer, like upstream's stack `Palette::Colors`. `CharAnimations` reads `.colors` where upstream indexes `ColorData()`, and the inverted BAM font palette is now a real `Palette`.
+  - Correction to Round 92: the "544 call sites" counted every `.colors` property in the tree, not palette readers.
+  - Result: the frozen world frame goes 1.23 → 0.84 MB headless; palette copies about 330 → 4 KB a frame.

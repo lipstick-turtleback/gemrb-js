@@ -8,7 +8,8 @@
 // End GemRB port metadata
 
 import { Font } from "../../core/GUI/TextSystem/Font.js";
-import { applyPalette } from "../../core/Palette.js";
+import { applyPalette, Palette } from "../../core/Palette.js";
+import { Color } from "../../core/RGBAColor.js";
 
 /**
  * GetFont (BAMFontManager.cpp:34–100) — build a Font from a parsed BAM. Numeric fonts
@@ -35,17 +36,13 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 	const fnt = new Font(palette, lineHeight, baseline, background);
 	// Font.cpp:129–149 creates the sheet with the font palette and index 0
 	// transparent, then inverts RGB once for the foreground of background fonts.
-	const invertedPalette =
-		background && palette
-			? {
-					colors: palette.colors.map(({ r, g, b, a }) => ({
-						r: 255 - r,
-						g: 255 - g,
-						b: 255 - b,
-						a,
-					})),
-				}
-			: null;
+	let invertedPalette = null;
+	if (background && palette) {
+		invertedPalette = new Palette();
+		invertedPalette.copyColors(
+			palette.colors.map(({ r, g, b, a }) => new Color(255 - r, 255 - g, 255 - b, a)),
+		);
+	}
 	const stateIcons = String(resRef).toUpperCase().startsWith("STATES")
 		? new Set([254, 153, 154].map((cycle) => factory.getFrame(0, cycle)))
 		: null;

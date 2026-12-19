@@ -41,28 +41,67 @@ export const PALETTE_SIZE = 256;
 // copy overwrites both at once (ALC-3, audit-render-perf-2026-12-19). Module-private.
 const COPY_INIT = Symbol("Palette copy");
 
+// --- storage (ALC-6) -----------------------------------------------------------------
+// Upstream's `Colors colors` is a `std::array<Color, 256>` (Palette.h:34, 73): one contiguous
+// block of 1024 bytes, r g b a per entry (includes/RGBAColor.h:14–15). The port keeps exactly
+// that block (`rgba`), so a copy is one typed-array copy and ColorData() is the raw bytes
+// (Palette.cpp:68–71). `colors` stays an array of Color for its readers, but each entry is a
+// view whose r/g/b/a read and write the block — a write through an entry lands in the
+// palette, as a write to `colors[i].r` does upstream, and stores as an unsigned char (wraps).
+// The views are built on first read of `colors` and cached; the array is frozen, so
+// replacing a whole entry (which would detach it from the block) throws instead of being
+// lost silently (rule 12). Write entries in place, or through setColor/copyColors.
+const AT = Symbol("palette entry offset");
+const BYTES = Symbol("palette bytes");
+const entryField = (k) => ({
+	enumerable: true,
+	get() {
+		return this[BYTES][this[AT] + k];
+	},
+	set(v) {
+		this[BYTES][this[AT] + k] = v;
+	},
+});
+const ENTRY_FIELDS = {
+	r: entryField(0),
+	g: entryField(1),
+	b: entryField(2),
+	a: entryField(3),
+};
+/** A Color whose fields live in a palette's byte block (instanceof Color). */
+function paletteEntry(bytes, at) {
+	const e = Object.create(Color.prototype);
+	Object.defineProperty(e, BYTES, { value: bytes });
+	Object.defineProperty(e, AT, { value: at });
+	Object.defineProperties(e, ENTRY_FIELDS);
+	return e;
+}
+
 /** Palette (Palette.h:41–83). */
 export class Palette {
+	/** @type {Readonly<Color[]>|null} entry views, built on first read of `colors` */
+	#entries = null;
+
 	constructor(colorOrNamed = false, back = null) {
-		if (colorOrNamed === COPY_INIT) {
-			this.colors = null; // filled by copy()
-			this.named = false;
-			this.version = null;
-			return;
-		}
-		this.colors = Array.from({ length: PALETTE_SIZE }, () => new Color());
 		this.named = false;
 		this.version = null;
+		if (colorOrNamed === COPY_INIT) {
+			this.rgba = null; // filled by copy()
+			return;
+		}
+		/** @type {Uint8Array} the 256 entries, r g b a each (Palette.h:73) */
+		this.rgba = new Uint8Array(PALETTE_SIZE * 4); // Color() is 0,0,0,0
 		if (colorOrNamed instanceof Color) {
 			// Palette(const Color&, const Color&) gradient ctor (Palette.cpp:14–29)
-			this.colors[0] = new Color(0, 0xff, 0, 0);
+			const d = this.rgba;
+			d[1] = 0xff; // colors[0] = Color(0, 0xff, 0, 0)
 			for (let i = 1; i < PALETTE_SIZE; i++) {
 				const p = i / 255.0;
-				this.colors[i].r = Math.min(Math.trunc(back.r * (1 - p) + colorOrNamed.r * p), 255);
-				this.colors[i].g = Math.min(Math.trunc(back.g * (1 - p) + colorOrNamed.g * p), 255);
-				this.colors[i].b = Math.min(Math.trunc(back.b * (1 - p) + colorOrNamed.b * p), 255);
+				d[i * 4] = Math.min(Math.trunc(back.r * (1 - p) + colorOrNamed.r * p), 255);
+				d[i * 4 + 1] = Math.min(Math.trunc(back.g * (1 - p) + colorOrNamed.g * p), 255);
+				d[i * 4 + 2] = Math.min(Math.trunc(back.b * (1 - p) + colorOrNamed.b * p), 255);
 				// alpha forced opaque — "historically the alpha is ignored in IE"
-				this.colors[i].a = 0xff;
+				d[i * 4 + 3] = 0xff;
 			}
 			this.updateVersion();
 		} else {
@@ -71,20 +110,23 @@ export class Palette {
 		}
 	}
 
+	/** The 256 entries as Colors backed by `rgba` (see the storage note above). */
+	get colors() {
+		if (!this.#entries) {
+			const entries = new Array(PALETTE_SIZE);
+			for (let i = 0; i < PALETTE_SIZE; i++) entries[i] = paletteEntry(this.rgba, i * 4);
+			this.#entries = Object.freeze(entries);
+		}
+		return this.#entries;
+	}
+
 	/**
-	 * copy — the implicit C++ copy ctor: deep-copy colors, carry named/version. Builds the
-	 * 256 entries once; the old path also built and hashed a default set first, so every
-	 * copy (two per paletted blit, Video.cpp:207–211) made 512 colours and a hash (ALC-3).
+	 * copy — the implicit C++ copy ctor: copy the colour block, carry named/version. One
+	 * typed-array copy (ALC-6); every paletted blit makes two (Video.cpp:207–211).
 	 */
 	copy() {
 		const p = new Palette(COPY_INIT);
-		const colors = new Array(PALETTE_SIZE);
-		const src = this.colors;
-		for (let i = 0; i < PALETTE_SIZE; i++) {
-			const c = src[i];
-			colors[i] = new Color(c.r, c.g, c.b, c.a);
-		}
-		p.colors = colors;
+		p.rgba = this.rgba.slice();
 		p.named = this.named;
 		p.version = this.version;
 		return p;
@@ -111,16 +153,16 @@ export class Palette {
 
 	/** Raster convenience: entry as [r,g,b,a] (GetColorAt spread for pixel loops). */
 	get(pos) {
-		const c = this.colors[pos];
-		return [c.r, c.g, c.b, c.a];
+		const d = this.rgba;
+		const o = pos * 4;
+		return [d[o], d[o + 1], d[o + 2], d[o + 3]];
 	}
 
-	/** SetColor (Palette.cpp:58–62). */
 	/**
 	 * SetColor (Palette.cpp:58–62). Upstream's `colors[index] = c` copies the
 	 * Color *struct*: the palette owns its entries, so a caller that mutates the
 	 * Color it passed can never change an entry behind the version's back. The
-	 * port stores the values into the existing slot for the same reason (r1504 —
+	 * port stores the values into the block for the same reason (r1504 —
 	 * a stored reference let such a mutation bypass the version cache key).
 	 */
 	setColor(index, c) {
@@ -128,11 +170,18 @@ export class Palette {
 		this.updateVersion();
 	}
 
-	/** CopyColors(Colors) / CopyColors(offset, iterable) (Palette.h:55–62). */
+	/**
+	 * CopyColors(Colors) / CopyColors(offset, iterable) (Palette.h:55–62, Palette.cpp:62–66).
+	 * The whole-palette form also takes another palette's ColorData() bytes.
+	 */
 	copyColors(offsetOrColors, items) {
 		if (items === undefined) {
 			const src = offsetOrColors;
-			for (let i = 0; i < PALETTE_SIZE; i++) this.#store(i, src[i]);
+			if (ArrayBuffer.isView(src) && src.length >= PALETTE_SIZE * 4) {
+				this.rgba.set(src.subarray(0, PALETTE_SIZE * 4)); // std::copy_n of the block
+			} else {
+				for (let i = 0; i < PALETTE_SIZE; i++) this.#store(i, src[i]);
+			}
 		} else {
 			let i = offsetOrColors;
 			for (const c of items) {
@@ -144,23 +193,27 @@ export class Palette {
 		this.updateVersion();
 	}
 
-	/** Value-copy `c` into `colors[index]` (Palette.cpp:58–62 struct assignment). */
+	/** Value-copy `c` into entry `index` (Palette.cpp:58–62 struct assignment). */
 	#store(index, c) {
-		const slot = this.colors[index];
-		if (!slot || !c) {
+		if (!c || !Number.isInteger(index) || index < 0 || index >= PALETTE_SIZE) {
 			Log(LogLevel.WARNING, "Palette", `colour write out of range at index ${index}`);
 			return false;
 		}
-		slot.r = c.r ?? 0;
-		slot.g = c.g ?? 0;
-		slot.b = c.b ?? 0;
-		slot.a = c.a ?? 0;
+		const d = this.rgba;
+		const o = index * 4;
+		d[o] = c.r ?? 0;
+		d[o + 1] = c.g ?? 0;
+		d[o + 2] = c.b ?? 0;
+		d[o + 3] = c.a ?? 0;
 		return true;
 	}
 
-	/** ColorData (Palette.cpp:69–72) — the raw array (host raster seam). */
+	/**
+	 * ColorData (Palette.cpp:68–71) — `colors.data()`, the raw block: 1024 bytes, r g b a per
+	 * entry, live (the shape SDL_SetPaletteColors reads as `const SDL_Color*`).
+	 */
 	colorData() {
-		return this.colors;
+		return this.rgba;
 	}
 
 	getVersion() {
@@ -174,15 +227,17 @@ export class Palette {
 	/** TranslucentShadowColor (Palette.cpp:78–84) — index 1 alpha 128/255. */
 	translucentShadowColor(enable) {
 		// Palette.cpp:81–86 copies the entry to a local before SetColor.
-		const shadowColor = this.colors[1];
-		this.setColor(1, new Color(shadowColor.r, shadowColor.g, shadowColor.b, enable ? 128 : 255));
+		const d = this.rgba;
+		this.setColor(1, new Color(d[4], d[5], d[6], enable ? 128 : 255));
 	}
 
 	/** updateVersion (Palette.cpp:93–104) — Murmur over every Packed() word. */
 	updateVersion() {
 		const hasher = new MurmurHash3_32();
-		for (let i = 0; i < PALETTE_SIZE; i++) {
-			hasher.feed(this.colors[i].packed());
+		const d = this.rgba;
+		for (let o = 0; o < PALETTE_SIZE * 4; o += 4) {
+			// Color::Packed (RGBAColor.h:68–71)
+			hasher.feed(((d[o] << 24) | (d[o + 1] << 16) | (d[o + 2] << 8) | d[o + 3]) >>> 0);
 		}
 		this.version = hasher.getHash();
 	}
@@ -197,9 +252,13 @@ export class Palette {
 	/** BGRA table (BAM V1 / MOS block palettes). Alpha 0 stays opaque (BAMImporter.cpp:118). */
 	static fromBGRA(bytes) {
 		const p = new Palette();
+		const d = p.rgba;
 		for (let i = 0; i < PALETTE_SIZE; i++) {
 			const a = bytes[i * 4 + 3];
-			p.colors[i] = new Color(bytes[i * 4 + 2], bytes[i * 4 + 1], bytes[i * 4], a === 0 ? 255 : a);
+			d[i * 4] = bytes[i * 4 + 2];
+			d[i * 4 + 1] = bytes[i * 4 + 1];
+			d[i * 4 + 2] = bytes[i * 4];
+			d[i * 4 + 3] = a === 0 ? 255 : a;
 		}
 		p.updateVersion();
 		return p;
@@ -208,8 +267,12 @@ export class Palette {
 	/** 3-byte BGR table (IE .pal files, BMP color tables). */
 	static fromBGR(bytes) {
 		const p = new Palette();
+		const d = p.rgba;
 		for (let i = 0; i < PALETTE_SIZE; i++) {
-			p.colors[i] = new Color(bytes[i * 3 + 2], bytes[i * 3 + 1], bytes[i * 3], 255);
+			d[i * 4] = bytes[i * 3 + 2];
+			d[i * 4 + 1] = bytes[i * 3 + 1];
+			d[i * 4 + 2] = bytes[i * 3];
+			d[i * 4 + 3] = 255;
 		}
 		p.updateVersion();
 		return p;
@@ -217,36 +280,20 @@ export class Palette {
 
 	/** BGR0 table (TIS tile palettes; fourth byte unused). TISImporter::GetTilePaletted. */
 	static fromBGRX(bytes) {
-		const p = new Palette();
-		for (let i = 0; i < PALETTE_SIZE; i++) {
-			const a = bytes[i * 4 + 3];
-			p.colors[i] = new Color(bytes[i * 4 + 2], bytes[i * 4 + 1], bytes[i * 4], a === 0 ? 255 : a);
-		}
-		p.updateVersion();
-		return p;
+		return Palette.fromBGRA(bytes); // the same layout and alpha rule
 	}
 
 	/** Build from a flat 1024-byte RGBA table (paperdoll/MPALETTE row palettes). */
 	static fromRGBA(rgba) {
 		const p = new Palette();
-		for (let i = 0; i < PALETTE_SIZE; i++) {
-			p.colors[i] = new Color(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
-		}
+		for (let i = 0; i < PALETTE_SIZE * 4; i++) p.rgba[i] = rgba[i] ?? 0;
 		p.updateVersion();
 		return p;
 	}
 
-	/** Flat RGBA table (1024 bytes) for the host raster seam (ColorData equivalent). */
+	/** Flat RGBA table (1024 bytes) for the host raster seam: a copy of the block. */
 	rgbaBytes() {
-		const out = new Uint8Array(PALETTE_SIZE * 4);
-		for (let i = 0; i < PALETTE_SIZE; i++) {
-			const c = this.colors[i];
-			out[i * 4] = c.r;
-			out[i * 4 + 1] = c.g;
-			out[i * 4 + 2] = c.b;
-			out[i * 4 + 3] = c.a;
-		}
-		return out;
+		return this.rgba.slice();
 	}
 }
 
@@ -261,15 +308,15 @@ export class Palette {
  */
 export function applyPalette(indices, palette, colorKey = 0) {
 	const out = new Uint8Array(indices.length * 4);
-	const colors = palette.colors;
+	const d = palette.rgba;
 	for (let i = 0; i < indices.length; i++) {
 		const idx = indices[i];
-		const c = colors[idx];
+		const s = idx * 4;
 		const o = i * 4;
-		out[o] = c.r;
-		out[o + 1] = c.g;
-		out[o + 2] = c.b;
-		out[o + 3] = idx === colorKey ? 0 : c.a;
+		out[o] = d[s];
+		out[o + 1] = d[s + 1];
+		out[o + 2] = d[s + 2];
+		out[o + 3] = idx === colorKey ? 0 : d[s + 3];
 	}
 	return out;
 }

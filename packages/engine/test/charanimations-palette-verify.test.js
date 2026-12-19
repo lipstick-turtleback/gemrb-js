@@ -17,8 +17,9 @@ import { Palette, RGBModifier } from "../src/core/Palette.js";
 import { Color } from "../src/core/RGBAColor.js";
 
 function mkSrc(r = 10) {
-	const data = Array.from({ length: 256 }, (_, i) => new Color(r, i & 0xff, 0, 255));
-	return { colorData: () => data };
+	const src = new Palette();
+	src.copyColors(Array.from({ length: 256 }, (_, i) => new Color(r, i & 0xff, 0, 255)));
+	return src;
 }
 
 // Static (speed -1) ADD mods, each tagged by its rgb.r value.
@@ -33,7 +34,7 @@ function mkMods() {
 
 test("setupRGBModification: gradient ranges map to tmods, copies keep blocks (:2855–2908)", () => {
 	const pal = setupRGBModification(mkSrc(10), mkMods(), 0);
-	const out = pal.colorData();
+	const out = pal.colors;
 	// transparency/shadow block copied unchanged
 	for (let i = 0; i < 4; i++) assert.equal(out[i].r, 10, ":2864 copy 0–3");
 	// twelve-color gradients: tmods 0..6 with overlapping overwrite order
@@ -66,20 +67,16 @@ test("setupRGBModification: gradient ranges map to tmods, copies keep blocks (:2
 
 test("setupRGBModification: type offset picks the 8-mod group (:2859)", () => {
 	const pal = setupRGBModification(mkSrc(10), mkMods(), PaletteType.MAIN_2);
-	assert.equal(
-		pal.colorData()[0x04].r,
-		19,
-		"base = 8*MAIN_2 → mods[8] (r=9) + src 10 (:2859, :2867)",
-	);
-	assert.equal(pal.colorData()[0x10].r, 20, "mods[9] (:2869)");
-	assert.equal(pal.colorData()[0xff].r, 23, "mods[12]=13 + 10 (:2903)");
+	assert.equal(pal.colors[0x04].r, 19, "base = 8*MAIN_2 → mods[8] (r=9) + src 10 (:2859, :2867)");
+	assert.equal(pal.colors[0x10].r, 20, "mods[9] (:2869)");
+	assert.equal(pal.colors[0xff].r, 23, "mods[12]=13 + 10 (:2903)");
 });
 
 test("setupPaperdollColours: gradients at shifted bytes, copy chains, shadow (:2930–2984)", () => {
 	const getPalette16 = (v) => Array.from({ length: 16 }, (_, i) => new Color(v + i, 0, 0, 255));
 	const colors = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77]; // type 0 → s=0, byte per dword
 	const pal = setupPaperdollColours(colors, 0, getPalette16);
-	const out = pal.colorData();
+	const out = pal.colors;
 	// gradient slots 0x04 + idx*12 (FIXME-offset law)
 	for (let idx = 0; idx < 7; idx++) {
 		assert.equal(out[0x04 + idx * 12].r, colors[idx], `gradient ${idx} (:2944–2948)`);

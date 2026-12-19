@@ -39,6 +39,11 @@ export function SetSurfacePalette(surf, pal, numcolors = 256) {
 	return -1;
 }
 
+// ShadePalette's `Palette::Colors buffer` and the entry it shades (.cpp:165–181). One of
+// each for the module: shadePalette runs synchronously and copyColors copies the bytes out.
+const shadeBuffer = new Uint8Array(256 * 4);
+const shadeColor = new Color();
+
 /** SDLSurfaceSprite2D (SDLSurfaceSprite2D.h:15–61). */
 export class SDLSurfaceSprite2D extends Sprite2D {
 	/** SDLSurfaceSprite2D(const Region&, void* pixels, const PixelFormat&) (.cpp:14–37). */
@@ -204,31 +209,42 @@ export class SDLSurfaceSprite2D extends Sprite2D {
 		}
 	}
 
-	/** ShadePalette (.cpp:163–188). */
+	/**
+	 * ShadePalette (.cpp:163–188). Upstream shades into a stack `Palette::Colors` from
+	 * `GetColorAt` references into the source block, allocating nothing; the port does the
+	 * same with one reused byte buffer and one scratch Color (ALC-6). Every paletted blit
+	 * shades the palette copy BlitGameSpriteWithPalette just made (Video.cpp:204–215).
+	 */
 	shadePalette(renderflags, tint) {
-		const src = this.format.palette;
-		const buffer = new Array(256);
-		const c0 = src.getColorAt(0);
-		buffer[0] = new Color(c0.r, c0.g, c0.b, c0.a);
+		const buffer = shadeBuffer;
+		buffer.set(this.format.palette.colorData()); // buffer[0] = GetColorAt(0), then each entry
+		const c = shadeColor;
 
 		const startIndex = this.format.HasColorKey ? 1 : 0;
 		for (let i = startIndex; i < 256; ++i) {
-			const c = src.getColorAt(i);
-			buffer[i] = new Color(c.r, c.g, c.b, c.a);
+			const o = i * 4;
+			c.r = buffer[o];
+			c.g = buffer[o + 1];
+			c.b = buffer[o + 2];
+			c.a = buffer[o + 3];
 
 			if (renderflags & BlitFlags.COLOR_MOD && tint) {
-				shaderTint(tint, buffer[i]);
+				shaderTint(tint, c);
 			}
 
 			if (renderflags & BlitFlags.ALPHA_MOD && tint) {
-				buffer[i].a = tint.a;
+				c.a = tint.a;
 			}
 
 			if (renderflags & BlitFlags.GREY) {
-				shaderGreyscale(buffer[i]);
+				shaderGreyscale(c);
 			} else if (renderflags & BlitFlags.SEPIA) {
-				shaderSepia(buffer[i]);
+				shaderSepia(c);
 			}
+			buffer[o] = c.r;
+			buffer[o + 1] = c.g;
+			buffer[o + 2] = c.b;
+			buffer[o + 3] = c.a;
 		}
 
 		this.shadedPalette.copyColors(buffer);

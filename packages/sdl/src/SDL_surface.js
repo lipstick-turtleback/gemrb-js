@@ -140,6 +140,29 @@ export function SDL_SetPaletteColors(palette, colors, firstcolor, ncolors) {
 	// SDL_memcpy into the palette's own SDL_Color array: values copied into the existing
 	// slots, no new objects per call (ALC-3, audit-render-perf-2026-12-19). Every reader
 	// copies the values out of a slot, so in-place writes alias nothing.
+	if (ArrayBuffer.isView(colors)) {
+		// `const SDL_Color*` over contiguous r g b a bytes — what GemRB passes from
+		// Palette::ColorData() (SDLSurfaceSprite2D.cpp:247; ALC-6). Bytes copy as-is.
+		for (let i = 0; i < n; i++) {
+			const o = i * 4;
+			const slot = palette.colors[firstcolor + i];
+			if (slot) {
+				slot.r = colors[o];
+				slot.g = colors[o + 1];
+				slot.b = colors[o + 2];
+				slot.a = colors[o + 3];
+			} else {
+				palette.colors[firstcolor + i] = {
+					r: colors[o],
+					g: colors[o + 1],
+					b: colors[o + 2],
+					a: colors[o + 3],
+				};
+			}
+		}
+		palette.version++;
+		return status;
+	}
 	for (let i = 0; i < n; i++) {
 		const c = colors[i];
 		const slot = palette.colors[firstcolor + i];

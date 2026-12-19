@@ -205,6 +205,8 @@ credits). Pinned by `apps/game/shader-post.test.js` and
 JS per frame, about 340 draws, and no GPU sync points. The SDL proxy's WebGL2 backend follows SDL's GLES2
 renderer: one interleaved vertex upload per flush from an 8-buffer ring, GL state sent only when it
 changes, and no per-copy allocations in `SDL_RenderCopyEx` (r2181). Fog cells, raw geometry, visibility
-rays and palette copies no longer allocate per cell, vertex or sample (r2190): a frozen world frame allocates
-about 1.2 MB, down from 3.0 MB, and live churn fell from about 100 to 64 MB/s. Measurements are in the
+rays and palette copies no longer allocate per cell, vertex or sample (r2190), and a `Palette` is one
+1024-byte r g b a block as upstream's `std::array<Color, 256>` is, so a palette copy is one block copy (r2186).
+A frozen world frame allocates about 0.84 MB, down from 3.0 MB, and live churn fell from about 100 to 64 MB/s
+before r2186. Measurements are in the
 [render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).

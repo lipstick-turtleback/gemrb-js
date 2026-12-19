@@ -19,6 +19,7 @@ import {
 	IE_FONT_SINGLE_LINE,
 	PrintColors,
 } from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
+import { Palette } from "../../../packages/engine/src/core/Palette.js";
 import { Point, Region } from "../../../packages/engine/src/core/Region.js";
 import { Color, ColorBlack, ColorWhite } from "../../../packages/engine/src/core/RGBAColor.js";
 import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
@@ -206,13 +207,12 @@ test("GlyphAtlasPage::Draw: two blits for a background font, one otherwise, plai
 
 test("BAMFontManager: the inverted sheet is 255−rgb with alpha kept, and palette index 0 is transparent on both", () => {
 	// One 2×1 glyph whose source pixels are palette indices 1 and 0.
-	const palette = {
-		colors: [
-			{ r: 200, g: 100, b: 50, a: 255 }, // index 0 — the transparent key
-			{ r: 10, g: 20, b: 30, a: 128 },
-			{ r: 40, g: 50, b: 60, a: 200 },
-		],
-	};
+	const palette = new Palette();
+	palette.copyColors(0, [
+		new Color(200, 100, 50, 255), // index 0 — the transparent key
+		new Color(10, 20, 30, 128),
+		new Color(40, 50, 60, 200),
+	]);
 	const sprite = {
 		Frame: { x: 0, y: 2, w: 2, h: 2 },
 		pixels: new Uint8Array([1, 0]),
