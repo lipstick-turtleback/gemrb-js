@@ -2,6 +2,15 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-19T10:40Z · Round 90 — allocation profile of a world frame: four open rows
+
+[Audit](archive/audits/audit-render-perf-2026-12-19.md#allocation-profile--where-the-remaining-churn-comes-from-r2182) · [decisions](decisions.md) 2026-12-19 · Node sampling heap profile (4 KB interval) of a headless BG2:EE boot in AR0602 running the host's draw steps over a no-op SDL backend, plus a live split of the browser frame loop. ALC-5 (rects and points per blit, ~0.4 MB a frame) is recorded in the audit only.
+
+| ALC-1 | P3 | `packages/engine/src/core/FogRenderer.js` `drawVisibleCell`, `drawExploredCell`, `drawFogCellVertices`, `drawFogSmoothing` | `FogRenderer.cpp:40–41, 217–218` | Per fog cell the port builds closures, neighbour `{x, y}` objects, a `baseColor` and 12 new `Color`s; upstream writes its member `fogColors` in place. About 0.93 MB a frame. | open |
+| ALC-2 | P3 | `packages/sdl/src/SDL_render.js` `SDL_RenderGeometryRaw` | `SDL_render.c` `SDL_RenderGeometryRaw` → `QueueCmdGeometry` | Per call: an index array copy, new position and colour typed arrays, and a 4-element array per vertex. About 0.61 MB a frame. | open |
+| ALC-3 | P3 | `packages/engine/src/core/Sprite2D.js` `setPalette`; `core/Video/Video.js` `blitGameSpriteWithPalette` | `Sprite2D.cpp:110–111`; `Video.cpp:207–211` | Upstream's palette copy is one 1 KB block; the port's is 257 objects, made twice per paletted blit (set and restore). About 0.70 MB a frame. Needs a `Palette` representation decision. | open |
+| ALC-4 | P3 | `packages/engine/src/core/Map.js` `exploreMapChunk` | `Map.cpp:3034–3051` | A `Point` and a `FogPoint` per visibility-ray sample, where upstream reassigns two locals. About 3.2 MB a tick. | open |
+
 ## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
 
 [Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).

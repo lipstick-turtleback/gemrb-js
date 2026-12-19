@@ -94,3 +94,60 @@ pauses. In order:
   the churn. The ~100 MB/s comes from elsewhere — engine-side per-frame or per-tick
   allocation — and is not attributed yet. PERF-6's heap snapshot should become an
   allocation profile (allocation sampling on a headless boot) before any further GC work.
+
+## Allocation profile — where the remaining churn comes from (r2182)
+
+[decisions](../../decisions.md) Round 90. Answers PERF-6's question about the GC churn
+(not its heap retention, which is stable and still unattributed).
+
+### Method
+
+- **Live split (browser pane, AR0602, `?shader=off`).** The host loop was paused with
+  `grbDebug.pause()` and each part driven alone from `requestAnimationFrame`, while
+  `performance.memory` was sampled (MB/s of heap growth). Results: normal frame loop 92,
+  idle 0.3, world draw only 42 (on a frozen world), ticks only 2.5, draw plus ticks 80, and
+  the HUD at 1.7 for 10 refreshes a second (an earlier 20 MB/s reading did not reproduce)
+  plus 2.8 for `drawWindows` every frame. Heap-size sampling misses every young-generation
+  collection between two samples, so these figures rank the parts but undercount them.
+- **Sampling heap profile (headless).** A throwaway probe (`grb-tmp/alloc-probe/`, rule 16) boots BG2:EE as `tools/chu-live.mjs` does, enters AR0602 with three party members and
+  the host's own HUD stack (`openHudCanvas`), and runs the host's `drawWorld` steps
+  (`GameControl.willDraw`, `drawSelf`, the scaled blit, `WindowManager.drawWindows`) with a
+  clock it advances. The SDL backend is a no-op stub, because the software reference
+  rasterizer allocates per pixel and the browser never runs it; with it, a frame read as
+  370 MB. Allocation is sampled every 4 KB through `node:inspector`
+  (`HeapProfiler.startSampling`, objects freed by minor and major GCs included), after 240
+  warm-up frames, under `mem:guard` (peak RSS 505 MB).
+
+### Results (bytes allocated, per call)
+
+| phase                             | per call | time    |
+| --------------------------------- | -------- | ------- |
+| world frame, frozen world         | 2.99 MB  | 2.7 ms  |
+| world frame with a tick every 4th | 4.21 MB  | 4.6 ms  |
+| HUD refresh (`hudCanvas.refresh`) | 41 KB    | 0.09 ms |
+| `drawWindows` with clean windows  | 16 KB    | 0.01 ms |
+
+At 60 frames and 15 ticks a second that is roughly 250 MB/s of short-lived objects, which
+is the GC load behind the 22–42 ms pauses.
+
+| id    | sev | site                                                                                                               | per frame                                           | what allocates                                                                                                                                                           | oracle                                                                                                                                                                                       |
+| ----- | --- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ALC-1 | P3  | `core/FogRenderer.js` `drawVisibleCell`, `drawExploredCell`, `drawFogCellVertices`, `drawFogSmoothing`, `FogPoint` | 0.93 MB (of `drawFog`'s 1.54 MB)                    | Per fog cell: two closures and an `{x, y}` per neighbour test, a screen point, a new `baseColor`, and 12 new `Color` objects assigned over the reused `fogColors` array. | `fogVertices(24)` and `fogColors(12)` are member vectors written in place (`FogRenderer.cpp:40–41, 217–218`): no allocation per cell.                                                        |
+| ALC-2 | P3  | `packages/sdl/src/SDL_render.js` `SDL_RenderGeometryRaw`                                                           | 0.61 MB                                             | Per call (one per fog cell): `Array.from(indices).slice(…)`, a new `Float32Array` and `Uint8Array`, and a 4-element temporary array per vertex for `col.set`.            | SDL copies into its own command-queue vertex storage (`SDL_RenderGeometryRaw` → `QueueCmdGeometry`); nothing per vertex.                                                                     |
+| ALC-3 | P3  | `core/Sprite2D.js` `setPalette` via `Video.blitGameSpriteWithPalette`                                              | 0.70 MB                                             | Every paletted actor blit copies the palette (`pal.copy()`: 256 new `Color`s plus their array) and copies it again when it restores the old one.                         | Upstream copies too (`Sprite2D.cpp:110–111`, `MakeHolder<Palette>(*pal)`; `Video.cpp:207–211` restores), but a C++ copy is one 1 KB block. The port's cost is its 257-object representation. |
+| ALC-4 | P3  | `core/Map.js` `exploreMapChunk` (from `updateFog`, each tick)                                                      | ~3.2 MB a tick (0.79 MB a frame at 4 frames a tick) | Each visibility-ray sample allocates a `Point` (`pos.add(…)`) and a `FogPoint`: perimeter × range × actors per tick.                                                     | `tile` and `fogTile` are locals declared once and reassigned (`Map.cpp:3034–3051`): no allocation.                                                                                           |
+| ALC-5 | P5  | `Region`/`intersect`, `Video.clippedDrawingRect`, `BasePoint`/`Size`, `Door.hitTest`, `MurmurHash.feed`            | ~0.4 MB together                                    | Rects and points built per blit and per hit test.                                                                                                                        | Value types on the C++ stack. Spread thin; only worth doing after ALC-1…4.                                                                                                                   |
+
+The HUD is not a source: about 41 KB per refresh (portrait flag text and level-up checks,
+`PortraitWindow.refresh`) and 16 KB per frame for clean windows.
+
+### Recommendation
+
+ALC-1, ALC-2 and ALC-4 are allocation the oracle does not do, and can be removed without
+changing behaviour: write into the existing `fogColors` objects, pass neighbour coordinates
+as numbers, give `SDL_RenderGeometryRaw` grow-only scratch arrays like the WebGL queue, and
+reuse a scratch `Point`/`FogPoint` across ray samples. Together they cover about 2.3 MB of
+the 3.0 MB frozen frame and most of each tick. ALC-3 needs a design choice first: upstream's
+copy semantics stay, but the copy should become one typed-array copy rather than 257
+objects, which touches `Palette`'s representation and its consumers (texture cache keys,
+`version`).

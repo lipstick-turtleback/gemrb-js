@@ -641,3 +641,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 91 · `GameType=auto` runs all seven Autodetect bodies (r2183).** [Game profiles](mechanics/runtime/game-profiles.md)
   - Port bg1, demo, iwd and test's `Autodetect.py` (AUTODET-1). Before, a BG1, IWD or HoW install under `GameType=auto` matched nothing and fell back to the engine.lua heuristic, which says "bg2".
   - The modules keep the checkout's alphabetical order. A hint replaces the winner only when strictly heavier (GUIScript.cpp:12679), so a tie would go to the first directory, though no two shipped bodies can tie on one install.
+
+- **2026-12-19 · Round 90 · Profile the GC churn before changing it (r2182).** [Render performance audit](archive/audits/audit-render-perf-2026-12-19.md#allocation-profile--where-the-remaining-churn-comes-from-r2182)
+  - Attribute the allocation with Node's sampling heap profiler on a headless BG2:EE boot that runs the host's own draw steps over a no-op SDL backend; the browser pane has no profiler, and `performance.memory` updates too lazily for per-call attribution.
+  - Findings ALC-1…5: fog cells, `SDL_RenderGeometryRaw`, palette copies and `exploreMapChunk`'s ray samples allocate about 3 MB per frame and 3 MB per tick, where upstream reuses member vectors and stack values (`FogRenderer.cpp:40–41`, `Map.cpp:3034–3051`). The HUD is not a source. No fix in this round (rule 20: the report lands first).
