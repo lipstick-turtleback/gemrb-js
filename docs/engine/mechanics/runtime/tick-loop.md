@@ -25,7 +25,10 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
    iteration (`:1024` seeds it, `:1053` refreshes it), so the sweep never sees this frame's
    clock.
 2. **Quit-pending drain** — `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()`
-   (`:1041–1043`).
+   (`:1041–1043`). Upstream relies on every pass clearing what it handled. The port stops the
+   drain after a pass that changes neither `QuitFlag` nor the suspended load, logs an ERROR, and
+   retries on the next frame, so an unhandled bit cannot freeze the host without a word
+   (rule-21 bound, UE-LOOP-1, r2186).
 3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
    `HandleGUIBehaviour(gamectrl)` on every gamectrl frame regardless of
    `EventFlag` (`:1045–1051`).

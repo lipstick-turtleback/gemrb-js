@@ -4879,8 +4879,24 @@ export function mainLoopFrame(opts = {}) {
 
 	// don't change scripts when quitting is pending (:1040–1043); a pass that started an
 	// async load stops early (BO-6), so the loop also stops while it is pending.
+	// Rule-21 bound (UE-LOOP-1, r2186): upstream's `while` has none and relies on each
+	// HandleFlags pass clearing what it handled. A pass that changes neither flag would spin
+	// forever and freeze the host without a word, so the port stops after such a pass, logs
+	// it, and leaves the flags for the next frame. A pass that makes progress loops on as
+	// upstream does.
 	while ((suspendedLoad || quitFlag) && quitFlag !== QuitFlags.KILL && !isLoadPending()) {
+		const before = quitFlag;
+		const beforeLoad = suspendedLoad;
 		handleFlags(opts.flagsSeams ?? {});
+		if (quitFlag === before && suspendedLoad === beforeLoad && !isLoadPending()) {
+			Log(
+				LogLevel.ERROR,
+				"Core",
+				"Main: HandleFlags cleared nothing (QuitFlag {}); retrying next frame",
+				quitFlag,
+			);
+			break;
+		}
 	}
 	if (isLoadPending()) {
 		opts.drawWindows?.();

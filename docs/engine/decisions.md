@@ -672,3 +672,7 @@ verbatim when this log passed 500 lines (rule 7).
 - **2026-12-19 · Round 96 · The dialog handler neither throws nor fails silently (r2185).** [Dialogue](mechanics/scripting/dialog.md)
   - A DLG decoder throw is caught in `initDialog` and takes the "Cannot start dialog" arm, as a null `GetDialog()` does upstream (DialogHandler.cpp:59–66, DLG50-2).
   - An out-of-range choice (`:406`) and a missing transition record are logged before the upstream outcome, which is return false or skip (DLG50-3). Both logs are marked rule-12 additions.
+
+- **2026-12-19 · Round 97 · The quit drain stops on a pass that makes no progress (r2186).** [Tick loop](mechanics/runtime/tick-loop.md)
+  - Upstream's `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()` has no bound (Interface.cpp:1041). A flag no arm clears would freeze the host silently, so the port breaks after a pass that changes nothing, logs it and retries next frame (rule 21, UE-LOOP-1).
+  - UE-SCR-2 was already fixed under PARTY-AI-ACTIONS-2. The row was stale and now moves to the archive with that reference.

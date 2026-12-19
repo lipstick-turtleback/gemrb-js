@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2186-quit-drain-bound",
+			"source": "core/Interface.cpp:1040–1043",
+			"target": "packages/engine/src/core/Interface.js",
+			"status": "verified",
+			"round": 2186,
+			"notes": "The quit-pending HandleFlags drain stops and logs after a pass that clears nothing (UE-LOOP-1, rule 21).",
+			"tests": [
+				"packages/engine/test/interface-mainframe.test.js"
+			]
+		},
+		{
 			"id": "r2185-dialog-silent-paths",
 			"source": "core/DialogHandler.cpp:59–66,195–228,406",
 			"target": "packages/engine/src/core/DialogHandler.js",
