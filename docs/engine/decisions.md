@@ -597,3 +597,6 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Port deviation: below 822 px the BG:EE and BG2:EE store page is top-aligned, so its bar stays on the screen. Upstream has the need and the formula, but only for IWD2. PST:EE keeps the centred rule, because its store windows are the classic 640×480 ones.
   - Port deviation: the EE backpack button is cut to its page, so no scrollbar appears.
   - The host's `getView` never answers for a window that is not registered. The r1037 stand-ins are gone.
+- **2026-12-23 · Round 106 · Services the booted engine never supplied (r2197).** [Audio](mechanics/presentation/audio.md) · [Pathfinding](mechanics/world/movement-and-pathfinding.md)
+  - Four rules had tests with hand-made services and did nothing in the game: footstep spacing, ambient comments, the 15 s path search limit and `Map::SetBackground`. The test for a service must run on objects the booted engine builds.
+- **2026-12-23 · Screenshots of the original games are committed (owner decision).** They are the visual target for windows and the HUD, listed in [`_expected_look_/`](../../_expected_look_/README.md). This is an exception to rule 2 for those pictures only. GemRB still decides behavior.

@@ -433,7 +433,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4712–4715`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`boot.js:4719–4722`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8504–8509`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
@@ -810,7 +810,8 @@ Known deviation, recorded in the ledger as `ACTION-REG-1`: the oracle binds the 
   `GetMilliseconds` seam the counter never moved and the bound was inert (measured: with the clock
   0 nodes and an abandoned search, without it 17 nodes). It now advances unconditionally, and a
   missing clock logs a warning (rule 12) — the loop is still finite because every popped cell is
-  marked closed;
+  marked closed. The booted engine did not hand that clock to the areas it loads until r2197, so
+  the searches a map runs itself had no time limit in the game (`r2197-area-and-actor-services.test.js`);
 - the off-map source return sat before the "can't fit in destination" test (`:326–335` is the
   other way round), so an off-map source skipped that DEBUG line.
 

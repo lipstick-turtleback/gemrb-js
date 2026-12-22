@@ -3554,21 +3554,25 @@ export async function bootEngine({
 	// SoundMgr resource is read synchronously before the driver is involved, so a
 	// missing sound logs ResourceManager's WARNING (ResourceManager.cpp:221–224) even
 	// with a null audio driver, and plays nothing. Decoding is the host's job.
+	// The result is Play's handle, or null: PlayWalkSound waits its length before the next
+	// footstep (Actor.cpp:4707–4714), a spoken line moves the speaker's mouth for it
+	// (Actor.cpp:3917–3923) and ReactToDeath reports it (Actor.cpp:3652–3654). This used to
+	// answer 0 for every sound, so footsteps restarted on every update (WALK-SND-1, r2197).
 	const playSoundRes = (ref, opts = {}) => {
-		if (!ref) return 0;
+		if (!ref) return null;
 		const key = upper(ref);
 		const bytes = readSoundBytesSync(scheduler, key, logger);
-		if (!bytes) return 0;
+		if (!bytes) return null;
 		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
 		// (Playback.cpp:61–87) — with a position the by-channel/spatial-voice preset,
 		// otherwise the named preset.
 		if (!audioPlaybackRef) {
 			logTo(logger, LOG_LEVEL.DEBUG, "Core", `${key}: no AudioPlayback yet — silent`);
-			return 0;
+			return null;
 		}
-		if (opts.pos) audioPlaybackRef.playAt(key, opts.preset, opts.channel ?? 0, opts.pos);
-		else audioPlaybackRef.playPreset(key, opts.preset, opts.channel ?? 0);
-		return 0;
+		return opts.pos
+			? audioPlaybackRef.playAt(key, opts.preset, opts.channel ?? 0, opts.pos)
+			: audioPlaybackRef.playPreset(key, opts.preset, opts.channel ?? 0);
 	};
 
 	// PlayDefaultSound(index, channel) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
@@ -4028,6 +4032,9 @@ export async function bootEngine({
 		// PlayExistenceSounds (Actor.cpp:3901–3902): core->GetAudioDrv()->GetListenerPosition().
 		// The range test itself is Core.js's WithinAudibleRange (Actor.js imports it).
 		getListenerPosition: () => interfaceGetAudioDrv()?.getListenerPosition?.() ?? { x: 0, y: 0 },
+		// PlayExistenceSounds (Actor.cpp:3911): core->strings->GetStringBlock(strref), default
+		// flags. Unsupplied, no townsperson ever made an ambient comment (EXIST-SND-1, r2197).
+		getStringBlock: (strref) => tlkImporter?.getStringBlock(strref) ?? null,
 		// Playback::PlayDirectional(Resource, channel, point, orientation)
 		// (Playback.cpp:89–92) — Spell::AddCastingGlow plays the cast sound on
 		// SFXChannel::Casting and stores the handle on the caster (Spell.cpp:126–127).
@@ -5471,6 +5478,12 @@ export async function bootEngine({
 				}),
 				mapServices: {
 					gameControl,
+					// PathFinder.cpp:345,437 — GetMilliseconds(): the 15 s guard of the searches the
+					// map runs itself. Unsupplied, every one of them had no time limit (r2197).
+					getMilliseconds,
+					// Map::SetBackground (Map.cpp:3486) — GetResourceHolder<ImageMgr>. Unsupplied, a
+					// changed background was always reported missing and never drawn (r2197).
+					getImageMgr: (ref) => cache.peekImageMgr(ref),
 					// AREImporter.cpp:1455–1467 hands the small map to the Map constructor, so PST's
 					// notes (small-map coordinates) can be placed; changeMapTerrain swaps in the
 					// night one afterwards.

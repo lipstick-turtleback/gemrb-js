@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2197-area-and-actor-services",
+			"source": "core/Scriptable/Actor.cpp:4685-4714",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2197,
+			"notes": "Booted areas and actors get the sound handle, the string block, the clock and the image lookup their rules read (WALK-SND-1, EXIST-SND-1, PATH-CLK-1, MAP-BG-1).",
+			"tests": [
+				"packages/engine/test/r2197-area-and-actor-services.test.js"
+			]
+		},
+		{
 			"id": "r2196-apply-spell-order",
 			"source": "plugins/GUIScript/GUIScript.cpp:11301-11323",
 			"target": "packages/engine/src/boot.js",

@@ -89,6 +89,11 @@ const prepared = prepareHudWindowManager(engine, {
 	getScreenSize: () => screen,
 	gameControl: engine.control,
 });
+// The host sizes the game viewport to its drawing surface. Unsized, it keeps boot's 32767×32767,
+// and the Save page's preview draw asked for two 4 GB stencil buffers (CHU-LIVE-MEM-1).
+engine.control.setFrameSize(screen.w, screen.h);
+engine.control.viewport.x = 0;
+engine.control.viewport.y = 0;
 await engine.loadCampaignTemplate();
 // The BG2 test-zone catalogue uses AR0601 for the scripted HUD pages. The
 // MapControl and the inventory ground slots both expect a running area.

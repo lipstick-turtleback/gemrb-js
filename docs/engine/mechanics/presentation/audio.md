@@ -300,3 +300,16 @@ Preserved on purpose, not bugs: `IsCurrentPlayList` compares the playlist ResRef
 name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its track; and
 `OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
 an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.
+
+## 7. The handle a sound returns (r2197)
+
+`Play` returns a handle, and three rules read its length:
+
+- a footstep waits for the one before it (`Actor.cpp:4685`, `:4707–4714`);
+- an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
+- `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
+
+`boot.js` `playSoundRes` answered 0 for every sound, so footsteps restarted on every update. It now
+returns the handle, or null when nothing was played. The ambient comment also needs the string block
+of its text (`Actor.cpp:3911`). The booted engine did not supply that lookup, so no townsperson ever
+commented. Both are pinned on the booted engine by `r2197-area-and-actor-services.test.js`.
