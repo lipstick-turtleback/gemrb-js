@@ -1823,3 +1823,23 @@ calling the handler or a repaint directly. When a row fails, look for the
 skipped step before you touch the engine. When it passes, check that the
 assertion could have failed: an `x?.isVisible?.() !== false` on a missing
 button is always true.
+
+## Lesson 69 — compare one frame with the real game before trusting a green suite
+
+Every defect of rounds 102 to 104 was visible in the first minute of play, and the suite was
+green over all of them.
+
+- **Meaning read from a name.** r1711 swapped red and blue in every MOS V1 page because the bytes
+  pass through members called `r` and `b`. The format built next says otherwise
+  (`red_mask`, `MOSImporter.cpp:164–167`). The pins were written from the same reading, so they
+  agreed with it (MOS-1).
+- **A mock that answers what the port expects.** New Life's test handed the actor to a binding that
+  receives a slot, so Accept passed headlessly and crashed in the game (PSTEE-22).
+- **Two owners of one window.** The engine laid out PST's HUD and the host moved it again
+  (PSTEE-26). Each half had a test; nothing looked at both.
+- **A lookup that exists on one of two bags.** `svc.getImage` worked and `svc.gs.getImage` was
+  missing, so the background stayed blank with one log line (LSB-1).
+
+Prevention: for a colour, take the channel from the `PixelFormat` mask, never from a member name,
+and check one decoded picture against a screenshot of the original. For a script binding, test it
+on the booted engine's own facade. For anything two layers touch, assert the state after both ran.
