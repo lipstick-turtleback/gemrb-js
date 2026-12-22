@@ -71,7 +71,9 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`).
+   `decisions.md`). One owner-approved exception (2026-12-23): the reference
+   screenshots in [`_expected_look_/`](_expected_look_/README.md), under
+   descriptive names.
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -408,6 +410,7 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
+_expected_look_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
