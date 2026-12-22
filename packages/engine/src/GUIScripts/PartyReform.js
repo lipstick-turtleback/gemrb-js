@@ -118,7 +118,9 @@ export function removePlayer(svc, select) {
 	const window = svc.loadWindow(
 		winID,
 		svc.getWindowPack?.() ?? "",
-		WindowPosition.Bottom | WindowPosition.Hmid,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "PartyReform", "confirmation window {} failed", winID);
@@ -171,7 +173,9 @@ export function openReformPartyWindow(svc) {
 	const window = svc.loadWindow(
 		24,
 		svc.getWindowPack?.() ?? "",
-		WindowPosition.Hmid | WindowPosition.Bottom,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "PartyReform", "reform window 24 failed");

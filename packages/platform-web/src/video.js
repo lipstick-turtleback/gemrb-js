@@ -3,10 +3,10 @@
 import { MoviePlayer } from "@grb/engine";
 
 /** Fit a fixed game video mode into the stage without changing its backing surface. */
-export function fitCanvasToStage(canvas, stage) {
-	const scale = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
-	canvas.style.width = `${Math.max(1, Math.floor(canvas.width * scale))}px`;
-	canvas.style.height = `${Math.max(1, Math.floor(canvas.height * scale))}px`;
+export function fitCanvasToStage(canvas, stage, frame) {
+	const scale = Math.min(stage.clientWidth / frame.w, stage.clientHeight / frame.h);
+	canvas.style.width = `${Math.max(1, Math.floor(frame.w * scale))}px`;
+	canvas.style.height = `${Math.max(1, Math.floor(frame.h * scale))}px`;
 }
 
 /** SetFullscreenMode (SDL20Video.cpp:1078–1103) — transition the host display from a user

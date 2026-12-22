@@ -26,7 +26,8 @@
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
  * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
- *        (default GUIW10), --panel NAME (repeatable), --no-clicks,
+ *        (default: the one the engine picks for the size), --size WxH (default: the
+ *        game's own frame), --panel NAME (repeatable), --no-clicks,
  *        --area ARE (default AR0601, the area the panels are opened over),
  *        --crop x,y,w,h (render one strip at 1:1 instead of the whole window)
  *
@@ -51,7 +52,7 @@ import {
 	Region,
 	WindowFlags,
 } from "@grb/engine";
-import { openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
+import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
 import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
 import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
 import { CREItem } from "../packages/engine/src/core/Inventory.js";
@@ -72,14 +73,15 @@ import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
 	out: "grb-tmp/chu-live",
-	pack: "GUIW10",
+	size: `${GAME_FRAME.w}x${GAME_FRAME.h}`,
 });
 const outDir = resolve(String(args.out));
-const pack = String(args.pack);
 const doClicks = !args.noClicks; // parseArgs camel-cases `--no-clicks`
 
-const harness = await openHarness({ root: args.root });
+const [width, height] = String(args.size).split("x").map(Number);
+const harness = await openHarness({ root: args.root, width, height });
 const { engine, video, screenBuffer, screen } = harness;
+const pack = String(args.pack ?? engine.getWindowPack());
 
 /* ------------------------- real data on the party ------------------------- */
 
@@ -286,6 +288,14 @@ const describe = (control) => {
 
 const windowCount = () => manager.windows.length;
 
+/** Distance of a window from the middle of the screen; null when centred (to a pixel). Every
+ * window but the panels pinned to the edges belongs there (WindowPosition.Center). */
+const offCentre = (win) => {
+	const dx = Math.round(win.frame.x + win.frame.w / 2 - screen.w / 2);
+	const dy = Math.round(win.frame.y + win.frame.h / 2 - screen.h / 2);
+	return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? null : { dx, dy };
+};
+
 /** Whole-window fingerprint: a click that repages or refills a window changes
  * controls other than the one pressed, so an effect is only visible across all. */
 const fingerprint = (win) => {
@@ -390,6 +400,14 @@ async function clickSweep(firstWin, panel, reopen = null) {
 		// windows are closed so the rest of the panel is still swept. Stopping here left
 		// every later control untested (the options panel reached 6 of its 12).
 		const opened = manager.windows.filter((w) => !openBefore.has(w));
+		if (opened.length)
+			row.opened = opened.map((w) => ({
+				id: w.windowId,
+				pack: w.firstScriptingRef?.()?.scriptingGroup?.(),
+				w: w.frame.w,
+				h: w.frame.h,
+				offCentre: offCentre(w),
+			}));
 		for (const w of opened) w.close?.();
 		manager.destroyClosedWindows?.();
 		if (manager.windows.some((w) => !openBefore.has(w))) {
@@ -487,6 +505,7 @@ for (const panel of args.layouts || args.outcomes ? [] : panels) {
 			pack: win.firstScriptingRef?.()?.scriptingGroup?.(),
 			w: win.frame.w,
 			h: win.frame.h,
+			offCentre: offCentre(win),
 			controls: win.controls?.size ?? 0,
 		};
 		await render(`${panel.name}-before.png`);
@@ -513,6 +532,15 @@ for (const panel of args.layouts || args.outcomes ? [] : panels) {
 		summary.push(`${panel.name.padEnd(10)} FAILED: ${error.message}`);
 	}
 	report.push(entry);
+}
+
+for (const entry of report) {
+	const seen = [entry.window, ...(entry.clicks?.rows ?? []).flatMap((row) => row.opened ?? [])];
+	for (const win of seen)
+		if (win?.offCentre)
+			summary.push(
+				`off centre: ${entry.panel} ${win.pack ?? "?"}:${win.id} ${win.w}x${win.h} by ${win.offCentre.dx},${win.offCentre.dy}`,
+			);
 }
 
 await writeOut(resolve(outDir, "report.json"), JSON.stringify(report, null, 2));

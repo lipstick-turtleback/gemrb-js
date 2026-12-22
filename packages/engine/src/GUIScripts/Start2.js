@@ -11,7 +11,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBG2EE, isBGEE, isBlackPits } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
@@ -62,7 +62,8 @@ export function onLoad(svc) {
 	}
 	const logo = window.getControl(7);
 	if (logo) {
-		const frame = svc.getVar("oldgame") ? 0 : 1;
+		// Port addition: frame 2 of both BAMs is The Black Pits II's title and logo.
+		const frame = isBlackPits(svc) ? 2 : svc.getVar("oldgame") ? 0 : 1;
 		setSprites(svc.gs, window.getControl(6), "title", 0, frame, frame, 0, 0);
 		setSprites(svc.gs, logo, "biglogo", 0, frame, frame, 0, 0);
 		if (frame === 1) logo.setFrameOrigin(new Point(logo.frame.x, logo.frame.y + 70));
@@ -93,7 +94,10 @@ export function onLoad(svc) {
 function singlePlayerPress(window, svc) {
 	button(window, svc, 0, 13728, () => newSingle(svc, window));
 	button(window, svc, 1, 13729, () => loadSingle(svc))?.setDisabled(false);
-	if (!isBG2Demo(svc)) {
+	if (isBlackPits(svc)) {
+		// Port addition: no tutorial or ToB import belongs to this campaign.
+		button(window, svc, 2, 0, null)?.setDisabled(true);
+	} else if (!isBG2Demo(svc)) {
 		const soa = svc.getVar("oldgame") === 1;
 		button(window, svc, 2, soa ? 33093 : 71175, () => {
 			if (soa) tutorial(svc);

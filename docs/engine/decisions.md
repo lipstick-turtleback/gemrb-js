@@ -600,3 +600,11 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
 - **2026-12-23 · Round 106 · Services the booted engine never supplied (r2197).** [Audio](mechanics/presentation/audio.md) · [Pathfinding](mechanics/world/movement-and-pathfinding.md)
   - Four rules had tests with hand-made services and did nothing in the game: footstep spacing, ambient comments, the 15 s path search limit and `Map::SetBackground`. The test for a service must run on objects the booted engine builds.
 - **2026-12-23 · Screenshots of the original games are committed (owner decision).** They are the visual target for windows and the HUD, listed in [`_expected_look_/`](../../_expected_look_/README.md). This is an exception to rule 2 for those pictures only. GemRB still decides behavior.
+- **2026-12-23 · Round 107 · The game frame, the message window and the Black Pits (r2198).** [Message window](mechanics/interface/message-window-and-action-bar.md) · [Starting placement](mechanics/world/area-placement.md)
+  - Owner decision: the web host's video mode is 1366×768, not 1024×768. 768 is the lowest height the EE windows are authored for.
+  - Port deviation (owner directive): `GUIW13` is chosen only when the install has no `GUIW10`. The original's message window is a little wider than the action bar, and `GUIW13`'s is 1170 px wide.
+  - Port deviation (owner directive): the Enhanced Editions' message window follows the original's look. The style is one hook on `TextArea`, set by the message window alone. Its two fonts are loaded beside `fonts.2da`, because that table is GemRB's own file, vendored byte for byte.
+  - Port deviation (owner directive): party reform and the death window are centred. Panels that belong to an edge keep it.
+  - Port extension: the Black Pits button starts the campaign from the game's own tables. Saves stay in the common `save` folder, because the web save storage has no other.
+  - The default scaler is `sharp-bilinear-simple`. The canvas is shown at a scale that is not a whole number, and nearest-pixel scaling gave letters strokes of uneven width.
+  - The engine package names its movie players as modules with side effects. The build had warned that it dropped them; a build warning is a finding, not noise.

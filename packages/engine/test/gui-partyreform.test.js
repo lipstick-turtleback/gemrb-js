@@ -319,7 +319,7 @@ test("removePlayer: HOW window 0, PST window 26 + texts", () => {
 	assert.deepEqual(how.loads, [0]);
 });
 
-test("openReformPartyWindow restores the hide flag and uses the bottom+hcenter position", () => {
+test("openReformPartyWindow restores the hide flag and opens in the middle of the screen", () => {
 	setGuiDictionary(new Map());
 	const actors = [makeActor(1)];
 	const { svc, game } = makeSvc({ actors });
@@ -330,7 +330,7 @@ test("openReformPartyWindow restores the hide flag and uses the bottom+hcenter p
 		return makeReformWindow(null);
 	};
 	openReformPartyWindow(svc);
-	assert.deepEqual(positions, [WindowPosition.Bottom | WindowPosition.Hmid]);
+	assert.deepEqual(positions, [WindowPosition.Centered]);
 	assert.equal(game.controlStatus & 64, 64);
 });
 

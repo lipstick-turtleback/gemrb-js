@@ -120,12 +120,15 @@ test("a movie is looked up in the language folder, then movies/, then the archiv
 	assert.equal(await sourceOf("NOWHERE"), "/game/movies/nowhere.wbm");
 });
 
-test("fitting the viewport letterboxes without resetting the fixed framebuffer", () => {
-	const canvas = Object.freeze({ width: 1024, height: 768, style: {} });
-	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 600 });
-	assert.deepEqual(canvas.style, { width: "800px", height: "600px" });
-	fitCanvasToStage(canvas, { clientWidth: 512, clientHeight: 600 });
-	assert.deepEqual(canvas.style, { width: "512px", height: "384px" });
+test("the canvas fits the video mode into the stage, whatever its own size is yet", () => {
+	// boot resizes the canvas only when it creates the display, so it still has the page's 640×480
+	const canvas = { width: 640, height: 480, style: {} };
+	const frame = { w: 1366, h: 768 };
+	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 384 }, frame);
+	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	fitCanvasToStage(canvas, { clientWidth: 683, clientHeight: 600 }, frame);
+	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	assert.deepEqual([canvas.width, canvas.height], [640, 480], "the backing surface is not touched");
 });
 
 test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {

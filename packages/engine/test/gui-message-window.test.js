@@ -13,7 +13,13 @@ import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
-import { bindMessageWindow, GS, onLoad } from "../src/GUIScripts/MessageWindow.js";
+import {
+	bindMessageWindow,
+	GS,
+	legible,
+	onLoad,
+	styleMessageArea,
+} from "../src/GUIScripts/MessageWindow.js";
 
 const hasChu =
 	(...names) =>
@@ -82,6 +88,9 @@ test("GetWindowPack: EE screen-size ladder", () => {
 	assert.equal(ee(1920, 1080, "GUIW13"), "GUIW13");
 	// h≥768 && w>1200 → GUIW13; at w≤1200 the same GUIW13 is skipped.
 	assert.equal(ee(1366, 768, "GUIW13"), "GUIW13");
+	// Port deviation (owner directive 2026-12-23): GUIW10's narrower log is preferred.
+	assert.equal(ee(1366, 768, "GUIW13", "GUIW10"), "GUIW10");
+	assert.equal(ee(1920, 1080, "GUIW19", "GUIW13", "GUIW10"), "GUIW19");
 	assert.equal(ee(1024, 768, "GUIW13", "GUIW10"), "GUIW10");
 	// Below the 13/19 gates (or without the art) EE lands on GUIW10.
 	assert.equal(ee(800, 600, "GUIW10"), "GUIW10");
@@ -192,4 +201,58 @@ test("CHU-85: OnLoad makes the message window borderless and event-transparent (
 	// WF_BORDERLESS is a window flag; the port read the undefined `ViewFlags.Borderless`.
 	assert.ok(win.flags & WindowFlags.Borderless, "WF_BORDERLESS");
 	assert.ok(win.flags & ViewFlags.IgnoreEvents, "IE_GUI_VIEW_IGNORE_EVENTS");
+});
+
+// ---- MWIN-STYLE-1 (owner directive 2026-12-23): the Enhanced Editions' log ------------------
+
+test("legible lifts a dark name colour to a readable one and keeps its hue", () => {
+	const lifted = legible(new Color(0x20, 0x50, 0x80, 0xff));
+	assert.deepEqual([lifted.r, lifted.g, lifted.b, lifted.a], [43, 106, 170, 255]);
+	const bright = new Color(0xff, 0x90, 0x10, 0xff);
+	assert.equal(legible(bright), bright, "a readable colour is left alone");
+	assert.equal(legible(new Color(0, 0, 0, 0xff)).r, 170, "black has no hue to keep");
+});
+
+function styledArea(fonts = { LOGTEXT: { id: "text" }, LOGNAME: { id: "name" } }) {
+	const area = {
+		style: null,
+		fonts: [],
+		colors: new Map(),
+		margins: { top: 0, right: 20, bottom: 0, left: 3 },
+		textContainer: { contents: [] },
+		setFont(font, which) {
+			this.fonts[which] = font;
+		},
+		setColor(color, attr) {
+			this.colors.set(attr, color);
+		},
+		getMargins() {
+			return { ...this.margins };
+		},
+		setMargins(m) {
+			this.margins = m;
+		},
+	};
+	return { area, styled: styleMessageArea(area, { getFont: (ref) => fonts[ref] ?? null }) };
+}
+
+test("the styled log prints names in capitals and breaks lines between messages, not after", () => {
+	const { area, styled } = styledArea();
+	assert.equal(styled, true);
+	assert.deepEqual(area.fonts, [{ id: "text" }, { id: "name" }]);
+	assert.deepEqual(area.margins, { top: 5, right: 20, bottom: 5, left: 8 });
+	const line = "[color=4B4B4BFF]Bard - [/color][p][color=F0F0F0FF]one - two[/color][/p]\n";
+	const shown = "[cap][color=AAAAAAFF]Bard: [/color][/cap][p][color=F0F0F0FF]one - two[/color][/p]";
+	assert.equal(area.style.markup(line), shown, "the first line starts the pane");
+	area.textContainer.contents.push({});
+	assert.equal(area.style.markup(line), `\n${shown}`);
+	assert.equal(area.style.optionPrefix(3), "3. ");
+	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
+});
+
+test("a game without the log fonts keeps upstream's look", () => {
+	const { area, styled } = styledArea({});
+	assert.equal(styled, false);
+	assert.equal(area.style, null);
+	assert.deepEqual(area.margins, { top: 0, right: 20, bottom: 0, left: 3 });
 });

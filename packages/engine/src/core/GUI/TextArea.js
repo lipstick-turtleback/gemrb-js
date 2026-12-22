@@ -82,7 +82,8 @@ export class SpanSelector extends ContentContainer {
 		// TextArea.cpp:28–29 — the numerical prefix column width so option text
 		// columns stay aligned: a right-aligned TextSpan of "N. - " sized to
 		// numFrame, then the option itself in a flex frame (w=-1: the remainder).
-		const numWidth = (ta.font?.stringSizeWidth?.(`${opts.length}. - `, 0) ?? 0) + 3;
+		const prefix = (number) => ta.style?.optionPrefix?.(number) ?? `${number}. - `;
+		const numWidth = (ta.font?.stringSizeWidth?.(prefix(opts.length), 0) ?? 0) + 3;
 		const numFrame = new Size(numWidth, ta.font?.LineHeight ?? 0);
 		const flexFrame = new Size(-1, 0);
 		this.numWidth = numWidth;
@@ -106,7 +107,7 @@ export class SpanSelector extends ContentContainer {
 			if (numbered) {
 				// PALETTE_SELECTED takes the PC color later from the dialog handler,
 				// not here (:42–43).
-				const ts = new TextSpan(`${i + 1}. - `, null, selectedCol, numFrame);
+				const ts = new TextSpan(prefix(i + 1), null, selectedCol, numFrame);
 				ts.alignment = IE_FONT_ALIGN_RIGHT; // :46
 				selOption.appendContent(ts);
 			}
@@ -298,6 +299,12 @@ export class TextArea extends Control {
 			selected: listColor("TA_LB_SELECTED", new Color(0x376400ff)),
 			background: new Color(0),
 		};
+		/** Port addition (owner directive 2026-12-23): how one area restyles its text without changing
+		 * what is said — `{ markup(text), color(color, attr), optionPrefix(n) }`, each optional. The
+		 * message window sets it; every other area keeps upstream's look.
+		 * @type {{ markup?: (text: string) => string, color?: (color: Color, attr: number) => Color,
+		 *   optionPrefix?: (number: number) => string } | null} */
+		this.style = null;
 		this.values = [];
 		this.selectOptions = null;
 		// TextArea.h:186 — previous (id, idx) so handlers fire only on change.
@@ -591,7 +598,8 @@ export class TextArea extends Control {
 	 * parsed into colored spans; plain text appends as one run. The 100-line
 	 * history trim is deferred through the canonical Interface::SetTimer at 500ms
 	 * (:449–462) — it fires on the main-loop timer sweep. */
-	appendText(text) {
+	appendText(line) {
+		const text = this.style?.markup?.(line) ?? line;
 		if (this.flags & TextAreaFlags.ClearHistory) {
 			this.clearHistoryTimer(); // :448
 			const heightLimit = this.lineHeight() * 100; // 100 lines of content
@@ -678,7 +686,8 @@ export class TextArea extends Control {
 		}
 		// TextArea.cpp:399–404 — the pointer overload substitutes
 		// colors[COLOR_NORMAL] when null is passed.
-		this.colors[key] = color ?? this.colors.normal;
+		const chosen = color ?? this.colors.normal;
+		this.colors[key] = this.style?.color?.(chosen, attr) ?? chosen;
 		// TextArea.cpp:395 ResetAttributes(ftext, {normal,bg}, finit, {initials,bg});
 		this.resetMarkupAttributes();
 		// TextArea.cpp:396 textContainer->SetColors(normal, background)

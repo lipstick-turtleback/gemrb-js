@@ -311,6 +311,9 @@ The party pane is authored twice over, and the two packs differ — the numbers
 belong to **different windows of different packs** (both pinned by the BG2:EE
 test):
 
+- **Port deviation (owner directive 2026-12-23):** party reform, its confirmation and the death window
+  are centred on the screen; upstream puts them at the bottom. Panels pinned to an edge, and the
+  container window that stands in for the message window, keep their place (WIN-CENTRE-1).
 - The EE ladder base **`GUIW10`** (and its `GUIW13`/`GUIW19` siblings; `GUIW20` is
   the 2× sheet) carries window 1 as an 80 px pane with six 64×90 `GUIRSP10`
   portrait slots (`x = 11`, `y = 14 + 92·n` in `GUIW10`; `x = 10` in 13/19),

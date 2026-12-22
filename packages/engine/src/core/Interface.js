@@ -3391,6 +3391,11 @@ export async function loadFonts(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Fonts Loaded...");
 }
 
+/** Port addition: a font fonts.2da does not list, under its own ResRef (boot.js loadGameFonts). */
+export function addLoadedFont(resref, font) {
+	loadedFonts.set(resref.trim().toUpperCase(), font);
+}
+
 // Summoned-creature allegiance modes (Interface.h:197–202).
 export const EAM = Object.freeze({
 	SOURCEALLY: 0,

@@ -96,6 +96,7 @@ import { View } from "./core/GUI/View.js";
 import { BitOp, GFFlags, TIMEOFDAY, timeOfDay } from "./core/globals.js";
 import {
 	AUTOPAUSE,
+	addLoadedFont,
 	applyMaximumFrameRate,
 	applyTooltipDelay,
 	askAndExit,
@@ -2591,6 +2592,16 @@ export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
 	return parseIni(text);
 }
 
+/**
+ * Port addition (owner directive 2026-12-23): the message window's text and name fonts at the
+ * original Enhanced Editions' sizes (MessageWindow.js styleMessageArea). They live here because
+ * fonts.2da is GemRB's own file, vendored byte for byte.
+ */
+export const MESSAGE_LOG_FONTS = Object.freeze([
+	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20 },
+	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16 },
+]);
+
 /** Resource-only font bootstrap shared by the Interface and isolated GUI previews. */
 export async function loadGameFonts({
 	loadTable,
@@ -2599,6 +2610,7 @@ export async function loadGameFonts({
 	video,
 	zeroSpace = false,
 	logger = mainLogger,
+	extraFonts = [],
 }) {
 	// ResourceManager.cpp:194–213 tries the preferred type first, then the other
 	// registered font type. Hosts without a face raster driver use BAM fallback.
@@ -2626,6 +2638,13 @@ export async function loadGameFonts({
 			return (await resolveTtf(fontName, pxSize)) ?? bam();
 		},
 	});
+	// Only a TrueType face can be drawn at another size; without one the log keeps upstream's font.
+	for (const { resref, fontName, pxSize } of extraFonts) {
+		const font = await resolveTtf(fontName, pxSize);
+		if (font) addLoadedFont(resref, font);
+		else
+			logger.debug("FONT", "No TrueType {} for {}; the log keeps its CHU font", fontName, resref);
+	}
 }
 
 /**
@@ -4353,6 +4372,7 @@ export async function bootEngine({
 		video,
 		zeroSpace: getTLKEncoding().zerospace,
 		logger,
+		extraFonts: isAnyEE({ gameType }) ? MESSAGE_LOG_FONTS : [],
 	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.

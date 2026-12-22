@@ -112,6 +112,29 @@ test("the preferred font type is tried first and the alternate fills a miss", as
 	assert.equal(getFont("PROBEMISS"), bam);
 });
 
+test("an extra font is drawn at its own size, and never from a fixed-size BAM", async () => {
+	const sizes = [];
+	await loadGameFonts({
+		loadTable: () => fakeTable([]),
+		loadBam: () => ({ marker: "bam" }),
+		getTtfBytes: (name) => (name === "PROBEA" ? Uint8Array.of(1) : null),
+		video: {
+			init: () => 0,
+			loadFontFace: (_bytes, size) => {
+				sizes.push(size);
+				return { baseline: 14, lineHeight: 19 };
+			},
+		},
+		extraFonts: [
+			{ resref: "PROBELOG", fontName: "PROBEA", pxSize: 20 },
+			{ resref: "PROBENONE", fontName: "PROBEB", pxSize: 16 },
+		],
+	});
+	assert.deepEqual(sizes, [20]);
+	assert.equal(getFont("PROBELOG").LineHeight, 19);
+	assert.equal(getFont("PROBENONE"), null);
+});
+
 test("unresolvable FONT_NAME is fatal and names both resrefs (Logging.h:37–43)", async () => {
 	await assert.rejects(
 		() =>

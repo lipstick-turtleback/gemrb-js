@@ -86,6 +86,12 @@ only on a hand-built table, which is what the chapter test drives.
 a pregenerate can leave behind) is unsigned, so it falls back to `NORMAL` (`Game.cpp:402–409`). Saved-party restoration uses
 the recorded GAM placements through the [campaign save flow](../persistence/save-files.md#9-named-saves-in-the-active-engine).
 
+**The Black Pits (port extension).** Upstream leaves the start menu's Black Pits button without an
+action (`Start.py:60`). The port sets `BlackPits` and reads the campaign's own tables: `STARTBP`
+gives the area (`OH8000`), the point and the starting experience, and `TBPPARTY` gives the five
+companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scripts play the opening.
+`?hero=random&campaign=blackpits` starts it without the menus.
+
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
@@ -251,9 +257,9 @@ well, which attaches only roster actors that are on no map. Pinned by
 NPC level replacement stays a fresh-load step (`loading` is false here), and
 persistent quick-slot initialization remains outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:666`)
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:670`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
-`:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
+`:1858`, reached from the per-tick check at `:2003–2005`). During asynchronous
 loading the source remains current and the session clock holds. The party
 moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1178`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)

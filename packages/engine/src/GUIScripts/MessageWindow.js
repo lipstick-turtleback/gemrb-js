@@ -77,7 +77,8 @@ function mwBackgroundName(size, pack, isAnyEE) {
 	if (guiw) return base;
 	if (pack === "GUIW08") return `${base}8`;
 	if (pack === "GUIW10") return `${base}0`;
-	if (isAnyEE) return `${base}9`; // "GUIW13" … "GUIW20", 1160-px wide
+	// "GUIW13" … "GUIW20", 1160-px wide; an unnamed pack must not fall in here (MWIN-ART-1).
+	if (isAnyEE && pack) return `${base}9`;
 	Log(LogLevel.ERROR, "GUI", "MWinBG: unexpected window pack {}", pack);
 	return null;
 }
@@ -167,6 +168,52 @@ export function onLoad(svc) {
 	return bindMessageWindow(win, svc);
 }
 
+/** Lift a colour until its strongest channel is readable on the dark pane; the hue stays. */
+export function legible(color, floor = 170) {
+	const top = Math.max(color.r, color.g, color.b);
+	if (top >= floor) return color;
+	if (top === 0) return new Color(floor, floor, floor, color.a);
+	const lift = (channel) => Math.round((channel * floor) / top);
+	return new Color(lift(color.r), lift(color.g), lift(color.b), color.a);
+}
+
+/** DisplayMessage's `[color=X]Name - [/color][p]` (DisplayMessage.cpp:23–28). */
+const NAME_MARKUP = /\[color=([0-9A-F]{8})\]([^[\]]*) - \[\/color\]/g;
+
+/**
+ * Port deviation (owner directive 2026-12-23): the Enhanced Editions' log as the original draws it
+ * (_expected_look_/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
+ * readable name colours, and space between the text and the frame. GemRB prints 14 px text against
+ * the edge and takes names straight from the clothing palette, which is often almost black. A pack
+ * without the LOGTEXT/LOGNAME fonts (boot.js MESSAGE_LOG_FONTS) keeps upstream's look.
+ */
+export function styleMessageArea(area, svc) {
+	const text = svc.getFont?.("LOGTEXT");
+	const name = svc.getFont?.("LOGNAME");
+	if (!text || !name) return false;
+	area.style = {
+		markup: (line) => {
+			const named = line.replace(NAME_MARKUP, (_all, color, speaker) => {
+				const lifted = legible(new Color(Number.parseInt(color, 16)));
+				const hex = lifted.packed().toString(16).padStart(8, "0").toUpperCase();
+				return `[cap][color=${hex}]${speaker}: [/color][/cap]`;
+			});
+			// A message ends in a line break, so the pane scrolled to an empty row and the closed
+			// log, one row high, cut its only line. The break goes between messages instead.
+			const started = area.textContainer.contents.length > 0;
+			return (started ? "\n" : "") + (named.endsWith("\n") ? named.slice(0, -1) : named);
+		},
+		color: (color, attr) => (attr === COLOR_TYPE.SELECTED ? legible(color) : color),
+		optionPrefix: (number) => `${number}. `,
+	};
+	area.setFont(text, 0);
+	area.setFont(name, 1);
+	area.setColor(new Color(0xd7d7beff), COLOR_TYPE.NORMAL); // colors.2da LIGHT_GREY
+	area.setColor(new Color(0xf0503cff), COLOR_TYPE.OPTIONS);
+	area.setMargins({ ...area.getMargins(), top: 5, bottom: 5, left: 8 });
+	return true;
+}
+
 /** Bind the message pane (MessageWindow.py:22–79,177–245).
  * svc: { game, getImage, getSprite?, hasResource?, isAnyEE?, isBG2OrEE?, getWindowPack,
  *        GetView } — the last is upstream's view-alias lookup (`GemRB.GetView`).
@@ -198,6 +245,8 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 	// (GUIDefines.py:70,72) into TA_COLOR_OPTIONS/TA_COLOR_HOVER.
 	area.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);
 	area.setColor(new Color(0xffffffff), COLOR_TYPE.HOVER);
+
+	if (svc.isAnyEE) styleMessageArea(area, svc);
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);

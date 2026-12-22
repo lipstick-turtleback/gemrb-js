@@ -190,7 +190,9 @@ export function DeathWindowEnd(svc) {
 		"loadWindow",
 		17,
 		svc.getWindowPack?.() ?? "GUIW",
-		WindowPosition.Bottom | WindowPosition.Hmid,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIWORLD", "DeathWindowEnd: window 17 did not load");

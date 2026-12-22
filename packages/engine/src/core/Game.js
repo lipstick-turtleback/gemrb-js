@@ -2042,7 +2042,17 @@ export class Game extends Scriptable {
 			clampToOrientation(strta.queryFieldSigned(strta.getRowIndex(rot), ip)),
 			false,
 		);
-		const startare = gd?.loadTable?.("startare");
+		// Port addition (owner request 2026-12-23): BG2:EE's The Black Pits II starts from STARTBP.2DA,
+		// which has STARTARE's rows. STARTPOS places slots in the main campaign's first area only, so
+		// the party stands at STARTBP's own point; the area's opening script moves it.
+		const blackPits = (this.services.getDictionary?.("BlackPits", 0) ?? 0) === 1;
+		const startare = gd?.loadTable?.(blackPits ? "startbp" : "startare");
+		if (blackPits && startare) {
+			actor.Destination.x = startare.queryFieldSigned(startare.getRowIndex(xpos), 0);
+			actor.Destination.y = startare.queryFieldSigned(startare.getRowIndex(ypos), 0);
+			actor.setPos(actor.Destination);
+			actor.HomeLocation = actor.Pos;
+		}
 		if (startare) {
 			actor.AreaName = startare.queryField(startare.getRowIndex(area), 0);
 		} else {

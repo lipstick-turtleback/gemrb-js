@@ -100,7 +100,11 @@ export function getWindowPack({
 		// upstream code ("misaligned message window", "very incomplete").
 		if (height >= 1500 && hasChu("GUIW20")) return "GUIW20";
 		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
-		if (height >= 768 && width > 1200 && hasChu("GUIW13")) return "GUIW13";
+		// Port deviation (owner directive 2026-12-23): GUICommon.py:56–57 takes GUIW13 whenever it is
+		// installed. Its log is 1161 px wide; the original game keeps the log little wider than the
+		// action bar (_expected_look_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
+		// used only without GUIW10.
+		if (height >= 768 && width > 1200 && !hasChu("GUIW10") && hasChu("GUIW13")) return "GUIW13";
 		// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118). Upstream returns
 		// "GUIW10" unconditionally here (GUICommon.py:58–59), but PST:EE ships no GUIW10 — its packs
 		// are GUIWORLD and GUIW08 (chitin.key; GemRB's own unhardcoded/pst/guiw08.chu) — so

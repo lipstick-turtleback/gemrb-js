@@ -5200,6 +5200,31 @@
 	},
 	"entries": [
 		{
+			"id": "r2198-message-window-style",
+			"source": "core/GUI/TextArea.cpp:28-44",
+			"target": "packages/engine/src/GUIScripts/MessageWindow.js",
+			"status": "verified",
+			"round": 2198,
+			"notes": "The host binds the message window with its pack, so the frame art fits. The Enhanced Editions' log follows the original's look (marked port deviation; MWIN-ART-1, MWIN-STYLE-1).",
+			"tests": [
+				"packages/engine/test/gui-message-window.test.js",
+				"packages/engine/test/fonts-table.test.js",
+				"apps/game/random-hero.test.js"
+			]
+		},
+		{
+			"id": "r2198-black-pits-start",
+			"source": "GUIScripts/bg2/Start.py:60",
+			"target": "packages/engine/src/GUIScripts/Start.js",
+			"status": "verified",
+			"round": 2198,
+			"notes": "The Black Pits button starts the campaign from STARTBP, TBPPARTY and BLACKPIT (marked port extension; BP-START-1).",
+			"tests": [
+				"packages/engine/test/r2281-start-entry.test.js",
+				"apps/game/dev-entry.test.js"
+			]
+		},
+		{
 			"id": "r2197-area-and-actor-services",
 			"source": "core/Scriptable/Actor.cpp:4685-4714",
 			"target": "packages/engine/src/boot.js",

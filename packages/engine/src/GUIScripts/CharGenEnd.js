@@ -19,6 +19,7 @@ import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
+import { CREVersion } from "../core/versions.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	GTV,
@@ -32,7 +33,7 @@ import { setReputation } from "./BGCommon.js";
 import { getCharGenWindow, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
-import { hasTOB, isBGEE, isBGT, isTOB } from "./GameCheck.js";
+import { hasTOB, isBGEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import {
 	addClassAbilities,
 	getClassRowName,
@@ -89,7 +90,8 @@ export function onLoad(svc) {
 	resolveClassAbilities(myChar, className, svc);
 
 	// alignment based bhaal powers are added in FixInnates later unless we're starting with SoA
-	if (svc.getVar("oldgame") === 1 && !isBGEE(svc)) {
+	// (port addition: The Black Pits' gladiator is no Bhaalspawn)
+	if (svc.getVar("oldgame") === 1 && !isBGEE(svc) && !isBlackPits(svc)) {
 		const alignmentAbbrev = tables.Aligns.findTableValue("VALUE", myChar.getStat(IE.IE_ALIGNMENT));
 		addClassAbilities(myChar, "abstart", 6, 6, alignmentAbbrev, svc);
 	}
@@ -164,6 +166,24 @@ export function customizeChar(myChar, svc) {
 	myChar.StrRefs[Verbal.Bio] = bioStrRef;
 }
 
+/**
+ * Port addition: TBPPARTY.2DA is The Black Pits' default party, one creature per slot. The player's
+ * own character holds slot 1, so its row is skipped and the rest join at their authored slots.
+ */
+export function joinBlackPitsParty(svc) {
+	const table = svc.loadTable?.("tbpparty") ?? svc.gameData?.loadTable?.("tbpparty", true);
+	if (!table) {
+		Log(LogLevel.ERROR, "CharGenEnd", "The Black Pits: the tbpparty table is missing");
+		return;
+	}
+	for (let row = 1; row < table.getRowCount(); row++) {
+		const ref = table.queryField(row, "CHAR");
+		if (!ref || ref === "*") continue;
+		if (svc.createPlayer(ref, (row + 1) | 0x8000, 0, CREVersion.V1_1) < 0)
+			Log(LogLevel.ERROR, "CharGenEnd", "The Black Pits: {} could not join the party", ref);
+	}
+}
+
 /** RunGame (CharGenEnd.py:112–148). */
 export function runGame(myChar, svc) {
 	// will also add the starting inventory for tob
@@ -172,6 +192,7 @@ export function runGame(myChar, svc) {
 	const playmode = svc.getVar("PlayMode");
 	if (playmode !== null && playmode !== undefined) {
 		call(svc, "saveCharacter", myChar, "gembak");
+		if (isBlackPits(svc)) joinBlackPitsParty(svc);
 		// LETS PLAY!!
 		getCharGenWindow()?.close();
 		// avoid briefly showing the GUI before the bg2 intro cutscene starts; BGT/TUTU

@@ -175,7 +175,7 @@ door outlines. The port combines them with GemRB's Alt and touch draw flags
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1001`), which puts the band far outside
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1006`), which puts the band far outside
 the world viewport — the browser window edge is not the screen edge. The engine default is 5
 (`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
 move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
@@ -515,7 +515,8 @@ Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both 
 - **The pack is chosen by the script, from the screen and the install.** `GUICommon.GetWindowPack()`
   (`GUICommon.py:21–53`) reads `SV_WIDTH`/`SV_HEIGHT`, `GameCheck.IsPST/IsBG1/IsAnyEE`,
   `HasWideScreenMod()` and `HasResource(pack, RES_CHU, 1)`, and returns `GUIW20` (h≥1500) → `GUIW19`
-  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
+  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200; in the port only without `GUIW10`, see the
+  [message window](message-window-and-action-bar.md)) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
   `GUIW08` @600 → the family default (`GUIWORLD` for PST, `GUIW` otherwise); a wide-screen-modded
   non-BG1/PST install always takes `GUIW10`. The port now answers this from both GUI facades
   (`GUICommon.windowPack(svc)`), so a host-less boot resolves the same pack a hosted one does, and the

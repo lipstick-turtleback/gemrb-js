@@ -203,6 +203,7 @@ import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
+	GAME_FRAME,
 	loadHudWindows,
 	openHudCanvas,
 	prepareHudWindowManager,
@@ -412,22 +413,21 @@ async function boot(gameFilesystem, label, source = {}) {
 	// through reportBootFailure (rule 12).
 	if (!video) {
 		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-		// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
+		// GAME_FRAME is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
 			backend: params.get("sdl") ?? "webgl",
 			SDL: sdl,
-			width: 1024,
-			height: 768,
+			width: GAME_FRAME.w,
+			height: GAME_FRAME.h,
 			config: new CoreSettings(),
 		});
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
-	// Keep GUIW10's authored frame. Viewport changes only affect the host letterbox.
+	// Viewport changes only affect the host letterbox.
 	const stage = document.getElementById("stage");
-	const frameWidth = 1024;
-	const frameHeight = 768;
+	const { w: frameWidth, h: frameHeight } = GAME_FRAME;
 	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
 		if (video.resize) video.resize(frameWidth, frameHeight);
 		else
@@ -442,13 +442,17 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 	}
 	canvas.style.imageRendering = "pixelated";
-	const fitCanvas = () => fitCanvasToStage(canvas, stage);
+	// Fit the video mode, not the canvas: boot resizes the canvas only when it creates the display.
+	const fitCanvas = () => fitCanvasToStage(canvas, stage, GAME_FRAME);
 	fitCanvas();
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon
 	// as the video mode is set, so the start menu, chargen and loading screens are
 	// post-processed too (the chain draws on its own frame tick, shader-post.js).
-	const initialShader = params.get("shader") ?? persistedShaderChoice();
+	// Until the player chooses, sharp bilinear: the frame rarely fits the screen by a whole
+	// factor, and nearest scaling then draws letter strokes at uneven widths.
+	const initialShader =
+		params.get("shader") ?? (persistedShaderChoice() || "sharp-bilinear-simple");
 	if (!shaderPost && initialShader && initialShader !== "off") {
 		if (shaderEl) shaderEl.value = initialShader;
 		await applyShaderPost(initialShader);
@@ -506,7 +510,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// GemRB.cfg Width/Height (InterfaceConfig.h:81–82): upstream builds the display
 			// from these (Interface.cpp:458–466), so GetSystemVariable(SV_WIDTH/SV_HEIGHT)
 			// always names the real screen. The host's display is the frame above; leaving
-			// them unset reported 640×480 on a 1024×768 screen, and GUIOPTExtra's
+			// them unset reported 640×480 on a larger screen, and GUIOPTExtra's
 			// full-screen "Hidden options" window shrank to 640×480 and scrolled its content
 			// out of view.
 			Width: frameWidth,
@@ -918,6 +922,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				saveSlot,
 				debugMode,
 				randomHero,
+				blackPits: params.get("campaign") === "blackpits",
 				startArea,
 				onSaveQueued: () => {
 					setStatus("loading saved campaign…");

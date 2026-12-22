@@ -235,6 +235,25 @@ for (const [label, opts, check] of [
 			assert.ok(entry.pc.AreaName, "CharGenEnd placed the hero");
 		},
 	],
+	[
+		"?hero=random&campaign=blackpits",
+		{ randomHero: true, blackPits: true, rand: seeded(3) },
+		(eng, entry) => {
+			// STARTBP.2DA (area, point, XP) and TBPPARTY.2DA rows 1–5 beside the player's hero.
+			assert.equal(entry.pc.getBase(IE.IE_XP), 500000);
+			assert.deepEqual(eng.game.pcs.map((pc) => pc.getName()).slice(1), [
+				"Tyras",
+				"Mireille",
+				"Vidania",
+				"Rurik",
+				"Zeris",
+			]);
+			for (const pc of eng.game.pcs) {
+				assert.equal(pc.AreaName, "OH8000");
+				assert.deepEqual([pc.Pos.x, pc.Pos.y], [2, 2]);
+			}
+		},
+	],
 ]) {
 	test(`BG2:EE ${label} enters through DevStart → DevSetup → QF_ENTERGAME`, { skip }, async (t) => {
 		t.after(() => resetCommonTables());

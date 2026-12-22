@@ -166,6 +166,15 @@ export function isTOB(svc) {
 	return Boolean(svc?.hasResource?.("worldm25", RES.RES_WMP)) && svc?.getVar?.("oldgame") === 0;
 }
 
+/**
+ * Whether the campaign being started is BG2:EE's The Black Pits II. Port addition (owner request
+ * 2026-12-23): GemRB leaves its menu button unwired (Start.py:60), so the port follows the game's
+ * own data instead — STARTBP.2DA (area, position, XP) and TBPPARTY.2DA (the default party).
+ */
+export function isBlackPits(svc) {
+	return svc?.getVar?.("BlackPits") === 1;
+}
+
 /** UsesBG2GUI (GameCheck.py:68–69). */
 export function usesBG2GUI(svc) {
 	const t = gameType(svc);

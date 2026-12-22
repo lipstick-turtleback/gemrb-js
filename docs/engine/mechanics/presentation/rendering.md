@@ -172,8 +172,11 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   always draws the overlay.
 - **Output = the displayed size in device pixels**, read from the canvas's
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
-  1024×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
+  1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
   shrink it, which turned CRT scanlines into moiré.
+- **Default.** Without a saved choice the host uses `sharp-bilinear-simple`: whole-number enlargement,
+  then a smooth reduction to the display. The frame is rarely shown at a whole-number scale, and
+  nearest-pixel scaling then gives letters strokes of uneven width.
 - **Placement.** The overlay copies the canvas's rect inside the stage. The host
   letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
   without resizing it. The stage is observed as well as the canvas (HOST-4).
@@ -182,7 +185,7 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   world. The world loop also calls `render()` right after `SwapBuffers`; the tick then
   skips that frame. The saved choice is applied as soon as the video mode is set.
 - **Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps
-  (TIS/BAM/MOS) composited on GUIW10's fixed 1024×768 frame (Video.cpp:54–69). Supersampling
+  (TIS/BAM/MOS) composited on a fixed 1366×768 frame (Video.cpp:54–69). Supersampling
   would repeat each source pixel, and downsampling gives back the same image, so there
   is nothing to gain. Changing the frame size is engine presentation (rule 13). Quality
   comes from how the finished frame is reconstructed at display resolution, which is

@@ -153,19 +153,24 @@ export const PROVISIONAL_FIGHTER = Object.freeze({
 /**
  * The recipe DevStart/DevSetup read from `svc.devEntry`.
  * @param {object} eng boot result
- * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean,
+ * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean, blackPits?: boolean,
  *   startArea?: string|null, onSaveQueued?: (save: object) => void, rand?: () => number }} opts
  */
 export function devEntryRecipe(eng, opts) {
 	const { saveSlot = null, debugMode = false, randomHero = false, startArea = null } = opts;
+	const { blackPits = false } = opts; // ?campaign=blackpits: Start.runBlackPits' variables
 	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart queues the slot (SetupLoadGame),
 	// starts the load screen and enters; HandleFlags loads it (boot-order slice 3).
 	if (saveSlot) return { saveSlot, onSaveQueued: opts.onSaveQueued };
 	if (randomHero)
 		return {
 			// The ported chargen laws with random picks; CharGenEnd raises EnterGame itself.
-			setupParty: async () =>
-				(await rollRandomHero(eng, { rand: opts.rand, campaignReady: true })) ? "script" : false,
+			setupParty: async (svc) => {
+				if (blackPits) svc.setVar("BlackPits", 1);
+				return (await rollRandomHero(eng, { rand: opts.rand, campaignReady: true }))
+					? "script"
+					: false;
+			},
 		};
 	return { setupParty: async () => buildHostParty(eng, { debugMode, startArea }) };
 }

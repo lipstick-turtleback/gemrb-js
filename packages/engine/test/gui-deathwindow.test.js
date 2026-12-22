@@ -75,7 +75,7 @@ test("DeathWindowEnd plays deathand, pauses and shows window 17 (GUIWORLD.py:119
 	assert.deepEqual(svc.trace.slice(0, 3), [
 		["movie", "deathand", 1],
 		["pause", 1, 3],
-		["load", 17, "GUIW08", WindowPosition.Bottom | WindowPosition.Hmid],
+		["load", 17, "GUIW08", WindowPosition.Centered],
 	]);
 	assert.equal(svc.controls[0x0fffffff].text, "s16498");
 	assert.equal(svc.controls[1].text, "s15590");

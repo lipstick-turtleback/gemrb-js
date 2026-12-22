@@ -77,6 +77,9 @@ rule 12 forbids dropping such lines.
 
 ## The real-data pass (`chu:live`)
 
+`--size WxH` sets the frame, so `--size 1366x768` audits the shipped host's. The summary's
+"off centre" lines name every window that is neither centred nor at a screen edge.
+
 `chu-gallery` renders the authored CHU record: backdrop, control art, authored
 geometry. It cannot tell you whether the panel shows the right _content_ or
 whether a button works, because nothing has run. `chu:live` closes that gap:

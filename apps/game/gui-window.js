@@ -81,6 +81,13 @@ import {
 	WindowPosition,
 } from "@grb/engine";
 
+/**
+ * The game's video mode (owner decision, 2026-12-23). GemRB takes it from GemRB.cfg Width/Height
+ * (InterfaceConfig.h:81–82). 768 is the lowest height the EE windows are authored for. The HUD
+ * stays GUIW10 at this width (getWindowPack in GUICommon.js).
+ */
+export const GAME_FRAME = Object.freeze({ w: 1366, h: 768 });
+
 export function createSaveWindowServices(eng, saves, runSave) {
 	const unavailable = (operation, name) => {
 		mainLogger.warning("GUI", `Save window ${operation} unavailable for '{}'`, name);
@@ -377,6 +384,10 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 				hasResource: facade.hasResource,
 				getImage: facade.getImage,
 				getSprite: (...args) => facade.getSprite(...args),
+				// MWinBG picks the frame art by pack; without it the log drew the 1170-px art of the
+				// wide packs, cut off at this window's right edge (MWIN-ART-1).
+				getWindowPack: () => chuName,
+				getFont: (ref) => facade.getFont(ref),
 				isAnyEE: eng.isEE,
 			},
 			// The panes MessageWindow.py:44–63 creates itself; the host mounts them and
