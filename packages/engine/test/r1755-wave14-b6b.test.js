@@ -140,15 +140,16 @@ test("r1755 S5-12: StringSizeWidth's advance is an ieWord, so kerning wraps (Fon
 	assert.equal(font.stringSizeWidth("AA"), 1 + 65532, "1 - 5 wraps to 65532");
 });
 
-test("r1755 S4-03: the three undecoded CRE signatures are refused by name (CREImporter.cpp:452–471)", () => {
-	// The decoder reads CRE V1.0 and V1.2 (EE-RES-1); upstream's Open also knows V2.2/V9.0/V0.0.
+test("r1755 S4-03: the two undecoded CRE signatures are refused by name (CREImporter.cpp:452–471)", () => {
+	// The decoder reads CRE V1.0, V1.2 (EE-RES-1) and V2.2 (PST-SAVE-2, r2188); upstream's Open
+	// also knows V9.0/V0.0.
 	// The refusal names the versions it wants and logs, so the header's "verified" scope is enforced.
 	const sig = (s) => {
 		const bytes = new Uint8Array(8 + 16);
 		for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
 		return { name: `cre-${s.trim()}`, bytes };
 	};
-	for (const version of ["CRE V2.2", "CRE V9.0", "CRE V0.0"]) {
+	for (const version of ["CRE V9.0", "CRE V0.0"]) {
 		const lines = [];
 		toggleLogging(true);
 		addLogWriter({
@@ -172,7 +173,7 @@ test("r1755 S4-03: the three undecoded CRE signatures are refused by name (CREIm
 			setMainLogLevel(previous);
 		}
 		assert.ok(
-			lines.some((l) => l.includes("only 'CRE V1.0' and 'CRE V1.2' are decoded")),
+			lines.some((l) => l.includes("only 'CRE V1.0', 'CRE V1.2' and 'CRE V2.2' are decoded")),
 			`${version}: rule 12 wants the refusal in the console — ${lines.join(" | ")}`,
 		);
 	}

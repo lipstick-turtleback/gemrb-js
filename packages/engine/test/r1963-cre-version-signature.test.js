@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UnsupportedFormatError } from "../src/core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { CREVersion } from "../src/core/versions.js";
@@ -44,7 +44,9 @@ test("r1963 a V1.0 signature maps to V1.0, and TotSCEFF promotes it to BG2's V1.
 
 test("r1963 an undecoded signature is refused by name, not silently claimed as V1.0", () => {
 	// V1.2 (and PST:EE's V1.1) now map to CREVersion.V1_2 (EE-RES-1, pinned in cre-v1-2.test.js)
-	for (const signature of ["CRE V2.2", "CRE V9.0", "CRE V0.0"]) {
+	// V2.2 maps to CREVersion.V2_2 since PST-SAVE-2 (r2188-cre-v2-2-reader.test.js)
+	assert.equal(creVersionFromSignature("CRE V2.2"), CREVersion.V2_2);
+	for (const signature of ["CRE V9.0", "CRE V0.0"]) {
 		const lines = captureLogs(() => {
 			assert.throws(
 				() => creVersionFromSignature(signature, 1),
@@ -61,18 +63,31 @@ test("r1963 an undecoded signature is refused by name, not silently claimed as V
 	}
 });
 
-test("r1963 parseCre still refuses a non-V1.0 body with a logged, named error", () => {
-	// a CRE V2.2 signature and nothing else: the refusal must happen on the signature, before any
-	// field is read (it is the IWD2 layout this port does not decode yet)
+test("r1963 parseCre still refuses an undecoded body with a logged, named error", () => {
+	// a CRE V9.0 signature and nothing else: the refusal must happen on the signature, before any
+	// field is read (IWD's layout is not decoded yet)
+	const bytes = new TextEncoder().encode("CRE V9.0");
+	const lines = captureLogs(() => {
+		assert.throws(
+			() => parseCre({ name: "IWDTEST", bytes }),
+			(error) => error instanceof UnsupportedFormatError && /CRE V9\.0/.test(error.message),
+		);
+	});
+	assert.equal(lines.length, 1);
+	assert.match(lines[0].message, /only 'CRE V1\.0', 'CRE V1\.2' and 'CRE V2\.2' are decoded/);
+});
+
+test("PST-SAVE-2: a truncated CRE V2.2 is refused by name, with one log line", () => {
 	const bytes = new TextEncoder().encode("CRE V2.2");
 	const lines = captureLogs(() => {
 		assert.throws(
 			() => parseCre({ name: "IWDTEST", bytes }),
-			(error) => error instanceof UnsupportedFormatError && /CRE V2\.2/.test(error.message),
+			(error) =>
+				error instanceof BinaryFormatError && /CRE V2\.2 IWDTEST is 8 bytes/.test(error.message),
 		);
 	});
 	assert.equal(lines.length, 1);
-	assert.match(lines[0].message, /only 'CRE V1\.0' and 'CRE V1\.2' are decoded/);
+	assert.match(lines[0].message, /its fixed part needs 1582/);
 });
 
 test("r1963 importCreature reports the parsed body's own version (writer layout input)", () => {

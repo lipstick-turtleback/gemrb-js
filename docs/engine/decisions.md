@@ -679,3 +679,10 @@ verbatim when this log passed 500 lines (rule 7).
 
 - **2026-12-19 · Round 98 · `runfollow` is RunAwayFrom, as GameScript.cpp:922 binds it (r2187).**
   - The port bound upstream's RunFollow body, which upstream registers nowhere. It now maps the name to RunAwayFrom with RunAwayFrom's flags and deletes the unregistered body (ACTION-REG-1, rule 11). No EE install lists the action, so no live script changes.
+
+- **2026-12-19 · Round 99 · IWD2's CRE V2.2 is read as GetActorIWD2 reads it (r2188).** [CRE V2.2](mechanics/resources/cre-v2-2.md)
+  - First half of the P1 row PST-SAVE-2 (owner priority, 2026-12-19). `parseCre` accepts the signature. `parseIwd2Body` reads the body in `GetActorIWD2`'s order (`CREImporter.cpp:1463–1681`) and keeps each stat write as a `[stat, value]` pair. `importCreature` replays those pairs, resolves the 75 spell pages through the new `resolveSpellIndex` (`:241–328`) and `getIWD2Spellpage` (`:1401–1461`), and sizes the inventory to 50 slots (`:902`).
+  - None of the BG-only branches apply (the spec's §5), and each has a "does not take the BG branch" pin. The class-level stats are not contiguous; the pins caught a `+ i` loop that would have scattered them.
+  - Self-review found two gaps the first test hid by preparing the state itself. Nothing in the import path called `initSpellbook`, so every page would have resolved against empty lists; `importCreature` now calls it, as the constructor does (`:424–426`). A `CHR V2.2` header would have been read with BG's 4 + 3 quick slots; it now uses IWD2's 8 + 9 layout (`:477–501`, `:619–700`).
+  - Two logged deviations: the port seeks to each page's stored offset where upstream asserts its position, and it refuses a body shorter than 1582 bytes before reading any field.
+  - The writer (2c) is still open: `exportCreature` refuses V2.2 with a logged error, so PST-SAVE-2 and CRE-27-3 stay open.

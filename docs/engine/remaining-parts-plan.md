@@ -1437,7 +1437,7 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:1137–1161` — MC flags, `EA_EVILCUTOFF`, the difficulty margin, the ar6104 `Troll_11` hack). The
    `RULES_3ED` pin found and fixed `SC-1` (`found-issues.md`): a nameless CRE carried `undefined` as its
    script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the named
-   `UnsupportedFormatError` (`CREImporter.js:752–755`). **Split r1963** into three sub-items, because
+   `UnsupportedFormatError` (`CREImporter.js:956–959`). **Split r1963** into three sub-items, because
    the design work showed the layout cannot be ported blind:
    - **2a — the layout spec (DONE r1963).** [`mechanics/resources/cre-v2-2.md`](mechanics/resources/cre-v2-2.md) carries the whole
      record: the dispatch table (`CREImporter.cpp:461,479–489,874–906`), the fixed part byte by byte
@@ -1447,7 +1447,9 @@ The order follows AGENTS.md "Default target and sequencing".
      the stored signature (`creVersionFromSignature`, pinned by
      `r1963-cre-version-signature.test.js`) so a future V2.2 body can never be written back with the
      BG2 layout.
-   - **2b — the reader (layout settled 2026-12-13; implementation open).** The two-byte
+   - **2b — the reader (DONE r2188, 2026-12-19; layout settled 2026-12-13).** `parseCre` decodes
+     `CRE V2.2` through `parseIwd2Body` and `importCreature` applies it, as the spec's §6 describes
+     (`r2188-cre-v2-2-reader.test.js`). The two-byte
      disagreement this item used to wait on is closed: the spec's §4 sums GemRB's own reads
      (`CREImporter.cpp:1599–1602`, `core/Scriptable/Actor.h:351–352`) and lands EA at **892**, the
      global/local ids at 904/906 and the scripting name at 908, matching NearInfinity — so no IWD2
@@ -1455,7 +1457,7 @@ The order follows AGENTS.md "Default target and sequencing".
      item 6's exit criteria need.**
    - **2c — the writer** (`PutActorIWD2`/`PutHeader` V2.2), after 2b's byte fidelity is pinned.
 
-   Until 2b, the reader refuses `CRE V2.2` with a logged, named error rather than half-decoding it.
+   Until 2c, `exportCreature` refuses a V2.2 actor with a logged, named error rather than writing BG's layout.
 
 3. **IWDOpcodes depth** (1,687 LOC left) — **coverage verified complete r1963b; depth only.**
    Measured line-aware against `IWDOpcodes.cpp:162–311`: 113 registered = 113 active upstream rows (the
@@ -1728,8 +1730,7 @@ The order follows AGENTS.md "Default target and sequencing".
    **closed with evidence, not code**: all three IWD2 branches are present and pinned by
    `r1887-item-info-window.test.js`'s INV-14 (24891 for IWD2/HoW, 44002 for BG2/EE), INV-16 (the
    description icon skipped on IWD1/IWD2) and INV-17 (`IE_LEVELMAGE` instead of the class name) — 13/13
-   green. What is left for the IWD2 item overall is `CRE V2.2` (item 2b, blocked on an IWD2:EE install
-   for one byte sample) and the live-boot exit criteria, which need the same install.
+   green. What is left for the IWD2 item overall is the `CRE V2.2` writer (item 2c; the reader landed in r2188) and the live-boot exit criteria, which need the same install.
 
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.

@@ -5192,6 +5192,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2188-cre-v2-2-reader",
+			"source": "plugins/CREImporter/CREImporter.cpp:1401-1681",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
+			"status": "verified",
+			"round": 2188,
+			"notes": "CRE V2.2 (IWD2) reader: GetActorIWD2, GetIWD2Spellpage, ResolveSpellIndex (PST-SAVE-2 reader half; writer open).",
+			"tests": [
+				"packages/engine/test/r2188-cre-v2-2-reader.test.js"
+			]
+		},
+		{
 			"id": "r2187-runfollow-binding",
 			"source": "core/GameScript/GameScript.cpp:922",
 			"target": "packages/engine/src/core/GameScript/ActionLinks.js",
