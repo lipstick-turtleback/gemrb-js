@@ -228,7 +228,7 @@ export function updateMageWindow(window, svc) {
  * ToggleSpellWindow / OpenSpellWindow (GUIMG.py:112–113) — the GUIMG:3 page as the top
  * window, without pausing (PST's loader passes none of the pause arguments).
  */
-export function toggleSpellWindow(btn, svc) {
+export function toggleSpellWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		3,
@@ -239,7 +239,7 @@ export function toggleSpellWindow(btn, svc) {
 	)(btn);
 }
 
-export function openSpellWindow(btn, svc) {
+export function openSpellWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		3,

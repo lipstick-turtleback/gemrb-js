@@ -40,11 +40,11 @@ class Bytes {
 		for (let i = 0; i < text.length; i++) this.data[at + i] = text.charCodeAt(i);
 		return this;
 	}
-	/** MOS V1 palette entry: r, g, b, a in file order. */
+	/** MOS V1 palette entry: b, g, r, a in file order (MOSImporter.cpp:164–167). */
 	color(at, r, g, b, a = 0) {
-		this.u8(at, r)
+		this.u8(at, b)
 			.u8(at + 1, g)
-			.u8(at + 2, b)
+			.u8(at + 2, r)
 			.u8(at + 3, a);
 		return this;
 	}

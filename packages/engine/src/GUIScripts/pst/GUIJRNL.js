@@ -125,7 +125,7 @@ export function initJournalWindow(journalWindow, svc) {
 }
 
 /** ToggleJournalWindow / OpenJournalWindow (pst/GUIJRNL.py:71) — top window 0. */
-export function toggleJournalWindow(btn, svc) {
+export function toggleJournalWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		WINDOW_ID,
@@ -136,7 +136,7 @@ export function toggleJournalWindow(btn, svc) {
 	)(btn);
 }
 
-export function openJournalWindow(btn, svc) {
+export function openJournalWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		WINDOW_ID,

@@ -185,7 +185,7 @@ See [test data locations](../../README.md#test-data-locations).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1102`, flag at
-  `core/Map.h:97`; port `plugins/AREImporter/AREFormat.js:298,359`).
+  `core/Map.h:97`; port `plugins/AREImporter/AREFormat.js:314,375`).
 
 The original BG2 executable keeps the same graph; GemRB is a faithful clone
 of it.

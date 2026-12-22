@@ -220,7 +220,7 @@ export function updatePriestWindow(window, svc) {
 }
 
 /** TogglePriestWindow / OpenPriestWindow (GUIPR.py:114–115) — GUIPR:3, no pausing. */
-export function togglePriestWindow(btn, svc) {
+export function togglePriestWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		3,
@@ -231,7 +231,7 @@ export function togglePriestWindow(btn, svc) {
 	)(btn);
 }
 
-export function openPriestWindow(btn, svc) {
+export function openPriestWindow(svc, btn = null) {
 	return createTopWinLoader(
 		svc,
 		3,

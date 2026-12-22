@@ -174,15 +174,15 @@ export function doSingleAction(svc, btn) {
 	const i = controlValue(btn); // :74
 	openFloatMenuWindow(svc); // :75 — the press closes the wheel first
 	if (i === 0) return openMapWindow(svc);
-	if (i === 1) return openJournalWindow(null, svc);
+	if (i === 1) return openJournalWindow(svc);
 	if (i === 2) return openInventoryWindow(svc, null);
 	if (i === 3) return openRecordsWindow(svc); // :83 — GUIREC.OpenRecordsWindow()
 	if (i === 4) {
 		const pc = svc.gameGetFirstSelectedPC?.(); // :85
 		const className = getClassRowName(pc, -1, null); // :86
 		// :87–90 — the mage book for classes whose CLERICSPELL cell is "*"
-		if (classSkillsValue(svc, className, "CLERICSPELL") === "*") return openSpellWindow(null, svc);
-		return openPriestWindow(null, svc);
+		if (classSkillsValue(svc, className, "CLERICSPELL") === "*") return openSpellWindow(svc);
+		return openPriestWindow(svc);
 	}
 	return undefined;
 }

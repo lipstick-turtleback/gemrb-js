@@ -5200,6 +5200,39 @@
 	},
 	"entries": [
 		{
+			"id": "r2193-mos-v1-bgra",
+			"source": "plugins/MOSImporter/MOSImporter.cpp:112-170",
+			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"status": "verified",
+			"round": 2193,
+			"notes": "MOS V1 palettes are BGRA (red_mask 0x00ff0000); reverts r1711 S2-01 (MOS-1).",
+			"tests": [
+				"packages/engine/test/mos.test.js"
+			]
+		},
+		{
+			"id": "r2192-pstee-first-area",
+			"source": "core/CharAnimations.cpp:101-216",
+			"target": "packages/engine/src/core/Avatars.js",
+			"status": "verified",
+			"round": 2192,
+			"notes": "Avatar side tables read by row index (AVT-1); PST:EE bodies, colour slots, keymap, New Life and the option wheel (PSTEE-8, PSTEE-21 to 25).",
+			"tests": [
+				"packages/engine/test/r2192-pstee-first-area.test.js"
+			]
+		},
+		{
+			"id": "r2191-pst-map-notes",
+			"source": "plugins/AREImporter/AREImporter.cpp:1262-1347",
+			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js",
+			"status": "verified",
+			"round": 2191,
+			"notes": "Classic PST's 532-byte map notes and autonote.ini, read and written; PST:EE keeps BG2's record (UE-RES-8, PSTEE-20).",
+			"tests": [
+				"packages/engine/test/r2191-pst-map-notes.test.js"
+			]
+		},
+		{
 			"id": "r2190-gametype-search-path",
 			"source": "core/Interface.cpp:342-422",
 			"target": "packages/engine/src/core/Resources/game-sources.js",

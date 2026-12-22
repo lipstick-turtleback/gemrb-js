@@ -89,9 +89,7 @@ export class Mos {
 				const blockIdx = by * cols + bx;
 
 				reader.seek(palOffset + blockIdx * 1024, GEM_STREAM_START);
-				// MOSImporter.cpp:137–140 reads the 1024 palette bytes straight into `Color Col[256]`
-				// (a `ieByte r,g,b,a` struct), so the file's first byte IS red — no channel swap. The
-				// former `fromBGRA` swapped R and B, tinting every V1 area page (wave-13 S2-01).
+				// Raw file bytes: the colour key below compares the untouched word.
 				const palette = Palette.fromRGBA(reader.read(1024));
 
 				reader.seek(palOffset + rows * cols * 1024 + blockIdx * 4, GEM_STREAM_START);
@@ -107,9 +105,12 @@ export class Mos {
 					for (let x = 0; x < bw; x++) {
 						const p = pixels[srcRow + x] * 4;
 						const d = destRow + x * 4;
-						rgba[d] = pal[p];
+						// MOSImporter.cpp:148–154 copies the four file bytes, and :164–167 names the
+						// THIRD one red (red_mask 0x00ff0000): the palette is BGRA, whatever the
+						// `Color` members it passes through are called (MOS-1).
+						rgba[d] = pal[p + 2];
 						rgba[d + 1] = pal[p + 1];
-						rgba[d + 2] = pal[p + 2];
+						rgba[d + 2] = pal[p];
 						// MOSImporter.cpp:154 copies `Col[*bp].a` into the pixel and :167–169
 						// publish `HasColorKey/ColorKey = green_mask` on a format whose amask is
 						// **0** — so that alpha byte never reaches a consumer: `ReadRGBA` answers

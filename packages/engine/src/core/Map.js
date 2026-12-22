@@ -2061,12 +2061,11 @@ export class AreaMap extends Scriptable {
 			// hosts without a writable TLK override still render (r1457 wiring).
 			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly, this.services);
 			note.text = textOrStrref;
-			note.unknowns = unknowns;
+			if (unknowns) note.unknowns = [...unknowns]; // else the ctor's `garbage {}` zeros
 			const ref = this.services?.updateString?.(ieStrRef.INVALID, textOrStrref);
 			if (typeof ref === "number" && ref !== ieStrRef.INVALID) note.strref = ref >>> 0;
 		} else {
 			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
-			note.unknowns = unknowns;
 		}
 		this.removeMapNote(point);
 		this.mapnotes.push(note);

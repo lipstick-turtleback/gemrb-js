@@ -265,7 +265,7 @@ box whose top edge sits `heightOffset` above the anchor point:
 `heightOffset = circleSize × 50` for an actor and a flat 100 for every other
 scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
-(`core/Map.js:2730`) walks info points, containers, doors and actors and calls
+(`core/Map.js:2729`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired (`apps/game/main.js:1784–1786`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:726–740`, pinned by
@@ -285,7 +285,7 @@ none. Attack results and roll math remain in the game log
 
 `Actor::Draw` (`Actor.cpp:8670–8848`) supplies the same body draw path for
 party and NPC actors, and both reach it through `Map.drawMap`'s one feet-Y
-sorted painter pass (`Map.js:2400–2517`). Facing, READY/WALK stance selection
+sorted painter pass (`Map.js:2399–2516`). Facing, READY/WALK stance selection
 and the BAM hotspot come from `Actor.draw`'s own frame choice; the port has no
 separate party-body path, and no host-side sprite pass.
 
@@ -334,7 +334,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
-  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2637`), which only
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2636`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,

@@ -195,13 +195,13 @@ export function parseAvatarTables({
 
 /** `stances.2da`: row name = animId, col0 = from stance, col1 = to stance (:158-180). */
 function mergeStanceOverrides(rows, stances) {
-	for (const name of stances.rowNames) {
+	for (const [i, name] of stances.rowNames.entries()) {
 		// CharAnimations.cpp:160–162 — `unsigned int id = 0; valid_unsignednumber(rowName, id)`:
 		// a malformed row name leaves id at 0, so that row still receives the StanceOverride
 		// write (row 0's AnimID is 0). The port defaulted to -1, which broke out of the sorted
 		// scan immediately and silently dropped the override.
 		const id = num(name, 0);
-		const f = stances.getRow(name);
+		const f = stances.getRowByIndex(i); // rows repeat an id (0x2e in pst): never by name
 		if (!f) continue;
 		const s1 = num(f[0], -1);
 		const s2 = num(f[1], -1);
@@ -230,8 +230,8 @@ function mergeStanceOverrides(rows, stances) {
 
 /** `shadows.2da`: row name = animId, col0 = shadow BAM resref (:181–197). */
 function mergeShadowAnimations(rows, shadows) {
-	for (const name of shadows.rowNames) {
-		const f = shadows.getRow(name);
+	for (const [i, name] of shadows.rowNames.entries()) {
+		const f = shadows.getRowByIndex(i);
 		if (!f) continue;
 		// valid_unsignednumber leaves id = 0 on a junk row name (:186)
 		const id = num(name, 0);
@@ -247,8 +247,8 @@ function mergeShadowAnimations(rows, shadows) {
 
 /** `wingbuff.2da`: row name = animId, col0 = flags OR-ed into the row (:199–216). */
 function mergeWingBuff(rows, wingbuff) {
-	for (const name of wingbuff.rowNames) {
-		const f = wingbuff.getRow(name);
+	for (const [i, name] of wingbuff.rowNames.entries()) {
+		const f = wingbuff.getRowByIndex(i);
 		if (!f) continue;
 		const flags = num(f[0], 0);
 		const id = num(name, 0); // valid_unsignednumber leaves id = 0 on junk (:204)
@@ -262,9 +262,10 @@ function mergeWingBuff(rows, wingbuff) {
 	}
 }
 
-/** `bloodclr.2da`: [value, rmin, rmax, flags] applied over [rmin..rmax] (:127-157). */
+/** `bloodclr.2da`: [value, rmin, rmax, flags] applied over [rmin..rmax] (:127-157). Row names
+ * repeat (MSKEL, PURPLE, …), so every merge here reads `QueryField(i, …)` by index as upstream does. */
 function mergeBloodColors(rows, bloodclr) {
-	for (const f of bloodclr.rowNames.map((n) => bloodclr.getRow(n))) {
+	for (const f of bloodclr.rowNames.map((_, i) => bloodclr.getRowByIndex(i))) {
 		if (!f) continue;
 		const def = bloodclr.defaultValue ?? "0";
 		const value = num(f[0] ?? def, 0);
@@ -295,7 +296,7 @@ function mergeBloodColors(rows, bloodclr) {
 /** `walksnd.2da`: [sound, rmin, rmax, range] applied over [rmin..rmax] (:128–154).
  * A "*" sound cell clears the sound and zeroes the range (IsStar, :140–143). */
 function mergeWalkSounds(rows, walksnd) {
-	for (const f of walksnd.rowNames.map((n) => walksnd.getRow(n))) {
+	for (const f of walksnd.rowNames.map((_, i) => walksnd.getRowByIndex(i))) {
 		if (!f) continue;
 		let value = f[0] ?? "";
 		const rmin = num(f[1], 0);

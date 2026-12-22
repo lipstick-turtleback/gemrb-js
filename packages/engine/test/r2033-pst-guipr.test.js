@@ -478,8 +478,8 @@ test("TogglePriestWindow/OpenPriestWindow load GUIPR:3 as the top window (:114â€
 	resetPstPriestWindow();
 	const svc = makeSvc();
 	captureLogs(() => {
-		togglePriestWindow(null, svc);
-		openPriestWindow(null, svc);
+		togglePriestWindow(svc);
+		openPriestWindow(svc);
 	});
 	assert.deepEqual(
 		svc.loaded.map((w) => w.name),

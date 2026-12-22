@@ -290,7 +290,7 @@ Pick-mode door click runs `GameControl::TryToPick`
   the sender's radius (`Core.cpp:44`, `Actions.cpp:6620`); any other type
   → release (`:2552–2554`). In range, `TryPickLock` runs **only when
   `IsLocked()`** (`:2558–2561`) — door/container dispatch per §7 with the
-  mount's strings (container custom fail = ARE `openFailureText` (`AREFormat.js:608`), else
+  mount's strings (container custom fail = ARE `openFailureText` (`AREFormat.js:624`), else
   `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
   ToggleDoor (`:2564–2566`). `SetWait(1)` + release (`:2568–2569`).
 - **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): **landed

@@ -20,6 +20,14 @@ import { UNHARDCODED_BG2EE } from "./bg2ee.js";
 import { UNHARDCODED_PST } from "./pst.js";
 
 /**
+ * GUI BAMs PST:EE ships at a multiple of their size on the classic CHU windows this profile opens
+ * (the IWDEE_GUI_ART_SCALE law, r2303). FLAG1 holds the map note pins at 148×165; the same two
+ * pins are RONOTE.BMP and USERNOTE.BMP at 18×20, exactly an eighth, which is what classic PST
+ * draws (AREImporter.cpp:1283–1290).
+ */
+export const PSTEE_GUI_ART_SCALE = Object.freeze({ FLAG1: 8 });
+
+/**
  * PSTEE-6: the gemrb.ini keys PST:EE's data decides against classic PST's
  * (audit-pstee-flags-2026-12-14.md). PST:EE is the EE engine: PVRZ-backed TIS (upstream reads
  * them only under HasEEEffects, TISImporter.cpp:45), a GAM V2.0 with the EE fields
@@ -346,12 +354,70 @@ function psteeItemtype(pstText, bg2eeText) {
 	return `${out.join("\n")}\n`;
 }
 
+/**
+ * PSTEE-8: PST:EE has no keymap.ini, and without one every button of the option wheel is dead,
+ * not only the keys: `Button.SetHotKey (Index, True)` is what gives them their action
+ * (MenuWindow.py:64–80, GUIScript.cpp:2986–2996). Upstream ships a file for its own EE games
+ * (`unhardcoded/bg2ee/keymap.ini`); this is PST:EE's, with the names and default keys of the
+ * `keybindings` table in its BGEE.LUA. Rows with no default key, and rows for screens only its own
+ * `.menu` UI has (equipment, quick loot, combat log), are left out.
+ */
+const PSTEE_KEYMAP = `[Keymap]
+Inventory = I
+Journal = J
+Map = M
+Mage Spells = W
+Priest Spells = P
+Options = O
+Character Stats = S
+Return To Game = G
+Attack = A
+Quick Load = L
+Quick Save = Q
+Location = X
+Center Character = C
+Toggle Always Run = R
+`;
+
+/**
+ * PSTEE-21: classic PST numbers its animations 0x00–0x62 and three static ones 0x2000–0xf000;
+ * PST:EE keeps the numbers but moves them to 0xF000–0xF062, the Pillar of Skulls to 0xF100 and the
+ * Iron Golem to 0xF101 (its ANIMATE.IDS; NearInfinity's avatars-pstee.2da). `CharAnimations`' floor
+ * lookup (CharAnimations.cpp:627–640) folds only 0x6000 and 0xe000 to one byte, so on pst's table
+ * 1 077 of PST:EE's 1 093 creatures ended on its last row, 0xf000, and drew as the Pillar.
+ *
+ * The numbered rows are appended, not moved: every other reader masks the id to one byte and
+ * indexes the table with it (Actor.cpp:5360–5367, Map.cpp:1690–1695), and `RESDATA.INI` sections are
+ * row numbers (CharAnimations.cpp:84–96). PST:EE's own `F0xx.INI` files name the same BAMs as the
+ * classic row of their low byte.
+ */
+function psteeAnimationRows(text) {
+	const moved = new Map([
+		[0x3000, 0xf101],
+		[0xf000, 0xf100],
+	]);
+	const kept = [];
+	const added = [];
+	for (const [index, line] of text.trimEnd().split("\n").entries()) {
+		const id = index < 3 ? Number.NaN : Number(line.match(/^0x[0-9a-f]+/i)?.[0] ?? Number.NaN);
+		const target = id <= 0xff ? id + 0xf000 : moved.get(id);
+		// 0xf000 is the Abishai here, so the Pillar's row may not stay; 0x3000 stays as the floor.
+		if (id !== 0xf000) kept.push(line);
+		if (target !== undefined)
+			added.push(line.replace(/^\S+/, `0x${target.toString(16).toUpperCase()}`));
+	}
+	return `${[...kept, ...added].join("\n")}\n`;
+}
+
 export const UNHARDCODED_PSTEE = Object.freeze({
 	...UNHARDCODED_PST,
 	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
 	"effects.ids": psteeEffectsIds(UNHARDCODED_BG2EE["effects.ids"]),
 	"gemprjtl.ids": psteeGemprjtl(UNHARDCODED_PST["gemprjtl.ids"]),
 	"slottype.2da": psteeSlottype(UNHARDCODED_PST["slottype.2da"]),
+	"keymap.ini": PSTEE_KEYMAP,
+	"avatars.2da": psteeAnimationRows(UNHARDCODED_PST["avatars.2da"]),
+	"stances.2da": psteeAnimationRows(UNHARDCODED_PST["stances.2da"]),
 	// PSTEE-4 (audit-pstee-script-objects-2026-12-14.md): PST:EE's compiled scripts use the BG2/EE
 	// layout. All 133 236 object lines hold 7 IDS fields in BG2's order (ea general race class
 	// specific gender alignmen) plus 5 filters and no rectangle, and no trigger line carries

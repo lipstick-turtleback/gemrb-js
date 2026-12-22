@@ -1011,7 +1011,9 @@ export class CharAnimations {
 			if (type !== PaletteType.MAIN) return; // only do main palette
 			// Colors[6] is the COLORCOUNT stat in PST: the customisable slots, 32 colours
 			// each, from the end of the palette backwards (no more than 6)
-			const colorcount = Math.min(this.Colors[6], 6);
+			// Port extension: PST:EE's creatures have no COLORCOUNT; its animation INI has it.
+			const slots = this.services.getColorSlots?.(this.getAnimationID()) ?? this.Colors[6];
+			const colorcount = Math.min(slots, 6);
 			const size = 32;
 			let dest = 256 - colorcount * size;
 			for (let i = 0; i < colorcount; i++) {

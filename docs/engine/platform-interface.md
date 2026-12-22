@@ -107,7 +107,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2311`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2310`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:

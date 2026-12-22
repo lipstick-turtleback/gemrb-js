@@ -121,8 +121,8 @@ The tile object is the one record whose reader and writer disagree upstream:
 `PutTiles` (`AREImporter.cpp:2493–2508`) writes `openCount` and `closedCount` as
 dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
 more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
-purpose — reader `0x68` (`AREFormat.js:928`), writer `0x6C`
-(`AREFormat.js:1405–1413`) — and the writer half is pinned by
+purpose — reader `0x68` (`AREFormat.js:945`), writer `0x6C`
+(`AREFormat.js:1410–1418`) — and the writer half is pinned by
 `packages/engine/test/are-write.test.js:341`. Consequence: a tile record written
 by GemRB reads back four bytes short per record, so only its count survives a
 round-trip.
@@ -285,7 +285,9 @@ of the loop over three real cycles —
 ### 3.8 Automap notes (`AREImporter.cpp:1262`, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
-builtin notes).
+builtin notes). PST:EE uses this record too. Classic PST has a 532-byte one
+(two point dwords, 500 bytes of text, a readonly dword, five unknown dwords) and an extra
+header dword before `NoteOffset`: [map notes](../world/exploration.md#map-notes-and-the-area-map).
 
 ### 3.9 Rest header
 
@@ -324,7 +326,7 @@ Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
-`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:620`,
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:705`,
 `AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
 true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:444–454`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.

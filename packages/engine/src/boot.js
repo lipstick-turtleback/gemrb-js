@@ -368,6 +368,7 @@ import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
 	IWDEE_GUI_ART_SCALE,
+	PSTEE_GUI_ART_SCALE,
 	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -2491,10 +2492,11 @@ export function createAnimationRateLookup(gameType, scheduler) {
 /**
  * Port addition (r2303, IWE-2; decisions.md): per game type, the GUI BAMs shipped at an
  * integer multiple of their CHU size, which the resource cache scales down once
- * (`AnimationFactory.scaleFramesDown`). Only IWD:EE needs one.
+ * (`AnimationFactory.scaleFramesDown`).
  */
 const GUI_ART_SCALE_BY_TYPE = Object.freeze({
 	iwdee: IWDEE_GUI_ART_SCALE,
+	pstee: PSTEE_GUI_ART_SCALE,
 });
 
 const GEMRB_INI_BY_TYPE = Object.freeze({
@@ -3754,12 +3756,46 @@ export async function bootEngine({
 	projectileServices.getPalette32 = palettes32At;
 	projectileServices.getPalette16 = palettes16At; // SetupPalette → SetupPaperdollColours
 
+	// The EE save layout is one property of the game, not two type tests: `HasEEEffects` is
+	// GemRB's own EE flag (GFFlags 13, set by each game's gemrb.ini) and every other EE gate in
+	// this function already reads it. `combined` marks an EE save's single combined TOH table --
+	// a port-side reading of the EE save format, since upstream's CTlkOverride only knows the
+	// TOH/TOT pair (TlkOverride.cpp:23-31); it is not a game-type test there and must not be one
+	// here (GFF-4).
+	const enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS);
+
+	/**
+	 * Port extension: how many 32-colour slots a PST:EE body recolours, from the `clown` and
+	 * `color1`…`color7` keys of its own animation INI (NearInfinity:
+	 * src/org/infinity/resource/cre/decoder/MonsterPlanescapeDecoder.java setColorLocationsIni).
+	 * Its creatures are CRE V1.0, which has no COLORCOUNT; every other game answers null.
+	 * One entry per animation id.
+	 */
+	const colorSlots = new Map();
+	const getColorSlots = (animID) => {
+		if (!enhancedEdition || !hf(GFFlags.ONE_BYTE_ANIMID)) return null;
+		if (!colorSlots.has(animID)) {
+			const ref = animID.toString(16).toUpperCase().padStart(4, "0");
+			const text = scheduler.getTextSync(ref, extToType("ini"));
+			if (!text) logger.message("CharAnimations", `no animation INI ${ref}`);
+			const ini = text ? parseIni(text, ref) : null;
+			const used = new Set();
+			for (let i = 1; ini?.getKeyAsInt("monster_planescape", "clown", 0) && i <= 7; i++) {
+				const at = ini.getKeyAsInt("monster_planescape", `color${i}`, 0);
+				if (at >= 128 && at < 240) used.add(at & 0xf0);
+			}
+			colorSlots.set(animID, used.size);
+		}
+		return colorSlots.get(animID);
+	};
+
 	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const charAnimationsFactory = createCharAnimationsFactory(cache.peekAvatarRows(), {
 		getFactoryResource: (ref) => cache.peekBamFactory(ref),
 		getPalette16: (idx) => palettes16At(idx),
 		getPalette32: (idx) => palettes32At(idx), // PST COLORCOUNT slots (CharAnimations.cpp)
+		getColorSlots,
 		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
 		getMilliseconds,
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
@@ -5235,6 +5271,23 @@ export async function bootEngine({
 		cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D() ?? null;
 
 	/**
+	 * ReadAutonoteINI (AREImporter.cpp:50–57): PST's built-in map notes, a loose file in the game
+	 * folder. Read once per game, like upstream's file-static INInote; a game without the file
+	 * answers null, as every game but classic PST does.
+	 */
+	let autonoteIni;
+	const getAutonoteIni = () => {
+		if (autonoteIni === undefined) {
+			const stream = FileStream.openFile(pathJoin(config.GamePath ?? "", "autonote.ini"));
+			autonoteIni = stream
+				? parseIni(new TextDecoder("windows-1252").decode(stream.read(stream.size)), "autonote")
+				: null;
+			if (!stream) logger.message("AREImporter", "no autonote.ini in the game folder");
+		}
+		return autonoteIni;
+	};
+
+	/**
 	 * The WED/TIS half of AREImporter::GetMap and ChangeMap (AREImporter.cpp:370–431): read
 	 * the day or the `N` night WED into the TileMap, then the door tile indices
 	 * (GetDoorIndices). On a day/night change the doors keep their open state. Returns the
@@ -5418,6 +5471,12 @@ export async function bootEngine({
 				}),
 				mapServices: {
 					gameControl,
+					// AREImporter.cpp:1455–1467 hands the small map to the Map constructor, so PST's
+					// notes (small-map coordinates) can be placed; changeMapTerrain swaps in the
+					// night one afterwards.
+					smallMap: mapImage(record?.header?.wedResRef || name),
+					textEncoding: textEncodingLabel,
+					getAutonoteIni,
 					// Scriptable.cpp:830, Spell.cpp:298 — non-actors also use the core projectile server.
 					spellServices: fxServices,
 					// Map::IsVisible/IsExplored (Map.cpp:2716–2724) and MapControl::DrawSelf
@@ -6031,13 +6090,6 @@ export async function bootEngine({
 
 	// TLKImporter (TLKImporter.cpp:24–452): <TOKEN> resolution over the live game state.
 	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
-	// The EE save layout is one property of the game, not two type tests: `HasEEEffects` is
-	// GemRB's own EE flag (GFFlags 13, set by each game's gemrb.ini) and every other EE gate in
-	// this function already reads it. `combined` marks an EE save's single combined TOH table --
-	// a port-side reading of the EE save format, since upstream's CTlkOverride only knows the
-	// TOH/TOT pair (TlkOverride.cpp:23-31); it is not a game-type test there and must not be one
-	// here (GFF-4).
-	const enhancedEdition = hf(GFFlags.HAS_EE_EFFECTS);
 	const auxOptions = { encoding: textEncodingLabel(), combined: enhancedEdition };
 	tlkImporter = new TLKImporter({
 		// TLKImporter.cpp:83 — the importer's own Open() keeps the dialog.tlk language word,
@@ -7064,8 +7116,16 @@ export async function bootEngine({
 			// GemRB.DisplayString (GUIScript.cpp:12052–12067) without an actor.
 			displayString: (strref, color) =>
 				displaymsg.displayStringRef(strref, color, STRING_FLAGS.SOUND),
+			// GemRB.FillPlayerInfo's GET_ACTOR_GLOBAL: PST's NewLife passes the party slot
+			// (NewLife.py:219), the other chargens the actor.
 			fillPlayerInfo: (pc, large, small, clear = 0) =>
-				guiFillPlayerInfo({ hasFeature: hf }, pc, large, small, clear),
+				guiFillPlayerInfo(
+					{ hasFeature: hf },
+					guiActorOf({ game: gameRef.game }, pc),
+					large,
+					small,
+					clear,
+				),
 			createString: (ref, text) => guiCreateString(ref, text),
 			// Port-only journal-note edit (decisions 2026-12-06, wave 14): GUIJRNL's editor
 			// implements the flow upstream's own Python leaves as a TODO ("too annoying to
@@ -8283,7 +8343,16 @@ export async function bootEngine({
 			MessageWindowGui.toggleMenuWindow();
 			return true;
 		}
-		if (guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true) return true;
+		// The host binds the shared (BG2) pages. A game with its own script of that name runs
+		// that one: `import GUIMA` finds `GUIScripts/pst` first (GUIScript.cpp:13222–13233), so
+		// PST's map button must not open BG2's GUIMAP. The load boundary stays the host's.
+		const ownScript =
+			resolveGuiScriptModule(gameType, moduleName) !== GUI_SCRIPT_MODULES[moduleName];
+		if (
+			(!ownScript || moduleName === "GUILOAD") &&
+			guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true
+		)
+			return true;
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guiload.quickloadpressed") {
 			// GUILOAD.py:169–175 — the `Quick_Load` keymap row. The host gets the first
 			// chance (above): its load boundary is the platform's — the host restarts its
@@ -8308,7 +8377,9 @@ export async function bootEngine({
 		// unwinding the input loop.
 		if (resolveGUIScriptFunction(moduleName, functionName, gameType)) {
 			try {
-				runGUIScript(moduleName, functionName);
+				// A clicked control is its callback's argument (PythonCallbacks.h:139, GUIScript.cpp:2999).
+				if (button) runGUIScript(moduleName, functionName, guiScriptSvc(), button);
+				else runGUIScript(moduleName, functionName);
 			} catch (error) {
 				logger.event(
 					LOG_LEVEL.ERROR,

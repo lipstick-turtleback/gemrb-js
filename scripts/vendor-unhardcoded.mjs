@@ -109,7 +109,7 @@ const BGEE_CORRECTION = [
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
 // the plain shape the loop below emits.
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
-const PSTEE_EXPORT = `export { PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
+const PSTEE_EXPORT = `export { PSTEE_GUI_ART_SCALE, PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
 
 const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)

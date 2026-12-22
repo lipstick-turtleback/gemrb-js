@@ -13,6 +13,7 @@
 // Game::LoadArea's actor placement (ledger: verified). Actor CREs are resolved through
 // GameData (the CREImporter); position/orientation come from the ARE actor stub, not the CRE.
 
+import { AnimationFactory } from "../../core/AnimationFactory.js";
 import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
 import {
 	Ambient,
@@ -36,13 +37,15 @@ import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region, SearchmapPoint, Size } from "../../core/Region.js";
 import { roll as coreRoll } from "../../core/RNG.js";
 import { DOOR_DETECTABLE, DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
+import { stringFromTLK, tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { OwningTileProps, TileProperty, TileProps } from "../../core/TileProps.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
 import { decodeCreEffect, importEffect, putEffectV2 } from "../EFFImporter/EFFImporter.js";
 import { getDoorIndices } from "../WEDImporter/WEDImporter.js";
-import { ARE_V1_0, serializeAre } from "./AREFormat.js";
+import { ARE_V1_0, hasPstMapNotes, serializeAre } from "./AREFormat.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -204,6 +207,98 @@ function areaDifficulty(orig, game) {
 	const high = orig & 0xff00;
 	if (high && avg >= high) level = 4;
 	return level;
+}
+
+/**
+ * PST's note coordinates are in small-map space (AREImporter.cpp:1301–1305, :2378–2380).
+ * Port addition (rule 12): upstream dereferences SmallMap unchecked. Without one the scale is 1
+ * in both directions, so a note still survives a load and save.
+ * @returns {{ map: {w: number, h: number}, small: {w: number, h: number} }}
+ */
+function noteScale(map) {
+	const size = map.getSize();
+	const small = map.SmallMap?.Frame;
+	if (size?.w && size?.h && small?.w && small?.h) return { map: size, small };
+	Log(
+		LogLevel.ERROR,
+		"AREImporter",
+		"{}: no small map to place the map notes with; keeping raw coordinates",
+		map.getScriptName(),
+	);
+	return { map: { w: 1, h: 1 }, small: { w: 1, h: 1 } };
+}
+
+/**
+ * The FLAG1 note markers PST has only as two bitmaps (AREImporter.cpp:1283–1290): cycle 0 is the
+ * built-in note's pin, cycle 1 the player's.
+ */
+function makeNoteFlags(gameData) {
+	if (!gameData?.getFactoryResourceAs) return;
+	if (gameData.getFactoryResourceAs("FLAG1", SClassID.IE_BAM_CLASS_ID, true)) return;
+	const frames = ["RONOTE", "USERNOTE"].map(
+		(ref) => gameData.services?.getImageMgr?.(ref)?.getSprite2D?.() ?? null,
+	);
+	if (frames.includes(null)) {
+		Log(LogLevel.ERROR, "AREImporter", "no FLAG1, RONOTE or USERNOTE to mark map notes with");
+		return;
+	}
+	const cycles = [
+		{ FramesCount: 1, FirstFrame: 0 },
+		{ FramesCount: 1, FirstFrame: 1 },
+	];
+	gameData.addFactoryResource(AnimationFactory, "FLAG1", frames, cycles, [0, 1]);
+}
+
+/** GetAutomapNotes (AREImporter.cpp:1262–1348). */
+function getAutomapNotes(map, notes, hasFeature) {
+	if (!hasPstMapNotes(hasFeature)) {
+		// Port extension: PST:EE (hasPstMapNotes) uses this record, but like classic PST it does
+		// not let the player edit the built-in notes. All 241 of them are colour 0 and FLAG1's two
+		// cycles are the two pins, so classic PST's `readonly ? 0 : 1` (:1314) is read backwards.
+		const pstee = hasFeature(GFFlags.AUTOMAP_INI);
+		for (const n of notes)
+			map.addMapNote(
+				new Point(n.point.x, n.point.y),
+				n.color,
+				n.strref,
+				pstee && n.color === 0, // BG2 allows editing the built-in notes (:1277–1278)
+			);
+		return;
+	}
+
+	makeNoteFlags(map.services.gameData);
+	const autonote = map.services.getAutonoteIni?.() ?? null;
+	const scriptName = map.getScriptName();
+	const count = autonote?.getKeyAsInt(scriptName, "count", 0) ?? 0;
+	if (!notes.length && count <= 0) return;
+
+	const scale = noteScale(map);
+	const toMap = (p) =>
+		new Point(
+			Math.trunc((p.x * scale.map.w) / scale.small.w),
+			Math.trunc((p.y * scale.map.h) / scale.small.h),
+		);
+	// "Load user-added notes, skip any autonote.ini duplicates later" (:1292–1316)
+	const encoding = map.services.textEncoding?.() ?? "windows-1252";
+	for (const n of notes)
+		map.addMapNote(
+			toMap(n.smallPoint),
+			n.readonly ? 0 : 1,
+			stringFromTLK(n.text, { encoding }),
+			n.readonly,
+			n.unknowns,
+		);
+	// "Always load (readonly) notes from autonote.ini" (:1318–1347). Upstream's `while (count)`
+	// counts down; bound: count strictly decreases to 0, and a negative count adds nothing here
+	// where upstream would run away.
+	for (let i = count; i > 0; i--) {
+		const point = toMap({
+			x: autonote.getKeyAsInt(scriptName, `xPos${i}`, 0),
+			y: autonote.getKeyAsInt(scriptName, `yPos${i}`, 0),
+		});
+		if (map.mapNoteAtPoint(point, 1)) continue; // already embedded in the area (:1337–1341)
+		map.addMapNote(point, 0, autonote.getKeyAsInt(scriptName, `text${i}`, 0) >>> 0, true);
+	}
 }
 
 export function importArea(record, deps = {}) {
@@ -575,17 +670,7 @@ export function importArea(record, deps = {}) {
 	}
 	for (const v of entities.variables ?? []) map.locals.set(v.name, v.value);
 
-	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262–1275): the built-in notes are
-	// editable in BG2 (readonly=false). PST's autonote.ini conversion is not ported.
-	for (const n of entities.notes ?? []) {
-		map.addMapNote(new Point(n.point.x, n.point.y), {
-			strref: n.strref,
-			color: n.color,
-			location: n.location,
-			readonly: false,
-			text: null,
-		});
-	}
+	getAutomapNotes(map, entities.notes ?? [], hasFeature);
 
 	// GetTrap (AREImporter.cpp:1350–1403). The record uses the one-based missile ID.
 	for (const trap of entities.traps ?? []) {
@@ -627,6 +712,30 @@ const scriptName = (scriptable, index) => {
 };
 const point = (p) => ({ x: p?.x ?? 0, y: p?.y ?? 0 });
 const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 });
+
+/** PutMapnotes (AREImporter.cpp:2368–2411), as the records AREFormat writes. */
+function putMapnotes(map, hasFeature) {
+	if (!hasPstMapNotes(hasFeature))
+		return map.mapnotes.map((mn, i) => ({
+			point: { x: mn.Pos.x, y: mn.Pos.y },
+			strref: mn.strref >>> 0,
+			location: 1,
+			color: mn.color,
+			id: 11 + i,
+		}));
+	if (!map.mapnotes.length) return [];
+	const scale = noteScale(map);
+	const encoding = map.services.textEncoding?.() ?? "windows-1252";
+	return map.mapnotes.map((mn) => ({
+		smallPoint: {
+			x: Math.trunc((mn.Pos.x * scale.small.w) / scale.map.w + 0.5),
+			y: Math.trunc((mn.Pos.y * scale.small.h) / scale.map.h + 0.5),
+		},
+		text: tlkStringFromString(mn.text ?? "", { encoding }),
+		readonly: mn.readonly,
+		unknowns: mn.unknowns,
+	}));
+}
 
 /**
  * GetStoredFileSize + PutArea (AREImporter.cpp:1686–2620) for BG2 V1.0 areas: the live map
@@ -906,14 +1015,7 @@ export function exportArea(map, services = {}) {
 		.filter((am) => !(am.flags & IE_AMBI_NOSAVE))
 		.map((am) => ({ ...am, origin: point(am.origin), sounds: [...(am.sounds ?? [])] }));
 
-	// PutMapnotes (:2368–2411), the BG2 layout
-	const notes = map.mapnotes.map((mn, i) => ({
-		point: point(mn.Pos),
-		strref: mn.strref >>> 0,
-		location: 1,
-		color: mn.color,
-		id: 11 + i,
-	}));
+	const notes = putMapnotes(map, hasFeature);
 
 	// GetSortedTraps/PutEffects/PutTraps (AREImporter.cpp:2413–2483). The map
 	// inserts equal-height projectiles first, so GemRB writes the traps in reverse.
@@ -951,6 +1053,7 @@ export function exportArea(map, services = {}) {
 		// linkedInfo variant on AUTOMAP_INI (:885–891).
 		version: header.version ?? "AREAV1.0",
 		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
+		hasPstMapNotes: hasPstMapNotes(hasFeature),
 		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 		// PutInfoPoint's AlternatePoint half (:2150–2153) — the feature the *reader* already used
 		// to place the two dwords, so the writer needs the same flag or an IWD2 area round-trips

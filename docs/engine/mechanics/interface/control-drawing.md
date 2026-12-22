@@ -329,7 +329,7 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
-| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6739`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6791`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
 | `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4852` ≡ Interface.cpp:1061)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)

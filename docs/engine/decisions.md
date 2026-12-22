@@ -579,3 +579,12 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - No host ever set a type, and an unset type skipped the vote: a classic BG1, IWD, HoW, IWD2 or PST folder booted as `bg2`. Unset is now `auto`, upstream's own default.
   - Port extension, reordered: an `engine.lua` now answers before the vote. All four EE installs carry BG2's five probe files and GemRB ships no EE detector, so the vote says `bg2` for each. This supersedes r2004's order, which was only safe while the vote could not see a BIF.
   - The hint globals are cleared per vote. Upstream's live for one process and one game; a host can boot a second game in the same realm, and IWD2's 100 outvoted the next game.
+- **2026-12-22 · Round 102 · PST:EE plays from New Life into its first areas (r2191, r2192).** [Exploration](mechanics/world/exploration.md) · [Avatars](mechanics/presentation/avatar-selection.md)
+  - Classic PST's map notes are ported as upstream has them. PST:EE is told apart by `HAS_EE_EFFECTS`: its records are BG2's. Upstream has no PST:EE, so every `pstee` choice here is a port extension, taken from that game's own files.
+  - Bodies: `psteeAnimationRows` copies each classic row to 0xF000 + id. The Pillar and the Iron Golem move to 0xF100 and 0xF101, because the Abishai is 0xF000 there.
+  - Colours: the slot count comes from the animation INI's `clown` and `color1`–`color7` keys, as NearInfinity's `MonsterPlanescapeDecoder` reads them.
+  - Keys: `keymap.ini` is composed from the default keys in PST:EE's `BGEE.LUA`. Upstream ships such a file for its own EE games.
+  - A keymap row runs the game's own script when it has one; the host's binding serves only the shared pages.
+- **2026-12-22 · Round 103 · MOS V1 palettes are BGRA; r1711's S2-01 is withdrawn (r2193).** [Bitmap resources](mechanics/resources/bitmap-resources.md)
+  - The names of the struct members a byte passes through say nothing about its meaning; the `PixelFormat` masks do. The old pins asserted the wrong order, so they changed with the code.
+  - The owner's reference screenshots (`_expected_look_/`, local only) are now a check for colour and layout. No test had compared a decoded page with the real game.

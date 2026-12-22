@@ -474,8 +474,8 @@ test("ToggleSpellWindow/OpenSpellWindow load GUIMG:3 as the top window (:112–1
 	// logs (rule 12) rather than throwing.
 	const svc = makeSvc();
 	captureLogs(() => {
-		toggleSpellWindow(null, svc);
-		openSpellWindow(null, svc);
+		toggleSpellWindow(svc);
+		openSpellWindow(svc);
 	});
 	assert.deepEqual(
 		svc.loaded.map((w) => w.name),
