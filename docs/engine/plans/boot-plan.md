@@ -23,7 +23,7 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 
 1. Pick/mount a game root (folder) → the resource pipeline indexes `chitin.key` + BIFs +
    override/data (`createGameSources`, already ported at
-   `packages/engine/src/core/Resources/game-sources.js:299`).
+   `packages/engine/src/core/Resources/game-sources.js:296`).
 2. The engine reads resources through **platform proxies** (the strict
    [platform interface](../platform-interface.md)): filesystem, compression, video, input,
    time, ui — and audio, which was a **no-op seam** when this list was written and is a real

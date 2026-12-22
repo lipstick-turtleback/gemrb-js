@@ -11,10 +11,10 @@ counterpart carries navigation metadata. The ledger determines coverage.
 
 `Status` prints the ledger's own value:
 
-- `not-started` (17) — no body yet.
+- `not-started` (15) — no body yet.
 - `partial` (63) — behavioral coverage exists, no structural 1:1 counterpart.
 - `ported` (110) — faithful counterpart.
-- `verified` (273) — ported, with unit tests pinning the law.
+- `verified` (275) — ported, with unit tests pinning the law.
 - `done` (29) — host-side counterpart finished (seam/replaced rows).
 
 `Ported` prints the reviewed `portPercent` — `Unmeasured` for a partial record
@@ -86,7 +86,7 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 
 ## Complete
 
-325 files.
+327 files.
 
 | GemRB source                                                                                                                                                                          | Mirror                                                                                           | Alternate target                                                                     | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------ | -------- | ------ |
@@ -370,6 +370,8 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 | [plugins/MVEPlayer/mvevideodec16.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MVEPlayer/mvevideodec16.cpp)                         | [mvevideodec16.js](../../packages/engine/src/plugins/MVEPlayer/mvevideodec16.js)                 | —                                                                                    | port   | ported   | 100%   |
 | [plugins/MVEPlayer/mvevideodec8.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MVEPlayer/mvevideodec8.cpp)                           | [mvevideodec8.js](../../packages/engine/src/plugins/MVEPlayer/mvevideodec8.js)                   | —                                                                                    | port   | ported   | 100%   |
 | [plugins/NullSound/NullSound.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSound/NullSound.cpp)                                 | [NullSound.js](../../packages/engine/src/plugins/NullSound/NullSound.js)                         | —                                                                                    | port   | verified | 100%   |
+| [plugins/NullSource/NullSource.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSource/NullSource.cpp)                             | [NullSource.js](../../packages/engine/src/plugins/NullSource/NullSource.js)                      | —                                                                                    | port   | verified | 100%   |
+| [plugins/NullSource/NullSource.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSource/NullSource.h)                                 | [NullSource.js](../../packages/engine/src/plugins/NullSource/NullSource.js)                      | —                                                                                    | port   | verified | 100%   |
 | [plugins/OGGReader/OGGReader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OGGReader/OGGReader.cpp)                                 | [OGGReader.js](../../packages/engine/src/plugins/OGGReader/OGGReader.js)                         | —                                                                                    | port   | ported   | 100%   |
 | [plugins/OGGReader/OGGReader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OGGReader/OGGReader.h)                                     | [OGGReader.js](../../packages/engine/src/plugins/OGGReader/OGGReader.js)                         | —                                                                                    | port   | ported   | 100%   |
 | [plugins/PLTImporter/PLTImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PLTImporter/PLTImporter.cpp)                         | [PLTImporter.js](../../packages/engine/src/plugins/PLTImporter/PLTImporter.js)                   | —                                                                                    | parser | verified | 100%   |
@@ -418,7 +420,7 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 
 ## Host seams and replacements
 
-120 files.
+118 files.
 
 | GemRB source                                                                                                                                                          | Mirror                                                                                        | Alternate target | Kind     | Status      | Ported |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------- | -------- | ----------- | ------ |
@@ -526,8 +528,6 @@ with no assessment (no row reads that way today), `—` on a host-side row, whos
 | [plugins/MUSImporter/MUSImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MUSImporter/MUSImporter.cpp)         | [MUSImporter.js](../../packages/engine/src/plugins/MUSImporter/MUSImporter.js)                | —                | seam     | done        | —      |
 | [plugins/MUSImporter/MUSImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MUSImporter/MUSImporter.h)             | [MUSImporter.js](../../packages/engine/src/plugins/MUSImporter/MUSImporter.js)                | —                | seam     | done        | —      |
 | [plugins/NullSound/NullSound.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSound/NullSound.h)                     | [NullSound.js](../../packages/engine/src/plugins/NullSound/NullSound.js)                      | —                | replaced | done        | —      |
-| [plugins/NullSource/NullSource.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSource/NullSource.cpp)             | [NullSource.js](../../packages/engine/src/plugins/NullSource/NullSource.js)                   | —                | replaced | not-started | —      |
-| [plugins/NullSource/NullSource.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/NullSource/NullSource.h)                 | [NullSource.js](../../packages/engine/src/plugins/NullSource/NullSource.js)                   | —                | replaced | not-started | —      |
 | [plugins/OpenALAudio/OpenALAudio.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OpenALAudio/OpenALAudio.cpp)         | [OpenALAudio.js](../../packages/engine/src/plugins/OpenALAudio/OpenALAudio.js)                | —                | replaced | not-started | —      |
 | [plugins/OpenALAudio/OpenALAudio.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OpenALAudio/OpenALAudio.h)             | [OpenALAudio.js](../../packages/engine/src/plugins/OpenALAudio/OpenALAudio.js)                | —                | replaced | not-started | —      |
 | [plugins/SDLVideo/GLSLProgram.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SDLVideo/GLSLProgram.cpp)               | [GLSLProgram.js](../../packages/engine/src/plugins/SDLVideo/GLSLProgram.js)                   | —                | replaced | done        | —      |

@@ -943,16 +943,22 @@ export const AUTODETECT_MODULES = Object.freeze({
 
 /**
  * The runner boot injects into `createGameSources` for `GameType=auto`: list the game path
- * once (`AutodetectCommon.py:12–19`), then run the hints. The facade carries only
- * `AddGameTypeHint`, because no game data is mounted yet — which is exactly why upstream's
- * `CheckFiles` reads the file listing first and only falls back to `HasResource`.
+ * (`AutodetectCommon.py:12–19`), then run the hints against the mounted game. `HasResource`
+ * (GUIScript.cpp:10598–10611) is what finds the probe files a stock install keeps in its BIFs.
+ * The hint globals live as long as the process upstream, which runs one game; a host can boot a
+ * second game in the same realm, so each vote starts clean.
  *
  * @param {string} gamePath the mount root (`config.GamePath`)
+ * @param {import("./core/ResourceManager.js").ResourceManager} resourceManager the mounted game
  * @returns {string} the detected type, or "" when nothing matched
  */
-function runAutodetect(gamePath) {
+function runAutodetect(gamePath, resourceManager) {
 	loadFileDict(gamePath ?? "");
-	const hintFace = { AddGameTypeHint: (type, weight) => addGameTypeHint(type, weight) };
+	resetGameTypeHint();
+	const hintFace = {
+		AddGameTypeHint: (type, weight) => addGameTypeHint(type, weight),
+		HasResource: (resRef, type, silent) => resourceManager.exists(resRef, type, silent),
+	};
 	return autodetectGameType(hintFace, Object.values(AUTODETECT_MODULES));
 }
 
@@ -1188,6 +1194,7 @@ import {
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	installPythonBindings,
+	resetGameTypeHint,
 	setJournalEntry,
 	updateJournalNote,
 } from "./plugins/GUIScript/GUIScript.js";
@@ -2917,12 +2924,16 @@ export async function bootEngine({
 	// in-memory FileCache map, which only ever holds what the engine itself wrote, so there is
 	// no directory to hold alien files (recorded deviation, wave-16 W16-S1-04).
 	if (!config.KeepCache) cacheDirectory.clear();
-	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
-		compression,
-		logger,
-		userProfilePath,
-		autodetect: () => runAutodetect(config.GamePath ?? ""),
-	});
+	const { scheduler, key, gameType, resourceManager } = await createGameSources(
+		filesystem,
+		config,
+		{
+			compression,
+			logger,
+			userProfilePath,
+			autodetect: (mounted) => runAutodetect(config.GamePath ?? "", mounted),
+		},
+	);
 	// bg2/Autodetect.py:18–29 — the classic demo's two loose fonts. The probe lives in the
 	// ported module (GUIScripts/Autodetect.js) and `GameType=auto` already ran it; an
 	// explicit bg2 still has to, because the same module body is what sets `BG2Demo`
@@ -2939,7 +2950,8 @@ export async function bootEngine({
 			readTextFile: createLooseTextReader(filesystem),
 		});
 	}
-	if (isBg2Game && config.gameType !== "auto") runAutodetect(config.GamePath ?? "");
+	if (isBg2Game && config.gameType && config.gameType !== "auto")
+		runAutodetect(config.GamePath ?? "", resourceManager);
 	// `isBg2Demo()` is the ported bg2/Autodetect.py probe (BG2Demo flag), not GameCheck's
 	// IsBG2Demo attribute read — the name collision is upstream's.
 	const bg2Demo = isBg2Game && isBg2Demo();

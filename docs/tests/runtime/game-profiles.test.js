@@ -76,24 +76,33 @@ test("detectGameType keeps the configuration table's answers (page, step 1–4)"
 	// 1. An explicit type is returned unchanged: no membership test, no case normalising.
 	assert.equal(detectGameType(lua0, { gameType: "bg1" }), "bg1");
 	assert.equal(detectGameType(lua0, { gameType: "BG2" }), "BG2");
-	// 2. Only the exact string "auto" votes, and a winner beats the Lua mode.
+	// 2. An engine.lua answers before the vote: every EE install would vote bg2 (UE-UA-2).
 	assert.equal(
 		detectGameType(lua0, { gameType: "auto" }, () => "bg2"),
-		"bg2",
+		"bgee",
+	);
+	// Without one the vote decides, and an unset type is auto.
+	const classic = install(null);
+	assert.equal(
+		detectGameType(classic, { gameType: "auto" }, () => "iwd"),
+		"iwd",
 	);
 	assert.equal(
-		detectGameType(lua0, { gameType: "auto" }, () => ""),
-		"bgee",
-		"no winner falls through",
+		detectGameType(classic, {}, () => "pst"),
+		"pst",
 	);
-	// An unset type never calls the detector.
+	assert.equal(
+		detectGameType(classic, {}, () => ""),
+		"bg2",
+		"no winner falls back",
+	);
 	let calls = 0;
 	const counted = () => {
 		calls++;
 		return "bg2";
 	};
 	assert.equal(detectGameType(install("engine_mode = 2"), {}, counted), "iwdee");
-	assert.equal(calls, 0, "no vote without an explicit auto");
+	assert.equal(calls, 0, "no vote with an engine.lua");
 	// 3./4. The mode decides; 0 and 2 are the only special cases.
 	assert.equal(detectGameType(lua0), "bgee");
 	assert.equal(detectGameType(install("engine_mode = 2")), "iwdee");

@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-22T14:20Z · Round 101 — the game type is detected against the mounted game (UE-UA-2)
+
+[decisions](decisions.md) 2026-12-22 · [game profiles](mechanics/runtime/game-profiles.md)
+
+| id      | sev | port location                                                                                                   | oracle cite                                                                          | finding                                                                                                                                                                                                                 | status                                                                                                                                                                                                                                                                                                        |
+| ------- | --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UE-UA-2 | P2  | detection · `packages/engine/src/core/Resources/game-sources.js:162–188`, `packages/engine/src/boot.js:911–917` | `plugins/GUIScript/GUIScript.cpp:13205–13218`, `GUIScripts/AutodetectCommon.py:9–34` | `GameType=auto` is structurally inert: detection runs before `initializeSearchPath` and the injected facade has no `HasResource`, so `CheckFiles`' BIF fallback can never fire; 4 of 7 Autodetect modules are unported. | fixed r2190 — `r2190-gametype-search-path.test.js`: BIF-only installs of bg1, bg2, iwd, how, iwd2 and pst, unset and `auto`, plus the four real EE installs. The four missing modules landed in r2183 (AUTODET-1). Wider than filed: no host sets a type, and an unset one skipped the vote and booted as bg2 |
+
 ## 2026-12-22T14:07Z · Round 100 — IWD2's CRE V2.2 and CHR V2.2 are read and written (PST-SAVE-2)
 
 [decisions](decisions.md) 2026-12-22 · [CRE V2.2](mechanics/resources/cre-v2-2.md) · no IWD2 install is available here, so both halves are checked against the oracle source and synthetic records only.

@@ -4672,21 +4672,29 @@
 		"plugins/NullSource/NullSource.cpp": {
 			"loc": 41,
 			"functions": 5,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Not needed: the port always resolves a concrete game type before mounting sources (core/Resources/game-sources.js), so the auto arms never run (wave-16 W16-S1-11).",
+			"status": "verified",
+			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Ported r2190: the class holds the per-type slots while GameType is auto (UE-UA-2).",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			],
+			"round": 2190,
+			"portPercent": 100
 		},
 		"plugins/NullSource/NullSource.h": {
 			"loc": 23,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
+			"status": "verified",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			],
+			"round": 2190,
+			"portPercent": 100
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
 			"loc": 695,
@@ -5191,6 +5199,17 @@
 		}
 	},
 	"entries": [
+		{
+			"id": "r2190-gametype-search-path",
+			"source": "core/Interface.cpp:342-422",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2190,
+			"notes": "GameType=auto votes after the search path is mounted, with HasResource; NullSource placeholders are replaced in place; unset is auto; engine.lua answers before the vote (port extension) (UE-UA-2).",
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			]
+		},
 		{
 			"id": "r2189-cre-v2-2-writer",
 			"source": "plugins/CREImporter/CREImporter.cpp:2011-2786",

@@ -284,19 +284,21 @@ test("game-sources.js — detectGameType prefers the hint for `auto` and keeps a
 	assert.equal(detectGameType({}, { gameType: "auto" }, runner), "iwd2", "the hint wins");
 	assert.equal(ran, 1);
 
-	// No hint for auto: the old heuristic answers and the fallback is logged (mainLogger).
+	assert.equal(detectGameType({}, {}, runner), "iwd2", "unset is auto (UE-UA-2)");
+
+	// No hint and no engine.lua: bg2, and the fallback is logged (mainLogger).
 	const events = [];
 	const stop = mainLogger.subscribe((entry) => events.push(entry));
 	try {
 		assert.equal(
-			detectGameType({ existsSync: () => true }, { gameType: "auto" }, () => ""),
-			"bg2ee",
+			detectGameType({ existsSync: () => false }, { gameType: "auto" }, () => ""),
+			"bg2",
 		);
 	} finally {
 		stop();
 	}
 	assert.ok(
-		events.some((entry) => /no hint, falling back/.test(entry.message)),
+		events.some((entry) => /no hint and no engine.lua, falling back/.test(entry.message)),
 		"the fallback is named (rule 12)",
 	);
 	assert.equal(detectGameType({}, {}, null), "bg2", "no config, no detector: classic bg2");

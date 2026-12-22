@@ -22,6 +22,7 @@ import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.j
 import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
 import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { NullSource } from "../plugins/NullSource/NullSource.js";
 import { setPvrzPageSource } from "../plugins/PVRZImporter/PVRZImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
@@ -75,7 +76,7 @@ import { SubtitleSet } from "./MoviePlayer.js";
 import { reduceToHalf } from "./Orientation.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
-import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { RM_REPLACE_SAME_SOURCE, RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
@@ -2604,7 +2605,9 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	rm.addSource(CachePath, "Cache", () => new CachePathImporter(), RM_USE_EMPTY_SOURCE);
 	for (const modPath of config.ModPath ?? [])
 		rm.addSource(modPath, "Mod paths", () => new CachedDirectoryImporter());
-	if (vendored.gemrbOverride)
+	if (config.GameType === "auto")
+		rm.addSource("override/auto", "GemRB Override", () => new NullSource()); // :343–344
+	else if (vendored.gemrbOverride)
 		rm.addSource(
 			`override/${config.GameType}`,
 			"GemRB Override",
@@ -2682,7 +2685,9 @@ export function initializeSearchPath(rm, config, vendored = {}) {
  * @param {{ unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any> }} [vendored]
  */
 export function mountUnhardcoded(rm, gameType, vendored = {}) {
-	if (vendored.unhardcoded)
+	if (gameType === "auto")
+		rm.addSource("unhardcoded/auto", "GemRB Unhardcoded data", () => new NullSource()); // :396–397
+	else if (vendored.unhardcoded)
 		rm.addSource(
 			`unhardcoded/${gameType}`,
 			"GemRB Unhardcoded data",
@@ -2694,6 +2699,34 @@ export function mountUnhardcoded(rm, gameType, vendored = {}) {
 			"shared GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.sharedUnhardcoded),
 		);
+}
+
+/**
+ * "re-set the gemrb override path, since we now have the correct GameType if 'auto' was used"
+ * (Interface.cpp:418–422): swap the two null placeholders for the detected type's own sets, in
+ * place, so their priority does not change. A type with no vendored set keeps the placeholder,
+ * as upstream does when the directory cannot be opened (ResourceManager.cpp:75–78).
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {string} gameType the detected type
+ * @param {{ gemrbOverride?: Record<string, any>, unhardcoded?: Record<string, any> }} [vendored]
+ */
+export function remountGameType(rm, gameType, vendored = {}) {
+	const sets = [
+		["override", "GemRB Override", vendored.gemrbOverride],
+		["unhardcoded", "GemRB Unhardcoded data", vendored.unhardcoded],
+	];
+	for (const [dir, description, files] of sets) {
+		if (!files) {
+			Log(LogLevel.WARNING, "Interface", "no {}/{} set for this game type", dir, gameType);
+			continue;
+		}
+		rm.addSource(
+			`${dir}/${gameType}`,
+			description,
+			() => new StaticDirectoryImporter(files),
+			RM_REPLACE_SAME_SOURCE,
+		);
+	}
 }
 
 /**
