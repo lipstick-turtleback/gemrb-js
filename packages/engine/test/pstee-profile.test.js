@@ -55,9 +55,9 @@ test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answer
 	for (const name of Object.keys(UNHARDCODED_PST)) {
 		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 gemprjtl.ids, PSTEE-4 script.2da,
 		// PSTEE-17 slottype.2da (its own 39-slot layout, pstee-slottype.test.js), PSTEE-21 the two
-		// animation tables (r2192-pstee-first-area.test.js).
+		// animation tables (r2192-pstee-first-area.test.js), PSTEE-30 randitem.2da (r2195).
 		const adapted = ["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da", "slottype.2da"];
-		if ([...adapted, "avatars.2da", "stances.2da"].includes(name)) continue;
+		if ([...adapted, "avatars.2da", "stances.2da", "randitem.2da"].includes(name)) continue;
 		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
 	}
 	assert.deepEqual(

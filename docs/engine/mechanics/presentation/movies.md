@@ -193,20 +193,24 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5486`, `:5541`, `:6572`,
-`:7012`). The host supplies the factory: `apps/game/main.js:519` passes
+`:7012`). The host supplies the factory: `apps/game/main.js:520` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:134`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:96–131`) which extends the ported `MoviePlayer` — so `isPlaying`,
 `Stop`'s fade reset and the `'s'`-toggles-subtitles/any-other-key-stops controls law stay the
-engine's — and takes its decode loop from an `HTMLVideoElement` playing `movies/<ref>.wbm`. That
+engine's — and takes its decode loop from an `HTMLVideoElement` playing the WebM. That
 is the same split upstream has for `.wbm`: `VLCPlayer` decodes through libVLC, a native library
 the port models as a backend seam (`plugins/VLCPlayer/VLCPlayer.js` header), so the browser's own
 WebM codec stands where libVLC stands, not where the engine's decoders do. Two consequences a
 reader will otherwise get wrong:
 
 - the engine's `.mve`/`.bik` route (`createMoviePlayer` → `MOVIE_PLAYER_PLUGINS`) is **not** what
-  the web host runs: the factory asks only for `movies/<ref>.wbm`, so a `.mve` ref fails to open
-  and the playback ends on the browser's error line;
+  the web host runs: the factory asks only for a WebM, so a `.mve` ref fails to open and the
+  playback ends on the browser's error line;
+- the WebM is looked up in the order upstream mounts its folders: `<language>/movies`, then `movies`
+  (`Interface.cpp:254–258`), and last in the BIFs as type `IE_WBM_CLASS_ID`. The last step is a
+  port extension (upstream's `VLCPlayer` registers no type id): PST:EE keeps all 33 of its movies
+  there, BG2:EE its 13 tutorials. A loose file is streamed, an archived one is read whole;
 - nothing in the browser decodes MVE or Bink, and nothing in the engine decodes WebM — the
   formats split exactly at that seam, and
   [`movies.seams.test.js`](../../../tests/presentation/movies.seams.test.js) pins both halves.

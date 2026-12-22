@@ -36,6 +36,7 @@ import {
 	Point,
 	parseBam,
 	Region,
+	SClassID,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	setVideoDriver,
@@ -520,6 +521,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			gameFilesystem.inner ?? gameFilesystem, // Stream original media past the byte cache.
 			keyboard.signal,
 			() => eng.dictionary.get("Volume Movie") ?? 100,
+			{
+				languagePath: () => eng.config.GameLanguagePath,
+				readArchived: (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
+			},
 		),
 		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,

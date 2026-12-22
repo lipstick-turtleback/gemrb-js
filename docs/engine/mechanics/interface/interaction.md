@@ -175,7 +175,7 @@ door outlines. The port combines them with GemRB's Alt and touch draw flags
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:996`), which puts the band far outside
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1001`), which puts the band far outside
 the world viewport — the browser window edge is not the screen edge. The engine default is 5
 (`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
 move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
@@ -206,7 +206,7 @@ the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
 `SDLVideo.js:216` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
-`packages/platform-web/src/sdl-video.js:143–144`). Doors, containers and discovered traps keep their engine outline
+`packages/platform-web/src/sdl-video.js:162–163`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
 travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2275`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.

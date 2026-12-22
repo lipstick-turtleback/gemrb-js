@@ -588,3 +588,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
 - **2026-12-22 · Round 103 · MOS V1 palettes are BGRA; r1711's S2-01 is withdrawn (r2193).** [Bitmap resources](mechanics/resources/bitmap-resources.md)
   - The names of the struct members a byte passes through say nothing about its meaning; the `PixelFormat` masks do. The old pins asserted the wrong order, so they changed with the code.
   - The owner's reference screenshots (`_expected_look_/`, local only) are now a check for colour and layout. No test had compared a decoded page with the real game.
+- **2026-12-22 · Round 104 · The host keeps a game's own HUD; archived movies play (r2194, r2195).** [Movies](mechanics/presentation/movies.md)
+  - `loadHudWindows` builds BG2's panes only when `Game.EnterGame` left none of its own. It asks for the four pane aliases, not the game type, so any game whose script builds the whole HUD is covered.
+  - Upstream reads `.wbm` from folders only: `VLCPlayer` registers no type id, so a BIF entry is never matched. Reading `IE_WBM_CLASS_ID` from the archives is a port extension, because PST:EE has its movies nowhere else.
+  - PST:EE's `N*M` coin cells stay unresolved (PSTEE-29): no reference gives their meaning.

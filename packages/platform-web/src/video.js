@@ -130,16 +130,35 @@ class BrowserMoviePlayer extends MoviePlayer {
 	}
 }
 
-/** Interface.cpp:2140,2228 — browser playback of the EE's standalone WebM movies. */
-export function createWebMovieFactory(canvas, filesystem, signal, getVolume) {
+/**
+ * Interface.cpp:2140,2228 — browser playback of the EE's WebM movies. The movie is looked up in
+ * upstream's order: the localized folder, the game's `movies` folder (Interface.cpp:254–258), then
+ * the BIF archives through the engine's ResourceManager (PST:EE keeps all of its movies there).
+ * A loose file is streamed by the browser; an archived one is read whole.
+ * @param {any} canvas
+ * @param {any} filesystem the host's game filesystem
+ * @param {AbortSignal} signal host shutdown
+ * @param {() => number} getVolume `Volume Movie`, 0–100
+ * @param {{ languagePath?: () => string, readArchived?: (ref: string) => Uint8Array|null }} [sources]
+ */
+export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sources = {}) {
 	return (ref) => {
 		if (!/^[a-z0-9_]{1,8}$/i.test(ref)) return null;
-		const path = `movies/${ref.toLowerCase()}.wbm`;
+		const name = `movies/${ref.toLowerCase()}.wbm`;
 		return new BrowserMoviePlayer(async (own, player) => {
 			if (signal.aborted) return false;
-			let url = filesystem.mediaUrl?.(path);
+			const language = sources.languagePath?.();
+			const localized = language ? `${language}/${name}` : null;
+			// A filesystem that cannot answer is asked for the plain path, and its own error says so.
+			const has = (candidate) => filesystem.existsSync?.(candidate) ?? candidate === name;
+			const path = localized && has(localized) ? localized : name;
+			const archived = has(path) ? null : (sources.readArchived?.(ref) ?? null);
+			let url = archived ? null : filesystem.mediaUrl?.(path);
 			let objectURL = false;
-			if (!url) {
+			if (archived) {
+				url = URL.createObjectURL(new Blob([archived], { type: "video/webm" }));
+				objectURL = true;
+			} else if (!url) {
 				const file = await filesystem.open(path);
 				try {
 					const blob = file.blob ?? (await file.ready?.());

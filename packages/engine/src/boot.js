@@ -6643,6 +6643,12 @@ export async function bootEngine({
 		 * `WorldMapControl`'s travel-time tooltip printed TLK 184, a Nalia line, where the row
 		 * resolves to "Traveling Hours"). */
 		getHCString: hcString,
+		/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
+		 * every ImageMgr plugin in the order the engine tries them — MOS first
+		 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),
+		 * then the static image formats. Same order as this file's `mapImage`.
+		 * It lives here because `SetBackground` reaches it through `svc.gs` (LSB-1). */
+		getImage: (ref) => cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 	};
 
 	/**
@@ -6810,12 +6816,6 @@ export async function bootEngine({
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
 			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4420). */
 			getLocalHour: () => new Date().getHours(),
-			/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
-			 * every ImageMgr plugin in the order the engine tries them — MOS first
-			 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),
-			 * then the static image formats. Same order as this file's `mapImage`. */
-			getImage: (ref) =>
-				cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through

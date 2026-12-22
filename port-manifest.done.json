@@ -5200,6 +5200,29 @@
 	},
 	"entries": [
 		{
+			"id": "r2195-script-image-lookup",
+			"source": "plugins/GUIScript/PythonConversions.cpp:94-107",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2195,
+			"notes": "The ImageMgr lookup is in the bag both script facades share, so SetBackground finds its picture (LSB-1); PST:EE's randitem.2da lists its scroll table (PSTEE-30).",
+			"tests": [
+				"packages/engine/test/r2195-script-image-lookup.test.js"
+			]
+		},
+		{
+			"id": "r2194-own-hud-archived-movies",
+			"source": "GUIScripts/pst/MessageWindow.py:25-60",
+			"target": "apps/game/gui-window.js",
+			"status": "verified",
+			"round": 2194,
+			"notes": "The web host keeps the HUD a game's own MessageWindow.OnLoad mounted (PSTEE-26); movies are looked up in the language folder, movies/ and the BIFs (MOVIE-ARC-1).",
+			"tests": [
+				"apps/game/hud-own-script.test.js",
+				"packages/platform-web/test/video.test.js"
+			]
+		},
+		{
 			"id": "r2193-mos-v1-bgra",
 			"source": "plugins/MOSImporter/MOSImporter.cpp:112-170",
 			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",

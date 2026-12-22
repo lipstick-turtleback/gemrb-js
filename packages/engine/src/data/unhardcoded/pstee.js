@@ -409,6 +409,21 @@ function psteeAnimationRows(text) {
 	return `${[...kept, ...added].join("\n")}\n`;
 }
 
+/**
+ * PSTEE-30: PST:EE's RNDTREAS.2DA names RNDSCR01 and RNDSCR02, and it ships the RNDSCROL.2DA those
+ * rows come from, but classic PST has no scroll table, so pst/randitem.2da does not list it and every
+ * such roll dropped the item. The added row is bg2ee/randitem.2da's, and the RND row, which counts
+ * the tables (Interface.cpp:3205–3217), goes from 1 to 2.
+ */
+function psteeRandomItems(pstText) {
+	const lines = pstText.trimEnd().split("\n");
+	const count = lines.findIndex((line) => /^RND\s+1\s+1\s*$/.test(line));
+	if (count < 0) throw new Error("pstee randitem: pst's RND row is not `RND 1 1`");
+	lines[count] = "RND        2          2";
+	lines.splice(count + 1, 0, "RNDSCR     RNDSCROL   RNDSCROL");
+	return `${lines.join("\n")}\n`;
+}
+
 export const UNHARDCODED_PSTEE = Object.freeze({
 	...UNHARDCODED_PST,
 	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
@@ -416,6 +431,7 @@ export const UNHARDCODED_PSTEE = Object.freeze({
 	"gemprjtl.ids": psteeGemprjtl(UNHARDCODED_PST["gemprjtl.ids"]),
 	"slottype.2da": psteeSlottype(UNHARDCODED_PST["slottype.2da"]),
 	"keymap.ini": PSTEE_KEYMAP,
+	"randitem.2da": psteeRandomItems(UNHARDCODED_PST["randitem.2da"]),
 	"avatars.2da": psteeAnimationRows(UNHARDCODED_PST["avatars.2da"]),
 	"stances.2da": psteeAnimationRows(UNHARDCODED_PST["stances.2da"]),
 	// PSTEE-4 (audit-pstee-script-objects-2026-12-14.md): PST:EE's compiled scripts use the BG2/EE
