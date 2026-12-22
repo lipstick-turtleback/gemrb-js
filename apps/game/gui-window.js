@@ -431,11 +431,12 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	syncActionInput();
 
 	const hud = services.hud;
-	// Interface::GetView (known windows the GUIScripts query). The host's DOM top
-	// windows only need a truthy stand-in: the ported laws test truthiness
-	// (PortraitWindow.py:389–392).
-	const HOST_VIEW = Object.freeze({});
-	const hudView = (name) => {
+	// GemRB.GetView (GUIScriptInterface.cpp:45–57): the registered alias first. The panes this
+	// host mounts are named here for the scripts that ask by alias; any other window that is not
+	// registered is closed, so a stand-in must never answer for it (HUD-VIEW-1).
+	const hudView = (name, id = 0) => {
+		const registered = getScriptingView(name, id);
+		if (registered) return registered;
 		switch (name) {
 			case "GAMEWIN":
 				return manager.gameWin;
@@ -450,15 +451,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			case "MSGWIN":
 				return msgWin;
 			default:
-				break;
+				return null;
 		}
-		const active = hud?.getActive?.(); // GUICommonWindows guiActiveKey analogue
-		if (name === "WIN_INV") return active === "inventory" || active === "store" ? HOST_VIEW : null;
-		if (name === "WIN_STORE") return active === "store" ? HOST_VIEW : null;
-		if (name === "WIN_RECORD") return active === "record" ? HOST_VIEW : null;
-		// WINHEAL and the other authored windows have no host stand-in yet; the laws
-		// treat that as closed (documented deviation, r1037).
-		return null;
 	};
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;

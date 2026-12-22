@@ -5200,6 +5200,30 @@
 	},
 	"entries": [
 		{
+			"id": "r2196-apply-spell-order",
+			"source": "plugins/GUIScript/GUIScript.cpp:11301-11323",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2196,
+			"notes": "gs.applySpell takes core->ApplySpell's order, so scripted spells work in the game (APPLY-7).",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r2089-applyspell-binding.test.js"
+			]
+		},
+		{
+			"id": "r2196-store-placement",
+			"source": "GUIScripts/GUISTORE.py:97-162",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2196,
+			"notes": "EE store pages keep their bar on a 768 px screen and show no stray scrollbar; the pop-ups are centred (STORE-FIT-1, STORE-BAR-1).",
+			"tests": [
+				"packages/engine/test/r1924-store-placement.test.js",
+				"apps/game/hud-entergame.test.js"
+			]
+		},
+		{
 			"id": "r2195-script-image-lookup",
 			"source": "plugins/GUIScript/PythonConversions.cpp:94-107",
 			"target": "packages/engine/src/boot.js",

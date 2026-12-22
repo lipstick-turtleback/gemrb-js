@@ -592,3 +592,8 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - `loadHudWindows` builds BG2's panes only when `Game.EnterGame` left none of its own. It asks for the four pane aliases, not the game type, so any game whose script builds the whole HUD is covered.
   - Upstream reads `.wbm` from folders only: `VLCPlayer` registers no type id, so a BIF entry is never matched. Reading `IE_WBM_CLASS_ID` from the archives is a port extension, because PST:EE has its movies nowhere else.
   - PST:EE's `N*M` coin cells stay unresolved (PSTEE-29): no reference gives their meaning.
+- **2026-12-22 · Round 105 · Shops, temples and `GemRB.ApplySpell` (r2196).** [Commerce](mechanics/items/commerce.md)
+  - `gs.applySpell` is `core->ApplySpell`, in its order; only the binding speaks the script order. A test of a binding must run on the booted engine's service, not on a mock.
+  - Port deviation: below 822 px the BG:EE and BG2:EE store page is top-aligned, so its bar stays on the screen. Upstream has the need and the formula, but only for IWD2. PST:EE keeps the centred rule, because its store windows are the classic 640×480 ones.
+  - Port deviation: the EE backpack button is cut to its page, so no scrollbar appears.
+  - The host's `getView` never answers for a window that is not registered. The r1037 stand-ins are gone.

@@ -183,7 +183,7 @@ price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), desc
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1397`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1426`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
@@ -221,12 +221,35 @@ Confirmation debits gold before RestParty. A refused rest can leave the stay
 paid. Check gold and healed HP independently and close the store if a cutscene
 starts. [Rent confirmation tests](../../../../packages/engine/test/r1924-store-rent.test.js).
 
+## Where the store windows sit, and who is on the bar beside them
+
+- **Placement.** `StoreWindowPlacement` (`GUISTORE.py:97–102`) centres the page and moves it to the
+  top when the screen is too short, below 600 px, or below 934 px on IWD2.
+  `PositionStoreWinRelativeTo` (`:146–162`) then puts the service bar under the page.
+- **EE pages (port deviation, STORE-FIT-1).** The BG:EE and BG2:EE page is 598 px high and its bar
+  112 px. Centred on a 768 px screen, the bar ends 27 px below it and cuts off Done. Upstream has the
+  same fault. The port applies upstream's own rule with these sizes: below
+  (710 − 598) × 2 + 598 = 822 px the page is top-aligned, which is how the packs author it.
+- **Pop-ups.** The amount, error and rent-confirmation windows use the default centred placement
+  (`:1311`, `:1975`, `:1997`), not the page's.
+- **The stray scrollbar (port deviation, STORE-BAR-1).** The EE buy and steal pages author the
+  backpack button (44) one pixel past the page's edge. When the zero-size Escape button is added,
+  `ResizeToSubviews` (`ScrollView.cpp:39–68`) measures 599 px of content in a 598 px window and shows
+  a scrollbar. The port cuts the button to the page.
+- **Portraits.** A shop opened from the world shows the whole party, so members can take turns. Only
+  a bag opened from the inventory narrows the bar to the selected member
+  (`PortraitWindow.py:389–391`). Dead members are listed only beside the temple's cure page
+  (`:392–394`). Both rules ask `GemRB.GetView` whether a window is open, so the host's `getView`
+  answers with the registered window and nothing else (HUD-VIEW-1).
+
 ## Temple cures and donations
 
 Temple cures usually charge the listed price for an SPL resource.
 GemRB prices Raise Dead from the selected actor's class level sum
 using `raisdead.2da` and charges 150% of that for Resurrection.
 It uses the store owner as caster for cures targeting the dead.
+BG2:EE's Raise Dead tests its target's GENERAL stat for DEAD (`splprot.2da` rows 103 and 113), which
+`Actor::Die` sets, so it does nothing for a living target.
 The [cure tests](../../../../packages/engine/test/r1918-store-heal.test.js) cover the
 missing-table fallback, affordability and caster selection.
 GemRB's donation flow charges the amount and rolls for a rumour with
@@ -234,7 +257,7 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1843`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1872`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
 (`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,

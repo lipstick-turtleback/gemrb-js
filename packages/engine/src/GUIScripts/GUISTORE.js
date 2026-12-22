@@ -44,7 +44,17 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
+import {
+	isAnyEE,
+	isBG1,
+	isBG2EE,
+	isBG2OrEE,
+	isBGEE,
+	isIWD1,
+	isIWD2,
+	isPST,
+	SV_HEIGHT,
+} from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { getPlayerName } from "./GUICommon.js";
 import {
@@ -272,7 +282,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
 		);
 		return;
 	}
-	const win = svc.loadWindow?.(wid, "GUISTORE", storeWindowPlacement(svc));
+	const win = svc.loadWindow?.(wid, "GUISTORE");
 	if (!win) {
 		Log(LogLevel.ERROR, "GUISTORE", `OpenItemAmountWindow: GUISTORE:${wid} is unavailable`);
 		return;
@@ -485,7 +495,7 @@ function storeEncumbranceLabels(win, svc, pc, pstId) {
 
 /** ErrorWindow (GUISTORE.py:1996–2010). */
 function showStoreError(svc, message) {
-	const dialog = svc.loadWindow?.(storeWindowIDs(svc).error, "GUISTORE", storeWindowPlacement(svc));
+	const dialog = svc.loadWindow?.(storeWindowIDs(svc).error, "GUISTORE");
 	if (!dialog) {
 		Log(
 			LogLevel.ERROR,
@@ -1211,14 +1221,32 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	};
 }
 
-/** GUISTORE.py:97–102 — StoreWindowPlacement: centered by default; top-aligned
- * when the screen is short (<600) or, on IWD2, below 934 px. */
-function storeWindowPlacement(svc) {
+/** GUISTORE.py:97–102 — StoreWindowPlacement: centered by default; top-aligned when the screen
+ * is short (<600) or, on IWD2, below 934 px, so that the window below still fits.
+ *
+ * Port deviation (rule 25, STORE-FIT-1): the EE packs have the same need and upstream misses it.
+ * Their page is 598 px high with a 112 px bar under it, so centering the page alone pushes the bar
+ * and its Done button off a 768 px screen. The limit is upstream's own formula with the EE sizes,
+ * (710 − 598) × 2 + 598; the packs author both windows from the top of the screen anyway. */
+export function storeWindowPlacement(svc) {
 	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
-	if (h < 600 || (svc?.isIWD2 && h < 934)) {
+	const eeBar = isBG2EE(svc) || isBGEE(svc);
+	if (h < 600 || (svc?.isIWD2 && h < 934) || (eeBar && h < 822)) {
 		return WindowPosition.Hmid | WindowPosition.Top;
 	}
 	return WindowPosition.Hmid | WindowPosition.Vmid;
+}
+
+/** Port deviation (rule 25, STORE-BAR-1): the EE buy and steal pages author the backpack button
+ * (44) one pixel past their own bottom edge. ScrollView::ContentView::ResizeToSubviews
+ * (ScrollView.cpp:39–68) then finds 599 px of content in a 598 px window and shows the window's
+ * scrollbar beside the page. The button is cut to the page's edge. */
+function trimBackpackOverhang(win) {
+	const button = win.getControl(44);
+	const over = button ? button.frame.y + button.frame.h - win.frame.h : 0;
+	if (over <= 0) return;
+	const { x, y, w, h } = button.frame;
+	button.setFrame(new Region(x, y, w, h - over));
 }
 
 /** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits
@@ -1228,6 +1256,7 @@ function storeWindowPlacement(svc) {
 export function positionStoreWinRelativeTo(topwin, svc = storeSvc) {
 	const storewin = view("WIN_STORE", svc); // :147 — GetView("WIN_STORE")
 	if (!storewin) return;
+	trimBackpackOverhang(topwin);
 	// :151–153 — a zero-size Escape button, so Esc closes the joined pane.
 	const esc = new Button(new Region(0, 0, 0, 0));
 	esc.controlId = 99;
@@ -2387,11 +2416,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 
 		// RentRoom (GUISTORE.py:1975–1994): the GUISTORE:11 confirm modal.
-		const confirm = svcInner.loadWindow?.(
-			storeWindowIDs(svcInner).rentconfirm,
-			"GUISTORE",
-			storeWindowPlacement(svcInner),
-		);
+		const confirm = svcInner.loadWindow?.(storeWindowIDs(svcInner).rentconfirm, "GUISTORE");
 		if (!confirm) {
 			Log(LogLevel.WARNING, "GUISTORE", "RentRoom: GUISTORE:11 rent confirm window missing");
 			return;

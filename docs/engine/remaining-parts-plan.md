@@ -1173,7 +1173,7 @@ not host work.
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
    `.title` writes in `apps/game` are host chrome only (`main.js:353` status bar, `:1565`
    save, `:2493` imported copy, `:335` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1779–1784`; the host only hides the native pointer,
+   engine-drawn (`main.js:1778–1783`; the host only hides the native pointer,
    `style.css:589`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -2756,7 +2756,7 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
     mode or level-up.
     One test fell out of it and it is the round's lesson: `gui-dualclass.test.js` bound
     `eng.guiHooks.windowServices` — the raw hook bag — as if it were the bag the scripts get, which is
-    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:626`, `:602`). It only worked while the
+    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:620`, `:602`). It only worked while the
     host duplicated those bindings; with the forward gone, `svc.getVar` was `undefined` and the chain's modal
     focus check failed (`5 !== 7`). The test builds the production bag now (FA-81). Pins:
     `apps/game/host-facade-shadow.test.js` (5-name allowlist), `gui-dualclass.test.js`, `hud-entergame.test.js`,

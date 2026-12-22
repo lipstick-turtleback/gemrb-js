@@ -1834,7 +1834,9 @@ green over all of them.
   (`red_mask`, `MOSImporter.cpp:164–167`). The pins were written from the same reading, so they
   agreed with it (MOS-1).
 - **A mock that answers what the port expects.** New Life's test handed the actor to a binding that
-  receives a slot, so Accept passed headlessly and crashed in the game (PSTEE-22).
+  receives a slot, so Accept passed headlessly and crashed in the game (PSTEE-22). `ApplySpell`'s
+  mock took the arguments in the right order while boot's service took them in another, so every
+  scripted spell failed in play while the suite was green (APPLY-7).
 - **Two owners of one window.** The engine laid out PST's HUD and the host moved it again
   (PSTEE-26). Each half had a test; nothing looked at both.
 - **A lookup that exists on one of two bags.** `svc.getImage` worked and `svc.gs.getImage` was

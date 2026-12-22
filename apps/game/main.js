@@ -1455,7 +1455,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const hud = {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
-		getActive: () => hudTopPage(),
 		getTarget: () => gc.overMe,
 		pick: usePortrait,
 		openInventory(pc) {

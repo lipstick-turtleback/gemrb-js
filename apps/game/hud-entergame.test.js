@@ -34,11 +34,14 @@ import {
 	updateTimers,
 } from "../../packages/engine/src/core/Interface.js";
 import { MemoryFilesystem } from "../../packages/engine/src/core/Resources/memory-fs.js";
-import { SCR } from "../../packages/engine/src/core/Scriptable/Scriptable.js";
+import { IF, SCR } from "../../packages/engine/src/core/Scriptable/Scriptable.js";
+import { getSelectionChangeHandler } from "../../packages/engine/src/GUIScripts/GUICommonWindows.js";
 import { IE } from "../../packages/engine/src/includes/ie_stats.js";
 import { importCharacter } from "../../packages/engine/src/plugins/CREImporter/CREImporter.js";
 import { getEffects } from "../../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
+
+const STATE_DEAD = 0x800; // ie_stats.py STATE_DEAD
 
 const quiet = {
 	warning() {},
@@ -763,6 +766,23 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const storeBar = await hud.openStore("ROGER");
 	assert.ok(storeBar);
 	const store = hud.getTopWindow();
+	// HUD-VIEW-1: a shop opened from the world is not a bag opened from the inventory, so every
+	// portrait stays up (PortraitWindow.py:389–391).
+	const { getView } = eng.guiHooks.windowServices;
+	assert.equal(getView("WIN_STORE"), storeBar, "the host answers with the real window");
+	assert.equal(getView("WIN_INV"), null, "and never claims a closed one is open");
+	const portraitsShown = () =>
+		[...Array(eng.game.getPartySize(false)).keys()].map((i) =>
+			hud.partyWin.getControl(i).isVisible(),
+		);
+	hud.refresh();
+	assert.ok(portraitsShown().length > 1);
+	assert.deepEqual(new Set(portraitsShown()), new Set([true]), "the party can take turns shopping");
+	// STORE-FIT-1: page and bar share the 768 px screen the EE packs author them for.
+	assert.equal(storeBar.frame.y, store.frame.y + store.frame.h);
+	assert.ok(storeBar.frame.y + storeBar.frame.h <= 768, "the Done button is on the screen");
+	// STORE-BAR-1: the backpack button's extra pixel must not raise the window's scrollbar.
+	assert.equal(store.vscroll.isVisible(), false, "no scrollbar beside the page");
 	const stock = eng.gameData.getStore("ROGER").items[0];
 	click(store, 5, GEM_MB.MENU);
 	const itemInfo = hud.manager.modalWindow();
@@ -778,6 +798,35 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(hud.manager.modalWindow(), null);
 	hud.closeTop();
 	assert.equal(getScriptingView("WIN_STORE", 0), null);
+
+	// The Temple of Helm raises a dead companion, by portrait (HUD-VIEW-1: a dead member's
+	// portrait is up only beside WINHEAL, PortraitWindow.py:392–394) and through the real
+	// GemRB.ApplySpell → Interface::ApplySpell → opcode 0x20 path (APPLY-6).
+	const slain = eng.game.getPC(1, false);
+	// The state a death leaves (Actor::Die + CheckOnDeath, Actor.cpp:5788), without the loot drop.
+	// Raise Dead's own effects test GENERAL (splprot.2da rows 103/113).
+	slain.InternalFlags |= IF.REALLYDIED;
+	slain.setBase(IE.IE_STATE_ID, STATE_DEAD);
+	slain.setBase(IE.IE_GENERAL, IE.GEN_DEAD);
+	const isDead = () => (slain.getStat(IE.IE_STATE_ID) & STATE_DEAD) !== 0;
+	assert.ok(isDead());
+	hud.refresh();
+	assert.equal(hud.partyWin.getControl(1).isVisible(), true, "in the field the dead stay listed");
+	eng.game.partyGold = 2000;
+	await hud.openStore("TEMHELM");
+	const heal = hud.getTopWindow();
+	assert.equal(getView("WINHEAL"), heal);
+	hud.refresh();
+	assert.equal(hud.partyWin.getControl(1).isVisible(), true, "the dead can be picked for healing");
+	click(hud.partyWin, 1);
+	// EF_SELECTION → GUICommonWindows.SelectionChanged runs the open page's handler.
+	getSelectionChangeHandler()();
+	const cures = eng.gameData.getStore("TEMHELM").cures.map((c) => c.CureResRef.toUpperCase());
+	click(heal, 8 + cures.indexOf("SPPR504"));
+	click(heal, 5);
+	assert.ok(eng.game.partyGold < 2000, "the temple is paid");
+	assert.equal(isDead(), false, "and the companion lives");
+	hud.closeTop();
 
 	eng.game.locals.set("CHAPTER", 2);
 	eng.guiScript.setJournalEntry("Chapter one user note", 0, 1);

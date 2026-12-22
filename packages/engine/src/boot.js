@@ -7111,8 +7111,10 @@ export async function bootEngine({
 						}
 					},
 				}),
-			// GemRB.ApplySpell (GUIScript.cpp:11301–11323): the target casts on itself by default.
-			applySpell: (pc, ref, caster = pc) => actorServices.applySpell(ref, pc, caster, 0),
+			// core->ApplySpell (Interface.cpp:3648–3660), in its own argument order: the
+			// GemRB.ApplySpell binding resolves the ids and the default caster before it calls this.
+			applySpell: (ref, target, caster, level) =>
+				actorServices.applySpell(ref, target, caster, level),
 			// GemRB.DisplayString (GUIScript.cpp:12052–12067) without an actor.
 			displayString: (strref, color) =>
 				displaymsg.displayStringRef(strref, color, STRING_FLAGS.SOUND),

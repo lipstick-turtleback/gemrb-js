@@ -4880,8 +4880,9 @@ export const PY_BINDINGS = Object.freeze({
 						null);
 		}
 		if (!caster) caster = target;
-		const applied = gs.applySpell?.(String(ref), target, caster, 0);
-		if (applied === undefined) return scriptError("ApplySpell", "no spell service", String(ref));
+		// core->ApplySpell returns nothing (Interface.cpp:3648), so only its absence is an error.
+		if (!gs.applySpell) return scriptError("ApplySpell", "no spell service", String(ref));
+		gs.applySpell(String(ref), target, caster, 0);
 		return null;
 	},
 	// ChargeSpells (GUIScript.cpp:11645–11656) — a global id, like every binding here.

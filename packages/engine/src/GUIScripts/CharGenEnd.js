@@ -8,7 +8,7 @@
 // End GemRB port metadata
 //
 // GemRB module calls arrive as `svc` seams (see CharGenCommon.js). Those this
-// file adds: roll, applySpell(pc, ref), displayString(strref, color), game,
+// file adds: roll, displayString(strref, color), game,
 // fillPlayerInfo(pc, large, small), createString(strref, text), createItem,
 // setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
 // enterGame(), executeString(text, pc), chargeSpells(pc), setTimedEvent(fn, ticks).

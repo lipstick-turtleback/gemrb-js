@@ -210,6 +210,9 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 			);
 	}
 	if (debugMode) {
+		// The shipped campaign templates open at reputation 10.0; at 0 UpdateHappiness
+		// (Actor.cpp:870) makes a good-aligned member quit as soon as it is recomputed.
+		if (!eng.game.reputation) eng.game.reputation = 100;
 		// A debug area jump skips the campaign start script. Match the journal's
 		// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
 		if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);

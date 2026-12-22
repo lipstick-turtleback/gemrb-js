@@ -509,7 +509,7 @@ subtotal shown in the shop (GUIScripts/GUISTORE.py:1113–1133,1215–1228).
 
 **Not pinned: the pane's item rows.** What the shopping window _shows_ — the
 row list built from `session.store.items` and the `TopIndex` scroll variable in
-`bindStoreShoppingWindow` (`packages/engine/src/GUIScripts/GUISTORE.js:680+`,
+`bindStoreShoppingWindow` (`packages/engine/src/GUIScripts/GUISTORE.js:690+`,
 upstream `GUISTORE.py:969–988`) — has no docs test, because it needs a window
 fixture with a live `svc` (control tree, scrollbar, two stores). Every model
 law it reads (stock, quote, eligibility, steal) is pinned in
