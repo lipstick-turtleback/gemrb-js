@@ -686,3 +686,8 @@ verbatim when this log passed 500 lines (rule 7).
   - Self-review found two gaps the first test hid by preparing the state itself. Nothing in the import path called `initSpellbook`, so every page would have resolved against empty lists; `importCreature` now calls it, as the constructor does (`:424–426`). A `CHR V2.2` header would have been read with BG's 4 + 3 quick slots; it now uses IWD2's 8 + 9 layout (`:477–501`, `:619–700`).
   - Two logged deviations: the port seeks to each page's stored offset where upstream asserts its position, and it refuses a body shorter than 1582 bytes before reading any field.
   - The writer (2c) is still open: `exportCreature` refuses V2.2 with a logged error, so PST-SAVE-2 and CRE-27-3 stay open.
+
+- **2026-12-22 · Round 100 · IWD2's CRE V2.2 is written as PutActorIWD2 writes it (r2189).** [CRE V2.2](mechanics/resources/cre-v2-2.md)
+  - Second half of PST-SAVE-2, now closed. `exportCreature` builds the fixed part and the 75 pages from the live actor (`CREImporter.cpp:2011–2236, 2393–2431, 2590–2622`); `serializeCre` lays out the page table and sections (`:2678–2786`). An unedited record round-trips byte for byte because the reader keeps the fixed part verbatim.
+  - Port deviation: a `CHR V2.2` export stores `0x224` as its CRE offset. Upstream stores `0x21c` after writing `0x224` bytes, so its own reader refuses the file. IESDP agrees with the written size (CHR22-HDR-1).
+  - Not verified against real IWD2 data: no install is available.

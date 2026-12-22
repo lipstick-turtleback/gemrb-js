@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-22T14:07Z · Round 100 — IWD2's CRE V2.2 and CHR V2.2 are read and written (PST-SAVE-2)
+
+[decisions](decisions.md) 2026-12-22 · [CRE V2.2](mechanics/resources/cre-v2-2.md) · no IWD2 install is available here, so both halves are checked against the oracle source and synthetic records only.
+
+| id          | sev | port location                                               | oracle cite                         | finding                                                                                                                                                                                                                                                                                                                                                       | status                                                                                                    |
+| ----------- | --- | ----------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| PST-SAVE-2  | P1  | `plugins/CREImporter` (no `CRE V2.2` writer; reader r2188)  | `CREImporter.cpp:452–471,1846–1850` | IWD2 saves cannot be loaded or written at all (embedded `CRE V2.2` party records). A whole importer, not a cast. **2026-12-19 r2188: the reader half is fixed** (`parseIwd2Body` + `importCreature` + `resolveSpellIndex`, pinned by `r2188-cre-v2-2-reader.test.js`). **r2189: the writer half** (`putIwd2Fixed`, `putIwd2Spellpages`, `serializeIwd2Body`). | fixed r2188 + r2189 — `r2188-cre-v2-2-reader.test.js`, `r2189-cre-v2-2-writer.test.js`                    |
+| CHR22-HDR-1 | P3  | `plugins/CREImporter/CREImporter.js` `IWD2_CHR_HEADER_SIZE` | `CREImporter.cpp:531–535,581–613`   | Upstream defect, not copied. `WriteChrHeader` declares a `CHR V2.2` header of `0x21c` bytes and writes `0x224`, so the stored CRE offset lands in the reserved block and `SeekCreHeader` (`:702–709`) finds no signature. IESDP's CHR V2.2 page puts the CRE at `0x224`.                                                                                      | fixed r2189 — port deviation; `r2189-cre-v2-2-writer.test.js` reads an export back through its own offset |
+
 ## 2026-12-19T13:20Z · Round 98 — `runfollow` binds what the oracle binds (ACTION-REG-1)
 
 [Action queue](mechanics/scripting/action-queue.md) · method: `GameScript.cpp:922` against `ActionLinks.js`; the four EE installs' BIFs searched for a `RunFollow(` action entry.

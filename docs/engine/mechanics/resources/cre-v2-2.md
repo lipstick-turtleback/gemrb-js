@@ -2,11 +2,10 @@
 
 [Offset chain + decode test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [Every row against the oracle's read stream](../../../tests/resources/cre-v2-2.strides.test.js) · [Slot-count law](../../../tests/resources/cre-v2-2.inventory.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
 
-**Status: 2a (this spec) and 2b (the reader) are done; 2c (the writer) is open.** Phase 7 item 2
+**Status: 2a (this spec), 2b (the reader) and 2c (the writer) are done, but unverified against real IWD2 files: no install is available.** Phase 7 item 2
 splits into three sub-items (see [`../remaining-parts-plan.md`](../../remaining-parts-plan.md) §10):
 2a this document, 2b the reader (stat block + section tables + `importCreature` wiring), 2c the
-writer. §6 describes the port's reader; `serializeCre` still refuses V2.2 with a logged
-`UnsupportedFormatError` until 2c lands (found-issues PST-SAVE-2, CRE-27-3).
+writer. §6 describes the port's reader and §7 its writer.
 
 Written 2026-12-07 under rule 10: the digging is done once, here, with cites. Later rounds
 read this file and must not re-derive it from the C++.
@@ -195,7 +194,7 @@ skill byte at 534). Three rules the pins hold:
 
 - **The equipped slot is stored doubled.** `ReadInventory` halves a stored equipped slot of 1–6
   back to its weapon-set index (`:1110–1113`), and `PutInventory` doubles 1–3 on the way out
-  (`:1966–1968`). The writer (2c) must keep this pair.
+  (`:1966–1968`).
 
 - **`CHR V2.2` headers.** `importCharacter` reads 8 weapon and 9 spell quick slots, the book types,
   the innate and song slots that share the spell slots, `QSlots`, the sound set and the modal feat
@@ -217,3 +216,28 @@ Port deviations, both logged (rule 12):
 Pins: `packages/engine/test/r2188-cre-v2-2-reader.test.js` (offsets, apply, spell pages, resolver
 fallbacks), the decode test in [`cre-v2-2.test.js`](../../../tests/resources/cre-v2-2.test.js), and the
 truncation refusal in `r1963-cre-version-signature.test.js`.
+
+## 7. The port's writer (PST-SAVE-2, r2189)
+
+`exportCreature` handles `CREVersion.V2_2`. `putIwd2Fixed` writes body 60..946 from the actor
+(`PutHeader`'s V2_2 arms, `CREImporter.cpp:2058–2236`, then `PutActorIWD2`, `CREImporter.cpp:2393–2431`) and `putIwd2Spellpages`
+builds the 75 pages (`PutIWD2Spellpage`, `CREImporter.cpp:2590–2622`). `serializeCre` then writes the page table, the
+pages, the inventory and the effects (`CREImporter.cpp:2678–2786`).
+
+- **What is not a mirror of the reader.** The first hide byte is filled with 0 (`CREImporter.cpp:2059–2060`); the
+  specifics and area scripts are written as `None` when unset (`CREImporter.cpp:2161–2162`, `GetScript` without
+  `empty`); the header's XP dword is `iwd2XPValue`, not the CR (`CREImporter.cpp:2024–2025`).
+- **Slot dwords.** A domain page stores 0 and 0. Only sorcerer, bard and shape pages store the second
+  dword, as `min(bonus, slots)`; every other page stores 0 there (`CREImporter.cpp:2609–2618`).
+- **Spell indices** come from `ResolveSpellName` (`CREImporter.cpp:210–238`), which takes the **first** match in
+  `listspll`. `GetKitSpell`'s lookup takes the last. A spell in no list is written as `0xffffffff`, as
+  upstream does; the port also logs it (rule 12).
+- **Effects** are always V2 (`CREImporter.cpp:1849`), and items keep the flag bits below `ACQUIRED` (`CREImporter.cpp:2002–2003`).
+- **Unedited records round-trip byte for byte.** The reader keeps the fixed part verbatim, including
+  the bytes the oracle skips. A record exported from an actor has zeros there, like upstream's.
+- **`CHR V2.2` (port deviation, CHR22-HDR-1).** Upstream declares a `0x21c`-byte header (`CREImporter.cpp:531–535`) and
+  then writes `0x224` bytes, so its own export cannot be read back. The port stores `0x224`, which is also
+  where IESDP's CHR V2.2 page puts the CRE.
+
+Pins: `packages/engine/test/r2189-cre-v2-2-writer.test.js` (byte round trip, live actor, page rules, CHR
+export, and an IWD2 save that carries a V2.2 party member out and back).

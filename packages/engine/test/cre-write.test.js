@@ -204,7 +204,7 @@ test("PutActor follows live changes: locals become variable effects, BG1 skips V
 	assert.equal(old.effects[0].bytes.length, 48);
 	assert.equal(old.dialogResRef, "NONE");
 
-	bg1.creVersion = CREVersion.V2_2;
+	bg1.creVersion = CREVersion.V9_0;
 	assert.throws(() => exportCreature(bg1, services), /Cannot write CRE version/);
 });
 

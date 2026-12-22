@@ -1067,9 +1067,8 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `chitin.key` type `0x03f1` through every BIFF (the whole install holds 4,735 CREs across 14
    BIFFs, also all `CRE V1.0`), which is exactly what
    `putActor`/`serializeCre` writes and what `ee-real-data.test.js` re-checks byte-for-byte. Versions
-   V1.2 (PST) and V2.2 (IWD2) are _not_ needed for the BG2:EE target; the writer refuses them with a
-   logged `UnsupportedFormatError` naming the version it cannot write (rule 12), so they fail loudly
-   when Phase 8/§10 reaches those games.
+   V1.2 (PST) and V2.2 (IWD2) are written since EE-RES-1 and r2189; the writer refuses V9.0 and V0.0
+   with a logged `UnsupportedFormatError` naming the version it cannot write (rule 12).
 3. **`Map.js` debug rasters** — already confirmed present, not missing (r1894).
 
 ### 7.3 Exit criteria — **CLOSED r1960**
@@ -1436,8 +1435,7 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:1499–1505`), the `IWD2_SCRIPTNAME` name override (`:1131–1136`) and the `RULES_3ED` actor block
    (`:1137–1161` — MC flags, `EA_EVILCUTOFF`, the difficulty margin, the ar6104 `Troll_11` hack). The
    `RULES_3ED` pin found and fixed `SC-1` (`found-issues.md`): a nameless CRE carried `undefined` as its
-   script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the named
-   `UnsupportedFormatError` (`CREImporter.js:956–959`). **Split r1963** into three sub-items, because
+   script name. The IWD2 CRE version `V2_2` followed (done, r2188/r2189). **Split r1963** into three sub-items, because
    the design work showed the layout cannot be ported blind:
    - **2a — the layout spec (DONE r1963).** [`mechanics/resources/cre-v2-2.md`](mechanics/resources/cre-v2-2.md) carries the whole
      record: the dispatch table (`CREImporter.cpp:461,479–489,874–906`), the fixed part byte by byte
@@ -1455,9 +1453,8 @@ The order follows AGENTS.md "Default target and sequencing".
      global/local ids at 904/906 and the scripting name at 908, matching NearInfinity — so no IWD2
      sample is needed to fix the layout. **An IWD2:EE install is still what item 3's live checks and
      item 6's exit criteria need.**
-   - **2c — the writer** (`PutActorIWD2`/`PutHeader` V2.2), after 2b's byte fidelity is pinned.
-
-   Until 2c, `exportCreature` refuses a V2.2 actor with a logged, named error rather than writing BG's layout.
+   - **2c — the writer (DONE r2189).** `PutActorIWD2`/`PutHeader` V2.2 and the `CHR V2.2` header (the
+     spec's §7, `r2189-cre-v2-2-writer.test.js`).
 
 3. **IWDOpcodes depth** (1,687 LOC left) — **coverage verified complete r1963b; depth only.**
    Measured line-aware against `IWDOpcodes.cpp:162–311`: 113 registered = 113 active upstream rows (the
@@ -1730,7 +1727,7 @@ The order follows AGENTS.md "Default target and sequencing".
    **closed with evidence, not code**: all three IWD2 branches are present and pinned by
    `r1887-item-info-window.test.js`'s INV-14 (24891 for IWD2/HoW, 44002 for BG2/EE), INV-16 (the
    description icon skipped on IWD1/IWD2) and INV-17 (`IE_LEVELMAGE` instead of the class name) — 13/13
-   green. What is left for the IWD2 item overall is the `CRE V2.2` writer (item 2c; the reader landed in r2188) and the live-boot exit criteria, which need the same install.
+   green. What is left for the IWD2 item overall is the live-boot exit criteria, which need an IWD2 install; `CRE V2.2` is read and written since r2188/r2189.
 
 6. **Exit criteria:** IWD2:EE boots to its start area, runs chargen and saves and loads with no new
    rule-12 errors. All IWD opcodes meet the §5.2 criteria.
