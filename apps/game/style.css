@@ -138,6 +138,9 @@ input[type="range"] {
 	font-size: 13px;
 	cursor: pointer;
 }
+.dd-check:has(small) {
+	padding-block: 6px;
+}
 .dd-check small {
 	display: block;
 	font-size: 12px;
