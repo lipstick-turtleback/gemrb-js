@@ -451,17 +451,11 @@ for (const [edition, install, env] of [
 		// "<Damage1> (1)" (Actor.cpp:4642–4648); the autopause notice is
 		// DisplayConstantStringName (Interface.cpp:4088). r1708: the test pinned the IWD2
 		// detailed branch (:4633), which classic BG2 never takes.
-		// EE carries DamageDetail1, so it takes the detailed branch (:4608–4633), which with no
-		// damager shifts to Damage1 through DisplayConstantStringName; classic BG2 has no
-		// detailed strings and takes the bg1/iwd branch above.
-		if (pc.svc().hasStringReference?.(HCStrings.DamageDetail1)) {
-			assert.deepEqual(said, [HCStrings.Damage1, HCStrings.ApUnusable + AUTOPAUSE.HIT]);
-			assert.equal(named.length, 0);
-		} else {
-			assert.equal(named.length, 1, "one damage line");
-			assert.match(named[0], / \(1\)$/);
-			assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
-		}
+		// EE takes the detailed branch (:4608–4633) and shifts to Damage1, whose text there has no
+		// amount: the port adds it the same way (DAMAGE-AMOUNT-1).
+		assert.equal(named.length, 1, "one damage line");
+		assert.match(named[0], / \(1\)$/);
+		assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
 		assert.equal(eng.isPaused(), true);
 		eng.setPause(false, { forced: true, quiet: true });
 		pc.setBase(IE.IE_HITPOINTS, 3);

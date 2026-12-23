@@ -124,15 +124,15 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                              |
 | --- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2910`); `r2282-dev-start.test.js`                                 |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:968`, `boot.js:8989–8992`), and `clearNextScript` survives only for headless drivers (D5) |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8707`)              |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:968`, `boot.js:9001–9004`), and `clearNextScript` survives only for headless drivers (D5) |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8719`)              |
 | D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:2032–2070`                                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8983` (`clearNextScript`, "hosts use armDevStart")                                                                          |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:960–966`, `boot.js:8995`)                                                       |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8995` (`clearNextScript`, "hosts use armDevStart")                                                                          |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:960–966`, `boot.js:9007`)                                                       |
 
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
-(`boot.js:8424`) refuses a session that already holds a game — "Save loading requires a fresh game"
-(`boot.js:8428–8429`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
+(`boot.js:8436`) refuses a session that already holds a game — "Save loading requires a fresh game"
+(`boot.js:8440–8441`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
 the flag pump drops the queued follow-up actions (`Interface.js:4026–4027`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —

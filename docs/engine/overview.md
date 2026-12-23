@@ -384,7 +384,7 @@ This is GemRB's biggest _architectural deviation_ from the original engine
 (where the GUI was native, script-driven by `GUIEDIT`/`CHU`/`TURBO`-like
 mechanisms). For the port: widgets + game controls in JS, the CHU/CHUv2 GUI
 layout tables parsed as data, and the Python layer replaced by direct JS — the
-`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2979`) carries one plain
+`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2978`) carries one plain
 function per distinct name of those tables, so a GUIScript that calls an
 unbound name fails at the call site rather than in a Python runtime. The row
 counts, the duplicated row and the name-set equality in both directions are

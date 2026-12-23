@@ -28,6 +28,20 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T08:22Z · Round 124 — rumours, stealing and the customise Cancel (STORE-RUMOUR-1, STEAL-PC-1, STEAL-SCROLL-1, CUSTOMIZE-CANCEL-1, DAMAGE-AMOUNT-1)
+
+[decisions](decisions.md) 2026-12-23 · [commerce](mechanics/items/commerce.md) · [records](mechanics/interface/records-and-names.md)
+
+| ID                 | Sev | Subsystem · port location                        | Oracle                    | Finding                                                                                                                           | Status                                                       |
+| ------------------ | --- | ------------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| STORE-RUMOUR-1     | P2  | stores · `GUIScript.js` `GetRumour`, `boot.js`   | `Interface.cpp:3551–3571` | The script binding had no dialog lookup: every rumour logged "Cannot load dialog", so no drink or donation bought one.            | fixed r2215; `r2208-store-and-actionbar-seams.test.js`; live |
+| STEAL-PC-1         | P2  | stores · `GUISTORE.js` `openStoreStealWindow`    | `GUISTORE.py:632`         | The Steal page did not follow the portraits: unless the thief had opened the shop, nothing could be stolen.                       | fixed r2215; `wave17-s6-store.test.js`; live                 |
+| STEAL-SCROLL-1     | P2  | stores · `GUISTORE.js` `bindStoreStealWindow`    | `GUISTORE.py:1584–1599`   | Port deviation (rule 25): after a scroll upstream steals the item at the button's row, not the marked one. Supersedes W17-S6-17.  | fixed r2215; `wave17-s6-store.test.js`                       |
+| CUSTOMIZE-CANCEL-1 | P3  | customise · `GUIRECCommon.js`                    | `GUIRECCommon.py:111`     | Port deviation (rule 25): Cancel kept every change made on the sub-pages; upstream has a FIXME.                                   | fixed r2215; `gui-script-window.test.js`; live               |
+| DAMAGE-AMOUNT-1    | P3  | combat text · `Actor.js` `displayCombatFeedback` | `Actor.cpp:4628–4633`     | Port deviation (rule 25): poison and traps said "Damage Taken" with no amount, because BG2:EE's strings.2da names that bare text. | fixed r2215; `gui-options.test.js`; live                     |
+
+Verified clean (BG2:EE, live): healing, donating, renting a room and resting, drinks, a successful theft and a failed one.
+
 ## 2026-12-23T08:00Z · Round 123 — the Assign Keys page and the appearance page (ASSIGNKEYS-1, PORTRAIT-CASE-1)
 
 [decisions](decisions.md) 2026-12-23 · [options](mechanics/interface/options-window.md) · [records](mechanics/interface/records-and-names.md)

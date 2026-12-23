@@ -530,13 +530,10 @@ export function bindStoreStealWindow(win, footer, svc) {
 	const backpack = win.getControl(37);
 	const number = svc.getFont("NUMBER");
 	let selected = null;
-	// The pressed button's ROW (not the store index): GUISTORE.py:568–569 binds
-	// `SetVarAssoc("LeftIndex", i)` to each SWLBTN, and `StealPressed` (:1584–1592) feeds that
-	// variable straight to ChangeStoreItem. SelectSteal (:1041–1042) computes the absolute
-	// `btn.Value + LeftTopIndex` only for its own SHOP_SELECT call and never writes it back,
-	// so after a scroll the steal acts on the row index — an upstream bug this port keeps
-	// (r2191, W17-S6-17).
-	let selectedRow = null;
+	// Port deviation (rule 25; STEAL-SCROLL-1): the marked item's index in the store. Upstream's
+	// StealPressed (GUISTORE.py:1584–1599) passes the button's row, so after a scroll it steals a
+	// different item from the one SelectSteal (:1041–1052) marked.
+	let selectedIndex = null;
 	let slots;
 	let hasRoom;
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
@@ -551,12 +548,11 @@ export function bindStoreStealWindow(win, footer, svc) {
 	setupStoreEncumbrance(win, svc, backpack, number, 22); // :596–606
 
 	const steal = press(win, 1, getString(storeStrrefs(svc).steal), () => {
-		if (selectedRow == null) {
+		if (selectedIndex == null) {
 			Log(LogLevel.WARNING, "GUISTORE", "StealPressed: no row selected");
 			return;
 		}
-		// :1584–1588 — GetVar("LeftIndex") is the last SWLBTN row, used raw
-		const result = session.steal(storePC(svc).pc, selectedRow);
+		const result = session.steal(storePC(svc).pc, selectedIndex);
 		if (result.closed) {
 			// GUISTORE.py:1598–1599 — StealFailed closes the WHOLE store, not just the
 			// top window: the module teardown plus this window (a no-op when they're
@@ -633,10 +629,10 @@ export function bindStoreStealWindow(win, footer, svc) {
 						? () => {
 								if (selected === entry) {
 									selected = null;
-									selectedRow = null;
+									selectedIndex = null;
 								} else {
 									selected = entry;
-									selectedRow = i; // :568–569 — SetVarAssoc("LeftIndex", i)
+									selectedIndex = bars[side].value + i;
 								}
 								redraw();
 							}
@@ -657,7 +653,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 		const stock = session.stockView();
 		if (!stock.includes(selected)) {
 			selected = null;
-			selectedRow = null;
+			selectedIndex = null;
 		}
 		setupScrollBar(bars[0], stock.length - rows, "LeftTopIndex", svc);
 		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
@@ -2526,16 +2522,18 @@ export function openStoreRentWindow(svc, button = null) {
 
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
+	let bound = null;
 	const window = createTopWinLoader(
 		svc,
 		storeWindowIDs(svc).steal,
 		"GUISTORE",
 		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
 		(win) => {
-			bindStoreStealWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			bound = bindStoreStealWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
 			positionStoreWinRelativeTo(win);
 		},
-		null,
+		// GUISTORE.py:632 passes UpdateStoreStealWindow: a click on a portrait changes the thief.
+		() => bound?.selectPC(),
 		false,
 		storeWindowPlacement(svc),
 	)(button);

@@ -7132,6 +7132,7 @@ export async function bootEngine({
 				!getWorldMap() || (!game.npcs.length && !game.pcs.length)
 					? loadCampaignTemplate(gameNameResRef, ...getWorldMapNames())
 					: undefined,
+			rumourOf,
 			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
 			hasFeature: hf,
 			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
@@ -7682,6 +7683,17 @@ export async function bootEngine({
 
 	// The GUIScript module's `core` and `displaymsg` services.
 
+	/** core->GetRumour (Interface.cpp:3551–3571) over the running game. */
+	const rumourOf = (resRef) =>
+		interfaceGetRumour(resRef, {
+			getResourceStream: () => cache.peekDlg(resRef),
+			makeDialogMgr: (rec) => (rec ? { getDialog: () => importDialog(rec, script.runtime) } : null),
+			getSelectedPCSingle: (alive) => gameRef.game?.getSelectedPCSingle(alive) ?? null,
+			rerandomize: () => {
+				if (script?.runtime) script.runtime.randomNumValue = script.runtime.rand(); // GameScript.cpp:1874
+			},
+			runtime: script?.runtime,
+		});
 	const guiScript = {
 		...scriptCoreSeams,
 		hasFeature: hf,
@@ -9103,17 +9115,7 @@ export async function bootEngine({
 			// (RAND(0,99)); default to coreRoll, never Math.random (r1457).
 			const rand = script?.runtime?.rand ?? ((min, max) => interfaceRoll(1, max - min + 1, min));
 			if (rand(0, 99) >= percent) return -1;
-			// Interface::GetRumour canonical (:3551–3570)
-			return interfaceGetRumour(resRef, {
-				getResourceStream: () => cache.peekDlg(resRef),
-				makeDialogMgr: (rec) =>
-					rec ? { getDialog: () => importDialog(rec, script.runtime) } : null,
-				getSelectedPCSingle: (alive) => game.getSelectedPCSingle(alive),
-				rerandomize: () => {
-					if (script?.runtime) script.runtime.randomNumValue = script.runtime.rand(); // GameScript.cpp:1874
-				},
-				runtime: script?.runtime,
-			});
+			return rumourOf(resRef);
 		},
 		/** GemRB.RestParty (GUIScript.cpp:11597–11635) in the sync binding shape
 		 * the inn RentConfirm path consumes ({Error, ErrorMsg, Cutscene}). */

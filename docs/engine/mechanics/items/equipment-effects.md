@@ -273,9 +273,9 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
   (`Actor.js:4759–4762`, the 6/7/8 cases at `:4728–4740`), so the flip
-  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7245–7258`),
-  `WEAPON_BYPASS` (`:7262–7272`) and the invisibility/DEX terms
-  (`:7274–7301`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
+  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
+  `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
+  (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
   (`:4753–4794`); the style block is live on BG2:EE (`stylbonu.2da` answers
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
@@ -417,8 +417,8 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1590, 6904`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5701`)
-  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2064`) each take `>>> 0` first.
+  (`Actor.js:1590, 6914`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5701`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4444–4546`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see

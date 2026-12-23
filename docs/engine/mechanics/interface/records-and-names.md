@@ -134,5 +134,9 @@ name to find its row. The games' creatures store capitals (`GENDWRFM`), so upstr
 opens on the first picture. The port ignores case, and when the stripped run matches no row
 (`NYOSHIMM`) it tries the name without its last letter (**port deviation**, rule 25, PORTRAIT-CASE-1).
 
-Cancel on the customise page keeps what its sub-pages already changed; upstream marks that as a FIXME
-(`GUIRECCommon.py:111`).
+## Cancel on the customise page undoes its sub-pages
+
+Portrait, voice, colours, script and biography are written to the character when their own page is
+confirmed. Upstream's Cancel then only closes the customise page and notes "this should revert changes
+I assume" (`GUIRECCommon.py:111`). The port remembers all of them when the page opens and puts back
+whatever differs (**port deviation**, rule 25, CUSTOMIZE-CANCEL-1).

@@ -183,7 +183,7 @@ which also logs the miss (rule 12).
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1444`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1440`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
@@ -266,9 +266,9 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1869`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1865`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
-(`:1959–1960`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
+(`:1955–1956`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)
@@ -307,3 +307,15 @@ falling through 100% at 10–15 to 70% at 20. The default only answers reputatio
 10–200 (Game.cpp:1391–1403). A harness that skips chargen does get there, though: party
 reputation then stays at the first member's `IE_REPUTATION` (Game.cpp:471), and every quote
 comes out ten times too high (CH69-1).
+
+## Rumours and stealing, as the pages use them
+
+- **Rumours.** A drink's strength, or a donation times `donarumr`'s factor, is the percent chance of a
+  line (`GUISTORE.py:1820–1821,1927`). `Interface::GetRumour` (`Interface.cpp:3551–3571`) picks a random
+  eligible state of the store's dialog. The boot binds that lookup to the scripts as `rumourOf`; without
+  it no drink ever bought a line (STORE-RUMOUR-1).
+- **Who steals.** An item can be marked only when the chosen character has a pickpocket skill
+  (`GUIScript.cpp:7249–7251`). The Steal page follows the portraits (`GUISTORE.py:632`), like every other
+  shop page (STEAL-PC-1).
+- **What is stolen.** The marked item. Upstream's `StealPressed` passes the button's row, so after a
+  scroll it takes another one (**port deviation**, rule 25, STEAL-SCROLL-1).

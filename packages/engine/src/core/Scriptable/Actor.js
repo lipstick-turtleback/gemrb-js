@@ -6260,7 +6260,17 @@ export class Actor extends Movable {
 					}
 					if (damager) tokens.set("DAMAGER", damager.getName?.() ?? "");
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
-					this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
+					const text = damager ? "" : (this.services.getHCString?.(strref) ?? "");
+					// Port deviation (rule 25; DAMAGE-AMOUNT-1): BG2:EE's strings.2da names the bare
+					// "Damage Taken" for all three, so poison never said how much. The "(damage)" of
+					// the bg1 branch below is added when the string has no amount of its own.
+					if (text && !text.includes(String(damage)) && !text.includes("<AMOUNT>"))
+						this.services.displaymsg?.displayStringName(
+							`${text} (${damage})`,
+							GUIColors.WHITE,
+							this,
+						);
+					else this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 					// eeeh, no token (Damage: x) — party members get red overhead text (Actor.cpp:4635–4641)
 					const color = this.InParty ? GUIColors.RED : GUIColors.WHITE;

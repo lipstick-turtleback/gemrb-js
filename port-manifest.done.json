@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2215-shops-and-cancel",
+			"source": "GUIScripts/GUISTORE.py + GUIScripts/GUIRECCommon.py",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2215,
+			"notes": "STORE-RUMOUR-1, STEAL-PC-1, STEAL-SCROLL-1, CUSTOMIZE-CANCEL-1, DAMAGE-AMOUNT-1",
+			"tests": [
+				"packages/engine/test/wave17-s6-store.test.js"
+			]
+		},
+		{
 			"id": "r2214-assign-keys-page",
 			"source": "GUIScripts/GUIOPT.py + GUIScripts/GUIPortraitCommon.py",
 			"target": "packages/engine/src/GUIScripts/GUIOPTKeys.js",

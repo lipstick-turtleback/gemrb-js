@@ -67,7 +67,7 @@ irregular pair and `count = 96`.
   path only**: the `!third` early return at `:2367–2369` skips the gate, so on BG2
   the feat is inert here (port `getDexterityAC`, `Actor.js:2355–2357` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
-  (`:7518`) and the blindness opcode (`FXOpcodes.cpp:3093`).
+  (`:7528`) and the blindness opcode (`FXOpcodes.cpp:3093`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save
   (`Actor.cpp:3327–3330`, the dwarf's +2 sits at `:3328`), on the
   `IE_SAVEFORTITUDE` path that classic BG2 does not use.

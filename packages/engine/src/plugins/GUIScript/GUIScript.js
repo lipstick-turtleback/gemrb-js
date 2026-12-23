@@ -64,7 +64,6 @@ import {
 	getMessageLabel,
 	getPartyIni,
 	getQuestsIni,
-	getRumour,
 	getWorldMap,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
@@ -4613,9 +4612,11 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** GetRumour (GUIScript.cpp:10104–10115) — `percent` gates the lookup, -1 when the
 	 * roll fails. */
-	GetRumour: (_gs, percent, rumourRef) => {
+	GetRumour: (gs, percent, rumourRef) => {
 		if (RAND(0, 99) >= percent) return -1;
-		return getRumour(rumourRef) ?? -1;
+		// core->GetRumour, bound to the running game by the boot (STORE-RUMOUR-1)
+		if (!gs.rumourOf) return scriptError("GetRumour", "no rumour lookup", String(rumourRef)) ?? -1;
+		return gs.rumourOf(rumourRef) ?? -1;
 	},
 	/** GetPlayerActionRow (GUIScript.cpp:5390–5406) — GUIBT_COUNT action buttons. */
 	GetPlayerActionRow: (gs, globalID) => {

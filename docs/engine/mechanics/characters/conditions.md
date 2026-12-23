@@ -54,8 +54,8 @@ return FX_APPLIED
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
 (0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
 gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1848–1855`):
-`IE_CASTERHOLD` (`:6666`), `IE_HELD` (`:6669`), `STATE_STILL` (`:6672`) and
-`game->TimeStoppedFor(this)` (`:6676`). `STATE_HELPLESS` is **not** among them,
+`IE_CASTERHOLD` (`:6676`), `IE_HELD` (`:6679`), `STATE_STILL` (`:6682`) and
+`game->TimeStoppedFor(this)` (`:6686`). `STATE_HELPLESS` is **not** among them,
 which is why the attack roll tests sleep on its own line. The stunned actor
 cannot move. It is also auto-hit — inside `PerformAttack` the hit check sets
 `success = true` for `target->Immobile() || (STATE_ID & STATE_SLEEP)` before the

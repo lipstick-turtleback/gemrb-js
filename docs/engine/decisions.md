@@ -679,3 +679,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Changed keys live in the settings text, not in `keymap.ini`: a page may not write into the game folder, and the settings already survive on every host.
   - The page waits for a key through one hook in `EventMgr`, ahead of the hotkeys; otherwise pressing I would open the inventory instead of being bound.
   - The appearance page finds the portrait whatever its case.
+- **2026-12-23 · Round 124 · Shops and Cancel (r2215).** [Commerce](mechanics/items/commerce.md) · [Records](mechanics/interface/records-and-names.md)
+  - Steal takes the marked item. W17-S6-17 had reproduced upstream's row mix-up on purpose; it only ever harms the player, so rule 25 applies.
+  - Cancel compares and restores only what changed, so an untouched character is not rewritten.
+  - The amount after "Damage Taken" uses the form upstream already has for BG1 and for traps, and only where the string has no amount of its own.

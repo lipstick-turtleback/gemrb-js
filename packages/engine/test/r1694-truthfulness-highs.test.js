@@ -93,9 +93,16 @@ test("r1694 P0-1: a hitter actor fills the DAMAGER token (ScriptableType.Type, A
 	);
 
 	// without a damager upstream falls back to the damage-only variant (strref - offset)
-	const trap = mkFeedbackActor();
+	const trap = mkFeedbackActor({ getHCString: () => "Takes <AMOUNT> <TYPE> damage" });
 	trap.displayCombatFeedback(7, 0, 1, null);
-	assert.notEqual(trap._calls.constStr[0][0], HCStrings.DamageDetail1);
+	assert.equal(trap._calls.constStr[0][0], HCStrings.Damage1);
+
+	// BG2:EE's text for it has no amount, so the port adds one (DAMAGE-AMOUNT-1)
+	const said = [];
+	const poisoned = mkFeedbackActor({ getHCString: () => "Damage Taken" });
+	poisoned.svc().displaymsg.displayStringName = (text) => said.push(text);
+	poisoned.displayCombatFeedback(7, 0, 1, null);
+	assert.deepEqual(said, ["Damage Taken (7)"]);
 });
 
 test("r1694 P0-1: DR_IMMUNE with a damager reports the immunity (Actor.cpp:4658)", () => {
