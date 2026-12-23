@@ -71,9 +71,10 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`). One owner-approved exception (2026-12-23): the reference
-   screenshots in [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), under
-   descriptive names.
+   `decisions.md`). Two owner-approved exceptions (2026-12-23), both under
+   descriptive names: the reference screenshots in
+   [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
+   engine in [`_engine_gallery_/`](_engine_gallery_/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -209,7 +210,8 @@ Rules are numbered for citation and the numbers never change. By theme:
 16. **Temp files live under `./grb-tmp` only — never committed.** (owner
     directive, 2026-11-25) Every throwaway artifact — probe scripts,
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
-    `grb-tmp/` (gitignored). `scripts/` and `tools/` hold only permanent
+    `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
+    (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
     tooling; promote a probe deliberately or leave it in `grb-tmp/`, and
     delete stale items when they stop mattering.
 
@@ -410,6 +412,7 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
+_engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -459,6 +462,7 @@ look for X". The ones to know by heart:
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 26 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
+| [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |

@@ -1,0 +1,143 @@
+# Engine gallery
+
+Pictures of GemRB.js itself, running the player's own copy of Baldur's Gate II: Enhanced Edition in a
+browser. Pictures of the original games are kept apart, in
+[`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
+
+The game draws at 1366×768. The page fits that to a 1440×900 window and sharpens it with AMD FSR 1.0,
+one of the filters in the Settings menu. Nothing is retouched.
+
+## Taking the pictures again
+
+Every picture is a scene in [`scenes.json`](scenes.json), so the whole gallery can be retaken when the
+engine improves:
+
+```sh
+npm run gallery                      # every scene, one after another
+npm run gallery -- docks-at-night    # only this one
+npm run gallery -- --list            # what there is
+npm run gallery -- --out grb-tmp/new # somewhere else, to compare first
+```
+
+It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `cwebp`. A creature that
+walks or a fight that rolls dice looks a little different each time.
+
+A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
+(`shader`), the browser window (`window`) and its `steps`, each with one entry:
+
+| Step                              | Does                                                         |
+| --------------------------------- | ------------------------------------------------------------ |
+| `{ "wait": 3000 }`                | lets the game run, in milliseconds                           |
+| `{ "key": "i" }`                  | presses a key                                                |
+| `{ "press": "Level Up" }`         | clicks the visible button with this text                     |
+| `{ "click": [x, y] }`             | clicks a point of the 1366×768 picture                       |
+| `{ "mouse": [x, y] }`             | moves the pointer there                                      |
+| `{ "select": 2 }` or `"all"`      | selects a party member, counted from 0                       |
+| `{ "center": [x, y] }`            | moves the camera, counted from the first party member        |
+| `{ "explore": true }`             | uncovers the area's map                                      |
+| `{ "act": { "by": 0, "do": … } }` | has a member run a script action                             |
+| `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
+| `{ "close": true }`               | closes the window in front                                   |
+
+`"opensWithText": true` marks a place that greets the party with a chapter's text.
+
+## Pictures
+
+The lists below are written by `npm run gallery` from `scenes.json`.
+
+<!-- pictures -->
+
+### Places
+
+**Waukeen's Promenade by day: the party, the townsfolk, a caged animal behind its bars**
+
+![Waukeen's Promenade by day: the party, the townsfolk, a caged animal behind its bars](promenade-by-day.webp)
+
+**The same place at night, with its night artwork and lamps**
+
+![The same place at night, with its night artwork and lamps](promenade-at-night.webp)
+
+**The Docks at night: animated water, torchlight on the walls and the party**
+
+![The Docks at night: animated water, torchlight on the walls and the party](docks-at-night.webp)
+
+**Inside the Copper Coronet: firelight on everyone near it**
+
+![Inside the Copper Coronet: firelight on everyone near it](copper-coronet-tavern.webp)
+
+**Trademeet**
+
+![Trademeet](trademeet-town-square.webp)
+
+**The Umar Hills: trees and roofs cover whoever walks behind them**
+
+![The Umar Hills: trees and roofs cover whoever walks behind them](umar-hills-forest.webp)
+
+**Ust Natha, the drow city**
+
+![Ust Natha, the drow city](ust-natha-drow-city.webp)
+
+**Suldanessellar: Elhan speaks to the party**
+
+![Suldanessellar: Elhan speaks to the party](suldanessellar-elhan-speaks.webp)
+
+### Combat
+
+**The siege of Saradush: spells, giants and soldiers, each on their own script**
+
+![The siege of Saradush: spells, giants and soldiers, each on their own script](saradush-siege-battle.webp)
+
+### Windows
+
+**Character record**
+
+![Character record](character-record.webp)
+
+**Inventory, with a loaded pack**
+
+![Inventory, with a loaded pack](inventory.webp)
+
+**Mage book**
+
+![Mage book](mage-spell-book.webp)
+
+**Priest scroll**
+
+![Priest scroll](priest-spell-book.webp)
+
+**Level up: weapon training points to spend and what the level brings**
+
+![Level up: weapon training points to spend and what the level brings](level-up.webp)
+
+**Area map with its notes**
+
+![Area map with its notes](area-map.webp)
+
+**World map**
+
+![World map](world-map.webp)
+
+**Journal**
+
+![Journal](journal.webp)
+
+**Buying and selling at the Adventurer's Mart**
+
+![Buying and selling at the Adventurer's Mart](shop-buying-and-selling.webp)
+
+**Healing at the Temple of Helm**
+
+![Healing at the Temple of Helm](temple-healing.webp)
+
+**Gameplay options**
+
+![Gameplay options](gameplay-options.webp)
+
+**Key bindings**
+
+![Key bindings](assign-keys.webp)
+
+<!-- /pictures -->
+
+The artwork belongs to the game's publishers and is not covered by this repository's licence. The owner
+approved keeping these pictures here on 2026-12-23 (AGENTS.md rule 2).

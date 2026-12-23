@@ -683,3 +683,10 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Steal takes the marked item. W17-S6-17 had reproduced upstream's row mix-up on purpose; it only ever harms the player, so rule 25 applies.
   - Cancel compares and restores only what changed, so an untouched character is not rewritten.
   - The amount after "Damage Taken" uses the form upstream already has for BG1 and for traps, and only where the string has no amount of its own.
+- **2026-12-23 · The engine gallery (owner request).** [`_engine_gallery_/`](../../_engine_gallery_/README.md)
+  - Pictures of this engine are committed beside, and apart from, those of the original games. This is the second exception to rule 2, for these pictures only.
+  - Every picture is a scene in `scenes.json`, retaken by `npm run gallery`. The game draws its own 1366×768; the browser window is 1440×900 and FSR sharpens the result.
+  - The tool builds a scene's save in one browser and plays it in another, one scene at a time. The page's own reload holds two games in memory at once, and a private window keeps the saves in memory too; either passed the 4 GB guard.
+  - A prepared party stands in a loose group and faces different ways, not in a block.
+- **2026-12-23 · Retina rendering is planned, not started.** [Plan](plans/retina-plan.md)
+  - Density belongs to `@grb/sdl`. The frame, the layout and the ported driver keep their units. Text comes first, because only its letters are outlines.

@@ -1,0 +1,406 @@
+{
+	"defaults": {
+		"window": [1440, 900],
+		"shader": "fsr"
+	},
+	"scenes": [
+		{
+			"id": "promenade-by-day",
+			"group": "Places",
+			"title": "Waukeen's Promenade by day: the party, the townsfolk, a caged animal behind its bars",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "promenade-at-night",
+			"group": "Places",
+			"title": "The same place at night, with its night artwork and lamps",
+			"scenario": "promenade-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "docks-at-night",
+			"group": "Places",
+			"title": "The Docks at night: animated water, torchlight on the walls and the party",
+			"scenario": "docks-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "copper-coronet-tavern",
+			"group": "Places",
+			"title": "Inside the Copper Coronet: firelight on everyone near it",
+			"scenario": "tavern",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [0, -140]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "trademeet-town-square",
+			"group": "Places",
+			"title": "Trademeet",
+			"scenario": "trademeet",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [-150, 60]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "umar-hills-forest",
+			"group": "Places",
+			"title": "The Umar Hills: trees and roofs cover whoever walks behind them",
+			"scenario": "umar-hills",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "ust-natha-drow-city",
+			"group": "Places",
+			"title": "Ust Natha, the drow city",
+			"scenario": "ust-natha",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "suldanessellar-elhan-speaks",
+			"group": "Places",
+			"title": "Suldanessellar: Elhan speaks to the party",
+			"scenario": "suldanessellar",
+			"steps": [
+				{
+					"wait": 4000
+				},
+				{
+					"press": "Done"
+				},
+				{
+					"wait": 25000
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "saradush-siege-battle",
+			"group": "Combat",
+			"title": "The siege of Saradush: spells, giants and soldiers, each on their own script",
+			"scenario": "tob-saradush",
+			"steps": [
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				}
+			]
+		},
+		{
+			"id": "character-record",
+			"group": "Windows",
+			"title": "Character record",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "inventory",
+			"group": "Windows",
+			"title": "Inventory, with a loaded pack",
+			"scenario": "full-packs",
+			"steps": [
+				{
+					"key": "i"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "mage-spell-book",
+			"group": "Windows",
+			"title": "Mage book",
+			"scenario": "companions",
+			"steps": [
+				{
+					"select": 5
+				},
+				{
+					"key": "w"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "priest-spell-book",
+			"group": "Windows",
+			"title": "Priest scroll",
+			"scenario": "companions",
+			"steps": [
+				{
+					"select": 2
+				},
+				{
+					"key": "p"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "level-up",
+			"group": "Windows",
+			"title": "Level up: weapon training points to spend and what the level brings",
+			"scenario": "level-up",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"press": "Level Up"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "area-map",
+			"group": "Windows",
+			"title": "Area map with its notes",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"key": "m"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "world-map",
+			"group": "Windows",
+			"title": "World map",
+			"scenario": "umar-hills",
+			"steps": [
+				{
+					"key": "m"
+				},
+				{
+					"click": [1043, 88]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "journal",
+			"group": "Windows",
+			"title": "Journal",
+			"scenario": "journal-and-time",
+			"steps": [
+				{
+					"key": "j"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "shop-buying-and-selling",
+			"group": "Windows",
+			"title": "Buying and selling at the Adventurer's Mart",
+			"scenario": "shop-rich",
+			"steps": [
+				{
+					"act": {
+						"do": "StartStore(\"RIBALD\",Myself)"
+					}
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "temple-healing",
+			"group": "Windows",
+			"title": "Healing at the Temple of Helm",
+			"scenario": "temple-wounded",
+			"steps": [
+				{
+					"act": {
+						"do": "StartStore(\"BHELM\",Myself)"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "gameplay-options",
+			"group": "Windows",
+			"title": "Gameplay options",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"key": "o"
+				},
+				{
+					"press": "Gameplay"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "assign-keys",
+			"group": "Windows",
+			"title": "Key bindings",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"key": "o"
+				},
+				{
+					"press": "Gameplay"
+				},
+				{
+					"press": "Assign Keys"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		}
+	]
+}

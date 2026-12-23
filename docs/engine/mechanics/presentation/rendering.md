@@ -191,6 +191,7 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   comes from how the finished frame is reconstructed at display resolution, which is
   what the edge-aware and CRT passes do. Temporal upscalers (FSR 2+/DLSS/XeSS) need
   motion vectors and depth from the renderer, which a 2D post pass does not have.
+  Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
 
 The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
 menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and

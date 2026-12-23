@@ -55,7 +55,7 @@ A successful boot does not establish that a campaign can be finished. The [gener
 | [![A party facing an otyugh with the game paused](docs/media/screenshots/bg2ee-paused-melee.webp)](docs/media/screenshots/bg2ee-paused-melee.webp) | [![Imoen’s character record showing abilities and combat statistics](docs/media/screenshots/bg2ee-record-sheet.webp)](docs/media/screenshots/bg2ee-record-sheet.webp) |
 | [How an attack resolves](docs/engine/mechanics/combat/attack-resolution.md)                                                                        | [How characters progress](docs/engine/mechanics/characters/progression.md)                                                                                            |
 
-[View an item description](docs/media/screenshots/bg2ee-item-description.webp) · [Explore the message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)
+**[Engine gallery](_engine_gallery_/README.md)**: places, battles and windows, each retaken with one command. · [View an item description](docs/media/screenshots/bg2ee-item-description.webp) · [Explore the message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)
 
 ## Why this exists — preservation
 
