@@ -291,6 +291,11 @@ test("response selection handles single responses, weights and one-shot Switch c
 	sender.weightsAsCases = 2;
 	pick(...responses);
 	assert.equal(sender.popNextAction().actionID, 2);
+	// SWITCH-1: case 0 is a case (OH4101.BCS answers the global's 0 with RESPONSE #0)
+	sender.caseSelected = true;
+	pick(...responses);
+	assert.equal(sender.popNextAction().actionID, 1);
+	assert.equal(sender.caseSelected, false);
 	pick(weighted(0, 1), weighted(0, 2));
 	assert.equal(sender.getNextAction(), null);
 	assert.equal(pick(), 0);

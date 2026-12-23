@@ -5200,6 +5200,20 @@
 	},
 	"entries": [
 		{
+			"id": "r2201-cutscene-skip-area-scripts",
+			"source": "core/GameScript/Actions.cpp:863-941",
+			"target": "packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 2201,
+			"notes": "Escape skips a breakable cutscene, Switch runs its block, SetAreaScript reads ASCRLEV.IDS, area-cast spells start at the target, creature sound rows are read whole (marked port deviations CUTSKIP-1, SWITCH-1, ASCRLEV-1, AREACAST-1, SNDROW-1, BP-PC-1, BP-RAISE-2); fx_death asks everyoneDead (FXDEATH-1).",
+			"tests": [
+				"apps/game/cutscene-skip.test.js",
+				"packages/engine/test/action-links-batch2.test.js",
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/r1577-actor-sound-cluster.test.js"
+			]
+		},
+		{
 			"id": "r2200-black-pits-play",
 			"source": "core/Game.cpp:1658-1664",
 			"target": "packages/engine/src/core/Game.js",

@@ -4,7 +4,6 @@
 //  - TriggerActivation (Actions.cpp:545–547): WARNING 'Script error: No Trigger
 //    Named "{}"' + action dump when the named object isn't a trigger.
 //  - SetPlayerSound (Actions.cpp:951–953): WARNING "Invalid index {} in SetPlayerSound."
-//  - SetCutSceneBreakable (Actions.cpp:868): ERROR "not implemented yet!" (still a no-op).
 //  - StaticStart/StaticStop (Actions.cpp:2088/2098): WARNING 'No Animation Named "{}"'.
 //  - DisplayStringHead (Actions.cpp:1661): WARNING "got no target, assuming Sender!"
 //    (plain DisplayString's fallback at :1626–1628 stays silent upstream).
@@ -131,18 +130,6 @@ test("r1391 setplayersound: index >= 100 logs 'Invalid index' (Actions.cpp:951�
 	);
 	assert.equal(actor.StrRefs[3], 5);
 	assert.ok(!good.lines.some((l) => l.includes("Invalid index")));
-});
-
-test("r1391 setcutscenebreakable: logs the upstream not-implemented ERROR (Actions.cpp:868)", () => {
-	const { lines } = capture(() => handlers.setcutscenebreakable(mkSender(), act(), rt()));
-	assert.ok(
-		lines.some(
-			(l) =>
-				l.startsWith("ERROR [GameScript]") &&
-				l.includes("SetCutSceneBreakable is not implemented yet!"),
-		),
-		`got: ${JSON.stringify(lines)}`,
-	);
 });
 
 test("r1391 staticstart/staticstop: missing animation logs 'No Animation Named' (Actions.cpp:2088/2098)", () => {

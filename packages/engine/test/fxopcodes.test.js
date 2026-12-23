@@ -2995,6 +2995,18 @@ test("Actor.resurrect revives a dead actor at 1 HP — Actor::Resurrect (Actor.c
 	assert.equal(b.getBase(IE.IE_HITPOINTS), 20, "living actor unchanged");
 });
 
+test("BP-RAISE-2: only the creature that runs the cutscene keeps its actions through a raise", () => {
+	const raise = (runs) => {
+		const a = wiredActor(buildRegistry(), {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD });
+		a.services.getCutsceneRunner = () => (runs ? a : null);
+		a.actionQueue.push({ actionID: 63 });
+		a.resurrect(null);
+		return a.actionQueue.length;
+	};
+	assert.equal(raise(true), 1);
+	assert.equal(raise(false), 0);
+});
+
 test("Actor.resurrect resets the death variable (Actor.cpp:5494)", () => {
 	const locals = new ieVarsMap();
 	locals.set("SPRITE_IS_DEADogre", 3);

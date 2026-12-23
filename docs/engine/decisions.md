@@ -621,3 +621,8 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Three defects reach every campaign: creature variables lost on the second store, `NextTriggerObject` ignored in the Enhanced Editions, and an area load under a fade that stopped the browser. The last was invisible without a video driver.
   - `known-issues.md` had accepted "Unhandled trigger code 0xe0" as upstream-identical. It was, and it disabled 119 conditions. An accepted log line needs its effect measured.
   - Edge scrolling is on, because the engine's frame now covers the canvas. The host states its 60 frame cap as `CapFPS`.
+- **2026-12-23 · Round 110 · Escape skips a cutscene, and area scripts keep their order (r2201).** [Cutscenes](mechanics/scripting/cutscenes.md) · [Area script slots](mechanics/scripting/bcs-interpreter.md) · [Spells cast by an area](mechanics/magic/projectiles.md) · [Creature sounds](mechanics/presentation/audio.md)
+  - Upstream has stubs or a different reading for all of these. The grounds are the shipped scripts and tables with IESDP (rule 25, owner directive).
+  - A script number is a row of the game's IDS file, not of our own constants. `SetAreaScript` had taken `ASCRLEV.IDS` for script levels.
+  - The five later arena fights showed three of the defects. A finished campaign does not lead to them yet (BP-POST-1).
+  - The fix for spells cast by an area is limited to the Enhanced Editions, because no classic script was checked.

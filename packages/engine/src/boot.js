@@ -4215,6 +4215,7 @@ export async function bootEngine({
 	// reader (ACM/OGG/WAV) that the driver's LoadSound decodes synchronously.
 	const loadSoundResource = (ref) => {
 		const key = upper(ref);
+		if (!key) return null; // "" is a table's way to ask for silence; GetBuffer names it at DEBUG
 		// AudioPlayback::GetBuffer → GetResourceHolder<SoundMgr> (Playback.cpp:188–209) is where
 		// upstream reports a missing sound; readSoundBytesSync logs it with every name tried
 		// (rule 12) — without it the failure sounded exactly like "played nothing".
@@ -5120,6 +5121,9 @@ export async function bootEngine({
 		getTargetMode: () => coreGameControl.getTargetMode(),
 		setTargetMode: (mode) => coreGameControl.setTargetMode(mode),
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
+		// CUTSKIP-1: actions 387 and trigger 0xeb share the control's skip state
+		setCutSceneBreakable: (breakable) => coreGameControl.setCutSceneBreakable(breakable),
+		cutSceneBroken: () => coreGameControl.cutSceneBroken(),
 		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
 		inCutscene: () => hasScreenFlag(ScreenFlags.Cutscene),
 		// Interface::InCutSceneMode(checkDialog = true) (Interface.cpp:2452–2463):

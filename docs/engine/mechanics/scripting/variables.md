@@ -117,7 +117,7 @@ GemRB `core/GameScript/Triggers.cpp:507–622,666–777,3753–3764,4881–4886`
 | BitGlobal, GlobalBitGlobal              | Apply the action's mode to a temporary copy and test for nonzero. No write, even on an unknown mode.                                                           |
 | Xor                                     | True if the bitwise XOR of a and n is nonzero                                                                                                                  |
 
-Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its registration comment calls it `iwd2, but never used` (`GameScript.cpp:465`). This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Negation changes the logical result after these side effects.
+Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its registration comment calls it `iwd2, but never used` (`GameScript.cpp:465`). This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Port deviation (owner directive, SWITCH-1): `Switch` returns true here, and case 0 counts as a case. Both shipped uses end their condition with it, so upstream never runs them: `CUTSKIP2.BCS`, and `OH4101.BCS` with 2000 experience for each party member. Negation changes the logical result after these side effects.
 
 ## Reproducible word examples
 

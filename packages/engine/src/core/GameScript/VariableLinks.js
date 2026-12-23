@@ -213,7 +213,11 @@ export const variableTriggerLinks = [
 		(sender, trigger, { variables }) => {
 			sender.weightsAsCases =
 				variables.checkVariable(sender, trigger.string0Parameter, trigger.string1Parameter) & 0xff;
-			return 0;
+			// Port deviation (owner directive, rule 25; SWITCH-1): upstream returns 0, so the block that
+			// asked for the case never runs. IESDP 0x40E5 picks that block's response, and both shipped
+			// uses (OH4101.BCS, CUTSKIP2.BCS) end their condition with Switch. Case 0 is a case too.
+			sender.caseSelected = true;
+			return 1;
 		},
 		0,
 	], // Triggers.cpp:4881–4886

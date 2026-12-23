@@ -74,6 +74,7 @@ export const SCR = Object.freeze({
 	DEFAULT: 7,
 });
 export const MAX_SCRIPTS = 8;
+const PROJECTILE_BURNING_DOWN = 6; // ProjectileState.BURNING_DOWN; importing it would close a cycle
 export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
 const CS_PARTY_AI = 1; // Game.h:68
 const SELECT_QUIET = 2; // Game.h:58
@@ -348,6 +349,7 @@ export class Scriptable {
 		this.UnselectableTimer = 0;
 		this.UnselectableType = 0;
 		this.weightsAsCases = 0;
+		this.caseSelected = false; // set by the Switch trigger (SWITCH-1)
 		this.SpellHeader = 0;
 		this.SpellResRef = "";
 		this.InterruptCasting = false;
@@ -592,7 +594,12 @@ export class Scriptable {
 	executeScript(scriptCount = MAX_SCRIPTS) {
 		const { hasFeature, gameControl, game } = this.svc();
 		const areaCutscenes = hasFeature(GFFlags.CUTSCENE_AREASCRIPTS);
+		// Port addition (CUTSKIP-1): BG2 area scripts rest during a cutscene, but a skipped one is
+		// wound up by the script the scene itself put in the area (SetAreaScript("cutskip2",OVERRIDE)).
+		const skipped =
+			this.Type === ScriptableType.ST_AREA && Boolean(gameControl?.cutSceneBroken?.());
 		if (
+			!skipped &&
 			gameControl?.inCutscene?.() &&
 			!(
 				areaCutscenes &&
@@ -672,6 +679,7 @@ export class Scriptable {
 		const continuing = { value: false };
 		const done = { value: false };
 		for (this.scriptLevel = 0; this.scriptLevel < count; this.scriptLevel++) {
+			if (skipped && this.scriptLevel !== SCR.OVERRIDE) continue;
 			const script = this.Scripts[this.scriptLevel];
 			if (script) {
 				try {
@@ -1498,7 +1506,7 @@ export class Scriptable {
 	 * apply the surge mods, launch from the caster (traps use TrapLaunch),
 	 * then fire the spellcast triggers/feedback and the combat autopause.
 	 */
-	createProjectile(spellResRef, tgt, level, fake) {
+	createProjectile(spellResRef, tgt, level, fake, instant = false) {
 		const spl = this.#copySpell(spellResRef);
 		if (!spl) {
 			log(LogLevel.ERROR, "Scriptable", "CreateProjectile: missing spell '{}'", spellResRef);
@@ -1557,6 +1565,12 @@ export class Scriptable {
 				// (bg2 duergar/assassin battle; iwd2 ar6050 doors, ar6100 traps)
 				origin = this.TrapLaunch;
 			}
+			// Port deviation (owner directive, rule 25; AREACAST-1): an area has no position, so upstream
+			// lets its spells fly in from the map's corner. In the Enhanced Editions they start at the target.
+			const areaCast =
+				this.Type === ScriptableType.ST_AREA && this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS);
+			if (areaCast)
+				origin = this.area.getScriptableByGlobalID(tgt)?.Pos ?? this.objects.LastTargetPos;
 			if (caster) pro = this.modifyProjectile(pro, spl, tgt, level);
 			if (!pro) {
 				log(
@@ -1574,6 +1588,10 @@ export class Scriptable {
 			}
 			if (tgt) this.area.addProjectile(pro, origin, tgt, fake);
 			else this.area.addProjectile(pro, origin, this.objects.LastTargetPos);
+			// …and a ReallyForceSpell goes off before the script's next action: OHBARE2.BCS clears the
+			// arena with OHBRSET and then places its own creatures. Bound: NEW → TRAVELLING → EXPLODING → off.
+			if (areaCast && instant && pro.Extension)
+				for (let step = 0; step < 4 && pro.state < PROJECTILE_BURNING_DOWN; step++) pro.update();
 		}
 		const spellnum = resolveSpellNumber(spellResRef);
 		if (spellnum !== 0xffffffff) {
@@ -1642,7 +1660,7 @@ export class Scriptable {
 			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
 			this.services.playSound?.(completionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
-		this.createProjectile(this.SpellResRef, 0, casterLevel, false);
+		this.createProjectile(this.SpellResRef, 0, casterLevel, false, keepStance);
 		this.#finishCast(nSpellType, () =>
 			this.area.getScriptable(this.objects.LastTargetPos, GA.NO_UNSCHEDULED | GA.NO_HIDDEN),
 		);
@@ -1693,7 +1711,13 @@ export class Scriptable {
 		// if the projectile doesn't need to follow the target, use its position
 		const fake =
 			getSpellDistance(this.SpellResRef, this, new Point(), this.services.gameData) === 0x7fffffff;
-		this.createProjectile(this.SpellResRef, this.objects.LastSpellTarget, casterLevel, fake);
+		this.createProjectile(
+			this.SpellResRef,
+			this.objects.LastSpellTarget,
+			casterLevel,
+			fake,
+			keepStance,
+		);
 		this.#finishCast(nSpellType, () =>
 			this.area.getScriptableByGlobalID(this.objects.LastSpellTarget),
 		);

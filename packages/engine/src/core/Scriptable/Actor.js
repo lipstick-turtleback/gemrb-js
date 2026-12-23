@@ -3731,7 +3731,9 @@ export class Actor extends Movable {
 		if (this.shouldModifyMorale()) this.setBase(IE.IE_MORALE, 10);
 		// resurrect spell sets max HP separately; raise dead leaves it at 1
 		this.setBase(IE.IE_HITPOINTS, 1);
-		this.stop();
+		// Port deviation (owner directive, rule 25; BP-RAISE-2): Actor.cpp:5474 always calls Stop().
+		// OHBCUT30.BCS runs as Player1 and raises Player1 halfway, so a fallen hero lost the ending.
+		if (this.services.getCutsceneRunner?.() !== this) this.stop();
 		this.setStance(IE_ANI.EMERGE);
 		const s = this.svc();
 		const game = s.game ?? this.getCurrentArea()?.game ?? this.services.game;
@@ -7442,9 +7444,14 @@ export class Actor extends Movable {
 			prefix,
 			tab.getRowName?.(idx) ?? "",
 		); // Actor.cpp:8955
-		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
-		let s = tab.queryField(idx, col);
-		if (isStar(s) || s === "nosound") s = "";
+		// Port deviation (owner directive, rule 25; SNDROW-1): 414 cells of BG2:EE's creature tables hold
+		// several names, because the header names fewer columns than the row has. Upstream's ResRef
+		// cuts such a cell to its first eight letters; here every name of the row can be picked.
+		const names = [];
+		for (let i = 0; i < (tab.getColumnCount?.(idx) ?? 1); i++)
+			names.push(...tab.queryField(idx, i).split(" ").filter(Boolean));
+		let s = names.length ? names[RAND(0, names.length - 1)] : "";
+		if (isStar(s) || s.toLowerCase() === "nosound") s = "";
 		sound.ref = s;
 		return true;
 	}

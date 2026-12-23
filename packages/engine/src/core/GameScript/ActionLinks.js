@@ -88,6 +88,7 @@ import {
 	AI_SCRIPT_LEVEL,
 	IF,
 	MAX_SCRIPTS,
+	SCR,
 	Scriptable,
 	TRIGGER,
 	TriggerEntry,
@@ -156,6 +157,9 @@ import {
 	RunAway,
 	SC,
 } from "./ScriptFlags.js";
+
+/** ASCRLEV.IDS (DEFAULT, GENERAL, RACE, CLASS, OVERRIDE) as script levels, for SetAreaScript. */
+const AREA_SCRIPT_LEVELS = [SCR.DEFAULT, SCR.GENERAL, SCR.RACE, SCR.CLASS, SCR.OVERRIDE];
 
 /** `core->GetGUIScriptEngine()->RunFunction(module, fn, params)` (Actions.cpp:3043, :5905).
  * The actions used to read `runtime.guiScriptEngine`, which nothing sets, so the optional
@@ -905,7 +909,21 @@ export const actionLinksBatch = [
 		(sender, action) => {
 			const map = sender.getCurrentArea();
 			if (!map) return;
-			map.setScript(action.string0Parameter, action.int0Parameter, false);
+			// Port deviation (owner directive, rule 25; ASCRLEV-1): the slot is a number of ASCRLEV.IDS,
+			// where 0 is DEFAULT and 4 OVERRIDE. Upstream (Actions.cpp:940) takes it for a script level,
+			// which runs from the override (0) to the area's own script (7): the priorities upside down.
+			const level = AREA_SCRIPT_LEVELS[action.int0Parameter];
+			if (level === undefined) {
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"SetAreaScript: no slot {} for {}",
+					action.int0Parameter,
+					action.string0Parameter,
+				);
+				return;
+			}
+			map.setScript(action.string0Parameter, level, false);
 		},
 		0,
 	],
@@ -5557,12 +5575,14 @@ export const actionLinksBatch = [
 	],
 	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
-	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; verified (2026-11-20 sweep):
-	// SetCutSceneBreakable (Actions.cpp:866–869): upstream only logs, it is unimplemented
+	// SetCutSceneBreakable (Actions.cpp:866–870): upstream only logs that it is unimplemented.
+	// Port addition (CUTSKIP-1): 32 BG2:EE cutscenes allow Escape through it; see CutSceneBroken.
 	[
 		"setcutscenebreakable",
-		() => {
-			Log(LogLevel.ERROR, "GameScript", "SetCutSceneBreakable is not implemented yet!"); // Actions.cpp:868
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc?.setCutSceneBreakable) gc.setCutSceneBreakable(Boolean(action.int0Parameter));
+			else Log(LogLevel.WARNING, "GameScript", "SetCutSceneBreakable: no game control");
 		},
 		0,
 	],

@@ -251,6 +251,16 @@ time, appending a node every `Speed` steps, and returns early at the searchmap
 edge; non-bouncing projectiles never consult the wall map. So a line projectile's
 path is `Speed`× coarser than a normal one's.
 
+### Spells cast by an area
+
+An area has no position. Upstream launches its spells from the area's `Pos`, the map's corner
+(`core/Scriptable/Scriptable.cpp:837–860`). `OHBRSET`, the "clear the arena" spell of
+`OHBARE2.BCS`, took 22 ticks to reach the party. By then the script had placed Elgia and her
+guards, and the spell destroyed them too. Port deviation (owner directive, AREACAST-1), in the
+Enhanced Editions: a spell cast by an area starts at its target. If the script used an instant form
+(`ReallyForceSpell` and its relatives) and the projectile affects an area, it goes off before the
+script's next action.
+
 ## 5. Motion: `DoStep` (`core/Projectile.cpp:681–792`)
 
 The path carries one node per pixel. Per call:

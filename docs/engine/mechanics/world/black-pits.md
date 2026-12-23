@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/world/black-pits.test.js) · [The play-through](../../../../apps/game/black-pits.test.js) · [Starting placement](area-placement.md) · [Specification](../index.md)
 
-BG2:EE's arena campaign (areas `OH8000`–`OH8300`) runs on scripts that use Enhanced Edition rules
+BG2:EE's arena campaign (areas `OH8000`–`OH8400`) runs on scripts that use Enhanced Edition rules
 GemRB does not have. Upstream does not start it (`Start.py:60`). Every rule here is a port deviation
 or extension (owner directive 2026-12-23, AGENTS.md rule 25). Its ground is the shipped scripts,
 which cannot finish without it. No run of the original game was observed.
@@ -41,8 +41,27 @@ mass raise in the same scene (`SPPR729`) reaches only creatures of specific 69, 
 - Voghiln greets the party once. The script remembers it in the creature's own variables; see
   [creature variables](../scripting/variables.md#a-creatures-own-variables-across-saves).
 
+## The arena, fight by fight
+
+All 19 fights of the campaign (`OHB_101` to `OHB_404`) were played headlessly, each won once by
+killing the enemies by hand: every one began, ended and led back to the hub. So did the finale after
+fight 404, from the uprising to the return to the main menu, and the five fights that follow the
+campaign (`OHB_501` to `OHB_505`), with `OHB_POSTGAME` set by hand. How well the enemies fight was not judged.
+
+- In the finale Dennaton speaks to `[PC]` from a dais about 750 pixels away. Upstream matches `[PC]`
+  by sight (`Matching.cpp:96–122`), so the scene never ended. In a cutscene of an Enhanced Edition the
+  nearest living party member in the area is addressed (`partyMemberOutOfSight`).
+- `OHBCUT30.BCS`, the way back to the hub, runs as `Player1` and raises the party halfway. Upstream's
+  `Resurrect` stops a creature's actions (`core/Scriptable/Actor.cpp:5474`), so with a fallen hero
+  the ending stopped there. The creature that runs the cutscene keeps its actions here.
+- `OHBARE2.BCS` clears the arena with the area-cast spell `OHBRSET` and places Elgia in the same
+  response. See [spells cast by an area](../magic/projectiles.md#spells-cast-by-an-area).
+- Its fights rely on the order of [area script slots](../scripting/bcs-interpreter.md#the-slots-of-an-area-script).
+
 ## Not done
 
-`SetCutSceneBreakable`, `EquipWeapon()`, `FollowPath`, `ContinueGame` and `WaitForVoiceChannel` have
-no handler, and `OHBMENAG` is named by the data but not shipped. The scenes played to the end
-without them. Only the first arena fight was played.
+- `OHB_POSTGAME`, which opens the five later fights, is only read by the shipped scripts and dialogues.
+  Nothing in them sets it, so the original engine probably does. Here a finished campaign returns to
+  the main menu and the five fights cannot be reached.
+- `EquipWeapon()` is in no action table of BG2:EE, so the original ignores it too. The script
+  `OHBMENAG` is named by the data but not shipped.

@@ -1724,7 +1724,8 @@ function fxDeath(_o, target, fx, ctx) {
 	const killer = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
 	target.damage(0, damagetype, killer);
 	target.die(killer, giveXP); // death has a damage type too
-	ctx.onEveryoneDead?.(); // GUIWORLD DeathWindowPlot when the party wipes
+	// FXOpcodes.cpp:1507–1509: DeathWindowPlot only once the party is down
+	if (ctx.game?.everyoneDead?.()) ctx.onEveryoneDead?.();
 	return FX_RESULT.NOT_APPLIED;
 }
 

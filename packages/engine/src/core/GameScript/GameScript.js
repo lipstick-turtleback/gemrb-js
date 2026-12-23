@@ -495,9 +495,10 @@ export class ScriptRuntime {
 		const { responses } = responseSet;
 		if (!responses.length) return 0;
 		if (responses.length === 1) return this.executeResponse(responses[0], sender);
-		if (sender.weightsAsCases) {
+		if (sender.weightsAsCases || sender.caseSelected) {
 			const response = responses.find((entry) => entry.weight === sender.weightsAsCases);
 			sender.weightsAsCases = 0;
+			sender.caseSelected = false; // SWITCH-1: tells "case 0" from "no case"
 			return response ? this.executeResponse(response, sender) : 0;
 		}
 		const total = responses.reduce((sum, response) => sum + response.weight, 0);

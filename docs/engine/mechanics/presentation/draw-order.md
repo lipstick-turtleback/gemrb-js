@@ -19,7 +19,7 @@ so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
 tracking arrows, the hover marker and the on-screen display text come after
 (`GUI/GameControl.cpp:581–620`), and in GemRB.js they are the engine's too:
 `GameControl.drawSelf` issues them through the video seam
-(`core/GUI/GameControl.js:880–928`) — the host receives them, it does not draw
+(`core/GUI/GameControl.js:913–961`) — the host receives them, it does not draw
 them. Pinned by
 [the engine-seam test](../../../tests/presentation/draw-order.engine-seam.test.js).
 
@@ -243,7 +243,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9611–9686`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9618–9693`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -251,8 +251,8 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:9611–9686` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:10077–10131` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:9618–9693` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
+(`Actor.js:10084–10138` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
@@ -268,10 +268,10 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2745`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired (`apps/game/main.js:1849–1851`). Tab's HP-ratio/name fill is
-`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:726–740`, pinned by
+`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:728–742`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
-`Actor.js:6290`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
-`GameControl.js:1877–1880`).
+`Actor.js:6292`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
+`GameControl.js:1910–1913`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and

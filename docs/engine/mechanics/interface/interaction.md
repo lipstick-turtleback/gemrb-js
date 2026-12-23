@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2353`) and in the cursor update (`:2866–2875`) —
+`performActionOn` (`GameControl.js:2386`) and in the cursor update (`:2899–2908`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -203,11 +203,11 @@ override for item drags and scroll arrows takes precedence over the hover
 cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
 the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
-`SDLVideo.js:216` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
+`SDLVideo.js:219` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/platform-web/src/sdl-video.js:162–163`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2275`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2308`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -363,7 +363,7 @@ stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window
 `WindowManager.drawTooltip` (`core/GUI/WindowManager.js:635`, reached from `drawWindows`
 `:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
-`SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
+`SDLVideo.js:219` disables the browser cursor so it cannot double the engine arrow.
 
 The last interim seam on the cursor path is **gone too** (wave 34, SEAM-CURSOR-1):
 `boot.js getGameCursor` — the "interim host seam" for chrome panes that no longer exist —

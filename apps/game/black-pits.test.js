@@ -81,7 +81,9 @@ test("BG2:EE: The Black Pits plays from a lost brawl to a won and a lost arena f
 			eng.updateGameLoop();
 			if (frame % 50 === 0) await new Promise((resolve) => setImmediate(resolve));
 			for (const event of events.splice(0)) {
-				if (event.type === "options") eng.chooseDialogOption((event.options ?? [])[0]?.index ?? 0);
+				// without a reply to pick, the Continue button takes the transition the engine chose
+				if (event.type === "options")
+					eng.chooseDialogOption(event.options?.[0]?.index ?? eng.dictionary.get("DialogOption"));
 				if (event.type === "continue") eng.continueDialog();
 				if (event.type === "close" || event.type === "end-choice") eng.closeDialogChoice();
 			}
@@ -132,6 +134,7 @@ test("BG2:EE: The Black Pits plays from a lost brawl to a won and a lost arena f
 	kill([game.pcs[0]]);
 	assert.ok(await play(2500, () => game.currentArea === "OH8100"), "the victory leads back");
 	assert.ok(lines.some((line) => line.includes("answers for the fallen hero")));
+	assert.equal(global("OHB_LAST_BATTLE"), 101, "the won fight is written down");
 	assert.ok(await play(600, () => !isDead(game.pcs[0])));
 	assert.equal(talked(), 1, "Voghiln remembers the talk across two saves of the area");
 

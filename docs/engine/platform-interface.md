@@ -172,7 +172,7 @@ Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM even
 `@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
 `plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does: the
 driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
-`plugins/SDLVideo/SDLVideo.js:232–244`); `Video::SwapBuffers` ends by returning
+`plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
 `PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
 sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
 `EventMgr.createKeyEvent`, `SDL20Video.js:820`). Gamepads come from `sdl-gamepad`, pumped by

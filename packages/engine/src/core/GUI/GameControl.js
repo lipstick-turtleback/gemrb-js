@@ -308,6 +308,8 @@ export class GameControl extends View {
 		this.pointerOverWorld = true;
 		this.vpVector = new Point(0, 0);
 		this.numScrollCursor = 0;
+		this.cutSceneBreakable = false;
+		this.cutSceneBrokenAt = null; // the game time of the break
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
 		this.scrollKeysActive = 0;
 		this.scrollKeysDown = 0;
@@ -765,6 +767,35 @@ export class GameControl extends View {
 	}
 
 	/**
+	 * SetCutSceneBreakable (action 387). Port addition (owner directive 2026-12-23, CUTSKIP-1):
+	 * upstream only logs this action and CutSceneBroken. IESDP: 387-bgee.yml. Allowing a break starts a new scene.
+	 */
+	setCutSceneBreakable(breakable) {
+		this.cutSceneBreakable = breakable;
+		if (breakable) this.cutSceneBrokenAt = null;
+		else if (this.cutSceneBrokenAt !== null)
+			this.cutSceneBrokenAt = this.services.game?.gameTime ?? 0;
+	}
+
+	/**
+	 * CutSceneBroken. The first block of CUTSKIP2.BCS runs SetCutSceneBreakable(FALSE) and continues
+	 * into a second one with the same condition, so a break outlives that action by the same tick only.
+	 */
+	cutSceneBroken() {
+		if (this.cutSceneBrokenAt === null) return false;
+		return this.cutSceneBreakable || this.cutSceneBrokenAt === (this.services.game?.gameTime ?? 0);
+	}
+
+	/** Escape in a breakable cutscene: the area's own script skips the rest. */
+	breakCutScene() {
+		const running = this.screenFlags & (1 << ScreenFlags.Cutscene);
+		if (!running || !this.cutSceneBreakable || this.cutSceneBrokenAt !== null) return false;
+		this.cutSceneBrokenAt = this.services.game?.gameTime ?? 0;
+		Log(LogLevel.MESSAGE, "GameControl", "The player skips the cutscene");
+		return true;
+	}
+
+	/**
 	 * DispatchEvent (GameControl.cpp:687–701): TAB shows the overhead names/HP while held
 	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
 	 *
@@ -775,6 +806,8 @@ export class GameControl extends View {
 	dispatchEvent(event) {
 		if (event.type === EventType.KeyUp)
 			return event.keycode === GEM_KEY.TAB && this.tabReveal && this.onKeyRelease(event);
+		// before the guard below: a cutscene ignores every other key
+		if (event.keycode === GEM_KEY.ESCAPE && this.breakCutScene()) return true;
 
 		// GameControl.cpp:687–690 — `if (!window || window->IsDisabled() || (Flags() &
 		// IgnoreEvents)) return false;`: the *window's* disabled state (a top window is open),

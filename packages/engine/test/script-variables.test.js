@@ -184,7 +184,8 @@ test("registered variable opcodes preserve signed comparisons, aliases, copies a
 	assert.equal(check("Global", "GLOBALbar", -1), 1);
 	const { sender, act: set, check: evaluate } = setup();
 	set("SetGlobal", "GLOBALcase", 257);
-	assert.equal(evaluate("Switch", "case", 0, "GLOBAL", TF_NEGATE), 1);
+	// SWITCH-1: the block that asks for the case has to run
+	assert.equal(evaluate("Switch", "case", 0, "GLOBAL"), 1);
 	assert.equal(sender.weightsAsCases, 1);
 });
 

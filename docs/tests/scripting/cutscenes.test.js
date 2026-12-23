@@ -187,3 +187,24 @@ test("ending mode clears the runner while dialogue still blocks input", (t) => {
 		false,
 	);
 });
+
+test("Escape breaks only a breakable scene, and the break ends with the tick that closes it", () => {
+	const game = { gameTime: 10 };
+	const gc = new GameControl(new Region(), { game });
+	gc.setCutSceneBreakable(true);
+	assert.equal(gc.breakCutScene(), false, "no cutscene is running");
+	gc.setCutSceneMode(true);
+	assert.equal(gc.cutSceneBroken(), false);
+	assert.equal(gc.breakCutScene(), true);
+	assert.equal(gc.breakCutScene(), false, "one break per scene");
+	game.gameTime = 25;
+	assert.equal(gc.cutSceneBroken(), true, "it waits for the area script");
+	gc.setCutSceneBreakable(false); // the first block of CUTSKIP2.BCS
+	assert.equal(gc.cutSceneBroken(), true, "the second block still sees it");
+	game.gameTime = 26;
+	assert.equal(gc.cutSceneBroken(), false);
+	gc.setCutSceneBreakable(true);
+	assert.equal(gc.cutSceneBroken(), false, "the next scene starts unbroken");
+	gc.setCutSceneBreakable(false);
+	assert.equal(gc.breakCutScene(), false);
+});

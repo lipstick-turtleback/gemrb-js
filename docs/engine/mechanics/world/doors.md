@@ -232,8 +232,8 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:2806–2822`), which queues `PickLock([-1])` or
-`RemoveTraps([-1])` (`:2813`).
+(`GameControl.js:2839–2855`), which queues `PickLock([-1])` or
+`RemoveTraps([-1])` (`:2848`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
 
@@ -336,7 +336,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
   (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
-  (`core/GUI/GameControl.js:564`) and the click handler `mouseDown` (`:73`),
+  (`core/GUI/GameControl.js:566`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
   `Door::GetCursor` (`:327–350`) is ported (r1223): concealed secret doors
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
@@ -353,7 +353,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1225`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6453,8044`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6473,8064`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
@@ -370,7 +370,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2470`, raised as `EventFlags.TARGETMODE`,
+  `core/GUI/GameControl.js:2503`, raised as `EventFlags.TARGETMODE`,
   `core/Interface.js:4744`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
@@ -446,7 +446,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   ported as `thieving.js tryDisarm` (`mechanics/characters/thieving.md`: strict `skill+roll >
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
-    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:190`,
+    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:191`,
     queued at `Highlightable.js:407`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +

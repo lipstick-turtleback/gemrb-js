@@ -301,6 +301,17 @@ name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its t
 `OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
 an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.
 
+## Creature sounds from the animation's table
+
+A creature without a sound set takes its attack, damage, death and battle sounds from the 2DA named
+after its animation, or after its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
+name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
+the header names fewer columns than the row has. The salamander's death row, for example, is one cell
+with three sounds. Upstream's resource name keeps the first eight letters of such a cell, so only the
+first sound is ever heard. The port looked for the whole cell and played nothing. Port deviation
+(owner directive, SNDROW-1): every name of the row can be picked. `nosound` and an empty name are
+silence, not a missing file.
+
 ## 7. The handle a sound returns (r2197)
 
 `Play` returns a handle, and three rules read its length:

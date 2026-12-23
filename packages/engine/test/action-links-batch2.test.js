@@ -93,13 +93,25 @@ test("setsavedlocation: pst non-zero point saves the given point + int0 facing",
 	handlers.setsavedlocation({ Type: 6 }, act(), rt());
 });
 
-test("setareascript calls map.setScript with the resref + slot", () => {
+test("setareascript calls map.setScript with the resref and the level of its ASCRLEV slot", () => {
 	const calls = [];
 	const map = { setScript: (name, idx, ai) => calls.push([name, idx, ai]) };
 	const sender = mkActor();
 	sender.area = map;
-	handlers.setareascript(sender, act({ string0Parameter: "myscript", int0Parameter: 2 }), rt());
-	assert.deepEqual(calls, [["myscript", 2, false]]);
+	// ASCRLEV.IDS: 0 DEFAULT … 4 OVERRIDE; the area's own script sits in level 7 (ASCRLEV-1)
+	for (let slot = 0; slot <= 5; slot++)
+		handlers.setareascript(
+			sender,
+			act({ string0Parameter: `s${slot}`, int0Parameter: slot }),
+			rt(),
+		);
+	assert.deepEqual(calls, [
+		["s0", 7, false],
+		["s1", 6, false],
+		["s2", 5, false],
+		["s3", 4, false],
+		["s4", 0, false],
+	]);
 	// no map -> no-op
 	handlers.setareascript(mkActor(), act({ string0Parameter: "x" }), rt());
 });

@@ -198,6 +198,9 @@ export class SDLVideoDriver extends Video {
 		if (isFreezed()) {
 			return false;
 		}
+		// Port addition (CUTSKIP-1): Escape skips a scene that SetCutSceneBreakable(TRUE) opened up.
+		if (event.type === SDL.SDL_KEYDOWN && event.key.keysym.sym === SDL.SDLK_ESCAPE)
+			return !this.coreCall("getGameControl")?.cutSceneBreakable;
 		return true;
 	}
 
