@@ -93,7 +93,7 @@ companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scri
 `?hero=random&campaign=blackpits` starts it without the menus. The campaign's own rules are on
 [its page](black-pits.md).
 
-Explicit `?area=` and `#areas` previews are a web convenience. They use the
+Explicit `?area=` and Debug › World area previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
 travel continues through `Map.resolveEntrance` (`core/Map.js:1151`, called by

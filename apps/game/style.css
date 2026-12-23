@@ -27,7 +27,7 @@
 	--warn: #e0b35a;
 	--err: #e57373;
 	--radius: 7px;
-	--bar-h: 52px;
+	--bar-h: 42px;
 	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * {
@@ -54,7 +54,7 @@ header {
 	align-items: center;
 	gap: 12px;
 	min-height: var(--bar-h);
-	padding: 7px 14px;
+	padding: 5px 10px;
 	background: var(--bg-bar);
 	border-bottom: 1px solid var(--border);
 	box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
@@ -64,12 +64,12 @@ header {
 	align-items: center;
 	gap: 7px;
 	color: var(--accent);
-	padding-right: 16px;
+	padding-right: 12px;
 	border-right: 1px solid var(--border-strong);
 }
 h1 {
 	margin: 0;
-	font-size: 17px;
+	font-size: 15px;
 	font-weight: 700;
 	letter-spacing: -0.2px;
 	white-space: nowrap;
@@ -146,8 +146,8 @@ h1 span {
 .tools {
 	margin-left: auto;
 }
-.field:has(select:disabled),
-#topbar:has(#areas:disabled) :is(#load-game, #save-game):disabled {
+.dd-field:has(select:disabled),
+body:has(#areas:disabled) :is(#load-game, #save-game):disabled {
 	display: none;
 }
 
@@ -176,7 +176,7 @@ button {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	height: 34px;
+	height: 30px;
 	padding: 0 10px;
 	font-size: 12.5px;
 	font-weight: 500;
@@ -223,34 +223,11 @@ input:disabled {
 	outline-offset: 2px;
 }
 
-/* Area picker: icon + label + monospace select in one field */
-.field {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	height: 34px;
-	padding: 0 4px 0 10px;
-	color: var(--muted);
-	background: var(--bg-raised);
-	border: 1px solid var(--border);
-	border-radius: calc(var(--radius) + 2px);
-}
-.field-label {
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-}
-.field select {
-	width: 104px;
-	height: 26px;
-	padding: 0 6px;
-	font-family: var(--mono);
-	font-size: 12px;
+/* With a game open, opening another is a secondary action. */
+body:has(#areas:enabled) #pick:not(:hover) {
 	color: var(--text);
-	background: var(--bg-input);
-	border: 1px solid var(--border);
-	border-radius: 5px;
+	font-weight: 500;
+	background: transparent;
 }
 
 kbd {
@@ -292,7 +269,7 @@ kbd {
 	font-weight: 600;
 	letter-spacing: 0.09em;
 	text-transform: uppercase;
-	color: var(--faint);
+	color: var(--muted);
 }
 .popover .row {
 	display: grid;
@@ -331,7 +308,6 @@ input[type="range"] {
 /* Retain accessible names when reducing secondary actions to icons. */
 @media (max-width: 1400px) {
 	#import-game .lbl,
-	.field-label,
 	.toolbar kbd {
 		position: absolute;
 		clip-path: inset(50%);
@@ -341,7 +317,6 @@ input[type="range"] {
 	}
 }
 @media (max-width: 1200px) {
-	#random-hero .lbl,
 	#play-imported .lbl {
 		position: absolute;
 		clip-path: inset(50%);
@@ -389,12 +364,6 @@ input[type="range"] {
 	.tools {
 		flex: auto;
 		justify-content: flex-end;
-	}
-	.field {
-		margin-right: auto;
-	}
-	#topbar:has(#areas:enabled) .tools {
-		flex-basis: 100%;
 	}
 }
 @media (max-width: 390px) {
@@ -514,7 +483,7 @@ input[type="range"] {
 	font-weight: 400;
 	letter-spacing: 0;
 	text-transform: none;
-	color: var(--faint);
+	color: var(--muted);
 }
 .dd-pane code {
 	font: 11px var(--mono);
@@ -561,8 +530,16 @@ input[type="range"] {
 .dd-row > * {
 	flex: 1;
 }
-.dd-row input {
+.dd-row :is(input, select) {
 	flex: 2;
+}
+.dd-field {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+	color: var(--muted);
 }
 .dd-grid {
 	display: grid;

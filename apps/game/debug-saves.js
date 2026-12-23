@@ -11,7 +11,7 @@ import { applyEffect } from "@grb/engine/core/Interface.js";
 import { SLOT } from "@grb/engine/core/Inventory.js";
 import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
-import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
+import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
 
 const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
 const EFFECT_SECONDS = 24 * 300; // one day of game time
@@ -26,17 +26,6 @@ const THIEF_SKILLS = [
 	IE.IE_SETTRAPS,
 ];
 const TICKS_PER_DAY = 24 * HOUR;
-
-/** Where each member stands around the recipe's place, and which way they face (0 is south, 4 west,
- * 8 north, 12 east): a loose group in conversation, not a block of pieces. */
-const STANDING = [
-	[0, 0, 14],
-	[78, 34, 5],
-	[-58, 52, 11],
-	[44, 88, 7],
-	[-96, -18, 13],
-	[118, -30, 3],
-];
 
 /** Log the reason and stop (rule 12): a save that misses its point must not be written. */
 function refuse(id, reason) {
@@ -140,9 +129,7 @@ export async function buildMoment(eng, recipe) {
 		// (Actor.cpp:1277–1287), which would change the recipe's amount after the save.
 		pc.setBase(IE.IE_GOLD, 0);
 		map.addActor(pc, true);
-		const [dx, dy, facing] = STANDING[index % STANDING.length];
-		pc.setPosition({ x: at[0] + dx, y: at[1] + dy }, true, 0);
-		pc.setOrientation(facing, false);
+		standApart(pc, { x: at[0], y: at[1] }, index);
 		if (companion) {
 			// The action their own dialogue runs (Actions.cpp:3097–3140): it also replaces the
 			// scripts and the dialogue of the place where the campaign first shows them.

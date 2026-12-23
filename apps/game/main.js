@@ -246,7 +246,7 @@ import {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
-import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
+import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
 	GAME_FRAME,
@@ -1022,7 +1022,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"
 		: debugMode
-			? "Debug party"
+			? "Test party"
 			: randomHero
 				? "New campaign · random hero"
 				: pregame
@@ -1228,8 +1228,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// Actor::SetPosition(point, jump=true) (Actor.cpp:5139–5156): clear own searchmap
 			// block, AdjustPosition to the nearest free passable cell, then MoveTo. (`setPos` is
 			// the raw setter and ignores `jump` — it dropped members inside walls.)
-			pc.setPosition(startPos, true);
-			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
+			standApart(pc, startPos, i);
 		});
 	}
 	if (!loadedCampaign) {
@@ -1368,8 +1367,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 		return result === ASI.SUCCESS;
 	};
-
-	const sprites = map.actors.length; // engine CharAnimations load on first draw
 
 	const selected = eng.game.selected;
 	const setSelection = (actors) => {
@@ -1889,9 +1886,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	drawWorld();
 
 	emptyEl.hidden = true;
-	setStatus(
-		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
-	);
+	setStatus(`${campaignLabel} · ${areaName}`);
 	mountLab({
 		signal: keyboard.signal,
 		eng,
@@ -1967,9 +1962,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
-			setStatus(
-				`${campaignLabel} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
-			);
+			setStatus(`${campaignLabel} · ${areaName}`);
 		} finally {
 			swapping = false;
 		}

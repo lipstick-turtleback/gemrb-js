@@ -8,6 +8,25 @@ import { BitOp, GS, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
 import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
+/** Where each member stands of a prepared party around its place, and which way they face (0 is south, 4 west,
+ * 8 north, 12 east): a loose group in conversation, not a block of pieces. */
+const STANDING = [
+	[0, 0, 14],
+	[78, 34, 5],
+	[-58, 52, 11],
+	[44, 88, 7],
+	[-96, -18, 13],
+	[118, -30, 3],
+];
+
+/** Put member `index` of a prepared party in its place of the group; the engine moves it to the
+ * nearest free ground. */
+export function standApart(pc, at, index) {
+	const [dx, dy, facing] = STANDING[index % STANDING.length];
+	pc.setPosition({ x: at.x + dx, y: at.y + dy }, true, 0);
+	pc.setOrientation(facing, false);
+}
+
 /** Gold the `?debug=1` preview party starts with (host harness convenience, owner
  * request — shops/identify/temples need money; never applied to a real campaign). */
 export const DEBUG_PARTY_GOLD = 9000;
