@@ -3127,7 +3127,9 @@ export class Actor extends Movable {
 		// `self` so the svc() getters below can read the actor: inside an object
 		// literal `this` is the literal, not the Actor.
 		const self = this;
-		const out = memoSvc(this, "_svcActor", base, () => ({
+		// Live game state and config are getters, read only where they are used; the injected services
+		// at the end of the literal replace them (a spread defines plain values).
+		return memoSvc(this, "_svcActor", base, () => ({
 			...base,
 			// Globals latches (Interface.h:695–700). They were hard-coded false while
 			// `this.third`/`this.pst_flags` already hold the truth, so every 3ed/IWD2/PST
@@ -3138,7 +3140,9 @@ export class Actor extends Movable {
 			iwd2fx: (this.services.hasFeature ?? coreHasFeature)(GFFlags.ENHANCED_EFFECTS),
 			pstflags: this.pst_flags,
 			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
-			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
+			get stateInvisible() {
+				return self.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
+			},
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
 			resolveEffect: () => -1,
 			// CFGCache.gameDifficulty — upstream reads it directly at every difficulty
@@ -3173,10 +3177,19 @@ export class Actor extends Movable {
 			get critHitShake() {
 				return CFGCache.critHitShake;
 			},
-			difficultyDamageMod: CFGCache.difficultyDamageMod, // CFGCache (UpdateActorConfig)
-			difficultySaveMod: CFGCache.difficultySaveMod,
-			difficultyLuckMod: CFGCache.difficultyLuckMod,
-			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
+			// CFGCache (UpdateActorConfig)
+			get difficultyDamageMod() {
+				return CFGCache.difficultyDamageMod;
+			},
+			get difficultySaveMod() {
+				return CFGCache.difficultySaveMod;
+			},
+			get difficultyLuckMod() {
+				return CFGCache.difficultyLuckMod;
+			},
+			get noExtraDifficultyDmg() {
+				return !!CFGCache.noExtraDifficultyDmg;
+			},
 			IMM_GUARDIAN: 0x80000000, // EffectQueue.h:77 (PST Guardian Mantle)
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
@@ -3184,15 +3197,23 @@ export class Actor extends Movable {
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
-			gameTime: this.services.game?.gameTime ?? 0, // delayed-HP hack + ValidTarget schedule
+			// delayed-HP hack + ValidTarget schedule
+			get gameTime() {
+				return self.services.game?.gameTime ?? 0;
+			},
 			// Game::RealTime (Game.h:254) / Game::Ticks (Scriptable.h:278) — Game derives from
 			// Scriptable, so its own update tick is Ticks). Both were frozen at 0, which kept
 			// the "fresh out of chargen" guard permanently true: every delayed-HP refresh
 			// re-added the CON bonus to a PC's HP (Actor.cpp:2829–2840) and the immobile
-			// step reset always read tick 0 (:2886). Refreshed below like gameTime
-			// (w9-SCRIPTABLE-5).
-			realTime: this.services.game?.realTime ?? 0, // chargen CON-bonus window
-			ticks: this.services.game?.Ticks ?? 0, // Immobile step reset
+			// step reset always read tick 0 (:2886). Live like gameTime (w9-SCRIPTABLE-5).
+			// chargen CON-bonus window
+			get realTime() {
+				return self.services.game?.realTime ?? 0;
+			},
+			// Immobile step reset
+			get ticks() {
+				return self.services.game?.Ticks ?? 0;
+			},
 			// Actor.cpp:2740–2888's refresh asks the *actor* for its class levels; the seams
 			// exist so a harness can substitute the law. They were `() => 0`, so
 			// `if (s.getPaladinLevel(this))` was permanently false and a paladin's
@@ -3253,23 +3274,11 @@ export class Actor extends Movable {
 			get circleSize() {
 				return self.getAnims?.()?.getCircleSize?.() ?? 1;
 			},
-			combatCounter: this.services.game?.combatCounter ?? 0,
+			get combatCounter() {
+				return self.services.game?.combatCounter ?? 0;
+			},
 			...this.services,
 		}));
-		// Values the old per-call rebuild re-read every time (live game state / module config) are
-		// refreshed on the cached object — unless the injected services supply them (they win).
-		const sv = this.services;
-		if (!("stateInvisible" in sv))
-			out.stateInvisible = this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
-		if (!("difficultyDamageMod" in sv)) out.difficultyDamageMod = CFGCache.difficultyDamageMod;
-		if (!("difficultySaveMod" in sv)) out.difficultySaveMod = CFGCache.difficultySaveMod;
-		if (!("difficultyLuckMod" in sv)) out.difficultyLuckMod = CFGCache.difficultyLuckMod;
-		if (!("noExtraDifficultyDmg" in sv)) out.noExtraDifficultyDmg = !!CFGCache.noExtraDifficultyDmg;
-		if (!("gameTime" in sv)) out.gameTime = sv.game?.gameTime ?? 0;
-		if (!("realTime" in sv)) out.realTime = sv.game?.realTime ?? 0;
-		if (!("ticks" in sv)) out.ticks = sv.game?.Ticks ?? 0;
-		if (!("combatCounter" in sv)) out.combatCounter = sv.game?.combatCounter ?? 0;
-		return out;
 	}
 
 	// The class-level accessors (Actor.h:1010–1021): GetClassLevel by the ISCLASS index

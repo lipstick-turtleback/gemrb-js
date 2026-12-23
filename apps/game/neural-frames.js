@@ -85,6 +85,13 @@ function createShader(log) {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 	};
+	gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+	const spare = []; // buffers for results, used again; as many as were ever under way at once
+	const check = () => {
+		const error = gl.isContextLost() ? "the context was lost" : gl.getError();
+		if (error) throw new Error(`WebGL: ${error}`);
+	};
+	let proven = false;
 	return ({ pixels, w, h }) => {
 		let size = { w, h };
 		fill(textures[0], size, pixels);
@@ -97,31 +104,62 @@ function createShader(log) {
 			drawPass(gl, pass, size, next, {});
 			size = next;
 		});
-		const out = new Uint8Array(size.w * size.h * 4);
-		gl.readPixels(0, 0, size.w, size.h, gl.RGBA, gl.UNSIGNED_BYTE, out);
-		const error = gl.isContextLost() ? "the context was lost" : gl.getError();
-		if (error) throw new Error(`WebGL: ${error}`);
-		return out;
+		// Reading the picture here would hold up the game until the graphics card is done with it.
+		const bytes = size.w * size.h * 4;
+		const buffer = spare.pop() ?? gl.createBuffer();
+		gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+		gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+		gl.readPixels(0, 0, size.w, size.h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+		gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+		const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+		gl.flush();
+		if (!proven) check(); // asking waits for the card too, so only once
+		proven = true;
+		return () => {
+			if (gl.isContextLost()) throw new Error("WebGL: the context was lost");
+			const state = gl.clientWaitSync(done, 0, 0);
+			if (state === gl.TIMEOUT_EXPIRED) return null;
+			gl.deleteSync(done);
+			if (state === gl.WAIT_FAILED) throw new Error("WebGL: waiting for a picture failed");
+			const out = new Uint8Array(bytes);
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+			gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out);
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+			spare.push(buffer);
+			return out;
+		};
 	};
 }
 
 /**
  * How frames are enlarged: colours by NNEDI3, the outline by `enlarge`, which keeps slopes straighter.
  * Where the shader cannot run, `enlarge` does both. The shader is built with the first frame.
+ * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null} starts a frame; the
+ *   answer gives the picture, or null while the graphics card is still at it
  */
 export function createNeuralScale(log, create = createShader) {
 	let shader = null;
 	let broken = false;
-	return (rgba, w, h) => {
-		const fine = enlarge(rgba, w, h);
-		if (broken) return fine;
+	const attempt = (work) => {
+		if (broken) return null;
 		try {
-			shader ??= create(log);
-			return recolour(fine, w, h, shader(spread(rgba, w, h)));
+			return work();
 		} catch (error) {
 			broken = true;
 			log(`creature frames are enlarged without the neural shader: ${error.message}`);
-			return fine;
+			return null;
 		}
+	};
+	return (rgba, w, h) => {
+		const colours = attempt(() => {
+			shader ??= create(log);
+			return shader(spread(rgba, w, h));
+		});
+		return () => {
+			const ready = colours && attempt(colours);
+			if (!ready && colours && !broken) return null;
+			const fine = enlarge(rgba, w, h);
+			return ready ? recolour(fine, w, h, ready) : fine;
+		};
 	};
 }

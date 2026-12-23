@@ -655,3 +655,9 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - `backstab.2da` has rows for the Shadowdancer and the Stalker, so they are read. The kit descriptions agree.
   - An IDS value with bit 31 keeps its bits, as the same number has in a compiled script. The clamp made two different flags equal.
   - Saves are not rewritten: abilities already granted cannot be told apart from ones a script gave.
+- **2026-12-23 · Smoother fights, and how the page starts (owner request: keep polishing; owner's settings as the first ones).** [Creature edges](mechanics/presentation/rendering.md) · [Tick loop](mechanics/runtime/tick-loop.md)
+  - Measured in four scenes at density 2 with soft edges, glow and outline. In the Saradush fight the engine's tick went from about 21 ms to 8 and a usual drawn picture from 11–16 ms to about 8. At the docks the page rests 66% of the time, before 42%.
+  - An actor's services are one list of about 230 entries. `svc()` compared all of it three times on every call (SVCSCAN-1). `bootEngine` now freezes the list when it is complete, and a frozen list is not compared again. Values that change while playing are getters, read only where they are used.
+  - Enlarged creature frames are fetched from the graphics card when they are ready, and the next two of each animation are begun ahead (FRAMEWAIT-1).
+  - A visitor who chose nothing starts with FSR, sharp text and lines, soft edges, glow and outline on, foot circles off, music at 50% and effects at 65%. Choices made earlier stay. The filter used to be stored at every start, so a stored `sharp-bilinear-simple` does not count as a choice.
+  - Gallery scenes name every switch, so the committed pictures do not depend on how the page starts.

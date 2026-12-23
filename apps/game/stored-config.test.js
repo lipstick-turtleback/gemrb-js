@@ -6,7 +6,7 @@ import test from "node:test";
 import { bootEngine } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const path = decodeURIComponent(
@@ -35,7 +35,10 @@ test("a setting changed on the settings page is still changed after a reload", {
 }, async () => {
 	const storage = memoryStorage();
 	assert.equal(readStoredConfig(storage), null);
-	const first = await boot(readStoredConfig(storage));
+	const first = await boot(readStoredConfig(storage) ?? FIRST_CONFIG);
+	assert.equal(first.dictionary.get("Volume Music"), 50);
+	assert.equal(first.dictionary.get("Volume SFX"), 65);
+	assert.equal(first.dictionary.get("Volume Voices"), 100, "the rest is GemRB's");
 	assert.equal(first.dictionary.get("Maximum HP"), 0);
 	// DIFFSTART-1: a game nobody has configured starts at Core Rules, not at the easiest level.
 	assert.equal(first.game.difficulty, 2);
