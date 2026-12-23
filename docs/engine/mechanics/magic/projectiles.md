@@ -530,7 +530,17 @@ GetStartOffset(caster)`, replan (:874–889).
   `SetDefaultDuration(duration − GameTime)` + `SetSound(P_HOLD, AreaSound)`
   (:1532–1534), else PlayOnce; VEF (not bare vvc) added to the area
   (:1540–1544). BG2:EE ships two VEF files, SPCOMEX and FDAWNX, and both leave the version blank.
-  `VEFObject.cpp:241` refuses them; the port reads them (rule 25, VEFSIG-1). BG2 comet `SPCOMEX1` twin hack (:1548–1555).
+  `VEFObject.cpp:241` refuses them; the port reads them (rule 25, VEFSIG-1).
+  **Port deviation (rule 25, VEFMOVE-1):** `Projectile.cpp:1503` moves the animation out of its
+  wrapper and adds the empty wrapper to the area. The wrapper then makes a new animation at the map's
+  corner, untinted and looping. In BG2:EE that hid the centre of the Symbol spells, the holy and unholy
+  areas, the ice glyph and the time trap. The port leaves the
+  animation in the wrapper, as `AddTrail` does, and gives the wrapper the blast's position.
+  **Port deviation (rule 25, VEFPLAY-1):** upstream drops an effect of several parts (`Projectile.cpp:1505`),
+  and its VEF class could not play one: no part is placed, the whole ends with its first part, and type
+  0 is read as a BAM where IESDP and the files mean a sound. The port plays each part once at the
+  effect's position (length 0 means to its end), and the effect ends with its last part. SPCOMEX is
+  Comet: two animations. FDAWNX is False Dawn: a sun and a sound. BG2 comet `SPCOMEX1` twin hack (:1548–1555).
 - `GetNextExplosionState` (:1715–1805): null Extension → EXPIRED; StopSound +
   UpdateChildren (:1721–1722); delay ticks and for LINE re-runs LineTarget
   every 5 GameTime (:1725–1734); explosion-count decrement (:1738–1739);

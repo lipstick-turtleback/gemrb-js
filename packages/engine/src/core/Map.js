@@ -482,7 +482,7 @@ export class AreaMap extends Scriptable {
 			this.clearSearchMapFor(actor); // Map.cpp:1782 frees the feet-circle slot
 			actor.setMap(null); // Map.cpp:1784 remove the area reference
 			actor.AreaName = ""; // Map.cpp:1785 ResRef::Reset
-			this.objectStencils.delete(actor); // Map.cpp:1786
+			this.forgetStencil(actor); // Map.cpp:1786
 			// Map.cpp:1788–1790: a store-held actor must survive for the save (JS: GC)
 		}
 		this.actors.splice(idx, 1); // Map.cpp:1793 remove from the area's list
@@ -2109,8 +2109,10 @@ export class AreaMap extends Scriptable {
 			const cell = cells[i];
 			// GemRB's VEF wrapper keeps the orientation of a standalone VVC
 			// when passed -1 (VEFObject.cpp:127–130).
-			if (cell.updateDrawingState?.(cell.Orientation ?? -1)) cells.splice(i, 1);
-			else i++;
+			if (cell.updateDrawingState?.(cell.Orientation ?? -1)) {
+				cells.splice(i, 1);
+				this.forgetStencil(cell.getSingleObject?.() ?? cell);
+			} else i++;
 		}
 	}
 
@@ -2170,7 +2172,7 @@ export class AreaMap extends Scriptable {
 		while (containerCount--) {
 			const c = containers[containerCount];
 			if (this.tileMap?.cleanupContainer?.(c)) {
-				this.objectStencils?.delete(c);
+				this.forgetStencil(c);
 				continue;
 			}
 			itemcount += c.inventory.getSlotCount();
@@ -2503,6 +2505,7 @@ export class AreaMap extends Scriptable {
 					);
 					if (endReached) {
 						this.vvcCells.splice(scaidx, 1);
+						this.forgetStencil(sca.getSingleObject?.() ?? sca);
 					} else {
 						vd.setStencilBuffer(this.wallStencil);
 						const t = this.getLighting(sca.Pos);
@@ -2595,6 +2598,27 @@ export class AreaMap extends Scriptable {
 		if (this.debugFlags & (DEBUG_SHOW_WALLS_ALL | DEBUG_SHOW_DOORS_DISABLED)) {
 			this.drawWallPolygons?.(viewport);
 		}
+	}
+
+	/**
+	 * objectStencils.erase (Map.cpp:1786, 2069, 3149, 3208). Upstream's VideoBufferPtr gives the
+	 * buffer back to the driver when its owner goes (Video.cpp:76–78); here that has to be said.
+	 * Port addition (rule 21; STENCILFREE-1): upstream forgets only actors and containers, so every
+	 * spell effect and projectile that passed a wall kept its buffer until the area was left.
+	 */
+	forgetStencil(object) {
+		const pair = this.objectStencils?.get(object);
+		if (!pair) return;
+		this.objectStencils.delete(object);
+		this.videoDriver().destroyBuffer(pair[0]);
+	}
+
+	/** The buffer half of `delete map` (Game.cpp:817): the wall masks go with the area. */
+	releaseBuffers() {
+		for (const object of [...(this.objectStencils?.keys() ?? [])]) this.forgetStencil(object);
+		if (this.wallStencil) this.videoDriver().destroyBuffer(this.wallStencil);
+		this.wallStencil = null;
+		this.stencilViewport = new Region();
 	}
 
 	/** SetDrawingStencilForObject (Map.cpp:1292–1341): the shared wall stencil, or a
@@ -2700,7 +2724,11 @@ export class AreaMap extends Scriptable {
 	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
 		const bbox = toRegion(anim.drawingRegion());
 		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
-		const p = new Point(anim.Pos.x + anim.XOffset, anim.Pos.y - anim.ZOffset + anim.YOffset);
+		// a composite VEF has no offsets of its own (VEFPLAY-1); Map.cpp:1111 passes null there
+		const p = new Point(
+			anim.Pos.x + (anim.XOffset ?? 0),
+			anim.Pos.y - (anim.ZOffset ?? 0) + (anim.YOffset ?? 0),
+		);
 		if (
 			anim.SequenceFlags &
 			4 /* IE_VVC_HEIGHT (ScriptedAnimation.h:60; was 2 = LIGHTSPOT until r1325) */
@@ -3168,7 +3196,7 @@ export class AreaMap extends Scriptable {
 				this.#mergePiles(c, othercontainer);
 				// remove now empty pile immediately
 				if (this.tileMap?.cleanupContainer?.(c)) {
-					this.objectStencils?.delete(c);
+					this.forgetStencil(c);
 				}
 			}
 		}
@@ -3322,7 +3350,7 @@ export class AreaMap extends Scriptable {
 					}
 				}
 				this.tileMap?.cleanupContainer?.(c);
-				this.objectStencils?.delete(c);
+				this.forgetStencil(c);
 			}
 		}
 		// 3. reset living neutral actors to their HomeLocation (mirroring original behaviour)
@@ -3592,6 +3620,7 @@ export class AreaMap extends Scriptable {
 				i = at < 0 ? i + 1 : at + 1;
 			} else {
 				if (at >= 0) this.projectiles.splice(at, 1);
+				this.forgetStencil(pro);
 				i = at >= 0 ? at : i + 1;
 			}
 		}

@@ -660,3 +660,9 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Core Rules is 2 everywhere (rule 25). GemRB's C++ counts from 0 and its scripts from 1. The game's own menu and its text for the slider decide it. The correction to the vendored table lives in the generator, so a regeneration keeps it. A stored 3 is left alone, because it may be a choice.
   - A VEF file with a blank version is accepted, because the only two files the game ships are like that and are laid out as documented. Other versions are still refused.
   - The Saradush party keeps its plain gear. Strong items were tried and taken out: the start of Throne of Bhaal hands out weapons and puts the last one in the hand, as upstream does.
+- **2026-12-23 · Round 119 · Effects in the right place, masks given back, speakers in view (r2210).** [Projectiles](mechanics/magic/projectiles.md) · [Map drawing](mechanics/presentation/map-rendering.md) · [Dialog](mechanics/scripting/dialog.md)
+  - Round 118 closed the refused effects because their files loaded. Casting False Dawn showed that nothing was drawn. A repaired effect is finished when it has been seen.
+  - Reading that path found the larger fault: upstream adds an emptied wrapper for every explosion with a centre animation, and the port had copied it. The port keeps the animation in the wrapper (rule 25).
+  - The parts of a VEF file follow IESDP and the two shipped files, not GemRB's class, which could not have played them (rule 25). GemRB's own 2DA composites keep upstream's rule.
+  - What a C++ destructor does has to be written out here. A driver object is released by its owner's teardown (`Map.releaseBuffers`), and not left to the garbage collector, because the driver's own list still holds it.
+  - The second camera move of a dialog follows upstream's stated aim, to "center in the visible map space" (`GameControl.cpp:1743–1744`), with the window's real height (rule 25).

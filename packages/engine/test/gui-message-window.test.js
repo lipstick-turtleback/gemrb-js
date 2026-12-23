@@ -46,8 +46,10 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 		},
 	};
 	const sprite = { Frame: { w: 400, h: 160 } };
+	const aimed = [];
 	const binding = bindMessageWindow(win, {
 		game,
+		aimDialogCamera: () => aimed.push(win.frame.h),
 		getWindowPack: () => "GUIW",
 		// MessageWindow.py:108,118 — HasResource(bg, RES_MOS) and the size flag of
 		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3533–3541).
@@ -71,6 +73,14 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 	binding.setMWSize(GS.MEDIUMDIALOG, 0);
 	assert.deepEqual(calls, ["button", "window"]);
 	assert.equal(win.frame.y + win.frame.h, 400);
+	// DLGVIEW-1: the camera aims again once the dialog has made the window tall, and only then
+	assert.deepEqual(aimed, []);
+	win.setFrameSize({ w: win.frame.w, h: 40 });
+	game.controlStatus |= GS.DIALOG;
+	assert.equal(binding.refresh(), true);
+	assert.deepEqual(aimed, [160]);
+	assert.equal(binding.refresh(), false);
+	assert.equal(aimed.length, 1);
 });
 
 /** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated; no fallbacks

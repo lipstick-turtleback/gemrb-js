@@ -5200,6 +5200,21 @@
 	},
 	"entries": [
 		{
+			"id": "r2210-effects-placed-masks-freed-speakers-in-view",
+			"source": "core/VEFObject.cpp",
+			"target": "packages/engine/src/core/VEFObject.js",
+			"status": "verified",
+			"round": 2210,
+			"notes": "VEFMOVE-1, VEFPLAY-1, STENCILFREE-1, DLGVIEW-1, PLACESAVE-1",
+			"tests": [
+				"packages/engine/test/batch17-vefobject.test.js",
+				"packages/engine/test/projectile-verify.test.js",
+				"packages/engine/test/map-stencil.test.js",
+				"packages/engine/test/gui-message-window.test.js",
+				"packages/engine/test/dialog-handler.test.js"
+			]
+		},
+		{
 			"id": "r2209-party-ai-after-load-and-difficulty",
 			"source": "plugins/GAMImporter/GAMImporter.cpp",
 			"target": "packages/engine/src/boot.js",

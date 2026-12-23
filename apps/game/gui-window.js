@@ -388,6 +388,7 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 				// wide packs, cut off at this window's right edge (MWIN-ART-1).
 				getWindowPack: () => chuName,
 				getFont: (ref) => facade.getFont(ref),
+				aimDialogCamera: () => facade.aimDialogCamera(),
 				isAnyEE: eng.isEE,
 			},
 			// The panes MessageWindow.py:44–63 creates itself; the host mounts them and

@@ -371,6 +371,11 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		} else if (gsFlags & GS.DIALOG) {
 			mtaRestoreSize = size;
 			setMWSize(GS.LARGEDIALOG, gsFlags); // a dialogue is running: maximum size
+			// Port deviation (rule 25; DLGVIEW-1): the camera went to the speaker before this window
+			// grew, and both its centre and how far it may pass the map's lower edge depend on the
+			// window's height (GameControl.cpp:1743–1746,1776). The window then covered the speaker.
+			if (svc.aimDialogCamera) svc.aimDialogCamera();
+			else Log(LogLevel.WARNING, "GUI", "the dialog camera cannot aim again: no service for it");
 		} else if (size === GS.SMALLDIALOG) {
 			contract.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, BitOp.OR);
 		}

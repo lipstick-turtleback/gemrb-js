@@ -7291,6 +7291,8 @@ export async function bootEngine({
 			// GetSlots, LeaveParty, UseItem, SetGlobal … threw a TypeError under their upstream
 			// names (wave-16 W16-S5-04).
 			getGame: () => gameRef.game,
+			/** Port addition (DLGVIEW-1): the message window's second camera move of a dialog. */
+			aimDialogCamera: () => dialogHandler?.aimCamera(),
 			// GetIniText — the `core->config`/filesystem stand GUIOPTExtra.py:110–113 reads
 			// (port addition, see readIniText above).
 			getIniText: readIniText,

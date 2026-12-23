@@ -293,6 +293,8 @@ export class Game extends Scriptable {
 	 * `resetForLoad` does.
 	 */
 	reset() {
+		// Port addition (STENCILFREE-1): the maps' picture buffers go with them (Game.cpp:126–128).
+		for (const map of this.maps) map.releaseBuffers?.();
 		this.resetScriptableState();
 		this.#initGame(this.services);
 		// Game.cpp:69–72 — a freshly constructed Game arms `core->GlobalScript`
@@ -618,6 +620,7 @@ export class Game extends Scriptable {
 		// The port's resource cache outlives one map, so the teardown is named explicitly
 		// (r1703: without it, every area visited kept its decoded tilesets resident).
 		this.services.forgetMapResources?.(map);
+		map.releaseBuffers?.();
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.

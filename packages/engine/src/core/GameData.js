@@ -1704,6 +1704,7 @@ export class GameData {
 			game: this.services.getGame?.() ?? null,
 			gamedata: this,
 			time: this.services.time ?? undefined,
+			audio: this.services.audio ?? null, // the sound parts of a VEF file
 		};
 		let ret = null;
 		if (this.exists(vefRef, SClassID.IE_VEF_CLASS_ID, true)) {

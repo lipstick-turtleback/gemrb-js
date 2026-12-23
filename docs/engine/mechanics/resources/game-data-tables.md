@@ -135,7 +135,7 @@ then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
 (`Interface.cpp:4163-4170`), **not** 0: callers compare against the sentinel.
 The same module-level `translateStat` serves `readDamageTypeTable`,
 `readSpellProtTable`, `getItemUse` and `resolveStatBonus`
-(`packages/engine/src/core/GameData.js:802,1172,1570,1851`).
+(`packages/engine/src/core/GameData.js:802,1172,1570,1852`).
 
 ## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
 

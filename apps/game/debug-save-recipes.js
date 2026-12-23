@@ -85,6 +85,7 @@ export const SAVE_RECIPES = Object.freeze([
 		id: "slums",
 		about: "the Slums: the most crowded street of the game",
 		area: "AR0400",
+		at: [3160, 2977], // ExitSE, where the campaign arrives: Gaelan Bayle speaks at once
 		party: FIVE,
 	},
 	{
@@ -138,7 +139,8 @@ export const SAVE_RECIPES = Object.freeze([
 	{
 		id: "suldanessellar",
 		about: "the elven city: last chapter of Shadows of Amn",
-		area: "AR2500",
+		area: "AR2800",
+		at: [4406, 3328], // Exit2600, the way in from the forest
 		party: FIVE,
 		level: 15,
 		globals: { CHAPTER: 7 },

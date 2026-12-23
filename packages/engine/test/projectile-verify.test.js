@@ -25,8 +25,9 @@ import {
 	projectileGameTime,
 } from "../src/core/Projectile.js";
 import { Point } from "../src/core/Region.js";
-import { P_HOLD } from "../src/core/ScriptedAnimation.js";
+import { P_HOLD, ScriptedAnimation } from "../src/core/ScriptedAnimation.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
+import { VEFObject } from "../src/core/VEFObject.js";
 
 const mkProj = (services = {}) => new Projectile({ services });
 
@@ -283,7 +284,7 @@ test("initExplodingPhase1: sound, vvc vef/tint/hold/twin (:1490–1557)", () => 
 		playOnce: () => calls.push(["playOnce"]),
 		setBlend: () => calls.push(["blend"]),
 	};
-	const vef = { getSingleObject: () => true, getSingleObjectUptr: () => vvc };
+	const vef = { getSingleObject: () => vvc };
 	const cells = [];
 	const p = mkProj({
 		getVEFObject: () => vef,
@@ -322,6 +323,7 @@ test("initExplodingPhase1: sound, vvc vef/tint/hold/twin (:1490–1557)", () => 
 		":1534",
 	);
 	assert.deepEqual(cells, [vef], "vef (not the bare vvc) added (:1541)");
+	assert.deepEqual([vef.Pos.x, vef.Pos.y], [40, 60], "sorted by the blast's own place");
 
 	// non-wall → playOnce; SPCOMEX1 twin hack (:1548–1555)
 	const p2 = mkProj({
@@ -488,4 +490,36 @@ test("update: state dispatch and gates (:1303–1355)", () => {
 	p.update();
 	assert.ok(calls.includes("updateChildren"), ":1347–1348");
 	assert.equal(p.state, ProjectileState.EXPIRED, "children empty → expired (:1349–1351)");
+});
+
+test("an explosion's animation stays in its wrapper, at the blast (VEFMOVE-1)", () => {
+	const game = { gameTime: 100 };
+	const sca = new ScriptedAnimation({ game });
+	sca.ResName = "SPHOLY";
+	const vef = new VEFObject(sca, { game });
+	const cells = [];
+	const p = mkProj({ getVEFObject: () => vef, getGameTime: () => 100 });
+	p.Pos = { x: 1200, y: 900 };
+	p.explosionSound = () => {};
+	p.area = { addVVCell: (c) => cells.push(c) };
+	p.Extension = { AFlags: PAF.VVC, APFlags: 0, VVCRes: "SPHOLY" };
+	p.initExplodingPhase1();
+	assert.deepEqual(cells, [vef]);
+	assert.equal(vef.getSingleObject(), sca, "what is drawn is the animation that was set up");
+	assert.deepEqual([sca.Pos.x, sca.Pos.y], [1200, 900]);
+	assert.equal(vef.Pos.y, 900);
+});
+
+test("a composite explosion is placed, not refused (VEFPLAY-1)", () => {
+	const vef = new VEFObject(null, { game: { gameTime: 0 } });
+	vef.addEntry("SPCOMEX1", 0, 0, { x: 0, y: 0 }, 1, 0);
+	const cells = [];
+	const p = mkProj({ getVEFObject: () => vef, getGameTime: () => 0 });
+	p.Pos = { x: 700, y: 800 };
+	p.explosionSound = () => {};
+	p.area = { addVVCell: (c) => cells.push(c) };
+	p.Extension = { AFlags: PAF.VVC, APFlags: 0, VVCRes: "SPCOMEX" };
+	p.initExplodingPhase1();
+	assert.deepEqual(cells, [vef]);
+	assert.deepEqual([vef.Pos.x, vef.Pos.y], [700, 800]);
 });

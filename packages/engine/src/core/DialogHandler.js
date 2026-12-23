@@ -176,10 +176,21 @@ export class DialogHandler {
 		this.toggleViewsEnabled(false, "NOT_DLG");
 		const { origin } = this.gameControl.viewport();
 		this.prevViewPortLoc = new Point(origin.x, origin.y);
-		this.gameControl.moveViewportTo(target.Pos, true, DIALOG_MOVE_SPEED);
+		this.aimCamera(target);
 		const freeze = this.dlg.Flags & 7 ? 0 : DF_FREEZE_SCRIPTS;
 		this.gameControl.setDialogueFlags(DF_IN_DIALOG | freeze, BitOp.OR);
 		return true;
+	}
+
+	/** InitDialog's camera move to the one talked to (DialogHandler.cpp:114). Its own method because
+	 * the message window aims once more when it has grown (GUIScripts/MessageWindow.js, DLGVIEW-1). */
+	aimCamera(target = asActor(this.getTarget())) {
+		if (!target) {
+			// a dialog with a door or a trigger point has no body to look at
+			this.runtime.log("debug", "aimCamera: the dialog target is no actor", "DialogHandler");
+			return;
+		}
+		this.gameControl.moveViewportTo(target.Pos, true, DIALOG_MOVE_SPEED);
 	}
 
 	/** EndDialog (DialogHandler.cpp:131–175). */

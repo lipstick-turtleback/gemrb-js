@@ -1758,7 +1758,7 @@ The order follows AGENTS.md "Default target and sequencing".
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:85–120`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3628–3741`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
-   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3060` behind `GFFlags::SPAWN_INI`; and
+   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3088` behind `GFFlags::SPAWN_INI`; and
    `AUTOMAP_INI` is the header dword at `boot.js:1617` / `AreaView.js:99`. No gap found, so nothing
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
@@ -2756,7 +2756,7 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
     mode or level-up.
     One test fell out of it and it is the round's lesson: `gui-dualclass.test.js` bound
     `eng.guiHooks.windowServices` — the raw hook bag — as if it were the bag the scripts get, which is
-    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:631`, `:613`). It only worked while the
+    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:632`, `:614`). It only worked while the
     host duplicated those bindings; with the forward gone, `svc.getVar` was `undefined` and the chain's modal
     focus check failed (`5 !== 7`). The test builds the production bag now (FA-81). Pins:
     `apps/game/host-facade-shadow.test.js` (5-name allowlist), `gui-dualclass.test.js`, `hud-entergame.test.js`,

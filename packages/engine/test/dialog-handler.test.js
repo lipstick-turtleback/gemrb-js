@@ -193,6 +193,20 @@ test("opening a dialogue sets participants and flags before consuming TalkCount"
 	assert.ok(events.some((e) => e.type === "line" && e.entity === target));
 });
 
+test("the camera can aim at the one talked to a second time (DLGVIEW-1)", () => {
+	const { speaker, target, dialogs, handler, events } = scene();
+	dialogs.set("intro", dialog(state()));
+	assert.equal(handler.initDialog(speaker, target, "intro"), true);
+	const moves = () => events.filter((e) => e.type === "viewport");
+	const [first] = moves();
+	assert.equal(moves().length, 1);
+	handler.aimCamera();
+	assert.deepEqual(moves(), [first, first]);
+	handler.targetID = 0;
+	handler.aimCamera();
+	assert.equal(moves().length, 2, "nobody to look at: the camera stays");
+});
+
 test("IWD2 consumes InteractCount and keeps preexisting actions on opening", () => {
 	const { speaker, target, dialogs, handler, gameControl } = scene({
 		features: [GFFlags.RULES_3ED],
