@@ -177,6 +177,7 @@ import {
 	redrawDebugGeometry,
 } from "./log-console.js";
 import {
+	explainSaveRefusal,
 	gameName,
 	mountDebugDrawer,
 	mountPopover,
@@ -186,6 +187,7 @@ import {
 	setPhase,
 	setStatus,
 	showLoading,
+	showRefusal,
 } from "./page-chrome.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
@@ -1521,7 +1523,10 @@ async function boot(gameFilesystem, label, source = {}) {
 				"{}",
 				result === GEM_OK ? success : `${failure} (engine result ${result})`,
 			);
-			if (saveButton.onclick === openSaveScreen) setStatus(result === GEM_OK ? success : failure);
+			if (saveButton.onclick === openSaveScreen) {
+				if (result === GEM_OK) setStatus(success);
+				else showRefusal(explainSaveRefusal(result, failure));
+			}
 			return result === GEM_OK;
 		} catch (error) {
 			mainLogger.event(
@@ -1602,6 +1607,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		return gameVideo.spriteScaleDown(shot, 5);
 	};
 	const openSaveScreen = () => {
+		canvas.focus(); // Space and Enter are the game's again, not this button's
 		if (pendingLoads.size || swapping) {
 			setStatus("Wait for the area to finish loading");
 			return;
@@ -1611,6 +1617,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			setStatus("Could not open the save screen");
 			return;
 		}
+		// The game's own menus are closed while it talks or fights, this button is not. Ask before
+		// a name is typed for nothing, and before a window opens over a running conversation.
+		const refused = eng.canSave();
+		if (refused) return showRefusal(explainSaveRefusal(refused));
 		hudCanvas.openSaveWindow();
 	};
 	if (saves) {
@@ -1666,7 +1676,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		else url.searchParams.delete("saveWorldMap");
 		location.assign(url.toString());
 	}
-	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
+	loadButton.onclick = () => {
+		canvas.focus();
+		hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
+	};
 	// Debug drawer › Save file: get the running game's state off the machine, and bring one
 	// back (port addition — host tooling, no GemRB counterpart; decisions.md 2026-12-15).
 	// The export runs the engine's own save writer (SaveGameIterator.cpp:387–450) at whatever

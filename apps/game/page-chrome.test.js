@@ -5,12 +5,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	explainFailure,
+	explainSaveRefusal,
 	gameName,
 	openRefusal,
 	PHASES,
 	reportBootFailure,
 	setPhase,
 	setStatus,
+	showRefusal,
 	statusTone,
 } from "./page-chrome.js";
 
@@ -113,6 +115,42 @@ test("a refused folder leaves the running game on screen, and the line comes bac
 	assert.equal(el("status").dataset.tone, "error");
 	t.mock.timers.tick(12_000);
 	assert.equal(el("status").textContent, "New campaign");
+});
+
+test("a second refusal does not take the first one for the line to go back to", (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const el = fakePage(t, "playing");
+	setStatus("New campaign");
+	showRefusal(explainSaveRefusal(2));
+	assert.match(el("status").textContent, /conversation/);
+	t.mock.timers.tick(5_000);
+	showRefusal(explainSaveRefusal(3));
+	t.mock.timers.tick(8_000);
+	assert.match(el("status").textContent, /fight/, "the new one has its own full time");
+	t.mock.timers.tick(5_000);
+	assert.equal(el("status").textContent, "New campaign");
+	showRefusal(explainSaveRefusal(3));
+	setStatus("Loading AR0602…");
+	t.mock.timers.tick(12_000);
+	assert.equal(el("status").textContent, "Loading AR0602…", "news is not overwritten");
+});
+
+test("every reason the engine has against saving is explained", () => {
+	const engine = readFileSync(
+		new URL("../../packages/engine/src/core/SaveGameIterator.js", import.meta.url),
+		"utf8",
+	);
+	const reasons = engine.match(/CAN_SAVE_REASONS = Object\.freeze\(\{([^}]+)\}/)[1];
+	const codes = [...reasons.matchAll(/^\s*(\d+):/gm)].map((m) => Number(m[1]));
+	assert.ok(codes.length >= 10);
+	for (const code of codes) assert.notEqual(explainSaveRefusal(code, "?"), "?", `reason ${code}`);
+	assert.equal(explainSaveRefusal(-1, "The save failed"), "The save failed");
+});
+
+test("the Save button asks the game before it opens the window", () => {
+	const open = read("main.js").match(/const openSaveScreen = [\s\S]*?\n\t\};/)[0];
+	assert.ok(open.indexOf("eng.canSave()") > 0);
+	assert.ok(open.indexOf("eng.canSave()") < open.indexOf("hudCanvas.openSaveWindow()"));
 });
 
 test("a moved folder and a missing permission have their own words", () => {

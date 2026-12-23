@@ -36,6 +36,7 @@ export function setStatus(message, { progress = null, tone = statusTone(message,
 	status.textContent = message;
 	status.title = message; // full text when the bar truncates it
 	status.dataset.tone = tone;
+	status.dataset.long = String(message.length > 90);
 	byId("loading-step").textContent = message;
 	const bar = byId("task-progress");
 	bar.hidden = progress === null;
@@ -89,21 +90,46 @@ export function explainFailure(error, label = "") {
 	};
 }
 
+/** Why the game cannot be saved now, by the engine's reasons (canSave, SaveGameIterator.js). */
+const SAVE_REFUSALS = Object.freeze({
+	1: "Finish this scene or leave the shop, then save.",
+	2: "Finish the conversation, then save.",
+	3: "You can’t save during a fight.",
+	4: "The game doesn’t allow saving here.",
+	5: "You can’t save while a party member is dead, helpless or out of control.",
+	6: "Bring the whole party together, then save.",
+	7: "You can’t save with enemies nearby.",
+	8: "Finish the conversation, then save.",
+	9: "The game doesn’t allow saving right now.",
+	10: "Wait for the spell on the ground to end, then save.",
+});
+/** @param {number} result what the engine answered @param {string} [other] for a reason without words */
+export const explainSaveRefusal = (result, other = "The game can’t be saved right now.") =>
+	SAVE_REFUSALS[result] ?? other;
+
+/** The refusal on show, and the line it covers. */
+let refusal = null;
+/** Show a refusal in the status line for a while; the line before it comes back. */
+export function showRefusal(text) {
+	const now = byId("status").textContent;
+	const covers = refusal?.text === now ? refusal.covers : now;
+	const mine = { text, covers };
+	refusal = mine;
+	setStatus(text, { tone: "error" });
+	setTimeout(() => {
+		if (refusal === mine && byId("status").textContent === text) setStatus(covers);
+	}, REFUSAL_SHOWN_MS);
+}
+
 /** Log a failed open and tell the player. A refusal leaves a running game on screen. */
 export function reportBootFailure(error, label) {
 	const message = error?.message ?? String(error);
 	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
 	const { title, text, retry } = explainFailure(error, label);
-	const before = byId("status").textContent;
 	const shown = error?.refused ? `${title}. ${text}` : `${title}: ${message}`;
+	// The game goes on, so its own line comes back once the refusal has been read.
+	if (error?.refused && gameOnScreen()) return showRefusal(shown);
 	setStatus(shown, { tone: "error" });
-	if (error?.refused && gameOnScreen()) {
-		// The game goes on, so its own line comes back once the refusal has been read.
-		setTimeout(() => {
-			if (byId("status").textContent === shown) setStatus(before);
-		}, REFUSAL_SHOWN_MS);
-		return;
-	}
 	byId("failure-title").textContent = title;
 	byId("failure-text").textContent = text;
 	byId("failure-detail").textContent = message;

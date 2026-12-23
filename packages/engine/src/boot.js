@@ -9110,6 +9110,9 @@ export async function bootEngine({
 				runGUI: (m, f) => runGUIScript(m, f),
 			}),
 		getSaveGames: () => saveGames.getSaveGames(),
+		/** CanSave (SaveGameIterator.cpp:453–549), for a host with a save button of its own: 0 or the
+		 * reason. It shows the game's own message. */
+		canSave: () => saveGames.services.canSave(),
 		deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
 		// GUIWMAP travel law needs these GemRB bindings on the boot API (r1072).
 		getWorldMap: worldMapFor,

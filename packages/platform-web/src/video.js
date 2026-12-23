@@ -186,7 +186,7 @@ export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sou
 						throw new Error(`No display for movie ${ref}`);
 					}
 					video.style.cssText =
-						"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10";
+						"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10;outline:none";
 					video.volume = Math.min(1, Math.max(0, getVolume() / 100));
 					video.playsInline = true;
 					video.tabIndex = 0;
@@ -224,15 +224,19 @@ export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sou
 					video.src = url;
 					parent.append(video);
 					video.focus();
-					video.play().catch((error) => {
+					const failed = (error) => {
 						if (events.signal.aborted) return;
-						if (error.name === "NotAllowedError") {
-							video.controls = true;
-							return;
+						// A page that opened by itself has had no click yet, and browsers then
+						// allow a movie only without its sound.
+						if (error.name === "NotAllowedError" && !video.muted) {
+							console.warn(`Movie ${ref}: no sound before the first click on the page`);
+							video.muted = true;
+							return video.play().catch(failed);
 						}
 						console.error(`Movie ${ref}: ${error.message}`);
 						resolve(false);
-					});
+					};
+					video.play().catch(failed);
 				});
 			} finally {
 				events.abort();

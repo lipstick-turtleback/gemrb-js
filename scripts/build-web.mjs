@@ -55,7 +55,7 @@ export function siteOptions(outdir) {
 	};
 }
 /** What the page needs besides its script. Everything else in the repository stays off the web. */
-export const SITE_FILES = ["index.html", "style.css", "gem.svg", "dusk.svg"];
+export const SITE_FILES = ["index.html", "style.css", "gem.svg", "dusk.svg", "social.jpg"];
 
 // CLI mode only when executed directly (server.mjs imports this module).
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {

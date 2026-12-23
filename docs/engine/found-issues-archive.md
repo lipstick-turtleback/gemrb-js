@@ -28,6 +28,16 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T16:40Z · First visit on the built site (SAVEBTN-1, MOVMUTE-1)
+
+Method: the files built for the web host, opened with a real folder handle, and one pass through menus, a new game,
+saving, overwriting, returning, loading and the browser copy.
+
+| ID        | Sev | Subsystem · port location                     | Oracle                                               | Finding                                                                                                                                                                                                                                                                                            | Status                                              |
+| --------- | --- | --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| SAVEBTN-1 | P2  | saves · `apps/game/main.js` `openSaveScreen`  | `SaveGameIterator.cpp:453–549`, `TextArea.cpp:61–66` | The page's Save button opened the save window during a conversation, a fight or a scene, where the game's own menus are closed. Number keys typed into the name also answered the conversation, and its Continue button was drawn over the window. The refusal came only after the name was typed. | fixed 2026-12-23; `page-chrome.test.js`, live check |
+| MOVMUTE-1 | P3  | movies · `packages/platform-web/src/video.js` | n/a (browser rule)                                   | A page that opens its game without a click may not play sound yet. The movie then stood black for 15 seconds behind controls that stopped it.                                                                                                                                                      | fixed 2026-12-23; `video.test.js`                   |
+
 ## 2026-12-23T16:20Z · Round 131 — black shadows and two options nobody read (SHADOW-1, CFGBAG-1)
 
 Method: every name `Actor.js` reads through `svc()` was compared with what `Actor.svc`, `Scriptable.svc` and

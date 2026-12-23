@@ -293,3 +293,37 @@ test("a press on the picture stops the movie (MoviePlayer.h:116–120)", async (
 	assert.equal(await playback, true);
 	assert.equal(player.isPlayingNow(), false);
 });
+
+test("a movie that may not play with sound yet plays without it, and fails for good only then", async (t) => {
+	const warned = t.mock.method(console, "warn", () => {});
+	const failed = t.mock.method(console, "error", () => {});
+	for (const mutedWorks of [true, false]) {
+		const { canvas, elements } = movieCanvas();
+		const plays = [];
+		const create = canvas.ownerDocument.createElement;
+		canvas.ownerDocument.createElement = () => {
+			const video = create();
+			video.play = async () => {
+				plays.push(Boolean(video.muted));
+				if (video.muted && mutedWorks) return;
+				throw Object.assign(new Error("no gesture"), { name: "NotAllowedError" });
+			};
+			return video;
+		};
+		const playback = createWebMovieFactory(
+			canvas,
+			{ mediaUrl: () => "/game/movies/intro.wbm" },
+			new AbortController().signal,
+			() => 50,
+		)("INTRO").play();
+		if (mutedWorks) {
+			await new Promise((done) => setImmediate(done));
+			assert.equal(elements[0].removed, undefined, "it is on screen");
+			elements[0].dispatchEvent(new Event("ended"));
+		}
+		assert.equal(await playback, mutedWorks);
+		assert.deepEqual(plays, [false, true]);
+	}
+	assert.equal(warned.mock.callCount(), 2);
+	assert.equal(failed.mock.callCount(), 1);
+});

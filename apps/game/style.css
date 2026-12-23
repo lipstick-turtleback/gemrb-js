@@ -282,18 +282,31 @@ h1 span {
 		opacity: 0.3;
 	}
 }
-/* An error is read in full, on its own line. */
-#topbar:has(#status[data-tone="error"]) {
+#status[data-tone="error"] {
+	color: var(--err);
+}
+/* A long error is read in full, on its own line. */
+#topbar:has(#status[data-tone="error"][data-long="true"]) {
 	flex-wrap: wrap;
 }
-#status[data-tone="error"] {
+#status[data-tone="error"][data-long="true"] {
 	order: 3;
 	flex-basis: 100%;
-	color: var(--err);
 	white-space: normal;
 	overflow-wrap: anywhere;
 	max-height: 20dvh;
 	overflow-y: auto;
+}
+/* On a narrow window a short one needs that line too. */
+@media (max-width: 1100px) {
+	#topbar:has(#status[data-tone="error"]) {
+		flex-wrap: wrap;
+	}
+	#status[data-tone="error"] {
+		order: 3;
+		flex-basis: 100%;
+		white-space: normal;
+	}
 }
 #task-progress {
 	appearance: none;
