@@ -163,9 +163,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2674` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2697` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2642`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2665`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3397–3403`) is pinned by
@@ -343,3 +343,10 @@ video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
   overloads are the caller's business.
+
+## Effect icons that are files (STATEICON-1)
+
+**Port deviation (rule 25):** a portrait's effect icon is character state + 66 of STATES2, stored in a byte.
+The Enhanced Editions have states up to 206, and `statdesc.2da` names a picture for 188 and above in its
+column BAM_FILE. Those states get characters of their own (`stateGlyph`), and the font loader fills them from
+the pictures. State 193 has no text, and its picture BDMAREK is not shipped.

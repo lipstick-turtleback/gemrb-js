@@ -1313,6 +1313,7 @@ export {
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
+export { getNextLevelExp } from "./GUIScripts/LUCommon.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
@@ -1322,6 +1323,7 @@ export {
 	updateReformWindow,
 } from "./GUIScripts/PartyReform.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export { getClassFlag, getMageSpells, learnPriestSpells } from "./GUIScripts/Spellbook.js";
 export {
 	endTextScreen,
 	findTextRow,
@@ -1408,6 +1410,7 @@ export {
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
 export {
+	applyNamedEffect,
 	createPlayer,
 	GTV,
 	prepareSpontaneousCast,

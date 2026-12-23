@@ -4,7 +4,8 @@
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
 
-import { BitOp, GS, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { BitOp, GS, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
 /** Gold the `?debug=1` preview party starts with (host harness convenience, owner
@@ -33,6 +34,19 @@ export const DEBUG_PARTY = [
 			{ ref: "POTN52", slot: "ITEM" }, // Potion of Extra Healing
 		],
 		spells: [],
+		proficiencies: [
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSHORTSWORD,
+		],
 		script: "FIGHTER1", // PALADIN MELEE
 	},
 	{
@@ -64,6 +78,15 @@ export const DEBUG_PARTY = [
 			"SPPR304",
 			"SPPR401",
 		],
+		proficiencies: [
+			IE.IE_PROFICIENCYMACE,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYFLAIL,
+			IE.IE_PROFICIENCYCLUB,
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+		],
 		script: "CLERIC1", // CLERIC AGGRESSIVE
 	},
 	{
@@ -94,6 +117,12 @@ export const DEBUG_PARTY = [
 			"SPWI305",
 			"SPWI404",
 		],
+		proficiencies: [
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYDART,
+		],
 		script: "MAGE1", // WIZARD AGGRESSIVE
 	},
 	{
@@ -112,6 +141,24 @@ export const DEBUG_PARTY = [
 			{ ref: "POTN08", slot: "ITEM" },
 		],
 		spells: [],
+		proficiencies: [
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYSHORTBOW,
+			IE.IE_PROFICIENCYSINGLEWEAPON,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCY2WEAPON,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYLONGSWORD,
+		],
+		skills: [
+			IE.IE_LOCKPICKING,
+			IE.IE_TRAPS,
+			IE.IE_HIDEINSHADOWS,
+			IE.IE_STEALTH,
+			IE.IE_SETTRAPS,
+			IE.IE_PICKPOCKET,
+			IE.IE_DETECTILLUSIONS,
+		],
 		script: "THIEF3", // THIEF ADVENTURER
 	},
 	{
@@ -141,6 +188,15 @@ export const DEBUG_PARTY = [
 			"SPPR302",
 			"SPPR303",
 			"SPPR401",
+		],
+		proficiencies: [
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCY2HANDED,
+			IE.IE_PROFICIENCYSCIMITAR,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCYSPEAR,
+			IE.IE_PROFICIENCYCLUB,
 		],
 		script: "CLERIC3", // DRUID OFFENSIVE/DEFENSIVE
 	},
@@ -197,6 +253,7 @@ export function devEntryRecipe(eng, opts) {
 export function createDebugMember(eng, { portrait, ...spec }, level = 7) {
 	const pc = eng.createPartyMember({ ...spec, level });
 	pc.setPortrait(portrait);
+	trainMember(eng, pc, spec, level);
 	return pc;
 }
 

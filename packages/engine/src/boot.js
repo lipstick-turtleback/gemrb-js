@@ -349,7 +349,7 @@ import {
 	vcMap,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
-import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
+import { FIRST_FILE_STATE, ModalFeat, stateGlyph } from "./core/Scriptable/PCStatStruct.js";
 import { SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
@@ -1919,9 +1919,33 @@ export function createResourceCache(
 			parsed,
 			`font:${key}:${background}`,
 			"font",
-			() => loadBamFontFromFactory(loadBamFactory(key), key, background),
+			() =>
+				loadBamFontFromFactory(
+					loadBamFactory(key),
+					key,
+					background,
+					key.startsWith("STATES") ? stateIconSprites() : null,
+				),
 			true,
 		);
+	}
+
+	/** The effect icons the Enhanced Editions keep as files, by their character (STATEICON-1). */
+	function stateIconSprites() {
+		const table = gameDataRef?.loadTable("statdesc", true);
+		const icons = new Map();
+		const column = table?.getColumnIndex("BAM_FILE") ?? -1;
+		if (column < 0) return icons; // the classic games: every icon is in the sheet
+		for (let row = 0; row < table.getRowCount(); row++) {
+			const state = Number(table.getRowName(row));
+			const ref = table.queryField(row, column);
+			if (state < FIRST_FILE_STATE || /^\**$/.test(ref)) continue;
+			if (table.queryFieldSigned(row, 0) < 0) continue; // 193: no text, and BDMAREK is not shipped
+			const sprite = loadBamFactory(ref)?.getFrame(0, 0);
+			if (sprite) icons.set(stateGlyph(state), sprite);
+			else logger.debug("Boot", "effect {} has no icon: {} is missing", state, ref);
+		}
+		return icons;
 	}
 
 	// A CreateVisualEffect ref is a VVC (whose header names its BAM at offset 8) or,

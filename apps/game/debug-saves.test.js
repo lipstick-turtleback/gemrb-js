@@ -87,6 +87,49 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 		assert.deepEqual(carried, wanted, pc.getName());
 	}
 
+	// TRAINSAVE-1: members know what their level gives. They had no proficiency, no thief skill, a
+	// beginner's experience and, above level 7, mostly empty spell slots.
+	const { gameData } = eng;
+	const limits = gameData.loadTable("weapprof", true);
+	const classNames = { 1: "MAGE", 2: "FIGHTER", 3: "CLERIC", 4: "THIEF", 11: "DRUID" };
+	// profs.2da: the first level's stars and one more every so many levels
+	const stars = { MAGE: [1, 6], FIGHTER: [4, 3], CLERIC: [2, 4], THIEF: [2, 4], DRUID: [2, 4] };
+	for (const id of ["slums", "tob-saradush"]) {
+		const recipe = findRecipe(id);
+		const level = recipe.level ?? 7;
+		await buildMoment(eng, recipe);
+		for (const pc of eng.game.pcs) {
+			const name = classNames[pc.getBase(IE.IE_CLASS)];
+			const [first, rate] = stars[name];
+			let given = 0;
+			for (let stat = IE.IE_PROFICIENCYBASTARDSWORD; stat <= IE.IE_PROFICIENCYCLUB; stat++) {
+				const has = pc.getStat(stat);
+				given += has;
+				if (!has) continue;
+				const row = limits.findTableValue("ID", stat);
+				assert.ok(has <= limits.queryFieldSigned(row, name), `${id}: ${name} ${stat}`);
+			}
+			assert.equal(given, first + Math.floor(level / rate), `${id}: ${name} spends every star`);
+			const xp = gameData.loadTable("xplevel", true);
+			assert.equal(
+				pc.getBase(IE.IE_XP),
+				xp.queryFieldSigned(name, String(level)),
+				`${id}: ${name}`,
+			);
+			for (const type of level > 7 ? [0, 1] : [])
+				for (let i = 0; i < pc.spellbook.getSpellLevelCount(type); i++)
+					assert.equal(
+						pc.spellbook.getMemorizedSpellsCount(type, i, false),
+						pc.spellbook.getMemorizableSpellsCount(type, i, true),
+						`${id}: ${name} has no empty slot of level ${i + 1}`,
+					);
+		}
+		// thiefskl.2da: 40 at first and 25 a level, up to 80 in each of the seven skills
+		const thief = eng.game.pcs.find((pc) => pc.getBase(IE.IE_CLASS) === 4);
+		const skills = [26, 27, 28, 29, 135, 136, 137].reduce((sum, s) => sum + thief.getBase(s), 0);
+		assert.equal(skills, Math.min(560, 40 + 25 * (level - 1)), id);
+	}
+
 	const states = findRecipe("status-effects");
 	await buildMoment(eng, states);
 	const state = (i) => eng.game.pcs[i].getStat(IE.IE_STATE_ID) >>> 0;

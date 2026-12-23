@@ -666,3 +666,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The parts of a VEF file follow IESDP and the two shipped files, not GemRB's class, which could not have played them (rule 25). GemRB's own 2DA composites keep upstream's rule.
   - What a C++ destructor does has to be written out here. A driver object is released by its owner's teardown (`Map.releaseBuffers`), and not left to the garbage collector, because the driver's own list still holds it.
   - The second camera move of a dialog follows upstream's stated aim, to "center in the visible map space" (`GameControl.cpp:1743–1744`), with the window's real height (rule 25).
+- **2026-12-23 · Round 120 · A trained party and full spell pages (r2211).** [Spells and abilities](mechanics/magic/spellbook-and-learning.md) · [Fonts](mechanics/interface/fonts.md)
+  - The prepared party was one no player could have. Its members now get what the game's own tables give their level, and full books showed at once what empty ones had hidden.
+  - Spell pages grow with the book (rule 25, owner directive). The CHU has fewer places than the shipped data can fill.
+  - An effect icon past the sheet gets a character of its own and not a wider byte, because 189 and the level-up sign share one.

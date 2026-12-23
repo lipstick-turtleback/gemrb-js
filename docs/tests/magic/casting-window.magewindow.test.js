@@ -99,7 +99,7 @@ function services(gameType, pc) {
 	const gs = {
 		getGame: () => game,
 		getString: (ref) => `#${ref}`,
-		gameData: { loadTable: () => null, getSpell: () => null },
+		gameData: { loadTable: () => null, getFactoryResource: () => null, getSpell: () => null },
 	};
 	return {
 		gameType,

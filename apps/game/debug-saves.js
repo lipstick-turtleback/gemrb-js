@@ -15,6 +15,16 @@ import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
 
 const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
 const EFFECT_SECONDS = 24 * 300; // one day of game time
+const PROFICIENCIES = Array.from({ length: 27 }, (_, i) => IE.IE_PROFICIENCYBASTARDSWORD + i);
+const THIEF_SKILLS = [
+	IE.IE_LOCKPICKING,
+	IE.IE_STEALTH,
+	IE.IE_TRAPS,
+	IE.IE_PICKPOCKET,
+	IE.IE_HIDEINSHADOWS,
+	IE.IE_DETECTILLUSIONS,
+	IE.IE_SETTRAPS,
+];
 const TICKS_PER_DAY = 24 * HOUR;
 
 /** Log the reason and stop (rule 12): a save that misses its point must not be written. */
@@ -203,6 +213,7 @@ export function snapshotGame(eng, recipe = null) {
 			area: pc.AreaName,
 			at: [pc.Pos.x, pc.Pos.y],
 			class: pc.getBase(IE.IE_CLASS),
+			trained: [...PROFICIENCIES, ...THIEF_SKILLS].map((stat) => pc.getStat(stat)),
 			levels: [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((stat) => pc.getBase(stat)),
 			xp: pc.getBase(IE.IE_XP),
 			hp: pc.getBase(IE.IE_HITPOINTS),

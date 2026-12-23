@@ -43,6 +43,8 @@ import {
 	updatePriestWindow,
 } from "../src/GUIScripts/GUIPR.js";
 
+import { getMageSpells } from "../src/GUIScripts/Spellbook.js";
+
 /** A control that records what the script asked it to do (a CHUI stand-in). */
 function makeControl(id) {
 	return {
@@ -104,6 +106,9 @@ function makeControl(id) {
 		},
 		setHotKey(key, modifiers, global) {
 			this.hotkeys.push({ key, modifiers, global });
+		},
+		setFrame(frame) {
+			this.frame = frame;
 		},
 		setFrameOrigin(point) {
 			this.frame.x = point.x;
@@ -557,9 +562,9 @@ test("InitPriestWindow arms seven level radios, twelve slots and the EE bottom r
 			`slot ${i} image flag after repaging`,
 		);
 	}
-	assert.equal(win.getControl(3).frame.x, 100);
+	assert.equal(win.getControl(3).frame.x, 66, "the row is centred on the paper (BOOKROOM-1)");
 	assert.equal(win.getControl(3).frame.y, 644);
-	assert.equal(win.getControl(7).frame.x, 348, "the second four-slot row starts after 248px");
+	assert.equal(win.getControl(7).frame.x, 314, "the second four-slot row starts after 248px");
 	assert.equal(win.getControl(50).state, ButtonState.LOCKED, "BG2:EE carries 24 book buttons");
 });
 
@@ -930,7 +935,8 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(mageButton.state, ButtonState.SELECTED);
 		assert.equal(eng.guiScript.getVar("OPTBTN"), 5);
 		assert.equal(book.getControl(61).value, 0, "EE level-radio offset");
-		assert.equal(book.getControl(3).frame.x, 100, "EE memorized-slot layout");
+		assert.equal(book.getControl(3).frame.x, 66, "EE memorized-slot layout");
+		assert.equal(book.getControl(0x10000033).frame.y, 600, "the word over the row (BOOKLABEL-1)");
 		assert.equal(book.getControl(3).frame.y, 644);
 		assert.equal(
 			book.getControl(27).supportsAction(ControlAction.Click),
@@ -941,6 +947,30 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		const mageDescription = eng.getString(mageSpell.SpellDesc);
 		assert.ok(mageDescription.length > 0, "mage description resolves to text");
 		assert.equal(book.getControl(27).tooltip, eng.getString(mageSpell.SpellName));
+
+		// BOOKROOM-1: 25 spells of level 3 can be learned and the page has 24 buttons.
+		const third = getMageSpells(0, 0x11, 3, svc).filter(({ type }) => type);
+		assert.equal(third.length, 25);
+		for (const { ref } of third)
+			mage.spellbook.addKnownSpell(new CREKnownSpell(ref, 2, IE_SPELL_TYPE_WIZARD));
+		mage.spellbook.setMemorizableSpellsCount(1, IE_SPELL_TYPE_WIZARD, 2);
+		mageNextLevelPress(svc);
+		mageNextLevelPress(svc);
+		const names = third.map(({ spell }) => eng.getString(spell.SpellName)).sort();
+		const added = book.getControl(300 + 24);
+		assert.equal(added.tooltip, names.at(-1));
+		assert.equal(added.frame.x, book.getControl(35).frame.x, "under the left page's third row");
+		assert.ok(added.frame.y > book.getControl(35).frame.y);
+		added.performAction(ControlAction.Click);
+		const [chosen] = mage.spellbook.spells[IE_SPELL_TYPE_WIZARD][2].memorizedSpells;
+		assert.equal(eng.getString(eng.gameData.getSpell(chosen.SpellResRef).SpellName), names.at(-1));
+		magePrevLevelPress(svc);
+		magePrevLevelPress(svc);
+		assert.equal(added.supportsAction(ControlAction.Click), false, "empty on the other pages");
+		// SPELLPICK-1: no nameless part of another spell among the choices
+		for (let level = 1; level <= 9; level++)
+			for (const { ref, spell } of getMageSpells(0, 0x11, level, svc))
+				assert.ok(eng.getString(spell.SpellName), ref);
 
 		const bookIndex = book.getControl(27).getValue();
 		assert.ok(bookIndex > 0, "the first displayed spell has a different storage index");
@@ -1058,7 +1088,8 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		const priestBook = getScriptingView("WIN_TOP", 0);
 		assert.equal(priestBook.windowId, 2, "priest page");
 		assert.equal(priestBook.getControl(55).value, 0, "seven level radios start at 55");
-		assert.equal(priestBook.getControl(3).frame.x, 100, "EE memorized-slot layout");
+		assert.equal(priestBook.getControl(3).frame.x, 66, "EE memorized-slot layout");
+		assert.equal(priestBook.getControl(0x10000033).frame.y, 600);
 		assert.equal(priestBook.getControl(3).frame.y, 644);
 		assert.equal(
 			priestBook.getControl(27).supportsAction(ControlAction.Click),
@@ -1072,6 +1103,27 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(eng.isPaused(), true);
 		assert.equal(priestButton.state, ButtonState.SELECTED);
 		assert.equal(eng.guiScript.getVar("OPTBTN"), 6);
+
+		// BOOKROOM-1: a cleric of level 20 with a wisdom of 23 has 13 slots of level 4. All are on
+		// the paper, and the last is a real one: a click takes its spell out.
+		const divine = cleric.spellbook;
+		const own = divine.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false);
+		divine.setMemorizableSpellsCount(14, IE_SPELL_TYPE_PRIEST, 0);
+		const cure = divine.getKnownSpell(IE_SPELL_TYPE_PRIEST, 0, 0);
+		for (let i = 0; i < 14; i++) divine.memorizeSpell(cure, false);
+		assert.equal(divine.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 14);
+		updatePriestWindow(priestBook, svc);
+		const last = priestBook.getControl(200 + 13);
+		assert.ok(last.frame.x > priestBook.getControl(200 + 12).frame.x);
+		assert.ok(last.frame.x + last.frame.w <= 66 + 736, "on the paper");
+		assert.equal(last.tooltip, eng.getString(priestSpell.SpellName));
+		last.performAction(ControlAction.Click);
+		assert.equal(divine.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 13);
+		divine.setMemorizableSpellsCount(own, IE_SPELL_TYPE_PRIEST, 0);
+		divine.spells[IE_SPELL_TYPE_PRIEST][0].memorizedSpells.length = 0;
+		updatePriestWindow(priestBook, svc);
+		assert.equal(last.supportsAction(ControlAction.Click), false, "an unused slot is empty");
+		assert.equal(priestBook.getControl(3).frame.x, 66);
 
 		priestBook.getControl(27).performAction(ControlAction.RightClick);
 		const priestInfo = manager.modalWindow();

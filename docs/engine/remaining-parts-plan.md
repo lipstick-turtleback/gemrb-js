@@ -767,7 +767,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
    **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
    `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
-   `boot.js:5478`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
+   `boot.js:5501`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
    clear and `:171` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
    pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
    `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
@@ -1476,7 +1476,7 @@ The order follows AGENTS.md "Default target and sequencing".
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3788` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:5986`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
+   `boot.js:6009`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -1754,7 +1754,7 @@ The order follows AGENTS.md "Default target and sequencing".
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
-   (`AREImporter.cpp:911–915`) at `boot.js:4700`; the PST maze is the full stack — `Game.h:138–193`'s
+   (`AREImporter.cpp:911–915`) at `boot.js:4723`; the PST maze is the full stack — `Game.h:138–193`'s
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:85–120`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3628–3741`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
@@ -2135,7 +2135,7 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6130`) is followed by
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6153`) is followed by
     `installPythonBindings(svc)` (`GUIScript.js:4588`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
@@ -2274,8 +2274,8 @@ next wave what to skip.
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
     camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
-    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:775`),
-    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:570`) and `GetACStyleBonus`
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:776`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:571`) and `GetACStyleBonus`
     (`GUICommon.py:783` → `GUICommon.js:212`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
     real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
     was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the
@@ -2460,7 +2460,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6971`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6994`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`

@@ -47,7 +47,7 @@ function addUnicodeAliases(font) {
 }
 
 /** GetFont (BAMFontManager.cpp:34–100) uses the same cycle lookup as other BAM controls. */
-export function loadBamFontFromFactory(factory, resRef, background = false) {
+export function loadBamFontFromFactory(factory, resRef, background = false, icons = null) {
 	const first = factory?.getFrame(0);
 	if (!first) return null;
 	const isNumeric = factory.getCycleCount() <= 1;
@@ -92,5 +92,11 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 		}
 	}
 	if (!isNumeric && !stateIcons) addUnicodeAliases(fnt);
+	// Port deviation (rule 25; STATEICON-1): the states whose icon is a file, see stateGlyph.
+	for (const [chr, sprite] of icons ?? []) {
+		const { w, h } = sprite.Frame;
+		const pixels = applyPalette(sprite.pixels, sprite.getPalette(), 0);
+		fnt.createGlyphForCharSprite(chr, { Frame: { w, h, y: h }, pixels, invertedPixels: null });
+	}
 	return fnt;
 }

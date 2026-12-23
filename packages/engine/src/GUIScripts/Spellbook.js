@@ -458,6 +458,13 @@ export function getMageSpells(kit, alignment, level, svc, baseClass = -1) {
 		if (hidden?.queryFieldSigned(ref, "IS_HIDDEN")) continue;
 		const spell = svc.gameData.getSpell(ref, true);
 		if (!spell) continue;
+		// Port deviation (rule 25; SPELLPICK-1): SPWI961 to SPWI965 of BG2:EE are parts of another
+		// spell, without a name and of level 1, and hidespl.2da does not list them. Upstream offers
+		// them to a sorcerer who picks level 9 spells. A spell of another level is no choice here.
+		if (spell.SpellLevel !== level) {
+			Log(LogLevel.DEBUG, "Spellbook", "GetMageSpells: {} is of level {}", ref, spell.SpellLevel);
+			continue;
+		}
 		let type = 1;
 		if (usability & spell.ExclusionSchool) type = 0;
 		else if (

@@ -5200,6 +5200,21 @@
 	},
 	"entries": [
 		{
+			"id": "r2211-trained-party-and-full-spell-pages",
+			"source": "GUIScripts/GUIMG.py",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"round": 2211,
+			"notes": "TRAINSAVE-1, STATEICON-1, BOOKROOM-1, BOOKLABEL-1, SPELLPICK-1",
+			"tests": [
+				"apps/game/debug-saves.test.js",
+				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/pc-stat-struct.test.js",
+				"packages/engine/test/gui-spellbook.test.js",
+				"packages/engine/test/gui-spellbook-window.test.js"
+			]
+		},
+		{
 			"id": "r2210-effects-placed-masks-freed-speakers-in-view",
 			"source": "core/VEFObject.cpp",
 			"target": "packages/engine/src/core/VEFObject.js",

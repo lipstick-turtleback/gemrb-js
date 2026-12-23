@@ -28,6 +28,18 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T07:08Z · Round 120 — a trained party and full spell pages (TRAINSAVE-1 … SPELLPICK-1)
+
+[decisions](decisions.md) 2026-12-23 · [spells](mechanics/magic/spellbook-and-learning.md) · [fonts](mechanics/interface/fonts.md)
+
+| ID          | Sev | Subsystem · port location                                                  | Oracle                            | Finding                                                                                                                                              | Status                                                                 |
+| ----------- | --- | -------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| TRAINSAVE-1 | P2  | prepared saves · `debug-training.js`                                       | —                                 | Members of the prepared party had no weapon proficiency, no thief skill, 89000 experience at any level and, above level 7, mostly empty spell slots. | fixed r2211; `debug-saves.test.js`                                     |
+| STATEICON-1 | P3  | portraits, record page · `PCStatStruct.js`, `BAMFontManager.js`, `boot.js` | `PCStatStruct.cpp:244`            | Port deviation (rule 25): effects 188 to 206 had no icon or a wrong one, for example Increased Movement Rate.                                        | fixed r2211; `bam-font.test.js`, `pc-stat-struct.test.js`; live        |
+| BOOKROOM-1  | P2  | spell pages · `GUIMG.js`, `GUIPR.js`                                       | `GUIMG.py:208–226`                | Port deviation (rule 25): the 25th known spell and the 13th prepared slot of a level could not be seen or used.                                      | fixed r2211; `gui-spellbook-window.test.js`; live                      |
+| BOOKLABEL-1 | P4  | spell pages · `GUIMG.js`, `GUIPR.js`                                       | `GUIMG.py:131`                    | Port deviation (rule 25): "Memorized" was unreadable on the priest's page and missing on the mage's.                                                 | fixed r2211; `gui-spellbook-window.test.js`; live on the priest's page |
+| SPELLPICK-1 | P3  | learning · `GUIScripts/Spellbook.js` `getMageSpells`                       | `GUIScripts/Spellbook.py:515–553` | Port deviation (rule 25): five nameless internal spells were offered among the mage spells of level 9.                                               | fixed r2211; `gui-spellbook.test.js`, `gui-spellbook-window.test.js`   |
+
 ## 2026-12-23T06:44Z · Round 119 — effects in the right place, masks given back, speakers in view (VEFMOVE-1 … PLACESAVE-1)
 
 [decisions](decisions.md) 2026-12-23 · [projectiles](mechanics/magic/projectiles.md) · [map drawing](mechanics/presentation/map-rendering.md) · [dialog](mechanics/scripting/dialog.md)

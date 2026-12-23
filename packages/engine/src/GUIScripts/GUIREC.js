@@ -10,6 +10,7 @@ import { BitOp, strtosigned, validSignedNumber } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
+import { glyphState } from "../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
@@ -579,7 +580,7 @@ function getEffectIcons(pc, levelDiff, svc) {
 			return typeSetStats(stats, pc, svc);
 		}
 		for (const ch of effects) {
-			const cycle = ch.charCodeAt(0) - 66;
+			const cycle = glyphState(ch.charCodeAt(0));
 			const ref = stateTable.queryFieldAsStrRef?.(String(cycle), "DESCRIPTION");
 			if (ref === undefined || ref < 0) {
 				Log(

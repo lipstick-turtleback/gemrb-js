@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { glyphState } from "../src/core/Scriptable/PCStatStruct.js";
 import { ACT, Favourite, MAX_PORTRAIT_ICONS, PCStatsStruct } from "../src/index.js";
 
 test("array defaults use C++ first-element aggregate init (not all-0xffff)", () => {
@@ -128,6 +129,12 @@ test("EnableState/DisableState/GetStateString manage portrait icons", () => {
 	// a disabled icon's slot is reusable
 	p.enableState(5);
 	assert.equal(p.getStateString(), "BG"); // 5+66=71 'G'
+	// STATEICON-1: the sum of 190 and 66 is 0 in upstream's byte and would end the text
+	p.enableState(190);
+	const code = p.getStateString().charCodeAt(2);
+	assert.ok(code > 255, "not a character of the sheet");
+	assert.equal(glyphState(code), 190);
+	assert.equal(glyphState(71), 5);
 });
 
 test("Actor::GetItemSlotInfo reads a quick item slot through GetSlotAndIndex (Actor.cpp:5955–5991)", async () => {

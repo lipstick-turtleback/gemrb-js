@@ -419,7 +419,7 @@ hint), so the law is exercised rather than asserted.
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:509`, `GUIPR.js:348`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:596`, `GUIPR.js:348`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
@@ -444,3 +444,16 @@ The sequencer uses the party slot in P0 (FXOpcodes.cpp lines 6734–6742 and 718
 GUIMG 7 disarms only the displayed effect. A stale selection cannot expire a replacement with matching parameters. The last matching effect releases its associated ability. This deviates from GUIMG.py lines 818–824 which always targets a contingency. The HUD and r1627-guimg-sequencer tests cover both opcodes.
 
 On a shared (sorcerer) book, the GUIMG 8 known-spell buttons have no click action, and `onMageMemorizeSpell` refuses a shared book whose selection changed before the refresh. GUIMG.py line 216 binds the memorize action anyway, and Spellbook.cpp lines 746–761 accept the insert because charging the shared pool needs it, so each press added a spent copy (18 grew to 21 while the label still read 6/6). The engine operation is unchanged. Right-click still opens the spell information. See gui-spellbook-window.test.js.
+
+## BG2:EE's book pages with a full book (round 120)
+
+**Port deviation (owner directive, rule 25; BOOKROOM-1):** the page has 24 known-spell buttons and twelve
+prepared slots. BG2:EE has 25 mage spells of level 3, and a cleric of level 20 with a wisdom of 23 has
+thirteen slots of level 4. Upstream leaves the rest out. The port continues the known spells under the third
+row, up to 40, and sets the prepared slots closer, up to 24. The row is centred on its paper.
+
+**Port deviation (owner directive, rule 25; BOOKLABEL-1):** "Memorized" stands in the dark band over the
+prepared row on both pages. Upstream deletes it from the mage's and leaves it pale on pale paper on the priest's.
+
+**Port deviation (rule 25; SPELLPICK-1):** a file whose own level differs from its name's level is not a
+choice when a mage learns. SPWI961 to SPWI965 are nameless parts of another spell, and hidespl.2da omits them.

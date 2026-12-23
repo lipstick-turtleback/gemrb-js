@@ -504,6 +504,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
 		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1116)
 		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (STATDESC)! Complaining, but not ignoring...", // STATEICON-1 reads it with the fonts
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
 		// r1639: AddGameOverrides passes flags = 0 for the game folders (Interface.cpp:221–278),

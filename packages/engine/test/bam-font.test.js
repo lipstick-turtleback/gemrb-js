@@ -8,6 +8,7 @@ import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
+import { FIRST_FILE_STATE, stateGlyph } from "../src/core/Scriptable/PCStatStruct.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { loadBamFontFromFactory } from "../src/plugins/BAMImporter/BAMFontManager.js";
@@ -194,5 +195,17 @@ test("BG2:EE: a dash and an accented letter use the glyph the font has (FONTDASH
 		assert.notEqual(font.findGlyph(0xe9), font.findGlyph(0x65), "é is not e");
 	}
 	// The state font numbers icons, not letters.
-	assert.equal(eng.cache.peekBamFont("STATES2").findGlyph(0x2014), null);
+	const icons = eng.cache.peekBamFont("STATES2");
+	assert.equal(icons.findGlyph(0x2014), null);
+	// STATEICON-1: every effect statdesc.2da gives a file has that picture. Upstream's byte makes
+	// state 195 (Increased Movement Rate) character 5, and 189 the sign for a level-up.
+	const table = eng.gameData.loadTable("statdesc", true);
+	let drawn = 0;
+	for (let state = FIRST_FILE_STATE; state < 207; state++) {
+		if (table.queryFieldSigned(String(state), "DESCRIPTION") < 0) continue; // BDMAREK is not shipped
+		assert.ok(icons.findGlyph(stateGlyph(state))?.size.w >= 12, `state ${state}`);
+		drawn++;
+	}
+	assert.equal(drawn, 18);
+	assert.notEqual(icons.findGlyph(stateGlyph(189)), icons.findGlyph(255));
 });
