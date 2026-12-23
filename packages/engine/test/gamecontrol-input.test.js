@@ -523,3 +523,25 @@ test("KEYS-FOCUS-1: an unbound key sends its uppercased character code to SendHo
 	gc.onKeyPress({ keycode: 0x002c, character: 0x2c }, 0); // "," — not a special key
 	assert.equal(gc.hotKeys.at(-1), 0x2c, "a non-letter passes through unchanged");
 });
+
+test("EDGE-SCROLL-1: the view stops at once when the pointer leaves the window, keys keep scrolling", () => {
+	const { gc } = setup();
+	gc.services.getMouseScrollSpeed = () => 10;
+	const moves = [];
+	gc.moveViewportTo = (p) => {
+		moves.push([p.x, p.y]);
+		return true;
+	};
+	gc.onGlobalMouseMove({ x: 0, y: 50, buttonStates: 0 });
+	gc.willDraw();
+	assert.deepEqual(moves.splice(0), [[-10, 0]], "held at the left edge");
+	gc.setPointerOverWorld(false);
+	gc.onGlobalMouseMove({ x: -40, y: 50, buttonStates: 0 }); // the crossing point is reported last
+	gc.willDraw();
+	assert.deepEqual(moves, []);
+	gc.scrollKeysActive = 1;
+	gc.isReceivingEvents = () => true;
+	gc.vpVector = new Point(-7, 0);
+	gc.willDraw();
+	assert.deepEqual(moves, [[-7, 0]]);
+});

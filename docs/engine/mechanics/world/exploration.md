@@ -70,7 +70,7 @@ the grid they share with movement — the 16×12-px navmap of
 [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
 `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
 arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
-(`apps/game/main.js:1829–1839`) is a debug opt-out that ORs the engine's own
+(`apps/game/main.js:1822–1832`) is a debug opt-out that ORs the engine's own
 `DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
 `core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
 afterwards — it never skips the renderer.

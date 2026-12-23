@@ -1138,9 +1138,14 @@ export const statTriggerLinks = [
 	[
 		"areacheckallegiance",
 		(sender, trigger) =>
-			sender
-				.getCurrentArea()
-				?.actors.some((actor) => (actor.getStat(IE.IE_EA) | 0) === trigger.int0Parameter)
+			sender.getCurrentArea()?.actors.some(
+				(actor) =>
+					// Port deviation (owner directive 2026-12-23): upstream counts corpses too. Every
+					// shipped use asks who is left standing (OHBVIC01.BCS waits for no ENEMY, 255,
+					// before it ends an arena fight; DORN.BCS likewise), so the dead do not count.
+					!(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) &&
+					(actor.getStat(IE.IE_EA) | 0) === trigger.int0Parameter,
+			)
 				? 1
 				: 0,
 		0,

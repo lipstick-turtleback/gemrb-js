@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadScriptSymbolTable } from "../src/boot.js";
 import { initializeIEScript } from "../src/core/GameScript/ScriptTables.js";
+import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
@@ -73,6 +74,26 @@ test("NextTriggerObjectID follows the game's own gemtrig id, not the merged one"
 	assert.equal(runtime("IDS\n0x4100 NextTriggerObject(O:Object*)\n").nextTriggerObjectID, 256);
 	// no game table at all: the shared 0x40e0 line gives 224
 	assert.equal(runtime(null).nextTriggerObjectID, 224);
+});
+
+test("EE: an empty gemtrig falls back to trigger.ids, classic games keep id 0", () => {
+	const id = (features) =>
+		initializeIEScript({
+			loadSymbol: (name) => loadSymbolFor("")[name] ?? null,
+			loadTable: () =>
+				new Table("2DA V1.0\n0\nDATA 1 2\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
+			hasFeature: (f) => features.includes(f),
+		});
+	const ee = id([GFFlags.HAS_EE_EFFECTS]);
+	assert.equal(
+		ee.nextTriggerObjectID,
+		224,
+		"GemRB's bg2ee gemtrig is empty; the game's trigger.ids declares 0x40e0",
+	);
+	assert.equal(ee.parser.redirectsSender, true);
+	const classic = id([]);
+	assert.equal(classic.nextTriggerObjectID, 0);
+	assert.equal(classic.parser.redirectsSender, false);
 });
 
 /** Minimal symbol set: the real trigger/action IDS plus one gemtrig/gemact table. */

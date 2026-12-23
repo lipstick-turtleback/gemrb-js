@@ -182,6 +182,8 @@ export class Game extends Scriptable {
 		this.stateOverrideFlag = 0;
 		this.stateOverrideTime = 0;
 		this.protagonistMode = ProtagonistMode.Yes;
+		// Port addition: an area whose own script handles a fallen party (set by EnterGame, "" = none).
+		this.scriptedDefeatArea = "";
 		this.partySizeLimit = 6;
 		this.silentTicks = 0;
 		this.eventHandler = null;
@@ -738,25 +740,40 @@ export class Game extends Scriptable {
 			this.eventTimer--;
 		}
 
-		if (this.everyoneDead()) {
-			this.setProtagonistMode(ProtagonistMode.No);
-			// Game.cpp:1658–1664
-			this.#runGUIFunction("GUIWORLD", "DeathWindow");
-			this.services.toggleViewsEnabled?.(false, "NOT_DLG");
+		if (this.everyoneDead() && !this.defeatIsScripted()) {
+			this.gameOver(); // Game.cpp:1658–1664
 		} else if (this.partyOverflow()) {
 			this.setPartySize(0);
 			this.#runGUIFunction("PartyReform", "OpenReformPartyWindow"); // Game.cpp:1666–1670
 		}
 	}
 
+	/** Port addition: the current area's script takes over when the party falls (GUIScripts/Game.js). */
+	defeatIsScripted() {
+		return (
+			this.scriptedDefeatArea !== "" &&
+			String(this.currentArea ?? "").toUpperCase() === this.scriptedDefeatArea
+		);
+	}
+
+	/**
+	 * End the game (Game.cpp:1658–1664). Split out of UpdateScripts so the EE GameOver action shares
+	 * it; `reason` is the strref that action names, and without one the script picks the usual text.
+	 */
+	gameOver(reason) {
+		this.setProtagonistMode(ProtagonistMode.No);
+		this.#runGUIFunction("GUIWORLD", "DeathWindow", reason === undefined ? [] : [reason]);
+		this.services.toggleViewsEnabled?.(false, "NOT_DLG");
+	}
+
 	/** core->GetGUIScriptEngine()->RunFunction(module, fn) — a missing engine is logged. */
-	#runGUIFunction(module, fn) {
+	#runGUIFunction(module, fn, args = []) {
 		const engine = this.services.guiScriptEngine;
 		if (!engine) {
 			Log(LogLevel.ERROR, "Game", "RunFunction({}, {}): no GUI script engine", module, fn);
 			return null;
 		}
-		return engine.runFunction(module, fn);
+		return engine.runFunction(module, fn, args);
 	}
 
 	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1673–1690). */

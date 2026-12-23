@@ -96,6 +96,14 @@ once on disposal (`GameScript.cpp:1804–1849`).
   the selector leaves the recipient's decoded flags intact
   (`GameScript.cpp:1590–1606`, `ParseBCS.cpp:150–174`, shared
   `gemtrig.ids:3`).
+- **Port deviation (owner directive, rule 25): the Enhanced Editions.** BG:EE and BG2:EE declare
+  `NextTriggerObject` in their own `trigger.ids` (`0x40e0`), and upstream's `gemtrig.ids` for them is
+  empty. Upstream therefore never recognises it, and 119 conditions of BG2:EE never hold, among
+  them the companions' combat scripts. The port takes the ID from `trigger.ids` there. The next
+  trigger is then evaluated as that object and keeps its own selector, because the scripts write
+  `NextTriggerObject(FarthestEnemyOf) Range(NearestAllyOf(Myself),15)`. When the object is not
+  found, the trigger is false, negated or not. IESDP (`bgeetriggers`) and WeiDU's `TriggerOverride`
+  describe it the same way. Classic games and IWD2 keep upstream's rule.
 - Response weights and action IDs parse as saturated unsigned decimal
   values of 8 and 16 bits respectively. Actions follow only when `AC`
   immediately follows the weight. Each action's parameter line is followed by
@@ -116,7 +124,7 @@ once on disposal (`GameScript.cpp:1804–1849`).
   `TF_MISSING_OBJECT` from `triggerflags[triggerID]` **before** it discards an
   ID at 300 or above (`ParseBCS.cpp:131` then `:136`), and `triggerflags` is a
   300-entry `std::array` (`GSUtils.h:38`), so a corrupt ID is an out-of-bounds
-  read; the port tests the ID first (`ParseBCS.js:232`), and the [records
+  read; the port tests the ID first (`ParseBCS.js:234`), and the [records
   test](../../../tests/scripting/bcs-interpreter.records.test.js) pins that order
   with a flags table that throws when indexed out of range
   (`ParseBCS.cpp:115–138, 241–267`, `GameScript.h:89`).
@@ -359,7 +367,7 @@ families the host.
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
   (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
-  (`StatTriggerLinks.js:1533–1546` for `HPPercent`). Pinned in
+  (`StatTriggerLinks.js:1538–1551` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
   empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
   10 % HP answers 0 for the missing name and 1 for the empty one.
@@ -500,8 +508,8 @@ unbound id warns **once**: the next dispatch finds `NoAction`, which does
 nothing, and the ordinary non-blocking release still runs (`:2308–2312`;
 [pinned here](../../../tests/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
-(`GameScript.js:641`) with the same two fields: `getActionName` is the linked
-table's `symbolOf` (`ScriptTables.js:436`, `IDSImporter.js:66–68`), and an id
+(`GameScript.js:649`) with the same two fields: `getActionName` is the linked
+table's `symbolOf` (`ScriptTables.js:446`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
 the id.** Three names absent from the oracle's table — `continuegame`, `disableai` and
@@ -685,7 +693,7 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8088`; a fail springs
+`ActionLinks.js:8102`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1066,7 +1074,7 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7919`, `forcespellpoint` at `ActionLinks.js:5378`,
+(`multiplayersync` at `ActionLinks.js:7933`, `forcespellpoint` at `ActionLinks.js:5378`,
 and `screenshake` at `ActionLinks.js:2011` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
@@ -1245,7 +1253,8 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
   lengths to match. An area named `ar3001` only satisfies the check when
   supplied as the explicit operand (Triggers.cpp:2862–2879,
   GameScript.cpp:62/241, CString.h:184–190).
-- `AreaCheckAllegiance` scans the sender's entire area roster, comparing
+- `AreaCheckAllegiance` scans the living on the sender's area roster (upstream counts
+  corpses too; see [the Black Pits](../world/black-pits.md)), comparing
   modified `IE_EA` to the exact integer, including when the integer names
   an EA cutoff. `PCCanSeePoint` samples visibility for the supplied point in
   the game's current area (Triggers.cpp:4868–4879/3742–3749, Map.h:446).

@@ -5200,6 +5200,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2200-black-pits-play",
+			"source": "core/Game.cpp:1658-1664",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 2200,
+			"notes": "The Black Pits plays through a lost brawl, a won and a lost arena fight (marked port deviations BP-*, NTO-1, LOCALS-1, FADE-LOAD-1, DEATH-ESC-1, VIEW-FOLLOW-1); edge scrolling is on (EDGE-SCROLL-1).",
+			"tests": [
+				"apps/game/black-pits.test.js",
+				"packages/engine/test/game-update.test.js",
+				"packages/engine/test/cre-write.test.js"
+			]
+		},
+		{
 			"id": "r2199-caged-animals",
 			"source": "core/Map.cpp:1292-1392",
 			"target": "packages/engine/src/core/Map.js",

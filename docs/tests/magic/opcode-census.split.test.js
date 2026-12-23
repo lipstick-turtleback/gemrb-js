@@ -2,8 +2,8 @@
 // Chapter: docs/engine/mechanics/magic/opcode-census.md §3 "Undescribed and unused"
 //
 // §3 states a split of the effects page's **106** undescribed ids against this install's data:
-// 31 never occur, 74 do and carry **875** effect records, and the census's `—` column is therefore
-// 257 rows = 75 + 182 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
+// 31 never occur, 73 do and carry **870** effect records, and the census's `—` column is therefore
+// 256 rows = 73 + 183 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
 // used set and its per-id counts by `opcode-census.test.js`, the 107 by `effects.coverage.test.js`
 // (which greps the mechanics tree for each handler) — but the intersection *was* asserted by
 // nothing, so a count could move and all three pages would still read fine. This file closes that:
@@ -57,10 +57,10 @@ export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 		.map(Number);
 }
 
-test("the undescribed list is 105 ids, and the 31 never occur in the shipped data", () => {
+test("the undescribed list is 104 ids, and the 31 never occur in the shipped data", () => {
 	const ids = undocumented();
-	assert.equal(ids.length, 105);
-	assert.equal(new Set(ids).size, 105, "no duplicates");
+	assert.equal(ids.length, 104);
+	assert.equal(new Set(ids).size, 104, "no duplicates");
 	const table = rows();
 	const unused = ids.filter((id) => !table.has(id));
 	assert.deepEqual(
@@ -71,25 +71,25 @@ test("the undescribed list is 105 ids, and the 31 never occur in the shipped dat
 	assert.equal(unused.length, 31);
 });
 
-test("74 of the 105 are used, and they carry 875 effect records", () => {
+test("73 of the 104 are used, and they carry 870 effect records", () => {
 	const table = rows();
 	const used = undocumented().filter((id) => table.has(id));
-	assert.equal(used.length, 74);
+	assert.equal(used.length, 73);
 	const records = used.reduce((sum, id) => sum + table.get(id).records, 0);
-	assert.equal(records, 875, "the used half's record sum");
+	assert.equal(records, 870, "the used half's record sum");
 	// §3 states both, so a wrong sum on either side fails here.
 	const page = readFileSync(PAGE, "utf8");
-	assert.match(page, /carry 875 effect records between them/u);
-	assert.match(page, /other 74 are the used half/u);
+	assert.match(page, /carry 870 effect records between them/u);
+	assert.match(page, /other 73 are the used half/u);
 });
 
-test("the dash column is 257 rows, which is 74 undescribed plus 183 mentioned", () => {
+test("the dash column is 256 rows, which is 73 undescribed plus 183 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
-	assert.equal(derived, 36, "the curated `derived in` rows");
+	assert.equal(derived, 37, "the curated `derived in` rows");
 	const dash = table.size - derived;
 	assert.equal(table.size, 293);
-	assert.equal(dash, 257);
-	assert.equal(dash - 74, 183, "74 used-and-undescribed leaves the mentioned-but-not-derived rest");
-	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 257 rows/u);
+	assert.equal(dash, 256);
+	assert.equal(dash - 73, 183, "73 used-and-undescribed leaves the mentioned-but-not-derived rest");
+	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 256 rows/u);
 });

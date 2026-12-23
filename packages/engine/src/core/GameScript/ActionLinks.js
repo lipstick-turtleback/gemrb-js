@@ -7350,6 +7350,20 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
+	// Port addition (BG2:EE action 366, GameOver(I:STRREF)); upstream has no entry for it. The Black Pits'
+	// OHBDEF01.BCS is the only shipped caller: it ends an arena fight the party has lost.
+	[
+		"gameover",
+		(_sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) {
+				(runtime.log ?? defaultRuntimeLog)("error", "GameOver: no game is running");
+				return;
+			}
+			game.gameOver(action.int0Parameter);
+		},
+		0,
+	],
 	// MoveToExpansion (Actions.cpp:654–660) — verified (2026-11-20 sweep):
 	[
 		"movetoexpansion",

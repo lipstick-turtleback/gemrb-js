@@ -286,7 +286,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1142–1150`).
+  halves (`GAMImporter.js:1154–1162`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed
@@ -350,7 +350,7 @@ The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
 Each area local uses an 84-byte record with a 40-byte tail after its
 value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
-`Game.getMap(ref, change)` (`core/Game.js:498–533`): a cached saved ARE is
+`Game.getMap(ref, change)` (`core/Game.js:500–535`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
 AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a

@@ -121,6 +121,7 @@ export class ParseBCS {
 		hasAdditionalRect = false,
 		hasTriggerPoint = false,
 		nextTriggerObjectID = 0,
+		redirectsSender = false,
 		actionFlags = [],
 		triggerFlags = [],
 		log = () => {},
@@ -152,6 +153,7 @@ export class ParseBCS {
 		this.hasAdditionalRect = hasAdditionalRect;
 		this.hasTriggerPoint = hasTriggerPoint;
 		this.nextTriggerObjectID = nextTriggerObjectID;
+		this.redirectsSender = redirectsSender;
 		this.actionFlags = actionFlags;
 		this.triggerFlags = triggerFlags;
 		this.log = log;
@@ -251,7 +253,10 @@ export class ParseBCS {
 		let triggerer = null;
 		for (let trigger = this.readTrigger(stream); trigger; trigger = this.readTrigger(stream)) {
 			if (triggerer) {
-				trigger.objectParameter = triggerer;
+				// Port deviation: upstream replaces the trigger's object, which would lose the
+				// range target of `NextTriggerObject(FarthestEnemyOf) Range(NearestAllyOf(Myself),15)`.
+				if (this.redirectsSender) trigger.senderObject = triggerer;
+				else trigger.objectParameter = triggerer;
 				triggerer = null;
 			} else if (trigger.triggerID === this.nextTriggerObjectID) {
 				triggerer = trigger.objectParameter;

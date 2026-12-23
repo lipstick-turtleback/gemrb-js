@@ -21,7 +21,7 @@ return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
 see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
 fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered as
 `InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3319–3322`,
-registered `:6183`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
+registered `:6198`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
 checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8009`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
 refresh at `:3139` (port `Actor.js:9182`). The stat's only behavioural reader is the

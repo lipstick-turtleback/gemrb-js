@@ -99,6 +99,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                             |
 | [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                                  |
 | [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                       |
+| [The Black Pits](world/black-pits.md)                         | the arena campaign: the raise, the death window and the closing talk                                          |
 | [Area spawns](world/area-spawns.md)                           | ARE spawn records, the fog-refresh gate, the XP budget, `spawngrp.2da` groups and the `spawn.ini` pipeline    |
 | [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                         |
 | [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams                     |

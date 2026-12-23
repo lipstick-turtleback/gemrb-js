@@ -51,7 +51,7 @@ test("CHU-93/94: the dispatch law hands LUCommon the facade and the id", () => {
 	resetFeatSpellCache();
 });
 
-test("CHU-95: DeathWindowPlot with no arguments gets the facade; a report flag would replace it", () => {
+test("CHU-95: DeathWindowPlot with no arguments gets the facade, and a stray argument cannot replace it", () => {
 	const calls = [];
 	const svc = {
 		gameType: "iwd2",
@@ -61,10 +61,10 @@ test("CHU-95: DeathWindowPlot with no arguments gets the facade; a report flag w
 	};
 	dispatchGuiScriptFunction("GUIWORLD", "DeathWindowPlot", "iwd2", svc);
 	assert.deepEqual(calls, [["QuitGame1", 32848]], "GUIWORLD.py:80–84 ran on the facade");
-	// the old call passed upstream's report_error `false` as an argument: it took the
-	// facade's place, so the window never recorded its reason
+	// upstream's report_error `false` used to take the facade's place, so the window never recorded
+	// its reason; GUIWORLD now always gets the facade first (r2200, GameOver's own text)
 	dispatchGuiScriptFunction("GUIWORLD", "DeathWindowPlot", "iwd2", svc, false);
-	assert.equal(calls.length, 1, "the `false` call reached no facade");
+	assert.equal(calls.length, 2, "the facade arrived beside the argument");
 });
 
 test("CHU-93: the engine's RunFunction follows the dispatch law", async () => {

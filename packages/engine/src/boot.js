@@ -1068,7 +1068,9 @@ export function dispatchGuiScriptFunction(
 	}
 	// LUCommon.ApplyFeats (Actor.cpp:6219) is the other: it takes the actor id and needs
 	// the facade for IDLUCommon.LearnFeatInnates (CHU-94).
-	if (moduleName === "Game" || moduleName === "LUCommon") return fn(svc, ...args);
+	// GUIWORLD.DeathWindow takes the EE GameOver action's text beside the facade.
+	if (moduleName === "Game" || moduleName === "LUCommon" || moduleName === "GUIWORLD")
+		return fn(svc, ...args);
 	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 	return fn(...(args.length || boundModule ? args : [svc]));
 }

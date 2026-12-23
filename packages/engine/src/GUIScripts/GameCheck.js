@@ -175,6 +175,25 @@ export function isBlackPits(svc) {
 	return svc?.getVar?.("BlackPits") === 1;
 }
 
+/** STARTBP.2DA's opening area, or "" when the game has no such table. */
+export function blackPitsStartArea(svc) {
+	const table = svc?.loadTable?.("startbp") ?? svc?.gameData?.loadTable?.("startbp", true);
+	return String(table?.queryField(table.getRowIndex("START_AREA"), "VALUE") ?? "").toUpperCase();
+}
+
+/**
+ * Port addition: whether the running game, new or loaded, is The Black Pits. The menu variable above
+ * is no guide for a loaded game, so this reads the game: the hero stands in STARTBP's opening area, or
+ * the campaign's own capture global (set by OHBCUT00 in that area) has started.
+ */
+export function inBlackPits(svc) {
+	const start = blackPitsStartArea(svc);
+	if (!start) return false;
+	const hero = svc.game?.getPC?.(0, false);
+	if (String(hero?.AreaName ?? "").toUpperCase() === start) return true;
+	return (svc.game?.getGlobal?.("OHB_BP2_CAPTURE", 0) ?? 0) > 0;
+}
+
 /** UsesBG2GUI (GameCheck.py:68–69). */
 export function usesBG2GUI(svc) {
 	const t = gameType(svc);

@@ -1558,7 +1558,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4094–4108` and `:4225` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4103–4117` and `:4234` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
@@ -1845,3 +1845,17 @@ green over all of them.
 Prevention: for a colour, take the channel from the `PixelFormat` mask, never from a member name,
 and check one decoded picture against a screenshot of the original. For a script binding, test it
 on the booted engine's own facade. For anything two layers touch, assert the state after both ran.
+
+**Round 109 (r2200): a campaign played from its own files.** The Black Pits passed headlessly and
+still failed in the browser, twice.
+
+- **A headless run has no video.** Drawing in the middle of an area load, and the text of the death
+  window, were wrong only where a window manager existed (FADE-LOAD-1, BP-DEFEAT-1).
+- **"Upstream does the same" is not the end of a log line.** `known-issues.md` accepted an unhandled
+  trigger for that reason. It switched off 119 conditions in the shipped scripts (NTO-1).
+- **One round trip is not enough.** Creature variables survived the first store and were lost on the
+  second (LOCALS-1).
+
+Prevention: play a scene to its end from the shipped scripts, then once more in the browser. Count
+what an accepted warning disables before accepting it. Test storage with at least two cycles and no
+frames between them.

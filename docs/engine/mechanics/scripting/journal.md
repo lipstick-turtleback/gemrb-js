@@ -6,7 +6,7 @@ A journal is an ordered sequence. Two records may reference the same string, inc
 
 ## Twelve bytes at the save boundary
 
-In GAME V2.0 read the little-endian u32 count at 0x4c and absolute u32 table offset at 0x50. Read record i at offset + 12i. GemRB validates neither number: it seeks to the stored offset and reads `JournalCount` records (GAMImporter.cpp:242–247). The bounds check is the port's addition — a positive count whose `offset + count × 12` runs past the stream, or an offset inside the header, throws a `BinaryFormatError` instead of allocating (`GAMImporter.js:753`). Load after globals, appending in order without merging, re-stamping or playing feedback. Write the same sequence and raw fields.
+In GAME V2.0 read the little-endian u32 count at 0x4c and absolute u32 table offset at 0x50. Read record i at offset + 12i. GemRB validates neither number: it seeks to the stored offset and reads `JournalCount` records (GAMImporter.cpp:242–247). The bounds check is the port's addition — a positive count whose `offset + count × 12` runs past the stream, or an offset inside the header, throws a `BinaryFormatError` instead of allocating (`GAMImporter.js:765`). Load after globals, appending in order without merging, re-stamping or playing feedback. Write the same sequence and raw fields.
 
 | Offset | Width | GemRB interpretation        | Compatibility evidence                                                                        |
 | ------ | ----: | --------------------------- | --------------------------------------------------------------------------------------------- |

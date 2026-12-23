@@ -372,6 +372,7 @@ if (shaderEl) {
 	};
 }
 /** Opaque black for the replace-fill bases (host paint constants). */
+const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const time = createTimeService();
 
@@ -561,6 +562,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			// out of view.
 			Width: frameWidth,
 			Height: frameHeight,
+			// The frame loop's own cap (FRAME_MS). The edge-scroll step is per frame
+			// (Interface.cpp:996–1013); without the cap it came from the display rate, measured once
+			// and far too low on a page that opened in the background (RV58-3).
+			CapFPS: MAX_FPS,
 			worldMap,
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
@@ -1048,18 +1053,6 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
-	// TEMP (owner): edge scrolling is off until the CHU HUD owns the screen.
-	// Upstream's GameControl frame is the whole window (GameControl.cpp:1667–1714),
-	// so a pointer can never leave it; the interim DOM layout lets the pointer sit
-	// outside the canvas, and the host then reports positions outside the frame.
-	// OnGlobalMouseMove insets the mask by ExpandAllSides(-EdgeScrollOffset), so a
-	// NEGATIVE offset grows it symmetrically: mask.x = frame.x + offset stays left
-	// of every position and mask.x + w = frame.right - offset stays right of every
-	// position, i.e. no edge scroll. (A positive offset shifts the mask instead and
-	// makes every position scroll up-left.) Remove when the frame covers the viewport.
-	// The value goes into the config GameControl reads (GameControl.cpp:1683), never
-	// into the control itself (wave-15 W15-12).
-	eng.config.EdgeScrollOffset = -1e7;
 
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
@@ -2006,7 +1999,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Perf counters + 60 fps cap: rAF follows the display (120/144 Hz screens would
 	// double the work), so skip callbacks arriving sooner than one 60 Hz frame.
 	// Skipped callbacks neither draw nor tick the engine (the timer is wall-clock).
-	const FRAME_MS = 1000 / 60;
+	const FRAME_MS = 1000 / MAX_FPS;
 	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
 	const perfGpu = params.get("perf") === "gpu";
 	let lastHUDRefresh = 0;

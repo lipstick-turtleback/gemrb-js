@@ -130,8 +130,8 @@ Effects are the generic V1/V2 effect blocks.
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
 unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. The port
 already carries the six spell tables (`getSpellTable`/`getKitSpell`,
-`plugins/CREImporter/CREImporter.js:213,238`) and the name-based half of this (`findSpell`/`findSpellLevel`,
-`:164–173`, and `findSpellType`, `:331–378`), but not the index resolver, so 2b inherits only that
+`plugins/CREImporter/CREImporter.js:214,239`) and the name-based half of this (`findSpell`/`findSpellLevel`,
+`:165–174`, and `findSpellType`, `:332–379`), but not the index resolver, so 2b inherits only that
 one function.
 
 ## 4. The tail: one word, not two (settled 2026-12-13)

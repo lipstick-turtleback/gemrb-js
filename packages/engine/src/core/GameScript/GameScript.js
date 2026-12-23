@@ -460,6 +460,14 @@ export class ScriptRuntime {
 			this.log("error", `Corrupted (too high) trigger code: ${id}`);
 			return 0;
 		}
+		// Port deviation (owner directive, rule 25; IESDP bgeetriggers 0x40E0, WeiDU's
+		// TriggerOverride): the trigger after NextTriggerObject is evaluated in reference to that
+		// object. When the object cannot be found it is false, negated or not.
+		if (trigger.senderObject) {
+			const { senderObject, ...own } = trigger;
+			const target = this.matching.getScriptableFromObject(sender, senderObject);
+			return target ? this.evaluateTrigger(own, target) : 0;
+		}
 		const evaluate = this.triggers[id];
 		// :2074–2077 — the name is looked up for every trigger, handled or not, because the
 		// TRIGGERS trace below names it too (wave-15 W15-24)

@@ -3,10 +3,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { dispatchGuiScriptFunction } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { Label } from "../src/core/GUI/Label.js";
-import { ModalShadow, WindowPosition } from "../src/core/GUI/Window.js";
+import { ModalShadow, Window, WindowPosition } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Region } from "../src/core/Region.js";
 import { DeathWindow, DeathWindowEnd, LoadPress } from "../src/GUIScripts/GUIWORLD.js";
@@ -65,6 +67,32 @@ test("DeathWindow leaves cutscenes, hides the GUI and schedules the window (GUIW
 		["status", GS.HIDEGUI, BitOp.OR],
 		["timed", 10],
 	]);
+});
+
+test("the EE GameOver action's own text replaces the usual reason (port addition)", () => {
+	const svc = deathSvc();
+	// through the dispatch the engine uses: the facade must arrive beside the text
+	dispatchGuiScriptFunction("GUIWORLD", "DeathWindow", "bg2", svc, 103098);
+	svc.runTimed();
+	assert.equal(svc.controls[0x0fffffff].text, "s103098");
+});
+
+test("DEATH-ESC-1: Escape does not dismiss the death window (port deviation)", () => {
+	const window = new Window(new Region(0, 0, 200, 100));
+	let closed = false;
+	window.close = () => {
+		closed = true;
+	};
+	const { controls } = deathSvc();
+	window.getControl = (id) => controls[id] ?? null;
+	window.displayModal = () => {};
+	const escapeKey = { type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 };
+	window.dispatchKey(escapeKey);
+	assert.equal(closed, true, "an ordinary window closes (Window.cpp:679–682)");
+	closed = false;
+	DeathWindowEnd(deathSvc({ loadWindow: () => window }));
+	window.dispatchKey(escapeKey);
+	assert.equal(closed, false);
 });
 
 test("DeathWindowEnd plays deathand, pauses and shows window 17 (GUIWORLD.py:119–142)", () => {

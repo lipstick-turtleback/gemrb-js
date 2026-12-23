@@ -140,8 +140,8 @@ Upstream converts once, at the hit test: `HIT_TEST` is
 `Window::HitTest` takes a window-local point, converting only for its controls
 (`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:326–338`). The port does the same:
 `WindowManager` converts before `win.hitTest` (`WindowManager.js:281`, and the
-hover refresh at `:753`); `Window`'s own target selection (`:606`, `:630`) and
-`#dispatchMouse` (`:864`, `:868`) use `convertPointFromScreen`; and the three
+hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
+`#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
 handler-point adapters (`View.js:255`, `:322`, `:336`) convert `event.pos` once
 per view. `Window`'s `SubviewAt` calls mirror `:515` and `:548`.
 
@@ -311,6 +311,10 @@ The party pane is authored twice over, and the two packs differ — the numbers
 belong to **different windows of different packs** (both pinned by the BG2:EE
 test):
 
+- **Load screens under a fade (FADE-LOAD-1).** `LoadProgress` draws and swaps in the middle of an area
+  load, between two frames. This host draws the world itself, so then there is no world and no active
+  buffer. The fade is skipped there; the screen behind the windows is black already. Drawing it
+  failed, and the error stopped the area load.
 - **Port deviation (owner directive 2026-12-23):** party reform, its confirmation and the death window
   are centred on the screen; upstream puts them at the bottom. Panels pinned to an edge, and the
   container window that stands in for the message window, keep their place (WIN-CENTRE-1).
@@ -361,7 +365,7 @@ classic sprite inside a 71×48 frame.
    steps. Upstream draws it inside the visible-game-window branch, straight after
    `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
    that position, and additionally applies the fade when the host composites the world itself
-   (`WindowManager.js:376–379` — a marked port addition, since the fade must cover the host
+   (`WindowManager.js:376–383` — a marked port addition, since the fade must cover the host
    raster too). Order and flags are pinned by
    [the fade test](../../../tests/interface/window-drawing.fade.test.js).
 3. The two debug overlays are ported and headless: `DebugMode::VIEWS`

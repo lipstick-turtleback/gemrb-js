@@ -615,3 +615,9 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The recipes are committed, not the saves: a save holds game data (rule 2). The engine's own writer and loader do the work, so the 26 moments are also a save round-trip test.
   - A recipe stops at the first thing that does not take. The first version of the effect step applied nothing, and before and after still matched.
   - Aerie has no portrait in the campaign's file; the circus quest gives her one. The debug party now has stock portraits.
+- **2026-12-23 · Round 109 · The Black Pits can be won and lost (r2200).** [The Black Pits](mechanics/world/black-pits.md) · [Creature variables](mechanics/scripting/variables.md)
+  - Upstream has none of the campaign's rules. The grounds for the port deviations are the shipped scripts, IESDP and WeiDU (rule 25, owner directive). The raise by a full heal is inferred, and marked so.
+  - `inBlackPits` reads the game, not the start menu's variable, so the rules hold after a load.
+  - Three defects reach every campaign: creature variables lost on the second store, `NextTriggerObject` ignored in the Enhanced Editions, and an area load under a fade that stopped the browser. The last was invisible without a video driver.
+  - `known-issues.md` had accepted "Unhandled trigger code 0xe0" as upstream-identical. It was, and it disabled 119 conditions. An accepted log line needs its effect measured.
+  - Edge scrolling is on, because the engine's frame now covers the canvas. The host states its 60 frame cap as `CapFPS`.

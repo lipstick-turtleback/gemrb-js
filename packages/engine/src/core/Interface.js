@@ -2257,6 +2257,12 @@ export function gsUpdate(update, timer) {
 	return false;
 }
 
+/** Every party member is in a loaded area other than the one shown. */
+function wholePartyLeft(game) {
+	const pcs = game.pcs ?? [];
+	return pcs.length > 0 && pcs.every((pc) => pc.AreaName && pc.AreaName !== game.currentArea);
+}
+
 /**
  * Interface::GameLoop (Interface.cpp:1892–1911): derive `update_scripts` from the
  * dialogue freeze flag, run GSUpdate, then — only with a live game — retarget the
@@ -2269,7 +2275,10 @@ export function gameLoop({ game = null, gameControl = null, timer = null } = {})
 	setUpdateScripts(gameControl ? !(gameControl.getDialogueFlags() & DF.FREEZE_SCRIPTS) : false); // Interface.cpp:1894–1898
 	const doUpdate = gsUpdate(updateScriptsValue, timer); // Interface.cpp:1900
 	if (game) {
-		if (gameControl && game.selected.length) {
+		// Port deviation (owner directive 2026-12-23, The Black Pits): upstream follows the party only
+		// while someone is selected (Interface.cpp:1903). A party raised and carried off by a script has
+		// no selection left, and the player would be left looking at the area everyone is gone from.
+		if (gameControl && (game.selected.length || wholePartyLeft(game))) {
 			gameControl.changeMap(game.getFirstSelectedPC(true), false); // Interface.cpp:1903–1905
 		}
 		if (doUpdate) game.updateScripts(); // Interface.cpp:1906–1910 — area scripts ride the game object

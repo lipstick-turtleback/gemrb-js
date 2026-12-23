@@ -169,7 +169,7 @@ by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10024–10054
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3730`; `:2169–2178`,
+(`services.randomFlip`, supplied at `boot.js:3732`; `:2171–2180`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by
@@ -384,7 +384,7 @@ index, its rows 1..N are that index's replacement gradients, the pick is a unifo
 back to the first column's browns (`:787–799`). **The table is not absent**: both
 the BG2 demo and BG2:EE index `randcolr.2da` (type `0x3F4`), measured by
 [the palette measurement test](../../../tests/presentation/avatar-selection.palette.test.js),
-so this is a live path; the port implements it (`CREImporter.js:103–137`).
+so this is a live path; the port implements it (`CREImporter.js:104–138`).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and

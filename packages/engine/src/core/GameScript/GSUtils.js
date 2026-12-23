@@ -2367,6 +2367,32 @@ function face(actor, other) {
 	return true;
 }
 
+/**
+ * Port addition (owner directive 2026-12-23, The Black Pits): where the hero's death does not end the
+ * game (team rule), a conversation meant for the dead hero goes to the first living member in the same
+ * area. Upstream refuses it, and a won arena fight then never ends: OHBARE1.BCS opens Dennaton's
+ * closing talk with Player1 only, and the raise (OHBRAISE) comes after that talk.
+ */
+function standInForFallenHero(sender, action, game, runtime) {
+	if (game?.protagonistMode !== 2 /* ProtagonistMode.Team (Game.h:51) */) return null;
+	if (!runtime.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) return null;
+	const hero = game.getPC(0, false);
+	const isDown = (pc) => Boolean(pc.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE);
+	if (!hero || !isDown(hero)) return null;
+	if (runtime.matching.getStoredActorFromObject(sender, action, 0) !== hero) return null;
+	const area = hero.getCurrentArea();
+	const standIn = game.pcs.find((pc) => !isDown(pc) && pc.getCurrentArea() === area) ?? null;
+	if (standIn)
+		Log(
+			LogLevel.MESSAGE,
+			"GameScript",
+			"{} answers for the fallen hero (Sender: {})",
+			standIn.getName(),
+			sender.getScriptName(),
+		);
+	return standIn;
+}
+
 /** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action.
  * The refusal arms and the end-to-end flow are pinned by r1854-gsutils-travel-dialog.test.js
  * and dialog-links.test.js. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js). */
@@ -2374,7 +2400,9 @@ export function beginDialog(sender, action, flags, runtime) {
 	const handler = runtime.dialogHandler;
 	const gameControl = handler?.gameControl;
 	const game = handler?.game ?? runtime.matching?.game;
-	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+	let target =
+		runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD) ??
+		standInForFallenHero(sender, action, game, runtime);
 	let source = flags & BD.OWN ? target : sender;
 	if (!source) {
 		// GSUtils.cpp:1122–1127 — names the sender, its type and the flags (DMA-2)

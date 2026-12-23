@@ -19,6 +19,7 @@
 // refuses the other two with a logged UnsupportedFormatError naming the versions it does read,
 // instead of half-decoding them (wave-14 S4-03: the header used to imply all five were covered).
 
+import { FX_DURATION } from "../../core/Effect.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
@@ -861,8 +862,12 @@ export function importCreature(
 			// so the first-area equipping block that SetMap re-applies (Actor.cpp:5100–5134)
 			// can recognise the copy the save already carries instead of appending a
 			// duplicate — see EffectQueue.claimSavedEffects and Effect.savedSignature.
-			for (const entry of parsed.effects)
-				actor.fxqueue.addSavedEffect(importEffect(decodeCreEffect(entry.bytes), services));
+			for (const entry of parsed.effects) {
+				const fx = importEffect(decodeCreEffect(entry.bytes), services);
+				// LOCALS-1: revive the variables an older save stored as spent (see isSpentVariable).
+				if (isSpentVariable(fx)) fx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+				actor.fxqueue.addSavedEffect(fx);
+			}
 		}
 	} else {
 		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919
@@ -981,6 +986,17 @@ function putEffectV1(fx) {
 	return w.build();
 }
 
+/**
+ * A variable record that has already been copied into the creature's locals. Port deviation (owner
+ * directive 2026-12-23, LOCALS-1): `Effect::Persistent` keeps it (Effect.cpp:152–158) and PutEffects
+ * writes it with its spent timing, which the next load refuses to apply (EffectQueue.cpp:1129). A
+ * creature saved twice before its map's clean-up ran (Map.cpp:501, 570) therefore lost every local.
+ * The locals table is the truth once the record ran, so the writer drops it and writes the local.
+ */
+function isSpentVariable(fx) {
+	return fx.Opcode === FAKE_VARIABLE_OPCODE && fx.TimingMode === FX_DURATION.JUST_EXPIRED;
+}
+
 /** PutVariables (CREImporter.cpp:2541–2588): a local as a FAKE_VARIABLE_OPCODE effect. */
 function putVariable(name, value) {
 	const w = new ByteWriter();
@@ -1028,8 +1044,10 @@ export function exportCreature(actor, services = {}) {
 	const queue = actor.fxqueue;
 	const saved = [];
 	for (let it = queue?.getNextSavedEffect(0); it; it = queue.getNextSavedEffect(it.next))
-		saved.push(it.effect);
-	const varEffects = (queue?.effects ?? []).filter((fx) => fx.Opcode === FAKE_VARIABLE_OPCODE);
+		if (!isSpentVariable(it.effect)) saved.push(it.effect);
+	const varEffects = (queue?.effects ?? []).filter(
+		(fx) => fx.Opcode === FAKE_VARIABLE_OPCODE && !isSpentVariable(fx),
+	);
 	let variablesCount = actor.locals.size;
 	// dead actors will have the effect, but since it was never executed, no var in locals
 	if (variablesCount > 0) variablesCount -= varEffects.length;

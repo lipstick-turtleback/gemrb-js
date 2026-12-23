@@ -1297,9 +1297,9 @@ then applies two guards that a reader of the opcode table alone would miss:
   0 locks the slot** and any later call with a nonzero phase is refused while it is locked (`:8127`),
   whereas the pulse ops pass no phase (`-1`) and so write and unlock. A stored phase past `2 * speed`
   wraps to 0 (`:8134`). The port comment at `handlers.js:2636` says "unlocks"; the oracle says lock.
-- every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
+- every other location is refused when `location & 0xffffffc8` is non-zero (`:8155`) — only bits 0–2, 4
   and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
-  `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
+  `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8156`) into one of the eight slots per
   palette (`ColorMods[PaletteType × 8]`, `CharAnimations.h:158`).
 
 The type is `RGBModifier::ADD` for all three (`core/Palette.h:19–30`: NONE, ADD, TINT, BRIGHTEN — TINT is

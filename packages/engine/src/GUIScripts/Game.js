@@ -13,7 +13,15 @@ import { IE } from "../includes/ie_stats.js";
 import { getSlots, removeSpell } from "../plugins/GUIScript/GUIScript.js";
 import { giveEquipment } from "./CharGenEnd.js";
 import { getCommonTables } from "./CommonTables.js";
-import { hasTOB, isBG2OrEE, isBGEE, isBGT, maxPartySize } from "./GameCheck.js";
+import {
+	blackPitsStartArea,
+	hasTOB,
+	inBlackPits,
+	isBG2OrEE,
+	isBGEE,
+	isBGT,
+	maxPartySize,
+} from "./GameCheck.js";
 import {
 	addClassAbilities,
 	getClassRowName,
@@ -52,7 +60,14 @@ export function enterGame(svc) {
 		return;
 	}
 	svc.game.setPartySize(maxPartySize(svc));
-	svc.game.setProtagonistMode(ProtagonistMode.Yes);
+	// Port deviation (owner directive 2026-12-23, The Black Pits): Game.py:22 always sets 1 (the hero's
+	// death ends the game). This campaign ends when the whole party is down: OHBDEF01.BCS tests all six
+	// members and calls GameOver(103098), "The party has been killed." So it takes IWD's team rule
+	// (iwd/Game.py:16), except in its opening area, whose brawl is meant to be lost: OH8000.BCS waits
+	// for all six to fall and then has them carried off.
+	const blackPits = inBlackPits(svc);
+	svc.game.setProtagonistMode(blackPits ? ProtagonistMode.Team : ProtagonistMode.Yes);
+	svc.game.scriptedDefeatArea = blackPits ? blackPitsStartArea(svc) : "";
 	// Game.py:24 — the message pane must exist before the first MainLoop tick. The port's
 	// OnLoad loads GUIW window 12 through the facade, or binds the pane the host mounted
 	// (w9-GUISC-10; the CHU-GUI milestone still owns window construction there).

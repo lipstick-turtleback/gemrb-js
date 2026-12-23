@@ -356,7 +356,7 @@ luck tail and before the haste APR tail (:2839), not rest-only. The engine ports
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:964`,
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:981`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`Actor.cpp:3164–3165`) is dead data on BG2.
 
@@ -417,7 +417,7 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1590, 6900`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5685`)
+  (`Actor.js:1590, 6900`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5700`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2050`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4440–4542`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would

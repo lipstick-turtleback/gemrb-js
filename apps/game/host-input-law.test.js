@@ -16,9 +16,12 @@ test("W15-11: no host 'l' log shortcut — keymap.ini owns L (Quick Load=L); r23
 	assert.doesNotMatch(main, /guiKey === "l"/);
 });
 
-test("W15-12: edge scrolling is switched off through the config, never by writing the control", () => {
-	assert.doesNotMatch(main, /gc\.edgeScrollOffset\s*=/);
-	assert.match(main, /eng\.config\.EdgeScrollOffset = /);
+test("EDGE-SCROLL-1: edge scrolling is the engine's own; the host only reports a pointer that left", () => {
+	assert.doesNotMatch(main, /edgeScrollOffset\s*=/i);
+	assert.match(main, /"pointerleave", \(\) => gc\.setPointerOverWorld\(false\)/);
+	// RV58-3: the step per frame follows the loop's own cap, not a rate measured at start
+	assert.match(main, /CapFPS: MAX_FPS/);
+	assert.match(main, /FRAME_MS = 1000 \/ MAX_FPS/);
 });
 
 test("W15-13: F1–F12 reach the engine's GEM_FUNCTIONX button hotkeys, not a host shortcut", () => {

@@ -2983,6 +2983,16 @@ export class GameControl extends View {
 			this.scrollKeysActive = 0;
 			this.vpVector = new Point(0, 0);
 		}
+		// Port deviation (EDGE-SCROLL-1): the pointer left the host's window, so nothing holds the view
+		// at the edge any more. Upstream offers this as an option (`GUIEnhancements & 8`,
+		// SDL20Video.cpp:962–967), which also turns events back on during a dialogue when the pointer
+		// returns; the port stops the edge vector alone.
+		if (
+			!this.pointerOverWorld &&
+			!this.scrollKeysActive &&
+			!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))
+		)
+			this.vpVector = new Point(0, 0);
 		const moving =
 			(this.vpVector.x || this.vpVector.y) &&
 			this.moveViewportTo(

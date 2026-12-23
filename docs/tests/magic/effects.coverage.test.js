@@ -157,26 +157,26 @@ test("351 of the 354 ids are exercised by some fixture; three are not", () => {
 	);
 });
 
-test("249 of the 354 ids are named on a mechanics page; 105 are not", () => {
+test("250 of the 354 ids are named on a mechanics page; 104 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
 	assert.equal(byName, 126, "a page spells the descriptor name (weak: prose words collide)");
 	// 225 after `combat/resurrection.md` named FindTraps as `Op 150` (2026-12-14), 226 after
-	// `magic/projectiles.md` named 0x111 (2026-12-16); the id form is weak on purpose, which is
+	// `magic/projectiles.md` named 0x111 (2026-12-16), 227 after `world/black-pits.md` named 295 (r2200); the id form is weak on purpose, which is
 	// why the union and the gap list are pinned next to it.
-	assert.equal(byId, 226, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	assert.equal(byId, 227, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
-	assert.equal(undocumented.length, 105);
+	assert.equal(undocumented.length, 104);
 	assert.deepEqual(
 		undocumented,
 		[
 			3, 15, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143, 153, 179,
 			181, 182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227,
 			229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265,
-			266, 270, 271, 272, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 295, 297, 298,
-			301, 302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316, 325, 327, 329, 330, 331, 333, 335,
-			336, 337, 339, 340, 341, 342, 343, 366, 367,
+			266, 270, 271, 272, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 297, 298, 301,
+			302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316, 325, 327, 329, 330, 331, 333, 335, 336,
+			337, 339, 340, 341, 342, 343, 366, 367,
 		],
 		"the actionable list: implemented, dispatched, and never described",
 	);

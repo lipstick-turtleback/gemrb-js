@@ -123,7 +123,7 @@ the cap arm additionally requires `max < 10` (`Scriptable.cpp:1370`), a guard IE
 state. The `param2==2` casting-time cap is handled "in the user"
 (SpellCast above), not in the handler. Port: `fxCastingSpeed`
 (`plugins/FXOpcodes/handlers.js:1578`, registered under the descriptor name
-`"CastingSpeedModifier"` at `:6040`) calls `STAT_MOD(target, IE_MENTALSPEED, fx)`,
+`"CastingSpeedModifier"` at `:6055`) calls `STAT_MOD(target, IE_MENTALSPEED, fx)`,
 which is `target.newStat(IE_MENTALSPEED, fx.Parameter1, fx.Parameter2)`
 (`core/EffectQueue.js:186`), and returns `FX_RESULT.APPLIED`. (The function is
 not called `fxCastingSpeedModifier`; the op-189 constant and the descriptor keep

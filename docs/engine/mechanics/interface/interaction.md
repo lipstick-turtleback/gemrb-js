@@ -173,13 +173,12 @@ The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
 (`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
-Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
-`ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1068`), which puts the band far outside
-the world viewport — the browser window edge is not the screen edge. The engine default is 5
-(`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
-move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
-upstream, so `-1e7` is a value only the port's number type can carry.) Input is ignored in
+Edge scrolling works at 5 pixels from the edge (`InterfaceConfig.h:79`, `GameControl.cpp:1667–1714`).
+The step per frame comes from the frame cap, which the host states as `CapFPS`
+(`Interface.cpp:996–1013`): 5 pixels at 60 frames and the default speed.
+Port deviation: the view stops as soon as the pointer leaves the canvas. Upstream has this as an
+option (`GUIEnhancements & 8`, `SDL20Video.cpp:962–967`), which also turns input back on during a
+dialogue when the pointer returns. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches
@@ -361,8 +360,8 @@ not exist in this master (disproved by measurement, round 32).
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
 `title`/`aria-label` on a control, and the tooltip a player sees is
-`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:631`, reached from `drawWindows`
-`:482` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:635`, reached from `drawWindows`
+`:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
 `SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
 

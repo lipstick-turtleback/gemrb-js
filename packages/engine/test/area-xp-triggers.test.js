@@ -169,19 +169,22 @@ test("both Watcher's Keep bindings use full area-ref equality and default to ar3
 	assert.equal(runtime.evaluateString(sender, "InWatchersKeep()"), 0);
 });
 
-test("AreaCheckAllegiance matches exact modified EA across the entire area roster", () => {
+test("AreaCheckAllegiance matches the exact modified EA of the living on the area roster", () => {
 	const runtime = initAreaRuntime("0x100 AreaCheckAllegiance(I:Allegiance*)");
 	const sender = mkActor();
-	const target = mkActor({ [IE.IE_EA]: IE.EA_ENEMY, [IE.IE_STATE_ID]: IE.STATE_DEAD });
+	const target = mkActor({ [IE.IE_EA]: IE.EA_ENEMY });
 	target.Modified[IE.IE_EA] = IE.EA_PC;
 	const evaluate = (ea) => runtime.evaluateString(sender, `AreaCheckAllegiance(${ea})`);
 	assert.equal(evaluate(IE.EA_PC), 0);
 	const area = new AreaMap("AR0100");
 	area.addActor(sender, true);
 	area.addActor(target, true);
-	assert.equal(evaluate(IE.EA_PC), 1, "a dead actor stays on the map roster");
+	assert.equal(evaluate(IE.EA_PC), 1);
 	assert.equal(evaluate(IE.EA_ENEMY), 0);
 	assert.equal(evaluate(IE.EA_GOODCUTOFF), 0, "the cutoff is treated as a literal value");
+	// Port deviation: upstream counts corpses, so OHBVIC01.BCS could never end an arena fight.
+	target.Modified[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(evaluate(IE.EA_PC), 0, "a corpse stays on the roster but no longer counts");
 });
 
 test("PCCanSeePoint samples the current game's visible mask", () => {
@@ -196,4 +199,25 @@ test("PCCanSeePoint samples the current game's visible mask", () => {
 	assert.equal(runtime.evaluateString(sender, "PCCanSeePoint([33.66])"), 1);
 	assert.equal(runtime.evaluateString(sender, "PCCanSeePoint([65.66])"), 0);
 	assert.equal(runtime.evaluateString(sender, "PCCanSeePoint([500.500])"), 0);
+});
+
+test("a redirected trigger runs as its object, and is false when there is none (EE, port deviation)", () => {
+	const runtime = initAreaRuntime("0x100 AreaCheck(S:Area*)");
+	const [sender, other] = [mkActor(), mkActor()];
+	new AreaMap("AR0100").addActor(sender, true);
+	new AreaMap("AR0200").addActor(other, true);
+	const senderObject = {};
+	let found = other;
+	runtime.matching.getScriptableFromObject = (from, object) =>
+		from === sender && object === senderObject ? found : null;
+	const evaluate = (area, flags = 0) =>
+		runtime.evaluateTrigger(
+			{ triggerID: 0x100, string0Parameter: area, flags, senderObject },
+			sender,
+		);
+	assert.equal(evaluate("AR0200"), 1, "answered from the other creature's area");
+	assert.equal(evaluate("AR0100"), 0, "not from the script owner's");
+	assert.equal(evaluate("AR0100", 1), 1, "negation still applies");
+	found = null;
+	assert.equal(evaluate("AR0100", 1), 0, "nobody to ask: false even when negated");
 });
