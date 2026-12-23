@@ -412,7 +412,7 @@ export const SND_SPEECH = 4;
 
 /** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
- * flags = 0)` (boot.js:6272), so a call site that stops after the channel
+ * flags = 0)` (boot.js:6274), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
  * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
@@ -520,7 +520,7 @@ export function openSoundWindow(svc) {
 		const ref = sample();
 		if (ref === null) return;
 		// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1),
-		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1621).
+		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1623).
 		playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 	});
 

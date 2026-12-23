@@ -31,7 +31,7 @@ function scene(die = 14) {
 	const actor = new Actor({
 		rand: () => die,
 		hasFeedback: () => true,
-		getString: () => "Save",
+		getHCString: () => "Save",
 		displaymsg: { displayStringName: (msg) => shown.push(msg) },
 	});
 	actor.fxqueue = queue();

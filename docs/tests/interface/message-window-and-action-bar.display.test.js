@@ -17,7 +17,7 @@ import test from "node:test";
 import { Region, Size } from "../../../packages/engine/src/core/Region.js";
 import { Video } from "../../../packages/engine/src/core/Video/Video.js";
 
-/** A Video at the port's video mode (apps/game/main.js:436–444: 1052×768, one display). */
+/** A Video at the port's video mode (apps/game/main.js:463–471: 1079×768, one display). */
 function makeVideo() {
 	const v = new Video();
 	v.screenSize = new Size(1024, 768);

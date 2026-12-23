@@ -8,7 +8,7 @@
 // The comparison is only meaningful if the actor is one a real character could be, which is the
 // second half of this pin: `createPartyMember` builds from the CHARBASE template, whose
 // IE_LEVEL2/IE_LEVEL3 are 1, so a "level 5" fighter/thief used to answer 5/1 and every per-class
-// law read a character nobody could roll. `classTables.levelStats` (CharGen.js:520–543) now sets
+// law read a character nobody could roll. `classTables.levelStats` (CharGen.js:534–557) now sets
 // every class's level stat from the requested level.
 //
 // IE_CLASS is 1-based on BG2:EE (measured `id2ClassName`): 1 MAGE, 2 FIGHTER, 3 CLERIC,

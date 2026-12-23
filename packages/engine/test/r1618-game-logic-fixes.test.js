@@ -350,7 +350,7 @@ test("C6: 2ed save feedback — FT_COMBAT, once per (type, roll) (Actor.cpp:3301
 	const a = mkActor({
 		hasFeature: () => false,
 		hasFeedback: (f) => f === FT.COMBAT,
-		getString: (i) => `str${i}`,
+		getHCString: (i) => `str${i}`,
 		displaymsg: { displayStringName: (msg, color, who) => shown.push([msg, color, who === a]) },
 	});
 	a.third = false;

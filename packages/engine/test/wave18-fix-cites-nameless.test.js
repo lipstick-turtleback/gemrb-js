@@ -29,7 +29,7 @@ import { assertCiteOnDeclaration, hasOracle } from "./helpers/oracle-cite.js";
 const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /**
- * The six in-repo sites of the row. `boot.js:7933` carries the seventh (`(SDLVideo.cpp:136)` in
+ * The six in-repo sites of the row. `boot.js:7935` carries the seventh (`(SDLVideo.cpp:136)` in
  * the `getMoviePlayer` seam comment) and is the coordinator's file.
  */
 const CITES = [
@@ -139,7 +139,7 @@ test("a running movie is what lets the key through a live cutscene (SDLVideo.cpp
 			"PlayingMovie() answers true at :135, so BlocksEvents lets the key through",
 		);
 	} finally {
-		setUpdateScripts(false); // the module default (Interface.js:2117)
+		setUpdateScripts(false); // the module default (Interface.js:2118)
 	}
 });
 

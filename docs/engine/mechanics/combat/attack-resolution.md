@@ -141,7 +141,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6751–6838`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6759–6846`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Fighting with two weapons
 
@@ -167,12 +167,13 @@ GemRB `core/Scriptable/Actor.cpp:7355`, `Actor.cpp:7530–7565`. Draws here are 
 
 Apply only the first matching comparison row, then process every subsequent gate in order. The comparison itself draws nothing and changes no actor state.
 
-| First matching condition                | Provisional success           |
-| --------------------------------------- | ----------------------------- |
-| Critical                                | true                          |
-| Defender is immobile or has STATE_SLEEP | true                          |
-| R = 1                                   | false                         |
-| Otherwise                               | R + M strictly greater than T |
+| First matching condition                | Provisional success              |
+| --------------------------------------- | -------------------------------- |
+| Critical                                | true                             |
+| Defender is immobile or has STATE_SLEEP | true                             |
+| R = 1                                   | false                            |
+| Reverse mode (THAC0)                    | R + M equal to or greater than T |
+| Otherwise                               | R + M strictly greater than T    |
 
 1. **Eye of the Sword.** If the defender has EXTSTATE_EYE_SWORD, remove all matching eye effects, remove the corresponding Seven Eyes spell, clear the base bit, force failure and overwrite R with 2. This happens even on an already failed comparison.
 2. **Feedback.** With to-hit feedback enabled outside dialogue, show the hand-specific string if available, the possibly rewritten roll, signed modifier, sum and provisional outcome. This happens before the fumble check.
@@ -189,7 +190,7 @@ Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye,
 | Mode    |   H |   D |   R | Additional state                          | Provisional → final branch                    |
 | ------- | --: | --: | --: | ----------------------------------------- | --------------------------------------------- |
 | Reverse |  17 |   5 |  11 | none                                      | 16 < 17, miss → ordinary miss                 |
-| Reverse |  17 |   5 |  12 | none                                      | tie, miss → ordinary miss                     |
+| Reverse |  17 |   5 |  12 | none                                      | exactly enough, hit → damage processing       |
 | Reverse |  17 |   5 |  13 | none                                      | 18 > 17, hit → damage processing              |
 | Normal  |   5 |  15 |  10 | none                                      | tie, miss → ordinary miss                     |
 | Normal  |   5 |  15 |  11 | none                                      | 16 > 15, hit → damage processing              |
@@ -201,7 +202,18 @@ Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye,
 
 ### Evidence limits
 
-GemRB resolves equality explicitly at `Actor.cpp:7573`. IESDP `file_formats/ie_formats/cre_v1.htm` records THAC0 at 0x52. NearInfinity `src/org/infinity/resource/cre/CreResource.java` readOther uses one byte at body offset 74 after the eight-byte prefix. WeiDU `src/cre.ml` reads the CRE version and sections. These structures do not settle the runtime comparison. The [archived draft](../../archive/bg2ee/verification/README.md) accepts ties in two examples. Use the strict comparison for GemRB parity. Retail executable behavior remains unmeasured.
+Port deviation (rule 25; TIEHITS-1): with THAC0, a roll that exactly meets the number needed hits. The
+manual that ships with BG2:EE says so ("Mastering Melee and Magic", pp. 15–16): the armour class is
+subtracted from the THAC0, a roll "equal to or greater" succeeds, and its fighter with THAC0 18 hits armour
+class 5 on a 13. GemRB asks for more (`Actor.cpp:7573`), which made every ordinary attack 5 points of a
+hundred less likely to hit. Its own touch attack takes a tie as a hit (`Actor.cpp:11893`). The other direction, used by IWD2, keeps upstream's comparison.
+
+Port deviation (rule 25; BOWTARGET-1): a melee blow at someone holding a ranged weapon gets +4, as the
+game's own hint says (string 60850). Upstream looks for that weapon with the attacker's hand index
+(`Actor.cpp:7113`), so a blow with the off hand missed it. The port looks in the target's main hand.
+
+Open (OFFHAND-1): with more than three attacks a round upstream swings with the off hand every second time.
+Players report one off-hand attack a round in the original. No shipped file settles it.
 
 ## Damage, ranged attacks, and recovery
 
@@ -276,7 +288,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:4904–5041`; `Actor.cpp:5613–5753`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:4912–5049`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

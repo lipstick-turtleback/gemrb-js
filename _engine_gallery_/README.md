@@ -79,15 +79,43 @@ The lists below are written by `npm run gallery` from `scenes.json`.
 
 ![Ust Natha, the drow city](ust-natha-drow-city.webp)
 
-**Suldanessellar: Elhan speaks to the party**
+**A chapter opens: Suldanessellar**
 
-![Suldanessellar: Elhan speaks to the party](suldanessellar-elhan-speaks.webp)
+![A chapter opens: Suldanessellar](chapter-seven-opens.webp)
+
+**The Graveyard District at night**
+
+![The Graveyard District at night](graveyard-at-night.webp)
+
+**The Tree of Life, under Suldanessellar**
+
+![The Tree of Life, under Suldanessellar](tree-of-life.webp)
+
+**The Nine Hells**
+
+![The Nine Hells](nine-hells.webp)
 
 ### Combat
 
 **The siege of Saradush: spells, giants and soldiers, each on their own script**
 
 ![The siege of Saradush: spells, giants and soldiers, each on their own script](saradush-siege-battle.webp)
+
+**A beholder and its young answer with rays and fire**
+
+![A beholder and its young answer with rays and fire](beholder-den.webp)
+
+**Salamanders and ice mephits in the Planar Sphere's cold room**
+
+![Salamanders and ice mephits in the Planar Sphere's cold room](planar-sphere-ice-room.webp)
+
+**Kobolds hold the sewers under Athkatla**
+
+![Kobolds hold the sewers under Athkatla](sewer-ambush.webp)
+
+**Trolls in the cellars of the de'Arnise Keep**
+
+![Trolls in the cellars of the de'Arnise Keep](keep-trolls.webp)
 
 ### Windows
 
@@ -138,6 +166,20 @@ The lists below are written by `npm run gallery` from `scenes.json`.
 **Key bindings**
 
 ![Key bindings](assign-keys.webp)
+
+### Dialogue
+
+**Firkraag, the red dragon, has been expecting the party**
+
+![Firkraag, the red dragon, has been expecting the party](firkraag-the-red-dragon.webp)
+
+**Adalon, the silver dragon, speaks to the party**
+
+![Adalon, the silver dragon, speaks to the party](adalon-the-silver-dragon.webp)
+
+**General Sovalidaas greets the party in the elven war camp, in the rain**
+
+![General Sovalidaas greets the party in the elven war camp, in the rain](elven-war-camp.webp)
 
 <!-- /pictures -->
 

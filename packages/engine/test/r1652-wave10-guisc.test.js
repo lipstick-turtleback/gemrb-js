@@ -56,7 +56,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 
 test("every ActionsWindow keymap row has a module-level Action*Pressed export", () => {
 	for (const name of KEYMAP_ROWS) {
-		// resolveGUIScriptFunction's lowerFirst step (boot.js:521) is how the registry
+		// resolveGUIScriptFunction's lowerFirst step (boot.js:522) is how the registry
 		// reaches a camelCase export for the Python-style name.
 		const camel = name.charAt(0).toLowerCase() + name.slice(1);
 		assert.equal(

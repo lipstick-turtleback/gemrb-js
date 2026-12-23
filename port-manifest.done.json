@@ -5200,6 +5200,28 @@
 	},
 	"entries": [
 		{
+			"id": "r2218-message-log",
+			"source": "core/DisplayMessage.cpp",
+			"target": "packages/engine/src/GUIScripts/MessageWindow.js",
+			"status": "verified",
+			"round": 2218,
+			"notes": "SAVETEXT-1, NAMECOLOR-1, LOGROWS-1, LOGSLIDE-1, LOGOPEN-1, TALKGREY-1, TALKTOP-1, PALTURN-1",
+			"tests": [
+				"packages/engine/test/r2218-message-log.test.js"
+			]
+		},
+		{
+			"id": "r2217-hit-rule",
+			"source": "core/Scriptable/Actor.cpp",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2217,
+			"notes": "TIEHITS-1, INVISAC-1, BOWTARGET-1",
+			"tests": [
+				"packages/engine/test/r2210-attack-hit-law.test.js"
+			]
+		},
+		{
 			"id": "r2216-text-placement",
 			"source": "GUIScripts/GUIREC.py + GUIScripts/GUIMG.py",
 			"target": "packages/engine/src/GUIScripts/StatDetails.js",

@@ -25,7 +25,7 @@ function scene(dice) {
 			return dice[draws.length - 1] ?? 1;
 		},
 		hasFeedback: () => true,
-		getString: () => "Save",
+		getHCString: () => "Save",
 		displaymsg: { displayStringName: (msg) => shown.push(msg) },
 	});
 	actor.fxqueue = queue();

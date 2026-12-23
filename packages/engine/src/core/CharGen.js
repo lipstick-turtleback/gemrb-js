@@ -114,6 +114,20 @@ export function loadClassSkills(gameData, third = false) {
 	}
 	return out;
 }
+/** Class id of the paladin (classes.2da; CLASS.IDS). */
+const CLASS_PALADIN = 6;
+
+/**
+ * Port deviation (rule 25; PALTURN-1): a paladin turns undead "as a Cleric two levels lower, starting
+ * at level 3" (class description, string 9558, and the game's manual). The TURNLEVEL of the vendored
+ * clskills.2da is 5, which makes it four levels lower from level 5. The level turned at is
+ * `level + 1 - offset` (Actor.cpp:10486–10492), so the described rule is an offset of 3.
+ * Any other value is somebody's own table and stays.
+ */
+export function correctPaladinTurning(turnLevelOffset) {
+	if (turnLevelOffset[CLASS_PALADIN] === 5) turnLevelOffset[CLASS_PALADIN] = 3;
+}
+
 /** isclassnames (Actor.cpp:131–134). */
 export const ISCLASS_NAMES = Object.freeze([
 	"FIGHTER",

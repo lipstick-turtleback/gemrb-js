@@ -1743,14 +1743,14 @@ export class Inventory {
 			itm = this.removeItem(i);
 			if (this.addSlotItem(itm, SLOT_ONLYINVENTORY) === ASI.SUCCESS) {
 				this.Owner?.overHead?.setText?.(
-					this.services.getString?.(HCStrings.UnusableDroppedBag),
+					this.services.getHCString?.(HCStrings.UnusableDroppedBag),
 					true,
 					true,
 				);
 			} else {
 				this.dropItemAtLocation(i, 0, this.Owner?.getCurrentArea(), this.Owner?.Pos);
 				this.Owner?.overHead?.setText?.(
-					this.services.getString?.(HCStrings.UnusableDroppedGround),
+					this.services.getHCString?.(HCStrings.UnusableDroppedGround),
 					true,
 					true,
 				);

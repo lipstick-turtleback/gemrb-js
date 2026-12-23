@@ -2355,11 +2355,15 @@ export class AreaMap extends Scriptable {
 		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
 		const gc = mapGameControl(this, game);
+		// Also grey on pause. Port deviation (rule 25; TALKGREY-1): not during a conversation, which
+		// freezes the scripts as well; the game calls the effect "grayscale on pause" (string 103190).
+		const dialogueFlags = gc?.getDialogueFlags?.() ?? 0;
 		if (
 			this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) &&
-			(gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS
+			dialogueFlags & DF_FREEZE_SCRIPTS &&
+			!(dialogueFlags & DF_IN_DIALOG)
 		) {
-			timestop = true; // also grey on pause
+			timestop = true;
 		}
 		// area specific spawn.ini files (a PST feature)
 		this.INISpawn?.checkSpawn?.();

@@ -1,4 +1,4 @@
-// Map::PlayAreaSong law pins — Map.cpp:2222–2281 (engine Map.js:2638+).
+// Map::PlayAreaSong law pins — Map.cpp:2222–2281 (engine Map.js:2642+).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

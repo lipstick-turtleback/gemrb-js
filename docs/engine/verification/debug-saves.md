@@ -6,7 +6,7 @@ A debug save is an ordinary save. The engine's own writer makes it
 (`SaveGameIterator.cpp:387–450`) and the ordinary load path opens it. A check that starts from one
 therefore tests saving and loading too.
 
-The 26 prepared moments are committed as recipes in
+The 36 prepared moments are committed as recipes in
 [`debug-save-recipes.js`](../../../apps/game/debug-save-recipes.js): the place, time, party, levels,
 items, effects, gold, reputation, variables and journal. The saves themselves hold game data, so
 rule 2 keeps them out of git. Each machine builds its own from the local install, in about half a
@@ -17,7 +17,7 @@ second each.
 | Where               | How                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                  |
-| Browser, by hand    | **Debug → World → Test saves**: pick a moment, or **Save now**                                                        |
+| Browser, by hand    | **Debug → World → Test scenes**: a link for each moment, in a new tab; **Save now**                                   |
 | Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                               |
 | Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                         |
 | Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../tools/debug-saves.mjs) |

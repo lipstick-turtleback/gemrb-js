@@ -4,7 +4,7 @@
 // `boot-combat.test.js` both assert only "the target lost HP", so flipping `>` to `>=` in
 // Actor.cpp:7573's `success = (roll + rollMod) > (ReverseToHit ? tohit : defense)` kept the
 // suite green. The comparison now lives in one exported function (`resolveNonCriticalAttack`)
-// and is pinned here at its boundaries — the tie, the tie+1, the natural 1, the immobile
+// and is pinned here at its boundaries — TIEHITS-1 (a THAC0 tie hits, as the manual says), the tie, the tie+1, the natural 1, the immobile
 // autohit, and the ReverseToHit branch.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -43,11 +43,15 @@ test("an immobile or sleeping target is hit even on a natural 1 (Actor.cpp:7566�
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 1, rollMod: -20, immobile: true })), true);
 });
 
-test("ReverseToHit compares against THAC0 instead of defense (PST-style roll-under)", () => {
+test("TIEHITS-1: with THAC0, meeting the number needed hits (manual, pp. 15–16)", () => {
 	// rollMod is defense in that mode, so the sum is (roll + defense) and the right side is THAC0
 	const reverse = roll({ roll: 10, rollMod: 2, defense: 2, toHit: 12, reverseToHit: true });
-	assert.equal(resolveNonCriticalAttack(reverse), false, "12 > 12 is a miss");
-	assert.equal(resolveNonCriticalAttack({ ...reverse, toHit: 11 }), true, "12 > 11 is a hit");
+	assert.equal(resolveNonCriticalAttack(reverse), true, "12 meets 12");
+	assert.equal(resolveNonCriticalAttack({ ...reverse, toHit: 13 }), false, "12 is short of 13");
+	// the manual's own example: THAC0 18 against armour class 5 needs a 13
+	const penthos = { ...reverse, rollMod: 5, defense: 5, toHit: 18 };
+	assert.equal(resolveNonCriticalAttack({ ...penthos, roll: 13 }), true);
+	assert.equal(resolveNonCriticalAttack({ ...penthos, roll: 12 }), false);
 	// the same numbers in the normal direction are a different answer — the branch really switches
 	assert.equal(resolveNonCriticalAttack({ ...reverse, reverseToHit: false }), true, "12 > 2 hits");
 });

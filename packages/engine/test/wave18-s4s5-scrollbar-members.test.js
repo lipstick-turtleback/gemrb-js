@@ -9,7 +9,7 @@
 // `GetLinkedControl`), and the runtime parent is the `ScrollView` (`TextArea.cpp:678`).
 //
 // The port carried all three invented members with four write sites and — in `src/` — zero
-// reads: `ScrollBar.js:42,43,68–70`, `TextArea.js:305,796`, `CHUImporter.js:515`. (The
+// reads: `ScrollBar.js:42,43,68–70`, `TextArea.js:305,800`, `CHUImporter.js:515`. (The
 // audit's "zero reads in test" was slightly off: three test files read `bar.textarea` as a
 // convenient handle. Those now read the area by its own control id, which is what the CHU
 // record gives them.) This pin holds the deletion and the surviving link law.

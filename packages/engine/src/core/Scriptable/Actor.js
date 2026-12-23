@@ -185,7 +185,7 @@ export const CFGCache = {
 	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
 	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
 	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
-	// boot assembly calls per boot (boot.js:3555) — a second game type in the same process
+	// boot assembly calls per boot (boot.js:3556) — a second game type in the same process
 	// re-derives the tables instead of reusing the first game's. The field stays for upstream
 	// parity of the struct; nothing gates on it.
 	currentGameType: null,
@@ -1284,8 +1284,10 @@ function partyAttackRecord(attacker, time, target = null) {
  * else success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
  * ```
  *
- * The comparison is **strict**: a roll that exactly ties the defense misses. Flipping it to `>=`
- * keeps every "the target lost HP" test green, which is why this lives in one named place.
+ * Port deviation (rule 25; TIEHITS-1): with THAC0 a roll that exactly meets the number needed hits.
+ * The BG2:EE manual says "equal to or greater" and works an example (Mastering Melee and Magic,
+ * pp. 15–16); Actor.cpp:7573 asks for more, which cost every attack one chance in twenty. The other
+ * direction (IWD2) keeps upstream's strict comparison.
  *
  * @param {object} a
  * @param {number} a.roll the d20 (or the attacker's own attack-roll dice)
@@ -1306,7 +1308,7 @@ export function resolveNonCriticalAttack({
 }) {
 	if (immobile) return true;
 	if (roll === 1) return false;
-	return roll + rollMod > (reverseToHit ? toHit : defense);
+	return reverseToHit ? roll + rollMod >= toHit : roll + rollMod > defense;
 }
 
 /** `core->Time.attack_round_size` for any actor-shaped object — the orbit of seven call sites that
@@ -2483,9 +2485,10 @@ export class Actor extends Movable {
 				break;
 		}
 		if (target) {
-			// +4 when meleeing a ranged target; the hand index is the *attacker's*
-			// (upstream quirk: `target->weaponInfo[usedLeftHand]`, Actor.cpp:7113).
-			const twflags = target.weaponInfo?.[this.usedLeftHand ? 1 : 0]?.wflags ?? 0;
+			// +4 when meleeing a ranged target. Port deviation (rule 25; BOWTARGET-1): Actor.cpp:7113
+			// looks into the target's hand with the *attacker's* hand index, so a blow with the
+			// off hand never got it.
+			const twflags = target.weaponInfo?.[0]?.wflags ?? 0;
 			if ((flags & WEAPON_STYLEMASK) !== WEAPON_RANGED && twflags & WEAPON_RANGED) generic += 4;
 			// melee vs. unarmed.
 			generic += (target.meleePenalty?.() ?? 0) - (this.meleePenalty?.() ?? 0);
@@ -3338,7 +3341,7 @@ export class Actor extends Movable {
 				success &&
 				(this.lastSave.prevType !== type || this.lastSave.prevRoll !== ret)
 			) {
-				const msg = `${s.getString?.(HCStrings.SaveSpell + type) ?? ""} ${ret}`;
+				const msg = `${s.getHCString?.(HCStrings.SaveSpell + type) ?? ""} ${ret}`;
 				s.displaymsg?.displayStringName?.(msg, GUIColors.WHITE, this);
 			}
 			this.lastSave.prevType = type;
@@ -4883,8 +4886,13 @@ export class Actor extends Movable {
 			}
 		}
 
-		// self invisible: +4 (improved invisibility; 2ed only)
-		if (!s.third && s.isInvisibleTo?.(this, attacker, 3)) defense += 4;
+		// self invisible (improved invisibility; 2ed only). Port deviation (rule 25; INVISAC-1):
+		// Actor.cpp:7296–7299 adds 4, but a lower armour class is the better one, so the invisible
+		// were easier to hit. The game's text says attacks on them "suffer a -4 penalty".
+		if (!s.third && s.isInvisibleTo?.(this, attacker, 3)) {
+			const reverse = s.isReverseToHit?.(this) ?? s.hasFeature?.(GFFlags.REVERSE_TOHIT);
+			defense += reverse ? -4 : 4;
+		}
 
 		// PST dead truce + negative token bonuses (feature-gated off on BG2).
 		// Actor.cpp:7301–7316 — both ask with a null Sender: CheckVariable(nullptr, …) and
@@ -8484,9 +8492,7 @@ export class Actor extends Movable {
 		let success = critical;
 		const defense = target.getDefense(damagetype, wi.wflags, this);
 		const rollMod = this.ReverseToHit ? defense : toHit;
-		// Actor.cpp:7561–7575, extracted so the comparison is pinnable on its own (r2210,
-		// R20-TEST-01): `roll + rollMod > (ReverseToHit ? toHit : defense)` — strict, so a
-		// roll that exactly ties the defense MISSES.
+		// Actor.cpp:7561–7575, extracted so the comparison is pinnable on its own (R20-TEST-01).
 		if (!critical) {
 			success = resolveNonCriticalAttack({
 				roll,

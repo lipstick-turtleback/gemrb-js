@@ -193,6 +193,7 @@ export function styleMessageArea(area, svc) {
 	if (!text || !name) return false;
 	if (area.style) return true; // the HUD mount binds the same window again
 	let gap = ""; // an empty line that waits for the message after it
+	let filled = false; // the last message was a `[p]`, which takes its line to the end
 	area.style = {
 		markup: (line) => {
 			// A dialogue ends with a bare line break (DialogHandler.cpp:267,298,428). Shown at once
@@ -208,9 +209,11 @@ export function styleMessageArea(area, svc) {
 			});
 			// A message ends in a line break, so the pane scrolled to an empty row and the closed
 			// log, one row high, cut its only line. The break goes between messages instead.
+			// After a `[p]` the pen is on a new line already, and a break would leave an empty row.
 			const started = area.textContainer.contents.length > 0;
-			const lead = started ? `\n${gap}` : "";
+			const lead = started ? `${filled ? "" : "\n"}${gap}` : "";
 			gap = "";
+			filled = line.trimEnd().endsWith("[/p]");
 			return lead + (named.endsWith("\n") ? named.slice(0, -1) : named);
 		},
 		color: (color, attr) => (attr === COLOR_TYPE.SELECTED ? legible(color) : color),
@@ -226,6 +229,14 @@ export function styleMessageArea(area, svc) {
 	area.setFrame(new Region(x, y + 5, w, h - 5));
 	area.setMargins({ ...area.getMargins(), top: 2, bottom: 1, left: 8 });
 	return true;
+}
+
+/** Port deviation (owner request 2026-12-23; LOGOPEN-1): a new game of the Enhanced Editions starts
+ * with the log open, five lines high. The template's own size is the closed one; a save keeps
+ * the size it was saved with. */
+export function openLogOfNewGame(game) {
+	if ((game.controlStatus & GS.DIALOGMASK) === GS.SMALLDIALOG)
+		game.setControlStatus(GS.MEDIUMDIALOG, BitOp.OR);
 }
 
 /** Bind the message pane (MessageWindow.py:22–79,177–245).

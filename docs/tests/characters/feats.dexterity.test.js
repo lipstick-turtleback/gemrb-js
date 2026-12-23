@@ -3,7 +3,7 @@
 // mechanics" states: GetDexterityAC negates the Dexterity AC under STATE_BLIND
 // unless HasFeat(BlindFight) (Actor.cpp:2386) — but only on the third-edition
 // path, because the !third early return at :2367–2369 precedes it. Port:
-// Actor.getDexterityAC, Actor.js:2318–2339 (return at :2321–2323, gate at :2334).
+// Actor.getDexterityAC, Actor.js:2320–2341 (return at :2321–2323, gate at :2334).
 // Literal vectors through the real hasFeat/setFeat bitfield, no actor fixture.
 import assert from "node:assert/strict";
 import test from "node:test";

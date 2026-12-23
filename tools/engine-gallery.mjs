@@ -175,12 +175,19 @@ async function photograph(chromium, url, scene, out) {
 		await page.waitForFunction(() => window.__grbHud && window.__grbControl, null, {
 			timeout: 150_000,
 		});
+		await page.bringToFront();
 		// A place that greets the party with a chapter's text waits for the player to close it.
-		await page.waitForFunction(
-			(open) => Boolean(window.__grbHud.manager.modalWindow()) === open,
-			scene.opensWithText === true,
-			{ timeout: 60_000 },
-		);
+		await page
+			.waitForFunction(
+				(open) => Boolean(window.__grbHud.manager.modalWindow()) === open,
+				scene.opensWithText === true,
+				{ timeout: 60_000 },
+			)
+			.catch(async (error) => {
+				const seen = join(repo, "grb-tmp", `gallery-${scene.id}-failed.png`);
+				await page.screenshot({ path: seen });
+				throw new Error(`gallery: ${scene.id} did not settle, see ${seen}`, { cause: error });
+			});
 		await page.addStyleTag({ content: "#perf, #topbar { display: none !important }" });
 		await page.waitForTimeout(1500);
 		for (const step of scene.steps) await runStep(page, step);
@@ -257,7 +264,11 @@ async function takeOne(scene, out) {
 			if (up) break;
 			await new Promise((done) => setTimeout(done, 500));
 		}
-		await photograph(chromium, url, scene, out);
+		// A hidden browser now and then never draws a frame after it opens; a new one does.
+		await photograph(chromium, url, scene, out).catch((error) => {
+			console.error(`${error.message}; trying once more`);
+			return photograph(chromium, url, scene, out);
+		});
 		console.log(`gallery: ${scene.id}`);
 	} finally {
 		server.kill();

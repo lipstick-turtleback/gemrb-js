@@ -18,6 +18,7 @@ import {
 	GS,
 	legible,
 	onLoad,
+	openLogOfNewGame,
 	styleMessageArea,
 } from "../src/GUIScripts/MessageWindow.js";
 
@@ -262,7 +263,13 @@ test("the styled log prints names in capitals and breaks lines between messages,
 	const shown = "[cap][color=AAAAAAFF]Bard: [/color][/cap][p][color=F0F0F0FF]one - two[/color][/p]";
 	assert.equal(area.style.markup(line), shown, "the first line starts the pane");
 	area.textContainer.contents.push({});
-	assert.equal(area.style.markup(line), `\n${shown}`);
+	assert.equal(
+		area.style.markup(line),
+		shown,
+		"a [p] fills its line: no break, no empty row (LOGROWS-1)",
+	);
+	assert.equal(area.style.markup("Paused"), "Paused");
+	assert.equal(area.style.markup(line), `\n${shown}`, "plain text leaves the pen on its line");
 	assert.equal(area.style.optionPrefix(3), "3. ");
 	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
 });
@@ -281,4 +288,17 @@ test("a game without the log fonts keeps upstream's look", () => {
 	assert.equal(styled, false);
 	assert.equal(area.style, null);
 	assert.deepEqual(area.margins, { top: 0, right: 20, bottom: 0, left: 3 });
+});
+
+test("a new game opens the log, and a chosen size stays (LOGOPEN-1)", () => {
+	const game = {
+		controlStatus: GS.PARTYAI ?? 64,
+		setControlStatus: (v) => (game.controlStatus |= v),
+	};
+	const rest = game.controlStatus;
+	openLogOfNewGame(game);
+	assert.equal(game.controlStatus, rest | GS.MEDIUMDIALOG);
+	game.controlStatus = rest | GS.LARGEDIALOG;
+	openLogOfNewGame(game);
+	assert.equal(game.controlStatus, rest | GS.LARGEDIALOG);
 });

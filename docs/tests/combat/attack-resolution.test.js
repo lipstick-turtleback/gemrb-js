@@ -156,7 +156,7 @@ test("InitRound doubles, alternates and floors: doubled APR 3 swings 2 then 1", 
 // THAC0), D = target defense, R = the d20; `extra.hit` is the expected branch.
 const VECTORS = [
 	["Reverse", 17, 5, 11, {}],
-	["Reverse", 17, 5, 12, {}],
+	["Reverse", 17, 5, 12, { hit: true }], // the number needed, exactly (TIEHITS-1)
 	["Reverse", 17, 5, 13, { hit: true }],
 	["Normal", 5, 15, 10, {}],
 	["Normal", 5, 15, 11, { hit: true }],

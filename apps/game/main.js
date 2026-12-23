@@ -70,12 +70,12 @@ const logControl = createLogControl(mainLogger, {
 });
 /** Debug drawer › Test saves, and the same calls on the console as `__grbSaves`. */
 function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
-	const open = (id) => {
+	const address = (id) => {
 		const url = new URL(location.href);
 		for (const key of ["save", "saveWorldMap", "area", "debug", "hero", "campaign"])
 			url.searchParams.delete(key);
 		url.searchParams.set("scenario", findRecipe(id).id);
-		location.assign(url.toString());
+		return url.toString();
 	};
 	const capture = async (name = `Debug ${eng.game.currentArea} ${eng.game.gameTime}`) => {
 		if (!saves) throw new Error(saveUnavailable);
@@ -85,20 +85,30 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 	};
 	window.__grbSaves = {
 		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
-		open,
+		open: (id) => location.assign(address(id)),
 		capture,
 		snapshot: () => snapshotGame(eng),
 	};
-	const picker = document.getElementById("debug-scenario");
 	const button = document.getElementById("debug-capture-save");
-	picker.replaceChildren(
-		new Option("Open a prepared moment…", ""),
-		...SAVE_RECIPES.map(({ id, about }) => new Option(`${id} — ${about}`, id)),
-	);
-	picker.disabled = !saves;
 	button.disabled = !saves;
-	if (!saves) picker.title = saveUnavailable;
-	picker.onchange = () => picker.value && open(picker.value);
+	const list = document.getElementById("debug-scenes");
+	const make = (tag, props, ...inside) => {
+		const node = Object.assign(document.createElement(tag), props);
+		node.append(...inside);
+		return node;
+	};
+	if (!saves) list.replaceChildren(saveUnavailable);
+	else
+		list.replaceChildren(
+			...Object.entries(SAVE_RECIPE_GROUPS).flatMap(([group, recipes]) => [
+				make("h4", {}, group),
+				...recipes.map(({ id, about }) => {
+					const name = id[0].toUpperCase() + id.slice(1).replaceAll("-", " ");
+					const link = { href: address(id), target: "_blank", rel: "noopener", title: about };
+					return make("a", link, name, make("small", {}, about));
+				}),
+			]),
+		);
 	button.onclick = () =>
 		capture().catch((error) => {
 			mainLogger.error("SaveGame", "Debug save failed: {}", error.message);
@@ -241,7 +251,7 @@ import {
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { SAVE_RECIPES } from "./debug-save-recipes.js";
+import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
 	buildDebugSave,
@@ -292,6 +302,23 @@ for (const [id, on] of [
 		setCanvasFullscreen(canvas, on);
 		canvas.focus();
 	});
+const frameRateEl = document.getElementById("frame-rate");
+const FRAME_RATE_KEY = "grb.frameRate";
+const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
+try {
+	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) !== "0";
+} catch (error) {
+	mainLogger.warning("Config", "Could not read the frame rate choice: {}", error.message);
+}
+showFrameRate();
+frameRateEl.addEventListener("change", () => {
+	showFrameRate();
+	try {
+		localStorage.setItem(FRAME_RATE_KEY, frameRateEl.checked ? "1" : "0");
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save the frame rate choice: {}", error.message);
+	}
+});
 const sharpTextEl = document.getElementById("sharp-text");
 const SHARP_TEXT_KEY = "grb.sharpText";
 try {
