@@ -167,28 +167,46 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 ## Creature edges
 
-Two switches of the page, both off at first (owner request; not in GemRB):
+Three switches of the page (owner request; not in GemRB):
 
-- **Soft edges** (Settings › View) smooths the outline of people and monsters.
-- **Creature glow** (Debug › World › Overlays) puts a thin rim around the living: green for friends, grey for
-  neutrals, red for enemies.
+- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters.
+- **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
+  friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
+  dims that circle (`Selectable.cpp:48`).
+- **Foot circles** (same place, on at first) shows or hides the circles on the ground. The mark on whoever is
+  attacked, cast at or talked to is not a foot circle and stays.
 
-How it works:
+`apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and `Actor.drawCircle`, and names a `COPY_STYLE`
+for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
+Everything else on the screen is drawn as before.
 
-- `apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and names a `COPY_STYLE` for the drawing layer
-  (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged. Everything else on the
-  screen is drawn as before.
-- The shader weighs the nine texels around a point by how solid they are. The share that belongs to the
-  creature becomes the transparency of the rim. With **Sharp text** on there are four real pixels for each
-  texel, so the outline gets rounder and the colors inside flow into each other a little. Without it the effect is slight.
-- The glow draws all parts of a creature four times as a flat shape, one pixel off towards each corner, and
-  then the creature over it. So body, weapon and helmet share one rim. Half transparent shadows get none.
-- Both steps run before the picture is enlarged and before FSR.
-- Near walls the driver draws a creature into an empty scratch picture first. Blending there would darken a
-  half transparent rim twice, so the first soft copy into a cleared area replaces instead of blending.
+Soft edges, in the shader (`COPY_STYLE.SOFT`):
 
-Measured in the Saradush fight on the development machine: 56 to 60 frames a second with and without, at both
-densities. Only the WebGL renderer has the styles; the others log that once and draw as usual.
+- It weighs the 25 texels around a point, near ones most. The share that belongs to the creature is a half on
+  its outline, so following that half turns a staircase into a slope. The rim is about one screen pixel soft.
+- An outline has the creature on one side only. A spear or a chain has nothing on both sides and would fade
+  away. The shader compares how far the share leans to one side and leaves thin parts as they are.
+- Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
+  texels, which draws a dark fringe.
+- With **Sharp text** on there are four real pixels for each texel and the outline becomes truly smooth.
+  Without it there is one, so the steps get softer but stay; the difference is slight.
+
+The glow is a picture, not a shader:
+
+- All parts of a creature are stamped into one mask, which is blurred three times (close to a Gaussian blur of
+  2.4 pixels) and drawn under the creature. So body, weapon and helmet share one light that fades to nothing
+  six pixels out. Half transparent shadows give none.
+- It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
+- Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
+- `COPY_STYLE.SMOOTH` enlarges it without steps.
+
+Both are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
+empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
+into a cleared area replaces instead of blending.
+
+Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
+with every combination, at both densities. Only the WebGL renderer has the styles; the others log that once and
+draw as usual.
 
 ## Host post-processing (shader chain)
 

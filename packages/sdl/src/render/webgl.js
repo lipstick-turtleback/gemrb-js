@@ -49,7 +49,6 @@ const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
 uniform int u_style; // COPY_STYLE
-uniform vec3 u_glow;
 in vec2 v_uv;
 in vec4 v_color;
 out vec4 o_color;
@@ -57,54 +56,72 @@ out vec4 o_color;
 // A texel counts as part of the shape when it is solid; shadows are half transparent.
 float solid(vec4 c) { return step(0.75, c.a); }
 
-// The picture with a rim that fades: how much of the shape lies around this point decides how
-// much of the point it covers, so a staircase reads as a slope. Straight edges stay as they are.
+// The picture with a smooth rim. The share of the shape around a point, near texels counting most,
+// is a half on its outline; following that half turns a staircase into a slope. The outline is about
+// one screen pixel soft, whatever the size of a texel.
 vec4 softened() {
 	ivec2 size = textureSize(u_tex, 0);
 	vec2 p = v_uv * vec2(size);
 	ivec2 t = ivec2(floor(p));
 	vec2 f = fract(p) - 0.5;
-	// one screen pixel per texel: weights 1 2 1. More: the point's own place inside the texel.
-	bool exact = fwidth(p.x) > 0.75;
-	vec2 mid = exact ? vec2(0.5) : 0.75 - f * f;
-	vec2 low = exact ? vec2(0.25) : 0.5 * (0.5 - f) * (0.5 - f);
-	vec2 high = exact ? vec2(0.25) : 0.5 * (0.5 + f) * (0.5 + f);
-	vec4 base = vec4(0.0);
-	vec3 sum = vec3(0.0);
-	float cover = 0.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
+	float all = 0.0;
+	vec2 lean = vec2(0.0); // towards the side where the shape is
+	vec4 wide = vec4(0.0); // the shape's colours and share, a few texels around
+	vec4 near = vec4(0.0); // and between the four closest texels
+	vec4 under = vec4(0.0); // what is not the shape: the shadow, or nothing
+	for (int y = -2; y <= 2; y++) {
+		for (int x = -2; x <= 2; x++) {
 			ivec2 q = t + ivec2(x, y);
-			if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) continue;
-			vec4 c = texelFetch(u_tex, q, 0);
-			if (x == 0 && y == 0) base = c;
-			float w = (x < 0 ? low.x : x > 0 ? high.x : mid.x) * (y < 0 ? low.y : y > 0 ? high.y : mid.y);
-			w *= solid(c);
-			sum += c.rgb * w;
-			cover += w;
+			vec4 c = vec4(0.0);
+			if (q.x >= 0 && q.y >= 0 && q.x < size.x && q.y < size.y) c = texelFetch(u_tex, q, 0);
+			vec2 d = vec2(x, y) - f;
+			float w = exp(-0.5 * dot(d, d));
+			vec2 l = max(1.0 - abs(d), 0.0);
+			all += w;
+			if (solid(c) > 0.0) {
+				wide += vec4(c.rgb, 1.0) * w;
+				lean += d * w;
+				near += vec4(c.rgb, 1.0) * l.x * l.y;
+			} else under += vec4(c.rgb * c.a, c.a) * w;
 		}
 	}
-	if (cover <= 0.0) return base;
-	float k = smoothstep(0.25, 0.75, cover);
-	if (solid(base) > 0.0) {
-		// Thin lines (spears, bowstrings) keep their strength. With pixels to spare they do so by
-		// themselves, the rim can be rounder, and the colours inside may flow into each other.
-		if (exact) return vec4(base.rgb, base.a * max(k, 0.65));
-		return vec4(mix(base.rgb, sum / cover, 0.6), base.a * max(k, 0.25));
-	}
-	float a = k + base.a * (1.0 - k);
-	if (a <= 0.0) return base;
-	return vec4((sum / cover * k + base.rgb * base.a * (1.0 - k)) / a, a);
+	float share = wide.a / all;
+	float ramp = clamp(0.36 * fwidth(p.x), 0.12, 0.3);
+	float k = smoothstep(0.5 - ramp, 0.5 + ramp, share);
+	// An edge has the shape on one side, and leans that much for its share. A spear or a chain has
+	// nothing on both sides, leans less, and would fade away: it keeps the texels it has.
+	float edge = 0.4 * pow(max(4.0 * share * (1.0 - share), 0.0001), 0.8);
+	k = max(k, near.a * (1.0 - smoothstep(0.65, 0.85, length(lean) / all / edge)));
+	if (all > wide.a) under /= all - wide.a;
+	float a = k + under.a * (1.0 - k);
+	if (a <= 0.0) return vec4(0.0);
+	vec3 color = wide.a > 0.0 ? wide.rgb / wide.a : vec3(0.0);
+	if (near.a > 0.0) color = mix(color, near.rgb / near.a, min(near.a * 2.0, 1.0));
+	return vec4((color * k + under.rgb * (1.0 - k)) / a, a);
+}
+
+// Between texels, so that a slow fade has no steps when it is enlarged.
+vec4 blended() {
+	ivec2 size = textureSize(u_tex, 0);
+	vec2 p = v_uv * vec2(size) - 0.5;
+	vec2 f = fract(p);
+	ivec2 a = clamp(ivec2(floor(p)), ivec2(0), size - 1);
+	ivec2 b = min(a + 1, size - 1);
+	return mix(
+		mix(texelFetch(u_tex, a, 0), texelFetch(u_tex, ivec2(b.x, a.y), 0), f.x),
+		mix(texelFetch(u_tex, ivec2(a.x, b.y), 0), texelFetch(u_tex, b, 0), f.x),
+		f.y
+	);
 }
 
 void main() {
 	if (u_style == 1) o_color = softened() * v_color;
-	else if (u_style == 2) o_color = vec4(u_glow, solid(texture(u_tex, v_uv)) * v_color.a * 0.4);
+	else if (u_style == 2) o_color = blended() * v_color;
 	else o_color = texture(u_tex, v_uv) * v_color;
 }`;
 
-/** How a copy shows a picture: as it is, with a softened rim, or as a flat shape in one colour. */
-export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SHAPE: 2 });
+/** How a copy shows a picture: as it is, with a softened rim, or without steps between its pixels. */
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2 });
 
 /** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
 const REPLACE = Object.freeze({
@@ -233,7 +250,6 @@ export function createWebGLBackend(opts) {
 		flipY: gl.getUniformLocation(prog, "u_flipY"),
 		tex: gl.getUniformLocation(prog, "u_tex"),
 		style: gl.getUniformLocation(prog, "u_style"),
-		glow: gl.getUniformLocation(prog, "u_glow"),
 	};
 	const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 	gl.useProgram(prog);
@@ -295,15 +311,13 @@ export function createWebGLBackend(opts) {
 		sh: -1,
 		active: false,
 		style: undefined,
-		glow: undefined,
 	};
 	// setCopyStyle: what the next copies of loaded pictures use (never those of render targets)
 	let copyStyle = COPY_STYLE.PLAIN;
-	let copyGlow = null;
 	/** The part of a target that was just cleared to nothing, until something is drawn there. */
 	const empty = { target: null, x: 0, y: 0, w: 0, h: 0 };
 	const invalidate = () => {
-		st.style = st.glow = undefined;
+		st.style = undefined;
 		st.fbo = st.prog = st.vao = st.tex = st.blendOn = st.bf = st.scissorOn = undefined;
 		st.vw = st.vh = st.uw = st.uh = st.sw = st.sh = -1;
 		st.flip = 0;
@@ -379,7 +393,7 @@ export function createWebGLBackend(opts) {
 	let qVerts = 0;
 	// Command objects are pooled and reused flush after flush (PERF-2): opening a command
 	// copies the clip into the pooled object instead of allocating one.
-	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, style:number, glow:number[]|null, clip:{x:number,y:number,w:number,h:number}}[]} */
+	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, style:number, clip:{x:number,y:number,w:number,h:number}}[]} */
 	const cmdPool = [];
 	let cmdCount = 0;
 	const reserve = (n) => {
@@ -395,7 +409,7 @@ export function createWebGLBackend(opts) {
 	};
 	const sameClip = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 	/** Open (or extend) the command for `n` vertices; returns the first vertex index. */
-	const begin = (n, tex, bf, clip, style = COPY_STYLE.PLAIN, glow = null) => {
+	const begin = (n, tex, bf, clip, style = COPY_STYLE.PLAIN) => {
 		reserve(n);
 		const last = cmdCount ? cmdPool[cmdCount - 1] : null;
 		if (
@@ -403,7 +417,6 @@ export function createWebGLBackend(opts) {
 			last.tex === tex &&
 			last.bf === bf &&
 			last.style === style &&
-			last.glow === glow &&
 			sameClip(last.clip, clip)
 		) {
 			last.count += n;
@@ -416,7 +429,6 @@ export function createWebGLBackend(opts) {
 					tex: null,
 					bf: null,
 					style: 0,
-					glow: null,
 					clip: { x: 0, y: 0, w: 0, h: 0 },
 				};
 				cmdPool.push(c);
@@ -426,7 +438,6 @@ export function createWebGLBackend(opts) {
 			c.tex = tex;
 			c.bf = bf;
 			c.style = style;
-			c.glow = glow;
 			c.clip.x = clip.x;
 			c.clip.y = clip.y;
 			c.clip.w = clip.w;
@@ -518,10 +529,6 @@ export function createWebGLBackend(opts) {
 				st.style = c.style;
 				gl.uniform1i(loc.style, c.style);
 			}
-			if (c.glow && st.glow !== c.glow) {
-				st.glow = c.glow;
-				gl.uniform3f(loc.glow, c.glow[0] / 255, c.glow[1] / 255, c.glow[2] / 255);
-			}
 			scissor(c.clip);
 			gl.drawArrays(gl.TRIANGLES, c.first, c.count);
 		}
@@ -583,10 +590,9 @@ export function createWebGLBackend(opts) {
 			}
 			return { tex, fbo, w, h, density: d };
 		},
-		/** COPY_STYLE for the copies that follow; `glow` is SHAPE's [r, g, b]. */
-		setCopyStyle(style, glow = null) {
+		/** COPY_STYLE for the copies that follow. */
+		setCopyStyle(style) {
 			copyStyle = style;
-			copyGlow = glow;
 		},
 		setScaleMode(h, scaleMode) {
 			runQueue(); // queued copies sampled with the old filter
@@ -677,8 +683,7 @@ export function createWebGLBackend(opts) {
 				dst.x + dst.w <= empty.x + empty.w &&
 				dst.y + dst.h <= empty.y + empty.h;
 			empty.target = null;
-			const glow = style === COPY_STYLE.SHAPE ? copyGlow : null;
-			const first = begin(6, h.tex, onNothing ? REPLACE : bf, clip, style, glow);
+			const first = begin(6, h.tex, onNothing ? REPLACE : bf, clip, style);
 			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, 0);
 			let u0 = src.x / size.w;
 			let u1 = (src.x + src.w) / size.w;

@@ -17,13 +17,14 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GFFlags } from "@grb/engine";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 export const GALLERY = join(repo, "_engine_gallery_");
 /** Git keeps every version of a film for good: commit a new take only when it is clearly better. */
 const FILMS = join(repo, "_gameplay_videos_");
 export const STEPS = new Set(
-	"act center click close explore key mouse pause press select wait".split(" "),
+	"act center click close explore hold key mouse pause press select set shoot wait".split(" "),
 );
 
 const LAUNCH_ARGS = [
@@ -50,18 +51,36 @@ export function readScenes(text) {
 		for (const key of ["group", "title", "scenario", "shader"])
 			if (typeof scene[key] !== "string") throw new Error(`gallery: ${scene.id} has no ${key}`);
 		if (scene.window?.length !== 2) throw new Error(`gallery: ${scene.id} has no window`);
+		scene.shots ??= [];
+		for (const { id, title } of scene.shots) {
+			if (!/^[a-z0-9-]+$/.test(id ?? "")) throw new Error(`gallery: bad shot id '${id}'`);
+			if (ids.has(id)) throw new Error(`gallery: scene '${id}' is listed twice`);
+			ids.add(id);
+			if (typeof title !== "string") throw new Error(`gallery: ${id} has no title`);
+			if (!scene.steps.some((step) => step.shoot === id))
+				throw new Error(`gallery: ${scene.id} never shoots '${id}'`);
+		}
 		for (const step of [...scene.steps, ...(scene.film?.steps ?? [])]) {
 			const [verb, ...more] = Object.keys(step);
 			if (more.length || !STEPS.has(verb))
 				throw new Error(`gallery: ${scene.id} has an unknown step ${JSON.stringify(step)}`);
+			if (verb === "shoot" && !scene.shots.some(({ id }) => id === step.shoot))
+				throw new Error(`gallery: ${scene.id} has no shot '${step.shoot}'`);
 		}
 		return scene;
 	});
 }
 
+/** Every picture of the scenes: the shots on the way, then the scene itself. */
+export const picturesOf = (scenes) =>
+	scenes.flatMap((scene) => [
+		...scene.shots.map((shot) => ({ ...shot, group: scene.group })),
+		scene,
+	]);
+
 /** The README with its picture lists written from the scenes. */
 export function writePictures(readme, scenes) {
-	const groups = Map.groupBy(scenes, (scene) => scene.group);
+	const groups = Map.groupBy(picturesOf(scenes), (picture) => picture.group);
 	const lists = [...groups].map(
 		([group, members]) =>
 			`### ${group}\n\n${members.map((s) => `**${s.title}**\n\n![${s.title}](${s.id}.webp)\n`).join("\n")}`,
@@ -70,6 +89,55 @@ export function writePictures(readme, scenes) {
 	const after = rest?.split("<!-- /pictures -->")[1];
 	if (after === undefined) throw new Error("gallery: the README has lost its picture markers");
 	return `${before}<!-- pictures -->\n\n${lists.join("\n")}\n<!-- /pictures -->${after}`;
+}
+
+/** Stop the game as it is, in colour: a paused world is grey, by a feature of the Enhanced Edition. */
+async function hold(page) {
+	await page.evaluate((grey) => {
+		window.__grbBoot.setPause(true, { forced: true, quiet: true });
+		const area = window.__grbBoot.game.getCurrentArea();
+		const { services } = area;
+		const { drawMap } = area;
+		const { hasFeature } = services;
+		let drawing = false;
+		area.drawMap = function (...args) {
+			drawing = true;
+			try {
+				return drawMap.apply(this, args);
+			} finally {
+				drawing = false;
+			}
+		};
+		services.hasFeature = function (feature) {
+			return !(drawing && feature === grey) && hasFeature.call(this, feature);
+		};
+	}, GFFlags.HAS_EE_EFFECTS);
+	await page.waitForTimeout(800);
+}
+
+/** Use the page's own switches and lists, by their id. */
+async function setOnPage(page, wanted) {
+	await page.evaluate((entries) => {
+		for (const [id, value] of entries) {
+			const el = document.getElementById(id);
+			if (!el) throw new Error(`the page has no #${id}`);
+			if (el.type === "checkbox") el.checked = value;
+			else el.value = value;
+			el.dispatchEvent(new Event("change"));
+		}
+	}, Object.entries(wanted));
+	await page.waitForTimeout(600);
+}
+
+/** Save what the page shows as a picture of the gallery, no wider than the scene's `width`. */
+async function shoot(page, { width = Infinity }, out, id) {
+	const clip = await page.locator("#view").boundingBox();
+	const png = join(out, `${id}.png`);
+	writeFileSync(png, await page.screenshot({ clip }));
+	const size = clip.width > width ? ["-resize", String(width), "0"] : [];
+	const quality = "-quiet -q 86 -m 6 -sharp_yuv".split(" ");
+	execFileSync("cwebp", [...quality, ...size, png, "-o", join(out, `${id}.webp`)]);
+	rmSync(png);
 }
 
 /** Run one step of a scene on the open page. */
@@ -85,6 +153,8 @@ async function runStep(page, step) {
 			[x, y],
 		);
 	if (verb === "wait") return page.waitForTimeout(value);
+	if (verb === "hold") return hold(page);
+	if (verb === "set") return setOnPage(page, value);
 	if (verb === "key") await page.keyboard.press(value);
 	else if (verb === "click") await page.mouse.click(...(await toPage(value)));
 	else if (verb === "mouse") await page.mouse.move(...(await toPage(value)));
@@ -294,23 +364,13 @@ async function photograph(chromium, url, scene, out) {
 			});
 		await page.addStyleTag({ content: "#perf, #topbar { display: none !important }" });
 		await page.waitForTimeout(1500);
-		for (const step of scene.steps) await runStep(page, step);
+		for (const step of scene.steps) {
+			if (step.shoot) await shoot(page, scene, out, step.shoot);
+			else await runStep(page, step);
+		}
 		await page.waitForTimeout(400);
 		if (scene.film) return await film(page, scene, out);
-		const clip = await page.locator("#view").boundingBox();
-		const png = join(out, `${scene.id}.png`);
-		writeFileSync(png, await page.screenshot({ clip }));
-		execFileSync("cwebp", [
-			"-quiet",
-			"-q",
-			"84",
-			"-m",
-			"6",
-			png,
-			"-o",
-			join(out, `${scene.id}.webp`),
-		]);
-		rmSync(png);
+		await shoot(page, scene, out, scene.id);
 	} finally {
 		await context.close();
 		rmSync(profile, { recursive: true, force: true });

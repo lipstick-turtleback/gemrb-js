@@ -181,9 +181,9 @@ export async function createSDLVideo(canvas, opts = {}) {
 		);
 	video.setDensePixels = setDensePixels;
 	/** How the next pictures are drawn (COPY_STYLE); false where the renderer has no such styles. */
-	video.setCopyStyle = (style, glow = null) => {
+	video.setCopyStyle = (style) => {
 		const { setCopyStyle } = video.renderer?.backend ?? {};
-		setCopyStyle?.(style, glow);
+		setCopyStyle?.(style);
 		return setCopyStyle !== undefined;
 	};
 	video.getStats = () => ({

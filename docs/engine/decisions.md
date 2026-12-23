@@ -629,3 +629,7 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - Both are switches of the page and off at first, like sharp text (owner request). The page wraps the one method that draws a creature, and the drawing layer does the rest in its shader, so the ported engine and driver stay as they are (rules 13 and 23).
   - The Enhanced Editions always draw half transparent shadows. They have no switch, and the screenshots of the original show it.
   - Options are read from `CFGCache`, as upstream does. A test must not supply a name that only the test knows.
+- **2026-12-23 · Soft edges redone, a glow that fades, and a switch for the foot circles (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - A close comparison of one held frame showed that round 131's soft edges did little at one pixel per texel and made things worse with **Sharp text** on: the shadow turned blocky and slopes got their steps back, because the shader skipped the smoothing that mode has. The new one follows the outline instead of the texels.
+  - Round 131's glow was the flat shape moved one pixel to four sides, a hard rim. A light has to reach past the creature's own picture, and the driver's scratch buffer is only cleared under that picture. So the glow is a sprite of its own, and walls hide it like any other.
+  - The circles also say who is selected. With them off, the glow does: it is dimmer for members who are not.

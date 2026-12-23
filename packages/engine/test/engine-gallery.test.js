@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { SAVE_RECIPES } from "../../../apps/game/debug-save-recipes.js";
-import { GALLERY, readScenes, writePictures } from "../../../tools/engine-gallery.mjs";
+import { GALLERY, picturesOf, readScenes, writePictures } from "../../../tools/engine-gallery.mjs";
 
 const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
 const scenes = all.filter((scene) => !scene.film);
@@ -14,13 +14,13 @@ const scenes = all.filter((scene) => !scene.film);
 test("every scene starts from a prepared save and has its picture", () => {
 	const saves = new Set(SAVE_RECIPES.map(({ id }) => id));
 	for (const { id, scenario } of all) assert.ok(saves.has(scenario), `${id}: no save ${scenario}`);
-	for (const { id } of scenes) {
+	for (const { id } of picturesOf(scenes)) {
 		assert.ok(existsSync(join(GALLERY, `${id}.webp`)), `${id}: no picture`);
 	}
 });
 
 test("no picture is left without its scene", () => {
-	const ids = new Set(scenes.map(({ id }) => id));
+	const ids = new Set(picturesOf(scenes).map(({ id }) => id));
 	const pictures = readdirSync(GALLERY).filter((name) => name.endsWith(".webp"));
 	assert.deepEqual(
 		pictures.filter((name) => !ids.has(name.slice(0, -5))),
@@ -45,4 +45,13 @@ test("a scene the runner cannot take is refused with its reason", () => {
 	assert.throws(() => read({ ...scene, film: { seconds: 600 } }), /not 1 to 30/);
 	const film = { seconds: 5, steps: [{ dance: 1 }] };
 	assert.throws(() => read({ ...scene, film }), /unknown step/);
+	const shots = [{ id: "b", title: "t" }];
+	const steps = [{ shoot: "b" }];
+	assert.deepEqual(
+		picturesOf(read({ ...scene, shots, steps })).map(({ id }) => id),
+		["b", "a"],
+	);
+	assert.throws(() => read({ ...scene, shots }), /never shoots 'b'/);
+	assert.throws(() => read({ ...scene, steps }), /no shot 'b'/);
+	assert.throws(() => read({ ...scene, shots: [{ id: "a", title: "t" }], steps }), /listed twice/);
 });

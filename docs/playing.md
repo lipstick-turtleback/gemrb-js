@@ -14,15 +14,15 @@ Chrome and Edge do not let any web page read `Program Files` on Windows, or `/Ap
 
 ### Controls around the game
 
-| Control                      | When to use it                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Game → Open another folder   | Switch to another installation. This closes the running game.                                                                        |
-| Game → Copy to browser       | When available, copy files into browser storage for later sessions. Movies and music are excluded. Check available disk space first. |
-| Game → Play the browser copy | Start the most recent browser copy without the folder. The welcome screen offers it too.                                             |
-| Load / Save                  | Open the game’s save slots. They appear once you are playing.                                                                        |
-| Settings                     | Change zoom, filter, sharp text, music or effects volume. Zoom and sound appear once a game is open. Press Escape to close.          |
-| Full screen                  | Fill the screen with the game. Press Escape to leave.                                                                                |
-| Debug (the beetle)           | Open the World, Lab and Log tools. The backtick key also toggles the drawer.                                                         |
+| Control                      | When to use it                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Game → Open another folder   | Switch to another installation. This closes the running game.                                                                           |
+| Game → Copy to browser       | When available, copy files into browser storage for later sessions. Movies and music are excluded. Check available disk space first.    |
+| Game → Play the browser copy | Start the most recent browser copy without the folder. The welcome screen offers it too.                                                |
+| Load / Save                  | Open the game’s save slots. They appear once you are playing.                                                                           |
+| Settings                     | Change zoom, filter, sharp text, soft edges, music or effects volume. Zoom and sound appear once a game is open. Press Escape to close. |
+| Full screen                  | Fill the screen with the game. Press Escape to leave.                                                                                   |
+| Debug (the beetle)           | Open the World, Lab and Log tools. **World** also has the creature glow and the foot circles. The backtick key toggles the drawer.      |
 
 Some buttons collapse to icons on smaller screens. Hover over an icon for its label. Watch the status line for loading progress and errors.
 
