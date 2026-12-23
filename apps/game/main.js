@@ -192,7 +192,7 @@ import {
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
-import { readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const canvas = document.getElementById("view");
 // The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
@@ -234,7 +234,8 @@ frameRateEl.addEventListener("change", () => {
 const sharpTextEl = document.getElementById("sharp-text");
 const SHARP_TEXT_KEY = "grb.sharpText";
 try {
-	sharpTextEl.checked = localStorage.getItem(SHARP_TEXT_KEY) === "1";
+	const choice = localStorage.getItem(SHARP_TEXT_KEY);
+	if (choice !== null) sharpTextEl.checked = choice === "1"; // else as the page has it
 } catch (error) {
 	mainLogger.warning("Config", "Could not read the sharp text choice: {}", error.message);
 }
@@ -247,7 +248,10 @@ sharpTextEl.addEventListener("change", () => {
 });
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
-const SHADER_STORAGE_KEY = "grb.shader";
+const SHADER_STORAGE_KEY = "grb.filter";
+/** The first pages stored the filter at every start, chosen or not. Theirs was this one. */
+const OLD_SHADER_KEY = "grb.shader";
+const OLD_FIRST_SHADER = "sharp-bilinear-simple";
 
 /** Persist the shader dropdown choice across reloads (best effort, logged on failure). */
 function persistShaderChoice(value) {
@@ -258,10 +262,11 @@ function persistShaderChoice(value) {
 	}
 }
 
-/** The last persisted shader choice ("off"/absent = none). */
+/** The filter the player chose last ("off" for none), or "" when they never did. */
 function persistedShaderChoice() {
 	try {
-		return localStorage.getItem(SHADER_STORAGE_KEY) ?? "";
+		const old = localStorage.getItem(OLD_SHADER_KEY) ?? "";
+		return localStorage.getItem(SHADER_STORAGE_KEY) ?? (old === OLD_FIRST_SHADER ? "" : old);
 	} catch (err) {
 		// rule 12: the shader choice silently falls back to the registry default.
 		mainLogger.event(
@@ -275,13 +280,12 @@ function persistedShaderChoice() {
 }
 
 /**
- * The filter to start with: `?shader=`, the player's last choice, or sharp bilinear. The frame
- * rarely fits the screen by a whole factor, and nearest scaling then draws letter strokes at
- * uneven widths.
+ * The filter to start with: `?shader=`, the player's last choice, or FSR (owner, 2026-12-23).
+ * The frame rarely fits the screen by a whole factor, and with no filter letter strokes then come
+ * out at uneven widths.
  */
 const firstShader = () =>
-	new URLSearchParams(location.search).get("shader") ??
-	(persistedShaderChoice() || "sharp-bilinear-simple");
+	new URLSearchParams(location.search).get("shader") ?? (persistedShaderChoice() || "fsr");
 
 /**
  * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
@@ -293,7 +297,6 @@ async function applyShaderPost(value) {
 	const log = (msg) => mainLogger.event(LOG_LEVEL.WARNING, "ShaderPost", {}, "{}", msg);
 	if (!value || value === "off") {
 		shaderPost?.setEnabled(false); // hide the overlay, never leave a frozen frame
-		persistShaderChoice("off");
 		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
 		return;
 	}
@@ -327,7 +330,6 @@ async function applyShaderPost(value) {
 				shaderPost.names.join(", "),
 			);
 		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("MASK_STRENGTH", 0.5)
-		persistShaderChoice(value);
 	} catch (error) {
 		log(`shader "${value}" failed to load: ${error.message}`);
 		if (shaderEl) shaderEl.value = "off";
@@ -344,6 +346,7 @@ if (shaderEl) {
 	}
 	shaderEl.value = firstShader(); // the settings tell the truth before a game is open
 	shaderEl.onchange = () => {
+		persistShaderChoice(shaderEl.value);
 		applyShaderPost(shaderEl.value);
 	};
 }
@@ -532,7 +535,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			worldMap,
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
-			iniText: readStoredConfig(),
+			iniText: readStoredConfig() ?? FIRST_CONFIG,
 		},
 		video,
 		makeMoviePlayer: createWebMovieFactory(

@@ -5,7 +5,7 @@
 //   -1   → feat 255 → out of range (Feat::count = 96), a silent no-op;
 //   -200 → feat 56  → word 1, bit 24 — a real feat, not a no-op and not a clamp.
 // A clamp or a signed comparison turns -200 into "no such feat", which is the bug FEAT-1
-// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7610`),
+// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7619`),
 // so all four accessors now narrow before the range check.
 import assert from "node:assert/strict";
 import test from "node:test";

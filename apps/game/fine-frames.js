@@ -2,11 +2,12 @@
 // docs/engine/mechanics/presentation/rendering.md § Creature edges).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { decodeRLEData, PixelFormat, Region } from "@grb/engine";
+import { createFrameBudget } from "./frame-budget.js";
 
 /** Pixels of the originals kept; each takes 4 bytes, and 16 more for its enlarged twin. */
 const KEPT_PIXELS = 2_000_000;
-/** Milliseconds a drawn frame may spend on new pictures; the rest are drawn as they are. */
-const BUDGET_MS = 4;
+/** Frames the graphics card may have to work on at once. */
+const UNDER_WAY = 24;
 
 /** The colours of a sprite as RGBA; null when the engine cannot read them. */
 function toRGBA(sprite, palette) {
@@ -181,18 +182,22 @@ export function enlarge(rgba, w, h) {
 	return out;
 }
 
-/** Enlarged frames in the colours of their owner, made when first shown. */
+/** Enlarged frames in the colours of their owner, made when first shown or shortly before. */
 export function createFineFrames(
 	video,
-	{ scale = enlarge, keptPixels = KEPT_PIXELS, now = () => performance.now() } = {},
+	{
+		scale = (rgba, w, h) => () => enlarge(rgba, w, h),
+		keptPixels = KEPT_PIXELS,
+		budget = createFrameBudget(),
+	} = {},
 ) {
 	const ids = new WeakMap();
 	const looks = new WeakMap(); // palette → { version, key }
 	const kept = new Map(); // in the order of use
+	const begun = new Map(); // key → { sprite, pixels, finish }, in the order of asking
 	let size = 0;
 	let nextId = 0;
-	let spent = 0;
-	let since = 0;
+	let looked = -1;
 	const lookOf = (palette) => {
 		const version = palette.getVersion?.()?.value ?? 0;
 		let look = looks.get(palette);
@@ -207,6 +212,48 @@ export function createFineFrames(
 		}
 		return look.key;
 	};
+	const keyOf = (sprite, palette) => {
+		if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nextId++);
+		const { x, y } = sprite.Frame;
+		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}`;
+	};
+	/** Take in one frame if it is ready. */
+	const collect = (key) => {
+		const { sprite, pixels, finish } = begun.get(key);
+		const { x, y, w, h } = sprite.Frame;
+		const dense = finish();
+		if (!dense) return;
+		begun.delete(key);
+		video.setDensePixels(pixels, 2, dense);
+		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
+		fine.renderFlags = sprite.renderFlags;
+		kept.set(key, fine);
+		size += w * h;
+		for (const [old, gone] of kept) {
+			if (size <= keptPixels || old === key) break;
+			kept.delete(old);
+			size -= gone.Frame.w * gone.Frame.h;
+			gone.dispose();
+		}
+	};
+	const begin = (key, sprite, palette, ahead) => {
+		if (begun.size >= UNDER_WAY || !budget.allows(ahead)) return false;
+		return budget.run(() => {
+			const pixels = toRGBA(sprite, palette);
+			if (!pixels) return false;
+			begun.set(key, { sprite, pixels, finish: scale(pixels, sprite.Frame.w, sprite.Frame.h) });
+			return true;
+		});
+	};
+	/** Once for each drawn picture: take in what the graphics card has finished. */
+	const collectAll = () => {
+		if (!begun.size || looked === budget.picture) return;
+		looked = budget.picture;
+		for (const key of begun.keys()) {
+			if (!budget.allows()) break;
+			budget.run(() => collect(key));
+		}
+	};
 	return {
 		get size() {
 			return size;
@@ -214,33 +261,22 @@ export function createFineFrames(
 		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. */
 		of(sprite, palette) {
 			if (!sprite?.pixels || !palette) return null;
-			if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nextId++);
-			const { x, y, w, h } = sprite.Frame;
-			const key = `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}`;
-			let fine = kept.get(key);
-			if (fine) {
-				kept.delete(key);
-				kept.set(key, fine);
-				return fine;
-			}
-			const start = now();
-			if (start - since > 16) [since, spent] = [start, 0];
-			if (spent > BUDGET_MS) return null;
-			const pixels = toRGBA(sprite, palette);
-			if (!pixels) return null;
-			video.setDensePixels(pixels, 2, scale(pixels, w, h));
-			fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
-			fine.renderFlags = sprite.renderFlags;
+			collectAll();
+			const key = keyOf(sprite, palette);
+			// without the shader a frame is ready at once
+			if (!kept.has(key) && !begun.has(key) && begin(key, sprite, palette, false))
+				budget.run(() => collect(key));
+			const fine = kept.get(key);
+			if (!fine) return null;
+			kept.delete(key);
 			kept.set(key, fine);
-			size += w * h;
-			for (const [old, gone] of kept) {
-				if (size <= keptPixels || old === key) break;
-				kept.delete(old);
-				size -= gone.Frame.w * gone.Frame.h;
-				gone.dispose();
-			}
-			spent += now() - start;
 			return fine;
+		},
+		/** Make a frame that will be shown soon. @returns {boolean} false to ask again later */
+		prepare(sprite, palette) {
+			if (!sprite?.pixels || !palette) return true;
+			const key = keyOf(sprite, palette);
+			return kept.has(key) || begun.has(key) || begin(key, sprite, palette, true);
 		},
 	};
 }

@@ -167,16 +167,17 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 ## Creature edges
 
-Four switches of the page (owner request; not in GemRB):
+Four switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
+switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
+- **Soft edges** (Settings › View, on at first) smooths the outline of people and monsters. With **Sharp text and lines**
   on it also draws their frames at twice the size.
-- **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
+- **Creature glow** (Debug › World › Overlays, on at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
   dims that circle (`Selectable.cpp:48`).
-- **Creature outline** (same place, off at first) draws a thin dark line along the edge of every creature, the dead
+- **Creature outline** (same place, on at first) draws a thin dark line along the edge of every creature, the dead
   included, over the seam between the drawn frame and the ground.
-- **Foot circles** (same place, on at first) shows or hides the circles on the ground. The mark on whoever is
+- **Foot circles** (same place, off at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 
 `apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and `Actor.drawCircle`, and names a `COPY_STYLE`
@@ -196,7 +197,7 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
 
 Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
 
-- Each frame is enlarged once, when it is first shown. The colors come from NNEDI3, the small neural network the
+- Each frame is enlarged once, shortly before it is first shown. The colors come from NNEDI3, the small neural network the
   page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
 - NNEDI3 knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried four
   pixels outwards, which is as far as it looks.
@@ -209,15 +210,22 @@ Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-fram
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
-- A frame of 100×100 takes about 4 ms, the first one longer while the shader is built. New twins get 4 ms of each drawn picture; the rest are drawn as they are and
-  follow in the next ones, so a crowd that comes into view does not stop the game.
+- The game never waits for the graphics card. A frame is handed over, and its result is taken in one to three
+  drawn pictures later. Reading it back at once used to hold up a tenth of all frames in a fight.
+- So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
+  until its twin arrives, for about a twentieth of a second.
+- Twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
+  only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
+  comes into view does not stop the game.
 - With one real pixel for each of the game's there is no room for a twin, and none is made.
 
 The glow is a picture, not a shader:
 
 - All parts of a creature are stamped into one mask, which is blurred three times (close to a Gaussian blur of
   2.4 pixels) and drawn under the creature. So body, weapon and helmet share one light that fades to nothing
-  six pixels out. Half transparent shadows give none.
+  six pixels out. The shadow, a part of the same frame, gives none.
+  It is known by its palette entry 1 (`Palette.cpp:78–83`), not by being transparent: the engine makes it so only
+  while it draws, and the glow comes first.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
 - Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
@@ -230,7 +238,7 @@ The outline is a picture too, made at twice the size:
   sides, 80% black at its darkest.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - Without **Sharp text and lines** the same line is averaged down to the game's pixels and looks softer.
-- One takes about half a millisecond to make. The last million pixels are kept, about 20 MB and as much again on the
+- One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the
   graphics card.
 
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
@@ -287,9 +295,9 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
   1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
   shrink it, which turned CRT scanlines into moiré.
-- **Default.** Without a saved choice the host uses `sharp-bilinear-simple`: whole-number enlargement,
-  then a smooth reduction to the display. The frame is rarely shown at a whole-number scale, and
-  nearest-pixel scaling then gives letters strokes of uneven width.
+- **Default.** Until the player picks a filter the host uses `fsr` (owner, 2026-12-23; before that
+  `sharp-bilinear-simple`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
+  and with no filter letters then get strokes of uneven width.
 - **Placement.** The overlay copies the canvas's rect inside the stage. The host
   letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
   without resizing it. The stage is observed as well as the canvas (HOST-4).

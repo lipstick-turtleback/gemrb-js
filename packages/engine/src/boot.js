@@ -3939,7 +3939,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:175) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
-		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11315),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11324),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -9017,6 +9017,10 @@ export async function bootEngine({
 	}
 	// Interface::TooltipBG canonical store (Interface.h:319)
 	setTooltipBackground(tooltipBackground);
+
+	// Every actor reads this one list, thousands of times a tick (ServiceCache.js). It is complete
+	// here; a write after this line throws instead of reaching some actors late.
+	Object.freeze(actorServices);
 
 	return {
 		scheduler,

@@ -444,8 +444,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:532`,
-`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:539`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:535`,
+`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:542`).
 
 ## Doc map
 

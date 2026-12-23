@@ -16,6 +16,7 @@ import {
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
 import { createFineFrames, enlarge } from "./fine-frames.js";
+import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
 
 export const GLOW = Object.freeze({
@@ -61,7 +62,13 @@ function blurTurned(from, to, w, h) {
 	}
 }
 
-/** Mark the solid pixels of one part of a creature; shadows are half transparent. */
+/** The palette entry of a creature's shadow, which is a part of its frames (Palette.cpp:78-83). */
+const SHADOW = 1;
+
+/**
+ * Mark the solid pixels of one part of a creature. Its shadow is known by its place in the palette:
+ * the engine makes that colour half transparent only when it draws, which is after the first glow.
+ */
 function stamp(mask, width, box, { sprite, palette, mirror }) {
 	const { w, h } = sprite.Frame;
 	const { format } = sprite;
@@ -76,7 +83,7 @@ function stamp(mask, width, box, { sprite, palette, mirror }) {
 		for (let y = 0, i = 0; y < h; y++)
 			for (let x = 0; x < w; x++, i++) {
 				const index = pixels[i];
-				if (format.HasColorKey && index === format.ColorKey) continue;
+				if (index === SHADOW || (format.HasColorKey && index === format.ColorKey)) continue;
 				if (!colors || colors[index * 4 + 3] >= 192) mask[at(x, y)] = 1;
 			}
 		return;
@@ -178,8 +185,18 @@ export function outlinePicture(shapes) {
 	return { frame, pixels, dense };
 }
 
+/** The frame an animation shows after `steps` more, as Animation::NextFrame counts (Animation.cpp:71-124). */
+export function frameAhead(anim, steps) {
+	const count = anim?.frames?.length;
+	if (!count) return null;
+	const index = (anim.frameIdx + steps) % count;
+	return anim.frames[anim.playReversed ? count - 1 - index : index];
+}
+/** Animation frames made ahead. One lasts about four drawn pictures, the graphics card needs one to three. */
+const AHEAD = 2;
+
 /** Draws pictures made of whole creatures and keeps the last ones: a walk repeats its few frames. */
-export function createPictures(video, picture, keptPixels) {
+export function createPictures(video, picture, keptPixels, budget = createFrameBudget()) {
 	const ids = new WeakMap();
 	let nextId = 0;
 	const kept = new Map(); // in the order of use
@@ -188,37 +205,55 @@ export function createPictures(video, picture, keptPixels) {
 		if (!ids.has(pixels)) ids.set(pixels, nextId++);
 		return ids.get(pixels);
 	};
+	/** The parts of a creature as they are `steps` animation frames from now. */
+	const shapesOf = (flags, parts, steps) => {
+		const shapes = [];
+		let key = "";
+		for (const part of parts ?? []) {
+			const sprite = steps ? frameAhead(part.first, steps) : part.first?.currentFrame?.();
+			if (!sprite?.format || !ArrayBuffer.isView(sprite.pixels)) continue;
+			const mirror = (sprite.renderFlags ^ flags) & MIRRORS;
+			const { x, y } = sprite.Frame;
+			key += `${idOf(sprite.pixels)},${x},${y},${mirror};`;
+			shapes.push({ sprite, palette: part.second ?? part.palette, mirror });
+		}
+		return { shapes, key };
+	};
+	/** The picture for `key`, made now if there is time for it; it becomes the last one used. */
+	const take = ({ shapes, key }, ahead) => {
+		let made = kept.get(key);
+		if (made) kept.delete(key);
+		else {
+			if (!shapes.length || !budget.allows(ahead)) return null;
+			made = budget.run(() => {
+				const { frame, pixels, dense } = picture(shapes);
+				if (dense && video.density > 1) video.setDensePixels(pixels, 2, dense);
+				size += frame.w * frame.h;
+				return video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
+			});
+		}
+		kept.set(key, made);
+		for (const [old, sprite] of kept) {
+			if (size <= keptPixels || old === key) break;
+			kept.delete(old);
+			size -= sprite.Frame.w * sprite.Frame.h;
+			sprite.dispose();
+		}
+		return made;
+	};
 	return {
 		get size() {
 			return size;
 		},
+		/** Make the picture for a coming frame. @returns {boolean} false to ask again later */
+		prepare(flags, parts, steps) {
+			const ahead = shapesOf(flags, parts, steps);
+			return !ahead.shapes.length || take(ahead, true) !== null;
+		},
+		/** Draws nothing when there was no time to make the picture; the next frames have it. */
 		draw(p, flags, parts, tint, color) {
-			const shapes = [];
-			let key = "";
-			for (const part of parts ?? []) {
-				const sprite = part.first?.currentFrame?.();
-				if (!sprite?.format || !ArrayBuffer.isView(sprite.pixels)) continue;
-				const mirror = (sprite.renderFlags ^ flags) & MIRRORS;
-				const { x, y } = sprite.Frame;
-				key += `${idOf(sprite.pixels)},${x},${y},${mirror};`;
-				shapes.push({ sprite, palette: part.second ?? part.palette, mirror });
-			}
-			if (!shapes.length) return;
-			let made = kept.get(key);
-			if (made) kept.delete(key);
-			else {
-				const { frame, pixels, dense } = picture(shapes);
-				if (dense && video.density > 1) video.setDensePixels(pixels, 2, dense);
-				made = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
-				size += frame.w * frame.h;
-			}
-			kept.set(key, made);
-			for (const [old, sprite] of kept) {
-				if (size <= keptPixels || old === key) break;
-				kept.delete(old);
-				size -= sprite.Frame.w * sprite.Frame.h;
-				sprite.dispose();
-			}
+			const made = take(shapesOf(flags, parts, 0), false);
+			if (!made) return;
 			// light keeps its colour in the dark; what hides or fades the creature stays in force
 			const own = (flags & ~(MIRRORS | BlitFlags.GREY | BlitFlags.SEPIA)) | BlitFlags.BLENDED;
 			const [r, g, b] = color;
@@ -227,8 +262,8 @@ export function createPictures(video, picture, keptPixels) {
 	};
 }
 
-export const createGlows = (video, keptPixels = KEPT_PIXELS) =>
-	createPictures(video, glowPicture, keptPixels);
+export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined) =>
+	createPictures(video, glowPicture, keptPixels, budget);
 
 /**
  * Draw creatures in the chosen style from now on.
@@ -240,12 +275,13 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS) =>
 export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
-	const glows = createGlows(video);
-	const lines = createPictures(video, outlinePicture, KEPT_LINES);
+	const budget = createFrameBudget();
+	const glows = createGlows(video, KEPT_PIXELS, budget);
+	const lines = createPictures(video, outlinePicture, KEPT_LINES, budget);
 	let refused = false;
 	// With more than one real pixel for each of the game's, the frames have twins that use them.
 	const scale = createNeuralScale((msg) => mainLogger.warning("CreatureEdges", "{}", msg));
-	const fine = video.density > 1 ? createFineFrames(video, { scale }) : null;
+	const fine = video.density > 1 ? createFineFrames(video, { scale, budget }) : null;
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;
 	if (fine)
@@ -254,6 +290,23 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 			if (twin) return this.blitGameSprite(twin, p, flags, tint);
 			return blit.call(this, sprite, palette, p, flags, tint);
 		};
+	const readied = new WeakMap(); // animation → the frame it was at when all of the next were there
+	/** Make what the creature shows next, so that it is there in time. */
+	const lookAhead = (flags, parts, glow, line) => {
+		const lead = parts?.[0]?.first;
+		if (!(lead?.frames?.length > 1) || readied.get(lead) === lead.frameIdx) return;
+		for (let steps = 1; steps <= AHEAD; steps++) {
+			let done = true;
+			if (refine)
+				for (const part of parts)
+					if (!fine.prepare(frameAhead(part.first, steps), part.second ?? part.palette))
+						done = false;
+			if (glow && !glows.prepare(flags, parts, steps)) done = false;
+			if (line && !lines.prepare(flags, parts, steps)) done = false;
+			if (!done) return;
+		}
+		readied.set(lead, lead.frameIdx);
+	};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		// a shadow has no edge to soften and nothing to glow
@@ -276,10 +329,12 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 					"This renderer cannot draw soft edges, glows or outlines",
 				);
 			}
-			refine = choice.soft && !refused;
+			refine = choice.soft && !refused && fine !== null;
 			const drawn = plain.call(this, p, flags, parts, tint);
-			if (choice.outline && tint?.a !== 0 && setStyle(COPY_STYLE.PLAIN))
+			const line = choice.outline && tint?.a !== 0 && setStyle(COPY_STYLE.PLAIN);
+			if (line)
 				lines.draw(p, tint.a < 255 ? flags | BlitFlags.ALPHA_MOD : flags, parts, tint, BLACK);
+			if (!refused && tint?.a !== 0) lookAhead(flags, parts, color !== null, line);
 			return drawn;
 		} finally {
 			refine = false;
@@ -298,15 +353,16 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	};
 }
 
-/** A checkbox whose choice is remembered; `forced` ("1" or "0" from the address) wins, `first` is its start. */
-function bindSwitch(id, key, forced, apply, first = "0") {
+/** A checkbox whose choice is remembered; `forced` ("1" or "0" from the address) wins. The page says how it starts. */
+function bindSwitch(id, key, forced, apply) {
 	const el = document.getElementById(id);
 	if (!el) {
 		mainLogger.error("CreatureEdges", "The page has no #{} switch", id);
 		return;
 	}
 	try {
-		el.checked = (forced ?? localStorage.getItem(key) ?? first) === "1";
+		const choice = forced ?? localStorage.getItem(key);
+		if (choice !== null) el.checked = choice === "1";
 	} catch (error) {
 		mainLogger.warning("CreatureEdges", "Could not read {}: {}", key, error.message);
 	}
@@ -336,6 +392,6 @@ export function bindCreatureEdges(video, params) {
 	const showCircles = (on) => {
 		choice.circles = on;
 	};
-	bindSwitch("creature-circles", "grb.creatureCircles", params.get("circles"), showCircles, "1");
+	bindSwitch("creature-circles", "grb.creatureCircles", params.get("circles"), showCircles);
 	return installCreatureEdges(video, choice);
 }

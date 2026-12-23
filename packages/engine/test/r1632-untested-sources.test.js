@@ -53,6 +53,42 @@ test("r1632 L-5: memoSvc rebuilds only when the services map changes (identity o
 	assert.equal(builds, 5, "second call with the same base is a hit");
 	layered({});
 	assert.equal(builds, 6, "a new base layer rebuilds");
+	// the layers of an actor: a change anywhere in the services reaches the top one,
+	// and the values are compared once for all three
+	let reads = 0;
+	const services = {
+		get a() {
+			return ++reads && value;
+		},
+	};
+	let value = 1;
+	const actor = { services };
+	const top = () => {
+		const low = memoSvc(actor, "low", null, () => ({ ...services }));
+		const mid = memoSvc(actor, "mid", low, () => ({ ...low }));
+		return memoSvc(actor, "top", mid, () => ({ ...mid }));
+	};
+	const before = top();
+	reads = 0;
+	assert.equal(top(), before);
+	assert.equal(reads, 1, "one look at the services, not one for each layer");
+	value = 2;
+	assert.equal(top().a, 2);
+	services.b = 7;
+	assert.equal(top().b, 7);
+	// a frozen list cannot change and is not looked at again; one with a getter still is
+	const frozen = { services: Object.freeze({ a: 1 }) };
+	const kept = memoSvc(frozen, "low", null, build);
+	assert.equal(memoSvc(frozen, "low", null, build), kept);
+	Object.freeze(services);
+	value = 3;
+	assert.equal(top().a, 3);
+	const late = { services: { a: 1 } };
+	const early = memoSvc(late, "low", null, build);
+	Object.freeze(late.services);
+	assert.equal(memoSvc(late, "low", null, build), early);
+	late.services = { a: 2 };
+	assert.notEqual(memoSvc(late, "low", null, build), early, "another list is another matter");
 });
 
 // ── core/Video/RgbaSurface.js ────────────────────────────────────────────────

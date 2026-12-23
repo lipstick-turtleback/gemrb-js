@@ -4,7 +4,9 @@ import test from "node:test";
 import { BlitFlags, Color, IE, Palette, PixelFormat, Point, Region, Sprite2D } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
 import {
+	bindCreatureEdges,
 	createGlows,
+	frameAhead,
 	GLOW,
 	glowFor,
 	glowPicture,
@@ -90,6 +92,43 @@ test("the circles have a switch of their own, whatever the glow does", () => {
 	assert.equal(log.length, 2);
 });
 
+test("a switch starts as the page has it, then as the player left it; the address wins", (t) => {
+	const ids = ["soft-edges", "creature-glow", "creature-outline", "creature-circles"];
+	const [soft, glow, , circles] = ids;
+	const start = (stored, search) => {
+		const page = {};
+		for (const id of ids)
+			page[id] = Object.assign(new EventTarget(), { checked: id !== "creature-circles" });
+		globalThis.document = { getElementById: (id) => page[id] };
+		globalThis.localStorage = {
+			getItem: (key) => stored[key] ?? null,
+			setItem: (key, value) => {
+				stored[key] = value;
+			},
+		};
+		bindCreatureEdges(creature(2).video, new URLSearchParams(search))();
+		return page;
+	};
+	const real = ["document", "localStorage"].map((name) => [
+		name,
+		Object.getOwnPropertyDescriptor(globalThis, name),
+	]);
+	t.after(() => {
+		for (const [name, old] of real)
+			if (old) Object.defineProperty(globalThis, name, old);
+			else delete globalThis[name];
+	});
+	const stored = {};
+	const on = (page) => ids.filter((id) => page[id].checked);
+	const page = start(stored, "");
+	assert.deepEqual(on(page), ids.slice(0, 3));
+	assert.deepEqual(stored, {}, "nothing is stored that nobody chose");
+	page[glow].checked = false;
+	page[glow].dispatchEvent(new Event("change"));
+	assert.deepEqual(on(start(stored, "")), [soft, "creature-outline"]);
+	assert.deepEqual(on(start(stored, "glow=1&circles=1&softedges=0&outline=0")), [glow, circles]);
+});
+
 test("the light fades step by step from the edge to nothing", () => {
 	const block = glowPicture([shape(picture(Array(20).fill("#".repeat(20))))]);
 	const out = Array.from({ length: REACH }, (_, i) => alphaAt(block, 20 + i, 10));
@@ -109,6 +148,18 @@ test("parts are one shape, each at its own place and mirrored as it is drawn", (
 		shape(picture(["......", "...###"]), BlitFlags.MIRRORX | BlitFlags.MIRRORY),
 	]);
 	assert.deepEqual(mirrored, plain);
+});
+
+test("a shadow is known by its place in the palette, before the engine has made it transparent", () => {
+	const early = ["ss##", "ssss"].map((row) => [...row].join(""));
+	const sprite = picture(early);
+	const usual = [glowPicture, outlinePicture].map((make) => make([shape(sprite)]));
+	sprite.format.palette.setColor(1, new Color(0, 0, 0, 255));
+	assert.deepEqual(
+		[glowPicture, outlinePicture].map((make) => make([shape(sprite)])),
+		usual,
+		"a glow made for the first frame of a creature is kept",
+	);
 });
 
 test("a creature's shadow does not shine", () => {
@@ -134,6 +185,39 @@ test("a glow is made once, and only so many are kept", () => {
 	assert.equal(glows.size, 2 * one);
 	assert.equal(draw(a), first);
 	assert.notEqual(draw(b), second);
+});
+
+test("the coming frames are the ones the animation will show", () => {
+	const frames = ["a", "b", "c"];
+	const ahead = (anim) => [1, 2].map((steps) => frameAhead(anim, steps));
+	assert.deepEqual(ahead({ frames, frameIdx: 1 }), ["c", "a"]);
+	assert.deepEqual(ahead({ frames, frameIdx: 1, playReversed: true }), ["a", "c"]);
+	assert.equal(frameAhead({ currentFrame: () => null }, 1), null);
+});
+
+test("glow and outline of the next frames are made before they are shown", () => {
+	const { Creature, video, actor, log } = creature(255);
+	const frames = ["#", "##", "###"].map((row) => picture([row]));
+	const first = {
+		frames,
+		frameIdx: 0,
+		currentFrame() {
+			return frames[this.frameIdx];
+		},
+	};
+	const made = [];
+	const { createSprite } = video;
+	video.createSprite = (frame, ...rest) => {
+		made.push(frame.w);
+		return createSprite(frame, ...rest);
+	};
+	installCreatureEdges(video, { soft: false, glow: true, outline: true, circles: true }, Creature);
+	actor.drawActorSprite(at, 0, [{ first }], LIT);
+	assert.equal(made.length, 6, "a glow and a line for each of three frames");
+	assert.equal(log.filter(([what]) => what === "glow").length, 2, "but only this one is drawn");
+	first.frameIdx = 1;
+	actor.drawActorSprite(at, 0, [{ first }], LIT);
+	assert.equal(made.length, 6);
 });
 
 test("the glow keeps its colour in the dark and hides and fades with its creature", () => {

@@ -9,6 +9,12 @@ const CONFIG_KEY = "grb.config.ini";
 /** The key used before the whole file was kept: a JSON object with about 30 of the settings. */
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
 
+/**
+ * What the page starts with when nothing was saved yet (owner, 2026-12-23): GemRB's defaults, with
+ * music and effects quieter than its 100. The engine takes every other value from `defaults.ini`.
+ */
+export const FIRST_CONFIG = "[Program Options]\nVolume Music = 50\nVolume SFX = 65\n";
+
 /** The old settings written into GemRB's defaults, which hold the section of each key. */
 function oldConfigText(json) {
 	const saved = JSON.parse(json);

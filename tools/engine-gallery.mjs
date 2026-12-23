@@ -322,6 +322,12 @@ async function photograph(chromium, url, scene, out) {
 			game: "/game",
 			scenario: scene.scenario,
 			shader: "off",
+			// what a scene does not name is off, whatever the page starts with
+			density: "1",
+			softedges: "0",
+			glow: "0",
+			outline: "0",
+			circles: "1",
 			...scene.params,
 		});
 		// The page builds the scenario's save and then reloads onto it, which holds two games in

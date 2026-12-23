@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames, enlarge } from "./fine-frames.js";
+import { createFrameBudget } from "./frame-budget.js";
 
 const INK = { ".": [0, 0, 0, 0], "#": [200, 40, 30, 255], o: [30, 60, 200, 255] };
 const paint = (rows) => Uint8Array.from([...rows.join("")].flatMap((c) => INK[c]));
@@ -72,6 +73,7 @@ test("a small picture after a large one is not disturbed by it", () => {
 	assert.deepEqual(enlarge(small, 2, 2), before);
 });
 
+/** While `card.busy`, the graphics card has nothing ready. Each frame takes `clock.step` ms. */
 function stage(keptPixels) {
 	const palette = new Palette();
 	palette.setColor(1, new Color(200, 40, 30, 255));
@@ -82,12 +84,19 @@ function stage(keptPixels) {
 			Object.assign(new Sprite2D(frame, pixels, format), { dispose: () => log.push("gone") }),
 	};
 	const clock = { time: 0, step: 0 };
-	const now = () => (clock.time += clock.step);
+	const card = { busy: false, begun: 0 };
+	const scale = (rgba, w, h) => {
+		card.begun++;
+		clock.time += clock.step;
+		return () => (card.busy ? null : enlarge(rgba, w, h));
+	};
+	const budget = createFrameBudget(() => clock.time);
 	const sprite = () => {
 		const format = PixelFormat.paletted8Bit(palette, true, 0);
 		return new Sprite2D(new Region(3, 4, 10, 10), new Uint8Array(100).fill(1), format);
 	};
-	return { palette, log, clock, sprite, fine: createFineFrames(video, { keptPixels, now }) };
+	const fine = createFineFrames(video, { keptPixels, scale, budget });
+	return { palette, log, clock, card, sprite, fine };
 }
 
 test("a frame is enlarged once for each set of colours, in its own place", () => {
@@ -126,4 +135,30 @@ test("a crowd does not hold up the picture: the rest waits for the next one", ()
 	clock.step = 0;
 	clock.time += 50;
 	assert.ok(crowd.every((frame) => fine.of(frame, palette)));
+});
+
+test("the game never waits for the graphics card: a frame is drawn as it is until its twin is there", () => {
+	const { palette, clock, card, sprite, fine } = stage(1000);
+	const frame = sprite();
+	card.busy = true;
+	for (let i = 0; i < 3; i++, clock.time += 17) assert.equal(fine.of(frame, palette), null);
+	assert.equal(card.begun, 1, "asked for once");
+	card.busy = false;
+	assert.ok(fine.of(frame, palette));
+});
+
+test("a coming frame is there when its turn comes, and only spare time is spent on it", () => {
+	const { palette, clock, card, sprite, fine } = stage(1000);
+	const [next, later, now] = [sprite(), sprite(), sprite()];
+	card.busy = true;
+	assert.equal(fine.prepare(next, palette), true);
+	card.busy = false;
+	clock.time += 17;
+	assert.ok(fine.of(next, palette));
+	assert.equal(card.begun, 1);
+	clock.time += 17;
+	clock.step = 3;
+	assert.equal(fine.prepare(later, palette), true);
+	assert.equal(fine.prepare(now, palette), false, "ask again later");
+	assert.ok(fine.of(now, palette), "what is shown now goes first");
 });

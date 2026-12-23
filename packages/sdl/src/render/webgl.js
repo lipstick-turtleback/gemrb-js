@@ -571,6 +571,7 @@ export function createWebGLBackend(opts) {
 	gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 	gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
 
+	const proven = { w: 0, h: 0 }; // the largest render target the card has accepted
 	return {
 		name: "webgl2",
 		maxTextureSize,
@@ -585,8 +586,13 @@ export function createWebGLBackend(opts) {
 				fbo = gl.createFramebuffer();
 				gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 				gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-				if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-					log(`webgl2: incomplete framebuffer for a ${w}x${h} target texture`);
+				// The answer waits for the graphics card, and walls ask for a new target every few
+				// drawn pictures. All targets are alike but for their size, so only a larger one can fail.
+				if (w * d > proven.w || h * d > proven.h) {
+					if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+						log(`webgl2: incomplete framebuffer for a ${w}x${h} target texture`);
+					else [proven.w, proven.h] = [Math.max(proven.w, w * d), Math.max(proven.h, h * d)];
+				}
 				gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
 				st.fbo = target?.fbo ?? null;
 			}

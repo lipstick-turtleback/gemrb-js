@@ -61,15 +61,24 @@ test("without a working shader the frames are still enlarged, and it is said onc
 		(message) => said.push(message),
 		() => {
 			tries++;
-			return () => {
+			return () => () => {
 				throw new Error("the context was lost");
 			};
 		},
 	);
 	const plain = enlarge(dot(), 3, 3);
-	assert.deepEqual(scale(dot(), 3, 3), plain);
-	assert.deepEqual(scale(dot(), 3, 3), plain);
+	assert.deepEqual(scale(dot(), 3, 3)(), plain, "lost while it was at work");
+	assert.deepEqual(scale(dot(), 3, 3)(), plain);
 	assert.equal(tries, 1);
 	assert.equal(said.length, 1);
 	assert.match(said[0], /without the neural shader: the context was lost/);
+});
+
+test("a frame is asked for again until the shader has it", () => {
+	let ready = null;
+	const scale = createNeuralScale(assert.fail, () => () => () => ready);
+	const finish = scale(dot(), 3, 3);
+	assert.equal(finish(), null);
+	ready = new Uint8Array(22 * 22 * 4).fill(9);
+	assert.deepEqual([...finish().subarray((2 * 6 + 2) * 4, (2 * 6 + 2) * 4 + 3)], [9, 9, 9]);
 });

@@ -6,16 +6,32 @@
 // capture `this`, so one copy per instance is enough; the cache is rebuilt whenever the injected
 // `services` object, a value inside it, or the layer below changes (checked without allocating).
 
+/** Service lists that can no longer change: frozen, and without a getter that could answer anew. */
+const settled = new WeakSet();
+function isSettled(src) {
+	if (settled.has(src)) return true;
+	if (!src || !Object.isFrozen(src)) return false;
+	if (Object.values(Object.getOwnPropertyDescriptors(src)).some(({ get }) => get)) return false;
+	settled.add(src);
+	return true;
+}
+
 /**
+ * The comparison takes about 6 µs for the 230 services of an actor. So the boot freezes that list
+ * when it is complete, and a frozen list is not compared again.
  * @param {object} owner the instance holding `services` and the cache slot
  * @param {string} slot property name for this layer's cache entry
- * @param {object|null} base the already-memoised layer below (identity-checked), or null
+ * @param {object|null} base the layer below as its own `memoSvc` returned it a moment ago, or null.
+ *   That call compared every value of the same `services`, and answers a new object after any
+ *   change, so a layer on top only compares the object: Actor.svc() reads the list once, not
+ *   three times (it was a fifth of a frame in a large fight).
  * @param {() => object} build builds the layer (called only on a miss)
  */
 export function memoSvc(owner, slot, base, build) {
 	const src = owner.services;
 	const c = owner[slot];
 	if (c && c.base === base && c.src === src) {
+		if (base || c.settled) return c.out;
 		let i = 0;
 		let ok = true;
 		for (const k in src) {
@@ -25,7 +41,10 @@ export function memoSvc(owner, slot, base, build) {
 			}
 			i++;
 		}
-		if (ok && i === c.keys.length) return c.out;
+		if (ok && i === c.keys.length) {
+			c.settled = isSettled(src); // frozen since this layer was built
+			return c.out;
+		}
 	}
 	const keys = [];
 	const vals = [];
@@ -34,6 +53,6 @@ export function memoSvc(owner, slot, base, build) {
 		vals.push(src[k]);
 	}
 	const out = build();
-	owner[slot] = { base, src, keys, vals, out };
+	owner[slot] = { base, src, keys, vals, out, settled: isSettled(src) };
 	return out;
 }
