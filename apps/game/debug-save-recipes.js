@@ -25,7 +25,7 @@ const HOUR = 4500; // game ticks (15 a second, 300 seconds an hour)
  * @property {number} [reputation] in tenths, as the game keeps it
  * @property {Record<string, number>} [globals]
  * @property {Record<string, number>} [areaVars]
- * @property {number[]} [journal] string references
+ * @property {[number, number][]} [journal] string reference and section
  * @property {number} [formation]
  * @property {Record<string, { xp?: number, hp?: number, dead?: boolean, items?: [string, number][],
  *   effects?: [number, number, number][], portrait?: string, stats?: Record<string, number> }>} [member]
@@ -162,7 +162,7 @@ export const SAVE_RECIPES = Object.freeze([
 	},
 	{
 		id: "tob-saradush",
-		about: "Throne of Bhaal: the siege of Saradush",
+		about: "Throne of Bhaal: the siege of Saradush; six soldiers attack at once, so pause first",
 		area: "AR5000",
 		campaign: "tob",
 		party: FIVE,
@@ -262,12 +262,21 @@ export const SAVE_RECIPES = Object.freeze([
 	},
 	{
 		id: "journal-and-time",
-		about: "day 12, several journal entries, another formation, area variables",
+		about: "day 12, open and done quests, a journal entry, another formation, area variables",
 		area: "AR0500",
 		party: FIVE,
 		day: 12,
 		hour: 6,
-		journal: [12345, 12346, 12347],
+		// real entries of GAELAN, RENAL, NALIA, SEWERM1 and JAHEIRAJ; section 1 quests, 2 done, 4 journal
+		journal: [
+			[96385, 1],
+			[34194, 1],
+			[10074, 1],
+			[34144, 1],
+			[47537, 2],
+			[47972, 2],
+			[47984, 4],
+		],
 		formation: 3,
 		globals: { CHAPTER: 3, DEBUG_SAVE: 77 },
 		areaVars: { DEBUG_AREA: 9 },

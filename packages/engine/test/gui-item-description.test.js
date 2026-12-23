@@ -165,8 +165,10 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 	};
 	assert.equal(cannotLearnSlotSpell(base(3, 0, 18, 1).svc, knownPc, "spcl301"), LSR_KNOWN);
 	// core+ difficulty: level above the intelligence bonus (LSR_LEVEL)
-	const weak = base(3, 0, 10, 3);
+	const weak = base(3, 0, 10, 2); // Core Rules, counted from 0 (DIFFSTART-2)
 	assert.equal(cannotLearnSlotSpell(weak.svc, weak.pc, "spcl301"), LSR_LEVEL);
+	const normal = base(3, 0, 10, 1);
+	assert.equal(cannotLearnSlotSpell(normal.svc, normal.pc, "spcl301"), LSR_OK);
 	// the wizard book for this level is full vs the INT bonus (LSR_FULL)
 	const full = base(3, 2, 18, 1);
 	assert.equal(cannotLearnSlotSpell(full.svc, full.pc, "spcl301"), LSR_FULL);

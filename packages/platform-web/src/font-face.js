@@ -21,6 +21,10 @@ export async function loadFontFace(bytes, pxSize, makeCanvas) {
 	const configure = () => {
 		ctx.font = font;
 		ctx.fontKerning = "normal";
+		// FreeType is asked for letters, never for ligatures (TTFFont.cpp:74–87,162–175). The game's
+		// fonts join `"s` into "š" and "aa" into "å", and a joined pair measures one letter short.
+		// Any letter spacing turns joining off, and it cancels out of the pair difference (LIGATURE-1).
+		ctx.letterSpacing = "0.001px";
 		ctx.textAlign = "left";
 		ctx.textBaseline = "alphabetic";
 	};

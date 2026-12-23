@@ -10,6 +10,7 @@
 // ActionsWindow.js carries its own SetupSpellIcons copy until this
 // module grows the real one (ledger note, core/GUIScript seams).
 
+import { CORE_RULES } from "../core/CharGen.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -238,7 +239,7 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	if (hasSpell(pc, bookType, level - 1, spellRef) !== -1) return LSR_KNOWN;
 	// core+ difficulties need enough intelligence for this level of spell
 	const intelligence = pc.getStat(IE.IE_INT);
-	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= 3;
+	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= CORE_RULES;
 	// GemRB.GetAbilityBonus (Spellbook.py:722, :729 → GUIScript.cpp:10373–10415 → Interface.cpp:3974–3980):
 	// the intmod table's column, NOT `Actor.getAbilityBonus`, which is the AD&D `stat/2-5` modifier and
 	// ignores the column — reading it here answered -5/-4 for every intelligence, so `known >= -4` was

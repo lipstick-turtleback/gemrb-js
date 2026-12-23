@@ -4,7 +4,7 @@
 // The writer is the engine's own (SaveGameIterator.cpp:387–450) and a save made here is opened by
 // the ordinary load path, so a test that starts from one also tests saving and loading.
 
-import { GEM_OK, IE, IF, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { BitOp, ControlStatus, GEM_OK, IE, IF, LOG_LEVEL, mainLogger } from "@grb/engine";
 import { createEffect } from "@grb/engine/core/Effect.js";
 import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
 import { applyEffect } from "@grb/engine/core/Interface.js";
@@ -136,12 +136,14 @@ export async function buildMoment(eng, recipe) {
 		applyMember(id, pc, change);
 	}
 
+	// As demo/SetupGame.py:18 does for a prepared party: without it nobody hits back (SIEGESAVE-1).
+	game.setControlStatus(ControlStatus.PARTY_AI, BitOp.OR);
 	game.partyGold = recipe.gold ?? 1000;
 	game.reputation = recipe.reputation ?? 100;
 	if (recipe.formation !== undefined) game.whichFormation = recipe.formation;
 	for (const [name, value] of Object.entries(recipe.globals ?? {})) game.locals.set(name, value);
 	for (const [name, value] of Object.entries(recipe.areaVars ?? {})) map.locals.set(name, value);
-	for (const strRef of recipe.journal ?? []) game.addJournalEntry(strRef, -1, 0);
+	for (const [strRef, section] of recipe.journal ?? []) game.addJournalEntry(strRef, section, 0);
 	return map;
 }
 

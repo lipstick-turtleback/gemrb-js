@@ -8164,7 +8164,12 @@ export async function bootEngine({
 		return true;
 	}
 
-	function loadGamActors(records, label) {
+	/**
+	 * GAMImporter::GetActor (GAMImporter.cpp:460–467): a member is read with their party slot, which
+	 * picks the file type of their AI script (CREImporter.cpp:736). Read without it, every member
+	 * lost the script on each load, and party AI did nothing for them (SAVEAI-1).
+	 */
+	function loadGamActors(records, label, isInParty) {
 		return Promise.all(
 			records.map(async (record) => {
 				try {
@@ -8173,7 +8178,9 @@ export async function bootEngine({
 								parseCre({ name: record.creResRef || "GAM creature", bytes: record.embeddedCre }),
 							)
 						: await cache.prefetchCreature(record.creResRef);
-					const actor = parsed && importCreature(parsed, actorServices, { deferItemExpiry: true });
+					const inParty = isInParty ? (record.partyOrder + 1) & 0xff : 0;
+					const options = { deferItemExpiry: true, inParty };
+					const actor = parsed && importCreature(parsed, actorServices, options);
 					if (!actor) throw new Error("CRE resource missing or invalid");
 					return actor;
 				} catch (err) {
@@ -8536,8 +8543,8 @@ export async function bootEngine({
 		// and need the reset first (PR57-1).
 		resetForLoad();
 		const [party, actors] = await Promise.all([
-			loadGamActors(gam.party, "Party"),
-			loadGamActors(gam.npcs, "Campaign"),
+			loadGamActors(gam.party, "Party", true),
+			loadGamActors(gam.npcs, "Campaign", false),
 		]);
 		await prepareNpcReplacements(actors);
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
@@ -8636,8 +8643,8 @@ export async function bootEngine({
 		}
 		resetForLoad();
 		const [party, actors, auxiliary] = await Promise.all([
-			loadGamActors(gam.party, "Party"),
-			loadGamActors(gam.npcs, "Campaign"),
+			loadGamActors(gam.party, "Party", true),
+			loadGamActors(gam.npcs, "Campaign", false),
 			readSaveAux(archive),
 		]);
 
@@ -9349,7 +9356,7 @@ export async function bootEngine({
 		},
 		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */
 		// LUCommon.py:434–436 reads both gates off the GUI dictionary
-		// (`Difficulty Level` >= 3 and not `Maximum HP`); the old options hard-coded
+		// (`Difficulty Level` >= CORE_RULES and not `Maximum HP`); the old options hard-coded
 		// `maximumHP: true`, so this path could never roll while the GUIScripts path could
 		// (wave-8 #15 / w9-ui residual, fixed r1641).
 		prepareLevelUp: prepareLevelUpSeam,

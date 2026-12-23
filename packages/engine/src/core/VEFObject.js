@@ -243,7 +243,10 @@ export class VEFObject {
 		this.init();
 		if (!stream) return;
 		const sig = stream.read(8);
-		if (String.fromCharCode(...sig) !== "VEF V1.0") {
+		// Port deviation (rule 25; VEFSIG-1): VEFObject.cpp:241 wants "VEF V1.0", but the only two
+		// files BG2:EE ships (SPCOMEX, FDAWNX) leave the version zero, so neither effect ever played.
+		// Their header and entries are the documented ones (IESDP vef_v1.htm).
+		if (!["VEF V1.0", "VEF \0\0\0\0"].includes(String.fromCharCode(...sig))) {
 			Log(LogLevel.ERROR, "VEFObject", "Not a valid VEF File: {}", this.ResName); // VEFObject.cpp:242
 			return;
 		}

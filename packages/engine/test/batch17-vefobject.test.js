@@ -84,13 +84,13 @@ test("Load2DA builds entries from the table rows (VEFObject.cpp:169–199)", () 
 
 // ── LoadVEF ─────────────────────────────────────────────────────────────────
 
-const buildVEF = () => {
+const buildVEF = (signature = "VEF V1.0") => {
 	const bytes = [];
 	const str = (s, n) => {
 		for (let i = 0; i < n; i++) bytes.push(i < s.length ? s.charCodeAt(i) : 0);
 	};
 	const u32 = (v) => bytes.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
-	str("VEF V1.0", 8);
+	str(signature, 8);
 	u32(24); // offset1 (header = 8 + 16)
 	u32(1); // count1
 	u32(24 + 224); // offset2
@@ -114,6 +114,15 @@ test("LoadVEF parses the binary schedule (VEFObject.cpp:226–256)", () => {
 	assert.equal(vef.entries[0].resourceName, "ANIM");
 	assert.equal(vef.entries[0].length, 100);
 	assert.equal(vef.entries[0].type, VEFTypes.VVC);
+});
+
+test("LoadVEF takes the blank version of BG2:EE's own two files (VEFSIG-1)", () => {
+	const vef = new VEFObject(null, { game: game(0) });
+	vef.loadVEF(buildVEF("VEF "));
+	assert.equal(vef.entries.length, 1);
+	const other = new VEFObject(null, { game: game(0) });
+	other.loadVEF(buildVEF("VEF V2.0"));
+	assert.equal(other.entries.length, 0, "another version is still refused");
 });
 
 test("LoadVEF rejects a bad signature (VEFObject.cpp:236)", () => {

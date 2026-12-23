@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { extToType, GA, IE } from "@grb/engine";
+import { ControlStatus, extToType, GA, IE } from "@grb/engine";
 import { SLOT } from "@grb/engine/core/Inventory.js";
 import { LSR_FAILED, LSR_OK } from "@grb/engine/core/Spellbook.js";
 import { learnFromScroll } from "../../packages/engine/src/GUIScripts/Spellbook.js";
@@ -173,6 +173,15 @@ test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
 	const tob = await enter("tob-pocket-plane");
 	assert.equal(tob.game.expansion, 5);
 	assert.equal(tob.game.getGlobal("INTOB"), 1);
+
+	// SAVEAI-1: FIGHTER1 exists only as an AI script (.BS), CLERIC1 as both kinds with different
+	// rules, so a member read as an outsider has no script or the wrong one. Only an engine that did
+	// not build the party shows it: the builder still holds the scripts in its cache.
+	const rules = (name) =>
+		tob.game.pcs.find((pc) => pc.getName() === name)?.Scripts[4]?.script?.responseBlocks.length;
+	assert.deepEqual([rules("Brogan"), rules("Aelis")], [4, 15]);
+	// SIEGESAVE-1: a prepared party acts by itself, as a party made by the dev start does
+	assert.equal(tob.game.controlStatus & ControlStatus.PARTY_AI, ControlStatus.PARTY_AI);
 	tob.close?.();
 });
 

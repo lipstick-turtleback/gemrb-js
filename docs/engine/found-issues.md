@@ -287,7 +287,7 @@ every live mask equals `WED cells × 2 + 1`.
 
 The round-39 lane saw AR0602's 30 animation records come back in a different order after a
 save and reload, and suspected the load's second `parseAreEntities` pass. That pass
-(`boot.js:8424–8431`) decodes the saved area and **discards** the result — it touches no map.
+(`boot.js:8431–8438`) decodes the saved area and **discards** the result — it touches no map.
 
 The real cause is the oracle's own insertion law. `Map::AddAnimation` (`Map.cpp:1588–1598`)
 scans from the front and stops at the first element whose `GetHeight()` is _not_ smaller,
@@ -1156,7 +1156,7 @@ sort-caption hide stays as a recorded deviation.
 
 | id             | Sev | Port location                   | Oracle cite          | Finding                                                                                                                                                                                                                                                                                                    | Status                    |
 | -------------- | --- | ------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| JRNL-SORTCAP-1 | P4  | `GUIScripts/GUIJRNL.js:242–248` | `GUIJRNL.py:206–211` | The port hides control `0x1000000a` when it shares a rect with control 5, and the shipped `GUIJRNL.CHU` puts both at `{321,95}`, so the sort caption never draws where upstream overprints it. Test-pinned in `apps/game/hud-entergame.test.js`; the deviation now has its `decisions.md` entry (rule 25). | open (recorded deviation) |
+| JRNL-SORTCAP-1 | P4  | `GUIScripts/GUIJRNL.js:245–251` | `GUIJRNL.py:206–211` | The port hides control `0x1000000a` when it shares a rect with control 5, and the shipped `GUIJRNL.CHU` puts both at `{321,95}`, so the sort caption never draws where upstream overprints it. Test-pinned in `apps/game/hud-entergame.test.js`; the deviation now has its `decisions.md` entry (rule 25). | open (recorded deviation) |
 
 ## 2026-12-16T07:10Z · Round 10 — progression, rest, healing and fatigue
 
@@ -1173,7 +1173,7 @@ one home, not two.
 | id    | Sev | Port location                                                                  | Oracle cite      | Finding                                                                                                                                                                                                                                                                                                                                   | Status                                                       |
 | ----- | --- | ------------------------------------------------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | R-03  | P4  | `core/Scriptable/Actor.js` `fatiguePeriods`                                    | `Actor.cpp:3188` | The oracle's `FatigueDiff` is an `ieDword` built from two `tick_t` quotients (`globals.h:160`: `unsigned long` — 64-bit on LP64, 32-bit on LLP64) and truncated **once**, after the subtraction; the port truncates each quotient to 32 bits then subtracts. Observable only when `GameTime < lastRested` (the rest-until-healed replay). | open (suspect; the oracle itself is platform-dependent here) |
-| PRG-3 | P3  | `core/CharGen.js:738,813,833,981` and `GUIScripts/LUCommon.js:174,246,282,315` | `LUCommon.py`    | One oracle law with two live homes: level-up calls the core copy, chargen the GUI copy. Numeric divergence disproven over 16 `Setup*` vectors, but rules 4/11 want one canonical home.                                                                                                                                                    | open (duplication)                                           |
+| PRG-3 | P3  | `core/CharGen.js:746,821,841,989` and `GUIScripts/LUCommon.js:174,246,282,315` | `LUCommon.py`    | One oracle law with two live homes: level-up calls the core copy, chargen the GUI copy. Numeric divergence disproven over 16 `Setup*` vectors, but rules 4/11 want one canonical home.                                                                                                                                                    | open (duplication)                                           |
 
 ## 2026-12-16T06:10Z · Round 9 — the melee round: swing → HP loss
 

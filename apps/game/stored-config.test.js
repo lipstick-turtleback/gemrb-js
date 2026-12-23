@@ -38,7 +38,7 @@ test("a setting changed on the settings page is still changed after a reload", {
 	const first = await boot(readStoredConfig(storage));
 	assert.equal(first.dictionary.get("Maximum HP"), 0);
 	// DIFFSTART-1: a game nobody has configured starts at Core Rules, not at the easiest level.
-	assert.equal(first.game.difficulty, 3);
+	assert.equal(first.game.difficulty, 2);
 	first.dictionary.set("Maximum HP", 1);
 	first.setGameplayOption("Difficulty Level", 4);
 	assert.equal(writeStoredConfig(first.getConfigText(), storage), true);
@@ -59,7 +59,7 @@ test("settings stored by an older version are taken over", () => {
 	assert.match(text, /^Volume Music = 35$/mu);
 	assert.match(text, /^Weather = 1$/mu, "a value the old reader refused stays at the default");
 	assert.match(text, /^\[Game Options\]$/mu);
-	assert.match(text, /^Difficulty Level = 3$/mu, "the unset 0 of the old store is no choice");
+	assert.match(text, /^Difficulty Level = 2\b/mu, "the unset 0 of the old store is no choice");
 });
 
 test("a storage that refuses is reported, not thrown", () => {

@@ -529,7 +529,8 @@ GetStartOffset(caster)`, replan (:874–889).
   `SetPalette` (:1514–1523); `PEF_TRAIL` → oriented; walls:
   `SetDefaultDuration(duration − GameTime)` + `SetSound(P_HOLD, AreaSound)`
   (:1532–1534), else PlayOnce; VEF (not bare vvc) added to the area
-  (:1540–1544); BG2 comet `SPCOMEX1` twin hack (:1548–1555).
+  (:1540–1544). BG2:EE ships two VEF files, SPCOMEX and FDAWNX, and both leave the version blank.
+  `VEFObject.cpp:241` refuses them; the port reads them (rule 25, VEFSIG-1). BG2 comet `SPCOMEX1` twin hack (:1548–1555).
 - `GetNextExplosionState` (:1715–1805): null Extension → EXPIRED; StopSound +
   UpdateChildren (:1721–1722); delay ticks and for LINE re-runs LineTarget
   every 5 GameTime (:1725–1734); explosion-count decrement (:1738–1739);

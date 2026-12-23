@@ -35,7 +35,10 @@ import { isBG2EE } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
+/** core->Time.defaultTicksPerSec (Interface.h): a journal entry is stamped in ticks. */
+const TICKS_PER_SECOND = 15;
 // GUIJRNL.py:15–20 — module state, exactly like the Python globals.
+
 let section = 1; // Quests
 let chapter = 0;
 let order = 0;
@@ -346,7 +349,10 @@ export function addUserEntry(svc, entry = null) {
 
 	// title: the current date
 	const title = window.getControl(0x10000005);
-	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.GetGameTime?.() ?? 0, svc));
+	// Port deviation (rule 25; NOTETIME-1): GUIJRNL.py:158 passes GemRB.GetGameTime(), which is in
+	// seconds (GUIScript.cpp:4779), to a function that counts ticks, so day 12 read "Day 0".
+	const now = (svc.GetGameTime?.() ?? 0) * TICKS_PER_SECOND;
+	if (title) title.setText(getGameTime(entry?.GameTime ?? now, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
 	// Port deviation (owner directive, rule 25; NOTEDATE-1): the CHU prints this date in the
 	// near-black ink of the journal's parchment, but here it stands on the window's dark top bar.

@@ -129,4 +129,8 @@ HOUR = hours mod 24                                    # mod is non-negative
 
 Set GAMEDAYS in BG2 and GAMEDAY in BG1, IWD and IWD2 to the elapsed days. Resolve string 15980 after setting tokens and DAYANDMONTH. The start offset is added after the modulo, with no second wrap. At tick 112500 the elapsed date is day 1, hour 1. At tick 39420000 the year advances and the day remainder returns to zero. The [year-table test](../../../tests/scripting/journal.year-table.test.js) reads the seed out of all four timeline scripts and pins the pre-division, while it also pins the three constants on both ends.
 
+**Port deviation (rule 25, NOTETIME-1).** The page for a user note shows the current time.
+`GUIJRNL.py:158` gives `GemRB.GetGameTime()`, which is seconds, to a function that divides ticks, so a
+note written on day 12 was headed "Day 0". The port multiplies by the 15 ticks of a second first.
+
 See GUIScripts/bg1/GUIJRNL.py:26–27,61–77, GUIScripts/iwd/GUIJRNL.py:28–29,62–76 and GUIScripts/bg2/GUIJRNL.py:30–31,97–122,194–248. The port's [BG2 view](../../../../packages/engine/src/GUIScripts/GUIJRNL.js) also moves the sort caption onto its button when the authored label overlaps the chapter. The tests cover the calendar and record APIs, without visually validating journal windows in a retail executable.

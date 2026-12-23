@@ -416,10 +416,10 @@ for (const [edition, install, env] of [
 		// (OPT-27-1, r2117); a save-file diff that shows 0 is upstream-identical.
 		assert.equal(ref("Keyboard Scroll Speed"), 0);
 		stepSlider(gameplay.getControl(12));
-		// The slider starts from the store the engine reads: `Difficulty Level` is 3 in this
-		// install's config at boot, so one step lands on 4 (`Actor.cpp:1600–1601`; the field
+		// The slider starts from the store the engine reads: `Difficulty Level` is 2, Core
+		// Rules, at boot (DIFFSTART-2), so one step lands on 3 (`Actor.cpp:1600–1601`; the field
 		// used to start at 0 and disagree with the dictionary — R15-2, r2105).
-		assert.equal(eng.game.difficulty, 4);
+		assert.equal(eng.game.difficulty, 3);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
 		pressOption(gameplay.getControl(6));

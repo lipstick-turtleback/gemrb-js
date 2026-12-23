@@ -198,7 +198,11 @@ test("OPT-27-2: gameplayOptionDefaults matches unhardcoded/shared/defaults.ini",
 	}
 	assert.equal(compared, 32, "32 of the object's keys are defaults.ini rows");
 	assert.equal(gameplayOptionDefaults["Mouse Scroll Speed"], 15, "defaults.ini:367");
-	assert.equal(gameplayOptionDefaults["Difficulty Level"], 3, "defaults.ini:352");
+	assert.equal(
+		gameplayOptionDefaults["Difficulty Level"],
+		2,
+		"Core Rules, counted from 0 (DIFFSTART-2)",
+	);
 	assert.equal(gameplayOptionDefaults["Auto Pause Center"], 1, "defaults.ini:343");
 });
 

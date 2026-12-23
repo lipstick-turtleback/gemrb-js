@@ -45,6 +45,10 @@ It consumes each closing `CR` separately (`GameScript.cpp:1830–1847`).
 `ScriptRuntime` supplies the stream and owns the reference-counted cache.
 The cache compares resrefs case-insensitively and shares entries between
 BCS and BS requests. Slot 4 selects the BS type for a party AI request.
+A saved member therefore has to be read with their party slot (`GAMImporter.cpp:460–467`,
+`CREImporter.cpp:736`). The port read them without it, so after each load `FIGHTER1` was missing and
+`CLERIC1` was the shorter BCS of that name (SAVEAI-1, fixed r2209). The shared cache hides this in an
+engine that built the party itself, so the test loads the save in a second one.
 A missing or invalid resource leaves the slot inert and is retried on a
 later load. Clearing a slot with an empty name or `NONE` releases its
 reference. Library mode allows `NONE` as a resource name

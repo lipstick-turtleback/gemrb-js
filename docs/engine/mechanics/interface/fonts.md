@@ -236,6 +236,9 @@ line.length−1` the code assigns `linePos =` first non-whitespace **and only
   the line (LASTWORD-1). A TrueType glyph carries the font's own left offset and
   `advance`, where upstream moves the pen by the ink width (TTFFont.cpp:110,
   LETTERSPACE-1). A BAM glyph's advance is its width, as upstream.
+  The browser measures each pair of letters on a canvas. The game's fonts join some pairs into one
+  sign (`"s` becomes š, `aa` becomes å), and the narrower joined sign pulled the letters onto each
+  other. A letter spacing of 0.001 px turns the joining off (`font-face.js`, LIGATURE-1).
 - `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
   `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
   forced → truncate `word = word.substr(0, numChars)` and end; otherwise

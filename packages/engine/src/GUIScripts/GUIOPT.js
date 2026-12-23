@@ -42,9 +42,9 @@ export const gameplayOptionDefaults = Object.freeze({
 	// table used to carry (OPT-27-2, r2117).
 	"Mouse Scroll Speed": 15,
 	"Keyboard Scroll Speed": 64,
-	// unhardcoded/shared/defaults.ini:352 — "Core Rules" is 3, and a fresh game starts there
-	// (Actor.js:301's Difficulty.Hard note is the same value).
-	"Difficulty Level": 3,
+	// Core Rules: the slider counts from 0. Upstream's defaults.ini:42 says 3, which is Hard
+	// (DIFFSTART-2; the vendored table carries the same correction).
+	"Difficulty Level": 2,
 	"Always Dither": 0,
 	Gore: 0,
 	Infravision: 1,

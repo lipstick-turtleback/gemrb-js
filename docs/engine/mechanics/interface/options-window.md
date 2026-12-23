@@ -88,8 +88,25 @@ A slider's `OnChange` is an action, and it is the only writer of anything live:
 `Difficulty Level` is an index into `difficulty.2da` (0 = easiest). The gameplay page binds it to a
 slider whose factor is 1, locks it under Nightmare Mode (`GUIOPT.py:310–313`), and the core maps it to
 `CFGCache.gameDifficulty = value + 1` (`Actor.cpp:1609–1613`). Two places deliberately **write** it
-back: Nightmare Mode (`:1595`) and Story Mode turning on (`:1605`). Because `LUCommon.py:434–436` gates
-the level-up HP roll on `>= 3`, a wrong value there is a gameplay bug, not a cosmetic one.
+back: Nightmare Mode (`:1595`) and Story Mode turning on (`:1605`). `LUCommon.py:434–436` gates
+the level-up HP roll on it, so a wrong value there is a gameplay bug, not a cosmetic one.
+
+| Value | Level      | Enemy damage | HP rolls and learning from scrolls |
+| ----- | ---------- | ------------ | ---------------------------------- |
+| 0     | Easy       | half         | maximum, always learned            |
+| 1     | Normal     | −25%         | maximum, always learned            |
+| 2     | Core Rules | as rolled    | rolled                             |
+| 3     | Hard       | +50%         | rolled                             |
+| 4     | Insane     | double       | rolled                             |
+
+**Port deviation (rule 25, DIFFSTART-2).** Upstream's own files count this value in two ways. The C++
+code and the slider count from 0. `defaults.ini:42` (`Difficulty Level = 3`), `LUCommon.py:434` and
+`Spellbook.py:728` count from 1 and mean Core Rules by 3. So a new game started on Hard, with enemies
+doing half as much damage again, and Core Rules gave the easy hit points and the easy scroll limit. The
+game settles the scale: its `UI.MENU` names 2 "Core Rules" (`getDifficulty`), and string 18020 lists
+the effects in the table. The default is 2 and both gates use `CORE_RULES` (`core/CharGen.js`). The
+vendored `defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. A browser that already stored
+the old default keeps it: the stored 3 cannot be told from a choice.
 
 ## Feedback level, autopause and the option rows
 
@@ -116,7 +133,7 @@ splits the two:
   (CONFSTORE-1). Before, about 30 settings were kept, and a change to Cheats, Maximum HP or HP Over
   Head was gone after a reload.
 - The first `Game` is built before its difficulty service exists and held 0. Boot now sets it from
-  the dictionary, where the default is 3, Core Rules (DIFFSTART-1). The old store could save that 0
+  the dictionary, where the default is 2, Core Rules (DIFFSTART-1, DIFFSTART-2). The old store could save that 0
   as if it had been chosen, so a stored 0 is dropped when the old settings are taken over.
 
 ## Deviations and known gaps
