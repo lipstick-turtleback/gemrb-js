@@ -73,6 +73,8 @@ vec4 softened() {
 	for (int y = -2; y <= 2; y++) {
 		for (int x = -2; x <= 2; x++) {
 			ivec2 q = t + ivec2(x, y);
+			// A piece of a large creature goes on past its border, where the next one begins.
+			if (u_style == 3) q = clamp(q, ivec2(0), size - 1);
 			vec4 c = vec4(0.0);
 			if (q.x >= 0 && q.y >= 0 && q.x < size.x && q.y < size.y) c = texelFetch(u_tex, q, 0);
 			vec2 d = vec2(x, y) - f;
@@ -117,13 +119,16 @@ vec4 blended() {
 }
 
 void main() {
-	if (u_style == 1) o_color = softened() * v_color;
+	if (u_style == 1 || u_style == 3) o_color = softened() * v_color;
 	else if (u_style == 2) o_color = blended() * v_color;
 	else o_color = texture(u_tex, v_uv) * v_color;
 }`;
 
-/** How a copy shows a picture: as it is, with a softened rim, or without steps between its pixels. */
-export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2 });
+/**
+ * How a copy shows a picture: as it is, with a softened rim, without steps between its pixels, or as a
+ * piece of a larger one: a softened rim, but not where it touches the picture's border.
+ */
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2, PIECE: 3 });
 
 /** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
 const REPLACE = Object.freeze({

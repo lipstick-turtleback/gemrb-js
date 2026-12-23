@@ -105,7 +105,7 @@ function thenAndNow() {
 		top += height + gap;
 		return row;
 	}).join("");
-	const tags = `<b style="left:18px;top:18px">1024×768, no filter</b><b style="left:${half + gap + 18}px;top:18px">4K, sharp text and lines, soft edges, FSR</b>`;
+	const tags = `<b style="left:18px;top:18px">As in 2000: 1024×768, no filter</b><b style="left:${half + gap + 18}px;top:18px">Now, on a 4K screen</b>`;
 	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
 }
 

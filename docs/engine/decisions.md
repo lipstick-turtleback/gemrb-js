@@ -666,3 +666,7 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - Enlarged creature frames are fetched from the graphics card when they are ready, and the next two of each animation are begun ahead (FRAMEWAIT-1).
   - A visitor who chose nothing starts with FSR, sharp text and lines, soft edges, glow and outline on, foot circles off, music at 50% and effects at 65%. Choices made earlier stay. The filter used to be stored at every start, so a stored `sharp-bilinear-simple` does not count as a choice.
   - Gallery scenes name every switch, so the committed pictures do not depend on how the page starts.
+- **2026-12-23 · No light behind a creature, and "then and now" with the first settings (owner request and report).** [Creature edges](mechanics/presentation/rendering.md)
+  - The README's comparison now shows the plain look of 2000 on the left and the settings the page starts with on the right.
+  - Taking it showed thin lines across the red dragon and a pale patch on its body (GLOWSEAM-1). The glow was painted behind the whole body and shone through wherever that is half transparent. It is hollow now, but for a rim of two pixels.
+  - A dragon is drawn in pieces, and each faded at its border. `COPY_STYLE.PIECE` lets a piece go on past its border. It is used only where the frames of a creature meet and none overlap: a shield or a mace really ends at its border and looked cut off.

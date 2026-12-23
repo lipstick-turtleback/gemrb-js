@@ -134,7 +134,7 @@ function createShader(log) {
 /**
  * How frames are enlarged: colours by NNEDI3, the outline by `enlarge`, which keeps slopes straighter.
  * Where the shader cannot run, `enlarge` does both. The shader is built with the first frame.
- * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null} starts a frame; the
+ * @returns {(rgba: Uint8Array, w: number, h: number, piece?: boolean) => () => Uint8Array|null} starts a frame; the
  *   answer gives the picture, or null while the graphics card is still at it
  */
 export function createNeuralScale(log, create = createShader) {
@@ -150,7 +150,7 @@ export function createNeuralScale(log, create = createShader) {
 			return null;
 		}
 	};
-	return (rgba, w, h) => {
+	return (rgba, w, h, piece) => {
 		const colours = attempt(() => {
 			shader ??= create(log);
 			return shader(spread(rgba, w, h));
@@ -158,7 +158,7 @@ export function createNeuralScale(log, create = createShader) {
 		return () => {
 			const ready = colours && attempt(colours);
 			if (!ready && colours && !broken) return null;
-			const fine = enlarge(rgba, w, h);
+			const fine = enlarge(rgba, w, h, piece);
 			return ready ? recolour(fine, w, h, ready) : fine;
 		};
 	};

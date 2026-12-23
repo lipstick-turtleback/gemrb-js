@@ -48,8 +48,11 @@ const same = (a, b) => far(a, b) < 15 * 48;
 /** 1 for the same colour, 0 from twice the distance that still counts as the same. */
 const near = (a, b) => (A[a] === A[b] ? Math.max(0, 1 - far(a, b) / (30 * 48)) : 0);
 
-/** Read `rgba` with a clear border of two pixels, so that no neighbour has to be checked for. */
-function measure(rgba, w, h) {
+/**
+ * Read `rgba` with a border of two pixels, so that no neighbour has to be checked for. It is clear, but a
+ * `piece` goes on there like its edge: a dragon is drawn in several, and any that ended would leave a gap.
+ */
+function measure(rgba, w, h, piece) {
 	const W = w + 2 * PAD;
 	const size = W * (h + 2 * PAD);
 	if (size > room) {
@@ -71,11 +74,24 @@ function measure(rgba, w, h) {
 			A[o] = rgba[i * 4 + 3];
 		}
 	}
+	for (const plane of piece ? [all, Y, U, V, A] : []) {
+		for (let y = PAD; y < h + PAD; y++) {
+			plane.fill(plane[y * W + PAD], y * W, y * W + PAD);
+			plane.fill(plane[(y + 1) * W - PAD - 1], (y + 1) * W - PAD, (y + 1) * W);
+		}
+		for (let k = 0; k < PAD; k++) {
+			plane.copyWithin(k * W, PAD * W, (PAD + 1) * W);
+			plane.copyWithin((h + PAD + k) * W, (h + PAD - 1) * W, (h + PAD) * W);
+		}
+	}
 	return W;
 }
 
-/** Where a measured pixel is in the picture itself. */
-const placeOf = (o, w, W) => ((((o / W) | 0) - PAD) * w + (o % W) - PAD) * 4;
+/** Where a measured pixel is in the picture itself; one of the border is where it was copied from. */
+const placeOf = (o, w, h, W) => {
+	const x = Math.min(w - 1, Math.max(0, (o % W) - PAD));
+	return (Math.min(h - 1, Math.max(0, ((o / W) | 0) - PAD)) * w + x) * 4;
+};
 
 /** Lay `share` of the colour `from` over the pixel `at` of `out`, each by what it covers. */
 function mix(out, at, rgba, from, share) {
@@ -89,24 +105,24 @@ function mix(out, at, rgba, from, share) {
 }
 
 /**
- * The part of pixel `e` that lies towards `f`, `h` and `i`: between them, as far as they are alike.
+ * The part of pixel `e` that lies towards `f`, `g` and `i`: between them, as far as they are alike.
  * Shading flows on, and a real edge stays one.
  */
-function shade(out, at, rgba, w, W, e, f, h, i) {
-	if (all[e] === all[f] && all[e] === all[h] && all[e] === all[i]) return;
+function shade(out, at, rgba, [w, h, W], e, f, g, i) {
+	if (all[e] === all[f] && all[e] === all[g] && all[e] === all[i]) return;
 	const nf = near(e, f) * 3;
-	const nh = near(e, h) * 3;
+	const ng = near(e, g) * 3;
 	const ni = near(e, i);
-	const sum = 9 + nf + nh + ni;
-	const pe = placeOf(e, w, W);
-	const pf = placeOf(f, w, W);
-	const ph = placeOf(h, w, W);
-	const pi = placeOf(i, w, W);
+	const sum = 9 + nf + ng + ni;
+	const pe = placeOf(e, w, h, W);
+	const pf = placeOf(f, w, h, W);
+	const pg = placeOf(g, w, h, W);
+	const pi = placeOf(i, w, h, W);
 	for (let c = 0; c < 3; c++)
 		out[at + c] = Math.round(
 			(9 * rgba[pe + c] +
 				(nf && nf * rgba[pf + c]) +
-				(nh && nh * rgba[ph + c]) +
+				(ng && ng * rgba[pg + c]) +
 				(ni && ni * rgba[pi + c])) /
 				sum,
 		);
@@ -118,9 +134,11 @@ function shade(out, at, rgba, w, W, e, f, h, i) {
  * Transparency counts as a colour, so the outline follows the same rules. Between colours that are
  * alike there is no edge to follow, only shading to continue.
  * @param {Uint8Array} rgba clear pixels are all zero
+ * @param {boolean} [piece] the picture goes on past its border
  */
-export function enlarge(rgba, w, h) {
-	const W = measure(rgba, w, h);
+export function enlarge(rgba, w, h, piece = false) {
+	const W = measure(rgba, w, h, piece);
+	const dims = [w, h, W];
 	const out = new Uint8Array(w * h * 16);
 	const whole = new Uint32Array(out.buffer);
 	const line = 2 * w;
@@ -131,10 +149,10 @@ export function enlarge(rgba, w, h) {
 			const o = y * 2 * line + x * 2;
 			whole[o] = whole[o + 1] = whole[o + line] = whole[o + line + 1] = e;
 			if (e) {
-				shade(out, o * 4, rgba, w, W, E, E - 1, E - W, E - W - 1);
-				shade(out, (o + 1) * 4, rgba, w, W, E, E + 1, E - W, E - W + 1);
-				shade(out, (o + line) * 4, rgba, w, W, E, E - 1, E + W, E + W - 1);
-				shade(out, (o + line + 1) * 4, rgba, w, W, E, E + 1, E + W, E + W + 1);
+				shade(out, o * 4, rgba, dims, E, E - 1, E - W, E - W - 1);
+				shade(out, (o + 1) * 4, rgba, dims, E, E + 1, E - W, E - W + 1);
+				shade(out, (o + line) * 4, rgba, dims, E, E - 1, E + W, E + W - 1);
+				shade(out, (o + line + 1) * 4, rgba, dims, E, E + 1, E + W, E + W + 1);
 			}
 			// The four corners are one rule, turned: `r` is a step to the right, `d` a step down.
 			for (let turn = 0; turn < 4; turn++) {
@@ -156,7 +174,7 @@ export function enlarge(rgba, w, h) {
 				if (along > across) continue;
 				const P = far(E, F) <= far(E, H) ? F : H;
 				if (same(E, P)) continue;
-				const from = all[P] ? placeOf(P, w, W) : -1;
+				const from = all[P] ? placeOf(P, w, h, W) : -1;
 				const slope =
 					along < across &&
 					((!same(F, B) && !same(F, C)) ||
@@ -186,7 +204,7 @@ export function enlarge(rgba, w, h) {
 export function createFineFrames(
 	video,
 	{
-		scale = (rgba, w, h) => () => enlarge(rgba, w, h),
+		scale = (rgba, w, h, piece) => () => enlarge(rgba, w, h, piece),
 		keptPixels = KEPT_PIXELS,
 		budget = createFrameBudget(),
 	} = {},
@@ -212,10 +230,10 @@ export function createFineFrames(
 		}
 		return look.key;
 	};
-	const keyOf = (sprite, palette) => {
+	const keyOf = (sprite, palette, piece) => {
 		if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nextId++);
 		const { x, y } = sprite.Frame;
-		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}`;
+		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}${piece ? ",piece" : ""}`;
 	};
 	/** Take in one frame if it is ready. */
 	const collect = (key) => {
@@ -236,12 +254,16 @@ export function createFineFrames(
 			gone.dispose();
 		}
 	};
-	const begin = (key, sprite, palette, ahead) => {
+	const begin = (key, sprite, palette, piece, ahead) => {
 		if (begun.size >= UNDER_WAY || !budget.allows(ahead)) return false;
 		return budget.run(() => {
 			const pixels = toRGBA(sprite, palette);
 			if (!pixels) return false;
-			begun.set(key, { sprite, pixels, finish: scale(pixels, sprite.Frame.w, sprite.Frame.h) });
+			begun.set(key, {
+				sprite,
+				pixels,
+				finish: scale(pixels, sprite.Frame.w, sprite.Frame.h, piece),
+			});
 			return true;
 		});
 	};
@@ -258,13 +280,13 @@ export function createFineFrames(
 		get size() {
 			return size;
 		},
-		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. */
-		of(sprite, palette) {
+		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. `piece`: see `enlarge`. */
+		of(sprite, palette, piece = false) {
 			if (!sprite?.pixels || !palette) return null;
 			collectAll();
-			const key = keyOf(sprite, palette);
+			const key = keyOf(sprite, palette, piece);
 			// without the shader a frame is ready at once
-			if (!kept.has(key) && !begun.has(key) && begin(key, sprite, palette, false))
+			if (!kept.has(key) && !begun.has(key) && begin(key, sprite, palette, piece, false))
 				budget.run(() => collect(key));
 			const fine = kept.get(key);
 			if (!fine) return null;
@@ -273,10 +295,10 @@ export function createFineFrames(
 			return fine;
 		},
 		/** Make a frame that will be shown soon. @returns {boolean} false to ask again later */
-		prepare(sprite, palette) {
+		prepare(sprite, palette, piece = false) {
 			if (!sprite?.pixels || !palette) return true;
-			const key = keyOf(sprite, palette);
-			return kept.has(key) || begun.has(key) || begin(key, sprite, palette, true);
+			const key = keyOf(sprite, palette, piece);
+			return kept.has(key) || begun.has(key) || begin(key, sprite, palette, piece, true);
 		},
 	};
 }

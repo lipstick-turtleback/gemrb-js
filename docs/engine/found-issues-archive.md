@@ -52,6 +52,14 @@ taken through creation, level-up and rejoining. Level 12 powers were compared wi
 | KIT-2      | P2  | combat · `core/Scriptable/Actor.js` `createDerivedStatsBG` | `Actor.cpp:10498–10518`               | Only the THIEF row of `backstab.2da` was read. Stalkers could not backstab and Shadowdancers were one step too strong.                                                                                                                                                                                     | fixed round 132; `r2222-kits.test.js` |
 | IDS-HIGH-1 | P2  | scripts · `plugins/IDSImporter/IDSImporter.js`             | `IDSImporter.cpp:41`, `globals.h:166` | IDS values with bit 31 were clamped to 0x7fffffff. 13 dialogue checks on `CD_STATE_NOTVALID` and 3 on the wild mage kit compared with the wrong number.                                                                                                                                                    | fixed round 132; `r2222-kits.test.js` |
 
+## 2026-12-23T19:00Z · Light behind a creature (GLOWSEAM-1)
+
+Method: the red dragon behind a wall at 4K, before and after, brightened and enlarged.
+
+| ID         | Sev | Subsystem · port location                                                                                 | Oracle     | Finding                                                                                                                                                                                                                     | Status                                                                              |
+| ---------- | --- | --------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| GLOWSEAM-1 | P2  | presentation · `apps/game/creature-edges.js` `glowPicture`, `packages/sdl/src/render/webgl.js` `softened` | n/a (host) | Thin lines ran across a dragon and a pale patch lay on it where a wall half hides it (reported by the owner). The glow was painted behind the whole body, and the soft edges faded each of a dragon's pieces at its border. | fixed 2026-12-23; `creature-edges.test.js`, `fine-frames.test.js`, retaken pictures |
+
 ## 2026-12-23T18:10Z · Fights and the creature glow (GLOWSHADOW-1, SVCSCAN-1, FRAMEWAIT-1)
 
 Method: CPU profiles and frame times of four scenes, then a film of a standing party that counts green pixels in each
