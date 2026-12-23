@@ -102,7 +102,7 @@ export function getWindowPack({
 		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
 		// Port deviation (owner directive 2026-12-23): GUICommon.py:56–57 takes GUIW13 whenever it is
 		// installed. Its log is 1161 px wide; the original game keeps the log little wider than the
-		// action bar (_expected_look_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
+		// action bar (_original_game_screenshots_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
 		// used only without GUIW10.
 		if (height >= 768 && width > 1200 && !hasChu("GUIW10") && hasChu("GUIW13")) return "GUIW13";
 		// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118). Upstream returns

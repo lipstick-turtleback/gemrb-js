@@ -1,4 +1,4 @@
-# Expected look
+# Original game screenshots
 
 Screenshots of the original Enhanced Editions, used as the visual target when a
 window, the HUD or a world effect is compared with the port. They show what the

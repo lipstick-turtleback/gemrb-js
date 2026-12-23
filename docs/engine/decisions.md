@@ -587,7 +587,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - A keymap row runs the game's own script when it has one; the host's binding serves only the shared pages.
 - **2026-12-22 · Round 103 · MOS V1 palettes are BGRA; r1711's S2-01 is withdrawn (r2193).** [Bitmap resources](mechanics/resources/bitmap-resources.md)
   - The names of the struct members a byte passes through say nothing about its meaning; the `PixelFormat` masks do. The old pins asserted the wrong order, so they changed with the code.
-  - The owner's reference screenshots (`_expected_look_/`, local only) are now a check for colour and layout. No test had compared a decoded page with the real game.
+  - The owner's reference screenshots (`_original_game_screenshots_/`, local only) are now a check for colour and layout. No test had compared a decoded page with the real game.
 - **2026-12-22 · Round 104 · The host keeps a game's own HUD; archived movies play (r2194, r2195).** [Movies](mechanics/presentation/movies.md)
   - `loadHudWindows` builds BG2's panes only when `Game.EnterGame` left none of its own. It asks for the four pane aliases, not the game type, so any game whose script builds the whole HUD is covered.
   - Upstream reads `.wbm` from folders only: `VLCPlayer` registers no type id, so a BIF entry is never matched. Reading `IE_WBM_CLASS_ID` from the archives is a port extension, because PST:EE has its movies nowhere else.
@@ -599,7 +599,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The host's `getView` never answers for a window that is not registered. The r1037 stand-ins are gone.
 - **2026-12-23 · Round 106 · Services the booted engine never supplied (r2197).** [Audio](mechanics/presentation/audio.md) · [Pathfinding](mechanics/world/movement-and-pathfinding.md)
   - Four rules had tests with hand-made services and did nothing in the game: footstep spacing, ambient comments, the 15 s path search limit and `Map::SetBackground`. The test for a service must run on objects the booted engine builds.
-- **2026-12-23 · Screenshots of the original games are committed (owner decision).** They are the visual target for windows and the HUD, listed in [`_expected_look_/`](../../_expected_look_/README.md). This is an exception to rule 2 for those pictures only. GemRB still decides behavior.
+- **2026-12-23 · Screenshots of the original games are committed (owner decision).** They are the visual target for windows and the HUD, listed in [`_original_game_screenshots_/`](../../_original_game_screenshots_/README.md). This is an exception to rule 2 for those pictures only. GemRB still decides behavior.
 - **2026-12-23 · Round 107 · The game frame, the message window and the Black Pits (r2198).** [Message window](mechanics/interface/message-window-and-action-bar.md) · [Starting placement](mechanics/world/area-placement.md)
   - Owner decision: the web host's video mode is 1366×768, not 1024×768. 768 is the lowest height the EE windows are authored for.
   - Port deviation (owner directive): `GUIW13` is chosen only when the install has no `GUIW10`. The original's message window is a little wider than the action bar, and `GUIW13`'s is 1170 px wide.

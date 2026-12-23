@@ -88,7 +88,7 @@ and the GUIScripts cannot disagree.
 
 **Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
 `GUIW10`. Upstream picks it above 1200 px, and its message window is 1170 px wide. The original
-game's is only a little wider than the action bar (`_expected_look_/bg2-ee`), which is `GUIW10`'s.
+game's is only a little wider than the action bar (`_original_game_screenshots_/bg2-ee`), which is `GUIW10`'s.
 
 ## Message-window background (MWinBG)
 
@@ -139,7 +139,7 @@ Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was 
 
 ## The Enhanced Editions' log style (port deviation)
 
-Owner directive 2026-12-23, measured on `_expected_look_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
+Owner directive 2026-12-23, measured on `_original_game_screenshots_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
 14 px against the frame and takes a speaker's name colour from the clothing palette, which is often
 almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
 the look only, never what is said:
