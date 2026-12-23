@@ -4,8 +4,10 @@
 // the minimal Preact test harnesses (.jsx). `npm run build:web` / `npm run watch:web` run
 // this file; scripts/server.mjs imports gameOptions() so the dev server and CLI build never drift.
 //   node scripts/build-web.mjs [--watch] [--dev]
+//   node scripts/build-web.mjs --site    the page for a web host, in dist/site (vercel.json)
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { cpSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import esbuild from "esbuild";
 
@@ -40,11 +42,32 @@ export function gameOptions({ dev = false } = {}) {
 	};
 }
 
+/** The game page alone, for a web host: no test pages, no source maps, about a third of the size. */
+export function siteOptions(outdir) {
+	return {
+		...gameOptions(),
+		entryPoints: [join(GAME, "main.js")],
+		sourcemap: false,
+		minifyWhitespace: true,
+		minifySyntax: true,
+		legalComments: "inline",
+		outdir: join(outdir, "dist"),
+	};
+}
+/** What the page needs besides its script. Everything else in the repository stays off the web. */
+export const SITE_FILES = ["index.html", "style.css", "gem.svg", "dusk.svg"];
+
 // CLI mode only when executed directly (server.mjs imports this module).
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
 	const watch = process.argv.includes("--watch");
 	const dev = process.argv.includes("--dev");
-	if (watch) {
+	if (process.argv.includes("--site")) {
+		const out = join(ROOT, "dist", "site");
+		rmSync(out, { recursive: true, force: true });
+		await esbuild.build(siteOptions(out));
+		for (const file of SITE_FILES) cpSync(join(GAME, file), join(out, file));
+		console.log(`GemRB.js site: ${out}`);
+	} else if (watch) {
 		const ctx = await esbuild.context(gameOptions({ dev }));
 		await ctx.watch();
 		console.log("GemRB.js web build: watching apps/game");

@@ -7347,6 +7347,8 @@ export async function bootEngine({
 				}
 				return coreGameControl.toggleRevealDetails();
 			},
+			/** Whether that mode is on, so a rebuilt pane lights its button (port addition). */
+			isRevealingDetails: () => coreGameControl?.revealDetails === true,
 			/** GemRB::Console's `Exec` evaluation (Console.py:97) — upstream Python's own
 			 * `eval`, which the port supplies as a module function. Port addition: a host with
 			 * a stricter source-evaluation policy installs its own `(cmd, scope, write)`

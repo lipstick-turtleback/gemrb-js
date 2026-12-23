@@ -642,9 +642,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// (GameSwapPCs, OnDropItemToPC, GameSelectPC, GameIsPCSelected, ActOnPC,
 		// GameSelectPCSingle). The host copies that shadowed them — one gating item drops on
 		// the inventory page being open (CHU-68) — and two unread members are gone (rule 13).
-		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
-		// magnifier toggles persistent highlights in GameControl.
-		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
 
 		gs: eng.guiScript,
 		game: eng.game,

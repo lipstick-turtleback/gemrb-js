@@ -4,7 +4,7 @@
 A free, portable engine that runs the original Infinity Engine games in a browser, from the files you already own.</p>
 
 <p align="center">
-<a href="#play-it">Play it</a> ·
+<a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
 <a href="_engine_gallery_/README.md">Gallery</a> ·
 <a href="#what-works-today">What works today</a> ·
 <a href="docs/engine/mechanics/index.md">How the games work</a> ·
@@ -39,18 +39,24 @@ Every picture here is the engine running the original game. The [engine gallery]
 
 ## Play it
 
-Use **Node.js 26** with npm and a desktop Chromium browser such as Chrome or Edge. Run these commands from the repository root in a POSIX shell. On Windows, use WSL for the commands and your desktop browser for the game.
+1. Open **[gemrb-js.vercel.app](https://gemrb-js.vercel.app/)** in desktop Chrome or Edge.
+2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted.
+3. Follow the game’s own menus. In BG2, choose **Single Player** to begin or load a campaign.
+
+There is nothing to install. The page holds the engine only: your game files are read on your own computer and are not uploaded.
+
+Use **Settings** for zoom, shaders and sound. **Open folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
+
+### Run it yourself
+
+Use **Node.js 26** with npm. Run these commands from the repository root in a POSIX shell (on Windows, use WSL), then open [the local launcher](http://127.0.0.1:8080/).
 
 ```sh
 npm ci
 npm run dev
 ```
 
-1. Open [the local launcher](http://127.0.0.1:8080/).
-2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted.
-3. Follow the game’s own menus. In BG2, choose **Single Player** to begin or load a campaign.
-
-Use **Settings** for zoom, shaders and sound. **Open folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
+`npm run build:site` puts the same page into `dist/site`, ready for any web host. On Vercel, import the repository: [`vercel.json`](vercel.json) holds the settings.
 
 ### Try it without a game
 

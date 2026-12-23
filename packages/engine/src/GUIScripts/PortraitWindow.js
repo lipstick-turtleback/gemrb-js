@@ -493,15 +493,20 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 /**
  * Port addition (BG2:EE only): control 9 of the right pane is the magnifier that
  * toggles "Reveal Details" — containers and doors stay outlined until it is pressed
- * again. Strref 74260 is the EE tooltip ("Highlight"); classic BG2 ships no such
+ * again, and the button stays lit while they are, also after the pane is built anew. Strref 74260 is the EE tooltip ("Highlight"); classic BG2 ships no such
  * control and GemRB wires none, so this is the only binding for it.
  * @returns {boolean} true when the authored control was bound
  */
 export function bindRevealDetails(win, svc) {
 	const reveal = win.getControl(9);
 	if (!reveal || !svc.isEE) return false;
+	// Control 10, the hand in a dashed frame ("Selection", strref 74262), is for touch screens, where a
+	// drag scrolls the map. GemRB gives it no action and a mouse needs none, so it is hidden.
+	win.getControl(10)?.setVisible(false);
 	setViewTooltip(svc.gs, reveal, 74260);
-	reveal.setAction(ControlAction.Click, () => svc.toggleRevealDetails?.() ?? false);
+	const show = (on) => reveal.setState(on ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+	show(svc.isRevealingDetails());
+	reveal.setAction(ControlAction.Click, () => show(svc.toggleRevealDetails()));
 	return true;
 }
 

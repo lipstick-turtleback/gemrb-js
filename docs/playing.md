@@ -4,7 +4,7 @@
 
 ## Open an installation
 
-Run `npm run dev` from the repository root and keep that terminal open. Visit [127.0.0.1:8080](http://127.0.0.1:8080/) in desktop Chrome or Edge. Click **Choose game folder** on the welcome screen or **Open folder** in the toolbar.
+Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Edge. To run your own copy instead, start `npm run dev` from the repository root, keep that terminal open and visit [127.0.0.1:8080](http://127.0.0.1:8080/). Click **Choose game folder** on the welcome screen or **Open folder** in the toolbar.
 
 Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. Your browser may ask for permission again when you return.
 
