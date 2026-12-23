@@ -638,3 +638,7 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - xBR, FSR 1.0, NNEDI3 and 5xBRZ drew the same held moments, compared at 200% zoom. FSR put black specks on robes and made staffs glitter. 5xBRZ stayed blocky. NNEDI3 had the most natural shading, xBR the straightest outline. So NNEDI3 gives the colors and xBR the outline.
   - It is always used with **Soft edges** and **Sharp text**. A choice of methods was considered and dropped by the owner.
   - xBR is written anew from its published rules, since the usual xBRZ code is under the GPL 3 alone. NNEDI3 was already shipped by owner decision (2026-12-19).
+- **2026-12-23 · Smooth circles and outlines, on the switch for sharp text (owner request).** [Fine circles and outlines](mechanics/presentation/rendering.md#fine-circles-and-outlines) · [Plan](plans/retina-plan.md)
+  - One switch covers letters, circles, target marks and highlighted doors, chests and items. All of them need the denser picture and all get truly sharper, unlike the artwork. It is called **Sharp text and lines** now; the saved setting keeps its name.
+  - The page replaces two driver calls on its own video object, so the port of the driver stays literal (AGENTS.md rules 13 and 23).
+  - Rain, map debug lines and window frames are not changed.

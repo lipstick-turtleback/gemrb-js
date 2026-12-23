@@ -169,7 +169,7 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 Three switches of the page (owner request; not in GemRB):
 
-- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text**
+- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
   on it also draws their frames at twice the size.
 - **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
@@ -189,10 +189,10 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
   away. The shader compares how far the share leans to one side and leaves thin parts as they are.
 - Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
   texels, which draws a dark fringe.
-- With **Sharp text** on there are four real pixels for each texel and the outline becomes truly smooth.
+- With **Sharp text and lines** on there are four real pixels for each texel and the outline becomes truly smooth.
   Without it there is one, so the steps get softer but stay; the difference is slight.
 
-Frames at twice the size, with **Sharp text** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
 
 - Each frame is enlarged once, when it is first shown. The colors come from NNEDI3, the small neural network the
   page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
@@ -227,6 +227,28 @@ into a cleared area replaces instead of blending.
 Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
 with every combination, at both densities, enlarged frames included. Only the WebGL renderer has the styles; the others log that once and
 draw as usual.
+
+## Fine circles and outlines
+
+With **Sharp text and lines** on (owner request; not in GemRB), `apps/game/fine-shapes.js` draws these as smooth
+lines at the real density:
+
+- foot circles and the dots of the area map (`DrawEllipse`),
+- the marks on whoever is attacked, cast at or talked to (`DrawTargetReticle`, `GameControl.cpp:317-395`),
+- the outline and the filling of doors, chests, items on the ground, traps and exits (`DrawPolygon`,
+  `Highlightable.cpp:26-44`).
+
+The engine still decides what is drawn, where, when, in which color and in what order. Only the filling of
+pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-398`) and `DrawPolygonImp`
+(`SDL20Video.cpp:701-730`). The ported driver is unchanged, and without the switch it draws everything itself.
+
+- A line is solid for half a game pixel and fades out over half a pixel on each side. That is as much color as the
+  driver's line of one pixel, so nothing looks bolder or fainter.
+- Lines run through the middle of the pixels the driver would fill (`Geometry.cpp:202` keeps them inside the box).
+- The four pieces of a target mark keep the engine's own corner points, so they open and close as before.
+- The filling is cut in rows of half a pixel. Its rim lies under the outline.
+- A polygon's triangles are made once and go with the polygon.
+- Ellipses under 4 pixels stay the driver's.
 
 ## Host post-processing (shader chain)
 

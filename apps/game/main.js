@@ -161,6 +161,7 @@ import {
 	snapshotGame,
 } from "./debug-saves.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
+import { installFineShapes } from "./fine-shapes.js";
 import {
 	createCharacterExportServices,
 	gameFrame,
@@ -431,6 +432,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			config: new CoreSettings(),
 		});
 		bindCreatureEdges(video, params);
+		installFineShapes(video);
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.

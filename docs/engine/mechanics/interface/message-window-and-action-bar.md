@@ -83,7 +83,7 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:863`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:865`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
@@ -362,7 +362,7 @@ install without it logs and still gets six defaulted modal states.
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
   (`platform-web/src/sdl-video.js:193` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:442` asks `if (video.resize)` before calling one. So a grown pane cannot
+  `apps/game/main.js:444` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.
