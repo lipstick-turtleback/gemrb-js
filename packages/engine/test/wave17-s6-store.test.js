@@ -2,23 +2,25 @@
 //   S6-16  the shopping pane's backpack icon is PRESSED only when the backpack has no empty
 //          slot left; the port tested the FILLED list for emptiness (tautologically true) and
 //          always read PRESSED (GUISTORE.py:1236–1243, `free_slots == 0`).
-//   S6-17  `StealPressed` feeds `GetVar("LeftIndex")` to ChangeStoreItem raw. Each SWLBTN binds
-//          that variable to its ROW (`SetVarAssoc("LeftIndex", i)`, :568–569); `SelectSteal`
-//          computes the absolute `btn.Value + LeftTopIndex` only for its own SHOP_SELECT call
-//          and never writes it back (:1041–1042). After a scroll the steal therefore acts on
-//          the row index, not the store index — an upstream bug the port now reproduces
-//          instead of silently fixing (:1584–1592).
+//   S6-17  `StealPressed` feeds `GetVar("LeftIndex")`, the button's row, to ChangeStoreItem raw
+//          (:568–569,1584–1592), so upstream steals another item after a scroll. The port kept
+//          that until STEAL-SCROLL-1 (r2215): the marked item is the stolen one.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreSession, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
+import {
+	bindStoreSession,
+	bindStoreStealWindow,
+	openStoreStealWindow,
+} from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
 	ControlAction,
+	getSelectionChangeHandler,
 	Label,
 	Region,
 	ScrollBar,
@@ -135,6 +137,7 @@ function mkSvc(session, pc) {
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
+					extHeaders: [], // a real Item always carries its headers
 					Name: ref,
 					ItemIcon: ref,
 					DescriptionIcon: ref,
@@ -177,14 +180,14 @@ test("W17-S6-16: the backpack icon is PRESSED only when the backpack is full (GU
 	assert.equal(win.getControl(37).state, ButtonState.LOCKED, "one item is not a full backpack");
 });
 
-test("W17-S6-17: a scrolled page steals the pressed ROW, not the store index (GUISTORE.py:568–569,1584–1592)", () => {
+test("STEAL-SCROLL-1: a scrolled page steals the marked item, not the one its row held at the top", () => {
 	const windows = new WindowManager();
 	const win = mkStealWindow(windows);
 	const session = mkSession(mkStore({ items: 8 }));
 	const pc = mkPc(); // empty backpack: hasRoom
 	bindStoreStealWindow(win, null, mkSvc(session, pc));
 
-	// scroll to row 4, so pane row 2 shows store item 6
+	// scroll to the end (8 items, 6 rows), so pane row 2 shows store item 4
 	win.getControl(10).setValue(4);
 	assert.equal(win.getControl(4).state, ButtonState.UNPRESSED, "store row 0 is selectable");
 
@@ -193,19 +196,16 @@ test("W17-S6-17: a scrolled page steals the pressed ROW, not the store index (GU
 	assert.equal(
 		win.getControl(4 + 2).state,
 		ButtonState.SELECTED,
-		"the highlighted row is the absolute one (store item 6)",
+		"the highlighted row is the absolute one (store item 4)",
 	);
 	win.getControl(1).performAction(ControlAction.Click);
-	assert.deepEqual(
-		session.calls,
-		[{ op: "steal", index: 2 }],
-		"LeftIndex is the row (2), used raw",
-	);
+	assert.deepEqual(session.calls, [{ op: "steal", index: 4 }], "store item 4 is the marked one");
 
-	// unscrolled, the row and the store index coincide — the quirk is invisible
+	// unscrolled, the row and the store index coincide
 	session.calls.length = 0;
 	const win2 = mkStealWindow(new WindowManager());
 	bindStoreStealWindow(win2, null, mkSvc(session, pc));
+	win2.getControl(10).setValue(0); // the bars share LeftTopIndex
 	win2.getControl(4 + 2).performAction(ControlAction.Click);
 	win2.getControl(1).performAction(ControlAction.Click);
 	assert.deepEqual(session.calls, [{ op: "steal", index: 2 }], "row 2 = store index 2 at the top");
@@ -219,4 +219,22 @@ test("W17-S6-17: the steal button stays disabled without a marked row or without
 	assert.equal(win.getControl(1).state, ButtonState.DISABLED, "full backpack → steal disabled");
 	win.getControl(1).performAction(ControlAction.Click);
 	assert.equal(session.calls.length, 0, "a disabled press steals nothing");
+});
+
+test("STEAL-PC-1: choosing another portrait changes who steals (GUISTORE.py:632)", () => {
+	const win = mkStealWindow(new WindowManager());
+	const session = mkSession(mkStore());
+	const fighter = mkPc();
+	const thief = mkPc();
+	session.canSteal = (_entry, pc) => pc === thief;
+	let selected = fighter;
+	const svc = mkSvc(session, null);
+	svc.GameGetSelectedPCSingle = () => selected;
+	svc.loadWindow = () => win;
+	svc.game = { controlStatus: 0 };
+	openStoreStealWindow(svc);
+	assert.equal(win.getControl(4).state, ButtonState.LOCKED, "the fighter picks no pockets");
+	selected = thief;
+	getSelectionChangeHandler()();
+	assert.equal(win.getControl(4).state, ButtonState.UNPRESSED, "the thief does");
 });

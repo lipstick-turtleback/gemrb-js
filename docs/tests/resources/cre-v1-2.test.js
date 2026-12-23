@@ -130,7 +130,7 @@ test("a V1.2 record without its PST fields is refused, not written with BG's tai
 	const cre = parseCre({ name: "DAKKON", bytes: buildV12() });
 	cre.pst = null;
 	assert.throws(() => serializeCre(cre), /without its PST fields/);
-	const v22 = new Uint8Array(0x378);
-	v22.set(new TextEncoder().encode("CRE V2.2"));
-	assert.throws(() => parseCre({ name: "IWD2", bytes: v22 }), UnsupportedFormatError);
+	const v90 = new Uint8Array(0x378);
+	v90.set(new TextEncoder().encode("CRE V9.0"));
+	assert.throws(() => parseCre({ name: "IWD", bytes: v90 }), UnsupportedFormatError);
 });

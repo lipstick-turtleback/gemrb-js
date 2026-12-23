@@ -19,7 +19,7 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
-import { IE, IE_ANI, IF } from "../src/index.js";
+import { GFFlags, IE, IE_ANI, IF } from "../src/index.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -259,4 +259,47 @@ test("beginDialog refuses a dead speaker and an already-running dialog (GSUtils.
 	beginDialog(busy.sender, {}, 0, busy.runtime);
 	assert.match(busy.logs[0], /warning Dialog cannot be initiated because there is already one/);
 	assert.equal(busy.released.count, 1);
+});
+
+test("a cutscene's talk with [PC] reaches a party member out of sight, in the Enhanced Editions only", () => {
+	const area = { getScriptRef: () => "OH8400" };
+	const pc = (x, over = {}) => ({
+		Type: 0,
+		Pos: { x, y: 0 },
+		getName: () => `pc${x}`,
+		getStat: () => 0,
+		getCurrentArea: () => area,
+		getInternalFlag: () => IF.VISIBLE,
+		...over,
+	});
+	const talk = ({ ee = true, cutscene = true, fields = [IE.EA_PC], pcs }) => {
+		const { sender, runtime } = dialogRuntime({
+			hasFeature: (f) => ee && f === GFFlags.HAS_EE_EFFECTS,
+			gameControl: { inCutscene: () => cutscene },
+		});
+		sender.Pos = { x: 0, y: 0 };
+		sender.getCurrentArea = () => area;
+		runtime.matching.getStoredActorFromObject = () => null;
+		runtime.matching.game.pcs = pcs ?? [
+			pc(100, { getStat: () => IE.STATE_DEAD }),
+			pc(200, { getCurrentArea: () => ({}) }),
+			pc(800),
+			pc(700),
+		];
+		const object = { objectName: "", objectFields: fields, objectFilters: [] };
+		const lines = captureLogs(() => {
+			try {
+				beginDialog(sender, { objects: [null, object] }, 0, runtime);
+			} catch {
+				// the fixture has no dialogue to open; only the choice of the target is under test
+			}
+		});
+		return lines.find((l) => l.includes("out of sight"))?.match(/pc\d+/)?.[0] ?? null;
+	};
+	assert.equal(talk({}), "pc700", "the nearest living one in the same area");
+	assert.equal(talk({ cutscene: false }), null);
+	assert.equal(talk({ ee: false }), null);
+	assert.equal(talk({ fields: [IE.EA_PC, 1] }), null, "only the bare [PC]");
+	assert.equal(talk({ fields: [IE.EA_ENEMY] }), null);
+	assert.equal(talk({ pcs: [] }), null);
 });

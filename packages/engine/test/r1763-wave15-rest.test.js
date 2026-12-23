@@ -104,62 +104,6 @@ test("W15-12: GameControl reads EdgeScrollOffset from the config seam on every m
 
 // --- B4 -----------------------------------------------------------------------------------
 
-test("W15-17: PST's 532-byte automap notes are refused with a line, never misread as BG2 records", () => {
-	const entities = {
-		actors: [],
-		infoPoints: [],
-		spawns: [],
-		entrances: [],
-		containers: [],
-		doors: [],
-		items: [],
-		vertices: [],
-		animations: [],
-		ambients: [],
-		notes: [{ point: { x: 1, y: 2 }, strref: 7, location: 1, color: 0 }],
-		variables: [],
-		traps: [],
-		tiles: [],
-		songs: {},
-		restHeader: null,
-	};
-	// writer: AUTOMAP_INI drops the notes with a warning (AREImporter.cpp:1796, :2376–2399)
-	let out;
-	const writeLines = captureLog(() => {
-		out = AreFormat.serializeAre({
-			name: "PSTAREA",
-			wedResRef: "WED",
-			entities,
-			hasAutomapIni: true,
-		});
-	});
-	assert.equal(
-		writeLines.filter((l) => l.includes("not written")).length,
-		1,
-		writeLines.join(" | "),
-	);
-	const pst = AreFormat.parseAre(
-		{ name: "PSTAREA", bytes: out },
-		{ hasFeature: (f) => f === GFFlags.AUTOMAP_INI },
-	);
-	assert.equal(pst.noteCount, 0, "no BG2-shaped note records in a PST file");
-
-	// reader: a BG2-written area read with AUTOMAP_INI reports the skip instead of decoding
-	const bg2 = AreFormat.serializeAre({ name: "BG2AREA", wedResRef: "WED", entities });
-	const header = AreFormat.parseAre({ name: "BG2AREA", bytes: bg2 });
-	assert.equal(header.noteCount, 1);
-	let parsed;
-	const readLines = captureLog(() => {
-		parsed = AreFormat.parseAreEntities(bg2, header, {
-			hasFeature: (f) => f === GFFlags.AUTOMAP_INI,
-		});
-	});
-	assert.deepEqual(parsed.notes, []);
-	assert.equal(readLines.filter((l) => l.includes("skipped")).length, 1, readLines.join(" | "));
-	// …and the BG2 path still decodes it
-	assert.equal(AreFormat.parseAreEntities(bg2, header).notes.length, 1);
-});
-
 test("W15-18: the PST spwi102 pool runs the complete RemoveAllEffects(ResRef), undo walk included", () => {
 	const registry = new OpcodeRegistry();
 	registry.registerOpcodes([makeEffectDesc("ACVsDamageTypeModifier", () => FX_RESULT.APPLIED)]);

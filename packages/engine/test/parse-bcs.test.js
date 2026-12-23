@@ -153,6 +153,24 @@ test("NextTriggerObject applies first when consecutive overrides occur and keeps
 	assert.equal(condition.triggers[1].flags, 1 | TF_MISSING_OBJECT | TF_PRECOMPILED);
 });
 
+test("EE: NextTriggerObject redirects who evaluates the trigger and keeps its own object", () => {
+	const read = (redirectsSender) =>
+		new ParseBCS({
+			nextTriggerObjectID: 224,
+			redirectsSender,
+			triggerFlags: { 17: TF_HAS_OBJECT },
+		}).readCondition(
+			stream("CO", ...trigger(224, selector("Who")), ...trigger(17, selector("Target")), "CO"),
+		).triggers[0];
+	const ee = read(true);
+	assert.deepEqual([ee.senderObject.objectName, ee.objectParameter.objectName], ["Who", "Target"]);
+	const upstream = read(false);
+	assert.deepEqual(
+		[upstream.senderObject, upstream.objectParameter.objectName],
+		[undefined, "Who"],
+	);
+});
+
 test("reads response weights and action slots, including both script-level and missing-object flags", () => {
 	const { log, messages } = warnings();
 	const parser = new ParseBCS({

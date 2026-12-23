@@ -31,10 +31,14 @@ import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
+import { isBG2EE } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
+/** core->Time.defaultTicksPerSec (Interface.h): a journal entry is stamped in ticks. */
+const TICKS_PER_SECOND = 15;
 // GUIJRNL.py:15–20 — module state, exactly like the Python globals.
+
 let section = 1; // Quests
 let chapter = 0;
 let order = 0;
@@ -143,12 +147,12 @@ export function initJournalWindow(journalWindow, svc) {
 		setTextRef(button, ref, svc);
 		button.setAction(ControlAction.Click, update);
 	}
-	// Deviation, stated (r1702 H2): GUIJRNL.py:15–16,46 does `Section = 1` and
-	// `GemRB.SetVar("Section", Section)` **before** the four binds, so upstream's journal
-	// always reopens on Quests. The port restores the *remembered* section instead and
-	// re-selects its radio here, which is what a returning player expects; writing
-	// upstream's order makes the chapter breadcrumb regress (hud-entergame.test.js), so
-	// the behaviour stays and the claim that "the binds write the variable" is deleted.
+	// GUIJRNL.py:46 — `GemRB.SetVar("Section", Section)` writes the module global back.
+	// `Section = 1` (:15–16) runs once, at import; UpdateLogWindow (:180–185) then rewrites
+	// the global from the variable each refresh, so a reopen restores the last section
+	// (LANEA-F3, r2182: the old "always Quests" deviation note was wrong). Upstream writes
+	// before the four binds pick their radio; the port writes after them and redraws the
+	// group, which selects the same radio.
 	svc.setVar?.("Section", section);
 	journalWindow.redrawControls("Section");
 
@@ -345,8 +349,14 @@ export function addUserEntry(svc, entry = null) {
 
 	// title: the current date
 	const title = window.getControl(0x10000005);
-	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.GetGameTime?.() ?? 0, svc));
+	// Port deviation (rule 25; NOTETIME-1): GUIJRNL.py:158 passes GemRB.GetGameTime(), which is in
+	// seconds (GUIScript.cpp:4779), to a function that counts ticks, so day 12 read "Day 0".
+	const now = (svc.GetGameTime?.() ?? 0) * TICKS_PER_SECOND;
+	if (title) title.setText(getGameTime(entry?.GameTime ?? now, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
+	// Port deviation (owner directive, rule 25; NOTEDATE-1): the CHU prints this date in the
+	// near-black ink of the journal's parchment, but here it stands on the window's dark top bar.
+	if (isBG2EE(svc)) title?.setColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
 
 	const done = window.getControl(1);
 	setTextRef(done, 11973, svc);

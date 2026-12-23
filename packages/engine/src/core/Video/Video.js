@@ -136,6 +136,21 @@ export const BufferFormat = Object.freeze({
 });
 
 /** Video (Video.h:57–125) — the buffer-management slice. */
+/**
+ * `Color tint = Color()` (Video.h:153–163): the default argument is a by-value black. One
+ * shared instance stands in for it; it is frozen, so a callee that wrote to it would throw
+ * instead of changing every later default (ALC-5 A5-3). Drivers copy a tint they keep.
+ */
+export const NO_TINT = Object.freeze(new Color());
+
+/** Region::x/y/w/h assignment in place (the stack Region refilled). */
+function setRegion(r, x, y, w, h) {
+	r.origin.x = x;
+	r.origin.y = y;
+	r.size.w = w;
+	r.size.h = h;
+}
+
 export class Video extends Plugin {
 	static ID = new TypeID("Video");
 
@@ -156,6 +171,10 @@ export class Video extends Plugin {
 		this.drawingBuffers = []; // Video.h:86
 		this.drawingBuffer = null; // Video.h:88
 		this.stencilBuffer = null; // Video.h:89
+		// BlitGameSprite's `srect`/`drect` stack Regions (SDLVideo.cpp:378–379) and the blit's
+		// clipped rect: owned by the driver and refilled per blit (ALC-5 A5-3). A blit runs to
+		// completion before the next starts and nothing below keeps them.
+		this.blitRects = { src: new Region(), dst: new Region(), clipped: new Region() };
 	}
 
 	// Video.h:94–165,198 — pure virtual driver methods stay behind the service bag.
@@ -187,19 +206,43 @@ export class Video extends Plugin {
 		this.destroyBuffers();
 	}
 
-	/** ClippedDrawingRect (Video.cpp:54–69). */
-	clippedDrawingRect(target, clip = null) {
+	/**
+	 * ClippedDrawingRect (Video.cpp:54–69). Upstream returns the Region by value and its
+	 * intersections are stack temporaries; the port computes the same three intersections
+	 * as numbers (intersecting is max of the left edges, min of the right edges, so the chain
+	 * folds) and writes the result into `out` — a caller on the blit path passes a Region it
+	 * owns, so no Region is built per blit (ALC-5 A5-2).
+	 * @param {Region} target
+	 * @param {Region|null} [clip]
+	 * @param {Region} [out] receives the result; a fresh Region by default
+	 */
+	clippedDrawingRect(target, clip = null, out = new Region()) {
 		// upstream always has a drawing buffer pushed; before the first push the
-		// screen is the target
-		const bufRgn = new Region(new Point(0, 0), this.drawingBuffer?.size() ?? this.screenSize);
-		let r = target.intersect(this.screenClip).intersect(bufRgn);
-		if (clip) r = clip.intersect(r);
-		// the clip must be "safe" — no negative values.
-		if (r.size.isInvalid()) {
-			r.size.h = 0;
-			r.size.w = 0;
+		// screen is the target. bufRgn(Point(), drawingBuffer->Size())
+		const buf = this.drawingBuffer?.size() ?? this.screenSize;
+		const sc = this.screenClip;
+		// target.Intersect(screenClip).Intersect(bufRgn) (:57–58, Region.cpp:169–177)
+		let x1 = Math.max(target.x, sc.x, 0);
+		let x2 = Math.min(target.x + target.w, sc.x + sc.w, buf.w);
+		let y1 = Math.max(target.y, sc.y, 0);
+		let y2 = Math.min(target.y + target.h, sc.y + sc.h, buf.h);
+		if (clip) {
+			// r = clip->Intersect(r) (:59–62)
+			x1 = Math.max(clip.x, x1);
+			x2 = Math.min(clip.x + clip.w, x2);
+			y1 = Math.max(clip.y, y1);
+			y2 = Math.min(clip.y + clip.h, y2);
 		}
-		return r;
+		out.origin.x = x1;
+		out.origin.y = y1;
+		out.size.w = x2 - x1;
+		out.size.h = y2 - y1;
+		// the clip must be "safe" — no negative values (:64–67).
+		if (out.size.isInvalid()) {
+			out.size.h = 0;
+			out.size.w = 0;
+		}
+		return out;
 	}
 
 	/** CreateBuffer (Video.cpp:71–82) — verified, unit-tested (batch52-video.test.js). */
@@ -410,15 +453,16 @@ export class Video extends Plugin {
 	 * BlitGameSprite (Video.h:156; SDLVideo.cpp:376–381): source = the whole frame,
 	 * destination = `p - Frame.origin` at frame size.
 	 */
-	blitGameSprite(spr, p, flags, tint = new Color()) {
+	blitGameSprite(spr, p, flags, tint = NO_TINT) {
 		if (!spr) return;
-		const srect = new Region(0, 0, spr.Frame.w, spr.Frame.h);
-		const drect = new Region(p.x - spr.Frame.x, p.y - spr.Frame.y, spr.Frame.w, spr.Frame.h);
+		const { src: srect, dst: drect } = this.blitRects;
+		setRegion(srect, 0, 0, spr.Frame.w, spr.Frame.h);
+		setRegion(drect, p.x - spr.Frame.x, p.y - spr.Frame.y, spr.Frame.w, spr.Frame.h);
 		this.blitSpriteClipped(spr, srect, drect, flags, tint);
 	}
 
 	/** BlitSprite(spr, src, dst, flags, tint) (Video.h:153; SDLVideo.cpp:368–374). */
-	blitSpriteRegion(spr, src, dst, flags, tint = new Color()) {
+	blitSpriteRegion(spr, src, dst, flags, tint = NO_TINT) {
 		const d = new Region(dst.x - spr.Frame.x, dst.y - spr.Frame.y, dst.w, dst.h);
 		this.blitSpriteClipped(spr, src, d, flags, tint);
 	}
@@ -453,7 +497,7 @@ export class Video extends Plugin {
 	}
 
 	/** BlitVideoBuffer (Video.h:162–163) — verified, unit-tested (batch52-video.test.js). */
-	blitVideoBuffer(buf, p, flags, tint = new Color()) {
+	blitVideoBuffer(buf, p, flags, tint = NO_TINT) {
 		this.#host("blitVideoBuffer", buf, p, flags, tint);
 	}
 
@@ -463,17 +507,17 @@ export class Video extends Plugin {
 	 * (SDL20Video.cpp:443–452 pass a dstrect). The web host's camera zoom uses it
 	 * to compose the world raster into the scene buffer (decisions.md r1102 seam).
 	 */
-	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = new Color()) {
+	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = NO_TINT) {
 		this.#host("blitVideoBufferScaled", buf, src, dst, flags, tint);
 	}
 
 	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested (batch52-video.test.js). */
-	blitVideoBufferFully(buf, flags, tint = new Color()) {
+	blitVideoBufferFully(buf, flags, tint = NO_TINT) {
 		this.#host("blitVideoBufferFully", buf, flags, tint);
 	}
 
 	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — verified, unit-tested (video-blit.test.js). */
-	blitGameSpriteWithPalette(spr, pal, p, flags, tint = new Color()) {
+	blitGameSpriteWithPalette(spr, pal, p, flags, tint = NO_TINT) {
 		if (pal) {
 			const oldpal = spr.getPalette?.();
 			try {

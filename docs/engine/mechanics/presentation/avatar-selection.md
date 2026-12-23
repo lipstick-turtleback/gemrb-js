@@ -66,14 +66,16 @@ fills `StanceOverride[0..19)` with its own index (`:80–82`), the identity the
 (`num()` in the port). `SIZE` is the first char of col 7; `*` → 0. Rows are
 sorted by AnimID ascending before any lookup (`:97–99`).
 
-Post-load merges, in GemRB's order:
+Post-load merges, in GemRB's order. Each walks its table by row **index**: row names repeat
+(`*` in walksnd and bloodclr, `0x2e` in pst's stances), so a lookup by name would answer the
+first row every time (AVT-1).
 
 - **bloodclr.2da** (`:101–125`): rows `[value, rmin, rmax, flags]`; applied
   over every avatar row with `rmin ≤ AnimID ≤ rmax`; skip if `rmin > rmax`
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
-  ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8949–8983`,
+  ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8978–9015`,
   `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -93,6 +95,14 @@ GemRB logs "Invalid or nonexistent avatar entry" and draws nothing
 fallback. The `ONE_BYTE_ANIMID` quirk (`CharAnimations.cpp:628–633`: `id &= 0xff` when the
 high nibble is `0x6`/`0xE`) is a **PST-only** feature (`globals.h:48`); it
 is ported behind the opt-in `{ oneByteAnimId }` and never set for BG2.
+
+**PST:EE (port extension).** Its ids are 0xF000 plus the classic id, which the mask above does
+not cover. The `pstee` profile therefore adds a copy of every classic row at 0xF000 + id
+(`psteeAnimationRows`), with the Iron Golem at 0xF101 and the Pillar of Skulls at 0xF100.
+Classic PST recolours the last `COLORCOUNT` 32-colour slots of a body
+(`CharAnimations.cpp:510–533`), a CRE V1.2 field that PST:EE's CRE V1.0 lacks. The count comes
+from the animation's own INI instead: the distinct `color1`–`color7` values when `clown` is set
+(NearInfinity: `src/org/infinity/resource/cre/decoder/MonsterPlanescapeDecoder.java`).
 
 ## Suffix laws — stance + facing → `(resRef, cycle)`
 
@@ -155,11 +165,11 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10020–10050`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10052–10082`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3654`; `:2168–2177`,
+(`services.randomFlip`, supplied at `boot.js:3789`; `:2200–2209`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by
@@ -374,7 +384,7 @@ index, its rows 1..N are that index's replacement gradients, the pick is a unifo
 back to the first column's browns (`:787–799`). **The table is not absent**: both
 the BG2 demo and BG2:EE index `randcolr.2da` (type `0x3F4`), measured by
 [the palette measurement test](../../../tests/presentation/avatar-selection.palette.test.js),
-so this is a live path; the port implements it (`CREImporter.js:101–135`).
+so this is a live path; the port implements it (`CREImporter.js:104–138`).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and

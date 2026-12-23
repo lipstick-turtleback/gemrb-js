@@ -24,6 +24,7 @@ import {
 	setNextScript,
 	setWorldMapNames,
 } from "@grb/engine/core/Interface.js";
+import { addLogWriter, removeLogWriter } from "@grb/engine/core/Logging/Logging.js";
 import { GAMVersion } from "@grb/engine/core/versions.js";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
@@ -234,6 +235,25 @@ for (const [label, opts, check] of [
 			assert.ok(entry.pc.AreaName, "CharGenEnd placed the hero");
 		},
 	],
+	[
+		"?hero=random&campaign=blackpits",
+		{ randomHero: true, blackPits: true, rand: seeded(3) },
+		(eng, entry) => {
+			// STARTBP.2DA (area, point, XP) and TBPPARTY.2DA rows 1–5 beside the player's hero.
+			assert.equal(entry.pc.getBase(IE.IE_XP), 500000);
+			assert.deepEqual(eng.game.pcs.map((pc) => pc.getName()).slice(1), [
+				"Tyras",
+				"Mireille",
+				"Vidania",
+				"Rurik",
+				"Zeris",
+			]);
+			for (const pc of eng.game.pcs) {
+				assert.equal(pc.AreaName, "OH8000");
+				assert.deepEqual([pc.Pos.x, pc.Pos.y], [2, 2]);
+			}
+		},
+	],
 ]) {
 	test(`BG2:EE ${label} enters through DevStart → DevSetup → QF_ENTERGAME`, { skip }, async (t) => {
 		t.after(() => resetCommonTables());
@@ -312,12 +332,32 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	const abandoned = await boot(filesystem());
 	const abandonedSlot = abandoned.getSaveGames().find((save) => save.getName() === "Quick-Save");
 	assert.ok(abandonedSlot, "the old session can read the quick-save");
-	const abandonedLoad = abandoned.guiScriptSvc().loadGame(abandonedSlot);
+	// GemRB.LoadGame only queues (GUIScript.cpp:324–331, PR57-7): nothing loads before the
+	// flag pump, which starts the load and holds the pass (BO-6).
+	assert.equal(abandoned.guiScriptSvc().loadGame(abandonedSlot), true);
+	assert.equal(isLoadPending(), false, "GemRB.LoadGame loaded immediately");
+	const refusals = [];
+	const writer = {
+		writeLogMessage: (m) => refusals.push(`${m.owner} ${m.message}`),
+		flush() {},
+	};
+	addLogWriter(writer);
+	abandoned.pumpFlags();
+	assert.equal(isLoadPending(), true, "the flag pump did not start the queued load");
 	// SAVELOAD24-F3 (r2114): the guard is *this* Interface’s lifetime — `close()` is the
 	// host seam apps/game/main.js calls on re-boot, not the process-wide game holder.
 	abandoned.close();
+	// The in-flight load refuses at its next closed-session check and the held pass
+	// settles (Interface.js BO-6 failure arm). Bound: 200 macrotasks.
+	for (let i = 0; i < 200 && isLoadPending(); i++) await new Promise((r) => setTimeout(r, 0));
+	assert.equal(isLoadPending(), false, "the abandoned load never settled");
+	removeLogWriter(writer);
+	assert.ok(
+		refusals.some((line) => /queued load failed .*closed game session/.test(line)),
+		`the load was not refused for the closed session: ${refusals.join(" | ")}`,
+	);
+	assert.equal(getQuitFlag() & QuitFlags.ENTERGAME, 0, "a refused load must not enter");
 	destroyInterface();
-	await assert.rejects(abandonedLoad, /closed game session/);
 	assert.equal(getWorldMap(), null, "the abandoned load cannot publish its world map");
 
 	resetCommonTables();

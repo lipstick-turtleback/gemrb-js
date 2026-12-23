@@ -21,7 +21,6 @@ import { BitOp } from "../../core/globals.js";
 import { signedStat } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
 import {
 	buttonSetPicture,
@@ -31,6 +30,7 @@ import {
 	setSprites,
 	tableGetValue,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { colorFromPy } from "../../plugins/GUIScript/PythonConversions.js";
 import { getCommonTables } from "../CommonTables.js";
 import { isPST } from "../GameCheck.js";
 import { setCellText } from "../GUIClasses.js";
@@ -320,7 +320,9 @@ export function updateRecordsWindow(svc, window) {
 		controlSetColor(
 			svc.gs,
 			label,
-			stats[i] !== basestats[i] ? new Color(255, 0, 0) : new Color(255, 255, 255), // :171–173
+			stats[i] !== basestats[i]
+				? colorFromPy({ r: 255, g: 0, b: 0 })
+				: colorFromPy({ r: 255, g: 255, b: 255 }), // :171–173
 		);
 		label.setText(String(stats[i]));
 	}
@@ -524,7 +526,7 @@ export function openInformationWindow(svc) {
 	set(CID_INFO.KILLS, String(stats.KillsTotalCount ?? 0)); // :674–675
 
 	// :677–700 — the eight value labels are repainted white every open
-	const white = new Color(255, 255, 255);
+	const white = colorFromPy({ r: 255, g: 255, b: 255 });
 	for (let id = CID_INFO.FIRST_WHITE; id <= CID_INFO.LAST_WHITE; id++) {
 		const label = window.getControl(id);
 		if (!label) {

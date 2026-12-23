@@ -44,8 +44,10 @@ import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
+	hasFeature as coreHasFeature,
 	EventFlags,
 	getGroundCircle,
 	applySpellPoint as interfaceApplySpellPoint,
@@ -3094,7 +3096,7 @@ export class Actor extends Movable {
 			// w9-SCRIPTABLE-6). `iwd2fx` is the IWD2 special-feature latch upstream keys off
 			// HasFeature(GFFlags::ENHANCED_EFFECTS), EffectQueue.cpp:68.
 			third: this.third,
-			iwd2fx: this.services.hasFeature?.(GFFlags.ENHANCED_EFFECTS) ?? false,
+			iwd2fx: (this.services.hasFeature ?? coreHasFeature)(GFFlags.ENHANCED_EFFECTS),
 			pstflags: this.pst_flags,
 			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
@@ -3729,7 +3731,9 @@ export class Actor extends Movable {
 		if (this.shouldModifyMorale()) this.setBase(IE.IE_MORALE, 10);
 		// resurrect spell sets max HP separately; raise dead leaves it at 1
 		this.setBase(IE.IE_HITPOINTS, 1);
-		this.stop();
+		// Port deviation (owner directive, rule 25; BP-RAISE-2): Actor.cpp:5474 always calls Stop().
+		// OHBCUT30.BCS runs as Player1 and raises Player1 halfway, so a fallen hero lost the ending.
+		if (this.services.getCutsceneRunner?.() !== this) this.stop();
 		this.setStance(IE_ANI.EMERGE);
 		const s = this.svc();
 		const game = s.game ?? this.getCurrentArea()?.game ?? this.services.game;
@@ -3799,9 +3803,11 @@ export class Actor extends Movable {
 				actionString = "Attack([ANYONE])";
 				break;
 			case 2:
-				actionString = this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)
-					? "RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)"
-					: "RandomWalk()";
+				// Port deviation (rule 25; CONFUSE-1): Actor.cpp:3983–3985 gives the EE games
+				// "RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)", but Nearest picks from an
+				// empty list (Objects.cpp:1041), so nobody ever moved. The Confusion spell says its
+				// victims "wander about" and IESDP (opcode 128) names RandomWalk().
+				actionString = "RandomWalk()";
 				break;
 			default:
 				actionString = "NoAction()";
@@ -6254,7 +6260,17 @@ export class Actor extends Movable {
 					}
 					if (damager) tokens.set("DAMAGER", damager.getName?.() ?? "");
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
-					this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
+					const text = damager ? "" : (this.services.getHCString?.(strref) ?? "");
+					// Port deviation (rule 25; DAMAGE-AMOUNT-1): BG2:EE's strings.2da names the bare
+					// "Damage Taken" for all three, so poison never said how much. The "(damage)" of
+					// the bg1 branch below is added when the string has no amount of its own.
+					if (text && !text.includes(String(damage)) && !text.includes("<AMOUNT>"))
+						this.services.displaymsg?.displayStringName(
+							`${text} (${damage})`,
+							GUIColors.WHITE,
+							this,
+						);
+					else this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 					// eeeh, no token (Damage: x) — party members get red overhead text (Actor.cpp:4635–4641)
 					const color = this.InParty ? GUIColors.RED : GUIColors.WHITE;
@@ -7190,7 +7206,10 @@ export class Actor extends Movable {
 			stars = this.getStars(IE.IE_PROFICIENCY2WEAPON);
 			st = 1000 * stars + IE.IE_PROFICIENCY2WEAPON;
 			styleIdx = WS.TwoWeapons;
-			prof +=
+			// Port deviation (owner directive, rule 25; TWOWEAPON-1): Actor.cpp:6946 adds this. The
+			// column is a change of the THAC0 (4 and 8 without skill, IESDP stylbonu.2da), while
+			// `prof` is a bonus, negated for THAC0 games at :7036. Adding it made the penalty a bonus.
+			prof -=
 				this.services.gameData?.getWeaponStyleBonus?.(
 					styleIdx,
 					stars,
@@ -7231,7 +7250,7 @@ export class Actor extends Movable {
 			crit = this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.CriticalRoll) ?? 0;
 			if (styleIdx !== WS.TwoWeapons) {
 				// right hand bonus; dualwielding was already considered above
-				prof += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.THAC0Right) ?? 0;
+				prof -= this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.THAC0Right) ?? 0;
 				dmg += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.DamageRight) ?? 0;
 			}
 		}
@@ -7440,9 +7459,14 @@ export class Actor extends Movable {
 			prefix,
 			tab.getRowName?.(idx) ?? "",
 		); // Actor.cpp:8955
-		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
-		let s = tab.queryField(idx, col);
-		if (isStar(s) || s === "nosound") s = "";
+		// Port deviation (owner directive, rule 25; SNDROW-1): 414 cells of BG2:EE's creature tables hold
+		// several names, because the header names fewer columns than the row has. Upstream's ResRef
+		// cuts such a cell to its first eight letters; here every name of the row can be picked.
+		const names = [];
+		for (let i = 0; i < (tab.getColumnCount?.(idx) ?? 1); i++)
+			names.push(...tab.queryField(idx, i).split(" ").filter(Boolean));
+		let s = names.length ? names[RAND(0, names.length - 1)] : "";
+		if (isStar(s) || s.toLowerCase() === "nosound") s = "";
 		sound.ref = s;
 		return true;
 	}
@@ -8171,7 +8195,10 @@ export class Actor extends Movable {
 			}
 			// crippling strike HoW or EE-style
 			let spellPower = level;
-			if (this.BackstabResRef) {
+			// Port deviation (rule 25; BACKSTAB-STAR-1): Actor.cpp:9648 asks IsEmpty(), but "no spell" is
+			// "*" (Actor.h:521), as :9739 knows. Every blow asked for a spell named "*", and the
+			// penalty below was never given.
+			if (this.BackstabResRef && !isStar(this.BackstabResRef)) {
 				const cripTable = this.services.gameData?.loadTable?.("crippstr", true);
 				if (cripTable && this.svc().preferSneakAttack) {
 					const rowName = this.getClassName(this.getActiveClass());
@@ -8723,7 +8750,9 @@ export class Actor extends Movable {
 		const inAudibleRange =
 			this.services.withinAudibleRange ??
 			((a, dest) =>
-				withinAudibleRange(a, dest, { hasFeature: (f) => this.services.hasFeature?.(f) ?? false }));
+				withinAudibleRange(a, dest, {
+					hasFeature: (f) => (this.services.hasFeature ?? coreHasFeature)(f),
+				}));
 		if (this.Timers.nextComment && !this.immobile() && inAudibleRange(this, listener)) {
 			const strref = this.getVerbalConstant(Verbal.Existence1, 5);
 			if (strref == null || strref === -1) {
@@ -8979,7 +9008,10 @@ export class Actor extends Movable {
 		const walkChannel = this.InParty ? SFXChannel.WALK_CHAR : SFXChannel.WALK_MONSTER;
 		const handle = this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, walkChannel);
 		const length = handle?.getLengthMs?.() ?? 0;
-		this.Timers.nextWalkSound = (thisTime + length) >>> 0; // Actor.cpp:4714 ieDword(thisTime + length)
+		// Port deviation (WALKSOUND-1): Actor.cpp:4714 narrows to ieDword. Upstream's steady_clock
+		// (globals.h:161–165) fits it; the host's calendar time does not, so the narrowed value was
+		// always in the past and a walker played a step on every tick, filling all channels.
+		this.Timers.nextWalkSound = thisTime + length;
 	}
 
 	/** PlayWarCry (Actor.cpp:3794–3804) — verified, unit-tested (r1578-actor-playsounds.test.js). */

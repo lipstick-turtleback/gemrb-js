@@ -73,3 +73,26 @@ test("no game control means update_scripts stays false (:1894–1898)", () => {
 	assert.equal(advance, false);
 	assert.deepEqual(calls, ["timer:freeze"]);
 });
+
+test("the view follows a party that was carried off with nobody selected (port deviation)", () => {
+	const moves = [];
+	const run = (areas, selected = []) => {
+		moves.length = 0;
+		const pcs = areas.map((AreaName) => ({ AreaName }));
+		gameLoop({
+			game: {
+				...gameStub(selected, []),
+				pcs,
+				currentArea: "OH8000",
+				getFirstSelectedPC: () => pcs[0],
+			},
+			gameControl: { getDialogueFlags: () => 0, changeMap: (pc) => moves.push(pc?.AreaName) },
+			timer: timerStub([]),
+		});
+		return [...moves];
+	};
+	assert.deepEqual(run(["OH8100", "OH8100"]), ["OH8100"]);
+	assert.deepEqual(run(["OH8100", "OH8000"]), [], "somebody is still here");
+	assert.deepEqual(run(["OH8100", ""]), [], "a member between areas does not count as gone");
+	assert.deepEqual(run([]), []);
+});

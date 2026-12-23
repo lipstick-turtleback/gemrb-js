@@ -121,7 +121,7 @@ export function extendedPanels(pc, mage, cleric, sorcerer, select) {
 			priestInfo: (s) => priest.openPriestSpellInfoWindow(s.getSpell("SPPR101"), s),
 			priestRemove: priest.openPriestSpellRemoveWindow,
 		}),
-		...rows(sorcerer, { sorcerer: (s) => wizard.openSorcererWindow(null, s) }),
+		...rows(sorcerer, { sorcerer: (s) => wizard.toggleSpellWindow(null, s) }),
 		...rows(mage, {
 			mageInfo: (s) => wizard.openMageSpellInfoWindow(s.getSpell("SPWI112"), "Known", s),
 			contingencies: wizard.openContingenciesWindow,

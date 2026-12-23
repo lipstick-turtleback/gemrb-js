@@ -71,7 +71,9 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`).
+   `decisions.md`). One owner-approved exception (2026-12-23): the reference
+   screenshots in [`_expected_look_/`](_expected_look_/README.md), under
+   descriptive names.
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -408,6 +410,7 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
+_expected_look_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
@@ -434,8 +437,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:500`,
-`platform-web/src/video.js:134`, `Start.js:75–82`, `main.js:506`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:571`,
+`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:578`).
 
 ## Doc map
 
@@ -455,6 +458,7 @@ look for X". The ones to know by heart:
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
+| [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 26 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |

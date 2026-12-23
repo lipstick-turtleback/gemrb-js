@@ -126,7 +126,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2532`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2613`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
@@ -262,7 +262,9 @@ playback call with a real WAV resource in the original window.
 The test stops at the mixer call. Everything below it is device behaviour that a
 headless run cannot prove, and it is deliberately not faked here:
 
-- that Web Audio actually starts (`AudioContext` suspended until a user gesture,
+- that Web Audio actually starts (until a user gesture the `AudioContext` is suspended, and a timer
+  pulls the device and drops the bytes, as SDL's Emscripten driver does, so sounds still end and
+  free their channels, AUTOPLAY-1;
   the `resume()` hook) and that the `ScriptProcessorNode` pulls the mixer's
   bytes at the device rate;
 - that 22050 Hz avoids the fractional-frame misalignment the file's header
@@ -300,3 +302,31 @@ Preserved on purpose, not bugs: `IsCurrentPlayList` compares the playlist ResRef
 name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its track; and
 `OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
 an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.
+
+## Creature sounds from the animation's table
+
+A creature without a sound set takes its attack, damage, death and battle sounds from the 2DA named
+after its animation, or after its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
+name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
+the header names fewer columns than the row has. The salamander's death row, for example, is one cell
+with three sounds. Upstream's resource name keeps the first eight letters of such a cell, so only the
+first sound is ever heard. The port looked for the whole cell and played nothing. Port deviation
+(owner directive, SNDROW-1): every name of the row can be picked. `nosound` and an empty name are
+silence, not a missing file.
+
+## 7. The handle a sound returns (r2197)
+
+`Play` returns a handle, and three rules read its length:
+
+- a footstep waits for the one before it (`Actor.cpp:4685`, `:4707–4714`);
+- an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
+- `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
+
+The time a footstep ends is kept whole. Upstream narrows it to 32 bits (`Actor.cpp:4714`), which its
+clock fits, but the host's calendar clock does not: every walker played a step on every update until
+all 24 channels were taken and other sounds were refused (WALKSOUND-1).
+
+`boot.js` `playSoundRes` answered 0 for every sound, so footsteps restarted on every update. It now
+returns the handle, or null when nothing was played. The ambient comment also needs the string block
+of its text (`Actor.cpp:3911`). The booted engine did not supply that lookup, so no townsperson ever
+commented. Both are pinned on the booted engine by `r2197-area-and-actor-services.test.js`.

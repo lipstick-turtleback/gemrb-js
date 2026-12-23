@@ -1,0 +1,51 @@
+# Debug saves — start a test from any moment
+
+Port addition, host tooling: GemRB has no counterpart. Owner request, 2026-12-23.
+
+A debug save is an ordinary save. The engine's own writer makes it
+(`SaveGameIterator.cpp:387–450`) and the ordinary load path opens it. A check that starts from one
+therefore tests saving and loading too.
+
+The 26 prepared moments are committed as recipes in
+[`debug-save-recipes.js`](../../../apps/game/debug-save-recipes.js): the place, time, party, levels,
+items, effects, gold, reputation, variables and journal. The saves themselves hold game data, so
+rule 2 keeps them out of git. Each machine builds its own from the local install, in about half a
+second each.
+
+## Use
+
+| Where               | How                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                  |
+| Browser, by hand    | **Debug → World → Test saves**: pick a moment, or **Save now**                                                        |
+| Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                               |
+| Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                         |
+| Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../tools/debug-saves.mjs) |
+
+The command line reads BG2:EE, or the folder in `GRB_DEV_GAME`, and writes under
+`grb-tmp/debug-saves/`. The install is only linked there. The player's own `save` folder is neither
+read nor written.
+
+**Save now** works during combat, dialogue and cutscenes. It passes `force`, upstream's own
+parameter, which skips the refusal. The log still prints the refusal text, as upstream's `CanSave`
+does. Building the same moment again replaces its slot. A snapshot from the browser has no picture
+in the load window.
+
+## Add a moment
+
+Add a recipe with an `id`, what it is for (`about`), an `area` and a `party`. Name members of the
+debug party, or `npc:Minsc` for a companion of the campaign. An unknown area, item, stat, effect or
+companion stops the build with its name, so a recipe cannot quietly miss its point.
+
+The moments were made for BG2:EE. Its files decide which areas and items exist.
+
+## What is checked
+
+[`debug-saves.test.js`](../../../apps/game/debug-saves.test.js) builds, saves and loads every
+recipe on one engine, then compares the place, time, party, items, spells, effects and variables.
+
+One difference is expected: poison hurts at each refresh on a whole second
+(`FXOpcodes.cpp:2014–2022`), and loading refreshes. A poisoned member comes back a little weaker.
+
+An effect must enter through `Interface::ApplyEffect`. Put straight into the actor's queue, a timed
+effect keeps a duration that was never turned into an end time, and it is gone after loading.

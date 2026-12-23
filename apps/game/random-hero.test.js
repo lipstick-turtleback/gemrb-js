@@ -98,6 +98,10 @@ test("BG2:EE campaign entry keeps the Console, GameControl and one set of HUD pa
 	const hud = await loadHudWindows(eng, "GUIW10", prepared);
 	assert.ok(hud.msgWin === message, "the HUD reuses the script-opened message pane");
 	assert.ok(getScriptingView("WIN_CON", 0) === consoleWindow, "mounting the HUD preserves Console");
+	// MWIN-ART-1: the frame art belongs to the pack and ends inside the window. The host used to
+	// bind the log without its pack, which drew the wide packs' 1170 px art, cut at the right edge.
+	const art = hud.msgWin.background?.Frame;
+	assert.ok(art && art.w <= hud.msgWin.frame.w, `frame art ${art?.w} px in ${hud.msgWin.frame.w}`);
 	const windows = prepared.manager.windows;
 	assert.equal(windows.length, 5, "four gameplay panes and the hidden console");
 	for (const window of [hud.menuWin, hud.partyWin, hud.actWin, hud.msgWin, consoleWindow]) {

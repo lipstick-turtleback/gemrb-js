@@ -91,3 +91,32 @@ test("GetSpellProt: out-of-range / negative → badEntry with stat=USHRT_MAX (Ga
 	const empty = gdWith({});
 	assert.deepEqual(empty.getSpellProt(0), { stat: 0xffff, value: 0, relation: 0 });
 });
+
+test("UE-RES-4: tables and EffectCache are ResRefMaps — one entry whatever the spelling (GameData.h:237,240)", () => {
+	let tableReads = 0;
+	let effectReads = 0;
+	const gd = new GameData({
+		loadTable: () => (tableReads++, new Table("2DA V1.0\n0\nVALUE\nA 1")),
+		loadEffect: () => (effectReads++, { clone: () => ({}) }),
+	});
+	const first = gd.loadTable("wmaplay");
+	assert.equal(gd.loadTable("WMAPLAY"), first, "a second spelling hits the cached table");
+	assert.equal(gd.loadTable("WMapLay"), first);
+	assert.equal(tableReads, 1, "the 2DA is read once");
+	assert.equal(gd.tables.size, 1);
+	gd.getEffect("spwi101");
+	gd.getEffect("SPWI101");
+	assert.equal(effectReads, 1, "the EFF is read once");
+	assert.equal(gd.EffectCache.size, 1);
+});
+
+test("UE-RES-4: itemAnims and AreaAliasTable look up without case (GameData.h:244,254)", () => {
+	const gd = gdWith({
+		wmaplay: new Table("2DA V1.0\n0\nVALUE\nar0101 5\nAR0202 7"),
+		itemanim: new Table("2DA V1.0\n0\nVALUE\nsw1h01 3"),
+	});
+	assert.equal(gd.getAreaAlias("AR0101"), 5, "a lowercase row answers an upper-case area");
+	assert.equal(gd.getAreaAlias("ar0202"), 7);
+	assert.equal(gd.getAreaAlias("AR9999"), -1);
+	assert.equal(gd.getItemAnimation("SW1H01"), 3);
+});

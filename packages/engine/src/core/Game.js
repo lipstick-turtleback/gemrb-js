@@ -182,6 +182,8 @@ export class Game extends Scriptable {
 		this.stateOverrideFlag = 0;
 		this.stateOverrideTime = 0;
 		this.protagonistMode = ProtagonistMode.Yes;
+		// Port addition: an area whose own script handles a fallen party (set by EnterGame, "" = none).
+		this.scriptedDefeatArea = "";
 		this.partySizeLimit = 6;
 		this.silentTicks = 0;
 		this.eventHandler = null;
@@ -291,6 +293,8 @@ export class Game extends Scriptable {
 	 * `resetForLoad` does.
 	 */
 	reset() {
+		// Port addition (STENCILFREE-1): the maps' picture buffers go with them (Game.cpp:126–128).
+		for (const map of this.maps) map.releaseBuffers?.();
 		this.resetScriptableState();
 		this.#initGame(this.services);
 		// Game.cpp:69–72 — a freshly constructed Game arms `core->GlobalScript`
@@ -509,8 +513,12 @@ export class Game extends Scriptable {
 		this.mapIndex = index;
 		this.setMap(map);
 		this.currentArea = name;
-		// LoadMap is a cache hit for resident destinations. Attach transfers that
-		// started after the area was loaded so its effect pass can finish them.
+		// Port deviation (rule 25, UE-WR-2): upstream's GetMap places no actors on a LoadMap cache
+		// hit (Game.cpp:685–699, :851–853). An NPC that fx_move_to_area sent to an area that is
+		// resident but not current is then on no map (FXOpcodes.cpp:5504–5514), so nothing runs
+		// the effect that would finish the move (:5518–5531) until the area is evicted and loaded
+		// again (Game.cpp:832–842): the creature is lost. Placing the off-map roster here
+		// attaches it; actors already on a map are skipped. Pinned by movement-effect.test.js.
 		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
 		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
@@ -612,6 +620,7 @@ export class Game extends Scriptable {
 		// The port's resource cache outlives one map, so the teardown is named explicitly
 		// (r1703: without it, every area visited kept its decoded tilesets resident).
 		this.services.forgetMapResources?.(map);
+		map.releaseBuffers?.();
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.
@@ -734,25 +743,40 @@ export class Game extends Scriptable {
 			this.eventTimer--;
 		}
 
-		if (this.everyoneDead()) {
-			this.setProtagonistMode(ProtagonistMode.No);
-			// Game.cpp:1658–1664
-			this.#runGUIFunction("GUIWORLD", "DeathWindow");
-			this.services.toggleViewsEnabled?.(false, "NOT_DLG");
+		if (this.everyoneDead() && !this.defeatIsScripted()) {
+			this.gameOver(); // Game.cpp:1658–1664
 		} else if (this.partyOverflow()) {
 			this.setPartySize(0);
 			this.#runGUIFunction("PartyReform", "OpenReformPartyWindow"); // Game.cpp:1666–1670
 		}
 	}
 
+	/** Port addition: the current area's script takes over when the party falls (GUIScripts/Game.js). */
+	defeatIsScripted() {
+		return (
+			this.scriptedDefeatArea !== "" &&
+			String(this.currentArea ?? "").toUpperCase() === this.scriptedDefeatArea
+		);
+	}
+
+	/**
+	 * End the game (Game.cpp:1658–1664). Split out of UpdateScripts so the EE GameOver action shares
+	 * it; `reason` is the strref that action names, and without one the script picks the usual text.
+	 */
+	gameOver(reason) {
+		this.setProtagonistMode(ProtagonistMode.No);
+		this.#runGUIFunction("GUIWORLD", "DeathWindow", reason === undefined ? [] : [reason]);
+		this.services.toggleViewsEnabled?.(false, "NOT_DLG");
+	}
+
 	/** core->GetGUIScriptEngine()->RunFunction(module, fn) — a missing engine is logged. */
-	#runGUIFunction(module, fn) {
+	#runGUIFunction(module, fn, args = []) {
 		const engine = this.services.guiScriptEngine;
 		if (!engine) {
 			Log(LogLevel.ERROR, "Game", "RunFunction({}, {}): no GUI script engine", module, fn);
 			return null;
 		}
-		return engine.runFunction(module, fn);
+		return engine.runFunction(module, fn, args);
 	}
 
 	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1673–1690). */
@@ -1134,7 +1158,7 @@ export class Game extends Scriptable {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1391–1407) — r is ieDword (negative wraps unsigned)
+	/** SetReputation (Game.cpp:1391–1403) — r is ieDword (negative wraps unsigned)
 	 * and the default min is 10 (Game.h:426), so a negative r wraps to ~4G and
 	 * clamps to 200 upstream. */
 	setReputation(r, min = 10) {
@@ -2038,7 +2062,17 @@ export class Game extends Scriptable {
 			clampToOrientation(strta.queryFieldSigned(strta.getRowIndex(rot), ip)),
 			false,
 		);
-		const startare = gd?.loadTable?.("startare");
+		// Port addition (owner request 2026-12-23): BG2:EE's The Black Pits II starts from STARTBP.2DA,
+		// which has STARTARE's rows. STARTPOS places slots in the main campaign's first area only, so
+		// the party stands at STARTBP's own point; the area's opening script moves it.
+		const blackPits = (this.services.getDictionary?.("BlackPits", 0) ?? 0) === 1;
+		const startare = gd?.loadTable?.(blackPits ? "startbp" : "startare");
+		if (blackPits && startare) {
+			actor.Destination.x = startare.queryFieldSigned(startare.getRowIndex(xpos), 0);
+			actor.Destination.y = startare.queryFieldSigned(startare.getRowIndex(ypos), 0);
+			actor.setPos(actor.Destination);
+			actor.HomeLocation = actor.Pos;
+		}
 		if (startare) {
 			actor.AreaName = startare.queryField(startare.getRowIndex(area), 0);
 		} else {

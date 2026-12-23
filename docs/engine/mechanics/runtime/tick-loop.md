@@ -25,7 +25,10 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
    iteration (`:1024` seeds it, `:1053` refreshes it), so the sweep never sees this frame's
    clock.
 2. **Quit-pending drain** — `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()`
-   (`:1041–1043`).
+   (`:1041–1043`). Upstream relies on every pass clearing what it handled. The port stops the
+   drain after a pass that changes neither `QuitFlag` nor the suspended load, logs an ERROR, and
+   retries on the next frame, so an unhandled bit cannot freeze the host without a word
+   (rule-21 bound, UE-LOOP-1, r2186).
 3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
    `HandleGUIBehaviour(gamectrl)` on every gamectrl frame regardless of
    `EventFlag` (`:1045–1051`).
@@ -82,7 +85,7 @@ gets the law wrong — each one is what the retired sim did, and each produced a
 | **Display-queue actors still get `fxqueue.Cleanup()`** — "clean up effects on dead actors too" (Map.cpp:566–571)                                                                                                                                                                                                                                                                                     | skipped                         | cleanup runs                                                                                                                                                                                      |
 | Fog/effects/projectiles refresh the **current area only** — `map = game->GetCurrentArea()` (GlobalTimer.cpp:151/169–171); other loaded maps hibernate                                                                                                                                                                                                                                                | all maps                        | current map only                                                                                                                                                                                  |
 | **Eviction never removes the current map** — `Game::DelMap` MapIndex guard                                                                                                                                                                                                                                                                                                                           | oldest-first blind              | oldest **non-current** first                                                                                                                                                                      |
-| `die()` sets **`IF_REALLYDIED \| IF_JUSTDIED`** in one statement (Actor.cpp:5658–5660, "otherwise it is the same as REALLYDIED"). The one-more-script-pass gate is `Scriptable.cpp:201–204` (`(flags & (REALLYDIED\|JUSTDIED)) == REALLYDIED` → return), and `TickScripting` spends JUSTDIED at `:268`. `GA_NO_DEAD` (`Actor.cpp:6292–6295`) tests **REALLYDIED then STATE_DEAD** and never JUSTDIED | JUSTDIED is a separate dead bit | both flags set together; the gate keys on the pair, targeting on REALLYDIED + STATE_DEAD (port `Scriptable.js:517`, `Actor.validTarget` `Actor.js:4675–4682`; engine pin `targets-valid.test.js`) |
+| `die()` sets **`IF_REALLYDIED \| IF_JUSTDIED`** in one statement (Actor.cpp:5658–5660, "otherwise it is the same as REALLYDIED"). The one-more-script-pass gate is `Scriptable.cpp:201–204` (`(flags & (REALLYDIED\|JUSTDIED)) == REALLYDIED` → return), and `TickScripting` spends JUSTDIED at `:268`. `GA_NO_DEAD` (`Actor.cpp:6292–6295`) tests **REALLYDIED then STATE_DEAD** and never JUSTDIED | JUSTDIED is a separate dead bit | both flags set together; the gate keys on the pair, targeting on REALLYDIED + STATE_DEAD (port `Scriptable.js:520`, `Actor.validTarget` `Actor.js:4681–4688`; engine pin `targets-valid.test.js`) |
 | The **HELPLESS skip clears `IF_JUSTDIED`** (Map.cpp:510) — a stoned/frozen dying actor still finishes dying                                                                                                                                                                                                                                                                                          | flag stuck                      | cleared in the skip limb                                                                                                                                                                          |
 | **Pending triggers arm `TriggerCountdown = 5`** before `ExecuteScript` (Scriptable.cpp:264–266) — not only on a fired block                                                                                                                                                                                                                                                                          | armed on fire                   | armed on any pending trigger                                                                                                                                                                      |
 | **Charmed throttle**: `STATE_CHARMED && IdleTicks < 5` vetoes needsUpdate (Scriptable.cpp:254–257)                                                                                                                                                                                                                                                                                                   | missing                         | ported (state bit 0x2000, ie_stats.h:101)                                                                                                                                                         |
@@ -270,6 +273,14 @@ if a slot reported a change. Actor idle handling follows the loop. Running
 scripts can mark themselves dead when replaced or cleared. Their resources
 remain alive through the current update and are released after it, while a
 replacement keeps its slot (`Scriptable.cpp:120–138,347–369`).
+
+**Port deviation (UE-SCR-1): a slot that throws is caught.** Upstream's slot
+loop has no handler (`Scriptable.cpp:348–359`), so a fault ends the process.
+In the port a throw from `GameScript.update` is a port defect, and the loop
+catches it so the tick goes on to the next slot. The ERROR is logged once per
+script instance and message, because the loop runs every tick: a script
+failing the same way 600 times logs one line, and a different message logs
+again. Pinned by `r2113-round23-pins.test.js` "UE-SCR-1".
 
 The engine takes the viewport, dialog and cutscene state from its game-control
 interface. Actor circle, modal, hardcoded override and idle behavior use

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins docs/engine/mechanics/resources/cre-v2-2.md. The V2.2 reader is not
-// ported, so this file checks the two things that are true today: the page's
-// offset table chains coherently from byte 60 to the section table at 946, and
-// the port refuses a V2.2 signature with a named error instead of half-decoding
-// it. The oracle side of §4 (one u16 at 765, 16-bit save ids) is pinned against
+// Pins docs/engine/mechanics/resources/cre-v2-2.md: the page's offset table
+// chains coherently from byte 60 to the section table at 946, and the port's
+// V2.2 reader (PST-SAVE-2) reads fields where the page puts them. The oracle side of §4 (one u16 at 765, 16-bit save ids) is pinned against
 // CREImporter.cpp itself, so a future master that adds a read there fails here.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { UnsupportedFormatError } from "../../../packages/engine/src/core/errors.js";
+import { BinaryFormatError } from "../../../packages/engine/src/core/errors.js";
 import { parseCre } from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
 import { mechanics } from "../chapters.js";
 
@@ -63,13 +61,26 @@ test("the §2 offset table chains from byte 60 to the section table at 946", () 
 	assert.equal(at, 946, "the section table starts at 946");
 });
 
-test("the port refuses CRE V2.2 with a named error instead of half-decoding it", () => {
-	const bytes = new Uint8Array(60).fill(0);
+test("the port decodes CRE V2.2 at the page's offsets (PST-SAVE-2)", () => {
+	const row = (pattern) => rows.find((r) => pattern.test(r.field));
+	const kit = row(/^kit$/);
+	const ea = row(/^EA, general/);
+	assert.ok(kit && ea, "the page lists the kit and EA rows");
+	const bytes = new Uint8Array(8 + 1566 + 8);
+	const dv = new DataView(bytes.buffer);
 	bytes.set(new TextEncoder().encode("CRE V2.2"));
+	// page offsets are body-relative: the file offset is 8 past them (§2)
+	dv.setUint32(8 + kit.off, 0x4000, true);
+	dv.setUint8(8 + ea.off, 128);
+	bytes.set(new TextEncoder().encode("IWDDLG"), 8 + 1566);
+	const cre = parseCre({ name: "IWD2.CRE", bytes });
+	assert.equal(cre.kit, 0x4000, "the kit is read where the page puts it, with no word swap");
+	assert.equal(cre.ea, 128);
+	assert.equal(cre.dialogResRef, "IWDDLG", "the dialog resref follows the section table");
+	// a body that stops short of its fixed part is refused by name
 	assert.throws(
-		() => parseCre({ name: "IWD2.CRE", bytes }),
-		(error) => error instanceof UnsupportedFormatError && /CRE V2\.2/.test(error.message),
-		"only CRE V1.0 is decoded",
+		() => parseCre({ name: "IWD2.CRE", bytes: bytes.subarray(0, 60) }),
+		(error) => error instanceof BinaryFormatError && /CRE V2\.2/.test(error.message),
 	);
 });
 

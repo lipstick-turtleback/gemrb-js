@@ -311,3 +311,31 @@ export function countBits(i, width = 32) {
 	for (let v = Number(i) >>> 0; v; v &= v - 1) c++;
 	return c;
 }
+
+// Interface::GameFeatures (Interface.h:306) and its accessors (Interface.cpp:1387–1400).
+// Structural deviation (UE-UA-5, decisions.md Round 81): the bits live here beside GFFlags,
+// not in Interface.js, so the low-level modules Interface.js's own import graph loads
+// (Scriptable, Spellbook, TileOverlay, …) can read the one store without an import cycle;
+// Interface.js re-exports these four functions, so its API is unchanged. Upstream's
+// HasFeature can never be unset, and neither can this.
+let gameFeatures = new Set();
+
+/** Bulk install of the flags parsed from [resources] (LoadGemRBINI :1584–1591). */
+export function setGameFeatures(flags) {
+	gameFeatures = flags instanceof Set ? flags : new Set(flags ?? []);
+}
+
+/** Interface::SetFeature (Interface.cpp:1387–1390). */
+export function setFeature(flag) {
+	gameFeatures.add(flag);
+}
+
+/** Interface::ClearFeature (Interface.cpp:1392–1395). */
+export function clearFeature(flag) {
+	gameFeatures.delete(flag);
+}
+
+/** Interface::HasFeature (Interface.cpp:1397–1400). */
+export function hasFeature(flag) {
+	return gameFeatures.has(flag);
+}

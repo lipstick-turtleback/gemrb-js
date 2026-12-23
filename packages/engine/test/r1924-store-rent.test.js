@@ -13,8 +13,8 @@
 //        enabled every non-negative one.
 //   PST's ids and its own room tables (:893–901, :85–86) and BG1's GUISTROC sprites
 //        (:928–931) were missing.
-// Documented deviations: RT-2's guard in RentRoom, RT-3's double-click guard, RT-4's
-// redraw before the rest error.
+// Documented deviations: RT-2's guard in RentRoom, RT-3's double-click guard and
+// the refund of a refused rest (RENT-REFUND-1).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -270,7 +270,7 @@ test("r1924: RentConfirm pays, rests and reports the healed HP (GUISTORE.py:1935
 	assert.equal(win.getControl(4).state, ButtonState.ENABLED, "the room icon is re-enabled (:1961)");
 });
 
-test("r1924: a refused RestParty still leaves the stay paid (GUISTORE.py:1948–1952)", async () => {
+test("r1924: a refused rest gives the gold back (RENT-REFUND-1)", async () => {
 	const { svc } = mkSvc({ gold: 100, prices: [5, 0, 0, 0], rest: { Error: true, ErrorMsg: 4242 } });
 	const win = mkRentWindow();
 	bindStoreRentWindow(win, null, svc);
@@ -278,8 +278,8 @@ test("r1924: a refused RestParty still leaves the stay paid (GUISTORE.py:1948–
 	svc.loadWindow = () => confirm;
 	await win.getControl(11).performAction(ControlAction.Click);
 	await confirm.getControl(0).performAction(ControlAction.Click);
-	assert.equal(svc.game.partyGold, 95, "upstream pays before RestParty (:1938–1939)");
-	assert.equal(win.getControl(0x10000008).text, "S100", "the pane redraws (deviation RT-4)");
+	assert.equal(svc.game.partyGold, 100, "no night, no payment");
+	assert.match(win.getControl(0x10000009).text, /100/, "the purse on the page says so");
 });
 
 test("r1924: a cutscene closes the store (GUISTORE.py:1953–1955)", async () => {

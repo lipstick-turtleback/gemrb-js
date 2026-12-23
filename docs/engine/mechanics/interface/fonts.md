@@ -123,6 +123,11 @@ the four facts a reader needs before touching a font, all from
   `lineHeight = GetFrame(0, 1)->Frame.h` — frame 0 **of cycle 1** (`:65–73`). A one-cycle
   ("numeric") font has `baseLine = 0` and `lineHeight = GetFrame(0)->Frame.h` (`:67–69`).
   Reading them as "cycle 0, frames 0 and 1" is the mistake this sentence exists to prevent.
+- **Port deviation (FONTDASH-1): characters beyond U+00FF use the glyph the font has.** The fonts
+  keep the dashes, curly quotes and the ellipsis at their Windows-1252 bytes (`0x85`–`0x97`), and the
+  text is Unicode. Upstream finds no glyph and draws a blank of no width: BG2:EE has the em dash in
+  2,808 texts and the en dash in 668. `loadBamFont` adds an alias for each of them, and for the
+  accented letters of U+0100–U+017F the plain letter. The state fonts, which number icons, are left out.
 - **The char code is a 256-cell page per cycle**: `chr = ((frame << 8) | (cycle & 0x00ff)) + 1`
   in an `ieWord`, so it wraps at 16 bits and cycle 0 frame 255 is `0xFF01`; the numeric font
   maps frame N to ASCII `'0' + N` instead (`:84–89`). Glyphs sharing one sprite become
@@ -140,6 +145,14 @@ exactly those four: the 13/16 baseline pair, the numeric font, the `((frame << 8
 table including the 16-bit wrap, cell size and placement, the page grown to 29 rows by a raised
 glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 
+## A word that does not fit the rest of a line (SPANWRAP-1)
+
+`TextSpan::LayoutForPointInRegion` reserves the rest of a line that is too short for the next word and
+puts the word on the next line (`TextContainer.cpp:147–197`). Upstream then prints into the reserved
+region as well, where `RenderLine` breaks a word that starts a line of its own (`Font.cpp:424–430`),
+so a coloured word near the edge appeared in two pieces. **Port deviation:** a region that holds no
+characters is not printed.
+
 ## Port deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--fonts2da-layer-loadfontsgetfont-ported-ttfimporter-gap-ruled-inert))
 
 - the unresolvable-`FONT_NAME` path logs at FATAL and throws instead of upstream's
@@ -150,20 +163,33 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2506` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2697` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2489`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2665`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3335–3341`) is pinned by
+  TTF; `Interface.js:3413–3419`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
-- the host's `getFont` resolver in `apps/game/gui-window.js:251` asks the engine
+- the host's `getFont` resolver in `apps/game/gui-window.js:258` asks the engine
   map first and only then falls back to `cache.peekBamFont` — a **resolver**
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
   fallback changes nothing about what a glyph looks like.
+
+**Two corrections to the EE TrueType faces (port deviations, owner directive).** Only a host with a
+face driver draws them, so the picture tool, which uses the bitmaps, shows neither fault.
+
+- _The title size (TITLEFONT-1)._ GemRB's `bg2ee/fonts.2da` opens every face at 14 px. The CHU pages
+  are laid out around the bitmap fonts. For REALMS, the font of the page titles, the bitmap's letters
+  are exactly twice as wide as the face's at 14 px (H 20 to 10, A 18 to 9, x 20 to 10). `EE_FACE_SIZES`
+  in `boot.js` opens it at 28. The other faces match their bitmaps to within two pixels.
+- _Capitals out of their line (FONTTOP-1)._ NORMAL and STONESML state an ascent of 10 px at 14 px, but
+  their capitals and digits are 11 px high. Upstream takes the stated ascent as the baseline
+  (`TTFFontManager.cpp:115–126`), so the top row lies above the line, and a box one line high cuts it.
+  `loadGameFonts` lowers the baseline to the height of the H and makes the line higher by the same
+  amount. The bitmap NORMAL has its baseline at 11 too.
 
 **`PrintColors` copies its colours (MWD-2, r2102).** Upstream declares `Color fg; Color bg;` as
 **value** members and copies in the constructor (`Font.h:82–88`). The port aliased the caller's
@@ -204,6 +230,15 @@ line.length−1` the code assigns `linePos =` first non-whitespace **and only
   and `linePoint.x = lineSize.w`. Trailing `\n` bumps `point.y` by one more
   `LineHeight` (Font.cpp:390–396) — the returned point is `dp.y − LineHeight`,
   the top of the last _rendered_ line either way.
+- **Port deviations (rule 25).** `StringSize` kerns every pair inside a word, as
+  `RenderLine` draws it; upstream skips the first word of a line (Font.cpp:590–593),
+  and a spread pair there ("na" in BG2:EE's parchment font) pushed the last word off
+  the line (LASTWORD-1). A TrueType glyph carries the font's own left offset and
+  `advance`, where upstream moves the pen by the ink width (TTFFont.cpp:110,
+  LETTERSPACE-1). A BAM glyph's advance is its width, as upstream.
+  The browser measures each pair of letters on a canvas. The game's fonts join some pairs into one
+  sign (`"s` becomes š, `aa` becomes å), and the narrower joined sign pulled the letters onto each
+  other. A letter spacing of 0.001 px turns the joining off (`font-face.js`, LIGATURE-1).
 - `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
   `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
   forced → truncate `word = word.substr(0, numChars)` and end; otherwise
@@ -308,3 +343,10 @@ video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
   overloads are the caller's business.
+
+## Effect icons that are files (STATEICON-1)
+
+**Port deviation (rule 25):** a portrait's effect icon is character state + 66 of STATES2, stored in a byte.
+The Enhanced Editions have states up to 206, and `statdesc.2da` names a picture for 188 and above in its
+column BAM_FILE. Those states get characters of their own (`stateGlyph`), and the font loader fills them from
+the pictures. State 193 has no text, and its picture BDMAREK is not shipped.

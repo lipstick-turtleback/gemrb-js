@@ -20,8 +20,7 @@ import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 function bamPalette() {
 	const p = new Palette();
-	for (let i = 0; i < 256; i++) p.colors[i] = new Color(i, i, i, 255);
-	p.updateVersion();
+	p.copyColors(Array.from({ length: 256 }, (_, i) => new Color(i, i, i, 255)));
 	return p;
 }
 
@@ -117,7 +116,10 @@ test("the first load copies the BAM palette and recolours it from the paperdoll 
 		getPalette16: (i) => {
 			gradients.push(i);
 			const p = new Palette();
-			for (let k = 0; k < 16; k++) p.colors[k] = new Color(i, 0, 0, 255);
+			p.copyColors(
+				0,
+				Array.from({ length: 16 }, () => new Color(i, 0, 0, 255)),
+			);
 			return p;
 		},
 	});

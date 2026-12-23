@@ -13,7 +13,13 @@ import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
-import { bindMessageWindow, GS, onLoad } from "../src/GUIScripts/MessageWindow.js";
+import {
+	bindMessageWindow,
+	GS,
+	legible,
+	onLoad,
+	styleMessageArea,
+} from "../src/GUIScripts/MessageWindow.js";
 
 const hasChu =
 	(...names) =>
@@ -40,8 +46,10 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 		},
 	};
 	const sprite = { Frame: { w: 400, h: 160 } };
+	const aimed = [];
 	const binding = bindMessageWindow(win, {
 		game,
+		aimDialogCamera: () => aimed.push(win.frame.h),
 		getWindowPack: () => "GUIW",
 		// MessageWindow.py:108,118 — HasResource(bg, RES_MOS) and the size flag of
 		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3533–3541).
@@ -65,6 +73,14 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 	binding.setMWSize(GS.MEDIUMDIALOG, 0);
 	assert.deepEqual(calls, ["button", "window"]);
 	assert.equal(win.frame.y + win.frame.h, 400);
+	// DLGVIEW-1: the camera aims again once the dialog has made the window tall, and only then
+	assert.deepEqual(aimed, []);
+	win.setFrameSize({ w: win.frame.w, h: 40 });
+	game.controlStatus |= GS.DIALOG;
+	assert.equal(binding.refresh(), true);
+	assert.deepEqual(aimed, [160]);
+	assert.equal(binding.refresh(), false);
+	assert.equal(aimed.length, 1);
 });
 
 /** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated; no fallbacks
@@ -82,6 +98,9 @@ test("GetWindowPack: EE screen-size ladder", () => {
 	assert.equal(ee(1920, 1080, "GUIW13"), "GUIW13");
 	// h≥768 && w>1200 → GUIW13; at w≤1200 the same GUIW13 is skipped.
 	assert.equal(ee(1366, 768, "GUIW13"), "GUIW13");
+	// Port deviation (owner directive 2026-12-23): GUIW10's narrower log is preferred.
+	assert.equal(ee(1366, 768, "GUIW13", "GUIW10"), "GUIW10");
+	assert.equal(ee(1920, 1080, "GUIW19", "GUIW13", "GUIW10"), "GUIW19");
 	assert.equal(ee(1024, 768, "GUIW13", "GUIW10"), "GUIW10");
 	// Below the 13/19 gates (or without the art) EE lands on GUIW10.
 	assert.equal(ee(800, 600, "GUIW10"), "GUIW10");
@@ -192,4 +211,74 @@ test("CHU-85: OnLoad makes the message window borderless and event-transparent (
 	// WF_BORDERLESS is a window flag; the port read the undefined `ViewFlags.Borderless`.
 	assert.ok(win.flags & WindowFlags.Borderless, "WF_BORDERLESS");
 	assert.ok(win.flags & ViewFlags.IgnoreEvents, "IE_GUI_VIEW_IGNORE_EVENTS");
+});
+
+// ---- MWIN-STYLE-1 (owner directive 2026-12-23): the Enhanced Editions' log ------------------
+
+test("legible lifts a dark name colour to a readable one and keeps its hue", () => {
+	const lifted = legible(new Color(0x20, 0x50, 0x80, 0xff));
+	assert.deepEqual([lifted.r, lifted.g, lifted.b, lifted.a], [43, 106, 170, 255]);
+	const bright = new Color(0xff, 0x90, 0x10, 0xff);
+	assert.equal(legible(bright), bright, "a readable colour is left alone");
+	assert.equal(legible(new Color(0, 0, 0, 0xff)).r, 170, "black has no hue to keep");
+});
+
+function styledArea(fonts = { LOGTEXT: { id: "text" }, LOGNAME: { id: "name" } }) {
+	const area = {
+		style: null,
+		fonts: [],
+		colors: new Map(),
+		margins: { top: 0, right: 20, bottom: 0, left: 3 },
+		textContainer: { contents: [] },
+		frame: new Region(13, 4, 790, 30),
+		setFrame(frame) {
+			this.frame = frame;
+		},
+		setFont(font, which) {
+			this.fonts[which] = font;
+		},
+		setColor(color, attr) {
+			this.colors.set(attr, color);
+		},
+		getMargins() {
+			return { ...this.margins };
+		},
+		setMargins(m) {
+			this.margins = m;
+		},
+	};
+	return { area, styled: styleMessageArea(area, { getFont: (ref) => fonts[ref] ?? null }) };
+}
+
+test("the styled log prints names in capitals and breaks lines between messages, not after", () => {
+	const { area, styled } = styledArea();
+	assert.equal(styled, true);
+	assert.deepEqual(area.fonts, [{ id: "text" }, { id: "name" }]);
+	assert.deepEqual(area.margins, { top: 2, right: 20, bottom: 1, left: 8 });
+	styleMessageArea(area, { getFont: () => ({}) }); // a second bind must not move it again
+	const { y, h } = area.frame;
+	assert.deepEqual([y, h], [9, 25], "the text starts below the frame art");
+	const line = "[color=4B4B4BFF]Bard - [/color][p][color=F0F0F0FF]one - two[/color][/p]\n";
+	const shown = "[cap][color=AAAAAAFF]Bard: [/color][/cap][p][color=F0F0F0FF]one - two[/color][/p]";
+	assert.equal(area.style.markup(line), shown, "the first line starts the pane");
+	area.textContainer.contents.push({});
+	assert.equal(area.style.markup(line), `\n${shown}`);
+	assert.equal(area.style.optionPrefix(3), "3. ");
+	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
+});
+
+test("a bare line break waits for the next message, so the closed log shows the last line (MSGLOG-GAP-1)", () => {
+	const { area } = styledArea();
+	area.textContainer.contents.push({});
+	assert.equal(area.style.markup("\n"), "", "the end of a dialogue adds nothing yet");
+	assert.equal(area.style.markup("\n"), "", "two in a row stay one empty line");
+	assert.equal(area.style.markup("Paused\n"), "\n\nPaused");
+	assert.equal(area.style.markup("Unpaused\n"), "\nUnpaused", "the gap is used once");
+});
+
+test("a game without the log fonts keeps upstream's look", () => {
+	const { area, styled } = styledArea({});
+	assert.equal(styled, false);
+	assert.equal(area.style, null);
+	assert.deepEqual(area.margins, { top: 0, right: 20, bottom: 0, left: 3 });
 });

@@ -38,7 +38,7 @@ import { Point, Region, Size } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
-import { BufferFormat, VideoBuffer } from "../../core/Video/Video.js";
+import { BufferFormat, NO_TINT, VideoBuffer } from "../../core/Video/Video.js";
 import { DPadSoftKeyboard } from "./DPadSoftKeyboard.js";
 import { SDL } from "./SDL.js";
 import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
@@ -50,6 +50,14 @@ const floatToInt = (v) => Math.trunc(Math.fround(v));
 
 /** RectFromRegion (SDLVideo.h) — Region and SDL_Rect share x/y/w/h. */
 const RectFromRegion = (r) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+/** RectFromRegion into a caller-owned SDL_Rect (the stack `SDL_Rect`s of SDL20Video.cpp:390–391). */
+function rectInto(out, r) {
+	out.x = r.x;
+	out.y = r.y;
+	out.w = r.w;
+	out.h = r.h;
+	return out;
+}
 
 /** SDLPixelFormatFromBufferFormat (SDL20Video.h:22–51). */
 export function SDLPixelFormatFromBufferFormat(fmt, renderer = null) {
@@ -234,6 +242,8 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	/** SDL20VideoDriver (SDL20Video.cpp:39–66). */
 	constructor(sdl) {
 		super(sdl);
+		// BlitSpriteNativeClipped's stack SDL_Rects (SDL20Video.cpp:390–391), refilled per blit
+		this.nativeRects = { src: { x: 0, y: 0, w: 0, h: 0 }, dst: { x: 0, y: 0, w: 0, h: 0 } };
 		this.renderer = null;
 		this.window = null;
 		this.brightness = 1.0;
@@ -532,8 +542,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			texSprite = native.getTexture(this.renderer);
 		}
 
-		const srect = RectFromRegion(src);
-		const drect = RectFromRegion(dst);
+		// stack SDL_Rects upstream (:390–391): the driver's own pair, refilled per blit. SDL copies
+		// rect values it keeps (SDL_RenderCopyEx goes through the renderer's scratch), and the
+		// stencil branch copies drect before shifting it (ALC-5 A5-5).
+		const srect = rectInto(this.nativeRects.src, src);
+		const drect = rectInto(this.nativeRects.dst, dst);
 
 		let ret = 0;
 		if (flags & BlitFlags.STENCIL_MASK) {
@@ -584,7 +597,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	}
 
 	/** BlitVideoBuffer (SDL20Video.cpp:443–452). */
-	blitVideoBuffer(buf, p, flags, tint = new Color()) {
+	blitVideoBuffer(buf, p, flags, tint = NO_TINT) {
 		const tex = buf.getTexture();
 		const r = buf.getRect();
 		const origin = new Point(r.x + p.x, r.y + p.y);
@@ -595,12 +608,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	}
 
 	/** BlitVideoBufferScaled — host seam (header): src rect scaled onto dst rect. */
-	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = new Color()) {
+	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = NO_TINT) {
 		this.blitSpriteNativeClipped(buf.getTexture(), src, dst, flags, tint);
 	}
 
 	/** BlitVideoBufferFully (SDL20Video.cpp:454–458). */
-	blitVideoBufferFully(buf, flags, tint = new Color()) {
+	blitVideoBufferFully(buf, flags, tint = NO_TINT) {
 		const tex = buf.getTexture();
 		this.blitSpriteNativeClipped(tex, buf.getRect(), this.drawingBuffer.getRect(), flags, tint);
 	}

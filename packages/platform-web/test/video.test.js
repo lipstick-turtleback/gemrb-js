@@ -72,12 +72,63 @@ test("WebM playback streams the source and releases the video on end or teardown
 	assert.deepEqual(paths, ["movies/intro.wbm", "movies/logo.wbm"]);
 });
 
-test("fitting the viewport letterboxes without resetting the fixed framebuffer", () => {
-	const canvas = Object.freeze({ width: 1024, height: 768, style: {} });
-	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 600 });
-	assert.deepEqual(canvas.style, { width: "800px", height: "600px" });
-	fitCanvasToStage(canvas, { clientWidth: 512, clientHeight: 600 });
-	assert.deepEqual(canvas.style, { width: "512px", height: "384px" });
+test("a movie is looked up in the language folder, then movies/, then the archives", async () => {
+	const elements = [];
+	const ownerDocument = new EventTarget();
+	ownerDocument.createElement = () =>
+		Object.assign(new EventTarget(), {
+			style: {},
+			focus() {},
+			play: async () => {},
+			pause() {},
+			load() {},
+			removeAttribute() {},
+			remove() {},
+		});
+	const canvas = {
+		ownerDocument,
+		parentElement: { append: (element) => elements.push(element) },
+	};
+	const files = new Set(["lang/en_US/movies/intro.wbm", "movies/intro.wbm", "movies/logo.wbm"]);
+	const asked = [];
+	const factory = createWebMovieFactory(
+		canvas,
+		{ existsSync: (path) => files.has(path), mediaUrl: (path) => `/game/${path}` },
+		new AbortController().signal,
+		() => 100,
+		{
+			languagePath: () => "lang/en_US",
+			readArchived: (ref) => {
+				asked.push(ref);
+				return ref === "OPENING" ? new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]) : null;
+			},
+		},
+	);
+	const sourceOf = async (ref) => {
+		const playback = factory(ref).play();
+		const { src } = elements.at(-1);
+		const body = src.startsWith("blob:") ? [...(await (await fetch(src)).bytes())] : null;
+		elements.at(-1).dispatchEvent(new Event("ended"));
+		assert.equal(await playback, true);
+		return body ?? src;
+	};
+	assert.equal(await sourceOf("INTRO"), "/game/lang/en_US/movies/intro.wbm");
+	assert.equal(await sourceOf("LOGO"), "/game/movies/logo.wbm");
+	assert.deepEqual(await sourceOf("OPENING"), [0x1a, 0x45, 0xdf, 0xa3], "read from a BIF");
+	assert.deepEqual(asked, ["OPENING"], "a loose file never reads the archives");
+	// A movie nobody has still names its path, so the element reports it (rule 12).
+	assert.equal(await sourceOf("NOWHERE"), "/game/movies/nowhere.wbm");
+});
+
+test("the canvas fits the video mode into the stage, whatever its own size is yet", () => {
+	// boot resizes the canvas only when it creates the display, so it still has the page's 640×480
+	const canvas = { width: 640, height: 480, style: {} };
+	const frame = { w: 1366, h: 768 };
+	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 384 }, frame);
+	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	fitCanvasToStage(canvas, { clientWidth: 683, clientHeight: 600 }, frame);
+	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	assert.deepEqual([canvas.width, canvas.height], [640, 480], "the backing surface is not touched");
 });
 
 test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {

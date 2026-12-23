@@ -27,14 +27,14 @@
 // Deviations: single-class focus — the multi/dual-class limbs of SetupHP and
 // InitActorTables are ported structurally but only the single-class path is
 // exercised by the demo party (no multi-class PCs yet). HP uses the BG2 default
-// "Maximum HP" rolls (LUCommon.py:445); the difficulty>=3 roll branch is kept.
+// "Maximum HP" rolls (LUCommon.py:445); the difficulty roll branch is kept.
 
 import { IE } from "../includes/ie_stats.js";
 import { countBits, GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
-import { RAND } from "./RNG.js";
+import { roll as interfaceRoll } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 /** ISCLASS indices (Actor.h:181–195) — keep synchronized with ie_stats. */
@@ -153,12 +153,17 @@ export function isClassFromName(name, names = ISCLASS_NAMES) {
 	return names.indexOf(name);
 }
 
-/** GemRB.Roll(rolls, sides, bonus) — the engine RAND is uniform(min,max), not dice. */
-const rollDice = (rolls, sides, bonus = 0) => {
-	let total = bonus;
-	for (let i = 0; i < rolls; i++) total += RAND(1, sides);
-	return total;
-};
+/** GemRB.Roll(rolls, sides, bonus) → Interface::Roll (Interface.cpp:2250–2265), guards
+ * included; the shared port lives in RNG.js (PRG-4, r2184: a local copy dropped them). */
+const rollDice = (rolls, sides, bonus = 0) => interfaceRoll(rolls, sides, bonus);
+
+/**
+ * "Difficulty Level" at Core Rules. The slider counts from 0 (Actor.cpp:1600–1601).
+ * Port deviation (rule 25; DIFFSTART-2): LUCommon.py:434 and Spellbook.py:728 ask for 3, "core
+ * difficulty or higher" in their own comments, but 3 is Hard. The game's text for the slider
+ * (strref 18020) gives the maximum hit points and the sure learning to Normal and Easy only.
+ */
+export const CORE_RULES = 2;
 
 const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "chr"];
 
@@ -475,7 +480,10 @@ export function initActorTables(gameData) {
 	}
 	const clasText = gameData.loadTable("clastext", true);
 	const xpcap = gameData.loadTable("xpcap", true);
-	const classcount = classes?.getRowCount() ?? 0;
+	// Actor.cpp:1683 — classcount is clskills.2da's row count (the one static every class
+	// array is sized by), not classes.2da's; rows past the end of classes.2da read a blank
+	// name and are skipped (2DAImporter.cpp:150–156) (PRG-1, r2184).
+	const classcount = gameData.loadTable("clskills", true)?.getRowCount() ?? 0;
 	const levelStats = Array.from({ length: classcount }, () => new Array(ISCLASSES).fill(0));
 	const multiclassIDs = new Array(classcount).fill(0);
 	const dualSwap = new Array(classcount).fill(0);
@@ -606,7 +614,8 @@ export function getLevelFromExp(gameData, className, xp) {
 		Log(LogLevel.ERROR, "CharGen", "Unknown class {} in xplevel; using table cap.", className);
 		return table.getColumnCount(0);
 	}
-	const columns = table.getColumnCount(row);
+	// LUCommon.py:255 — GetColumnCount() with no row: row 0's width bounds every class (PRG-2).
+	const columns = table.getColumnCount(0);
 	for (let level = 1; level < columns; level++) {
 		if (xp < table.queryFieldSigned(row, level)) return level;
 	}
@@ -942,7 +951,7 @@ export function hpTableGain(opts = {}) {
 			if (rolls) {
 				// `:430–446` — roll only at core difficulty or higher without "Maximum HP",
 				// never at BG1 chargen; constitution then sets a minimum roll.
-				if (difficulty >= 3 && !maximumHP && !(isBG1 && low === 0) && minRoll < sides) {
+				if (difficulty >= CORE_RULES && !maximumHP && !(isBG1 && low === 0) && minRoll < sides) {
 					let roll = rollDice(rolls, sides, bonus);
 					if (minRoll > 1 && roll - bonus < minRoll) roll = minRoll + bonus;
 					added = Math.trunc(roll / divisor + 0.5);
@@ -963,7 +972,7 @@ export function hpTableGain(opts = {}) {
  * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table; each class contributes its gained levels
  * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1).
  *
- * The roll gate is upstream's, verbatim (LUCommon.py:434–436):
+ * The roll gate is upstream's (LUCommon.py:434–436) but for the level (`CORE_RULES` below):
  * `GetVar("Difficulty Level") >= 3 and not GetVar("Maximum HP") and not (IsBG1 and LowLevel == 0)
  * and MinRoll < sides`. The two variables come from the GUI dictionary through `getVar`, exactly as
  * `GUIScripts/LUCommon.js setupHP` (the chargen/level-up path) reads them — the old signature took a

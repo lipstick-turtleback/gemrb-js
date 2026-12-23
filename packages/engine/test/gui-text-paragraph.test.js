@@ -88,3 +88,20 @@ test("TextArea dialogue markup puts each message on its own line (DisplayStringN
 	assert.equal(second.region.x, 0, "the second message starts at the left margin");
 	assert.ok(area.contentHeight() >= 20, "the pane grew past a single row");
 });
+
+test("SPANWRAP-1: a word that moves to the next line is not started on the line before", () => {
+	const container = new TextContainer(new Region(0, 0, 100, 100));
+	container.font = stubFont();
+	container.appendSpan("edit the ", null, false, false); // 45px of 100
+	container.appendSpan("gem-baldur.ini", null, false, false); // 70px: the next line
+	const { content, regions } = container.layout[1];
+	const drawn = [];
+	content.font = {
+		print: (rect, text) => {
+			drawn.push([rect.x, rect.y, text]);
+			return text.length;
+		},
+	};
+	content.drawContentsInRegions(regions, new Region(0, 0, 0, 0), {});
+	assert.deepEqual(drawn, [[0, 10, "gem-baldur.ini"]]);
+});

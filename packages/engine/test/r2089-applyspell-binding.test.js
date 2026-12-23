@@ -106,3 +106,13 @@ test("APPLY-5: the engine-face order is no longer what the binding speaks", () =
 	assert.equal(calls[0].ref, "SPIN661");
 	assert.equal(calls[0].target, pc);
 });
+
+test("APPLY-6: core->ApplySpell returns nothing, and that is not an error", () => {
+	taken();
+	const svc = installPythonBindings({ applySpell: () => {}, game: {} });
+	svc.ApplySpell(actor("pc"), "SPIN661");
+	assert.deepEqual(taken(), [], "a cast that ran is not reported as a missing service");
+	const bare = installPythonBindings({ game: {} });
+	bare.ApplySpell(actor("pc"), "SPIN661");
+	assert.match(taken().join(" "), /no spell service/);
+});

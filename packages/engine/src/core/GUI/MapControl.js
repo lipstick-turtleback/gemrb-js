@@ -22,7 +22,8 @@
 //   setMoveViewPort(p, spd, c)     core->timer.SetMoveViewPort
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
-import { BitOp, GFFlags } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { BitOp, hasFeature as coreHasFeature, GFFlags } from "../globals.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { MapDebugFlags } from "../Map.js";
@@ -218,7 +219,7 @@ export class MapControl extends Control {
 				// skip unexplored notes unless they are player added; PST draws
 				// user notes regardless of visibility (MapControl.cpp:177–182)
 				const visible = this.MyMap.isExplored(mn.Pos);
-				const pst = this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS) ?? false;
+				const pst = (this.services.hasFeature ?? coreHasFeature)(GFFlags.PST_STATE_FLAGS);
 				if (!visible && (!pst || mn.readonly)) continue;
 
 				const pos = this.convertPointFromGame(mn.Pos);

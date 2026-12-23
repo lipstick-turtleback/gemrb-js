@@ -98,7 +98,7 @@ was first written for the retired `@grb/sim` and twice described guards upstream
 does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
 branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
 name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
-never by the step time). The port's `core/Map.js:1042` gates and
+never by the step time). The port's `core/Map.js:1077` gates and
 `core/Scriptable/Movable.js` step states are the truth below.
 
 ```
@@ -432,9 +432,9 @@ multiplies y by 0.75 (the isometric projection) and, when the point is unreachab
 arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — up to
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
-(`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:212`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4628–4631`), and `setFormation` accepts only 0–4,
-seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8504–8509`). The three properties
+(`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
+`boot.js` injects the loaded table (`boot.js:4803–4806`), and `setFormation` accepts only 0–4,
+seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
 `row * 100 + column`, so every asserted pair is a literal.
@@ -810,7 +810,8 @@ Known deviation, recorded in the ledger as `ACTION-REG-1`: the oracle binds the 
   `GetMilliseconds` seam the counter never moved and the bound was inert (measured: with the clock
   0 nodes and an abandoned search, without it 17 nodes). It now advances unconditionally, and a
   missing clock logs a warning (rule 12) — the loop is still finite because every popped cell is
-  marked closed;
+  marked closed. The booted engine did not hand that clock to the areas it loads until r2197, so
+  the searches a map runs itself had no time limit in the game (`r2197-area-and-actor-services.test.js`);
 - the off-map source return sat before the "can't fit in destination" test (`:326–335` is the
   other way round), so an off-map source skipped that DEBUG line.
 

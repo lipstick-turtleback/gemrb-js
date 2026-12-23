@@ -63,11 +63,12 @@ function mkIdentifyWindow(windows, gameType = "bg2ee") {
 const ITEM = {
 	Name: "SW1H01",
 	MaxStackAmount: 1,
+	extHeaders: [],
 	ItemName: 300,
 	ItemNameIdentified: 301,
 	ItemDescIdentified: 302,
-	getItemName: () => 300,
-	getItemDesc: () => 302,
+	getItemName: (identified) => (identified ? 301 : 300), // Item::GetItemName (Item.h)
+	getItemDesc: (identified) => (identified ? 302 : 303),
 };
 
 /** One unidentified sword in slot 0; `identified` flips the state the pane reads. */

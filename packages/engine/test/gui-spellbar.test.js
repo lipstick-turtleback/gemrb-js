@@ -25,6 +25,7 @@ import {
 	TargetMode,
 	WindowManager,
 } from "@grb/engine";
+import { startGameControl } from "../src/core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../src/core/Inventory.js";
 import { ITEM_LOC } from "../src/core/Item.js";
 
@@ -161,6 +162,9 @@ for (const [edition, install, env, packs] of [
 		// GameControl.cpp:689), so the ESC-reset path below needs the control to be a subview of
 		// a game window, exactly as it is in the running app (r1694e).
 		eng.guiHooks.windowManager = manager;
+		// :867 — StartGameControl stores and aliases the control in the enter-game branch, which
+		// this pregame harness skips (OPT53-7: boot no longer stores it)
+		startGameControl(() => eng.control, 1024, 768);
 		attachGameControl();
 		eng.control.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 		assert.equal(binding.refresh(), true);

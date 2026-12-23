@@ -139,6 +139,16 @@ test("cutscenes eat everything but mouse motion and modified keys (BlocksEvents)
 		seen.map((e) => e.type),
 		[EventType.MouseMove],
 	);
+	// CUTSKIP-1: a breakable scene lets Escape through, and nothing else
+	video.core.getGameControl().cutSceneBreakable = true;
+	key(SDL.SDL_KEYDOWN, SDL.SDLK_a);
+	key(SDL.SDL_KEYDOWN, SDL.SDLK_ESCAPE);
+	video.pollEvents();
+	assert.deepEqual(
+		seen.slice(1).map((e) => e.keycode),
+		[GEM_KEY.ESCAPE],
+	);
+	video.core.getGameControl().cutSceneBreakable = false;
 	setUpdateScripts(false);
 	key(SDL.SDL_KEYDOWN, SDL.SDLK_ESCAPE);
 	video.pollEvents();

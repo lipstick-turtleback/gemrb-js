@@ -93,18 +93,17 @@ test("CheckCharmOverride (Actor.cpp:3938–3967): dire charm forces AttackReeval
 	assert.equal(c.checkCharmOverride(rt3), false);
 });
 
-test("CheckConfusionOverride forces a random action (Actor.cpp:3968)", () => {
-	const { a, generated, runtime } = mkActor({ [IE.IE_STATE_ID]: IE.STATE_CONFUSED });
-	assert.equal(a.checkConfusionOverride(runtime), true);
-	assert.equal(generated.length, 1, "one confused action");
-	assert.ok(
-		[
-			"Attack([ANYONE])",
-			"RandomWalk()",
-			"NoAction()",
-			"RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)",
-		].includes(generated[0]),
+test("CheckConfusionOverride: attack, wander or stand (Actor.cpp:3969–3995)", () => {
+	const { a, generated, runtime } = mkActor(
+		{ [IE.IE_STATE_ID]: IE.STATE_CONFUSED },
+		{ hasFeature: () => true }, // an EE game wanders too: its RunAwayFrom(Nearest) moved nobody
 	);
+	for (let i = 0; i < 200; i++) assert.equal(a.checkConfusionOverride(runtime), true);
+	assert.deepEqual([...new Set(generated)].sort(), [
+		"Attack([ANYONE])",
+		"NoAction()",
+		"RandomWalk()",
+	]);
 	// not confused → false
 	const { a: b, runtime: rt2 } = mkActor({});
 	assert.equal(b.checkConfusionOverride(rt2), false);

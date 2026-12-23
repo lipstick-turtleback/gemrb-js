@@ -56,7 +56,8 @@ test("the context runs at SDLAudio's 22050 Hz and the owner's 25% volume", () =>
 
 test("Mix_OpenAudio opens a ScriptProcessorNode that pulls the mixer (S16 → float)", () => {
 	const { Ctx, made } = stubContext();
-	const { SDL } = createSDLAudio({ AudioContext: Ctx, log: () => {} });
+	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
+	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
 	assert.equal(SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024), 0);
 	const node = made.processors[0];
@@ -69,16 +70,53 @@ test("Mix_OpenAudio opens a ScriptProcessorNode that pulls the mixer (S16 → fl
 	node.onaudioprocess({ outputBuffer: buf });
 	assert.equal(buf.data[0][0], 0.5);
 	assert.equal(buf.data[1][0], -0.5);
+	audio.close();
+});
+
+// AUTOPLAY-1: before the first click nothing pulled the device, so 16 sounds took every channel.
+test("sounds end while the browser still blocks audio, and the real output takes over", (t) => {
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	const { Ctx, made } = stubContext();
+	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
+	const { SDL } = audio;
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
+	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
+	const play = () => SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
+	play();
+	assert.equal(SDL.Mix_Playing(0), 1);
+	t.mock.timers.tick(200);
+	assert.equal(SDL.Mix_Playing(0), 0, "the sound ended unheard");
+
+	made.processors[0].onaudioprocess({ outputBuffer: outputBuffer(1024, 2) });
+	play();
+	t.mock.timers.tick(200);
+	assert.equal(SDL.Mix_Playing(0), 1, "only the real output advances it now");
+	audio.close();
+});
+
+test("closing blocked audio stops the timer", (t) => {
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	const { Ctx } = stubContext();
+	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
+	const { SDL } = audio;
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
+	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
+	SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
+	audio.close();
+	t.mock.timers.tick(1000);
+	assert.equal(SDL.Mix_Playing(0), 1, "nothing pulls a closed output");
 });
 
 test("a browser that refuses 22050 Hz falls back to its default rate; SDL converts", () => {
 	const { Ctx } = stubContext({ refuseRate: true });
 	const logs = [];
-	const { SDL } = createSDLAudio({ AudioContext: Ctx, log: (lvl, msg) => logs.push([lvl, msg]) });
+	const audio = createSDLAudio({ AudioContext: Ctx, log: (lvl, msg) => logs.push([lvl, msg]) });
+	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
 	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
 	assert.equal(SDL.Mix_QuerySpec().frequency, 48000);
 	assert.ok(logs.some(([lvl, msg]) => lvl === "warning" && /22050/.test(msg)));
+	audio.close();
 });
 
 test("resume() wakes a suspended context after a gesture", async () => {

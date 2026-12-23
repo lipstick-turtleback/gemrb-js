@@ -1724,7 +1724,8 @@ function fxDeath(_o, target, fx, ctx) {
 	const killer = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
 	target.damage(0, damagetype, killer);
 	target.die(killer, giveXP); // death has a damage type too
-	ctx.onEveryoneDead?.(); // GUIWORLD DeathWindowPlot when the party wipes
+	// FXOpcodes.cpp:1507–1509: DeathWindowPlot only once the party is down
+	if (ctx.game?.everyoneDead?.()) ctx.onEveryoneDead?.();
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -5658,7 +5659,22 @@ function getSpecialHealAmount(type, caster) {
 // RemoveAllNonPermanentEffects (0x20000 bit), bloodrage block, then the
 // additive/absolute/percent/special-heal NewBase on IE_HITPOINTS. FX_NOT_APPLIED.
 function fxCurrentHpModifier(owner, target, fx, ctx) {
-	if (fx.Parameter2 & 0x10000) resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:942–954)
+	if (fx.Parameter2 & 0x10000)
+		resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:942–954)
+	// Port deviation (owner directive 2026-12-23, The Black Pits): a dead creature that cannot die for
+	// good (opcode 295, SPBP001) comes back when a percentage heal fills it. Upstream heals the corpse.
+	// Inferred from the shipped scene, not from a reference: OH8000.BCS counts dead members, and the
+	// capture that follows needs Player1 alive to talk. The mass raise before it (SPPR729, cast by
+	// OHBWING) reaches the caster's group only (IE_SPECIFIC 69, the party has 0), which leaves the
+	// SPIN746 (percent, 100) that OHBCUT03 gives each member as the only thing that can revive them.
+	else if (
+		(fx.Parameter2 & 0xffff) === MOD_TYPE.PERCENT &&
+		fx.Parameter1 >= 100 &&
+		ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) &&
+		target.getStat(IE.IE_DISABLECHUNKING) &&
+		target.stateGet(IE.STATE_DEAD)
+	)
+		resurrectCore(owner, target, fx, ctx);
 	if (fx.Parameter2 & 0x20000) target.fxqueue.removeAllNonPermanentEffects();
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	const type = fx.Parameter2 & 0xffff;

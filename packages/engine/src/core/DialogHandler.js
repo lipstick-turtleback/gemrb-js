@@ -128,7 +128,19 @@ export class DialogHandler {
 	initDialog(speaker, target, dialogRef, stateIndex = -1) {
 		this.dlg = null;
 		if (!dialogRef || dialogRef.startsWith("*")) return false;
-		this.dlg = this.loadDialog(dialogRef);
+		// DialogHandler.cpp:59–61 — a stream the importer cannot read leaves `dlg` null and
+		// takes the "Cannot start dialog" arm below; a decoder throw must not escape into the
+		// action processor (DLG50-2, r2185).
+		try {
+			this.dlg = this.loadDialog(dialogRef);
+		} catch (error) {
+			this.runtime.log(
+				"error",
+				`Dialog ${dialogRef} failed to decode: ${error?.message ?? error}`,
+				"DialogHandler",
+			);
+			this.dlg = null;
+		}
 		if (!this.dlg) {
 			this.runtime.log(
 				"error",
@@ -164,10 +176,21 @@ export class DialogHandler {
 		this.toggleViewsEnabled(false, "NOT_DLG");
 		const { origin } = this.gameControl.viewport();
 		this.prevViewPortLoc = new Point(origin.x, origin.y);
-		this.gameControl.moveViewportTo(target.Pos, true, DIALOG_MOVE_SPEED);
+		this.aimCamera(target);
 		const freeze = this.dlg.Flags & 7 ? 0 : DF_FREEZE_SCRIPTS;
 		this.gameControl.setDialogueFlags(DF_IN_DIALOG | freeze, BitOp.OR);
 		return true;
+	}
+
+	/** InitDialog's camera move to the one talked to (DialogHandler.cpp:114). Its own method because
+	 * the message window aims once more when it has grown (GUIScripts/MessageWindow.js, DLGVIEW-1). */
+	aimCamera(target = asActor(this.getTarget())) {
+		if (!target) {
+			// a dialog with a door or a trigger point has no body to look at
+			this.runtime.log("debug", "aimCamera: the dialog target is no actor", "DialogHandler");
+			return;
+		}
+		this.gameControl.moveViewportTo(target.Pos, true, DIALOG_MOVE_SPEED);
 	}
 
 	/** EndDialog (DialogHandler.cpp:131–175). */
@@ -344,7 +367,17 @@ export class DialogHandler {
 		let count = 0;
 		for (let i = this.ds.transitionsCount - 1; i >= 0; i--) {
 			const transition = this.ds.transitions[i];
-			if (!transition) continue; // Missing importer records are skipped.
+			if (!transition) {
+				// The DLG importer fills every slot upstream (GetDialogOptions dereferences each,
+				// DialogHandler.cpp:199–200); the port skips a missing record and says so
+				// (rule 12, DLG50-3, r2185).
+				this.runtime.log(
+					"error",
+					`GetDialogOptions: transition ${i} missing in ${this.dlg?.resRef ?? "?"}`,
+					"DialogHandler",
+				);
+				continue;
+			}
 			const passes = () =>
 				!(transition.Flags & DLG_TR_TRIGGER) ||
 				!transition.condition ||
@@ -444,8 +477,20 @@ export class DialogHandler {
 			}
 			this.#chooseInitial(target);
 		} else {
-			const transition = this.ds?.transitions[choice >>> 0];
-			if (!transition) return false;
+			// DialogHandler.cpp:406 — `transitionsCount <= choose` returns false. Upstream is
+			// silent; the log is a rule-12 port addition (DLG50-3, r2185).
+			const transition =
+				this.ds && choice >>> 0 < this.ds.transitionsCount
+					? this.ds.transitions[choice >>> 0]
+					: null;
+			if (!transition) {
+				this.runtime.log(
+					"error",
+					`DialogChoose: transition ${choice >>> 0} out of range (${this.ds?.transitionsCount ?? 0}) in ${this.dlg?.resRef ?? "?"}`,
+					"DialogHandler",
+				);
+				return false;
+			}
 			index = this.#chooseTransition(transition, target, speaker);
 			if (index < 0) return false;
 			target = this.getTarget();

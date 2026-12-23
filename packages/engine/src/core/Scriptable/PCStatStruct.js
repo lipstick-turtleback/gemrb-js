@@ -19,6 +19,25 @@ export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2
 export const MAX_QSLOTS = 9; // iwd2 has 9
 export const MAX_PORTRAIT_ICONS = 12;
+
+/** The first state whose icon is a file of its own (statdesc.2da, column BAM_FILE). */
+export const FIRST_FILE_STATE = 188;
+const FILE_STATE_GLYPHS = 0x1000;
+
+/**
+ * The character of a state's icon in the states font: state + 66 (PCStatStruct.cpp:244).
+ * Port deviation (rule 25; STATEICON-1): the Enhanced Editions have more states than that sheet
+ * has room. Upstream stores the sum in a byte, so 190 ends the text and 189 is the sign for a
+ * level-up. Those states get characters of their own, which loadBamFontFromFactory fills.
+ */
+export function stateGlyph(state) {
+	return state < FIRST_FILE_STATE ? state + 66 : FILE_STATE_GLYPHS + state;
+}
+
+/** The state a character of the states font stands for. */
+export function glyphState(chr) {
+	return chr < FILE_STATE_GLYPHS ? chr - 66 : chr - FILE_STATE_GLYPHS;
+}
 export const MAX_FAVOURITES = 4;
 export const MAX_INTERACT = 24;
 export const GUIBT_COUNT = MAX_QSLOTS + 3;
@@ -322,11 +341,11 @@ export class PCStatsStruct {
 		}
 	}
 
-	/** GetStateString (PCStatStruct.cpp:238–248) — enabled icons as chars (state+66). */
+	/** GetStateString (PCStatStruct.cpp:238–248) — enabled icons as chars, see stateGlyph. */
 	getStateString() {
 		let str = "";
 		for (const state of this.States) {
-			if (state.enabled) str += String.fromCharCode(state.state + 66);
+			if (state.enabled) str += String.fromCharCode(stateGlyph(state.state));
 		}
 		return str;
 	}

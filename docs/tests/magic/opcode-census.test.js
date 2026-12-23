@@ -154,6 +154,7 @@ const pageRows = () => {
 
 /** The 26 ids the page links, and the page#anchor each one belongs to (curated, not grepped). */
 const DERIVED = new Map([
+	[295, "../world/black-pits.md#the-raise"],
 	[142, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
 	[169, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
 	[328, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
@@ -223,7 +224,7 @@ test("the IDS-name column is the vendored effects.ids, not a paraphrase", { skip
 	for (const [id, row] of pageRows()) assert.equal(row.name, names.get(id), `${id}: name`);
 });
 
-test("the derived column is curated: 36 ids, each anchored in a section that exists", {
+test("the derived column is curated: 37 ids, each anchored in a section that exists", {
 	skip,
 }, () => {
 	const rows = pageRows();
@@ -261,8 +262,8 @@ test("the 31-id tail is undescribed *and* unused", { skip }, () => {
 	assert.equal(tail.length, 31);
 	assert.equal(new Set(tail).size, 31, "no duplicates");
 	for (const id of tail) assert.ok(!measured.counts.has(id), `${id} must not occur in the data`);
-	// 293 rows, 36 derived, so the `—` column is 257 rows — of which the 75 used-and-undescribed
-	// ids are the ones the effects page's 107 counts (107 − 32 unused).
+	// 293 rows, 37 derived, so the `—` column is 256 rows — of which the 73 used-and-undescribed
+	// ids are the ones the effects page's 104 counts (104 − 31 unused).
 	const unDerived = [...pageRows()].filter(([, row]) => row.doc === "—").length;
 	assert.equal(unDerived, 293 - DERIVED.size);
 });

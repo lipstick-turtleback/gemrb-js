@@ -20,6 +20,7 @@ import { ModalShadow } from "../../core/GUI/Window.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
+import { controlSetColor } from "../../plugins/GUIScript/GUIScript.js";
 import { createWindowLabel } from "../GUIClasses.js";
 
 /** Start.py:16–21 — the intro chain, in upstream's order. */
@@ -102,7 +103,10 @@ function openMainMenu(svc) {
 	// `GEMRB_VERSION`, GUIScript.cpp:13204), so upstream raises AttributeError here and the rest
 	// of OnLoad never runs. The port reads the constant that exists (FA-45).
 	label.setText(String(svc.GEMRB_VERSION ?? "")); // :33
-	label.setColors(new Color(255, 255, 255), label.bgColor); // :34 SetColor({r: 255, g: 255, b: 255})
+	// :34 Label.SetColor({r: 255, g: 255, b: 255}) is Control_SetColor (GUIScript.cpp:1241–1243):
+	// SetColors(color, ColorBlack) plus UseColor; ColorFromPy fills alpha 0xff
+	// (PythonConversions.cpp:28–34). A bare setColors never set UseColor, so the white never printed.
+	controlSetColor(svc.gs, label, new Color(255, 255, 255, 255));
 
 	window.focus?.(); // :36 StartWindow.Focus()
 	svc.loadMusicPL?.("Main.mus"); // :38 — PST's own title theme

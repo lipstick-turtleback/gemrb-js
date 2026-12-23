@@ -286,7 +286,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1141–1149`).
+  halves (`GAMImporter.js:1154–1162`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed
@@ -350,7 +350,7 @@ The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
 Each area local uses an 84-byte record with a 40-byte tail after its
 value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
-`Game.getMap(ref, change)` (`core/Game.js:498–529`): a cached saved ARE is
+`Game.getMap(ref, change)` (`core/Game.js:502–537`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
 AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a
@@ -458,8 +458,16 @@ and GemRB's `unhardcoded/bg2ee/keymap.ini:16` assign Q to this handler through
 `unhardcoded/shared/keymap.2da:31`. Boot reads the installation's INI before
 trying the bundled resource and routes the mapped key through GameControl
 (`Interface.cpp:635–639`, `KeyMap.cpp:11–96,94–128`, `GameControl.cpp:704–809`).
-The active campaign and GAM expansion supply the start screen's `oldgame`
-choice until that screen is ported (`bg2/Start.py:15–31`; `bg2/Game.py:127–183`).
+
+**Which campaign a save belongs to.** A save does not say it. `Game.GameExpansion`
+(`bg2/Game.py:127–183`) reads two variables of the start menu, `oldgame`
+(`bg2/Start.py:15–31`) and `PlayMode` (`bg2/Start2.py:115–119`), and upgrades the
+game to Throne of Bhaal when they do not name Shadows of Amn: other scripts and
+dialogues, and Yoshimo and Imoen leave. The browser host enters a save without that
+menu, so `markSavedCampaign` in `apps/game/dev-entry.js` sets both from the world
+map the save is opened with (SAVEMODE-1, pinned by `apps/game/debug-saves.test.js`).
+A save that was already upgraded by the older code cannot be told from a real
+Throne of Bhaal game and is not repaired.
 
 With `MultipleQuickSaves` enabled, the iterator finds entries of the same
 name case-insensitively, sorts their ages, and uses the first zero bit of

@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "../src/core/Effect.js";
 import { CREVersion } from "../src/core/versions.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -194,6 +195,26 @@ test("PutActor follows live changes: locals become variable effects, BG1 skips V
 	reloaded.locals.set("IMOEN_TALKED", 3);
 	assert.equal(exportCreature(reloaded, services).effects.length, 2);
 
+	// LOCALS-1: a record that already ran is spent; the local itself is written instead, so a second
+	// save before the map's clean-up does not lose the variable, and a changed value wins.
+	const spent = reloaded.fxqueue.effects.find((fx) => fx.Opcode === 187);
+	spent.TimingMode = FX_DURATION.JUST_EXPIRED;
+	reloaded.locals.set("IMOEN_TALKED", 4);
+	const again = exportCreature(reloaded, services);
+	const records = again.effects
+		.map((e) => decodeCreEffect(e.bytes))
+		.filter((e) => e.opcode === 187);
+	assert.deepEqual(
+		records.map((e) => [e.parameter1, e.timingMode]),
+		[[4, 1]],
+	);
+	// an older save already holds the spent timing: it is revived on load
+	const old187 = again.effects.at(-1);
+	new DataView(old187.bytes.buffer, old187.bytes.byteOffset).setUint16(0x1c, 11, true);
+	assert.equal(decodeCreEffect(old187.bytes).timingMode, FX_DURATION.JUST_EXPIRED);
+	const revived = importCreature(parseCre({ name: "x", bytes: serializeCre(again) }), services);
+	assert.equal(revived.fxqueue.effects.find((fx) => fx.Opcode === 187).TimingMode, 1);
+
 	// A BG1 creature (no TotSCEFF) keeps 48-byte effects and writes NONE for no dialog.
 	const bg1 = load(creature());
 	bg1.creVersion = CREVersion.V1_0;
@@ -204,7 +225,7 @@ test("PutActor follows live changes: locals become variable effects, BG1 skips V
 	assert.equal(old.effects[0].bytes.length, 48);
 	assert.equal(old.dialogResRef, "NONE");
 
-	bg1.creVersion = CREVersion.V2_2;
+	bg1.creVersion = CREVersion.V9_0;
 	assert.throws(() => exportCreature(bg1, services), /Cannot write CRE version/);
 });
 

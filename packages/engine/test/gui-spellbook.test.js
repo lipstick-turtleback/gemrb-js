@@ -97,11 +97,12 @@ test("Mage candidate walk keeps school and alignment states and skips hidden spe
 	loadCommonTables({ loadTable: () => aligns, hasResource: (name) => name === "aligns" });
 	const hidden = new Table("2DA V1.0\n0\nIS_HIDDEN\nSPWI105 1");
 	const spells = new Map([
-		["SPWI101", { PrimaryType: 1, ExclusionSchool: 0 }],
-		["SPWI102", { PrimaryType: 2, ExclusionSchool: 0 }],
-		["SPWI103", { PrimaryType: 1, ExclusionSchool: 0x10 }],
-		["SPWI104", { PrimaryType: 2, ExclusionSchool: 0x4000 }],
-		["SPWI105", { PrimaryType: 2, ExclusionSchool: 0 }],
+		["SPWI101", { SpellLevel: 1, PrimaryType: 1, ExclusionSchool: 0 }],
+		["SPWI102", { SpellLevel: 1, PrimaryType: 2, ExclusionSchool: 0 }],
+		["SPWI103", { SpellLevel: 1, PrimaryType: 1, ExclusionSchool: 0x10 }],
+		["SPWI104", { SpellLevel: 1, PrimaryType: 2, ExclusionSchool: 0x4000 }],
+		["SPWI105", { SpellLevel: 1, PrimaryType: 2, ExclusionSchool: 0 }],
+		["SPWI106", { SpellLevel: 2, PrimaryType: 2, ExclusionSchool: 0 }], // SPELLPICK-1
 	]);
 	const svc = {
 		gameData: {

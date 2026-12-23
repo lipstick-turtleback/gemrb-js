@@ -186,13 +186,21 @@ freed, and the tail (`GUIScript.cpp:9609–9611`) plays it after the move — so
 does not return early and still plays over the text. Pinned by
 `r2101-itemcache-releases.test.js` (5 cases; all 5 fail with the fix stashed).
 
-**One seam stays open** (`found-issues` INV-36). `GemRB.GetItem` is a _projection_, not a
-hand-out: `GUIScript.cpp:9120`→`:9203` builds a dict of the fields scripts read
-(`GameScript::GetItemDict`) and frees the `Item*` before returning. The port's seam passes the
-live object (`boot.js`: `getItem: (ref) => gameData.getItem(ref, true)`), and sixteen call sites
-under `core/GUIScripts/` keep the result; porting `GetItemDict` at the seam — then reading the
-dict at each site — is what closes it, so it is recorded with that plan instead of sixteen
-one-line patches.
+**The GUIScripts read the dict** (`found-issues` INV-36). `GemRB.GetItem` is a _projection_, not a
+hand-out: `GUIScript.cpp:9115`→`:9201` builds a dict of the fields scripts read and frees the
+`Item*` before returning (`:9200`); `GemRB.CanUseItemType` frees its own load too (`:8967`).
+`getItemDict` builds that dict (r2132), and since r2168 the inventory, container, paperdoll, record
+sheet, chargen starting-item and action-bar item-ability scripts read it instead of the cached
+`Item`, and resref-taking checks go through the `CanUseItemType` binding. Two behaviours changed
+with it: a slot redraw or usability check no longer raises the item's cache count (measured on
+BG2:EE: five checks left `SW1H01` at 6 references before, 1 after), and the bag branch of
+`OnDragItem` takes the dict's `Function & ITM_F_CONTAINER`, which also needs the bag's `.sto`
+(every retail BG2:EE bag ships one, so only a modded bag differs). The record sheet's favourite
+weapon and spell keep the engine read, as `GetPCStats` does, and free it. Since r2169 GUISTORE reads
+the dict too (`SetupItems`, the identify pane and InfoWindow), which closes INV-36; the store
+session keeps its own engine-side `getItem` for pricing and stock, the C++ `StoreSession` work.
+Pinned by `r2168-getitem-dict-callers.test.js`, `r1885-bag-deposit.test.js` and
+`r1755-s6-05-store-info-window.test.js`.
 
 Two slot-index notes. `Inventory::Init` leaves every slot static at `-1`
 (`core/Inventory.cpp:76–81`), so an engine without a slot table reads sentinels such as

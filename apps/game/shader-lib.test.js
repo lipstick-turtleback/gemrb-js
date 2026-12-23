@@ -21,38 +21,36 @@ void main() { FragColor = texture2D(decal, texCoord); }
 `;
 
 describe("parseLibretroShader", () => {
-	it("strips the #version line and defines VERTEX/FRAGMENT per stage", () => {
+	it("retargets the source at GLSL ES 3.00 and defines VERTEX/FRAGMENT per stage", () => {
 		const parsed = parseLibretroShader(SAMPLE);
-		assert.ok(parsed.vertexSource.startsWith("#define VERTEX\n"));
-		// Fragment gets a leading precision block (ES 1.00 has no default float precision).
+		// `#version 300 es` must be the very first line of both stages; the desktop
+		// `#version 130` is gone.
+		assert.ok(parsed.vertexSource.startsWith("#version 300 es\n#define VERTEX\n"));
+		assert.ok(parsed.fragmentSource.startsWith("#version 300 es\n"));
+		for (const src of [parsed.vertexSource, parsed.fragmentSource]) {
+			assert.equal(src.match(/^#version/gm)?.length, 1);
+			assert.ok(!src.includes("#version 130"));
+			assert.match(src, /#define PARAMETER_UNIFORM/);
+			assert.match(src, /#define texture2D texture/);
+		}
+		// ES 3.00 fragment shaders have no default float precision: declared before FRAGMENT.
 		assert.ok(
-			parsed.fragmentSource.indexOf("precision ") <
+			parsed.fragmentSource.indexOf("precision highp float;") <
 				parsed.fragmentSource.indexOf("#define FRAGMENT"),
 		);
-		assert.ok(!/^#version/m.test(parsed.vertexSource));
-		// GLSL ES compatibility: texture() mapped to texture2D, params become uniforms.
-		for (const src of [parsed.vertexSource, parsed.fragmentSource]) {
-			assert.match(src, /#define texture\(t, uv\) texture2D\(t, uv\)/);
-			assert.match(src, /#define PARAMETER_UNIFORM/);
-		}
+		assert.ok(!parsed.vertexSource.includes("precision highp float;"));
 	});
 
-	it("rewrites mul(mat4x3(...), v) calls to the ES 1.00 helper", () => {
-		const parsed = parseLibretroShader(
-			"#version 130\n#define mul(a,b) (b*a)\nvec4 x = mul( mat4x3(I4, C1, A0, G5), y_weight * Y );",
-		);
-		assert.match(
-			parsed.fragmentSource,
-			/grb_mat4x3_mul\(\s*y_weight \* Y\s*,\s*I4, C1, A0, G5\s*\)/,
-		);
-		assert.match(parsed.fragmentSource, /vec4 grb_mat4x3_mul\(vec3 v/);
-		assert.ok(!/mat4x3\(/.test(parsed.fragmentSource.replace(/grb_mat4x3_mul/g, "")));
-	});
-
-	it("leaves version-less (ES 1.00) sources without a #version line", () => {
-		const parsed = parseLibretroShader("void main() { gl_FragColor = vec4(1.0); }");
-		assert.ok(!/^#version/m.test(parsed.fragmentSource));
+	it("adds the ES 3.00 header to version-less sources too", () => {
+		const parsed = parseLibretroShader("void main() { FragColor = vec4(1.0); }");
+		assert.ok(parsed.fragmentSource.startsWith("#version 300 es\n"));
 		assert.match(parsed.fragmentSource, /#define FRAGMENT\n/);
+	});
+
+	it("leaves mat4x3 alone (native in ES 3.00; the ES 1.00 rewrite is retired)", () => {
+		const parsed = parseLibretroShader("#version 130\nvec4 x = mul( mat4x3(I4, C1, A0, G5), Y );");
+		assert.match(parsed.fragmentSource, /mul\( mat4x3\(I4, C1, A0, G5\), Y \)/);
+		assert.ok(!parsed.fragmentSource.includes("grb_mat4x3_mul"));
 	});
 
 	it("parses #pragma parameter lines (commented-out ones are ignored)", () => {
@@ -90,5 +88,41 @@ describe("parseShaderParams", () => {
 			n: 1.5,
 		});
 		assert.deepEqual(parseShaderParams(undefined), {});
+	});
+});
+
+describe("shader registry", () => {
+	it("resolves every entry with its preset's filter/scale, cheapest first", async () => {
+		const { shaderRegistry, resolveShader } = await import("./shaders/index.js");
+		const costs = shaderRegistry.map((s) => s.cost);
+		assert.deepEqual(
+			costs,
+			[...costs].sort((a, b) => a - b),
+			"dropdown order is cost order",
+		);
+		for (const entry of shaderRegistry) {
+			const { passes } = await resolveShader(entry.name);
+			assert.ok(passes.length > 0, entry.name);
+			for (const p of passes) {
+				assert.ok(p.filter === "linear" || p.filter === "nearest", `${entry.name} filter`);
+				// every source compiles as GLSL ES 3.00 (the parser accepts it)
+				assert.ok(parseLibretroShader(p.source).fragmentSource.startsWith("#version 300 es\n"));
+			}
+		}
+	});
+
+	it("NNEDI3 follows nnedi3-nns16-2x-rgb.glslp: 1×2, 2×1, source, then the display", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		const { passes } = await resolveShader("nnedi3");
+		assert.deepEqual(
+			passes.map((p) => p.scale),
+			[{ x: 1, y: 2 }, { x: 2, y: 1 }, "source", "viewport"],
+		);
+		assert.ok(passes.every((p) => p.filter === "nearest"));
+	});
+
+	it("CRT-Lottes ships flat (its warp defaults off)", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		assert.deepEqual((await resolveShader("crt-lottes")).params, { warpX: 0, warpY: 0 });
 	});
 });

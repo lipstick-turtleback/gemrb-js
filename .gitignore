@@ -3,6 +3,8 @@
 /_refs_/*
 !/_refs_/gemrb-master.zip
 /_screenshots_/
+# Reference screenshots are committed under descriptive names only (AGENTS.md rule 2)
+/_expected_look_/**/ss_*
 /games/
 /Games/
 _data_/

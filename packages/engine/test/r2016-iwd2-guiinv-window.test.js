@@ -227,6 +227,7 @@ function harness({ grRefs = [], items = {} } = {}) {
 					ItemResRef: ref,
 					ItemIcon: "ISW1H01",
 					ItemType: 0,
+					extHeaders: [],
 					AnimationType: "",
 					MaxStackAmount: 1,
 					ItemExcl: 0,

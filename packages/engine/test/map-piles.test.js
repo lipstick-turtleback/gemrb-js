@@ -36,15 +36,19 @@ test("ConsolidateContainers drops the stencils of removed piles (Map.cpp:3141–
 	const empty = { inventory: { getSlotCount: () => 0 } };
 	const full = { inventory: { getSlotCount: () => 4 } };
 	const stencils = new Map([
-		[empty, "stencil"],
-		[full, "stencil"],
+		[empty, ["of the empty pile"]],
+		[full, ["of the full pile"]],
 	]);
+	const freed = [];
 	const ctx = {
 		objectStencils: stencils,
+		forgetStencil: AreaMap.prototype.forgetStencil,
+		videoDriver: () => ({ destroyBuffer: (b) => freed.push(b) }),
 		tileMap: { getContainers: () => [full, empty], cleanupContainer: (c) => c === empty },
 	};
 	assert.equal(AreaMap.prototype.consolidateContainers.call(ctx), 4);
 	assert.deepEqual([...stencils.keys()], [full]);
+	assert.deepEqual(freed, ["of the empty pile"]);
 });
 
 test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups copies (Map.cpp:3158–3240)", async () => {

@@ -77,6 +77,9 @@ rule 12 forbids dropping such lines.
 
 ## The real-data pass (`chu:live`)
 
+`--size WxH` sets the frame, so `--size 1366x768` audits the shipped host's. The summary's
+"off centre" lines name every window that is neither centred nor at a screen edge.
+
 `chu-gallery` renders the authored CHU record: backdrop, control art, authored
 geometry. It cannot tell you whether the panel shows the right _content_ or
 whether a button works, because nothing has run. `chu:live` closes that gap:
@@ -115,6 +118,11 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
 write to the install or leave the process. `--crop x,y,w,h` renders one strip at
 1:1, which is how the sub-pixel questions (frame fragments, stray glyphs) get
 answered.
+
+The tool sizes the game viewport to its screen, as a host must: an unsized one keeps boot's
+32767×32767, and the Save page's preview draw then asks for two 4 GB buffers (CHU-LIVE-MEM-1).
+It has no TTF rasteriser, so labels in the EE `NORMAL` font (the ability names on the record
+sheet, the inventory's numbers) come out as BAM outlines. Judge those in the browser.
 
 ## Reading the results
 

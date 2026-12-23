@@ -21,7 +21,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
-import { Point } from "./Region.js";
+import { Point, Region } from "./Region.js";
 import { GEM_CURRENT_POS, GEM_STREAM_START } from "./Streams/DataStream.js";
 
 /** VEFTypes (VEFObject.h:18–23). */
@@ -33,6 +33,13 @@ export const VEFTypes = Object.freeze({
 	_2DA: 3,
 });
 
+/** The component types a VEF file stores (IESDP vef_v1.htm, offset 0x0c). They are not VEFTypes:
+ * VEFObject.cpp:226 casts the number straight across, which turns a sound into a BAM. */
+const FILE_SOUND = 0;
+
+/** SFXChannel::Hits — the channel ScriptedAnimation::UpdateSound plays an effect's sounds on. */
+const SFX_CHANNEL_HITS = 18; // AudioSettings.h:14–35
+
 /** ScheduleEntry (VEFObject.h:30). */
 class ScheduleEntry {
 	constructor() {
@@ -43,6 +50,11 @@ class ScheduleEntry {
 		this.type = VEFTypes.INVALID;
 		this.sptr = null; // ScriptedAnimation
 		this.vptr = null; // VEFObject
+		// Port addition (VEFPLAY-1): the parts of a VEF file.
+		this.component = false; // read from a file, so placed at the effect's own position
+		this.playOnce = false; // "ticks until loop" is 0: play to the end, then stop
+		this.sound = false; // a sound, not a picture
+		this.done = false; // this part has ended; the effect ends with its last part
 	}
 }
 
@@ -159,11 +171,81 @@ export class VEFObject {
 		) {
 			entry.sptr = this.createCell(entry.resourceName, entry.length, entry.start);
 		}
+		// Port deviation (rule 25; VEFPLAY-1): upstream never places the parts of a composite, so
+		// they would all play at the map's corner.
+		if (entry.component && entry.sptr) {
+			entry.sptr.setPos(new Point(this.Pos.x + entry.offset.x, this.Pos.y + entry.offset.y));
+			if (entry.playOnce) entry.sptr.playOnce();
+		}
+		if (entry.component && entry.vptr) entry.vptr.Pos = new Point(this.Pos.x, this.Pos.y);
+	}
+
+	/** Play a sound part once, where the effect is (VEFPLAY-1). */
+	#playSound(entry) {
+		const audio = this.services.audio;
+		if (!audio?.settings?.configPresetByChannel || !audio.playback?.play) {
+			Log(
+				LogLevel.WARNING,
+				"VEFObject",
+				`${this.ResName}: no audio service, sound ${entry.resourceName} is not played`,
+			);
+			return;
+		}
+		const config = audio.settings.configPresetByChannel(SFX_CHANNEL_HITS, this.Pos);
+		config.loop = false;
+		audio.playback.play(entry.resourceName, config);
+	}
+
+	/**
+	 * Port deviation (rule 25; VEFPLAY-1) — a VEF file's parts, each on its own schedule. Upstream
+	 * ends the whole effect with the first part that ends or cannot be created (VEFObject.cpp:153),
+	 * and False Dawn's second part is a sound.
+	 */
+	#updateComponents(orientation) {
+		const now = this.game.gameTime;
+		for (const entry of this.entries) {
+			if (entry.done || entry.start > now) continue;
+			if (entry.length < now) {
+				entry.done = true;
+				continue;
+			}
+			if (entry.sound) {
+				this.#playSound(entry);
+				entry.done = true;
+				continue;
+			}
+			if (!entry.vptr && !entry.sptr) this.createObjectFromEntry(entry);
+			const part = entry.vptr ?? entry.sptr;
+			if (!part) {
+				Log(
+					LogLevel.WARNING,
+					"VEFObject",
+					`${this.ResName}: component ${entry.resourceName} could not be loaded`,
+				);
+				entry.done = true;
+				continue;
+			}
+			const facing = orientation === -1 && entry.sptr ? entry.sptr.Orientation : orientation;
+			entry.done = part.updateDrawingState(facing);
+			if (!entry.done) this.drawQueue.push(entry);
+		}
+		return this.entries.every((entry) => entry.done);
+	}
+
+	/** The area the drawn parts cover — what the map's wall cover test asks of an effect. Port
+	 * addition: Map.cpp:1111 passes a composite's missing single object, a null pointer. */
+	drawingRegion() {
+		const region = new Region(this.Pos.x, this.Pos.y, 0, 0);
+		for (const entry of this.drawQueue) {
+			region.expandToRegion((entry.sptr ?? entry.vptr).drawingRegion());
+		}
+		return region;
 	}
 
 	/** UpdateDrawingState (VEFObject.cpp:122–158). */
 	updateDrawingState(orientation) {
 		this.drawQueue = [];
+		if (this.entries.some((entry) => entry.component)) return this.#updateComponents(orientation);
 		const GameTime = this.game.gameTime;
 		for (const entry of this.entries) {
 			if (entry.start > GameTime) continue; // outside the cycle
@@ -234,8 +316,13 @@ export class VEFObject {
 		const resource = stream.readResRef();
 		const continuous = stream.readDword();
 		stream.seek(49 * 4, GEM_CURRENT_POS); // skip empty fields
-		if (continuous) length = 0xffffffff; // ieDword(-1)
+		const playOnce = !continuous && length === 0;
+		if (continuous || playOnce) length = 0xffffffff; // ieDword(-1)
 		this.addEntry(resource, start, length, new Point(0, 0), type, this.game.gameTime);
+		const entry = this.entries.at(-1);
+		entry.component = true;
+		entry.playOnce = playOnce;
+		entry.sound = type === FILE_SOUND;
 	}
 
 	/** LoadVEF (VEFObject.cpp:229–259). */
@@ -243,7 +330,10 @@ export class VEFObject {
 		this.init();
 		if (!stream) return;
 		const sig = stream.read(8);
-		if (String.fromCharCode(...sig) !== "VEF V1.0") {
+		// Port deviation (rule 25; VEFSIG-1): VEFObject.cpp:241 wants "VEF V1.0", but the only two
+		// files BG2:EE ships (SPCOMEX, FDAWNX) leave the version zero.
+		// Their header and entries are the documented ones (IESDP vef_v1.htm).
+		if (!["VEF V1.0", "VEF \0\0\0\0"].includes(String.fromCharCode(...sig))) {
 			Log(LogLevel.ERROR, "VEFObject", "Not a valid VEF File: {}", this.ResName); // VEFObject.cpp:242
 			return;
 		}

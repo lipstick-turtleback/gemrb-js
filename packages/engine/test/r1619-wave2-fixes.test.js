@@ -59,7 +59,7 @@ test("r1619 B5: importSpell stamps SourceRef/SourceType=2/Primary/Secondary on e
 	assert.equal(spl.casting_features[0].Target, 1, "PRESET target becomes SELF (:160–163)");
 });
 
-// ---------- B6: SetReputation LostRep/GotRep under hasFeedback(FT_MISC) (Game.cpp:1391–1407) ----------
+// ---------- B6: SetReputation LostRep/GotRep under hasFeedback(FT_MISC) (Game.cpp:1391–1403) ----------
 
 test("r1619 B6: setReputation emits LostRep/GotRep via the hasFeedback seam, not hasFeature", () => {
 	const messages = [];

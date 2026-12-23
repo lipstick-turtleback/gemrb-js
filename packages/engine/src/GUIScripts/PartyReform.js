@@ -97,6 +97,8 @@ export function updateReformWindow(window, select, svc) {
 		}
 
 		button.setVisible(true);
+		// Port addition (REFORMASK-1): without it the tooltip is the slot's number
+		button.setTooltip?.(svc.game.findPC(pc)?.getName?.() ?? "");
 		buttonSetPicture(svc, button, portraitSprite(svc, pc), "NOPORTSM"); // :56–58
 	}
 
@@ -118,7 +120,9 @@ export function removePlayer(svc, select) {
 	const window = svc.loadWindow(
 		winID,
 		svc.getWindowPack?.() ?? "",
-		WindowPosition.Bottom | WindowPosition.Hmid,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "PartyReform", "confirmation window {} failed", winID);
@@ -132,8 +136,11 @@ export function removePlayer(svc, select) {
 	const confirm = window.getControl(1);
 	setTextRef(confirm, svc.isPST ? 42514 : 17507, svc);
 	confirm?.setAction(ControlAction.Click, () => {
-		// PartyReform.py:78–87 addresses a party slot. Validate that it still contains
-		// the companion named by the selection before calling LeaveParty.
+		// Deliberate deviation from PartyReform.py:78–87 (party20-F3): upstream's
+		// LeaveParty(select) re-resolves the slot through FindPC at confirm time
+		// (GUIScript.cpp:123–129). Upstream's prompt is not modal, so a second one would
+		// dismiss whoever shifted into the slot. Refuse unless the slot still holds
+		// the companion this prompt named.
 		if (svc.game.findPC(select) !== actor || !canDismiss(actor)) {
 			Log(
 				LogLevel.DEBUG,
@@ -158,6 +165,10 @@ export function removePlayer(svc, select) {
 	cancel?.setAction(ControlAction.Click, () => window.close());
 	// MakeEscape (GUIClasses.py:349–350)
 	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
+
+	// Port deviation (rule 25; REFORMASK-1): upstream shows the question as a plain window. It lies
+	// on the page that asked it, so two bright "Remove" buttons stood side by side and both worked.
+	window.displayModal(ModalShadow.Gray);
 	return window;
 }
 
@@ -168,7 +179,9 @@ export function openReformPartyWindow(svc) {
 	const window = svc.loadWindow(
 		24,
 		svc.getWindowPack?.() ?? "",
-		WindowPosition.Hmid | WindowPosition.Bottom,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "PartyReform", "reform window 24 failed");

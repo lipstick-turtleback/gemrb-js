@@ -4672,21 +4672,29 @@
 		"plugins/NullSource/NullSource.cpp": {
 			"loc": 41,
 			"functions": 5,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Not needed: the port always resolves a concrete game type before mounting sources (core/Resources/game-sources.js), so the auto arms never run (wave-16 W16-S1-11).",
+			"status": "verified",
+			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Ported r2190: the class holds the per-type slots while GameType is auto (UE-UA-2).",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			],
+			"round": 2190,
+			"portPercent": 100
 		},
 		"plugins/NullSource/NullSource.h": {
 			"loc": 23,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
+			"status": "verified",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			],
+			"round": 2190,
+			"portPercent": 100
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
 			"loc": 695,
@@ -5191,6 +5199,659 @@
 		}
 	},
 	"entries": [
+		{
+			"id": "r2215-shops-and-cancel",
+			"source": "GUIScripts/GUISTORE.py + GUIScripts/GUIRECCommon.py",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2215,
+			"notes": "STORE-RUMOUR-1, STEAL-PC-1, STEAL-SCROLL-1, CUSTOMIZE-CANCEL-1, DAMAGE-AMOUNT-1",
+			"tests": [
+				"packages/engine/test/wave17-s6-store.test.js"
+			]
+		},
+		{
+			"id": "r2214-assign-keys-page",
+			"source": "GUIScripts/GUIOPT.py + GUIScripts/GUIPortraitCommon.py",
+			"target": "packages/engine/src/GUIScripts/GUIOPTKeys.js",
+			"status": "verified",
+			"round": 2214,
+			"notes": "ASSIGNKEYS-1, PORTRAIT-CASE-1",
+			"tests": [
+				"apps/game/assign-keys.test.js"
+			]
+		},
+		{
+			"id": "r2213-press-picks-the-cursor",
+			"source": "core/GUI/GameControl.cpp",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 2213,
+			"notes": "HOVER-TAP-1",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js"
+			]
+		},
+		{
+			"id": "r2212-reform-party-question",
+			"source": "GUIScripts/PartyReform.py",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js",
+			"status": "verified",
+			"round": 2212,
+			"notes": "REFORMASK-1",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
+		},
+		{
+			"id": "r2211-trained-party-and-full-spell-pages",
+			"source": "GUIScripts/GUIMG.py",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"round": 2211,
+			"notes": "TRAINSAVE-1, STATEICON-1, BOOKROOM-1, BOOKLABEL-1, SPELLPICK-1",
+			"tests": [
+				"apps/game/debug-saves.test.js",
+				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/pc-stat-struct.test.js",
+				"packages/engine/test/gui-spellbook.test.js",
+				"packages/engine/test/gui-spellbook-window.test.js"
+			]
+		},
+		{
+			"id": "r2210-effects-placed-masks-freed-speakers-in-view",
+			"source": "core/VEFObject.cpp",
+			"target": "packages/engine/src/core/VEFObject.js",
+			"status": "verified",
+			"round": 2210,
+			"notes": "VEFMOVE-1, VEFPLAY-1, STENCILFREE-1, DLGVIEW-1, PLACESAVE-1",
+			"tests": [
+				"packages/engine/test/batch17-vefobject.test.js",
+				"packages/engine/test/projectile-verify.test.js",
+				"packages/engine/test/map-stencil.test.js",
+				"packages/engine/test/gui-message-window.test.js",
+				"packages/engine/test/dialog-handler.test.js"
+			]
+		},
+		{
+			"id": "r2209-party-ai-after-load-and-difficulty",
+			"source": "plugins/GAMImporter/GAMImporter.cpp",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2209,
+			"notes": "SAVEAI-1, DIFFSTART-2, VEFSIG-1, LIGATURE-1, NOTETIME-1, JOURNALSAVE-1, SIEGESAVE-1",
+			"tests": [
+				"apps/game/debug-saves.test.js",
+				"apps/game/stored-config.test.js",
+				"packages/engine/test/r1641-levelup-hp.test.js",
+				"packages/engine/test/batch17-vefobject.test.js",
+				"packages/engine/test/gui-journal.test.js",
+				"packages/platform-web/test/font-face.test.js"
+			]
+		},
+		{
+			"id": "r2208-scroll-learning-and-letter-spacing",
+			"source": "core/GUI/TextSystem/Font.cpp",
+			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
+			"status": "verified",
+			"round": 2208,
+			"notes": "SCROLL-LEARN-1, LASTWORD-1, LETTERSPACE-1, PACKSAVE-1",
+			"tests": [
+				"packages/engine/test/ttf-font.test.js",
+				"packages/engine/test/font-render.test.js",
+				"apps/game/debug-saves.test.js"
+			]
+		},
+		{
+			"id": "r2207-played-through-temple-confusion-tavern-inn",
+			"source": "core/GUI/GameControl.cpp",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 2207,
+			"notes": "MSGLOG-GAP-1, HOVER-LAG-1, DEADSAVE-1, CONFUSE-1, AUTOPLAY-1, PORTRAIT-FLASH-1, BACKSTAB-STAR-1, WALKSOUND-1, RENT-REFUND-1, STICKY-MODE-1",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js",
+				"packages/engine/test/batch216-override.test.js",
+				"packages/engine/test/r1578-actor-playsounds.test.js",
+				"packages/engine/test/r1924-store-rent.test.js"
+			]
+		},
+		{
+			"id": "r2206-level-up-pages-and-text-tokens",
+			"source": "GUIScripts/LUProfsSelection.py:125-161",
+			"target": "packages/engine/src/GUIScripts/LUProfsSelection.js",
+			"status": "verified",
+			"round": 2206,
+			"notes": "Level-up title, dual-class title and help, spell-page sentences, unused ability slot and button (LEVELUP-TITLE-1, DUALTITLE-1, DUALHINT-1, LUHINT-1, HLA-SPARE-1); weapon-rank and time-of-day tokens of BG2:EE (DOTS-1, TOKEN-DAY-1).",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js",
+				"packages/engine/test/r1489-luspellselection.test.js",
+				"packages/engine/test/r1907-dualclass-profswindow.test.js",
+				"packages/engine/test/r1908-profs-offset.test.js",
+				"packages/engine/test/tlk-tags.test.js"
+			]
+		},
+		{
+			"id": "r2205-store-pages-and-title-size",
+			"source": "GUIScripts/GUISTORE.py:166-260",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2205,
+			"notes": "Bags open from the inventory and return to it (STORE-BAG-OPEN-1, STORE-BAG-DONE-1); store page and bar centred (STORE-CENTRE-1); steal page scrollbar (STORE-BAR-2); EE title size and capitals kept in their line (TITLEFONT-1, FONTTOP-1).",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1924-store-placement.test.js",
+				"packages/engine/test/fonts-table.test.js"
+			]
+		},
+		{
+			"id": "r2204-settings-and-page-polish",
+			"source": "GUIScripts/GUIOPTExtra.py:107-167",
+			"target": "apps/game/stored-config.js",
+			"status": "verified",
+			"round": 2204,
+			"notes": "Settings file kept whole in the browser (CONFSTORE-1, CONFLIST-1, DIFFSTART-1); dashes and quotes in BAM fonts (FONTDASH-1); radio, swatch, sorcerer page, note date and split word (RADIO-1, SWATCH-1, SORCBOOK-1, NOTEDATE-1, SPANWRAP-1).",
+			"tests": [
+				"apps/game/stored-config.test.js",
+				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/gui-options.test.js"
+			]
+		},
+		{
+			"id": "r2203-saved-campaign-mode",
+			"source": "GUIScripts/bg2/Start2.py:115-119",
+			"target": "apps/game/dev-entry.js",
+			"status": "verified",
+			"round": 2203,
+			"notes": "The variables of the start menu for a save entered without it (SAVEMODE-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
+			"tests": [
+				"apps/game/debug-saves.test.js"
+			]
+		},
+		{
+			"id": "r2202-stat-details-two-weapons",
+			"source": "GUIScripts/bg2/GUIINV.py:127-225",
+			"target": "packages/engine/src/GUIScripts/StatDetails.js",
+			"status": "verified",
+			"round": 2202,
+			"notes": "Marked port additions and deviations: the four statistics boxes and INVSTATS (RECBOX-1), the two-weapon THAC0 penalty (TWOWEAPON-1), readable labels without a colour (LABEL-BG-1), AC_BASE (STYLEAC-1), creature records of size 0 (ARE-CRESIZE-1).",
+			"tests": [
+				"packages/engine/test/stat-details.test.js",
+				"packages/engine/test/r1541-actor-getproficiencybonus.test.js",
+				"packages/engine/test/are-write.test.js"
+			]
+		},
+		{
+			"id": "r2201-cutscene-skip-area-scripts",
+			"source": "core/GameScript/Actions.cpp:863-941",
+			"target": "packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 2201,
+			"notes": "Escape skips a breakable cutscene, Switch runs its block, SetAreaScript reads ASCRLEV.IDS, area-cast spells start at the target, creature sound rows are read whole (marked port deviations CUTSKIP-1, SWITCH-1, ASCRLEV-1, AREACAST-1, SNDROW-1, BP-PC-1, BP-RAISE-2); fx_death asks everyoneDead (FXDEATH-1).",
+			"tests": [
+				"apps/game/cutscene-skip.test.js",
+				"packages/engine/test/action-links-batch2.test.js",
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/r1577-actor-sound-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2200-black-pits-play",
+			"source": "core/Game.cpp:1658-1664",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 2200,
+			"notes": "The Black Pits plays through a lost brawl, a won and a lost arena fight (marked port deviations BP-*, NTO-1, LOCALS-1, FADE-LOAD-1, DEATH-ESC-1, VIEW-FOLLOW-1); edge scrolling is on (EDGE-SCROLL-1).",
+			"tests": [
+				"apps/game/black-pits.test.js",
+				"packages/engine/test/game-update.test.js",
+				"packages/engine/test/cre-write.test.js"
+			]
+		},
+		{
+			"id": "r2199-caged-animals",
+			"source": "core/Map.cpp:1292-1392",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 2199,
+			"notes": "A bird needs both DNJ_BIRD bits, and a cached object stencil follows the view (marked port deviations; CAGE-DRAW-1, CAGE-STENCIL-1).",
+			"tests": [
+				"packages/engine/test/map-stencil.test.js"
+			]
+		},
+		{
+			"id": "r2198-message-window-style",
+			"source": "core/GUI/TextArea.cpp:28-44",
+			"target": "packages/engine/src/GUIScripts/MessageWindow.js",
+			"status": "verified",
+			"round": 2198,
+			"notes": "The host binds the message window with its pack, so the frame art fits. The Enhanced Editions' log follows the original's look (marked port deviation; MWIN-ART-1, MWIN-STYLE-1).",
+			"tests": [
+				"packages/engine/test/gui-message-window.test.js",
+				"packages/engine/test/fonts-table.test.js",
+				"apps/game/random-hero.test.js"
+			]
+		},
+		{
+			"id": "r2198-black-pits-start",
+			"source": "GUIScripts/bg2/Start.py:60",
+			"target": "packages/engine/src/GUIScripts/Start.js",
+			"status": "verified",
+			"round": 2198,
+			"notes": "The Black Pits button starts the campaign from STARTBP, TBPPARTY and BLACKPIT (marked port extension; BP-START-1).",
+			"tests": [
+				"packages/engine/test/r2281-start-entry.test.js",
+				"apps/game/dev-entry.test.js"
+			]
+		},
+		{
+			"id": "r2197-area-and-actor-services",
+			"source": "core/Scriptable/Actor.cpp:4685-4714",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2197,
+			"notes": "Booted areas and actors get the sound handle, the string block, the clock and the image lookup their rules read (WALK-SND-1, EXIST-SND-1, PATH-CLK-1, MAP-BG-1).",
+			"tests": [
+				"packages/engine/test/r2197-area-and-actor-services.test.js"
+			]
+		},
+		{
+			"id": "r2196-apply-spell-order",
+			"source": "plugins/GUIScript/GUIScript.cpp:11301-11323",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2196,
+			"notes": "gs.applySpell takes core->ApplySpell's order, so scripted spells work in the game (APPLY-7).",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r2089-applyspell-binding.test.js"
+			]
+		},
+		{
+			"id": "r2196-store-placement",
+			"source": "GUIScripts/GUISTORE.py:97-162",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2196,
+			"notes": "EE store pages keep their bar on a 768 px screen and show no stray scrollbar; the pop-ups are centred (STORE-FIT-1, STORE-BAR-1).",
+			"tests": [
+				"packages/engine/test/r1924-store-placement.test.js",
+				"apps/game/hud-entergame.test.js"
+			]
+		},
+		{
+			"id": "r2195-script-image-lookup",
+			"source": "plugins/GUIScript/PythonConversions.cpp:94-107",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2195,
+			"notes": "The ImageMgr lookup is in the bag both script facades share, so SetBackground finds its picture (LSB-1); PST:EE's randitem.2da lists its scroll table (PSTEE-30).",
+			"tests": [
+				"packages/engine/test/r2195-script-image-lookup.test.js"
+			]
+		},
+		{
+			"id": "r2194-own-hud-archived-movies",
+			"source": "GUIScripts/pst/MessageWindow.py:25-60",
+			"target": "apps/game/gui-window.js",
+			"status": "verified",
+			"round": 2194,
+			"notes": "The web host keeps the HUD a game's own MessageWindow.OnLoad mounted (PSTEE-26); movies are looked up in the language folder, movies/ and the BIFs (MOVIE-ARC-1).",
+			"tests": [
+				"apps/game/hud-own-script.test.js",
+				"packages/platform-web/test/video.test.js"
+			]
+		},
+		{
+			"id": "r2193-mos-v1-bgra",
+			"source": "plugins/MOSImporter/MOSImporter.cpp:112-170",
+			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"status": "verified",
+			"round": 2193,
+			"notes": "MOS V1 palettes are BGRA (red_mask 0x00ff0000); reverts r1711 S2-01 (MOS-1).",
+			"tests": [
+				"packages/engine/test/mos.test.js"
+			]
+		},
+		{
+			"id": "r2192-pstee-first-area",
+			"source": "core/CharAnimations.cpp:101-216",
+			"target": "packages/engine/src/core/Avatars.js",
+			"status": "verified",
+			"round": 2192,
+			"notes": "Avatar side tables read by row index (AVT-1); PST:EE bodies, colour slots, keymap, New Life and the option wheel (PSTEE-8, PSTEE-21 to 25).",
+			"tests": [
+				"packages/engine/test/r2192-pstee-first-area.test.js"
+			]
+		},
+		{
+			"id": "r2191-pst-map-notes",
+			"source": "plugins/AREImporter/AREImporter.cpp:1262-1347",
+			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js",
+			"status": "verified",
+			"round": 2191,
+			"notes": "Classic PST's 532-byte map notes and autonote.ini, read and written; PST:EE keeps BG2's record (UE-RES-8, PSTEE-20).",
+			"tests": [
+				"packages/engine/test/r2191-pst-map-notes.test.js"
+			]
+		},
+		{
+			"id": "r2190-gametype-search-path",
+			"source": "core/Interface.cpp:342-422",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2190,
+			"notes": "GameType=auto votes after the search path is mounted, with HasResource; NullSource placeholders are replaced in place; unset is auto; engine.lua answers before the vote (port extension) (UE-UA-2).",
+			"tests": [
+				"packages/engine/test/r2190-gametype-search-path.test.js"
+			]
+		},
+		{
+			"id": "r2189-cre-v2-2-writer",
+			"source": "plugins/CREImporter/CREImporter.cpp:2011-2786",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
+			"status": "verified",
+			"round": 2189,
+			"notes": "CRE V2.2 and CHR V2.2 writer: PutHeader's V2_2 arms, PutActorIWD2, PutIWD2Spellpage, ResolveSpellName, WriteChrHeader (PST-SAVE-2). Synthetic records only; no IWD2 install.",
+			"tests": [
+				"packages/engine/test/r2189-cre-v2-2-writer.test.js"
+			]
+		},
+		{
+			"id": "r2188-cre-v2-2-reader",
+			"source": "plugins/CREImporter/CREImporter.cpp:1401-1681",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
+			"status": "verified",
+			"round": 2188,
+			"notes": "CRE V2.2 (IWD2) reader: GetActorIWD2, GetIWD2Spellpage, ResolveSpellIndex (PST-SAVE-2 reader half).",
+			"tests": [
+				"packages/engine/test/r2188-cre-v2-2-reader.test.js"
+			]
+		},
+		{
+			"id": "r2187-runfollow-binding",
+			"source": "core/GameScript/GameScript.cpp:922",
+			"target": "packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 2187,
+			"notes": "runfollow binds RunAwayFrom, as upstream (ACTION-REG-1).",
+			"tests": [
+				"packages/engine/test/r2187-runfollow-binding.test.js"
+			]
+		},
+		{
+			"id": "r2186-quit-drain-bound",
+			"source": "core/Interface.cpp:1040–1043",
+			"target": "packages/engine/src/core/Interface.js",
+			"status": "verified",
+			"round": 2186,
+			"notes": "The quit-pending HandleFlags drain stops and logs after a pass that clears nothing (UE-LOOP-1, rule 21).",
+			"tests": [
+				"packages/engine/test/interface-mainframe.test.js"
+			]
+		},
+		{
+			"id": "r2185-dialog-silent-paths",
+			"source": "core/DialogHandler.cpp:59–66,195–228,406",
+			"target": "packages/engine/src/core/DialogHandler.js",
+			"status": "verified",
+			"round": 2185,
+			"notes": "A decoder throw takes the Cannot-start-dialog arm; out-of-range choices and missing records are logged (DLG50-2, DLG50-3).",
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			]
+		},
+		{
+			"id": "r2184-chargen-oracle-laws",
+			"source": "core/Scriptable/Actor.cpp:1683; GUIScripts/LUCommon.py:255; core/Interface.cpp:2250–2265",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"round": 2184,
+			"notes": "classcount from clskills, xplevel cap from row 0, rolls through Interface::Roll (PRG-1, PRG-2, PRG-4).",
+			"tests": [
+				"packages/engine/test/r2184-chargen-oracle-laws.test.js"
+			]
+		},
+		{
+			"id": "r2183-autodetect-all-modules",
+			"source": "GUIScripts/{bg1,demo,iwd,test}/Autodetect.py",
+			"target": "packages/engine/src/GUIScripts/{bg1,demo,iwd,test}/Autodetect.js",
+			"status": "verified",
+			"round": 2183,
+			"notes": "GameType=auto runs all seven Autodetect bodies (AUTODET-1).",
+			"tests": [
+				"packages/engine/test/r2004-gametype-autodetect.test.js"
+			]
+		},
+		{
+			"id": "r2182-quickspell-byte-journal-section",
+			"source": "plugins/GUIScript/GUIScript.cpp:10826; GUIScripts/bg2/GUIJRNL.py:46",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"round": 2182,
+			"notes": "SetupQuickSpell narrows the book type to a byte (QSLOT50-4); the journal's section restore is upstream behaviour (LANEA-F3 disproven).",
+			"tests": [
+				"packages/engine/test/r2182-quickspell-byte.test.js",
+				"packages/engine/test/r1702-audit-fixes.test.js"
+			]
+		},
+		{
+			"id": "r2181-map-gamecontrol-fallback",
+			"source": "core/Map.cpp:472,553,3089",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 2181,
+			"notes": "Map.js reads core's stored GameControl when no seam is set, and applies Interface::InCutSceneMode to it (UE-WR-3).",
+			"tests": [
+				"packages/engine/test/map-update.test.js"
+			]
+		},
+		{
+			"id": "r2180-gametype-comments",
+			"source": "plugins/GUIScript/GUIScript.cpp:13256–13283",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2180,
+			"notes": "detectGameType's doc comment names the ported Autodetect modules and the heuristic it really runs (UE-UA-8).",
+			"tests": [
+				"packages/engine/test/ue-ua-4-boot-matrix.test.js"
+			]
+		},
+		{
+			"id": "r2179-containr-missing-abort",
+			"source": "GUIScripts/Container.py:197–220",
+			"target": "packages/engine/src/GUIScripts/Container.js",
+			"status": "verified",
+			"round": 2179,
+			"notes": "A missing containr.2da stops OpenContainerWindow before Done, as LoadTable's raise does (B-F1).",
+			"tests": [
+				"packages/engine/test/gui-container.test.js"
+			]
+		},
+		{
+			"id": "r2178-gamecontrol-at-entergame",
+			"source": "core/Interface.cpp:701–710, :867",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2178,
+			"notes": "Boot builds the GameControl; runEnterGame stores and aliases it as GC, so GetView(\"GC\") is empty before a game is entered (OPT53-7).",
+			"tests": [
+				"packages/engine/test/save-pipeline-expiry-ee.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			]
+		},
+		{
+			"id": "r2177-iwd2-kill-share-guard",
+			"source": "GUIScripts/iwd2/GUIREC.py:892–904",
+			"target": "packages/engine/src/GUIScripts/iwd2/GUIREC.js",
+			"status": "verified",
+			"round": 2177,
+			"notes": "The kill share is guarded on TotalPartyExp; the oracle's divide-by-zero case shows 0% and logs (PST-SAVE-7).",
+			"tests": [
+				"packages/engine/test/r1980-iwd2-guirec-window.test.js"
+			]
+		},
+		{
+			"id": "r2176-optdone-no-focus",
+			"source": "GUIScripts/GUIOPTControls.py:109–116",
+			"target": "packages/engine/src/GUIScripts/GUIOPTControls.js",
+			"status": "verified",
+			"round": 2176,
+			"notes": "showOptionsDialog sets Done as the RETURN default only and moves no focus (OPT53-9).",
+			"tests": [
+				"packages/engine/test/gui-options.test.js"
+			]
+		},
+		{
+			"id": "r2175-feature-seam-default",
+			"source": "core/Interface.cpp:1387–1400",
+			"target": "packages/engine/src/core/globals.js",
+			"status": "verified",
+			"round": 2175,
+			"notes": "Unset hasFeature seams default to the one GameFeatures store, now in globals.js and re-exported by Interface.js (UE-UA-5).",
+			"tests": [
+				"packages/engine/test/r2175-feature-seam-default.test.js"
+			]
+		},
+		{
+			"id": "r2174-script-failure-log-bound",
+			"source": "core/Scriptable/Scriptable.cpp:348–359",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2174,
+			"notes": "A throwing script slot is caught (port deviation) and logged once per instance and message (UE-SCR-1).",
+			"tests": [
+				"packages/engine/test/r2113-round23-pins.test.js"
+			]
+		},
+		{
+			"id": "r2173-resident-destination-deviation",
+			"source": "core/Game.cpp:685–715",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 2173,
+			"notes": "Kept, marked port deviation: GetMap(change) on a resident area attaches pending roster NPCs that upstream would leave on no map (UE-WR-2).",
+			"tests": [
+				"packages/engine/test/movement-effect.test.js"
+			]
+		},
+		{
+			"id": "r2172-gamedata-resrefmap-keys",
+			"source": "core/GameData.h:237–254",
+			"target": "packages/engine/src/core/GameData.js",
+			"status": "verified",
+			"round": 2172,
+			"notes": "tables, EffectCache, AreaAliasTable and itemAnims key without case, as ResRefMaps (UE-RES-4).",
+			"tests": [
+				"packages/engine/test/batch283-gamedata-tables.test.js"
+			]
+		},
+		{
+			"id": "r2171-gemrbini-search-path",
+			"source": "core/Interface.cpp:1497–1503",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2171,
+			"notes": "gemrb.ini is read through the search path, so an override copy applies (UE-UA-3).",
+			"tests": [
+				"packages/engine/test/ue-ua-4-boot-matrix.test.js",
+				"packages/engine/test/r2054-gemrb-ini-per-gametype.test.js"
+			]
+		},
+		{
+			"id": "r2170-host-world-dim",
+			"source": "core/GUI/WindowManager.cpp:694–705",
+			"target": "apps/game/main.js",
+			"status": "verified",
+			"round": 2170,
+			"notes": "The host draws no world dim; the modal shadow is WindowManager::DrawWindows' alone (UE-PI-2).",
+			"tests": [
+				"apps/game/host-input-law.test.js"
+			]
+		},
+		{
+			"id": "r2169-guistore-getitem-dict",
+			"source": "GUIScripts/GUISTORE.py:1521–1582,1643–1712 + plugins/GUIScript/GUIScript.cpp:9115–9201",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2169,
+			"notes": "GUISTORE reads GemRB.GetItem's dict; InfoWindow ports its per-family branches (INV-36 closed, STORE-INFO-1).",
+			"tests": [
+				"packages/engine/test/r1755-s6-05-store-info-window.test.js",
+				"packages/engine/test/r1921-store-identify.test.js"
+			]
+		},
+		{
+			"id": "r2168-getitem-dict-callers",
+			"source": "plugins/GUIScript/GUIScript.cpp:9115–9201,8935–8969 + GUIScripts/InventoryCommon.py, Container.py, PaperDoll.py, bg2/CharGenEnd.py, ActionsWindow.py",
+			"target": "packages/engine/src/GUIScripts/InventoryCommon.js",
+			"status": "verified",
+			"round": 2168,
+			"notes": "The GUIScripts read GemRB.GetItem's dict and CanUseItemType frees its load (INV-36 part 2).",
+			"tests": [
+				"packages/engine/test/r2168-getitem-dict-callers.test.js",
+				"packages/engine/test/r1885-bag-deposit.test.js"
+			]
+		},
+		{
+			"id": "r2167-loadgame-queue",
+			"source": "plugins/GUIScript/GUIScript.cpp:324–331 + core/Interface.cpp:2500–2504,845–851",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2167,
+			"notes": "GemRB.LoadGame queues through SetupLoadGame: the last request before a frame wins (PR57-7).",
+			"tests": [
+				"packages/engine/test/interface-handleflags.test.js",
+				"apps/game/dev-entry.test.js"
+			]
+		},
+		{
+			"id": "r2164-color-from-py",
+			"source": "plugins/GUIScript/PythonConversions.cpp:16–39",
+			"target": "packages/engine/src/plugins/GUIScript/PythonConversions.js",
+			"status": "verified",
+			"round": 2164,
+			"notes": "ColorFromPy: script colour dicts without alpha are opaque; the 12 three-channel GUIScript sites build through colorFromPy.",
+			"tests": [
+				"packages/engine/test/r2164-color-from-py.test.js",
+				"packages/engine/test/r1876-portrait-branches.test.js"
+			]
+		},
+		{
+			"id": "r2159-script-setcolor",
+			"source": "plugins/GUIScript/GUIScript.cpp:1227–1252 + GUIScripts/pst/Start.py:34",
+			"target": "packages/engine/src/GUIScripts/pst/Start.js",
+			"status": "verified",
+			"round": 2159,
+			"notes": "Script SetColor on labels goes through Control_SetColor so UseColor is set.",
+			"tests": [
+				"packages/engine/test/r2026-pst-start.test.js",
+				"packages/engine/test/r1876-portrait-branches.test.js"
+			]
+		},
+		{
+			"id": "r2158-portrait-hp-text",
+			"source": "GUIScripts/PortraitWindow.py:79,231–237 + core/Scriptable/Actor.cpp:2858–2864",
+			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",
+			"status": "verified",
+			"round": 2158,
+			"notes": "IWD portrait HP text is a TextArea recoloured through TA_COLOR_NORMAL; EE label prints its colour; first-refresh gold donation pinned.",
+			"tests": [
+				"packages/engine/test/r1876-portrait-branches.test.js",
+				"packages/engine/test/actor-pcfs.test.js"
+			]
+		},
+		{
+			"id": "r2157-chu-outcomes",
+			"source": "GUIScripts/GUIMG.py:216 + core/Spellbook.cpp:746–761",
+			"target": "packages/engine/src/GUIScripts/GUIMG.js",
+			"status": "verified",
+			"round": 2157,
+			"notes": "Keep manual preparation off shared spellbooks; check CHU event outcomes against game state.",
+			"tests": [
+				"packages/engine/test/gui-spellbook-window.test.js"
+			]
+		},
 		{
 			"id": "r2156-chu-action-replay",
 			"source": "core/GUI/TextArea.h:197 + GUIScripts/GUIMG.py:818–824",

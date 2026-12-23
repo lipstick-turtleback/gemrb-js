@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "../src/core/Core.js";
 import { FogRenderer } from "../src/core/FogRenderer.js";
+import { Game } from "../src/core/Game.js";
 import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { AreaMap, AnimationObjectType as OT, selectObject } from "../src/core/Map.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -21,6 +22,10 @@ function recordingVideo() {
 		rect: r,
 		size: () => r.size,
 		origin: () => r.origin,
+		setOrigin(p) {
+			r.x = p.x;
+			r.y = p.y;
+		},
 		clear: () => calls.push(["clear"]),
 	});
 	return {
@@ -149,16 +154,12 @@ test("SetDrawingStencilForScriptable: behind a wall → DITHER + RED, ALPHA when
 		BlitFlags.NONE,
 		"birds are never occluded",
 	);
-	// Map.cpp:1348 tests `& DNJ_BIRD`, not equality: *either* bit makes a bird
-	// (Actor.h:78 — DNJ_BIRD = DNJ_FIT|DNJ_UNHINDERED).
-	for (const [dnj, name] of [
-		[1, "DNJ_FIT"],
-		[2, "DNJ_UNHINDERED"],
-	]) {
+	// CAGE-DRAW-1: opcode 184 gives a caged animal DNJ_FIT alone, which does not make it a bird.
+	for (const dnj of [1, 2, 4]) {
 		assert.equal(
 			map.setDrawingStencilForScriptable(actorAt(100, 60, { dnj }), vp),
-			BlitFlags.NONE,
-			`DNJ_BIRD is any bit, so ${name} alone is not occluded`,
+			BlitFlags.STENCIL_DITHER | BlitFlags.STENCIL_RED,
+			`IE_DONOTJUMP ${dnj} is hidden by the wall`,
 		);
 	}
 });
@@ -175,6 +176,21 @@ test("SetDrawingStencilForObject builds a per-object stencil when both behind an
 	assert.ok(own, "object stencil created");
 	assert.notEqual(own[0], map.wallStencil);
 	assert.equal(video.calls.filter((c) => c[0] === "stencil").at(-1)[1], own[0].id);
+});
+
+test("a cached per-object stencil follows the view when it scrolls (CAGE-STENCIL-1)", () => {
+	const video = recordingVideo();
+	const front = wall("front", 80, 40, 60, 60);
+	const back = { ...wall("back", 80, 0, 60, 30), pointBehind: () => false };
+	const map = mapWith([front, back], video);
+	const actor = actorAt(100, 60); // a caged animal: it never leaves its box
+	const box = actor.drawingRegion();
+	map.setDrawingStencilForScriptable(actor, new Region(0, 0, 640, 480));
+	const [stencil] = map.objectStencils.get(actor);
+	assert.deepEqual([stencil.origin().x, stencil.origin().y], [box.x, box.y]);
+	map.setDrawingStencilForScriptable(actor, new Region(40, 30, 640, 480));
+	assert.equal(map.objectStencils.get(actor)[0], stencil, "the walls are not drawn again");
+	assert.deepEqual([stencil.origin().x, stencil.origin().y], [box.x - 40, box.y - 30]);
 });
 
 test("SelectObject: dead actors first, then piles, then the lowest height (Map.cpp:86–140)", () => {
@@ -323,4 +339,61 @@ test("DrawMap calls game.drawWeather unconditionally — a game without it is a 
 	map.tileProps = { size: { w: 8, h: 6 } };
 	map.services.game = { gameTime: 0, isTimestopActive: () => false };
 	assert.throws(() => map.drawMap(new Region(0, 60, 64, 12), null, 0), TypeError);
+});
+
+test("a wall mask is given back when its owner is gone (STENCILFREE-1)", () => {
+	const video = recordingVideo();
+	const freed = [];
+	video.destroyBuffer = (b) => freed.push(b.id);
+	// one wall covers the object, the other is behind it: a mask of its own
+	const map = mapWith([], video);
+	map.wallsIntersectingRegion = () => ({
+		first: [wall("near", 0, 0, 400, 400)],
+		second: [wall("far", 0, 0, 400, 50)],
+	});
+	const view = new Region(0, 0, 640, 480);
+	map.redrawScreenStencil(view, []);
+	const screen = map.wallStencil.id;
+	const thing = (ends) => ({
+		Pos: new Point(200, 200),
+		drawingRegion: () => new Region(180, 160, 40, 40),
+		updateDrawingState: () => ends,
+		update() {},
+		isStillIntact: () => !ends,
+	});
+	const [effect, flying, staying] = [thing(true), thing(true), thing(false)];
+	for (const it of [effect, flying, staying])
+		map.setDrawingStencilForScriptedAnimation(it, view, 0);
+	const id = (it) => map.objectStencils.get(it)[0].id;
+	const ids = [effect, flying, staying].map(id);
+	assert.equal(new Set(ids).size, 3);
+	map.vvcCells = [effect];
+	map.updateVVCells();
+	assert.deepEqual(freed, [ids[0]], "an effect that ended");
+	map.projectiles = [flying];
+	map.updateProjectiles();
+	assert.deepEqual(freed, ids.slice(0, 2), "a projectile that arrived");
+	map.releaseBuffers();
+	assert.deepEqual(freed, [...ids, screen], "the area itself, screen mask included");
+	assert.equal(map.objectStencils.size, 0);
+	map.redrawScreenStencil(view, []);
+	assert.ok(map.wallStencil, "a map drawn again makes a new mask");
+});
+
+test("leaving an area and ending a game free the area's masks (STENCILFREE-1)", () => {
+	const freed = [];
+	const area = (name) => ({
+		getScriptRef: () => name,
+		actors: [],
+		canFree: () => true,
+		purgeArea() {},
+		releaseBuffers: () => freed.push(name),
+	});
+	const game = new Game({});
+	game.maps = [area("AR0001"), area("AR0002")];
+	game.mapIndex = 1;
+	assert.equal(game.delMap(0, true), 1);
+	assert.deepEqual(freed, ["AR0001"]);
+	game.reset();
+	assert.deepEqual(freed, ["AR0001", "AR0002"]);
 });

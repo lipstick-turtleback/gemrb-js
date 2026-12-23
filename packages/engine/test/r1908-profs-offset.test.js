@@ -81,6 +81,7 @@ function fakeWindow(touched) {
 		},
 		getControlFrame: () => ({ x: 0, y: 0, w: 10, h: 10 }),
 		addSubviewInFrontOfView() {},
+		addSubview() {},
 		displayModal() {},
 	};
 }
@@ -341,4 +342,21 @@ test("BG1 dual-class save moves previous ranks to the high bits", () => {
 	picker.save(pc);
 	assert.equal(stats.get(offset), 9);
 	assert.equal(stats.has(0), false);
+});
+
+// DUALHINT-1 / DOTS-1 — every dual-class arm opens with 9588 (LUProfsSelection.py:125–161), and
+// BG2:EE's text of it needs the five rank lines set before it is read.
+test("BG2:EE's dual-class page opens with the help text and its five rank lines", () => {
+	const { win, setup, svc } = classicPicker("bg2ee");
+	const tokens = new Map();
+	svc.SetToken = (name, value) => tokens.set(name, value);
+	svc.getString = (ref) => (ref === 9588 ? `help ${tokens.get("DOTS1")}` : `s:${ref}`);
+	setup(LUPROFS_TYPE_DUALCLASS);
+	assert.equal(win.getControl(74).text, "help s:32116");
+	assert.deepEqual([...tokens.keys()], ["DOTS1", "DOTS2", "DOTS3", "DOTS4", "DOTS5"]);
+	assert.equal(tokens.get("DOTS5"), "s:32120");
+	const classic = classicPicker("bg2");
+	classic.svc.SetToken = () => assert.fail("classic BG2 has no such tokens");
+	classic.setup(LUPROFS_TYPE_DUALCLASS);
+	assert.equal(classic.win.getControl(74).text, "s:9588");
 });

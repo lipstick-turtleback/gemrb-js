@@ -274,7 +274,7 @@ export function parseAre(resource, options = {}) {
 	// ("skipping unknown in PST"): the PST header carries one extra dword between the rest
 	// header and the note offset, so a PST area parsed without the skip shifted every later
 	// offset by four bytes.
-	if (options.hasFeature?.(GFFlags.AUTOMAP_INI)) reader.readDword();
+	if (options.hasFeature && hasPstMapNotes(options.hasFeature)) reader.readDword();
 	header.noteOffset = reader.readDword();
 	header.noteCount = reader.readDword();
 	header.trapOffset = reader.readDword();
@@ -291,6 +291,22 @@ export function parseAre(resource, options = {}) {
 // original engine round-trips are preserved verbatim.
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122
+
+const PST_NOTE_SIZE = 0x214; // AREImporter.cpp:1796
+const PST_NOTE_TEXT = 500; // :1307
+const NOTE_SIZE = 0x34; // :1796
+
+/**
+ * Whether an area carries classic PST's map notes: the extra header dword (AREImporter.cpp:355)
+ * and the 532-byte records with inline text (:1294–1316). Upstream asks AUTOMAP_INI alone.
+ *
+ * Port extension: PST:EE keeps the feature (its doors, animations and corpses are classic PST's)
+ * but stores its notes as BG2 does, with no extra dword. All 208 of its areas do, 241 notes of
+ * 52 bytes, and NearInfinity reads them that way (AreResource.java:726–741). GemRB has no PST:EE type.
+ * @param {(feature: number) => boolean} hasFeature core->HasFeature
+ */
+export const hasPstMapNotes = (hasFeature) =>
+	hasFeature(GFFlags.AUTOMAP_INI) && !hasFeature(GFFlags.HAS_EE_EFFECTS);
 export const ARE_VARIABLE_SIZE = 84; // AREImporter.cpp:1586–1593
 const ARE_TRAP_SIZE = 0x1c; // AREImporter.cpp:1350–1376
 
@@ -356,7 +372,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const altName = are.version === ARE_V9_1 ? "" : rd.readRTrimString(32);
 		const areaScript = are.version === ARE_V9_1 ? rd.readResRef() : "";
 		rd.seek(rd.Pos + (are.version === ARE_V9_1 ? 120 : 96), GEM_STREAM_START);
-		const embedded = creOffset !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
+		// Port deviation (owner directive, rule 25; ARE-CRESIZE-1): AREImporter.cpp:1101 ignores the
+		// size. OH8100's "Lounge Guard 1" has an offset and size 0; its creature is the named CRE.
+		const embedded = creOffset !== 0 && creSize !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
 		return {
 			name,
 			pos,
@@ -807,29 +825,31 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262) — 52 B.
-	// The AUTOMAP_INI (PST) record is 532 B in small-map space with 500 B of text
-	// (:1283–1313); it needs the map's SmallMap frame, so it is not decoded here yet —
-	// refused with a line instead of being misread as 52-B records (wave-15 W15-17,
-	// known-issues.md "PST automap notes").
-	const pstNotes = hasFeature(GFFlags.AUTOMAP_INI);
-	if (pstNotes && are.noteCount > 0) {
-		Log(
-			LogLevel.WARNING,
-			"AREImporter",
-			"{}: {} PST automap note(s) skipped — the 532-byte AUTOMAP_INI record is not ported yet",
-			are.name ?? "area",
-			are.noteCount,
-		);
-	}
-	const notes = section(are.noteOffset, pstNotes ? 0 : are.noteCount, 52, (rd) => {
+	// Automap notes (GetAutomapNotes, AREImporter.cpp:1262–1316). PST's coordinates stay in
+	// small-map space and its text stays raw here: both conversions need the live map.
+	const readPstNote = (rd) => {
+		const px = rd.readDword(); // :1297–1300, two plain dwords; readPoint is 16-bit
+		const py = rd.readDword();
+		const text = rd.read(PST_NOTE_TEXT);
+		const zero = text.indexOf(0); // StringView(bytes) stops at the terminator (:1311)
+		return {
+			smallPoint: { x: px, y: py },
+			text: zero < 0 ? text : text.subarray(0, zero),
+			readonly: rd.readDword() !== 0,
+			unknowns: [rd.readDword(), rd.readDword(), rd.readDword(), rd.readDword(), rd.readDword()],
+		};
+	};
+	const readNote = (rd) => {
 		const point = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const strref = rd.readDword();
 		const location = rd.readWord(); // 0=external (TOH/TOT), 1=internal (TLK)
 		const color = rd.readWord();
 		rd.seek(rd.Pos + 40, GEM_STREAM_START); // bg2 note ID + reserved
 		return { point, strref, location, color };
-	});
+	};
+	const notes = hasPstMapNotes(hasFeature)
+		? section(are.noteOffset, are.noteCount, PST_NOTE_SIZE, readPstNote)
+		: section(are.noteOffset, are.noteCount, NOTE_SIZE, readNote);
 
 	// AREImporter.cpp:1581–1593: area locals occupy 84 bytes, including
 	// the 40-byte tail. Defaults from var.var belong to the Game layer.
@@ -1023,7 +1043,7 @@ const region = (w, bbox) => {
  * @returns {Uint8Array}
  */
 export function serializeAre(input) {
-	let e = input.entities;
+	const e = input.entities;
 	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
@@ -1037,6 +1057,7 @@ export function serializeAre(input) {
 	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
 	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
 	const writeAutomapIni = input.hasAutomapIni === true;
+	const writePstNotes = input.hasPstMapNotes === true;
 	const areVersion = input.version === ARE_V9_1 ? ARE_V9_1 : ARE_V1_0;
 	const traps = e.traps ?? [];
 	for (const [k, arr] of Object.entries({
@@ -1111,20 +1132,7 @@ export function serializeAre(input) {
 	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1696–1697), and PutHeader
 	// writes that offset without a count test (:1867–1868; wave-14 S3-04).
 	off.rest = place(228);
-	// PutMapnotes' AUTOMAP_INI record is 0x214 B (:1796, :2376–2399) and is not ported yet
-	// (wave-15 W15-17): a PST area's notes are dropped with a line rather than written as
-	// BG2 records that PST would misread.
-	if (writeAutomapIni && e.notes.length) {
-		Log(
-			LogLevel.WARNING,
-			"AREImporter",
-			"{}: {} PST automap note(s) not written — the 532-byte AUTOMAP_INI record is not ported yet",
-			input.name ?? "area",
-			e.notes.length,
-		);
-		e = { ...e, notes: [] };
-	}
-	off.note = place(e.notes.length * 52);
+	off.note = place(e.notes.length * (writePstNotes ? PST_NOTE_SIZE : NOTE_SIZE)); // :1796
 
 	const w = new ByteWriter();
 	w.bytes(new TextEncoder().encode(areVersion));
@@ -1171,7 +1179,7 @@ export function serializeAre(input) {
 	// reserved tail to 52 bytes (:1869–1874). Only games with the feature carry it — without one
 	// the notes follow RestHeader directly, so writing it unconditionally would shift them.
 	// Without it a PST area cannot round-trip (wave-14 S3-03).
-	if (writeAutomapIni) w.u32(0xffffffff);
+	if (writePstNotes) w.u32(0xffffffff);
 	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
@@ -1456,6 +1464,15 @@ export function serializeAre(input) {
 	}
 	at("notes", off.note);
 	for (const n of e.notes) {
+		if (writePstNotes) {
+			// PutMapnotes' PST arm (:2376–2399): at most 500 bytes of text, zero padded
+			const text = n.text.subarray(0, PST_NOTE_TEXT);
+			w.u32(n.smallPoint.x).u32(n.smallPoint.y);
+			w.bytes(text).pad(PST_NOTE_TEXT - text.length);
+			w.u32(n.readonly ? 1 : 0);
+			for (const unknown of n.unknowns) w.u32(unknown);
+			continue;
+		}
 		w.i16(n.point.x)
 			.i16(n.point.y)
 			.u32(n.strref ?? 0);

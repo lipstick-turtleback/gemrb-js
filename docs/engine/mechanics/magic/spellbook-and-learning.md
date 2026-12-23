@@ -84,6 +84,11 @@ actor's current `GetStat(IE_INT)`. On the `LSR_FAILED` path upstream
 returns without releasing the borrowed spell; the port releases it, which
 is the one place the two differ (`:6438–6440,6463–6465`).
 
+The item page offers the copy only when the item dict has the "read" bit, which needs
+"Spell:Learn" resolved to its opcode (GUIScript.cpp:9181). `createGameDataServices`
+supplies that lookup as `services.resolveEffect`; without it no scroll could be copied
+(SCROLL-LEARN-1). One scroll is spent whether the roll succeeds or not.
+
 Result codes (`Spellbook.h:39–46`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
 `LSR_FAILED` 3; `LSR_STAT` 4, `LSR_LEVEL` 5 and `LSR_FULL` 6 are declared but
 `Actor::LearnSpell` never returns them (`Spellbook::LearnSpell` returns a spell
@@ -159,6 +164,12 @@ advances to the next budgeted page, and closes after the final page
 (`DualClass.py:511–519`, `LUSpellSelection.py:47–305,421–565,637–689`,
 `Spellbook.py:515–552,906–921`).
 
+At a BG2:EE level-up the page shows the game's own sentences: 55488 for a
+sorcerer and 55489 for a new mage. GemRB shows character creation's 17250,
+which speaks of a "Pick For Me" button this page does not have (LUHINT-1).
+The blank plate where that button would be (control 43) is hidden, here and
+on the high-level ability page (HLA-SPARE-1).
+
 Level Up presents its main modal first, then opens that picker for a
 class with the spontaneous-book bit when total wizard slots increase.
 `SPLSRCKN` determines the actual known-spell gain across the old and new
@@ -208,7 +219,8 @@ With Throne of Bhaal data present, Level Up counts new levels starting at
 each class's `lunumab` threshold. Every component of a multiclass must meet
 its threshold. The sum is divided by the class rate. Done is gated by
 the pending high-level ability picks as well as skills and proficiencies.
-The picker uses the authored `GUIREC:8` grid
+The picker uses the authored `GUIREC:8` grid. With fewer than 25 abilities
+the 25th slot is hidden instead of standing empty (HLA-SPARE-1)
 (`LevelUp.py:201–241,294–317,501–513`, `LUHLASelection.py:29–88`).
 
 `luabbr` resolves the class or kit's ability table. Level ranges, alignment,
@@ -407,7 +419,7 @@ hint), so the law is exercised rather than asserted.
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:491`, `GUIPR.js:348`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:596`, `GUIPR.js:348`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
@@ -417,8 +429,31 @@ capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
 [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
 
+## The sorcerer's page on BG2:EE (SORCBOOK-1)
+
+**Port deviation.** `GUIMG` window 8 keeps the classic coordinates over new art. `GUIMG.py:116–119`
+moves known-spell slots 1–12 onto the left page, on top of slots 13–18, and leaves the level caption
+pale at the foot of the page and the casts left across the frame. The port lays the page out as the
+mage's window 2: twelve slots a page, the caption above them in dark ink, and the count in the strip
+below the book.
+
 ## Spellbook dialog ownership
 
 The sequencer uses the party slot in P0 (FXOpcodes.cpp lines 6734–6742 and 7184–7190). An absent actor cancels the setup before the editor opens. On the unused GUIPR 5 removal path the callback refreshes the priest book after removing a known spell. This corrects the button argument inherited from GUIPR.py lines 310–320. The normal priest information dialog still offers no erase command. See r1627-guimg-sequencer.test.js and gui-spellbook-window.test.js.
 
 GUIMG 7 disarms only the displayed effect. A stale selection cannot expire a replacement with matching parameters. The last matching effect releases its associated ability. This deviates from GUIMG.py lines 818–824 which always targets a contingency. The HUD and r1627-guimg-sequencer tests cover both opcodes.
+
+On a shared (sorcerer) book, the GUIMG 8 known-spell buttons have no click action, and `onMageMemorizeSpell` refuses a shared book whose selection changed before the refresh. GUIMG.py line 216 binds the memorize action anyway, and Spellbook.cpp lines 746–761 accept the insert because charging the shared pool needs it, so each press added a spent copy (18 grew to 21 while the label still read 6/6). The engine operation is unchanged. Right-click still opens the spell information. See gui-spellbook-window.test.js.
+
+## BG2:EE's book pages with a full book (round 120)
+
+**Port deviation (owner directive, rule 25; BOOKROOM-1):** the page has 24 known-spell buttons and twelve
+prepared slots. BG2:EE has 25 mage spells of level 3, and a cleric of level 20 with a wisdom of 23 has
+thirteen slots of level 4. Upstream leaves the rest out. The port continues the known spells under the third
+row, up to 40, and sets the prepared slots closer, up to 24. The row is centred on its paper.
+
+**Port deviation (owner directive, rule 25; BOOKLABEL-1):** "Memorized" stands in the dark band over the
+prepared row on both pages. Upstream deletes it from the mage's and leaves it pale on pale paper on the priest's.
+
+**Port deviation (rule 25; SPELLPICK-1):** a file whose own level differs from its name's level is not a
+choice when a mage learns. SPWI961 to SPWI965 are nameless parts of another spell, and hidespl.2da omits them.

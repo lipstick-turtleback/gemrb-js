@@ -53,9 +53,9 @@ return FX_APPLIED
 
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
 (0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
-gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1846–1853`):
-`IE_CASTERHOLD` (`:6664`), `IE_HELD` (`:6667`), `STATE_STILL` (`:6670`) and
-`game->TimeStoppedFor(this)` (`:6674`). `STATE_HELPLESS` is **not** among them,
+gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1848–1855`):
+`IE_CASTERHOLD` (`:6676`), `IE_HELD` (`:6679`), `STATE_STILL` (`:6682`) and
+`game->TimeStoppedFor(this)` (`:6686`). `STATE_HELPLESS` is **not** among them,
 which is why the attack roll tests sleep on its own line. The stunned actor
 cannot move. It is also auto-hit — inside `PerformAttack` the hit check sets
 `success = true` for `target->Immobile() || (STATE_ID & STATE_SLEEP)` before the
@@ -166,6 +166,13 @@ The engine's `fxSetPanic` sets the state by timing mode and, on first apply or e
 `RunAwayFromCore` (GSUtils.cpp:2617) → `Movable::RunAwayFrom` (Movable.cpp:849)
 → `Map::RunAway` (Map.cpp:2686) → `PathFinder::CalculateRunAwayPoint`
 (PathFinder.cpp:137). The engine ports this chain; the movement is `Movable.runAwayFrom` (`core/Scriptable/Movable.js`).
+
+## Confusion: the choice each round
+
+A confused creature attacks anyone, stands still or wanders. Two defects made it do nothing in
+BG2:EE (CONFUSE-1): `Attack([ANYONE])` built from text lost its object, so it had no victim, and the
+wandering used an EE run-away action whose nearest target was never found. The port always wanders
+with `RandomWalk()`, the action IESDP names for opcode 128.
 
 ## State:Feeblemind, op 76 (`0x4c`; FXOpcodes.cpp:3126)
 

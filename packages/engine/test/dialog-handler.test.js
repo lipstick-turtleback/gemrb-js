@@ -193,6 +193,20 @@ test("opening a dialogue sets participants and flags before consuming TalkCount"
 	assert.ok(events.some((e) => e.type === "line" && e.entity === target));
 });
 
+test("the camera can aim at the one talked to a second time (DLGVIEW-1)", () => {
+	const { speaker, target, dialogs, handler, events } = scene();
+	dialogs.set("intro", dialog(state()));
+	assert.equal(handler.initDialog(speaker, target, "intro"), true);
+	const moves = () => events.filter((e) => e.type === "viewport");
+	const [first] = moves();
+	assert.equal(moves().length, 1);
+	handler.aimCamera();
+	assert.deepEqual(moves(), [first, first]);
+	handler.targetID = 0;
+	handler.aimCamera();
+	assert.equal(moves().length, 2, "nobody to look at: the camera stays");
+});
+
 test("IWD2 consumes InteractCount and keeps preexisting actions on opening", () => {
 	const { speaker, target, dialogs, handler, gameControl } = scene({
 		features: [GFFlags.RULES_3ED],
@@ -394,4 +408,27 @@ test("registered BreakInstants keeps later dialogue instants queued until proces
 	actor.processActions();
 	assert.equal(actor.InternalFlags & IF.NOINT, 0);
 	assert.equal(actor.getNextAction(), null);
+});
+
+test("DLG50-2: a DLG that fails to decode takes the 'Cannot start dialog' arm (DialogHandler.cpp:59–66)", () => {
+	const { speaker, target, handler, logs } = scene();
+	handler.loadDialog = () => {
+		throw new Error("truncated DLG");
+	};
+	assert.equal(handler.initDialog(speaker, target, "broken"), false);
+	assert.equal(handler.dlg, null);
+	assert.ok(logs.some((entry) => String(entry[1]).includes("broken failed to decode")));
+	assert.ok(logs.some((entry) => String(entry[1]).includes("Cannot start dialog (broken)")));
+});
+
+test("DLG50-3: a choice past transitionsCount returns false and is logged (DialogHandler.cpp:406)", () => {
+	const { speaker, target, dialogs, handler, logs } = scene();
+	dialogs.set("intro", dialog(state()));
+	assert.equal(handler.initDialog(speaker, target, "intro"), true);
+	assert.equal(handler.dialogChoose(), true);
+	const before = logs.length;
+	assert.equal(handler.dialogChoose(99), false);
+	assert.ok(
+		logs.slice(before).some((entry) => String(entry[1]).includes("transition 99 out of range")),
+	);
 });

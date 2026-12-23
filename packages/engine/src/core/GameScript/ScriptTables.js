@@ -376,7 +376,16 @@ export function initializeIEScript({
 		log,
 	);
 	applyOverrides(actions, gemact, log);
-	const nextTriggerObjectID = applyOverrides(triggers, gemtrig, log);
+	// Port deviation (owner directive, rule 25): the Enhanced Editions declare NextTriggerObject in
+	// their own trigger.ids (0x40e0). Upstream looks in gemtrig.ids alone and ships an empty one for
+	// BGEE and BG2EE, so 119 conditions of BG2:EE, the companions' combat scripts among them, never
+	// hold. The redirected trigger also runs as the object there; see ScriptRuntime.evaluateTrigger.
+	let nextTriggerObjectID = applyOverrides(triggers, gemtrig, log);
+	const redirectsSender = hasFeature(GFFlags.HAS_EE_EFFECTS);
+	if (!nextTriggerObjectID && redirectsSender)
+		nextTriggerObjectID = triggers.opcode(
+			triggerSymbols.valueOf("NextTriggerObject(O:Object*)") ?? 0,
+		);
 	const objects = createOpcodeTable(
 		"object",
 		MAX_OBJECTS,
@@ -408,6 +417,7 @@ export function initializeIEScript({
 	const parser = new ParseBCS({
 		...layout,
 		nextTriggerObjectID,
+		redirectsSender,
 		actionFlags: actions.flags,
 		triggerFlags: triggers.flags,
 		log,

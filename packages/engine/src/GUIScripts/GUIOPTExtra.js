@@ -13,7 +13,8 @@
 // Seams (`svc`), all GemRB bindings the port injects:
 //   loadWindow(id, pack)   GetView(group, id)   getString(ref)   getControl ids
 //   loadTable(name, silent) GetSystemVariable(id)
-//   getIniText(name)       the gem-<INIConfig> text (the platform's filesystem)
+//   getConfigText()        the settings as SaveConfig would write them
+//   getIniText(name)       the gem-<INIConfig> text, when there is no getConfigText
 //   saveConfig()           Interface::SaveConfig (Interface.cpp:2384–2425)
 //   setVar(name, value)    the GUI dictionary
 //   getEnhancements()/setEnhancements(v)?  — not used: the checkboxes own the
@@ -416,10 +417,12 @@ export function prepareINIKeyList(svc = {}) {
 	}
 
 	const iniFile = svc.getSystemVariable?.(SV_INICONF) ?? "";
-	const text = svc.getIniText?.(`gem-${iniFile}`) ?? null;
+	// Upstream saves the config and reads the file back (:119–122), so the window shows the live
+	// settings. The port takes that text without the round trip through a file: a browser host
+	// has none, and the values stayed blank (CONFLIST-1).
+	const text = svc.getConfigText?.() ?? svc.getIniText?.(`gem-${iniFile}`) ?? null;
 	if (text == null) {
-		// The file only exists after SaveConfig; upstream calls SaveConfig first for
-		// the same reason. Without the text the window still lists the table rows.
+		// Without the text the window still lists the table rows.
 		Log(
 			LogLevel.WARNING,
 			"GUIOPTExtra",
@@ -428,7 +431,7 @@ export function prepareINIKeyList(svc = {}) {
 		);
 	} else {
 		const { sections, values } = parseIniSections(text);
-		const ignored = new Set(["Movies", "Multiplayer"]);
+		const ignored = new Set(["Movies", "Multiplayer", "Keys"]);
 		const names = coolKeys.map(([cleanKey]) => cleanKey);
 		for (const section of sections) {
 			if (ignored.has(section)) continue;

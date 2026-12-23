@@ -51,7 +51,7 @@ entrance x directly. The y is unchanged.
   games use the campaign start tables below, and saves carry actor positions.
 - ARE `SPAC` spawn points are **monster spawners**: name, position,
   creature resrefs, frequency (`AREImporter.cpp:996–1039`); `Map` keeps them
-  as `map.spawns` (`core/Map.js:395`, fed from the ARE entities), never used
+  as `map.spawns` (`core/Map.js:430`, fed from the ARE entities), never used
   for the party.
 - ARE **actor** records carry their own `pos` — creatures placed in the
   area stand exactly there (`AREImporter.cpp:1124` `act->SetPos(pos)`).
@@ -86,11 +86,18 @@ only on a hand-built table, which is what the chapter test drives.
 a pregenerate can leave behind) is unsigned, so it falls back to `NORMAL` (`Game.cpp:402–409`). Saved-party restoration uses
 the recorded GAM placements through the [campaign save flow](../persistence/save-files.md#9-named-saves-in-the-active-engine).
 
+**The Black Pits (port extension).** Upstream leaves the start menu's Black Pits button without an
+action (`Start.py:60`). The port sets `BlackPits` and reads the campaign's own tables: `STARTBP`
+gives the area (`OH8000`), the point and the starting experience, and `TBPPARTY` gives the five
+companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scripts play the opening.
+`?hero=random&campaign=blackpits` starts it without the menus. The campaign's own rules are on
+[its page](black-pits.md).
+
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `Map.resolveEntrance` (`core/Map.js:1116`, called by
-`moveToNewArea` at `:1196`) and keeps the offset.
+travel continues through `Map.resolveEntrance` (`core/Map.js:1151`, called by
+`moveToNewArea` at `:1204`) and keeps the offset.
 
 ## Live area transfer and return trips
 
@@ -238,17 +245,25 @@ the source point if the effect point is zero or invalid. It then expires.
 (`FXOpcodes.cpp:617,5492–5536`, `EffectQueue.cpp:432–444`,
 `Game.cpp:828–844,882–889,955–978`, `Actor.cpp:5755–5776`).
 
-The direct engine also attaches pending roster actors when selecting a
-resident destination. The upstream loader skips roster placement on
-cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
-quick-slot initialization remain outside this slice.
+**Port deviation (rule 25, UE-WR-2): a resident destination attaches its
+pending roster actors.** Upstream's `GetMap(area, true)` places no actors on
+a `LoadMap` cache hit (`Game.cpp:685–699,851–853`). An NPC that opcode 186
+sent to an area that is loaded but not current is on no map
+(`FXOpcodes.cpp:5504–5514`), and only a map's own effect pass could finish
+the move (`:5518–5531`). No other upstream path reattaches it, so it stays
+lost until the area is evicted and loaded again (`Game.cpp:832–842`). The
+port's `Game.getMap(…, true)` runs `placePersistents` on the cache hit as
+well, which attaches only roster actors that are on no map. Pinned by
+`movement-effect.test.js` "a resident destination attaches pending actors".
+NPC level replacement stays a fresh-load step (`loading` is false here), and
+persistent quick-slot initialization remains outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:648`)
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:702`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
-`:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
+`:1894`, reached from the per-tick check at `:2039–2041`). During asynchronous
 loading the source remains current and the session clock holds. The party
-moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1151`)
-resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1186`)
+resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1272`)
 places the actor on the destination map. The host keeps the `Game`, clock, RNG,
 dialog and combat hooks, inventory, queued engine actions and global state. The
 area-local dialog, hovered target, chest and pending context order close

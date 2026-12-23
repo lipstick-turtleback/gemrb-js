@@ -8,7 +8,8 @@ window's background flag is set
 
 - MOS V1 stores 64×64 palette blocks with narrower or shorter blocks at the
   right and bottom edges. Each block has a 256-color palette and an offset to
-  its indexed pixels. Pure green is the color key. The palette's fourth byte
+  its indexed pixels. A palette entry is B, G, R, unused: the importer copies the bytes as they
+  are and then names the third one red (`red_mask` 0x00ff0000, `MOSImporter.cpp:148–167`). Pure green is the color key. The palette's fourth byte
   supplies no alpha to the sprite. MOSCV1 wraps the MOS stream in zlib after
   the signature and a length word
   (`plugins/MOSImporter/MOSImporter.cpp:15–36,113–171`).

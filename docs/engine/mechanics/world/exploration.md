@@ -70,7 +70,7 @@ the grid they share with movement — the 16×12-px navmap of
 [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
 `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
 arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
-(`apps/game/main.js:1751–1761`) is a debug opt-out that ORs the engine's own
+(`apps/game/main.js:1802–1812`) is a debug opt-out that ORs the engine's own
 `DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
 `core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
 afterwards — it never skips the renderer.
@@ -108,15 +108,17 @@ The three operations are law:
 
 The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
 word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
-`AREFormat.js:802–823`) — and every built-in note is added `readonly=false`
+`AREFormat.js:820–825`) — and every built-in note is added `readonly=false`
 because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
 dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
 record — two point dwords, 500 bytes of text, a readonly dword and five unknown
 dwords, all in small-map space (`AREImporter.cpp:1294–1316`) — and
 `autonote.ini` entries are added as **readonly** notes after an exact-point
-`MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port imports only
-the 52-byte form and logs a skip for the PST one (`AREFormat.js:807–816`), so PST
-map notes are a named gap, not a silently empty map.
+`MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port reads and writes both
+forms (`getAutomapNotes`, `putMapnotes`) and builds the `FLAG1` pins from `RONOTE` and
+`USERNOTE` when the game has no `FLAG1` (`:1283–1290`). **Port extension:** PST:EE sets
+`AUTOMAP_INI` too, but stores BG2's 52-byte record and no extra header dword; the port tells it
+apart by `HAS_EE_EFFECTS`. Its 208 areas hold 241 notes, and those with colour 0 are readonly.
 
 There is **no GAM "seen" table for areas**. The only `visited` field in `Game.h`
 is `maze_entry.visited` (`Game.h:145,187`, read at `GAMImporter.cpp:1113`), a maze
@@ -165,7 +167,7 @@ checks that mobile, living party members are in the area and within
 `MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
 (`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
-(`core/Map.js:1151`) and `Map.addActor` (`:1264`), preserving inventory and
+(`core/Map.js:1186`) and `Map.addActor` (`:1272`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
@@ -178,11 +180,11 @@ link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. GemRB.js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:533–537`, feeding the
-`TravelTime` caption at `core/GUI/WorldMapControl.js:447`), visit state is
-written as areas are reached (`core/WorldMap.js:540`), and ambush resolution
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:534–538`, feeding the
+`TravelTime` caption at `core/GUI/WorldMapControl.js:448`), visit state is
+written as areas are reached (`core/WorldMap.js:541`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control
-(`core/GUI/WorldMapControl.js:186–215`). Both shipped installs carry a WMP —
+(`core/GUI/WorldMapControl.js:187–216`). Both shipped installs carry a WMP —
 BG2:EE's `WORLDMAP.WMP` has 32 areas and 1,315 links, the classic demo's has
 26 and 141 — so the browser test can read either instead of supplying
 synthetic map data. `core/WorldMap.cpp:248–315,361–395`,

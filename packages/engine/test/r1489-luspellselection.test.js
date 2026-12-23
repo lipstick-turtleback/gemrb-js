@@ -14,6 +14,8 @@ import { Actor, CREKnownSpell } from "../src/index.js";
 const STR = {
 	33381: "You must pick a specialist spell first.",
 	17250: "Select spells",
+	55488: "Spells you can cast",
+	55489: "Spells you know",
 	10345: "Level SPELLLEVEL",
 	11973: "Done",
 };
@@ -68,7 +70,8 @@ function control(id, log) {
 		setPicture() {
 			return c;
 		},
-		setVisible() {
+		setVisible(v) {
+			c.visible = Boolean(v);
 			return c;
 		},
 		setValueRange() {
@@ -229,4 +232,21 @@ test("the picker owns SpellTopIndex, which RowIndex() reads (LUSpellSelection.py
 	get(0).handler();
 	get(42).handler();
 	assert.equal(vars.get("SpellTopIndex"), 0);
+});
+
+// LUHINT-1 / HLA-SPARE-1 — the level-up window has no "Pick For Me" button, so neither its
+// sentence nor the authored blank plate 43 belongs on it.
+test("a level-up shows its own sentence and hides the nameless button", () => {
+	const sorcerer = scene();
+	assert.ok(openSpellsWindow(sorcerer.pc, "MXSPLWIZ", 2, 1, 0, sorcerer.svc));
+	assert.equal(sorcerer.get(41).text, STR[55488]);
+	assert.equal(sorcerer.get(43).visible, false);
+	const dual = scene();
+	assert.ok(openSpellsWindow(dual.pc, "MXSPLWIZ", 2, 2, 0, dual.svc));
+	assert.equal(dual.get(41).text, STR[55489], "a class starting at its first level");
+	const classic = scene();
+	classic.svc.gameType = "bg2";
+	assert.ok(openSpellsWindow(classic.pc, "MXSPLWIZ", 2, 1, 0, classic.svc));
+	assert.equal(classic.get(26).text, STR[17250], "classic BG2 keeps upstream's sentence");
+	assert.equal(classic.get(43).visible, undefined);
 });

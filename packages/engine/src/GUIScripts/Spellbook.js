@@ -10,6 +10,7 @@
 // ActionsWindow.js carries its own SetupSpellIcons copy until this
 // module grows the real one (ledger note, core/GUIScript seams).
 
+import { CORE_RULES } from "../core/CharGen.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -238,7 +239,7 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	if (hasSpell(pc, bookType, level - 1, spellRef) !== -1) return LSR_KNOWN;
 	// core+ difficulties need enough intelligence for this level of spell
 	const intelligence = pc.getStat(IE.IE_INT);
-	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= 3;
+	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= CORE_RULES;
 	// GemRB.GetAbilityBonus (Spellbook.py:722, :729 → GUIScript.cpp:10373–10415 → Interface.cpp:3974–3980):
 	// the intmod table's column, NOT `Actor.getAbilityBonus`, which is the AD&D `stat/2-5` modifier and
 	// ignores the column — reading it here answered -5/-4 for every intelligence, so `known >= -4` was
@@ -457,6 +458,13 @@ export function getMageSpells(kit, alignment, level, svc, baseClass = -1) {
 		if (hidden?.queryFieldSigned(ref, "IS_HIDDEN")) continue;
 		const spell = svc.gameData.getSpell(ref, true);
 		if (!spell) continue;
+		// Port deviation (rule 25; SPELLPICK-1): SPWI961 to SPWI965 of BG2:EE are parts of another
+		// spell, without a name and of level 1, and hidespl.2da does not list them. Upstream offers
+		// them to a sorcerer who picks level 9 spells. A spell of another level is no choice here.
+		if (spell.SpellLevel !== level) {
+			Log(LogLevel.DEBUG, "Spellbook", "GetMageSpells: {} is of level {}", ref, spell.SpellLevel);
+			continue;
+		}
 		let type = 1;
 		if (usability & spell.ExclusionSchool) type = 0;
 		else if (

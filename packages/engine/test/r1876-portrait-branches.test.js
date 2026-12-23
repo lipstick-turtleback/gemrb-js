@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Button } from "../src/core/GUI/Button.js";
+import { Label, LabelFlags } from "../src/core/GUI/Label.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
@@ -249,4 +251,52 @@ test('SetupDamageInfo: IWD2\'s hp bar is SetBAM("GUIHITPT", band, 0), the band i
 	);
 	assert.ok(bars[0].picture, "the bar received the authored frame");
 	assert.equal(bars[0].clipping, 0.2, "SetPictureClipping(ratio) (:70)");
+
+	// AddHPLabel (:231–237) is Button.CreateTextArea: the red band reaches TA_COLOR_NORMAL,
+	// which the TextArea draws. The Label it replaced kept a colour it never printed
+	// (char19-F3).
+	const hp = slots[0].subViews.find((v) => v.controlId === 99 + 1);
+	assert.ok(hp instanceof TextArea, "the HP text is a TextArea subview of the portrait");
+	assert.equal(hp.frame.h, 10, 'CreateTextArea(..., 10, "NUMFONT")');
+	assert.ok(hp.flags & ViewFlags.IgnoreEvents, "SetFlags(IE_GUI_VIEW_IGNORE_EVENTS, OP_OR)");
+	assert.deepEqual([hp.colors.normal.r, hp.colors.normal.g, hp.colors.normal.b], [255, 0, 0]);
+	assert.deepEqual(
+		[
+			hp.colors.background.r,
+			hp.colors.background.g,
+			hp.colors.background.b,
+			hp.colors.background.a,
+		],
+		[33, 44, 44, 205],
+		"ColorBlackish background (:235)",
+	);
+});
+
+test("SetupDamageInfo: the BG2:EE HP label prints its severity colour (port addition)", () => {
+	const slot = buttonStub();
+	slot.controlId = 0;
+	const actor = {
+		SmallPortrait: "PORTSM",
+		copyPortrait: () => null,
+		getName: () => "PC1",
+		getStat: (stat) => (stat === IE.IE_HITPOINTS ? 60 : stat === IE.IE_MAXHITPOINTS ? 100 : 0),
+		PCStats: { getStateString: () => "" },
+	};
+	const { svc } = svcStub({
+		isEE: true,
+		isBG2OrEE: true,
+		getPartySize: () => 1,
+		game: { findPC: (id) => (id === 1 ? actor : null) },
+	});
+	const win = windowStub({ controls: { 0: slot } });
+	slot.window = win;
+	bindPortraitWindow(win, svc, 1);
+	const label = slot.subViews.find((v) => v.controlId === 99 + 1);
+	assert.ok(label instanceof Label);
+	assert.ok(label.flags & LabelFlags.UseColor, "Label.cpp:25–33 prints colours only with UseColor");
+	assert.deepEqual(
+		[label.textColor.r, label.textColor.g, label.textColor.b, label.textColor.a],
+		[255, 255, 0, 255],
+		"ColorFromPy fills a missing alpha with 0xff (PythonConversions.cpp:28–34, COL65-1)",
+	);
 });

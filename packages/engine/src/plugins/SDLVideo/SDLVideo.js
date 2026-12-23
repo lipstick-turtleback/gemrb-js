@@ -198,6 +198,9 @@ export class SDLVideoDriver extends Video {
 		if (isFreezed()) {
 			return false;
 		}
+		// Port addition (CUTSKIP-1): Escape skips a scene that SetCutSceneBreakable(TRUE) opened up.
+		if (event.type === SDL.SDL_KEYDOWN && event.key.keysym.sym === SDL.SDLK_ESCAPE)
+			return !this.coreCall("getGameControl")?.cutSceneBreakable;
 		return true;
 	}
 
@@ -495,36 +498,28 @@ export class SDLVideoDriver extends Video {
 		// the native sprite upstream's CreateSprite would have made (SDLSurfaceSprite2D.js header)
 		const spr = SDLTextureSprite2D.forSprite(engineSprite);
 		if (!spr) return;
-		let src = new Region(srcIn);
 		let flags = flagsIn;
 		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … upstream's SDL2
-		// BlitSpriteClipped does not clip either (SDLVideo.cpp:406–483)
-		const originalSrc = new Region(src);
+		// BlitSpriteClipped does not clip either (SDLVideo.cpp:406–483). `Region src` is a
+		// by-value copy that only this test trims, and `originalSrc` (:417) is what goes on, so
+		// the caller's src goes on unchanged and the trim runs on two numbers (ALC-5 A5-4). The
+		// x/y shifts for a top or left clip (:425, :432) do not enter the test.
 		// FIXME?: srect isn't verified
-		let dclipped = this.clippedDrawingRect(dst);
-		let trim = dst.h - dclipped.h;
-		if (trim) {
-			src.h -= trim;
-			if (dclipped.y > dst.y) {
-				// top clipped
-				src.y += trim;
-			} // already have appropriate y for bottom clip
-		}
-		trim = dst.w - dclipped.w;
-		if (trim) {
-			src.w -= trim;
-			if (dclipped.x > dst.x) {
-				// left clipped
-				src.x += trim;
-			}
-		} // already have appropriate y for right clip
+		const clipped = this.clippedDrawingRect(dst, null, this.blitRects.clipped);
+		let srcW = srcIn.w;
+		let srcH = srcIn.h;
+		let trim = dst.h - clipped.h;
+		if (trim) srcH -= trim;
+		trim = dst.w - clipped.w;
+		if (trim) srcW -= trim;
 
-		if (dclipped.size.isInvalid() || src.size.isInvalid()) {
+		// Size::IsInvalid (Region.h:130) on dclipped and the trimmed src
+		if (clipped.size.isInvalid() || srcW <= 0 || srcH <= 0) {
 			return;
 		}
 
-		dclipped = dst;
-		src = originalSrc;
+		const dclipped = dst;
+		const src = srcIn;
 
 		if (spr.renderFlags & BlitFlags.MIRRORX) {
 			flags ^= BlitFlags.MIRRORX;

@@ -20,7 +20,7 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 `ImportFile.py:49` and `LevelUp.py:84` rely on that.
 
 **The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
-`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1090–1112`), so a
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1108–1130`), so a
 label written as `setText(actor.getName())` prints the long name even when the line above it says
 `GetPlayerName (pc, 0)`.
 
@@ -78,6 +78,44 @@ BG:EE moved those strrefs, and the port maps them per install while the oracle h
 `34881|18622` / 2240 for every game. Do not "restore" the oracle's numbers — see
 [the strref audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
 
+## The four statistics boxes of the Inventory and Record windows
+
+The BG2:EE window files hold four text boxes that upstream's scripts never fill: controls 77–80 of
+the inventory and 53–56 of the record sheet, with a label each for the THAC0 and the damage. GemRB
+shows them empty. The `INVENTORY` screen of the game's `UI.MENU` names their contents, in the order
+armour class, hit points, THAC0, damage, with a value and its details. It also lays the picture
+`INVSTATS` over that part of the inventory. Without it the window shows the table of the item
+comparison, whose lines do not fit the boxes.
+
+Port deviation (owner directive, RECBOX-1): `GUIScripts/StatDetails.js` adds the picture and fills
+the boxes. The record sheet has the same boxes and labels; its order is inferred from the inventory.
+The executable's own wording is not in any file. The lines are the parts that
+`GemRB.GetCombatDetails` reports, under captions from the game's text file, without the zero parts.
+With two weapons both hands are listed. A dead character shows only its hit points.
+
+The armour class shown includes the weapon style. `GUICommon.py` reads that from a column `AC`, but
+the game's `stylbonu.2da` calls it `AC_BASE`. Port deviation (owner directive, STYLEAC-1): the port
+reads the column the table has.
+
+## Two colours of BG2:EE pages
+
+- **Colour swatches (SWATCH-1).** A creature file stores a colour as its byte four times. `SetBAM`
+  takes the low byte (`GUIScript.cpp:3557`); the port had looked the whole number up, so the four
+  swatches of Record → Customize → Colour stayed grey. From gradient 128 up the number is negative
+  upstream and the swatch is not coloured (`:3550`); a stat is unsigned here, so it is.
+- **The date over a journal note (NOTEDATE-1).** `GUIJRNL` window 9 prints it in the parchment's
+  near-black ink on the dark top bar. **Port deviation:** light grey.
+
+## IWD2's party-share rows
+
+IWD2's miscellaneous record page (`iwd2/GUIREC.py:861–907`) prints each PC's share of the party's
+kill XP and kill count. Both shares are guarded on the party's kill XP, `TotalPartyExp`
+(`:894`, `:901`), so a party whose kills gave no XP shows 0% for the kill share even when the
+counts differ. The port follows that guard (PST-SAVE-7, r2177; it used to guard on the count and
+show the real share). With kill XP but no counted kills the oracle divides by `TotalCount = 0` and
+the Python raises, which aborts the page before the last row. The port prints 0% and logs a
+warning instead (rule 12). Pinned by `r1980-iwd2-guirec-window.test.js` "PST-SAVE-7".
+
 ## Pins
 
 [`docs/tests/interface/records-and-names.test.js`](../../../tests/interface/records-and-names.test.js) —
@@ -88,3 +126,17 @@ of the source tree: the eight repaired sites by exact expression, then no GUI sc
 already pins the four arms of `GemRB.GetPlayerName` itself; the real-data evidence for the label
 (the short/long pair on window 2 of the shipped `GUIREC.chu`) is in
 [the records audit](../../archive/audits/audit-round53-records-2026-12-16.md).
+
+## The appearance page starts at the character's own portrait
+
+`FindPortraitRow` (`GUIPortraitCommon.py:144–154`) strips a lowercase `m` or `s` from the portrait's
+name to find its row. The games' creatures store capitals (`GENDWRFM`), so upstream finds nothing and
+opens on the first picture. The port ignores case, and when the stripped run matches no row
+(`NYOSHIMM`) it tries the name without its last letter (**port deviation**, rule 25, PORTRAIT-CASE-1).
+
+## Cancel on the customise page undoes its sub-pages
+
+Portrait, voice, colours, script and biography are written to the character when their own page is
+confirmed. Upstream's Cancel then only closes the customise page and notes "this should revert changes
+I assume" (`GUIRECCommon.py:111`). The port remembers all of them when the page opens and puts back
+whatever differs (**port deviation**, rule 25, CUSTOMIZE-CANCEL-1).

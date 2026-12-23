@@ -72,6 +72,11 @@ export class TTFFont extends Font {
 		return this.createGlyphForCharSprite(chr, {
 			Frame: { w: raster.width, h: raster.height, y: raster.top },
 			pixels: applyPalette(raster.coverage, this.palette, 0),
+			// Port deviation (rule 25; LETTERSPACE-1): "glyph spacing is non-existent right now"
+			// (TTFFont.cpp:110). Upstream sets the ink of the letters edge to edge, so "TIFI" ran
+			// together. The font says where a letter sits and how far the pen moves.
+			left: raster.left,
+			advance: raster.advance,
 		});
 	}
 

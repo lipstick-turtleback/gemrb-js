@@ -2995,6 +2995,18 @@ test("Actor.resurrect revives a dead actor at 1 HP — Actor::Resurrect (Actor.c
 	assert.equal(b.getBase(IE.IE_HITPOINTS), 20, "living actor unchanged");
 });
 
+test("BP-RAISE-2: only the creature that runs the cutscene keeps its actions through a raise", () => {
+	const raise = (runs) => {
+		const a = wiredActor(buildRegistry(), {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD });
+		a.services.getCutsceneRunner = () => (runs ? a : null);
+		a.actionQueue.push({ actionID: 63 });
+		a.resurrect(null);
+		return a.actionQueue.length;
+	};
+	assert.equal(raise(true), 1);
+	assert.equal(raise(false), 0);
+});
+
 test("Actor.resurrect resets the death variable (Actor.cpp:5494)", () => {
 	const locals = new ieVarsMap();
 	locals.set("SPRITE_IS_DEADogre", 3);
@@ -6680,6 +6692,43 @@ test("CurrentHPModifier special heals: lay on hands / wholeness of body / renewa
 	assert.equal(heal(4), 26, "monk level × 2");
 	assert.equal(heal(5), 28, "cleric level × 2");
 	assert.equal(heal(6), 10, "unknown special type heals nothing");
+});
+
+test("a full percentage heal revives a creature that cannot die for good (port deviation, EE)", () => {
+	const heal = ({ ee = true, noDeath = 1, amount = 100, type = 2 }) => {
+		const reg = buildRegistry({ hasFeature: (f) => ee && f === GFFlags.HAS_EE_EFFECTS });
+		const a = wiredActor(
+			reg,
+			{},
+			{
+				[IE.IE_HITPOINTS]: 0,
+				[IE.IE_MAXHITPOINTS]: 40,
+				[IE.IE_STATE_ID]: IE.STATE_DEAD,
+				[IE.IE_DISABLECHUNKING]: noDeath,
+			},
+		);
+		let revived = 0;
+		a.resurrect = () => revived++;
+		spellQueue(reg).applyEffect(
+			a,
+			fx({
+				Opcode: 17,
+				Parameter1: amount,
+				Parameter2: type,
+				TimingMode: FX_DURATION.INSTANT_PERMANENT,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		);
+		return revived;
+	};
+	assert.equal(heal({}), 1, "SPIN746 on a fallen Black Pits member");
+	assert.equal(heal({ noDeath: 0 }), 0, "an ordinary corpse stays dead (Heal, SPPR607)");
+	assert.equal(heal({ amount: 25 }), 0, "a partial heal does not revive");
+	assert.equal(heal({ type: 0 }), 0, "nor does a plain one");
+	assert.equal(heal({ ee: false }), 0, "classic games keep upstream's rule");
 });
 
 test("C-F1: State:Charmed's 1000-series parameters print nothing (FXOpcodes.cpp:1196–1250)", () => {

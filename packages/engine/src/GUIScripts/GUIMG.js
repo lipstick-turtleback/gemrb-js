@@ -27,7 +27,7 @@ import { BitOp } from "../core/globals.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Point } from "../core/Region.js";
+import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, LS_MEMO } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
@@ -57,7 +57,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG2, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
-import { deleteControl } from "./GUIClasses.js";
+import { createButton, deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
 	cantUseSpellbookWindow,
@@ -109,6 +109,120 @@ export function toggleSpellWindow(btn, svc) {
 	} else {
 		toggleMageWindow(btn, svc);
 	}
+}
+
+/**
+ * Port deviation (owner directive, rule 25; SORCBOOK-1). BG2:EE's GUIMG window 8 keeps the
+ * classic coordinates over the new book art. GUIMG.py:116–119 moves the first twelve known spells
+ * onto the left page, where slots 13–18 already lie, and leaves the level caption in pale text at
+ * the foot of the page and the casts left across the frame. Lay the page out as the mage's
+ * (window 2): its slot grid, its caption place and ink, and the count in the empty strip below.
+ */
+function layoutSorcererBook(window) {
+	const columns = [169, 228, 286, 345, 461, 521, 580, 639];
+	const rows = [228, 288, 350];
+	for (let i = 0; i < 24; i++) {
+		const page = i < 12 ? 0 : 4;
+		const row = rows[Math.trunc((i % 12) / 4)];
+		window.getControl(27 + i)?.setFrameOrigin(new Point(columns[page + (i % 4)], row));
+	}
+	const ink = new Color(50, 10, 0, 255);
+	const paper = new Color(220, 170, 110, 255);
+	const caption = window.getControl(0x10000032);
+	caption?.setFrame(new Region(170, 194, 112, 30));
+	caption?.setColors(ink, paper);
+	const casts = window.getControl(0x10000040);
+	casts?.setFrame(new Region(100, 657, 660, 30));
+	casts?.setColors(ink, paper);
+}
+
+const PAGE_SLOTS = 12; // the prepared slots of the CHU, controls 3–14
+const FIRST_EXTRA_SLOT = 200;
+const FIRST_EXTRA_SPELL = 300;
+const MOST_SLOTS = 24;
+const PAPER_LEFT = 66; // the strip at the foot of the page
+const PAPER_WIDTH = 736;
+const MOST_SPELLS = 40; // two more rows fit under the three of the CHU
+
+/** The control of a prepared slot, also one added by layoutPreparedRow. */
+export function preparedSlot(win, i) {
+	return win?.getControl(i < PAGE_SLOTS ? 3 + i : FIRST_EXTRA_SLOT + i) ?? null;
+}
+
+/**
+ * Port deviation (owner directive, rule 25; BOOKROOM-1). GUIMG.py:106–124 and GUIPR.py:61–68 lay
+ * the twelve slots of BG2:EE's page in one row, and a cleric of level 20 with a wisdom of 23 has
+ * thirteen of level 4 (mxsplprs.2da and mxsplwis.2da), before any item. The last ones could be
+ * neither seen nor changed. Set them closer and add what is missing. Upstream also starts the row
+ * at 100, so the twelfth frame ends 34 pixels past the paper; it is centred on it here.
+ * @returns {number} how many slots the page has now
+ */
+export function layoutPreparedRow(win, wanted, svc) {
+	if (!win || !isBG2EE(svc)) return PAGE_SLOTS;
+	const count = Math.min(Math.max(wanted, PAGE_SLOTS), MOST_SLOTS);
+	if (wanted > MOST_SLOTS)
+		Log(LogLevel.WARNING, "GUIMG", "{} prepared spells, the page shows {}", wanted, MOST_SLOTS);
+	const step = Math.trunc((PAPER_WIDTH - 54) / (count - 1));
+	let shown = 0;
+	for (let i = 0; i < MOST_SLOTS; i++) {
+		let slot = preparedSlot(win, i);
+		if (!slot && i >= count) break;
+		if (!slot) {
+			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, 644, 54, 54, svc);
+			slot.setBorder(0, new Color(0, 0, 0, 64), false, true);
+			setSprites(svc.gs, slot, "SPELFRAM", 0, 0, 0, 0, 0);
+			slot.setState(ButtonState.LOCKED);
+			slot.bindDictVariable("Memorized", i);
+			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		}
+		slot.setFrameOrigin(new Point(PAPER_LEFT + i * step, 644));
+		shown = i + 1;
+	}
+	return shown;
+}
+
+/** The control of a known spell, also one added by addKnownRows. */
+function knownSpellButton(win, i, svc) {
+	const authored = getGuiSpellButtonCount(svc);
+	return win?.getControl(i < authored ? 27 + i : FIRST_EXTRA_SPELL + i) ?? null;
+}
+
+/**
+ * Port deviation (owner directive, rule 25; BOOKROOM-1). The page holds 24 known spells and
+ * GUIMG.py:208–226 leaves the rest out, but BG2:EE has 25 spells of level 3 a mage can learn. The
+ * last of the alphabet, Wraithform, could not be prepared. Continue under the three rows.
+ * @returns {number} how many buttons the page has now
+ */
+function addKnownRows(win, wanted, svc) {
+	const authored = getGuiSpellButtonCount(svc);
+	if (!win || !isBG2EE(svc)) return authored;
+	if (wanted > MOST_SPELLS)
+		Log(LogLevel.WARNING, "GUIMG", "{} known spells, the page shows {}", wanted, MOST_SPELLS);
+	let shown = authored;
+	for (let i = authored; i < MOST_SPELLS; i++) {
+		if (!knownSpellButton(win, i, svc)) {
+			if (i >= wanted) break;
+			// eight more on the left page, then eight on the right, under the third row's columns
+			const extra = i - authored;
+			const above = win.getControl(27 + (extra < 8 ? 8 : 20) + (extra % 4)).frame;
+			const y = above.y + 62 * (1 + Math.trunc((extra % 8) / 4));
+			const button = createButton(win, FIRST_EXTRA_SPELL + i, above.x, y, 54, 54, svc);
+			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+			button.setState(ButtonState.LOCKED);
+		}
+		shown = i + 1;
+	}
+	return shown;
+}
+
+/**
+ * Port deviation (owner directive, rule 25; BOOKLABEL-1). "Memorized" stood above the three rows
+ * of slots the CHU has. GUIMG.py:106–124 and GUIPR.py:61–68 move the slots to the foot of the
+ * page. The priest's page leaves the word behind, pale on pale paper, and GUIMG.py:131 deletes it
+ * from the mage's. Both have it in the dark band over the row here.
+ */
+export function placePreparedLabel(win) {
+	win?.getControl(0x10000033)?.setFrame(new Region(295, 600, 275, 30));
 }
 
 /** InitMageWindow (GUIMG.py:49–141). */
@@ -177,20 +291,10 @@ export function initMageWindow(window, svc) {
 
 	// BG2:EE repositions the 4x3 grid to a row at the bottom of the book (:106–124)
 	if (isBG2EE(svc)) {
-		const sorc = sorcerer ? 1 : 0;
-		for (let i = 0; i < 12; i++) {
-			const slot = window.getControl(3 + i + 24 * sorc);
+		if (sorcerer) layoutSorcererBook(window);
+		for (let i = 0; !sorcerer && i < 12; i++) {
+			const slot = window.getControl(3 + i);
 			if (!slot) continue;
-			const row = Math.trunc(i / 4);
-			const col = i % 4;
-			const width = 54 + 8 * (1 + sorc); // slot + padding
-			// "don't bother transposing 4x3 grid to 3x4 grid" (:114)
-			if (sorcerer) {
-				const frame = slot.frame;
-				slot.setFrameOrigin(new Point(frame.x - (314 - 166), frame.y - (536 - 234)));
-			} else {
-				slot.setFrameOrigin(new Point(100 + row * width * 4 + col * width + 66 * sorc, 644));
-			}
 			// "the bam isn't centered, so let's cheat" (:123)
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}
@@ -200,7 +304,7 @@ export function initMageWindow(window, svc) {
 		if (sorcerer) {
 			deleteControl(window, 59);
 		} else {
-			deleteControl(window, 0x10000000 + 51);
+			placePreparedLabel(window); // GUIMG.py:131 deletes the word instead
 		}
 	}
 
@@ -245,8 +349,9 @@ export function updateMageWindow(win = mageWindow, svc) {
 	if (!sorcerer) {
 		// the memorized slots (:167–191): a spent copy opens the unmemorize
 		// confirmation, an unspent one unmemorizes straight away
-		for (let i = 0; i < 12; i++) {
-			const slot = win?.getControl(3 + i);
+		const slots = layoutPreparedRow(win, Math.max(maxMemCnt, memCnt), svc);
+		for (let i = 0; i < slots; i++) {
+			const slot = preparedSlot(win, i);
 			if (!slot) continue;
 			if (i < memCnt) {
 				const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);
@@ -304,14 +409,20 @@ export function updateMageWindow(win = mageWindow, svc) {
 		});
 	}
 
-	const btnCount = getGuiSpellButtonCount(svc);
+	const btnCount = addKnownRows(win, knownCnt, svc);
 	for (let i = 0; i < knownCnt; i++) {
-		const bookButton = win?.getControl(27 + i);
+		const bookButton = knownSpellButton(win, i, svc);
 		if (!bookButton) continue;
 		const ks = knownSpells[i][0];
 		bookButton.setValue(knownSpells[i][1]); // the book index, for RemoveSpell
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
-		bookButton.setAction(ControlAction.Click, () => onMageMemorizeSpell(bookButton, svc));
+		// CH63-2, deliberate deviation from GUIMG.py:216. Shared books
+		// already hold a copy per spell per charge. Spellbook.cpp:746–761
+		// permits extra copies for charging, so never offer manual preparation.
+		bookButton.setAction(
+			ControlAction.Click,
+			sorcerer ? null : () => onMageMemorizeSpell(bookButton, svc),
+		);
 		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
 		// GUIMG.py:214,298,410–417 — RemoveSpell wants the original book index.
 		// Correct :218's use of the sorted display position. GetSpell returns
@@ -322,7 +433,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 	}
 	// GUIMG.py:212–226: clear every slot after the last known spell.
 	for (let i = knownCnt; i < btnCount; i++) {
-		const bookButton = win?.getControl(27 + i);
+		const bookButton = knownSpellButton(win, i, svc);
 		if (!bookButton) continue;
 		bookButton.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
 		bookButton.setAction(ControlAction.Click, null);
@@ -468,6 +579,8 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 export function onMageMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
+	// The selection can change before the old page receives its refresh.
+	if (!pc || hasSorcererBook(pc) > 0) return;
 	const level = mageSpellLevel;
 	const win = btn.getWindow(); // btn.Window (GUIMG.py:325)
 

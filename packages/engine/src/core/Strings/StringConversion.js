@@ -141,6 +141,9 @@ export function canonicalDecoderLabel(label) {
 	}
 }
 
+/** The characters Windows-1252 keeps in 0x80–0x9F: dashes, curly quotes, the ellipsis … */
+export const CP1252_PUNCTUATION = Object.freeze([...CP1252_REVERSE]);
+
 export function windows1252Byte(character) {
 	const code = character.charCodeAt(0);
 	return code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : CP1252_REVERSE.get(character);

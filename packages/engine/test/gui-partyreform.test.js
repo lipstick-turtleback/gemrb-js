@@ -40,6 +40,9 @@ function makeActor(pc, { flags = 0 } = {}) {
 		getBase(id) {
 			return this.stats[id] ?? 0;
 		},
+		getName() {
+			return `Name${pc}`;
+		},
 		getScriptName() {
 			return `P${pc}`;
 		},
@@ -266,8 +269,15 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	openReformPartyWindow(svc);
 	assert.equal(getScriptingView("WIN_REFORM", 0), reform);
 
+	assert.equal(
+		reform.getControl(1).tooltip,
+		"Name2",
+		"a name, not the slot's number (REFORMASK-1)",
+	);
 	removePlayer(svc, 1);
 	assert.deepEqual(loads, [24, 25]);
+	// The question lies on the page, whose own Remove button must rest meanwhile.
+	assert.equal(manager.presented.at(-1), confirm, "asked as a modal window (REFORMASK-1)");
 	assert.equal(confirm.getControl(0x0fffffff).text, "str17518");
 	assert.equal(confirm.getControl(1).text, "str17507");
 	assert.equal(confirm.getControl(1).hotKey?.key, GEM_KEY.RETURN);
@@ -319,7 +329,7 @@ test("removePlayer: HOW window 0, PST window 26 + texts", () => {
 	assert.deepEqual(how.loads, [0]);
 });
 
-test("openReformPartyWindow restores the hide flag and uses the bottom+hcenter position", () => {
+test("openReformPartyWindow restores the hide flag and opens in the middle of the screen", () => {
 	setGuiDictionary(new Map());
 	const actors = [makeActor(1)];
 	const { svc, game } = makeSvc({ actors });
@@ -330,7 +340,7 @@ test("openReformPartyWindow restores the hide flag and uses the bottom+hcenter p
 		return makeReformWindow(null);
 	};
 	openReformPartyWindow(svc);
-	assert.deepEqual(positions, [WindowPosition.Bottom | WindowPosition.Hmid]);
+	assert.deepEqual(positions, [WindowPosition.Centered]);
 	assert.equal(game.controlStatus & 64, 64);
 });
 

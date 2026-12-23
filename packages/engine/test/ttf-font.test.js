@@ -129,3 +129,42 @@ test("TTFFontManager: ttfPalette is the Palette(white, black) ramp with the alph
 	assert.equal(pal.getColorAt(64).a, 128);
 	assert.equal(pal.getColorAt(200).a, 255);
 });
+
+test("a TrueType letter sits at its own offset and moves the pen by its own advance (LETTERSPACE-1)", async () => {
+	const font = await loadTtfFont(Uint8Array.of(1), 14, () => ({
+		baseline: 12,
+		lineHeight: 16,
+		getGlyph: () => ({
+			width: 2,
+			height: 1,
+			top: 10,
+			left: 1,
+			advance: 5,
+			coverage: Uint8Array.of(255, 255),
+		}),
+	}));
+	const blits = [];
+	const video = { blitSpriteRegion: (_sprite, _src, dst) => blits.push(dst.x) };
+	font.renderLine("III", new Region(0, 0, 100, 16), new Point(), null, video);
+	assert.deepEqual(blits, [1, 6, 11], "the ink never touches: 2 wide, 5 apart");
+	assert.equal(font.stringSize("III").w, 15, "the measured width is the drawn width");
+	assert.equal(font.stringSizeWidth("III"), 15);
+});
+
+test("a line fits the width measured for it when a pair is spread apart (LASTWORD-1)", async () => {
+	const font = await loadTtfFont(Uint8Array.of(1), 14, () => ({
+		baseline: 12,
+		lineHeight: 16,
+		getGlyph: () => ({ width: 5, height: 1, top: 10, coverage: new Uint8Array(5).fill(255) }),
+		getKerningOffset: () => -1, // like "na" in BG2:EE's parchment font
+	}));
+	const { w } = font.stringSize("aa bbbb");
+	assert.equal(w, 11 + 4 + 23, "every pair inside a word counts, the first word's too");
+	const blits = [];
+	const video = {
+		getScreenClip: () => new Region(0, 0, 200, 200),
+		blitSpriteRegion: (_sprite, _src, dst) => blits.push(dst.x),
+	};
+	font.renderText("aa bbbb", new Region(0, 0, w, 16), 0, null, video);
+	assert.equal(blits.at(-1) + 5, w, "the last word is drawn and ends at the measured width");
+});

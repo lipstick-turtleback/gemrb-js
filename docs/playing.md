@@ -55,13 +55,14 @@ Open [the mounted game](http://127.0.0.1:8080/?game=/game). The server binds to 
 
 These examples assume a mounted game. Save first because changing areas or startup modes can reload the page.
 
-| Query string                             | Effect                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).             |
-| `?game=/game&hero=random`                | Start a new BG2 campaign with a random hero.                                                            |
-| `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                       |
-| `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name. |
-| `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                               |
+| Query string                             | Effect                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `?game=/game&scenario=slums`             | Start from a prepared party and place, as a real save. See [debug saves](engine/verification/debug-saves.md). |
+| `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).                   |
+| `?game=/game&hero=random`                | Start a new BG2 campaign with a random hero.                                                                  |
+| `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                             |
+| `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name.       |
+| `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                                     |
 
 For a native BG2 save, the slot contains `baldur.gam` and `baldur.sav`, plus `worldmap.wmp` for classic BG2. With the folder picker, use `?save=save/<slot-directory>` before selecting the installation.
 

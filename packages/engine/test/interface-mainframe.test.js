@@ -119,3 +119,17 @@ test("r1740 S1-18: the timer sweep uses the previous frame's sample, not a fresh
 	assert.equal(fired, 1, "it re-arms, so it does not fire again yet");
 	timer.invalidate();
 });
+
+test("UE-LOOP-1: a HandleFlags pass that clears nothing ends the drain with a log", {
+	timeout: 5000,
+}, () => {
+	// Bit 64 is no QuitFlags member, so no HandleFlags arm clears it (Interface.cpp:815–857):
+	// upstream's `while (QuitFlag && QuitFlag != QF_KILL)` (:1041) would spin on it forever.
+	setQuitFlag(64);
+	try {
+		assert.doesNotThrow(() => mainLoopFrame({ flagsSeams: {} }));
+		assert.equal(getQuitFlag(), 64, "the flag is left for the next frame");
+	} finally {
+		setQuitFlag(QuitFlags.NORMAL);
+	}
+});

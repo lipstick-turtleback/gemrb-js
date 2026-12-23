@@ -224,11 +224,16 @@ function characterPortrait(svc, pc) {
 export function findPortraitRow(table, portraitName, svc) {
 	// Python rstrip("[ms]") strips a trailing run of '[', 'm', 's' — the class
 	// must not include ']' (GUIPortraitCommon.py:144–147).
-	const strip = isBG2OrEE(svc) ? /[[\]ms]+$/ : /[[\]ls]+$/; // rstrip("[ms]") strips the set {[, m, s, ]}
-	const name = String(portraitName).replace(strip, "").toUpperCase();
-	for (let i = 0; i < table.getRowCount(); i++) {
-		if (name === table.getRowName(i).toUpperCase()) return i;
-	}
+	const strip = isBG2OrEE(svc) ? /[[\]ms]+$/i : /[[\]ls]+$/i; // rstrip("[ms]") strips the set {[, m, s, ]}
+	// Port deviation (rule 25; PORTRAIT-CASE-1): rstrip is case-sensitive, but the games' creatures
+	// and this page itself name portraits in capitals ("GENDWRFM"), so upstream finds no row and
+	// opens on the first picture. It also strips a run, which breaks "NYOSHIMM": the name
+	// without its one size letter is tried too.
+	const wanted = String(portraitName);
+	for (const name of [wanted.replace(strip, "").toUpperCase(), wanted.slice(0, -1).toUpperCase()])
+		for (let i = 0; i < table.getRowCount(); i++)
+			if (name === table.getRowName(i).toUpperCase()) return i;
+	Log(LogLevel.DEBUG, "GUIPortraitCommon", "no portrait row for {}", wanted);
 	return 0;
 }
 

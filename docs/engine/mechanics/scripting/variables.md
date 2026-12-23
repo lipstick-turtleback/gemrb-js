@@ -117,7 +117,7 @@ GemRB `core/GameScript/Triggers.cpp:507–622,666–777,3753–3764,4881–4886`
 | BitGlobal, GlobalBitGlobal              | Apply the action's mode to a temporary copy and test for nonzero. No write, even on an unknown mode.                                                           |
 | Xor                                     | True if the bitwise XOR of a and n is nonzero                                                                                                                  |
 
-Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its registration comment calls it `iwd2, but never used` (`GameScript.cpp:465`). This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Negation changes the logical result after these side effects.
+Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its registration comment calls it `iwd2, but never used` (`GameScript.cpp:465`). This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Port deviation (owner directive, SWITCH-1): `Switch` returns true here, and case 0 counts as a case. Both shipped uses end their condition with it, so upstream never runs them: `CUTSKIP2.BCS`, and `OH4101.BCS` with 2000 experience for each party member. Negation changes the logical result after these side effects.
 
 ## Reproducible word examples
 
@@ -189,6 +189,15 @@ For a new synthetic record start with 264 zero bytes and write these fields rela
 For the same five keys on a creature with one saved non-variable long effect, expect six records. Identify synthesized records by name because native map iteration need not follow insertion order. The record for KEY4 contains bb 00 00 00 at 0x08, ff ff ff ff at 0x14 and 4b 45 59 34 followed by 28 zeros at 0xa0. With the marker cleared and opcode unchanged the decoder still recovers KEY4.
 
 Read the variable field when IsVariable is set **or** the opcode equals 187. Applying the variable effect assigns Parameter1 to the target’s local map and returns FX_NOT_APPLIED. Distinguish parsing the record from executing it. An actor yet to process the effect can lack the value. Compare [CRE writer tests](../../../../packages/engine/test/cre-write.test.js) and [decoder tests](../../../../packages/engine/test/cre-decode.test.js). The port writer shown there accepts V1.0 and V1.1. A fixture with short effects and no locals does not establish classic retail behavior with locals.
+
+### A creature's own variables across saves
+
+Port deviation (owner directive 2026-12-23, LOCALS-1). A variable effect is spent once it has run
+(timing 11), but `Effect::Persistent` still keeps it (`Effect.cpp:152–158`). `PutEffects` writes it
+with the spent timing, and the next load refuses to apply it (`EffectQueue.cpp:1129`). A creature
+that was stored twice before its map removed spent effects (`Map.cpp:501,570`) lost all its variables.
+The port does not write a spent variable effect. It writes the creature's own variable instead, so
+a changed value also wins. A spent record in an older save is made active again on load.
 
 Cross-check IESDP `_opcodes/op187.html` and `op187-bg1.html`, NearInfinity `resource/effects/Opcode187.java:19–37` and `resource/Effect2.java:137,168–181`. The external EFF has an additional file header. Never transfer its absolute offset directly into the embedded record. NearInfinity also identifies a different PST meaning for 187. Use the profile's effect registry before dispatch.
 

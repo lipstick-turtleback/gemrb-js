@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { prepareINIKeyList } from "../src/GUIScripts/GUIOPTExtra.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
@@ -118,6 +119,18 @@ test("the console and ini stands the scripts read carry the boot's own values", 
 	// GetIniText: GUIOPTExtra.py:110–113 hands it `gem-<INIConfig>`; a missing file is
 	// null (logged by the caller), never a throw.
 	assert.equal(typeof svc.getIniText, "function");
+	// GUIOPTExtra.py:119–122 lists the settings SaveConfig has just written, so the page has a
+	// value for each of its rows whether or not a file exists (CONFLIST-1).
+	svc.setVar("Maximum Frame Rate", 45);
+	const rows = prepareINIKeyList(svc);
+	const settingOf = (key) => rows.find(([name]) => name === key)?.[2];
+	assert.equal(settingOf("Maximum Frame Rate"), "45");
+	assert.match(settingOf("Bored Timeout") ?? "", /^\d+$/u);
+	assert.match(
+		settingOf("Volume Music") ?? "",
+		/^\d+$/u,
+		"a setting outside inimeta.2da is listed",
+	);
 	const missingIni = svc.getIniText("gem-definitely-missing");
 	assert.ok(
 		missingIni === "" || missingIni === null,

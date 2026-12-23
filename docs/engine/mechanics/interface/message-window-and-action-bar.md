@@ -71,8 +71,8 @@ resize law below, not the CHU/geometry code.
 
 `GUICommon.GetWindowPack` resolves the GUI window name from the **video
 driver dimensions** — in the browser that is the SDL window's size, which
-`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:411–428`,
-`getStats().screenSize`), not the CSS size of the stage —
+`apps/game` states as a fixed 1366×768 video mode (`GAME_FRAME` in
+`apps/game/gui-window.js`), not the CSS size of the stage —
 and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
@@ -83,8 +83,12 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:851`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:905`), so the CHU loader
 and the GUIScripts cannot disagree.
+
+**Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
+`GUIW10`. Upstream picks it above 1200 px, and its message window is 1170 px wide. The original
+game's is only a little wider than the action bar (`_expected_look_/bg2-ee`), which is `GUIW10`'s.
 
 ## Message-window background (MWinBG)
 
@@ -129,6 +133,30 @@ the upstream retry (`GUIW10` miss → `tries = 1` → `GUIW08` recompute), not a
 hand-built candidate list. Reference shots of a full 1024-px stone frame come
 from a full BG2EE install, which ships the `GUIW10` art.
 
+**The binding needs the pack.** `bindMessageWindow` must be given `getWindowPack`. Without it the
+Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was cut at the right edge
+(MWIN-ART-1). An unnamed pack is now logged as an error.
+
+## The Enhanced Editions' log style (port deviation)
+
+Owner directive 2026-12-23, measured on `_expected_look_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
+14 px against the frame and takes a speaker's name colour from the clothing palette, which is often
+almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
+the look only, never what is said:
+
+- text is `NORMAL` at 20 px and names are `STONESML` at 16 px, in small capitals followed by a colon;
+- lines are 22 px apart; the faces' own 19 px let capitals touch the line above;
+- a name colour is raised until its strongest channel is 170, which keeps its hue;
+- replies are `0xF0503C` and numbered `1.`, not `1. -`;
+- the text keeps 8 px from the left edge, and its area starts 5 px lower, below the frame art, so the
+  closed window shows one whole line and nothing of the line above;
+- the line break goes between messages, so the closed window shows the last line, not an empty row;
+- the empty line a dialogue ends with (`DialogHandler.cpp:267,298,428`) waits for the next message
+  for the same reason (MSGLOG-GAP-1).
+
+The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
+the window keeps upstream's look.
+
 ## The message log: append-only, 100 lines, trimmed late
 
 Every message reaches the pane through one call: `DisplayMessage::DisplayMarkupString`
@@ -158,8 +186,8 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:557–643`,
-`GUIScripts/MessageWindow.js:196–203`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:564–651`,
+`GUIScripts/MessageWindow.js:257`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
@@ -318,15 +346,15 @@ install without it logs and still gets six defaulted modal states.
   (`Video.cpp:148–158`). Upstream has no resize path at all — `Interface::InitVideo` opens
   the driver once (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
   viewport. **The port has the same shape today:** one display at the video mode
-  (`apps/game/main.js:411–419` creates it at 1024×768), the engine's `Video` seam exposes no
+  (`apps/game/main.js` creates it at `GAME_FRAME`, 1366×768), the engine's `Video` seam exposes no
   `resize` member at all (`packages/engine/src/core/Video/Video.js`), and every pane is drawn
   into that one frame buffer by `WindowManager.drawWindows`. The per-pane canvas display that
   once made this a host responsibility — each pane its own `Video`, needing
   `video.resize(w, h)` whenever `SetMWSize` grew it or the pre-growth clip would drop every
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
-  (`platform-web/src/sdl-video.js:158` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:428` asks `if (video.resize)` before calling one. So a grown pane cannot
+  (`platform-web/src/sdl-video.js:177` sets `screenSize`; nothing resizes it), which is why
+  `apps/game/main.js:482` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.
@@ -442,12 +470,12 @@ control-status bit — there is no per-window visibility API in play.
   ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
   `AddScrollbarProxy`. The host no longer guesses: `WindowManager.drawWindows` itself
   skips a pane whose `View::Invisible` (or invalid frame) is set
-  (`WindowManager.js:388` ≡ `View.cpp:136–143`), and the pane appears on the HUD
+  (`WindowManager.js:392` ≡ `View.cpp:136–143`), and the pane appears on the HUD
   canvas only through that draw.
 
 ## Host seams (platform)
 
-- SV dimensions = the video mode the host states (1024×768 here, the
+- SV dimensions = the video mode the host states (1366×768 here, the
   `getWindowPack` input); the CSS stage may be any size.
 - `getBackgroundSprite` = `cache.peekMosSprite`, `getAnimationFactory` =
   `cache.peekBamFactory` (MWinBG MOS probe + GetSprite BAM path).

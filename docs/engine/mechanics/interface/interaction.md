@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2351`) and in the cursor update (`:2866–2875`) —
+`performActionOn` (`GameControl.js:2413`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -84,6 +84,17 @@ talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`
 
 Cursor mode at click decides the queued action: `IE_CURSOR_TALK` → `WA_TALK`, `IE_CURSOR_ATTACK`
 → `WA_ATTACK`, pick (creature/container/door/travel) → `WA_PICK`, else plain move.
+The mode comes from the last hover (`GameControl.cpp:2279–2298`). If that creature walked on before
+the click, nobody is hit, and upstream stays in talk or attack mode. The port drops a mode that the
+click itself armed (STICKY-MODE-1, rule 25); one chosen on the action bar still waits for its target.
+The hover reads the position in the event it is given: the global mouse monitor runs after
+`OnMouseOver`, so its stored point is one move old and a single jump onto a creature used to miss it
+(HOVER-LAG-1).
+A window hears the motion that enters a view as `MouseEnter` only (`Window.cpp:367–370`), and a
+finger's tap has no motion at all, so upstream's tap on a creature does nothing and one on the ground
+goes to the creature seen last. The port also looks where a press lands, if it had not looked there
+yet. The cursor decides what a release does and is picked when a frame is drawn, so a motion, press and
+release within one frame acted by the cursor of the place before; the press picks it anew (**port deviation, rule 25; HOVER-TAP-1**).
 Left click resolves the target in two stages: an actor **under the click wins
 before the hover target is consulted at all** (`area->GetActor` →
 `PerformActionOn`, `GameControl.cpp:2353–2356`); otherwise `overMe` (the hover
@@ -173,13 +184,12 @@ The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
 (`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
-Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
-`ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:983`), which puts the band far outside
-the world viewport — the browser window edge is not the screen edge. The engine default is 5
-(`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
-move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
-upstream, so `-1e7` is a value only the port's number type can carry.) Input is ignored in
+Edge scrolling works at 5 pixels from the edge (`InterfaceConfig.h:79`, `GameControl.cpp:1667–1714`).
+The step per frame comes from the frame cap, which the host states as `CapFPS`
+(`Interface.cpp:996–1013`): 5 pixels at 60 frames and the default speed.
+Port deviation: the view stops as soon as the pointer leaves the canvas. Upstream has this as an
+option (`GUIEnhancements & 8`, `SDL20Video.cpp:962–967`), which also turns input back on during a
+dialogue when the pointer returns. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches
@@ -204,11 +214,11 @@ override for item drags and scroll arrows takes precedence over the hover
 cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
 the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
-`SDLVideo.js:216` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
+`SDLVideo.js:219` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
-`packages/platform-web/src/sdl-video.js:143–144`). Doors, containers and discovered traps keep their engine outline
+`packages/platform-web/src/sdl-video.js:162–163`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2273`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2335`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -361,10 +371,10 @@ not exist in this master (disproved by measurement, round 32).
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
 `title`/`aria-label` on a control, and the tooltip a player sees is
-`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:631`, reached from `drawWindows`
-`:482` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:635`, reached from `drawWindows`
+`:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
-`SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
+`SDLVideo.js:219` disables the browser cursor so it cannot double the engine arrow.
 
 The last interim seam on the cursor path is **gone too** (wave 34, SEAM-CURSOR-1):
 `boot.js getGameCursor` — the "interim host seam" for chrome panes that no longer exist —
@@ -477,6 +487,18 @@ Nothing else can drop a portrait: the leave path — sheet → Reform Party → 
 75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
 `portrait.2da` swap) cannot fire from the party bar.
 
+Two kept deviations guard the Remove step. `UpdateReformWindow` clears the Remove action for an
+exportable selection, where `PartyReform.py:31–35` leaves an earlier callback bound (party20-F4).
+The confirm handler refuses when its slot no longer holds the companion the prompt named.
+`RemovePlayerConfirm` (`PartyReform.py:78–87`) calls `LeaveParty(select)`, and `GET_ACTOR_GLOBAL`
+resolves a number up to 1000 through `FindPC` at confirm time (`GUIScript.cpp:123–129`). Upstream's prompt
+is not modal, so two Remove presses leave two prompts: after the first leave the next companion
+shifts into the slot, and upstream's second confirm would dismiss them (party20-F3).
+The prompt also lies on the page that asked it, two bright "Remove" buttons side by side, so the
+port shows it as a modal window over the greyed page and gives each portrait its owner's name as a
+tooltip, where upstream shows the slot's number (**port deviation, rule 25; REFORMASK-1**).
+`gui-partyreform.test.js` pins all of this.
+
 ## Overhead text runs on the live clock, and the option sliders quantise (r2117)
 
 Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both pinned in
@@ -506,7 +528,8 @@ Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both 
 - **The pack is chosen by the script, from the screen and the install.** `GUICommon.GetWindowPack()`
   (`GUICommon.py:21–53`) reads `SV_WIDTH`/`SV_HEIGHT`, `GameCheck.IsPST/IsBG1/IsAnyEE`,
   `HasWideScreenMod()` and `HasResource(pack, RES_CHU, 1)`, and returns `GUIW20` (h≥1500) → `GUIW19`
-  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
+  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200; in the port only without `GUIW10`, see the
+  [message window](message-window-and-action-bar.md)) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
   `GUIW08` @600 → the family default (`GUIWORLD` for PST, `GUIW` otherwise); a wide-screen-modded
   non-BG1/PST install always takes `GUIW10`. The port now answers this from both GUI facades
   (`GUICommon.windowPack(svc)`), so a host-less boot resolves the same pack a hosted one does, and the

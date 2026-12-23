@@ -11,7 +11,7 @@ distinct opcodes**; the table below is that set, one row per id, and each id's u
 
 The census of _documentation_ is a different measurement and lives on
 [Effects](effects.md#measured-dispatch-and-documentation-coverage): of the 354 ids the FX table binds
-on this game, 105 have no describing sentence in this tree, and that count is pinned there as a
+on this game, 104 have no describing sentence in this tree, and that count is pinned there as a
 literal. That grep deliberately skips this page: listing an id is not describing it.
 
 Three things this page is **not**:
@@ -288,7 +288,7 @@ Three things this page is **not**:
 | 292 | 0x124 | `Protection:Backstab`           | 20      | 20      | —                                                                                                    |
 | 293 | 0x125 | `OffscreenAIModifier`           | 1       | 1       | —                                                                                                    |
 | 294 | 0x126 | `ExistanceDelayModifier`        | 1       | 1       | —                                                                                                    |
-| 295 | 0x127 | `DisableChunk`                  | 5       | 5       | —                                                                                                    |
+| 295 | 0x127 | `DisableChunk`                  | 5       | 5       | [black-pits.md](../world/black-pits.md#the-raise)                                                    |
 | 296 | 0x128 | `Protection:Animation`          | 569     | 169     | [effects.md](effects.md#protectionanimation--opcode-296)                                             |
 | 297 | 0x129 | `Protection:Turn`               | 6       | 6       | —                                                                                                    |
 | 298 | 0x12a | `CutScene2`                     | 1       | 1       | —                                                                                                    |
@@ -325,7 +325,7 @@ Three things this page is **not**:
 
 ## 3. Undescribed and unused
 
-Thirty-one of the 105 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
+Thirty-one of the 104 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
 — they are reachable only through scripts or other content. They are the tail of the to-do list:
 
 ```
@@ -335,15 +335,15 @@ Thirty-one of the 105 undescribed ids never occur in a shipped `SPL `/`ITM ` rec
 333, 335, 336, 339, 340, 343, 366
 ```
 
-The other 74 are the used half of the documentation gap and carry 875 effect records between them;
+The other 73 are the used half of the documentation gap and carry 870 effect records between them;
 they appear above with `—`, next to 183 more used ids that the grep counts as mentioned but that no
-section derives. The `—` column is therefore 257 rows — "not derived", not "not described". The
-split is measured, not asserted: the census test re-derives the used set and proves the 32 never
-occur, so the 257-row column and the 182 mentioned-but-not-derived ids follow from the table and the
-36 derived links; the 105 undescribed ids are the literal in
+section derives. The `—` column is therefore 256 rows — "not derived", not "not described". The
+split is measured, not asserted: the census test re-derives the used set and proves the 31 never
+occur, so the 256-row column and the 183 mentioned-but-not-derived ids follow from the table and the
+37 derived links; the 104 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js) pins the
-intersection — 74 ids, 875 records — so the three numbers cannot drift apart.
+intersection — 73 ids, 870 records — so the three numbers cannot drift apart.
 
 ## 4. Method and what is pinned
 
@@ -355,5 +355,5 @@ batches of handler prose.
 
 [`opcode-census.test.js`](../../../tests/magic/opcode-census.test.js) re-derives the table and compares
 it row for row: the id set, each hex, each IDS name, each `records`/`resrefs` pair, the 4515, the 293,
-the 32-id tail, and that every `derived in` link points at a section of a page that exists. A
+the 31-id tail, and that every `derived in` link points at a section of a page that exists. A
 transposed digit or a deleted opcode row fails the test rather than ageing quietly.

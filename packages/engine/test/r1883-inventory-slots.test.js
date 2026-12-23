@@ -52,6 +52,7 @@ function harness({ gameType = "bg2ee", slot = makeSlot(), item = null, equipSlot
 				ItemName: 1,
 				ItemNameIdentified: 1,
 				ItemType: 0,
+				extHeaders: [],
 				Flags: 0,
 				LoreToID: 0,
 				Enchantment: 0,
@@ -71,7 +72,7 @@ function harness({ gameType = "bg2ee", slot = makeSlot(), item = null, equipSlot
 				};
 			},
 		},
-		itemTypes: { canUseItemType: () => 0 },
+		itemTypes: { canUseItemType: () => 0, checkItemType: () => false },
 	};
 	const sheets = [];
 	const pc = {

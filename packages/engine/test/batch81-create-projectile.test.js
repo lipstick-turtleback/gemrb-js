@@ -125,6 +125,36 @@ test("CreateProjectile: traps launch from TrapLaunch (Scriptable.cpp:845–852)"
 	assert.deepEqual(door.area.projectiles[0].moved.src, new Point(77, 88));
 });
 
+test("AREACAST-1: an area's spell starts at its target, and an instant one goes off at once", () => {
+	const cast = ({ ee = true, instant = true, tgt = 0 } = {}) => {
+		let updates = 0;
+		const pro = mkPro({
+			Extension: {},
+			state: 0,
+			update() {
+				updates++;
+				this.state += 2;
+			},
+		});
+		const area = new AreaMap("test", null, {
+			getSpell: () => mkSpell(),
+			getProjectileByIndex: () => pro,
+			hasFeature: (f) => ee && f === GFFlags.HAS_EE_EFFECTS,
+		});
+		area.area = area;
+		area.SpellHeader = 0;
+		area.objects.LastTargetPos = new Point(10, 20);
+		area.getScriptableByGlobalID = (id) => (id === 7 ? { Pos: new Point(300, 400) } : null);
+		area.createProjectile("SPWI112", tgt, 1, false, instant);
+		return { from: pro.moved.src, updates };
+	};
+	assert.deepEqual(cast(), { from: new Point(10, 20), updates: 3 });
+	assert.deepEqual(cast({ tgt: 7 }).from, new Point(300, 400));
+	assert.equal(cast({ instant: false }).updates, 0);
+	const classic = cast({ ee: false });
+	assert.deepEqual([classic.from.x, classic.from.y, classic.updates], [0, 0, 0]);
+});
+
 test("CreateProjectile: num_castings replication + PST duplication (Scriptable.cpp:810–823)", () => {
 	const s = scene();
 	s.actor.wildSurgeMods.num_castings = 3;

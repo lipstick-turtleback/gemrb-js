@@ -150,3 +150,67 @@ ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
 `packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
+
+## Host post-processing (shader chain)
+
+GemRB has no post-processing chain. This is host polish layered on top of the ported
+presentation (AGENTS.md rule 13): the engine composites its frame through the SDL proxy
+exactly as upstream does, and `apps/game/shader-post.js` then samples the presented
+canvas (both SDL renderers keep `preserveDrawingBuffer: true`) into a WebGL2 overlay
+stacked on top of it. The engine never sees it. The vendored libretro sources live in
+`apps/game/shaders/`, registered in `shaders/index.js`.
+
+- **GLSL ES 3.00 only** (owner decision, 2026-12-19). `shader-lib.js` swaps each
+  source's desktop `#version` for `#version 300 es`. A shader that compiles only as ES
+  1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
+  initializers. WebGL1 is not supported.
+- **Each pass follows its libretro preset.** `filter` is the `.glslp`'s `filter_linearN`
+  (sharp-bilinear and both FSR passes sample bilinearly; the CRT and edge shaders filter
+  themselves). `scale` is its `scale_typeN`/`scale_xN`/`scale_yN`: `"source"` or
+  `{x, y}` renders at a multiple of the pass's input (adaptive sharpen runs at frame
+  size before the upscale), and the default renders at the output size. The last pass
+  always draws the overlay.
+- **Output = the displayed size in device pixels**, read from the canvas's
+  `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
+  1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
+  shrink it, which turned CRT scanlines into moiré.
+- **Default.** Without a saved choice the host uses `sharp-bilinear-simple`: whole-number enlargement,
+  then a smooth reduction to the display. The frame is rarely shown at a whole-number scale, and
+  nearest-pixel scaling then gives letters strokes of uneven width.
+- **Placement.** The overlay copies the canvas's rect inside the stage. The host
+  letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
+  without resizing it. The stage is observed as well as the canvas (HOST-4).
+- **Every screen is processed.** The chain draws on its own animation-frame tick, so
+  the splash, intro, start menu, chargen and loading screens are covered as well as the
+  world. The world loop also calls `render()` right after `SwapBuffers`; the tick then
+  skips that frame. The saved choice is applied as soon as the video mode is set.
+- **Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps
+  (TIS/BAM/MOS) composited on a fixed 1366×768 frame (Video.cpp:54–69). Supersampling
+  would repeat each source pixel, and downsampling gives back the same image, so there
+  is nothing to gain. Changing the frame size is engine presentation (rule 13). Quality
+  comes from how the finished frame is reconstructed at display resolution, which is
+  what the edge-aware and CRT passes do. Temporal upscalers (FSR 2+/DLSS/XeSS) need
+  motion vectors and depth from the renderer, which a 2D post pass does not have.
+
+The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
+menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and
+CRT-Lottes with its warp off (all flat, no curvature); 5xBRZ; adaptive sharpen followed by
+sharp bilinear; AMD FSR 1.0 (EASU+RCAS); NNEDI3 2× (two neural edge-directed doubling
+passes at 1×2 then 2×1 of the frame, the chroma-shift fix, then Jinc2 to the display, as
+`nnedi3-nns16-2x-rgb.glslp`). CRT-geom was dropped because its curvature bends the picture,
+Jinc2 because it puts dark halos round text, and SABR because it gave no visible gain.
+NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
+(2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
+credits). Pinned by `apps/game/shader-post.test.js` and
+`apps/game/shader-lib.test.js`.
+
+**Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of
+JS per frame, about 340 draws, and no GPU sync points. The SDL proxy's WebGL2 backend follows SDL's GLES2
+renderer: one interleaved vertex upload per flush from an 8-buffer ring, GL state sent only when it
+changes, and no per-copy allocations in `SDL_RenderCopyEx` (r2181). Fog cells, raw geometry, visibility
+rays and palette copies no longer allocate per cell, vertex or sample (r2190), and a `Palette` is one
+1024-byte r g b a block as upstream's `std::array<Color, 256>` is, so a palette copy is one block copy (r2186).
+The blit path keeps upstream's stack values as reused driver-owned rects (r2187). A frozen world frame
+allocates about 0.39 MB, down from 3.0 MB, and live churn fell from about 100 to 36 MB/s; the p95 frame time
+did not change. Measurements are in the
+[render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).

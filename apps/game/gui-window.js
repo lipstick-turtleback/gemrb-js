@@ -81,6 +81,13 @@ import {
 	WindowPosition,
 } from "@grb/engine";
 
+/**
+ * The game's video mode (owner decision, 2026-12-23). GemRB takes it from GemRB.cfg Width/Height
+ * (InterfaceConfig.h:81–82). 768 is the lowest height the EE windows are authored for. The HUD
+ * stays GUIW10 at this width (getWindowPack in GUICommon.js).
+ */
+export const GAME_FRAME = Object.freeze({ w: 1366, h: 768 });
+
 export function createSaveWindowServices(eng, saves, runSave) {
 	const unavailable = (operation, name) => {
 		mainLogger.warning("GUI", `Save window ${operation} unavailable for '{}'`, name);
@@ -286,6 +293,29 @@ export function prepareHudWindowManager(eng, services = {}) {
 	return { manager, events, getFont, factory, activateGameWindow };
 }
 
+/** The panes a game's own MessageWindow.OnLoad mounted on this manager, or null when any is missing. */
+function mountedHudWindows(manager) {
+	const [menuWin, partyWin, msgWin, actWin] = ["OPTWIN", "PORTWIN", "MSGWIN", "ACTWIN"].map(
+		(alias) => getScriptingView(alias, 0) ?? null,
+	);
+	const panes = [menuWin, partyWin, msgWin, actWin];
+	if (!panes.every((win) => win && manager.isOpenWindow(win))) return null;
+	const area = msgWin.getControl(1);
+	return {
+		menuWin,
+		partyWin,
+		msgWin,
+		actWin,
+		ownScript: true,
+		// UpdateControlStatus runs from EF_CONTROL (Interface.cpp:746–755), so nothing polls here.
+		messageBinding: {
+			area,
+			append: (text) => area.appendText(`${text}\n`),
+			refresh: () => false,
+		},
+	};
+}
+
 /**
  * The window half of MessageWindow.OnLoad (MessageWindow.py:22–63), which bg2
  * Game.EnterGame runs (Game.py:20–24) before Interface::HandleFlags enters the
@@ -301,6 +331,14 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 		return null;
 	}
 	const chu = factory.chu;
+	// Game.EnterGame has already run (Interface.cpp:868–869). Where the game's own MessageWindow
+	// builds the whole HUD (pst/MessageWindow.py:25–76), its panes are mounted, placed and wired:
+	// the host reads them and must not load, move or bind them again (rule 13).
+	const mounted = mountedHudWindows(manager);
+	if (mounted) {
+		prepared.windows = { chu, ...mounted };
+		return prepared.windows;
+	}
 	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
 	const menuIndex = winIndexFor(0);
 	const partyIndex = winIndexFor(1);
@@ -346,6 +384,11 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 				hasResource: facade.hasResource,
 				getImage: facade.getImage,
 				getSprite: (...args) => facade.getSprite(...args),
+				// MWinBG picks the frame art by pack; without it the log drew the 1170-px art of the
+				// wide packs, cut off at this window's right edge (MWIN-ART-1).
+				getWindowPack: () => chuName,
+				getFont: (ref) => facade.getFont(ref),
+				aimDialogCamera: () => facade.aimDialogCamera(),
 				isAnyEE: eng.isEE,
 			},
 			// The panes MessageWindow.py:44–63 creates itself; the host mounts them and
@@ -382,13 +425,14 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// panes before the first map load; load them here only when the host did not.
 	const windows = ready.windows ?? (await loadHudWindows(eng, chuName, ready, services.bottom));
 	if (!windows) return null;
-	const { chu, menuWin, partyWin, msgWin, actWin, messageBinding } = windows;
+	const { chu, menuWin, partyWin, msgWin, actWin, messageBinding, ownScript = false } = windows;
 	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
 	const bottomServices = services.bottom ?? null;
 	// DialogHandler.cpp:112,166 disables NOT_DLG windows outside a dialogue; the
 	// host also blocks the bar while a top window owns the game.
 	const syncActionInput = () =>
 		Boolean(actWin) &&
+		!ownScript &&
 		actWin.setFlags(
 			ViewFlags.Disabled,
 			(bottomServices?.canUseActions?.() ?? true) ? BitOp.NAND : BitOp.OR,
@@ -399,11 +443,12 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	syncActionInput();
 
 	const hud = services.hud;
-	// Interface::GetView (known windows the GUIScripts query). The host's DOM top
-	// windows only need a truthy stand-in: the ported laws test truthiness
-	// (PortraitWindow.py:389–392).
-	const HOST_VIEW = Object.freeze({});
-	const hudView = (name) => {
+	// GemRB.GetView (GUIScriptInterface.cpp:45–57): the registered alias first. The panes this
+	// host mounts are named here for the scripts that ask by alias; any other window that is not
+	// registered is closed, so a stand-in must never answer for it (HUD-VIEW-1).
+	const hudView = (name, id = 0) => {
+		const registered = getScriptingView(name, id);
+		if (registered) return registered;
 		switch (name) {
 			case "GAMEWIN":
 				return manager.gameWin;
@@ -418,15 +463,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			case "MSGWIN":
 				return msgWin;
 			default:
-				break;
+				return null;
 		}
-		const active = hud?.getActive?.(); // GUICommonWindows guiActiveKey analogue
-		if (name === "WIN_INV") return active === "inventory" || active === "store" ? HOST_VIEW : null;
-		if (name === "WIN_STORE") return active === "store" ? HOST_VIEW : null;
-		if (name === "WIN_RECORD") return active === "record" ? HOST_VIEW : null;
-		// WINHEAL and the other authored windows have no host stand-in yet; the laws
-		// treat that as closed (documented deviation, r1037).
-		return null;
 	};
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
@@ -636,20 +674,23 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
 	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
-	const hudBinding = bindMenuWindow(menuWin, hudServices);
+	// A game's own script has wired its panes already (loadHudWindows); EF_PORTRAIT and EF_ACTION
+	// repaint them (Interface.cpp:728–744).
+	const hudBinding = ownScript ? null : bindMenuWindow(menuWin, hudServices);
 	const actionsBinding =
-		actWin &&
-		bindActionsWindow(actWin, {
-			...hudServices,
-			getString: (ref) => eng.getString(ref),
-			gc: eng.control ?? services.gameControl,
-			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
-			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-			// GemRB.PlaySound(ref) (GUIScript.cpp:3758–3775): ScreenAction preset, GUI channel
-			playSound: (ref) =>
-				getAudioPlayback()?.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.GUI) ?? null,
-		});
-	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
+		actWin && !ownScript
+			? bindActionsWindow(actWin, {
+					...hudServices,
+					getString: (ref) => eng.getString(ref),
+					gc: eng.control ?? services.gameControl,
+					spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
+					useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
+					// GemRB.PlaySound(ref) (GUIScript.cpp:3758–3775): ScreenAction preset, GUI channel
+					playSound: (ref) =>
+						getAudioPlayback()?.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.GUI) ?? null,
+				})
+			: null;
+	const portraitBinding = ownScript ? null : bindPortraitWindow(partyWin, hudServices);
 	eng.guiHooks.selectionChanged = () => selectionChanged(windowServices);
 	// GUIWORLD runs against this manager and the host's current window pack
 	// (boot dialogGuiSvc): LoadWindow(9, pack) lands in the same stack (r1102).
@@ -882,6 +923,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			if (!size) return;
 			manager.screen = new Region(0, 0, size.w ?? 0, size.h ?? 0);
 			manager.gameWin.setFrame(manager.screen);
+			if (ownScript) return; // upstream never moves a script's windows (WindowManager.cpp:66)
 			menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
 			partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
 			if (msgWin && actWin) {

@@ -72,13 +72,16 @@ export async function loadFromCampaignMenu(eng, { tob = false, name }) {
 		eng.updatePregameLoop();
 		load = getScriptingView("GUILOAD", 0);
 		assert.equal(eng.game.pcs.length, 0, "the menu needs no new campaign template");
+		assert.equal(
+			getScriptingView("GC", 0),
+			null,
+			"no GameControl alias before EnterGame (Interface.cpp:867)",
+		);
 		click(load, 26);
-		const confirmation = manager.modalWindow();
-		assert.ok(confirmation, "LoadGamePress asks for confirmation");
-		click(confirmation, 0);
-		// AbandonGame (GUILOAD.py:112–114) quits the running game and defers LoadGamePress to a
-		// timer, so the load starts on the next frame's sweep — Interface::Main runs
-		// updateTimers before HandleFlags (Interface.cpp:816–894).
+		// OPT53-7: no game has been entered, so GetView("GC") is empty and LoadGamePress loads at
+		// once (GUILOAD.py:133–141) — the abandon confirmation is the in-game arm only. The port
+		// used to alias "GC" at boot and asked here.
+		assert.equal(manager.modalWindow(), null, "no abandon confirmation from the menu");
 		assert.equal(entry, null, "EnterGame waits for save restoration");
 		for (let attempt = 0; attempt < 200 && !entry; attempt++) {
 			await nextTurn();

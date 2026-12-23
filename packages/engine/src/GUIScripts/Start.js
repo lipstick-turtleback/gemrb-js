@@ -10,6 +10,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
+import { RES } from "./ieRestype.js";
 import { addVersionLabel } from "./Start2.js";
 
 /**
@@ -27,6 +28,7 @@ export function runStart2(tob, svc) {
 	const skipVideos = svc.getVar("SkipIntroVideos");
 	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? "WORLDM25" : "WORLDMAP");
 	svc.setVar("oldgame", tob ? 0 : 1);
+	svc.setVar("BlackPits", 0);
 	const finish = () => {
 		// :24 ToB ThemeT.mus | :31 BG:EE oldthm.mus (no loop count) | :40 Theme.mus
 		if (tob) svc.loadMusicPL("ThemeT.mus", 1);
@@ -42,6 +44,27 @@ export function runStart2(tob, svc) {
 		if (movie?.then) return movie.then(finish);
 	}
 	return finish();
+}
+
+/**
+ * RunBlackPits — port addition (owner request 2026-12-23; see GameCheck.isBlackPits). The shape is
+ * RunStart2's (Start.py:11–41): master script, campaign variables, the campaign's own intro
+ * (BLACKPIT, memoized as SeenIntroVideos bit 8), then the campaign main menu.
+ */
+export function runBlackPits(svc) {
+	if (!svc.hasResource?.("STARTBP", RES.RES_2DA)) {
+		Log(LogLevel.ERROR, "Start", "The Black Pits II needs STARTBP.2DA, which is not installed");
+		return undefined;
+	}
+	svc.setMasterScript("BALDUR", "WORLDMAP");
+	svc.setVar("oldgame", 1);
+	svc.setVar("BlackPits", 1);
+	const seen = svc.getVar("SeenIntroVideos") ?? 0;
+	const finish = () => svc.setNextScript("Start2");
+	if (svc.getVar("SkipIntroVideos") || seen & 8) return finish();
+	const movie = svc.playMovie("BLACKPIT", 1);
+	svc.setVar("SeenIntroVideos", seen | 8);
+	return movie?.then ? movie.then(finish) : finish();
 }
 
 /**
@@ -126,7 +149,7 @@ export function runStartEE(svc) {
 	for (const button of [
 		bind(1, () => runStart2(false, svc)), // Shadows of Amn
 		bind(2, () => runStart2(true, svc)), // Throne of Bhaal
-		bind(3, null), // Black Pits 2 — no port yet, left as authored
+		bind(3, () => runBlackPits(svc)), // Start.py:60 fetches this button and leaves it unwired
 	]) {
 		button?.setAction(ControlAction.HoverBegin, () => button.setState(ButtonState.FAKEPRESSED));
 		button?.setAction(ControlAction.HoverEnd, () => button.setState(ButtonState.UNPRESSED));

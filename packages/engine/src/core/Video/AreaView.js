@@ -589,7 +589,8 @@ export function loadAreaSearchmap({
 export function loadImageAs8bit(image) {
 	if (image.indices && image.palette) return image;
 	const palette = new Palette();
-	for (let i = 0; i < palette.colors.length; i++) palette.colors[i] = new Color(255, 255, 255, 255);
+	palette.rgba.fill(255); // SDL's fresh palette: every entry white, opaque
+	palette.updateVersion();
 	return {
 		width: image.width,
 		height: image.height,

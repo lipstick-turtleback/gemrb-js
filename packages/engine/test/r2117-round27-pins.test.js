@@ -34,11 +34,7 @@ import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";
 import { OverHeadText } from "../src/core/Scriptable/OverHeadText.js";
 import { CREVersion, GAMVersion } from "../src/core/versions.js";
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/shared.js";
-import {
-	gameplayOptionDefaults,
-	openGameplayOptions,
-	openHotkeyOptionsWindow,
-} from "../src/GUIScripts/GUIOPT.js";
+import { gameplayOptionDefaults, openGameplayOptions } from "../src/GUIScripts/GUIOPT.js";
 import { optSlider } from "../src/GUIScripts/GUIOPTControls.js";
 import { exportGame } from "../src/plugins/GAMImporter/GAMImporter.js";
 
@@ -198,22 +194,12 @@ test("OPT-27-2: gameplayOptionDefaults matches unhardcoded/shared/defaults.ini",
 	}
 	assert.equal(compared, 32, "32 of the object's keys are defaults.ini rows");
 	assert.equal(gameplayOptionDefaults["Mouse Scroll Speed"], 15, "defaults.ini:367");
-	assert.equal(gameplayOptionDefaults["Difficulty Level"], 3, "defaults.ini:352");
-	assert.equal(gameplayOptionDefaults["Auto Pause Center"], 1, "defaults.ini:343");
-});
-
-test("OPT-27-4: the hotkey window is one stub, not two", async () => {
-	// GUIOPT.py:528–531 is upstream's own `print("TODO: …")` stub. The port grew two functions for
-	// it (a private WARNING one and the exported MESSAGE one) — two laws for one no-op.
-	const GUIOPT = await import("../src/GUIScripts/GUIOPT.js");
-	assert.deepEqual(
-		Object.keys(GUIOPT).filter((name) => /hotkey/i.test(name)),
-		["openHotkeyOptionsWindow"],
-		"one stub, one export",
+	assert.equal(
+		gameplayOptionDefaults["Difficulty Level"],
+		2,
+		"Core Rules, counted from 0 (DIFFSTART-2)",
 	);
-	const source = readFileSync(new URL("../src/GUIScripts/GUIOPT.js", import.meta.url), "utf8");
-	const calls = source.match(/penHotkeyOptionsWindow is not implemented/g) ?? [];
-	assert.equal(calls.length, 1, "one log line in the module, not two");
+	assert.equal(gameplayOptionDefaults["Auto Pause Center"], 1, "defaults.ini:343");
 });
 
 // ---- CRE-27-1: the GAM writer answers HasFeature from the game -----------------------------

@@ -68,7 +68,7 @@ the night one (`AREImporter.cpp:196–205`): `MakeTileProps` throws `No lightmap
 the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
-never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:736–741`), i.e. "no
+never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:771–776`), i.e. "no
 tint", where upstream's nearest equivalent (a `TileProps` without its source image) is black.
 The fallback is deliberate (a harness map must not render every actor black) and is pinned
 alongside the black case.
@@ -103,7 +103,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:745–755`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:780–790`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3435` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one
@@ -203,9 +203,9 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1552–1595`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1576–1619`).
 
-**A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1430–1433`) returns `nullptr`
+**A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1454–1457`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
 behaviour to pin there — the page records it so nobody "restores" a tint that never existed.
 
@@ -227,13 +227,13 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 
 ## 5. The port's mapping
 
-`packages/engine/src/core/Map.js` — `getLighting` (`:736–741`), `getLightLevel` (`:745–755`),
-`getWeather` (`:2981–2995`), `hasWeather` (`:3035–3048`);
+`packages/engine/src/core/Map.js` — `getLighting` (`:763–768`), `getLightLevel` (`:772–782`),
+`getWeather` (`:3016–3026`), `hasWeather` (`:3070–3080`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
 (`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1367–1393`), `applyGlobalTint`
 (`:1627–1640`, doc comment `:1620–1626`), `startRainOrSnow` (`:1492–1535`), `drawWeather`
 (`:1846–1861`);
-`packages/engine/src/core/TileOverlay.js:57–60` for the tile-pass tint;
+`packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 
 The port's `getGlobalTint` reads the hour through `this.time?.getHour?.(this.gameTime) ?? 0`

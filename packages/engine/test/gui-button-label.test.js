@@ -106,6 +106,20 @@ test("Label: type, colors, alignment, UseColor", () => {
 	assert.ok(l.flags & LabelFlags.UseColor);
 });
 
+test("Label: UseColor prints the value-initialised colours (Label.h:56, Font.h:82–85)", () => {
+	// A script label recoloured with only a foreground keeps Color() as its background.
+	const printed = [];
+	const font = { LineHeight: 9, print: (_r, _t, _a, colors) => printed.push(colors) };
+	const l = new Label(new Region(0, 0, 40, 10), font, "12/30");
+	assert.deepEqual([l.bgColor.r, l.bgColor.g, l.bgColor.b, l.bgColor.a], [0, 0, 0, 0]);
+	l.setColors({ r: 255, g: 255, b: 0, a: 255 }, l.bgColor);
+	l.setFlags(LabelFlags.UseColor, BitOp.OR);
+	l.drawSelf(null, l.frame, null);
+	assert.equal(printed.length, 1);
+	assert.equal(printed[0].bg.a, 0, "transparent background, not a missing one");
+	assert.equal(printed[0].fg.g, 255);
+});
+
 test("Label ctor: ignores events, empty-then-SetText order", () => {
 	const l = new Label(new Region(0, 0, 10, 10), null, "Hi");
 	assert.ok(l.flags & ViewFlags.IgnoreEvents);

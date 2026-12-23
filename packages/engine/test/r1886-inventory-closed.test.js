@@ -100,8 +100,9 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 			freeItem: () => {},
 			getItem: () => ({
 				ItemType: 0,
+				extHeaders: [],
 				ItemExcl: 0,
-				DescIcon: "GAM_47",
+				DescriptionIcon: "GAM_47", // the Item field; GemRB.GetItem publishes it as DescIcon
 				ItemIcon: "ISW1H01",
 				getItemName: () => "<name>",
 				getItemDesc: () => "<desc>",

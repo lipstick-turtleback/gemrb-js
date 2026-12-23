@@ -140,8 +140,8 @@ Upstream converts once, at the hit test: `HIT_TEST` is
 `Window::HitTest` takes a window-local point, converting only for its controls
 (`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:326–338`). The port does the same:
 `WindowManager` converts before `win.hitTest` (`WindowManager.js:281`, and the
-hover refresh at `:753`); `Window`'s own target selection (`:606`, `:630`) and
-`#dispatchMouse` (`:864`, `:868`) use `convertPointFromScreen`; and the three
+hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
+`#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
 handler-point adapters (`View.js:255`, `:322`, `:336`) convert `event.pos` once
 per view. `Window`'s `SubviewAt` calls mirror `:515` and `:548`.
 
@@ -262,6 +262,9 @@ top.w) / 2`; left `(h_margin, v_margin)`, right `(screen.w − right.w − h_mar
 v_margin)`, top `(h_margin + left.w, v_margin)`, bottom `(h_margin + left.w,
 screen.h − bottom.Frame.h − v_margin)`. `frame_flags` is `HALFTRANS` when the modal
   window's shadow is `ModalShadow::Gray` (:700–703) and reaches all four edges.
+- That shadow is the only darkening drawn over the world. The web host once painted its own
+  alpha-136 black rect whenever a top or modal window was open, doubling the shadow under
+  modals and dimming the world under non-modal windows; it was deleted in r2170 (UE-PI-2).
 
 ## ContentContainer / TextContainer (TextContainer.cpp)
 
@@ -308,6 +311,13 @@ The party pane is authored twice over, and the two packs differ — the numbers
 belong to **different windows of different packs** (both pinned by the BG2:EE
 test):
 
+- **Load screens under a fade (FADE-LOAD-1).** `LoadProgress` draws and swaps in the middle of an area
+  load, between two frames. This host draws the world itself, so then there is no world and no active
+  buffer. The fade is skipped there; the screen behind the windows is black already. Drawing it
+  failed, and the error stopped the area load.
+- **Port deviation (owner directive 2026-12-23):** party reform, its confirmation and the death window
+  are centred on the screen; upstream puts them at the bottom. Panels pinned to an edge, and the
+  container window that stands in for the message window, keep their place (WIN-CENTRE-1).
 - The EE ladder base **`GUIW10`** (and its `GUIW13`/`GUIW19` siblings; `GUIW20` is
   the 2× sheet) carries window 1 as an 80 px pane with six 64×90 `GUIRSP10`
   portrait slots (`x = 11`, `y = 14 + 92·n` in `GUIW10`; `x = 10` in 13/19),
@@ -321,12 +331,18 @@ test):
 
 Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
 `SetupDamageInfo`'s blood overlay clipped at the HP ratio with the 0x70→0xf7 red band
-(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead),
+(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
+its first colour from the first frame, where it used to flash black at each wound, PORTRAIT-FLASH-1),
 the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded with
 238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
 (control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for
 IWD1/IWD2 only; the EEs print it on every portrait, with EE's standard UI font
-because `fonts.2da` ships no `NUMFONT` row. See the 2026-12-02 decision
+because `fonts.2da` ships no `NUMFONT` row, in a Label that carries `UseColor` so the
+band colour prints (`Label.cpp:25–33`). On IWD1/IWD2 the text is upstream's
+`Button.CreateTextArea(99 + i, x, y, w, 10, "NUMFONT")`, a TextArea subview of the
+portrait with a `ColorBlackish` background, recoloured through `SetColor(color,
+TA_COLOR_NORMAL)` (`PortraitWindow.py:79,231–237`). Before r2158 both paths used a Label
+without `UseColor`, so the band colour never drew (char19-F3). See the 2026-12-02 decision
 ([`2026-11-30-to-12-03.md` "BG2:EE portrait pane"](../../archive/decisions/2026-11-30-to-12-03.md#2026-12-02--bg2ee-portrait-pane-authored-ai-art-and-the-ee-hp-label)).
 
 The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame
@@ -350,7 +366,7 @@ classic sprite inside a 71×48 frame.
    steps. Upstream draws it inside the visible-game-window branch, straight after
    `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
    that position, and additionally applies the fade when the host composites the world itself
-   (`WindowManager.js:376–379` — a marked port addition, since the fade must cover the host
+   (`WindowManager.js:376–383` — a marked port addition, since the fade must cover the host
    raster too). Order and flags are pinned by
    [the fade test](../../../tests/interface/window-drawing.fade.test.js).
 3. The two debug overlays are ported and headless: `DebugMode::VIEWS`

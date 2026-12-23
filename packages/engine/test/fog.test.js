@@ -132,7 +132,7 @@ test("outdoor doors shroud the rest of a ray outside cities, and scripted reveal
 
 test("fog refresh uses exploration, sight and avatar gates and preserves cutscene visibility", () => {
 	let cutscene = false;
-	const map = mapWithFog({ gameControl: { inCutscene: () => cutscene } });
+	const map = mapWithFog({ gameControl: { inCutSceneMode: () => cutscene } });
 	const actor = explorer(map, 8, 16);
 	const past = pixel(16, 16);
 	map.updateFog();
@@ -198,7 +198,11 @@ test("ARE fog bytes load without aliasing and debug flags override separate mask
 test("script exploration actions update the masks and the real timer refreshes the current area", () => {
 	let now = 1;
 	let cutscene = false;
-	const control = { inDialog: () => false, inCutscene: () => cutscene };
+	const control = {
+		inDialog: () => false,
+		inCutscene: () => cutscene,
+		inCutSceneMode: () => cutscene,
+	};
 	const game = new Game({ gameControl: control });
 	// The timer's banter and projectile callbacks are separate ports.
 	game.checkPartyBanter = () => true;

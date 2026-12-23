@@ -13,7 +13,7 @@ import { mainLogger } from "@grb/engine";
 /**
  * Run the campaign menus until the scripts enter, fail, or quit the game.
  * @param {object} eng boot result
- * @param {HTMLCanvasElement} _canvas the fixed 1024×768 frame (input reaches the engine through SDL)
+ * @param {HTMLCanvasElement} _canvas the fixed game frame (input reaches the engine through SDL)
  * @param {object} video the engine Video over the canvas
  * @param {{manager: object, events: EventMgr}} prepared the shared CHU stack
  * @param {{ saveConfig?: () => boolean, signal?: AbortSignal }} [options]

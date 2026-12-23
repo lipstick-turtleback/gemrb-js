@@ -460,6 +460,14 @@ export class ScriptRuntime {
 			this.log("error", `Corrupted (too high) trigger code: ${id}`);
 			return 0;
 		}
+		// Port deviation (owner directive, rule 25; IESDP bgeetriggers 0x40E0, WeiDU's
+		// TriggerOverride): the trigger after NextTriggerObject is evaluated in reference to that
+		// object. When the object cannot be found it is false, negated or not.
+		if (trigger.senderObject) {
+			const { senderObject, ...own } = trigger;
+			const target = this.matching.getScriptableFromObject(sender, senderObject);
+			return target ? this.evaluateTrigger(own, target) : 0;
+		}
 		const evaluate = this.triggers[id];
 		// :2074–2077 — the name is looked up for every trigger, handled or not, because the
 		// TRIGGERS trace below names it too (wave-15 W15-24)
@@ -487,9 +495,10 @@ export class ScriptRuntime {
 		const { responses } = responseSet;
 		if (!responses.length) return 0;
 		if (responses.length === 1) return this.executeResponse(responses[0], sender);
-		if (sender.weightsAsCases) {
+		if (sender.weightsAsCases || sender.caseSelected) {
 			const response = responses.find((entry) => entry.weight === sender.weightsAsCases);
 			sender.weightsAsCases = 0;
+			sender.caseSelected = false; // SWITCH-1: tells "case 0" from "no case"
 			return response ? this.executeResponse(response, sender) : 0;
 		}
 		const total = responses.reduce((sum, response) => sum + response.weight, 0);

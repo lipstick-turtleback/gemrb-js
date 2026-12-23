@@ -64,7 +64,25 @@ Scan every block. Skip a missing condition or response set. Evaluate the conditi
 
 ### Enhanced Edition skipping
 
-IESDP `_data/actions/387-bgee.yml` and `scripting/triggers/bgeetriggers.htm:1540–1543` describe a breakable interval, user interruption and a CutSceneBroken condition. The EE archives expose action 387 and trigger 0x00eb. In the inspected GemRB code SetCutSceneBreakable only logs an error. CutSceneBroken logs and returns zero. The port mirrors those stubs. A negated condition can therefore pass without a skip. Do not infer queue cancellation, post-skip cleanup or a hotkey implementation from the presence of the IDs. The exact retail handling of pending actions and the lifetime of the interruption signal remain open. See `core/GameScript/Actions.cpp:863–870`, `core/GameScript/Triggers.cpp:4730–4734`.
+Escape skips a cutscene that allows it. In BG2:EE 31 scripts do, the opening scene among them. GemRB
+has none of this: `SetCutSceneBreakable` only logs (`core/GameScript/Actions.cpp:863–870`) and
+`CutSceneBroken` is always false (`core/GameScript/Triggers.cpp:4730–4734`). The port follows IESDP
+(`_data/actions/387-bgee.yml`, `scripting/triggers/bgeetriggers.htm:1540–1543`) and the shipped
+scripts (port deviation, owner directive 2026-12-23).
+
+1. The scene puts `CUTSKIP2.BCS` into the area's OVERRIDE slot, writes its number to
+   `BD_CUTSCENE_BREAKABLE` and calls `SetCutSceneBreakable(TRUE)`.
+2. Escape marks the scene as broken (`GameControl.breakCutScene`). The driver lets that one key
+   through while a scene is breakable; every other key stays blocked (`SDLVideo.cpp:130–141`).
+3. BG2's area scripts rest during a cutscene (`Scriptable.cpp:276–286`). For a broken one the
+   OVERRIDE slot alone runs.
+4. The first block of `CUTSKIP2.BCS` calls `SetCutSceneBreakable(FALSE)` and continues. The second
+   has the same condition, and [`Switch`](variables.md#conditions-and-side-effects) picks the response that puts the world into the
+   scene's final state. So a break lasts until the end of the tick that closes it.
+
+The effect of a break on actions that are already queued is the script's own business
+(`ClearAllActions`). The [play-through](../../../../apps/game/cutscene-skip.test.js) skips the opening
+scene and finds Imoen where the played scene leaves her. The other scenes were not compared one by one.
 
 ## Conformance cases
 

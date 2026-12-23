@@ -393,15 +393,24 @@ function specOf(spec, from) {
  * @param {((path: string) => string | null) | null} readFile reads a sibling module, or null
  * @returns {{ body?: string, why?: string }}
  */
-function importedBody(map, name, readFile) {
+function importedBody(map, name, readFile, hops = 2) {
 	const spec = map.find((row) => row.local === name);
 	if (!spec) return { why: "reference-target" };
 	if (!readFile) return { why: "import" };
 	const source = readFile(spec.from);
 	if (source === null) return { why: "import" };
 	const decl = new RegExp(`^export (?:async )?function ${spec.exported}\\(`, "mu").exec(source);
-	if (!decl) return { why: "import" };
-	return { body: parenBody(source, decl.index + decl[0].length - 1).body };
+	if (decl) return { body: parenBody(source, decl.index + decl[0].length - 1).body };
+	// A module that re-exports an imported function (`import { f } from "./x.js"` plus
+	// `export { f }`, as Interface.js does for the globals.js feature store) is followed one
+	// more hop; `hops` bounds the walk so an import cycle cannot loop (rule 21).
+	const reexported = new RegExp(`^export \\{[^}]*\\b${spec.exported}\\b[^}]*\\};$`, "mu").test(
+		source,
+	);
+	if (!reexported || hops <= 1) return { why: "import" };
+	const base = dirname(spec.from);
+	const inner = imports(source).map((row) => ({ ...row, from: join(base, row.from) }));
+	return importedBody(inner, spec.exported, readFile, hops - 1);
 }
 
 /**

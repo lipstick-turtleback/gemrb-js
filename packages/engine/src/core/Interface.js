@@ -22,6 +22,7 @@ import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.j
 import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
 import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { NullSource } from "../plugins/NullSource/NullSource.js";
 import { setPvrzPageSource } from "../plugins/PVRZImporter/PVRZImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
@@ -49,7 +50,15 @@ import { Tooltip } from "./GUI/Tooltip.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
 import { WindowFlags } from "./GUI/Window.js";
 import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
-import { BitOp, GFFlags, strtounsigned } from "./globals.js";
+import {
+	BitOp,
+	clearFeature,
+	GFFlags,
+	hasFeature,
+	setFeature,
+	setGameFeatures,
+	strtounsigned,
+} from "./globals.js";
 import { GEMRB_STRING } from "./InterfaceConfig.js";
 import {
 	IE_INV_ITEM,
@@ -60,6 +69,7 @@ import {
 } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { ieStrRef, makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { KEY_SETTING } from "./KeyMap.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
@@ -67,7 +77,7 @@ import { SubtitleSet } from "./MoviePlayer.js";
 import { reduceToHalf } from "./Orientation.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
-import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { RM_REPLACE_SAME_SOURCE, RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
@@ -1762,6 +1772,58 @@ function openDefaultsINI(gamedata) {
 	}
 }
 
+/** Port addition (ASSIGNKEYS-1): the settings section of the keys the player changed. */
+const KEY_SECTION = "Keys";
+
+/**
+ * The text SaveConfig writes (Interface.cpp:2405–2415): every key of the game's `defaults` INI
+ * with its live value. The settings page lists the same text (GUIOPTExtra.py:119–122).
+ * @param {{ tags?: Iterable<object> }} whitelist the opened `defaults` INI
+ * @param {Map<string, number>} dictionary
+ * @returns {string} empty when the whitelist holds no variable
+ */
+function configText(whitelist, dictionary) {
+	let contents = "";
+	for (const group of whitelist.tags ?? []) {
+		contents += `[${group.getName()}]\n`;
+		for (const key of group.kvMap.keys()) {
+			if (!dictionary.has?.(key)) {
+				Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
+				continue;
+			}
+			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
+			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
+			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
+			// already do (boot.js:6476/7296 `Number(value) | 0`): a string value stores 0, a float
+			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
+			// (W19-S1-10).
+			const stored = Number(dictionary.get(key)) | 0;
+			contents += `${key} = ${stored}\n`;
+		}
+	}
+	// Port addition (ASSIGNKEYS-1): the keys the player changed, which no `defaults` INI lists.
+	const keys = [...(dictionary.keys?.() ?? [])].filter((key) => key.startsWith(KEY_SETTING));
+	if (contents && keys.length) {
+		contents += `[${KEY_SECTION}]\n`;
+		for (const key of keys) contents += `${key} = ${Number(dictionary.get(key)) | 0}\n`;
+	}
+	return contents;
+}
+
+/**
+ * Port addition (CONFLIST-1): the text of `gem-<INIConfig>` as SaveConfig would leave it, without
+ * writing. Upstream saves the file and reads it back; a browser host keeps its settings elsewhere.
+ * @returns {string | null} null when the whitelist is unavailable (logged)
+ */
+export function currentConfigText({ dictionary = getGuiDictionary(), gamedata = null } = {}) {
+	const whitelist = openDefaultsINI(gamedata);
+	if (!whitelist) {
+		Log(LogLevel.ERROR, "Interface", "currentConfigText: the defaults INI is unavailable");
+		return null;
+	}
+	return configText(whitelist, dictionary) || null;
+}
+
 /**
  * SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested (interface-small-laws.test.js,
  * wave19-s1-saveconfig-defaults.test.js). Dump the game's own `defaults` INI (which upstream
@@ -1811,26 +1873,9 @@ export function saveConfig({
 		Log(LogLevel.WARNING, "Interface", "SaveConfig wrote nothing; {} is left untouched", iniPath);
 		return false;
 	}
-	// The dump is assembled first (:2405–2415): a whitelist that yields no key must not truncate
-	// the file it cannot fill.
-	let contents = "";
-	for (const group of whitelist.tags ?? []) {
-		contents += `[${group.getName()}]\n`;
-		for (const key of group.kvMap.keys()) {
-			if (!dictionary.has?.(key)) {
-				Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
-				continue;
-			}
-			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
-			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
-			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6476/7296 `Number(value) | 0`): a string value stores 0, a float
-			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
-			// (W19-S1-10).
-			const stored = Number(dictionary.get(key)) | 0;
-			contents += `${key} = ${stored}\n`;
-		}
-	}
+	// The dump is assembled first: a whitelist that yields no key must not truncate the file it
+	// cannot fill.
+	const contents = configText(whitelist, dictionary);
 	if (!contents.length) {
 		Log(
 			LogLevel.ERROR,
@@ -1974,6 +2019,9 @@ export function initializeVarsWithINI(opts = {}) {
 		dictionary,
 		config,
 		iniFileName = "",
+		// Port addition (CONFSTORE-1): the user INI's text, from a host that stores it outside the
+		// game folder. It takes the place of the opened file.
+		iniText = null,
 		defaultsText = null,
 		gamedata = null,
 		fileStream = FileStream,
@@ -1985,7 +2033,8 @@ export function initializeVarsWithINI(opts = {}) {
 	const ini = new fileStream();
 	const opened = iniFileName ? ini.open(iniFileName) : false;
 	// One parse per holder: upstream keeps the DataFileMgr and iterates it repeatedly.
-	const iniParsed = opened ? parseIni(streamText(ini)) : null;
+	const iniParsed =
+		iniText !== null ? parseIni(iniText) : opened ? parseIni(streamText(ini)) : null;
 	let overrides = null;
 	if (iniFileName && !opened) {
 		Log(
@@ -2023,6 +2072,12 @@ export function initializeVarsWithINI(opts = {}) {
 			const value = group.getAsInt(key, 0);
 			dictionary.set(key, overrides.getKeyAsInt(group.getName(), key, value));
 		}
+	}
+
+	// Port addition (ASSIGNKEYS-1): the keys the player changed.
+	for (const group of overrides.tags) {
+		if (group.getName().toLowerCase() !== KEY_SECTION.toLowerCase()) continue;
+		for (const key of group.kvMap.keys()) dictionary.set(key, group.getAsInt(key, 0));
 	}
 
 	if (!overrides.getKeyAsInt("Config", "Sound", 1)) {
@@ -2248,6 +2303,12 @@ export function gsUpdate(update, timer) {
 	return false;
 }
 
+/** Every party member is in a loaded area other than the one shown. */
+function wholePartyLeft(game) {
+	const pcs = game.pcs ?? [];
+	return pcs.length > 0 && pcs.every((pc) => pc.AreaName && pc.AreaName !== game.currentArea);
+}
+
 /**
  * Interface::GameLoop (Interface.cpp:1892–1911): derive `update_scripts` from the
  * dialogue freeze flag, run GSUpdate, then — only with a live game — retarget the
@@ -2260,7 +2321,10 @@ export function gameLoop({ game = null, gameControl = null, timer = null } = {})
 	setUpdateScripts(gameControl ? !(gameControl.getDialogueFlags() & DF.FREEZE_SCRIPTS) : false); // Interface.cpp:1894–1898
 	const doUpdate = gsUpdate(updateScriptsValue, timer); // Interface.cpp:1900
 	if (game) {
-		if (gameControl && game.selected.length) {
+		// Port deviation (owner directive 2026-12-23, The Black Pits): upstream follows the party only
+		// while someone is selected (Interface.cpp:1903). A party raised and carried off by a script has
+		// no selection left, and the player would be left looking at the area everyone is gone from.
+		if (gameControl && (game.selected.length || wholePartyLeft(game))) {
 			gameControl.changeMap(game.getFirstSelectedPC(true), false); // Interface.cpp:1903–1905
 		}
 		if (doUpdate) game.updateScripts(); // Interface.cpp:1906–1910 — area scripts ride the game object
@@ -2596,7 +2660,9 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	rm.addSource(CachePath, "Cache", () => new CachePathImporter(), RM_USE_EMPTY_SOURCE);
 	for (const modPath of config.ModPath ?? [])
 		rm.addSource(modPath, "Mod paths", () => new CachedDirectoryImporter());
-	if (vendored.gemrbOverride)
+	if (config.GameType === "auto")
+		rm.addSource("override/auto", "GemRB Override", () => new NullSource()); // :343–344
+	else if (vendored.gemrbOverride)
 		rm.addSource(
 			`override/${config.GameType}`,
 			"GemRB Override",
@@ -2674,7 +2740,9 @@ export function initializeSearchPath(rm, config, vendored = {}) {
  * @param {{ unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any> }} [vendored]
  */
 export function mountUnhardcoded(rm, gameType, vendored = {}) {
-	if (vendored.unhardcoded)
+	if (gameType === "auto")
+		rm.addSource("unhardcoded/auto", "GemRB Unhardcoded data", () => new NullSource()); // :396–397
+	else if (vendored.unhardcoded)
 		rm.addSource(
 			`unhardcoded/${gameType}`,
 			"GemRB Unhardcoded data",
@@ -2686,6 +2754,34 @@ export function mountUnhardcoded(rm, gameType, vendored = {}) {
 			"shared GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.sharedUnhardcoded),
 		);
+}
+
+/**
+ * "re-set the gemrb override path, since we now have the correct GameType if 'auto' was used"
+ * (Interface.cpp:418–422): swap the two null placeholders for the detected type's own sets, in
+ * place, so their priority does not change. A type with no vendored set keeps the placeholder,
+ * as upstream does when the directory cannot be opened (ResourceManager.cpp:75–78).
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {string} gameType the detected type
+ * @param {{ gemrbOverride?: Record<string, any>, unhardcoded?: Record<string, any> }} [vendored]
+ */
+export function remountGameType(rm, gameType, vendored = {}) {
+	const sets = [
+		["override", "GemRB Override", vendored.gemrbOverride],
+		["unhardcoded", "GemRB Unhardcoded data", vendored.unhardcoded],
+	];
+	for (const [dir, description, files] of sets) {
+		if (!files) {
+			Log(LogLevel.WARNING, "Interface", "no {}/{} set for this game type", dir, gameType);
+			continue;
+		}
+		rm.addSource(
+			`${dir}/${gameType}`,
+			description,
+			() => new StaticDirectoryImporter(files),
+			RM_REPLACE_SAME_SOURCE,
+		);
+	}
 }
 
 /**
@@ -3038,28 +3134,10 @@ export function getEffect(resname, level, p, seams = {}) {
 	return effect;
 }
 
-// Interface::GameFeatures (Interface.h:306) — canonical GFFlags store.
-let gameFeatures = new Set();
-
-/** Bulk install of the flags parsed from [resources] (LoadGemRBINI :1584–1591). */
-export function setGameFeatures(flags) {
-	gameFeatures = flags instanceof Set ? flags : new Set(flags ?? []);
-}
-
-/** Interface::SetFeature (Interface.cpp:1387–1390). */
-export function setFeature(flag) {
-	gameFeatures.add(flag);
-}
-
-/** Interface::ClearFeature (Interface.cpp:1392–1395). */
-export function clearFeature(flag) {
-	gameFeatures.delete(flag);
-}
-
-/** Interface::HasFeature (Interface.cpp:1397–1400). */
-export function hasFeature(flag) {
-	return gameFeatures.has(flag);
-}
+// Interface::GameFeatures (Interface.h:306) and SetFeature/ClearFeature/HasFeature
+// (Interface.cpp:1387–1400) live in globals.js beside GFFlags (UE-UA-5: modules this file's
+// import graph loads read the same store without a cycle); re-exported as Interface's API.
+export { clearFeature, hasFeature, setFeature, setGameFeatures };
 
 // Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
 const musiclist = [];
@@ -3368,6 +3446,11 @@ export async function loadFonts(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Fonts Loaded...");
 }
 
+/** Port addition: a font fonts.2da does not list, under its own ResRef (boot.js loadGameFonts). */
+export function addLoadedFont(resref, font) {
+	loadedFonts.set(resref.trim().toUpperCase(), font);
+}
+
 // Summoned-creature allegiance modes (Interface.h:197–202).
 export const EAM = Object.freeze({
 	SOURCEALLY: 0,
@@ -3535,7 +3618,7 @@ export function readItemServices(services = {}) {
 		resolveRandomItem: (itm) => gameData?.resolveRandomItem?.(itm) ?? true,
 		getItem: services.getItem ?? ((ref, silent) => gameData?.getItem?.(ref, silent) ?? null),
 		freeItem: services.freeItem ?? ((itm, ref, free) => gameData?.freeItem?.(itm, ref, free)),
-		hasFeature: services.hasFeature ?? (() => false),
+		hasFeature: services.hasFeature ?? hasFeature,
 	};
 }
 
@@ -4889,8 +4972,24 @@ export function mainLoopFrame(opts = {}) {
 
 	// don't change scripts when quitting is pending (:1040–1043); a pass that started an
 	// async load stops early (BO-6), so the loop also stops while it is pending.
+	// Rule-21 bound (UE-LOOP-1, r2186): upstream's `while` has none and relies on each
+	// HandleFlags pass clearing what it handled. A pass that changes neither flag would spin
+	// forever and freeze the host without a word, so the port stops after such a pass, logs
+	// it, and leaves the flags for the next frame. A pass that makes progress loops on as
+	// upstream does.
 	while ((suspendedLoad || quitFlag) && quitFlag !== QuitFlags.KILL && !isLoadPending()) {
+		const before = quitFlag;
+		const beforeLoad = suspendedLoad;
 		handleFlags(opts.flagsSeams ?? {});
+		if (quitFlag === before && suspendedLoad === beforeLoad && !isLoadPending()) {
+			Log(
+				LogLevel.ERROR,
+				"Core",
+				"Main: HandleFlags cleared nothing (QuitFlag {}); retrying next frame",
+				quitFlag,
+			);
+			break;
+		}
 	}
 	if (isLoadPending()) {
 		opts.drawWindows?.();
@@ -5069,7 +5168,7 @@ export function destroyInterface() {
 	iniConfig = "baldur.ini";
 	textCursorResRef = "";
 	spellCoreStore = null;
-	gameFeatures = new Set();
+	setGameFeatures(new Set());
 	musiclist.length = 0;
 	loadedFonts.clear();
 	textFontResRef = "";

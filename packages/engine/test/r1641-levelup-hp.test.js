@@ -97,9 +97,17 @@ test('r1641 maximumHP: the levels come from GetVar("Maximum HP"), not a constant
 	});
 	assert.ok(gained >= 1 && gained < 10, `rolled ${gained}, not the maximum`);
 
-	// Maximum HP off but below core difficulty → still the maximum (upstream's gate is >= 3)
-	const below = setupHP(makeActor(), gameData, null, {
+	// Core Rules is 2 on a slider that counts from 0; upstream's gate asks for 3, Hard (DIFFSTART-2)
+	seedInstance(1234);
+	gained = setupHP(makeActor(), gameData, null, {
 		getVar: (name) => ({ "Maximum HP": 0, "Difficulty Level": 2 })[name] ?? 0,
+		classes: ONE_LEVEL,
+	});
+	assert.ok(gained >= 1 && gained < 10, `rolled ${gained} at Core Rules, not the maximum`);
+
+	// Maximum HP off but below core difficulty → still the maximum
+	const below = setupHP(makeActor(), gameData, null, {
+		getVar: (name) => ({ "Maximum HP": 0, "Difficulty Level": 1 })[name] ?? 0,
 		classes: ONE_LEVEL,
 	});
 	assert.equal(below, 10);

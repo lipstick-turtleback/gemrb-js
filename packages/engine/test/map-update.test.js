@@ -247,7 +247,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 
 test("movement backs off without stepping, repaths for nearby actors and enables cutscene bumping when stuck", () => {
 	const trace = [];
-	const game = new Game({ gameControl: { inCutscene: () => true } });
+	const game = new Game({ gameControl: { inCutSceneMode: () => true } });
 	const map = new AreaMap("area", null, {
 		walkToFromNewPath: (_, pos) => trace.push(["path", pos.x]),
 		doStep: (_, speed, time) => trace.push(["step", speed, time]),
@@ -344,4 +344,39 @@ test("queue generation stops and detaches actors flagged for cleanup", () => {
 	assert.equal(actor.AreaName, "");
 	assert.equal(map.actors.length, 0);
 	assert.equal(map.Ticks, 1);
+});
+
+test("UE-WR-3: with no gameControl seam the area tick reads core's stored control (Map.cpp:472, 3089)", async () => {
+	const { setGameControl } = await import("../src/core/Interface.js");
+	let flags = 0;
+	let screen = 0;
+	// The GameControl class itself: no facade inCutSceneMode, only the flag getters
+	// Interface::InCutSceneMode reads (Interface.cpp:2452–2463).
+	setGameControl({
+		getDialogueFlags: () => flags,
+		getScreenFlags: () => screen,
+		inDialog: () => false,
+	});
+	try {
+		const game = new Game();
+		const map = new AreaMap("area");
+		const pc = addActor(map, "pc", 0, { InParty: 1 });
+		pc.activate();
+		map.processActions = () => {
+			flags = DF_FREEZE_SCRIPTS;
+		};
+		map.updateScripts(game);
+		assert.equal(pc.Ticks, 0, "frozen scripts stop the tick after the area actions");
+
+		const { ScreenFlags } = await import("../src/core/GUI/GameControlDefs.js");
+		screen = 1 << ScreenFlags.Cutscene;
+		map.visibleBitmap = new Uint8Array([1, 1]);
+		map.updateFog();
+		assert.deepEqual([...map.visibleBitmap], [1, 1], "a cutscene keeps the visible bitmap");
+		screen = 0;
+		map.updateFog();
+		assert.deepEqual([...map.visibleBitmap], [0, 0]);
+	} finally {
+		setGameControl(null);
+	}
 });

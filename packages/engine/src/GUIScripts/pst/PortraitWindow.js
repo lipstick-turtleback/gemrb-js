@@ -36,6 +36,7 @@ import {
 	setBAM,
 	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { colorFromPy } from "../../plugins/GUIScript/PythonConversions.js";
 import {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
@@ -302,7 +303,7 @@ export function updatePortraitButton(svc, button) {
 		return;
 	}
 	hpBar.setVisible(true); // :157
-	controlSetColor(svc.gs, hpBar, new Color(r, g, 0)); // :158 SetColor({r, g, b})
+	controlSetColor(svc.gs, hpBar, colorFromPy({ r: r, g: g, b: 0 })); // :158 SetColor({r, g, b})
 	hpBar.setPictureClipping(ratio); // :159
 
 	if (Number(svc.getVar?.("Health Bar Settings") ?? 0) & (1 << Number(button.controlId))) {

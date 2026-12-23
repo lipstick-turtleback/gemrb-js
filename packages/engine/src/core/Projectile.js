@@ -1470,8 +1470,15 @@ export class Projectile {
 		let vef = s.getVEFObject?.(this.Extension.VVCRes, false) ?? null;
 		let vvc = null;
 		if (vef) {
-			if (vef.getSingleObject?.()) vvc = vef.getSingleObjectUptr?.() ?? null;
-			else vef = null;
+			vvc = vef.getSingleObject?.() ?? null;
+			// Port deviation (rule 25; VEFPLAY-1): Projectile.cpp:1505 drops a composite effect.
+			// Its parts carry their own look, so it is only placed.
+			if (!vvc && vef.entries?.length) {
+				vef.Pos = new Point(this.Pos.x, this.Pos.y);
+				this.area?.addVVCell?.(vef);
+				return;
+			}
+			if (!vvc) vef = null;
 		} else {
 			vvc = s.getScriptedAnimation?.(this.Extension.VVCRes, false) ?? null;
 		}
@@ -1512,8 +1519,13 @@ export class Projectile {
 			vvc.playOnce();
 		}
 		vvc.setBlend();
-		if (vef) this.area?.addVVCell?.(vef);
-		else this.area?.addVVCell?.(vvc);
+		// Port deviation (rule 25; VEFMOVE-1): Projectile.cpp:1503 moves the animation out of the
+		// wrapper and then adds the empty wrapper. That one makes itself a new animation at the
+		// map's corner, untinted and looping. The animation stays in here, as in AddTrail.
+		if (vef) {
+			vef.Pos = new Point(this.Pos.x, this.Pos.y);
+			this.area?.addVVCell?.(vef);
+		} else this.area?.addVVCell?.(vvc);
 		if (this.Extension.VVCRes === "SPCOMEX1") {
 			const secondVVC = s.getScriptedAnimation?.("SPCOMEX2", false);
 			if (secondVVC) {

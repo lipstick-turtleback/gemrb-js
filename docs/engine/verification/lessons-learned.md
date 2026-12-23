@@ -1558,7 +1558,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4066–4080` and `:4220` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4149–4163` and `:4280` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
@@ -1791,3 +1791,71 @@ Choose the relevant cases below.
 
 See the [weekly review](../archive/audits/audit-guidelines-2026-12-18.md)
 for examples from the commit history.
+
+## Lesson 68 — a harness that skips the engine's path tests the harness
+
+Refresh of the commits since round 63 (`1785e299`…`f8b15ef9`). Every failure
+that `chu:live --outcomes` reported in that stretch except CH63-2 (the
+sorcerer book) was the harness, not the engine. Most came from a shortcut
+around the path a real player's input takes.
+
+- **Calling the action instead of releasing the mouse.** `performAction(Click)`
+  skips Button::DoToggle (Button.cpp:501–505), so a bound `LeftIndex` was
+  never written and the handler would read a stale index (round 70).
+- **Repainting instead of stepping the loop.** A manual window refresh after a
+  selection change skipped EF_SELECTION, and with it the top window's
+  `SelectionChangeHandler` (CH70-1). The round-68 inventory hand-off passed
+  only because it also called `updateInventoryWindow` by hand.
+- **Calling the inner step instead of the entry point.** A direct
+  `dialogChoose()` skipped `GUIWORLD.DialogStarted`, so no Continue window
+  existed (CH71-1). A tick-deferred effect such as `DF_OPENCONTINUEWINDOW`
+  needs the extra tick that `HandleGUIBehaviour` takes.
+- **Fixture state that the skipped step would have set.** Without chargen,
+  party reputation stayed 0 and every store quote read REPMODST's default
+  column, ten times too high (CH69-1).
+- **Misreading a correct refusal as a bug.** The CRE gives Jaheira a sword
+  her class cannot use, and the template fighter already holds SW1H01. Both
+  first looked like defects (round 68).
+
+Prevention: enter where the player enters (mouse release, portrait click,
+`BeginDialog`'s variables) and advance with `updateGameLoop()`, never by
+calling the handler or a repaint directly. When a row fails, look for the
+skipped step before you touch the engine. When it passes, check that the
+assertion could have failed: an `x?.isVisible?.() !== false` on a missing
+button is always true.
+
+## Lesson 69 — compare one frame with the real game before trusting a green suite
+
+Every defect of rounds 102 to 104 was visible in the first minute of play, and the suite was
+green over all of them.
+
+- **Meaning read from a name.** r1711 swapped red and blue in every MOS V1 page because the bytes
+  pass through members called `r` and `b`. The format built next says otherwise
+  (`red_mask`, `MOSImporter.cpp:164–167`). The pins were written from the same reading, so they
+  agreed with it (MOS-1).
+- **A mock that answers what the port expects.** New Life's test handed the actor to a binding that
+  receives a slot, so Accept passed headlessly and crashed in the game (PSTEE-22). `ApplySpell`'s
+  mock took the arguments in the right order while boot's service took them in another, so every
+  scripted spell failed in play while the suite was green (APPLY-7).
+- **Two owners of one window.** The engine laid out PST's HUD and the host moved it again
+  (PSTEE-26). Each half had a test; nothing looked at both.
+- **A lookup that exists on one of two bags.** `svc.getImage` worked and `svc.gs.getImage` was
+  missing, so the background stayed blank with one log line (LSB-1).
+
+Prevention: for a colour, take the channel from the `PixelFormat` mask, never from a member name,
+and check one decoded picture against a screenshot of the original. For a script binding, test it
+on the booted engine's own facade. For anything two layers touch, assert the state after both ran.
+
+**Round 109 (r2200): a campaign played from its own files.** The Black Pits passed headlessly and
+still failed in the browser, twice.
+
+- **A headless run has no video.** Drawing in the middle of an area load, and the text of the death
+  window, were wrong only where a window manager existed (FADE-LOAD-1, BP-DEFEAT-1).
+- **"Upstream does the same" is not the end of a log line.** `known-issues.md` accepted an unhandled
+  trigger for that reason. It switched off 119 conditions in the shipped scripts (NTO-1).
+- **One round trip is not enough.** Creature variables survived the first store and were lost on the
+  second (LOCALS-1).
+
+Prevention: play a scene to its end from the shipped scripts, then once more in the browser. Count
+what an accepted warning disables before accepting it. Test storage with at least two cycles and no
+frames between them.

@@ -9,6 +9,7 @@
 
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { PY_NONE_AS_INT } from "../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
@@ -166,8 +167,9 @@ function call(svc, name, ...args) {
 
 /** DeathWindow (GUIWORLD.py:107–117) — Game::UpdateScripts' EveryoneDead
  * RunFunction (Game.cpp:1661): leave any cutscene, hide the GUI, and open the
- * death window 10 ticks later. */
-export function DeathWindow(svc) {
+ * death window 10 ticks later. `reason` is a port addition for the EE GameOver action,
+ * which names its own text; upstream always shows 16498. */
+export function DeathWindow(svc, reason = 16498) {
 	// break out of any cutscenes, so we get mouse input back
 	// can also happen in "cutscene lite" mode, eg. with wk spirit warrior dream #715
 	call(svc, "endCutSceneMode");
@@ -176,11 +178,11 @@ export function DeathWindow(svc) {
 	if (isIWD1(svc)) call(svc, "loadMusicPL", "Theme.mus", 1);
 	if (svc?.game) setGameGUIHidden(svc.game, true);
 	else Log(LogLevel.ERROR, "GUIWORLD", "DeathWindow: no game to hide the GUI of");
-	call(svc, "setTimedEvent", () => DeathWindowEnd(svc), 10);
+	call(svc, "setTimedEvent", () => DeathWindowEnd(svc, reason), 10);
 }
 
 /** DeathWindowEnd (GUIWORLD.py:119–142). */
-export function DeathWindowEnd(svc) {
+export function DeathWindowEnd(svc, reason = 16498) {
 	// playing death movie before continuing
 	if (!isIWD1(svc)) call(svc, "playMovie", "deathand", 1);
 	call(svc, "gamePause", 1, 3);
@@ -190,14 +192,16 @@ export function DeathWindowEnd(svc) {
 		"loadWindow",
 		17,
 		svc.getWindowPack?.() ?? "GUIW",
-		WindowPosition.Bottom | WindowPosition.Hmid,
+		// Port deviation (owner directive 2026-12-23): upstream pins this window to the bottom;
+		// here every window but the edge panels opens in the middle of the screen.
+		WindowPosition.Centered,
 	);
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIWORLD", "DeathWindowEnd: window 17 did not load");
 		return null;
 	}
 	// reason for death
-	window.getControl(0x0fffffff)?.setText(svc.getString?.(16498) ?? "");
+	window.getControl(0x0fffffff)?.setText(svc.getString?.(reason) ?? "");
 	// load
 	let button = window.getControl(1);
 	button.setText(svc.getString?.(15590) ?? "");
@@ -207,6 +211,10 @@ export function DeathWindowEnd(svc) {
 	button.setText(svc.getString?.(15417) ?? "");
 	button.setAction(ControlAction.Click, () => QuitPress(svc));
 
+	// Port deviation (owner directive 2026-12-23, DEATH-ESC-1): Window::OnKeyPress closes any window
+	// on Escape (Window.cpp:679–682). Here that left a fallen party with nothing to click, and the
+	// key that skips the death movie is the same one. The player has to choose Load or Quit.
+	window.registerHotKeyCallback?.(() => true, GEM_KEY.ESCAPE);
 	window.displayModal(ModalShadow.Gray);
 	return window;
 }

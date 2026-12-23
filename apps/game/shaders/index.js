@@ -9,79 +9,114 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import xbrz5 from "./5xbrz.glsl.js";
-import crtGeom from "./crt-geom.glsl.js";
+import adaptiveSharpen from "./adaptive-sharpen.glsl.js";
+import crtAperture from "./crt-aperture.glsl.js";
+import crtGuestSm from "./crt-guest-sm.glsl.js";
+import crtLottes from "./crt-lottes.glsl.js";
 import fsrEasu from "./fsr-easu.glsl.js";
 import fsrRcas from "./fsr-rcas.glsl.js";
-import pixellate from "./pixellate.glsl.js";
-import sabrV3 from "./sabr-v3.0.glsl.js";
-import scanline from "./scanline.glsl.js";
+import jinc2 from "./jinc2.glsl.js";
+import jinc2CshiftRgb from "./jinc2-cshift-rgb.glsl.js";
+import nnedi3Pass1 from "./nnedi3-nns16-pass1-rgb.glsl.js";
+import nnedi3Pass2 from "./nnedi3-nns16-pass2-rgb.glsl.js";
 import sharpBilinearSimple from "./sharp-bilinear-simple.glsl.js";
-import xbrLv2 from "./xbr-lv2.glsl.js";
 
 const GH = "https://github.com/libretro/glsl-shaders/blob/master";
 
 /**
+ * One dropdown entry. `passes` follow the libretro preset (.glslp) of the shader:
+ * `filter` is its `filter_linearN` (how the pass samples its input), `params` are
+ * this project's defaults over the shader's own `#pragma parameter` values (applied
+ * under any `?shaderParam=` override).
+ *
+ * `scale` is its `scale_typeN` ("source" keeps the input size; default viewport).
+ *
+ * @typedef {{ source: string, filter: "linear" | "nearest",
+ *   scale?: "source" | "viewport" | { x: number, y: number } }} ShaderPassSpec
  * @typedef {{ name: string, label: string, url: string, cost: number,
- *   sources: string[] }} ShaderEntry
+ *   passes: ShaderPassSpec[], params?: Record<string, number> }} ShaderEntry
  */
 
+const nearest = (source, scale = "viewport") => ({
+	source,
+	filter: /** @type {const} */ ("nearest"),
+	scale: /** @type {ShaderPassSpec["scale"]} */ (scale),
+});
+const linear = (source) => ({ source, filter: /** @type {const} */ ("linear") });
+
+// The set kept after a live comparison on the BG2:EE start menu (2026-12-19, decisions.md):
+// every candidate compiled as GLSL ES 3.00 and was compared at device-pixel resolution.
+// Dropped: CRT-geom (its curvature bends the picture), Jinc2 (dark halos round text),
+// SABR (no visible gain), xBR-lv2/CRT-Hyllian (do not compile as ES 3.00), and
+// Pixellate/Scanline (superseded by sharp-bilinear and the flat CRTs). NNEDI3's two
+// neural passes are LGPL-3.0-or-later, shipped by owner decision (2026-12-19).
 /** @type {ShaderEntry[]} — kept sorted by cost ascending (dropdown order). */
 export const shaderRegistry = [
 	{
-		name: "pixellate",
-		label: "Pixellate",
-		url: `${GH}/interpolation/shaders/pixellate.glsl`,
-		cost: 1,
-		sources: [pixellate],
-	},
-	{
-		name: "scanline",
-		label: "Scanlines",
-		url: `${GH}/scanlines/shaders/scanline.glsl`,
-		cost: 1,
-		sources: [scanline],
-	},
-	{
 		name: "sharp-bilinear-simple",
-		label: "Sharp bilinear (simple)",
+		label: "Sharp bilinear (even pixels)",
 		url: `${GH}/interpolation/shaders/sharp-bilinear-simple.glsl`,
 		cost: 1,
-		sources: [sharpBilinearSimple],
+		passes: [linear(sharpBilinearSimple)],
+	},
+	{
+		name: "crt-guest-sm",
+		label: "CRT · Guest (flat, scanlines)",
+		url: `${GH}/crt/shaders/guest/crt-guest-sm.glsl`,
+		cost: 2,
+		passes: [nearest(crtGuestSm)],
+	},
+	{
+		name: "crt-aperture",
+		label: "CRT · Aperture grille (flat, glow)",
+		url: `${GH}/crt/shaders/crt-aperture.glsl`,
+		cost: 2,
+		passes: [nearest(crtAperture)],
+	},
+	{
+		name: "crt-lottes",
+		label: "CRT · Lottes (flat, shadow mask)",
+		url: `${GH}/crt/shaders/crt-lottes.glsl`,
+		cost: 2,
+		passes: [nearest(crtLottes)],
+		params: { warpX: 0, warpY: 0 }, // flat: its default barrel warp is the distortion we avoid
 	},
 	{
 		name: "5xbrz",
-		label: "5xBRz (xBR freescale)",
+		label: "5xBRZ (smooth pixel edges)",
 		url: `${GH}/xbrz/shaders/5xbrz.glsl`,
 		cost: 3,
-		sources: [xbrz5],
+		passes: [nearest(xbrz5)],
 	},
 	{
-		name: "crt-geom",
-		label: "CRT-geom (curved CRT)",
-		url: `${GH}/crt/shaders/crt-geom.glsl`,
+		// sharpen/adaptive-sharpen.glslp runs at source scale; sharp-bilinear then does
+		// the even-pixel upscale to the display.
+		name: "adaptive-sharpen",
+		label: "Adaptive sharpen + sharp bilinear",
+		url: `${GH}/sharpen/shaders/adaptive-sharpen.glsl`,
 		cost: 3,
-		sources: [crtGeom],
-	},
-	{
-		name: "xbr-lv2",
-		label: "xBR-lv2 (edge upscale)",
-		url: `${GH}/xbr/shaders/xbr-lv2.glsl`,
-		cost: 4,
-		sources: [xbrLv2],
-	},
-	{
-		name: "sabr-v3.0",
-		label: "SABR v3.0 (edge AA upscale)",
-		url: `${GH}/sabr/shaders/sabr-v3.0.glsl`,
-		cost: 4,
-		sources: [sabrV3],
+		passes: [nearest(adaptiveSharpen, "source"), linear(sharpBilinearSimple)],
 	},
 	{
 		name: "fsr",
-		label: "AMD FSR 1.0 (EASU+RCAS, 2-pass)",
+		label: "AMD FSR 1.0 (EASU+RCAS)",
 		url: `${GH}/fsr/shaders/fsr-pass0.glsl`,
-		cost: 5,
-		sources: [fsrEasu, fsrRcas], // pass0 = EASU upscale, pass1 = RCAS sharpen
+		cost: 4,
+		passes: [linear(fsrEasu), linear(fsrRcas)], // fsr.glslp: pass0 viewport, pass1 source(=viewport)
+	},
+	{
+		// nnedi3/nnedi3-nns16-2x-rgb.glslp: two neural edge-directed doubling passes
+		// (1×2 then 2×1 of the source), the chroma-shift fix, then Jinc2 to the display.
+		name: "nnedi3",
+		label: "NNEDI3 2× (neural edge upscale, high-end)",
+		url: "https://github.com/libretro/glsl-shaders/tree/master/nnedi3",
+		cost: 6,
+		passes: [
+			nearest(nnedi3Pass1, { x: 1, y: 2 }),
+			nearest(nnedi3Pass2, { x: 2, y: 1 }),
+			nearest(jinc2CshiftRgb, "source"),
+			nearest(jinc2),
+		],
 	},
 ];
 
@@ -90,7 +125,8 @@ export const shaderRegistry = [
  *
  * @param {string} value registry name or http(s) URL (github blob URLs are rewritten
  *   to raw.githubusercontent.com)
- * @returns {Promise<{ name: string, passes: Array<{ name: string, source: string }> }>}
+ * @returns {Promise<{ name: string, params: Record<string, number>,
+ *   passes: Array<{ name: string, source: string, filter: "linear" | "nearest" }> }>}
  */
 export async function resolveShader(value) {
 	const name = value.replace(/\.glsl$/i, "");
@@ -98,10 +134,13 @@ export async function resolveShader(value) {
 	if (entry)
 		return {
 			name: entry.name,
-			passes: entry.sources.map((source, i) => ({
-				name: entry.sources.length > 1 ? `${entry.name}-pass${i}` : entry.name,
-				source,
+			passes: entry.passes.map((pass, i) => ({
+				name: entry.passes.length > 1 ? `${entry.name}-pass${i}` : entry.name,
+				source: pass.source,
+				filter: pass.filter,
+				scale: pass.scale,
 			})),
+			params: { ...entry.params },
 		};
 	if (!/^https?:\/\//i.test(value)) throw new Error(`unknown shader "${value}" (not in registry)`);
 	const raw = value.replace(
@@ -111,5 +150,9 @@ export async function resolveShader(value) {
 	const res = await fetch(raw);
 	if (!res.ok) throw new Error(`fetch ${raw}: HTTP ${res.status}`);
 	const passName = raw.split("/").pop() ?? raw;
-	return { name: passName, passes: [{ name: passName, source: await res.text() }] };
+	return {
+		name: passName,
+		passes: [{ name: passName, source: await res.text(), filter: "nearest" }],
+		params: {},
+	};
 }

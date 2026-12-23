@@ -47,7 +47,7 @@ import {
 import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
-import { initializeSearchPath, mountUnhardcoded } from "../Interface.js";
+import { initializeSearchPath, mountUnhardcoded, remountGameType } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
 import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogger.js";
 import { ResourceManager } from "../ResourceManager.js";
@@ -141,46 +141,39 @@ export class ResourceBytes {
 }
 
 /**
- * GameType (GemRB.cfg `GameType`, InterfaceConfig.cpp:249). GemRB takes it from the config and
- * only autodetects classic games ("auto" → GUIScripts/<game>/Autodetect.py, which has no EE
- * hint). Deviation (no GemRB.cfg in our hosts): an unset type is "bg2ee" when the install has
- * `engine.lua` at its root — the same EE marker GemRB checks for the profile overrides
- * (Interface.cpp:219–225) — else "bg2" (bg2/Autodetect.py's verdict for SoA/ToB and the demo).
- * @param {import("./contracts.js").GameFilesystem} filesystem
- * @param {import("./contracts.js").GameConfig} config
- */
-/**
- * The port's detection of GemRB's game type. Upstream ships eight `GUIScripts/Autodetect*.py`
- * modules whose `CheckFiles` probes START.CHU/STARTPOS.2DA/KITLIST.2DA/SONGLIST.2DA (and the
- * demo's `benevent`/`feine22` TTFs) and adds a priority-90 hint; the port has no Autodetect
- * module at all and treats "an `engine.lua` next to the data" as the EE marker, with
- * `config.gameType` as the explicit override (the counterpart of GemRB's `GameType` config).
- * Recorded deviation: docs/engine/decisions.md (r1744 S6-08). Keep every downstream branch
- * data-driven so IWD2/PST slot in as `detectGameType` grows (AGENTS.md rule 15).
+ * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:249).
+ * - An explicit `config.gameType` wins, as the config line does upstream.
+ * - Unset means `auto`, upstream's own default (InterfaceConfig.h `GameType = "auto"`).
+ * - `auto` with an `engine.lua` at the root is an Enhanced Edition, named by its `engine_mode`
+ *   (port extension, r2275/r2276). It is asked before the vote: the pinned checkout ships no EE
+ *   `Autodetect.py`, and all four EE installs carry BG2's five probe files in their BIFs, so the
+ *   vote answers `bg2` for each of them (UE-UA-2). Upstream has the user write the type into
+ *   GemRB.cfg (`GemRB.cfg.sample.in:20–31`); the hosts here have no such file.
+ * - Otherwise `GUIScript::Autodetect` executes every game's `Autodetect.py` and the heaviest hint
+ *   wins (GUIScript.cpp:13256–13283). The checkout ships seven, and boot injects the ported
+ *   bg1, bg2, demo, iwd, iwd2, pst and test bodies as `autodetect` (boot.js `AUTODETECT_MODULES`), which keeps core free of the GUIScripts layer.
+ * - With no hint upstream leaves "auto" in place and every later module lookup fails
+ *   (GUIScript.cpp:13279 logs it). The port says so and tries "bg2" (decisions.md, r2004).
+ * Downstream branches stay data-driven so every game type slots in (AGENTS.md rule 15).
  * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
  * @param {{ gameType?: string }} [config]
+ * @param {(() => string) | null} [autodetect] the injected Autodetect runner
  * @returns {string}
  */
 export function detectGameType(filesystem, config = {}, autodetect = null) {
 	if (config.gameType && config.gameType !== "auto") return config.gameType;
-	// GemRB's own mechanism first: GUIScript::Autodetect runs every game's Autodetect
-	// module and the heaviest hint wins (GUIScript.cpp:13256–13283). `autodetect` is the
-	// injected runner (boot builds it from the ported modules), so core stays free of the
-	// GUIScripts layer.
-	if (config.gameType === "auto") {
+	if (!filesystem?.existsSync?.("engine.lua")) {
 		const hint = autodetect?.() ?? "";
 		if (hint) return hint;
-		// Upstream leaves "auto" on the floor here and every later module lookup fails
-		// (GUIScript.cpp:13279 logs it); the port says so and keeps the old heuristic so a
-		// boot still starts. Recorded in decisions.md, r2004.
-		logTo(
-			mainLogger,
-			LOG_LEVEL.ERROR,
-			"Resources",
-			"GameType auto: no hint, falling back to engine.lua",
-		);
+		if (autodetect)
+			logTo(
+				mainLogger,
+				LOG_LEVEL.ERROR,
+				"Resources",
+				"GameType auto: no hint and no engine.lua, falling back to bg2 — set GameType to override",
+			);
+		return "bg2";
 	}
-	if (!filesystem?.existsSync?.("engine.lua")) return "bg2";
 	// r2275/r2276 (port extension, decisions.md): engine.lua names the EE game in
 	// `engine_mode` (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come
 	// from GemRB.cfg — so it stands in for the config line the hosts do not have. Any other
@@ -191,14 +184,14 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 	// 2026-12-14 (port extension): engine_mode 3 is PST:EE's (its engine.lua:2).
 	if (mode === 3) return "pstee";
 	if (mode !== 1) {
-		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or one this heuristic
-		// does not know (an EE game GemRB has no profile for, e.g. PST:EE), used to become bg2ee
-		// silently. It still does — there is no upstream profile to choose instead — but says so.
+		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or a mode this heuristic
+		// does not know, used to become bg2ee silently. It still does — there is no profile to
+		// choose instead — but says so.
 		logTo(
 			mainLogger,
 			LOG_LEVEL.WARNING,
 			"Resources",
-			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE); booting as bg2ee — set GameType to override`,
+			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE, 3 PSTEE); booting as bg2ee — set GameType to override`,
 		);
 	}
 	return "bg2ee";
@@ -342,7 +335,9 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	settings.GamePortraitsPath = config.GamePortraitsPath ?? settings.GamePortraitsPath;
 	settings.GameScriptsPath = config.GameScriptsPath ?? settings.GameScriptsPath;
 	settings.GameProfile = config.GameProfile ?? settings.GameProfile;
-	settings.GameType = detectGameType(filesystem, config, services.autodetect);
+	// "auto" stays in place while the search path is built, because the vote below reads the
+	// mounted game (Interface.cpp:342–402, then GUIScript::Init at :409).
+	settings.GameType = config.gameType || "auto";
 	settings.CD = [config.cdPaths ?? []];
 
 	// ResourceManager/KEYImporter pass GemRB's (LEVEL, owner, msg) — keep the level.
@@ -377,6 +372,19 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// WriteCharacter (:3791) and GameData (:68) read it back. The port's `settings` is that
 	// object for the search path, so publish the name to the caller's config as well.
 	config.GameProfile = settings.GameProfile;
+
+	if (settings.GameType === "auto") {
+		const { autodetect } = services;
+		settings.GameType = detectGameType(
+			filesystem,
+			config,
+			autodetect ? () => autodetect(rm) : null,
+		);
+		remountGameType(rm, settings.GameType, {
+			gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
+			unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+		});
+	}
 
 	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
 	const key = keySource ? keyIndexView(keySource) : null;

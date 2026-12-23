@@ -254,9 +254,20 @@ records the video seam's blits rather than the canvas: the Progressbar
 knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-line
 `TextContainer` margin, and `Button::DrawLabel`'s flag-vs-align asymmetry.
 
+- **A label without a colour** — 51 labels of BG2:EE use the font `NORMAL` without the colour flag,
+  the six ability names of the record sheet among them. That font has two layers, and without
+  colours its black body shows with a white fringe. Port deviation (owner directive, LABEL-BG-1):
+  an Enhanced Edition prints them in the light grey of `STONESML`, like the labels beside them.
 - **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
-  colors (the plain white pass). The ctor centres it
+  colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`
+  (`Label.h:56`, `Font.h:82–85`), so a label recoloured with only a foreground prints
+  over a transparent background (LBL64-1). A script colour dict reaches `SetColor`
+  through `ColorFromPy` (`PythonConversions.cpp:16–39`), which makes a dict without
+  `a` opaque (0xff), reads a missing channel as 0 and wraps out-of-range values as
+  `unsigned char`. Ported scripts build such colours with `colorFromPy({r, g, b})`
+  (`plugins/GUIScript/PythonConversions.js`), never a three-argument `Color`, whose
+  alpha would be 0 (COL65-1). The ctor centres it
   (`CENTER|MIDDLE`, `Label.cpp:19–21`, plus `IgnoreEvents`) and `SetAlignment`
   (`:52–65`) derives the auto flags from the frame height against
   `font.LineHeight`: `frame.h <= LineHeight` (or no font) → `IE_FONT_SINGLE_LINE`;
@@ -322,8 +333,8 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
-| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6687`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4829` ≡ Interface.cpp:1061)                                      |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6916`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4912` ≡ Interface.cpp:1061)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
@@ -413,7 +424,7 @@ UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=1`, `Weather=1`, and
 `Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
 same dictionary is what `Interface.saveConfig` writes back
-(`Interface.js:1783` ≡ `Interface.cpp:2384–2425`); the host only supplies the
+(`Interface.js:1845` ≡ `Interface.cpp:2384–2425`); the host only supplies the
 filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real
@@ -458,6 +469,10 @@ Sounds and Footsteps affect `Actor.cpp:1584–1585` consumers immediately.
 | -------------------------- | ----------- | ----------- | ---------------------------- | ---------- |
 | Command Sounds Frequency   | 8, 9, 10    | 21          | 3, 2, 1                      | 18016      |
 | Selection Sounds Frequency | 58, 59, 60  | 57          | 3, 2, 1                      | 11352      |
+
+**Port deviation (RADIO-1).** `GUIOPT.CHU` gives these radio buttons the unlit frame for "selected",
+and `OptRadio` (`GUIOPTControls.py:51–66`) sets no frames for BG2, so the chosen line never lit. The
+port gives them the checkbox's `ROUNDBUT` frames `0,0,1,2,3` (`:79–80`).
 
 Both variables default to 2. `OptRadio` carries the group value and custom help
 action; `PreselectRadioGroup`'s visible selected/unpressed law is applied after

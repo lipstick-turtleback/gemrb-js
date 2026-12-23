@@ -251,6 +251,16 @@ time, appending a node every `Speed` steps, and returns early at the searchmap
 edge; non-bouncing projectiles never consult the wall map. So a line projectile's
 path is `Speed`× coarser than a normal one's.
 
+### Spells cast by an area
+
+An area has no position. Upstream launches its spells from the area's `Pos`, the map's corner
+(`core/Scriptable/Scriptable.cpp:837–860`). `OHBRSET`, the "clear the arena" spell of
+`OHBARE2.BCS`, took 22 ticks to reach the party. By then the script had placed Elgia and her
+guards, and the spell destroyed them too. Port deviation (owner directive, AREACAST-1), in the
+Enhanced Editions: a spell cast by an area starts at its target. If the script used an instant form
+(`ReallyForceSpell` and its relatives) and the projectile affects an area, it goes off before the
+script's next action.
+
 ## 5. Motion: `DoStep` (`core/Projectile.cpp:681–792`)
 
 The path carries one node per pixel. Per call:
@@ -519,7 +529,18 @@ GetStartOffset(caster)`, replan (:874–889).
   `SetPalette` (:1514–1523); `PEF_TRAIL` → oriented; walls:
   `SetDefaultDuration(duration − GameTime)` + `SetSound(P_HOLD, AreaSound)`
   (:1532–1534), else PlayOnce; VEF (not bare vvc) added to the area
-  (:1540–1544); BG2 comet `SPCOMEX1` twin hack (:1548–1555).
+  (:1540–1544). BG2:EE ships two VEF files, SPCOMEX and FDAWNX, and both leave the version blank.
+  `VEFObject.cpp:241` refuses them; the port reads them (rule 25, VEFSIG-1).
+  **Port deviation (rule 25, VEFMOVE-1):** `Projectile.cpp:1503` moves the animation out of its
+  wrapper and adds the empty wrapper to the area. The wrapper then makes a new animation at the map's
+  corner, untinted and looping. In BG2:EE that hid the centre of the Symbol spells, the holy and unholy
+  areas, the ice glyph and the time trap. The port leaves the
+  animation in the wrapper, as `AddTrail` does, and gives the wrapper the blast's position.
+  **Port deviation (rule 25, VEFPLAY-1):** upstream drops an effect of several parts (`Projectile.cpp:1505`),
+  and its VEF class could not play one: no part is placed, the whole ends with its first part, and type
+  0 is read as a BAM where IESDP and the files mean a sound. The port plays each part once at the
+  effect's position (length 0 means to its end), and the effect ends with its last part. SPCOMEX is
+  Comet: two animations. FDAWNX is False Dawn: a sun and a sound. BG2 comet `SPCOMEX1` twin hack (:1548–1555).
 - `GetNextExplosionState` (:1715–1805): null Extension → EXPIRED; StopSound +
   UpdateChildren (:1721–1722); delay ticks and for LINE re-runs LineTarget
   every 5 GameTime (:1725–1734); explosion-count decrement (:1738–1739);

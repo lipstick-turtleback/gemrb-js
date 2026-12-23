@@ -75,10 +75,15 @@ test("r1578: PlayWalkSound — gate, roll, terrain fallback, suffix, 8-char trun
 	a.playWalkSound();
 	// terrain wins; SOUNDFOLDERS not set here → suffix = char(1 + 0x60) = 'a'; len 7 < 8 → slice(0,8) + 'a'
 	assert.deepEqual(played[0][0], "TerrSnda", "terrain sound + letter suffix, 8-char base");
-	assert.equal(a.Timers.nextWalkSound, (1000 + 500) >>> 0, "uint32(thisTime + length) (:4714)");
+	assert.equal(a.Timers.nextWalkSound, 1500, "thisTime + length (:4714)");
 
 	a.playWalkSound(); // ms still 1000 < 1500 → gated
 	assert.equal(played.length, 1, "nextWalkSound gate (:4684–4685)");
+
+	// WALKSOUND-1: the host's calendar clock does not fit 32 bits, and the step must still end first
+	const today = mkActor({ ms: 1_798_000_000_000, walkCount: 1, walkSound: "STONE", terrain: "" });
+	for (let i = 0; i < 5; i++) today.a.playWalkSound();
+	assert.equal(today.played.length, 1);
 
 	const b = mkActor({
 		ms: 2000,

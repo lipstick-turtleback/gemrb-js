@@ -73,7 +73,7 @@ adjustment uses 4/10 of a round. BG2:EE's `gametime.2da` gives
 `ROUND_SECONDS` 6 at 15 ticks per second, so the round is 90
 ticks and the cast is 36 ticks. The scripted cast takes that
 round from the clock rather than from a constant
-(`core/Scriptable/Scriptable.js:1314`), so the oracle and the
+(`core/Scriptable/Scriptable.js:1332`), so the oracle and the
 port agree; 24 ticks is what the same header would cost on a
 4-second round. The spellbook's browser instant path takes
 neither countdown. On the scripted projectile path a self effect

@@ -1944,7 +1944,19 @@ export function displayMisc(svc, pc, area = recordsTextArea) {
 	const xpShare = totalPartyExp ? Math.trunc(((stat.KillsTotalXP ?? 0) * 100) / totalPartyExp) : 0;
 	svc.TextArea_Append(area, delimitedText(svc, 11951, `${xpShare}%`, 0));
 
-	// :899–904 — and of the kill count
-	const killShare = totalCount ? Math.trunc(((stat.KillsTotalCount ?? 0) * 100) / totalCount) : 0;
+	// :900–904 — and of the kill count. The guard is TotalPartyExp, not TotalCount (PST-SAVE-7):
+	// kills worth no XP show 0%. With XP but no counted kills the oracle divides by zero and the
+	// Python raises; the port shows 0% and says why (rule 12).
+	let killShare = 0;
+	if (totalPartyExp) {
+		if (totalCount) killShare = Math.trunc(((stat.KillsTotalCount ?? 0) * 100) / totalCount);
+		else
+			Log(
+				LogLevel.WARNING,
+				"iwd2/GUIREC",
+				"party has {} kill XP but no counted kills: the kill share divides by zero upstream (GUIREC.py:902)",
+				totalPartyExp,
+			);
+	}
 	svc.TextArea_Append(area, delimitedText(svc, 11952, `${killShare}%`, 0));
 }

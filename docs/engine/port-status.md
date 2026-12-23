@@ -10,10 +10,10 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **92.5%** (131,760 / 142,384 must-port LOC).
+- **Realistic structural coverage:** **92.5%** (131,824 / 142,448 must-port LOC).
 - **Remaining structural work:** **10,624 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
-- **Open verification findings:** **92 rows** (0 P0 · 1 P1 · 10 P2 · 23 P3 · 51 P4 · 7 P5) across 56 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **59 rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 35 P4 · 5 P5) across 38 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -23,21 +23,21 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | --- | --- |
 | Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
 | Oracle lines of code | 191,580 |
-| Must-port files (kind port + parser) | 372 (142,384 LOC) |
-| Faithful counterparts done (ported + verified) | 325 files · 73,334 LOC · **51.5%** |
+| Must-port files (kind port + parser) | 374 (142,448 LOC) |
+| Faithful counterparts done (ported + verified) | 327 files · 73,398 LOC · **51.5%** |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 69,050 LOC · 48.5% |
 | Not started | 0 files · 0 LOC |
 | Host seams (GUI/Video/Audio boundaries) | 71 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 49 files — reasons in the ledger |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 47 files — reasons in the ledger |
 
 <details><summary>Status vocabulary</summary>
 
-`not-started` (17) → `partial` (63) → `ported` (110) → `verified` (273).
+`not-started` (15) → `partial` (63) → `ported` (110) → `verified` (275).
 
-- `not-started` (17) — no body yet
+- `not-started` (15) — no body yet
 - `partial` (63) — behavioral coverage exists, no structural 1:1 counterpart
 - `ported` (110) — faithful counterpart
-- `verified` (273) — ported + unit tests pinning the law
+- `verified` (275) — ported + unit tests pinning the law
 - `done` (29) — host-side counterpart finished (seam/replaced records; same weight as ported)
 
 </details>
@@ -48,7 +48,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure | LOC | % of must-port |
 | --- | --- | --- |
-| **Realistic done** (full files + assessed partial slices) | 131,760 | **92.5%** |
+| **Realistic done** (full files + assessed partial slices) | 131,824 | **92.5%** |
 | Remaining (realistic) | 10,624 | 7.5% |
 | · of which unassessed partials (0 files, counted as 0 above) | 0 | 0.0% |
 
@@ -70,15 +70,15 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/SDLVideo/SDL20Video.cpp` | **47.9%** | 90% | 1,121 |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 56% | 8,677 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 51% | 3,372 |
-| `core/Interface.cpp` | **52.1%** | 99% | 4,291 |
+| `core/Interface.cpp` | **51.7%** | 99% | 4,291 |
 | `core/Game.cpp` | **52.5%** | 99% | 2,621 |
 | `core/Scriptable/InfoPoint.cpp` | **53.1%** | 99% | 260 |
 | `core/Scriptable/Door.cpp` | **54.4%** | 99% | 388 |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.4%** | 57% | 1,256 |
 | `core/EffectQueue.cpp` | **58.1%** | 99% | 2,520 |
+| `core/Map.cpp` | **59%** | 99% | 3,517 |
 | `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,904 |
-| `core/Map.cpp` | **59.2%** | 99% | 3,517 |
-| `plugins/SDLVideo/SDLVideo.cpp` | **60.2%** | 90% | 498 |
+| `plugins/SDLVideo/SDLVideo.cpp` | **59.6%** | 90% | 498 |
 | `core/GameData.cpp` | **61.4%** | 99% | 1,114 |
 | `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,687 |
 | `core/Scriptable/Movable.cpp` | **61.9%** | 99% | 993 |
@@ -86,7 +86,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/Projectile.cpp` | **64.9%** | 99% | 2,257 |
 | `core/Spellbook.cpp` | **64.9%** | 99% | 1,156 |
 | `core/Inventory.cpp` | **65.5%** | 99% | 2,236 |
-| `core/GUI/GameControl.cpp` | **65.9%** | 99% | 2,930 |
+| `core/GUI/GameControl.cpp` | **66.1%** | 99% | 2,930 |
 
 Clearing a `SHALLOW`/`FEATURE-DROP`/`STUB` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).
 
@@ -150,8 +150,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 92 open row(s) in [`found-issues.md`](found-issues.md)
-   (10 of them P2) are proven differences against the oracle in code this table counts as
+   **Third gap — known divergences:** 59 open row(s) in [`found-issues.md`](found-issues.md)
+   (5 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
 
@@ -240,7 +240,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,809 | 11 | 2 | 0 | 0 | 83.1% |
 | 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,904 | 3 | 6 | 0 | 0 | 11.3% |
 | 6 | Projectiles & animation law | 36 | 11,975 | 32 | 4 | 0 | 0 | 74.8% |
-| 7 | Host seams (GUI/Video/Audio boundaries, input) | 124 | 29,311 | 43 | 4 | 0 | 77 | 23.9% |
+| 7 | Host seams (GUI/Video/Audio boundaries, input) | 124 | 29,311 | 45 | 4 | 0 | 75 | 24.1% |
 | 8 | Campaign, variants & leftovers | 95 | 27,999 | 91 | 3 | 0 | 1 | 45.5% |
 
 ## Pending work queue (prioritized)
@@ -402,13 +402,13 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-385 source→target mappings: 260 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+440 source→target mappings: 315 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ### Open verification findings
 
-**92 open rows** (0 P0 · 1 P1 · 10 P2 · 23 P3 · 51 P4 · 7 P5) across 56 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**59 open rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 35 P4 · 5 P5) across 38 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

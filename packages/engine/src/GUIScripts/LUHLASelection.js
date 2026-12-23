@@ -149,6 +149,11 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	const buttons = Array.from({ length: list.length < 25 ? 24 : 25 }, (_, i) =>
 		window.getControl(i),
 	);
+	// Port addition (HLA-SPARE-1): BG2:EE authors the 25th slot and a second plate button (43)
+	// in GUIREC:8. LUHLASelection.py:141–144 skips the slot for a list under 25 and nothing ever
+	// names the button, so an empty frame and a blank button that does nothing stayed on screen.
+	if (list.length < 25) window.getControl(24)?.setVisible(false);
+	if (ee) window.getControl(43)?.setVisible(false);
 	const vars = getGuiDictionary();
 	// LUHLASelection.py:27 initializes the offset. Reset it on each open so
 	// a previous long list cannot offset the next character's short list.

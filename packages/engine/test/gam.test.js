@@ -52,6 +52,18 @@ test("saved area fallback uses PlayMode triples only for nine-row STARTARE table
 		),
 		"AR0010",
 	);
+	// PR57-4: the joined slot is compared, not the stored word (0xffff joins the first free slot)
+	const viewed = (npcAreaViewed) =>
+		resolveSavedGameArea(
+			{
+				version: "GAMEV2.0",
+				npcAreaViewed,
+				party: [{ partyOrder: 0xffff, area: "ar0010" }],
+			},
+			{ loadTable: () => six, getDictionary: () => 0 },
+		);
+	assert.equal(viewed(0xffff), "AR0000", "no member has slot 0xffff");
+	assert.equal(viewed(0), "AR0010", "the member joined as the first");
 	assert.throws(
 		() =>
 			resolveSavedGameArea(

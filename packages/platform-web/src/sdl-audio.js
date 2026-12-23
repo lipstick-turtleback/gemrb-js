@@ -15,6 +15,9 @@
 //   like the OS mixer, outside GemRB's own volume law).
 // - Autoplay: a context starts suspended until a user gesture. `resume()` is the host's
 //   hook for the first pointer/key event; SDL's Emscripten backend resumes the same way.
+//   Until then a timer pulls the device and drops the bytes (SDL_emscriptenaudio.c, SDL 2.30:
+//   `silenceTimer`), so sounds end on time. Without it they held all channels until the first
+//   click: "No free channels available" for each new sound, then a burst of stale ones (AUTOPLAY-1).
 
 import { createSDL } from "@grb/sdl";
 
@@ -74,8 +77,14 @@ export function createSDLAudio(opts = {}) {
 		gain.connect(context.destination);
 	}
 	let node = null;
+	let silenceTimer = null;
+	const stopSilence = () => {
+		if (silenceTimer !== null) clearInterval(silenceTimer);
+		silenceTimer = null;
+	};
 	/** Detach the script processor so it stops pulling the device (one output at a time). */
 	const closeNode = () => {
+		stopSilence();
 		if (!node) return;
 		node.onaudioprocess = null;
 		try {
@@ -122,6 +131,7 @@ export function createSDLAudio(opts = {}) {
 					return false;
 				}
 				node.onaudioprocess = (e) => {
+					stopSilence(); // the node runs, so the stand-in is not needed any more
 					const out = e.outputBuffer;
 					const frames = out.length;
 					const bytes = pull(frames * channels * 2);
@@ -134,6 +144,10 @@ export function createSDLAudio(opts = {}) {
 					}
 				};
 				node.connect(gain);
+				if (context.state === "suspended") {
+					const period = (size / context.sampleRate) * 1000;
+					silenceTimer = setInterval(() => pull(size * channels * 2), period);
+				}
 				return true;
 			},
 			close: closeNode,
@@ -157,6 +171,7 @@ export function createSDLAudio(opts = {}) {
 			applyGain();
 		},
 		close() {
+			closeNode();
 			SDL.setAudioHost(null);
 			context?.close?.().catch((err) => log("debug", `close: ${err?.message ?? err}`));
 		},

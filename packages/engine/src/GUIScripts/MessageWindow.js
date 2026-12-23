@@ -77,7 +77,8 @@ function mwBackgroundName(size, pack, isAnyEE) {
 	if (guiw) return base;
 	if (pack === "GUIW08") return `${base}8`;
 	if (pack === "GUIW10") return `${base}0`;
-	if (isAnyEE) return `${base}9`; // "GUIW13" … "GUIW20", 1160-px wide
+	// "GUIW13" … "GUIW20", 1160-px wide; an unnamed pack must not fall in here (MWIN-ART-1).
+	if (isAnyEE && pack) return `${base}9`;
 	Log(LogLevel.ERROR, "GUI", "MWinBG: unexpected window pack {}", pack);
 	return null;
 }
@@ -167,6 +168,66 @@ export function onLoad(svc) {
 	return bindMessageWindow(win, svc);
 }
 
+/** Lift a colour until its strongest channel is readable on the dark pane; the hue stays. */
+export function legible(color, floor = 170) {
+	const top = Math.max(color.r, color.g, color.b);
+	if (top >= floor) return color;
+	if (top === 0) return new Color(floor, floor, floor, color.a);
+	const lift = (channel) => Math.round((channel * floor) / top);
+	return new Color(lift(color.r), lift(color.g), lift(color.b), color.a);
+}
+
+/** DisplayMessage's `[color=X]Name - [/color][p]` (DisplayMessage.cpp:23–28). */
+const NAME_MARKUP = /\[color=([0-9A-F]{8})\]([^[\]]*) - \[\/color\]/g;
+
+/**
+ * Port deviation (owner directive 2026-12-23): the Enhanced Editions' log as the original draws it
+ * (_expected_look_/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
+ * readable name colours, and space between the text and the frame. GemRB prints 14 px text against
+ * the edge and takes names straight from the clothing palette, which is often almost black. A pack
+ * without the LOGTEXT/LOGNAME fonts (boot.js MESSAGE_LOG_FONTS) keeps upstream's look.
+ */
+export function styleMessageArea(area, svc) {
+	const text = svc.getFont?.("LOGTEXT");
+	const name = svc.getFont?.("LOGNAME");
+	if (!text || !name) return false;
+	if (area.style) return true; // the HUD mount binds the same window again
+	let gap = ""; // an empty line that waits for the message after it
+	area.style = {
+		markup: (line) => {
+			// A dialogue ends with a bare line break (DialogHandler.cpp:267,298,428). Shown at once
+			// it pushed the last line half out of the closed log (MSGLOG-GAP-1).
+			if (line === "\n") {
+				gap = "\n";
+				return "";
+			}
+			const named = line.replace(NAME_MARKUP, (_all, color, speaker) => {
+				const lifted = legible(new Color(Number.parseInt(color, 16)));
+				const hex = lifted.packed().toString(16).padStart(8, "0").toUpperCase();
+				return `[cap][color=${hex}]${speaker}: [/color][/cap]`;
+			});
+			// A message ends in a line break, so the pane scrolled to an empty row and the closed
+			// log, one row high, cut its only line. The break goes between messages instead.
+			const started = area.textContainer.contents.length > 0;
+			const lead = started ? `\n${gap}` : "";
+			gap = "";
+			return lead + (named.endsWith("\n") ? named.slice(0, -1) : named);
+		},
+		color: (color, attr) => (attr === COLOR_TYPE.SELECTED ? legible(color) : color),
+		optionPrefix: (number) => `${number}. `,
+	};
+	area.setFont(text, 0);
+	area.setFont(name, 1);
+	area.setColor(new Color(0xd7d7beff), COLOR_TYPE.NORMAL); // colors.2da LIGHT_GREY
+	area.setColor(new Color(0xf0503cff), COLOR_TYPE.OPTIONS);
+	// The frame art covers the top 5 px of the authored area. Below it the closed window has 25 px:
+	// one 22-px line and the margins, so nothing of the line above shows.
+	const { x, y, w, h } = area.frame;
+	area.setFrame(new Region(x, y + 5, w, h - 5));
+	area.setMargins({ ...area.getMargins(), top: 2, bottom: 1, left: 8 });
+	return true;
+}
+
 /** Bind the message pane (MessageWindow.py:22–79,177–245).
  * svc: { game, getImage, getSprite?, hasResource?, isAnyEE?, isBG2OrEE?, getWindowPack,
  *        GetView } — the last is upstream's view-alias lookup (`GemRB.GetView`).
@@ -198,6 +259,8 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 	// (GUIDefines.py:70,72) into TA_COLOR_OPTIONS/TA_COLOR_HOVER.
 	area.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);
 	area.setColor(new Color(0xffffffff), COLOR_TYPE.HOVER);
+
+	if (svc.isAnyEE) styleMessageArea(area, svc);
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);
@@ -308,6 +371,11 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		} else if (gsFlags & GS.DIALOG) {
 			mtaRestoreSize = size;
 			setMWSize(GS.LARGEDIALOG, gsFlags); // a dialogue is running: maximum size
+			// Port deviation (rule 25; DLGVIEW-1): the camera went to the speaker before this window
+			// grew, and both its centre and how far it may pass the map's lower edge depend on the
+			// window's height (GameControl.cpp:1743–1746,1776). The window then covered the speaker.
+			if (svc.aimDialogCamera) svc.aimDialogCamera();
+			else Log(LogLevel.WARNING, "GUI", "the dialog camera cannot aim again: no service for it");
 		} else if (size === GS.SMALLDIALOG) {
 			contract.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, BitOp.OR);
 		}

@@ -19,17 +19,19 @@
  *
  * Usage (always through the memory guard, rule 22):
  *   npm run chu:live
+ *   npm run chu:live -- --outcomes --pack GUIW10
  *   npm run chu:live -- --extended
  *   npm run chu:live -- --layouts  (all addressable IDs through the script service)
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
  * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
- *        (default GUIW10), --panel NAME (repeatable), --no-clicks,
+ *        (default: the one the engine picks for the size), --size WxH (default: the
+ *        game's own frame), --panel NAME (repeatable), --no-clicks,
  *        --area ARE (default AR0601, the area the panels are opened over),
  *        --crop x,y,w,h (render one strip at 1:1 instead of the whole window)
  *
- * Outputs: <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
+ * Outputs: <out>/hud.png (the bare HUD), <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
  *          <out>/report.json, <out>/summary.txt
  */
 
@@ -50,32 +52,37 @@ import {
 	Region,
 	WindowFlags,
 } from "@grb/engine";
-import { openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
+import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
 import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
+import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
 import { CREItem } from "../packages/engine/src/core/Inventory.js";
 import { ADIRF } from "../packages/engine/src/core/Map.js";
 // The spellbook openers are module-level in the GUI scripts, not re-exported by the
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
 import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
 import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
+import { openStoreService } from "../packages/engine/src/GUIScripts/GUISTORE.js";
+import { IE } from "../packages/engine/src/includes/ie_stats.js";
 import {
 	getContainerItem,
 	getSlotItem,
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
+import { checkOutcomes, checkStore } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
 	out: "grb-tmp/chu-live",
-	pack: "GUIW10",
+	size: `${GAME_FRAME.w}x${GAME_FRAME.h}`,
 });
 const outDir = resolve(String(args.out));
-const pack = String(args.pack);
 const doClicks = !args.noClicks; // parseArgs camel-cases `--no-clicks`
 
-const harness = await openHarness({ root: args.root });
+const [width, height] = String(args.size).split("x").map(Number);
+const harness = await openHarness({ root: args.root, width, height });
 const { engine, video, screenBuffer, screen } = harness;
+const pack = String(args.pack ?? engine.getWindowPack());
 
 /* ------------------------- real data on the party ------------------------- */
 
@@ -85,6 +92,11 @@ const prepared = prepareHudWindowManager(engine, {
 	getScreenSize: () => screen,
 	gameControl: engine.control,
 });
+// The host sizes the game viewport to its drawing surface. Unsized, it keeps boot's 32767×32767,
+// and the Save page's preview draw asked for two 4 GB stencil buffers (CHU-LIVE-MEM-1).
+engine.control.setFrameSize(screen.w, screen.h);
+engine.control.viewport.x = 0;
+engine.control.viewport.y = 0;
 await engine.loadCampaignTemplate();
 // The BG2 test-zone catalogue uses AR0601 for the scripted HUD pages. The
 // MapControl and the inventory ground slots both expect a running area.
@@ -98,24 +110,37 @@ area.fillExplored(true); // Use the Explore action's engine path to show the map
 const pc =
 	engine.game.npcs.find((actor) => actor.creResRef.toUpperCase() === "JAHEIR7") ??
 	engine.createPartyMember({ classId: 2, level: 9, name: "FIGHTER" });
+// Match JoinParty's allegiance change for an actor from the campaign template.
+pc.setBase(IE.IE_EA, IE.EA_PC);
 engine.game.joinParty(pc);
 engine.game.selectPCSingle(pc.InParty);
 
 // The spellbook panels need a caster with real SPL resources, so the party also
 // holds a mage and a cleric; the panel list selects the right one per window.
-const { CREKnownSpell } = await import("@grb/engine");
+const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import("@grb/engine");
 const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
 for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
-	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 2 /* IE_SPELL_TYPE_WIZARD */));
+	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_WIZARD));
 engine.game.joinParty(mage);
 const cleric = engine.createPartyMember({ classId: 3, level: 9, name: "CLERIC" });
 for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
-	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, 0, 1 /* IE_SPELL_TYPE_PRIEST */));
+	cleric.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_PRIEST));
 engine.game.joinParty(cleric);
+// Character generation sets the party reputation (BGCommon.py:25–27, REPSTART; bg2/Game.py:134
+// uses 100). The harness skips chargen, and JoinParty copied the first member's IE_REPUTATION
+// (Game.cpp:471), which the campaign CRE leaves at 0. At 0, GUISTORE's `reputation // 10 - 1`
+// reads the REPMODST default column, so every store quote came out ten times its price.
+engine.game.setReputation(100);
+if (args.outcomes) {
+	if (args.layouts || args.extended || args.panel || !doClicks)
+		throw new Error("--outcomes requires a standalone HUD");
+	for (let i = 0; i < 3; i++)
+		engine.game.joinParty(engine.createPartyMember({ classId: 2, level: 6, name: "Fighter" + i }));
+}
 let sorcerer;
 if (args.extended) {
 	sorcerer = engine.createPartyMember({ classId: 19, level: 9, name: "SORCERER" });
-	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, 2));
+	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
 	engine.game.joinParty(sorcerer);
 }
 // Game::MovePCs uses the regular area transfer path and sets each actor's map.
@@ -163,7 +188,7 @@ const windows = await openHudCanvas(
 		// The host's HUD facade: only these four names are read through it, and an
 		// audit needs none of them to do anything (no DOM, no portrait strip).
 		hud: {
-			closeTop: () => manager?.closeTopWindow?.(),
+			closeTop: () => windows.closeTop(),
 			locatePortrait: () => {},
 			giveItem: () => {},
 			invoke: () => {},
@@ -263,6 +288,14 @@ const describe = (control) => {
 };
 
 const windowCount = () => manager.windows.length;
+
+/** Distance of a window from the middle of the screen; null when centred (to a pixel). Every
+ * window but the panels pinned to the edges belongs there (WindowPosition.Center). */
+const offCentre = (win) => {
+	const dx = Math.round(win.frame.x + win.frame.w / 2 - screen.w / 2);
+	const dy = Math.round(win.frame.y + win.frame.h / 2 - screen.h / 2);
+	return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? null : { dx, dy };
+};
 
 /** Whole-window fingerprint: a click that repages or refills a window changes
  * controls other than the one pressed, so an effect is only visible across all. */
@@ -368,6 +401,14 @@ async function clickSweep(firstWin, panel, reopen = null) {
 		// windows are closed so the rest of the panel is still swept. Stopping here left
 		// every later control untested (the options panel reached 6 of its 12).
 		const opened = manager.windows.filter((w) => !openBefore.has(w));
+		if (opened.length)
+			row.opened = opened.map((w) => ({
+				id: w.windowId,
+				pack: w.firstScriptingRef?.()?.scriptingGroup?.(),
+				w: w.frame.w,
+				h: w.frame.h,
+				offCentre: offCentre(w),
+			}));
 		for (const w of opened) w.close?.();
 		manager.destroyClosedWindows?.();
 		if (manager.windows.some((w) => !openBefore.has(w))) {
@@ -412,6 +453,29 @@ const panels = [
 	{ name: "options", open: (s) => openOptionsWindow(s) },
 ];
 if (args.extended) panels.push(...extendedPanels(pc, mage, cleric, sorcerer, selectPartyMember));
+/** One store page: `ref` is opened as the game does, then its footer tab is pressed. */
+const storePage = (name, ref, tab, before) => ({
+	name,
+	open: async (s) => {
+		engine.game.partyGold = 50000;
+		before?.(s);
+		await windows.openStore(ref);
+		// The store remembers its last page; an unknown tab would keep the wrong one on screen.
+		if (tab && !openStoreService(tab, s)) throw new Error(`${ref} has no page '${tab}'`);
+		return getScriptingView("WIN_TOP", 0);
+	},
+});
+if (args.extended && !args.layouts && !args.outcomes)
+	panels.push(
+		storePage("storeBuy", "ROGER", "buy"),
+		storePage("storeSteal", "ROGER", "steal"),
+		storePage("storeIdentify", "ROGER", "identify"),
+		storePage("storeCures", "BHELM", "cures"),
+		storePage("storeDonate", "BHELM", "donate"),
+		storePage("storeDrinks", "BINNKEEP", "drinks"),
+		storePage("storeRooms", "BINNKEEP", "rooms"),
+		storePage("storeBag", "BAG02", null, (s) => openInventoryWindow(s)),
+	);
 const only = args.panel ? [].concat(args.panel) : null;
 
 if (only)
@@ -421,11 +485,23 @@ if (only)
 // The hidden options panel toggles Strref On and other global settings.
 // Keep button interactions within a scenario, then restore the boot values
 // in place so controls retain the dictionary they were bound to.
+// The bare HUD (portraits, actions, messages) before any panel covers it.
+// EndLoadScreen closes LOADWIN through a 500 ms SetTimer (bg2/LoadScreen.py), and the
+// harness clock does not run, so close it here as the timer would.
+if (!args.layouts) {
+	getScriptingView("LOADWIN", 0)?.close();
+	manager.destroyClosedWindows?.();
+	await render("hud.png");
+}
 const dictionary = getGuiDictionary();
 const initialVars = new Map(dictionary);
 const report = [];
 const summary = [];
-if (args.layouts) {
+if (args.outcomes) {
+	report.push(...checkOutcomes(harness, windows, manager, svc, pack, mage));
+	report.push(...(await checkStore(windows, manager, engine, pack)));
+	for (const r of report) summary.push(`${r.window}.${r.id} ${r.expect} ${r.error ?? "passed"}`);
+} else if (args.layouts) {
 	if (only || args.extended || !doClicks)
 		throw new Error("--layouts runs independently of panel options");
 	report.push(...(await replayLayouts(harness, svc, manager, events)));
@@ -434,7 +510,7 @@ if (args.layouts) {
 		summary.push(`${row.pack}[${row.index}] id=${row.windowId} ${status}`);
 	}
 }
-for (const panel of args.layouts ? [] : panels) {
+for (const panel of args.layouts || args.outcomes ? [] : panels) {
 	if (only && !only.includes(panel.name)) continue;
 	for (const win of [...manager.windows]) win.close?.();
 	manager.destroyClosedWindows?.();
@@ -453,6 +529,7 @@ for (const panel of args.layouts ? [] : panels) {
 			pack: win.firstScriptingRef?.()?.scriptingGroup?.(),
 			w: win.frame.w,
 			h: win.frame.h,
+			offCentre: offCentre(win),
 			controls: win.controls?.size ?? 0,
 		};
 		await render(`${panel.name}-before.png`);
@@ -479,6 +556,15 @@ for (const panel of args.layouts ? [] : panels) {
 		summary.push(`${panel.name.padEnd(10)} FAILED: ${error.message}`);
 	}
 	report.push(entry);
+}
+
+for (const entry of report) {
+	const seen = [entry.window, ...(entry.clicks?.rows ?? []).flatMap((row) => row.opened ?? [])];
+	for (const win of seen)
+		if (win?.offCentre)
+			summary.push(
+				`off centre: ${entry.panel} ${win.pack ?? "?"}:${win.id} ${win.w}x${win.h} by ${win.offCentre.dx},${win.offCentre.dy}`,
+			);
 }
 
 await writeOut(resolve(outDir, "report.json"), JSON.stringify(report, null, 2));

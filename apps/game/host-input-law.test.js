@@ -16,9 +16,12 @@ test("W15-11: no host 'l' log shortcut — keymap.ini owns L (Quick Load=L); r23
 	assert.doesNotMatch(main, /guiKey === "l"/);
 });
 
-test("W15-12: edge scrolling is switched off through the config, never by writing the control", () => {
-	assert.doesNotMatch(main, /gc\.edgeScrollOffset\s*=/);
-	assert.match(main, /eng\.config\.EdgeScrollOffset = /);
+test("EDGE-SCROLL-1: edge scrolling is the engine's own; the host only reports a pointer that left", () => {
+	assert.doesNotMatch(main, /edgeScrollOffset\s*=/i);
+	assert.match(main, /"pointerleave", \(\) => gc\.setPointerOverWorld\(false\)/);
+	// RV58-3: the step per frame follows the loop's own cap, not a rate measured at start
+	assert.match(main, /CapFPS: MAX_FPS/);
+	assert.match(main, /FRAME_MS = 1000 \/ MAX_FPS/);
 });
 
 test("W15-13: F1–F12 reach the engine's GEM_FUNCTIONX button hotkeys, not a host shortcut", () => {
@@ -61,4 +64,11 @@ test("HIN-1/2: no host page turns DOM mouse or key events into engine events its
 	}
 	assert.doesNotMatch(main, /params\.get\("video"\)|get\("video"\)/, "no ?video= driver switch");
 	assert.match(chuHarness, /createSDLInput\(video\.SDL, canvas\)/);
+});
+
+test("UE-PI-2: the host paints no world dim — the modal shadow is WindowManager::DrawWindows' (WindowManager.cpp:694–705)", () => {
+	// The removed stand-in drew a full-canvas black rect at alpha 136 whenever a top or modal
+	// window was open, doubling the engine's HALFTRANS shadow under modals.
+	assert.doesNotMatch(main, /a:\s*136\b/);
+	assert.doesNotMatch(main, /if \(isWorldInputBlocked\(\)\) \{\s*\/\/ "#0008"/);
 });

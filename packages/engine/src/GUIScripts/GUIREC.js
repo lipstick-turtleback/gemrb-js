@@ -10,6 +10,7 @@ import { BitOp, strtosigned, validSignedNumber } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
+import { glyphState } from "../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
@@ -61,6 +62,7 @@ import { openLevelUpWindow } from "./LevelUp.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
 import { hasSpell } from "./Spellbook.js";
+import { RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -137,8 +139,13 @@ function openInformationWindow(actor, services) {
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
 	const weapon = favouriteResource(stats.FavouriteWeapons);
-	set(0x10000007, spell ? text(gameData.getSpell(spell, true)?.SpellName) : "");
-	set(0x10000008, weapon ? text(gameData.getItem(weapon, true)?.getItemName(true)) : "");
+	// GemRB_GetPCStats (GUIScript.cpp:5751–5766) frees what it reads for each favourite.
+	const favSpell = spell ? gameData.getSpell(spell, true) : null;
+	set(0x10000007, favSpell ? text(favSpell.SpellName) : "");
+	if (favSpell) gameData.freeSpell(favSpell, spell, false);
+	const favWeapon = weapon ? gameData.getItem(weapon, true) : null;
+	set(0x10000008, favWeapon ? text(favWeapon.getItemName(true)) : "");
+	if (favWeapon) gameData.freeItem(favWeapon, weapon, false);
 
 	for (const [key, amount, percent] of PARTY_STATS) {
 		let total = 0;
@@ -328,6 +335,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 
 	displayAC(pc, window, 0x10000028, svc);
+	updateStatDetails(window, pc, svc, RECORD_DETAILS); // port addition (RECBOX-1)
 
 	const hpNow = window.getControl(0x10000029);
 	if (hpNow) {
@@ -572,7 +580,7 @@ function getEffectIcons(pc, levelDiff, svc) {
 			return typeSetStats(stats, pc, svc);
 		}
 		for (const ch of effects) {
-			const cycle = ch.charCodeAt(0) - 66;
+			const cycle = glyphState(ch.charCodeAt(0));
 			const ref = stateTable.queryFieldAsStrRef?.(String(cycle), "DESCRIPTION");
 			if (ref === undefined || ref < 0) {
 				Log(

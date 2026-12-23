@@ -36,7 +36,7 @@ import {
 	overrideDefaultVoiceSet,
 } from "./GUICommon.js";
 import { openPortraitWindow } from "./GUIPortraitCommon.js";
-import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
+import { colorStatsFromPC, openPaperDollWindow, saveStats } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
 
@@ -126,11 +126,45 @@ export function openCustomizeWindow(actor, services) {
 	const close = () => window.close();
 	const done = bindButton(window, 7, getString(11973), close);
 	done?.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED) (:101)
-	const cancel = bindButton(window, 8, getString(13727), close);
+	// Port deviation (rule 25; CUSTOMIZE-CANCEL-1): upstream closes here and notes "FIXME: this
+	// should revert changes I assume" (:111); each sub-page has already written to the character.
+	const revertChanges = customizeSnapshot(actor, services);
+	const cancel = bindButton(window, 8, getString(13727), () => {
+		revertChanges();
+		close();
+	});
 	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape (:105)
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
 	return window;
+}
+
+/** What the customise sub-pages can change on `actor`; the answer puts back whatever differs. */
+function customizeSnapshot(actor, services) {
+	const colors = Object.keys(colorStatsFromPC(actor)).map((stat) => [
+		stat,
+		actor.getBase?.(Number(stat)),
+	]);
+	const { LargePortrait, SmallPortrait } = actor;
+	const voice = actor.getSoundFolder?.();
+	const script = actor.getScript?.(SCR.CLASS, true);
+	const bioSlot = bioStrRefSlot(services);
+	const bioRef = actor.getVerbalConstant?.(bioSlot);
+	// A character's own biography is edited in place, under the same reference.
+	const bioText = bioRef === undefined ? "" : services.getString(bioRef);
+	return () => {
+		if (actor.LargePortrait !== LargePortrait) actor.setPortrait(LargePortrait, 1);
+		if (actor.SmallPortrait !== SmallPortrait) actor.setPortrait(SmallPortrait, 2);
+		const changed = colors.filter(([stat, color]) => actor.getBase?.(Number(stat)) !== color);
+		if (changed.length)
+			saveStats(Object.fromEntries(changed), actor, services.gs?.hasFeature ?? null);
+		if (actor.getSoundFolder?.() !== voice) actor.setSoundFolder(voice);
+		if (actor.getScript?.(SCR.CLASS, true) !== script)
+			actor.setScript(script || "none", SCR.CLASS, true);
+		if (bioRef === undefined) return;
+		if (actor.getVerbalConstant(bioSlot) !== bioRef) actor.StrRefs[bioSlot] = bioRef;
+		if (services.getString(bioRef) !== bioText) services.createString?.(bioRef, bioText);
+	};
 }
 
 /** RevertBiography's strref (GUIRECCommon.py:308–321): IWD2 reads the class's stock

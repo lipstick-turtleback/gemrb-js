@@ -11,7 +11,7 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 > (`Interface.cpp:408`) whenever no dev URL parameter is present, and
 > `apps/game/boot-entry.js:21` sets `pregame` only when there is no `?save=`, `?debug=1`,
 > `?hero=random` or `?chargen=0`. The dev parameters still arm the `DevStart` chain in
-> its place (`apps/game/main.js:897–911`). The authoritative implementation checklist
+> its place (`apps/game/main.js:967–981`). The authoritative implementation checklist
 > for the original opening and the separate debug-party mode is
 > [authored-start-plan.md](authored-start-plan.md). The historical round-936
 > summary below describes the sandbox entry and does not establish current campaign
@@ -23,7 +23,7 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 
 1. Pick/mount a game root (folder) → the resource pipeline indexes `chitin.key` + BIFs +
    override/data (`createGameSources`, already ported at
-   `packages/engine/src/core/Resources/game-sources.js:299`).
+   `packages/engine/src/core/Resources/game-sources.js:296`).
 2. The engine reads resources through **platform proxies** (the strict
    [platform interface](../platform-interface.md)): filesystem, compression, video, input,
    time, ui — and audio, which was a **no-op seam** when this list was written and is a real
@@ -35,11 +35,11 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 ## Explicitly skipped for now (owner)
 
 > **Status, 2026-12-14 — the first two bullets have shipped.** Movies play: the host builds
-> `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:200`, wired at
-> `:500–505`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
+> `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:236`, wired at
+> `:553–558`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
 > the ported `SDLAudio` plugin (`packages/engine/src/plugins/SDLAudio`) and the web device
-> (`createSDLAudio`, `apps/game/main.js:188`, `:506`), with the music loop pausing at
-> `:871–872`. [Decisions](../decisions.md) already records the same correction for
+> (`createSDLAudio`, `apps/game/main.js:226`, `:558`), with the music loop pausing at
+> `:907–908`. [Decisions](../decisions.md) already records the same correction for
 > [authored-start-plan](authored-start-plan.md), which carried the identical stale sentence.
 > The directive below stays as the reason the seams were kept — the audio seam is still the
 > only device-agnostic path — not as the current state. The third bullet is still the rule.
@@ -170,9 +170,9 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > (`packages/engine/src/plugins/CHUImporter/CHUImporter.js`) through the video seam
 > ([platform interface](../platform-interface.md) ·
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
-> in `apps/game/gui-window.js:166` (`prepareHudWindowManager`, which attaches `GameControl`
-> as a `gameWin` subview) and `:378` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:821`) and container loot (`:1236–1238`, `:1248`) are engine-drawn windows, not DOM
+> in `apps/game/gui-window.js:173` (`prepareHudWindowManager`, which attaches `GameControl`
+> as a `gameWin` subview) and `:385` (`openHudCanvas`); dialogue
+> (`apps/game/main.js:875`) and container loot (`:1276–1278`, `:1288`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.

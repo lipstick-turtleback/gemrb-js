@@ -28,7 +28,7 @@ import {
 } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
-import { FogMapData, FogPoint } from "./FogRenderer.js";
+import { CELL_SIZE, FogMapData, FogPoint } from "./FogRenderer.js";
 import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
@@ -36,7 +36,13 @@ import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
 import { BitOp, GFFlags, WB } from "./globals.js";
 import { IniSpawn } from "./IniSpawn.js";
-import { AUTOPAUSE, getConfig, checkItemType as interfaceCheckItemType } from "./Interface.js";
+import {
+	AUTOPAUSE,
+	getConfig,
+	checkItemType as interfaceCheckItemType,
+	getGameControl as interfaceGetGameControl,
+	inCutSceneMode as interfaceInCutSceneMode,
+} from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -135,6 +141,14 @@ const DEBUG_SHOW_HEIGHTMAP = 0x80;
 const DEBUG_SHOW_LIGHTMAP = 0x0100;
 const DEBUG_SHOW_MAPS_ALL =
 	DEBUG_SHOW_LIGHTMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_SEARCHMAP;
+/**
+ * Is this IE_DONOTJUMP value a bird's? Port deviation (rule 25, CAGE-DRAW-1): Map.cpp:1053 and
+ * :1348 test `& DNJ_BIRD`, which either bit passes. Opcode 184 sets DNJ_FIT alone on creatures
+ * placed in tight spots, so the caged animals of AR0700 were drawn over their bars and through
+ * the fog. GameControl.cpp:1431 and Actor.cpp:4304 compare with the whole value, as this does.
+ */
+const isBird = (value) => (value & DNJ.BIRD) === DNJ.BIRD;
+
 const DEBUG_SHOW_WALLS = 0x0200;
 const DEBUG_SHOW_WALLS_ANIM_COVER = 0x0400;
 const DEBUG_SHOW_WALLS_ALL = DEBUG_SHOW_WALLS | DEBUG_SHOW_WALLS_ANIM_COVER;
@@ -324,6 +338,27 @@ function warnNoTileGrid(map) {
 	);
 }
 
+/**
+ * core->GetGameControl() (Interface.h:530), as every Map.cpp call site reads it: the map's
+ * seam, then the game's, then the one control `StartGameControl` stored
+ * (Interface.cpp:701–710). UE-WR-3: an unset seam used to read `undefined` and silently
+ * drop the DF_FREEZE_SCRIPTS gate, the NPCBump limb and the fog/draw gates.
+ */
+function mapGameControl(map, game = map.game) {
+	return (
+		map.services?.gameControl ??
+		(game ?? map.game)?.services?.gameControl ??
+		interfaceGetGameControl()
+	);
+}
+
+/** core->InCutSceneMode() (Interface.cpp:2452–2463) over the resolved control: the facade's
+ * own method where it has one, else the Interface law over the GameControl itself. */
+function mapInCutSceneMode(control) {
+	if (typeof control?.inCutSceneMode === "function") return control.inCutSceneMode();
+	return interfaceInCutSceneMode(() => control);
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
@@ -447,7 +482,7 @@ export class AreaMap extends Scriptable {
 			this.clearSearchMapFor(actor); // Map.cpp:1782 frees the feet-circle slot
 			actor.setMap(null); // Map.cpp:1784 remove the area reference
 			actor.AreaName = ""; // Map.cpp:1785 ResRef::Reset
-			this.objectStencils.delete(actor); // Map.cpp:1786
+			this.forgetStencil(actor); // Map.cpp:1786
 			// Map.cpp:1788–1790: a store-held actor must survive for the save (JS: GC)
 		}
 		this.actors.splice(idx, 1); // Map.cpp:1793 remove from the area's list
@@ -852,8 +887,8 @@ export class AreaMap extends Scriptable {
 		if (hasPCs) this.update();
 		else this.processActions();
 
-		const control = this.services.gameControl ?? game.services.gameControl;
-		if (control?.getDialogueFlags?.() & DF_FREEZE_SCRIPTS) return;
+		const control = mapGameControl(this, game);
+		if (control?.getDialogueFlags?.() & DF_FREEZE_SCRIPTS) return; // Map.cpp:472
 		if (!game.isTimestopActive()) game.timestopper = null;
 		const time = game.Ticks;
 		const runQueue = this.runQueue;
@@ -1002,7 +1037,7 @@ export class AreaMap extends Scriptable {
 			actor.updatePosCounter(lastPos.equals(actor.Pos));
 			if (
 				actor.Timers.lastPosTicks > 10 &&
-				(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
+				mapInCutSceneMode(control) &&
 				!actor.validTarget(GA.CAN_BUMP, null, game)
 			)
 				this.#applyNPCBump(actor, game);
@@ -1599,6 +1634,11 @@ export class AreaMap extends Scriptable {
 			return false;
 		}
 		const end = Math.min(range, MAX_VISIBILITY); // Explore::MaxVisibility
+		// Map.cpp:3034–3035 declares `tile` and `fogTile` once and reassigns them per sample;
+		// so does the port (ALC-4, audit-render-perf-2026-12-19), instead of two objects per
+		// sample. Both are read within the sample only (querySearchMap, Bitmap.setPoint).
+		const tile = new SearchmapPoint(0, 0);
+		const fogTile = new FogPoint(0, 0);
 		let explored = false;
 		let p = explore.VisibilityPerimeter;
 		while (p--) {
@@ -1607,8 +1647,12 @@ export class AreaMap extends Scriptable {
 			let sidewall = false;
 			let fogOnly = false;
 			for (let i = 0; i < end; i++) {
-				const tile = pos.add(explore.VisibilityMasks[i][p]);
-				const fogTile = new FogPoint(tile);
+				const mask = explore.VisibilityMasks[i][p];
+				tile.x = pos.x + mask.x; // pos + VisibilityMasks[i][p] (Map.cpp:3049)
+				tile.y = pos.y + mask.y;
+				// FogPoint(tile) (Map.cpp:3050): the navmap origin, C++ int division by the cell
+				fogTile.x = ((tile.x * SEARCHMAP_TILE_WIDTH) / CELL_SIZE) | 0;
+				fogTile.y = ((tile.y * SEARCHMAP_TILE_HEIGHT) / CELL_SIZE) | 0;
 				if (!los) {
 					if (this.exploreTile(fogTile, fogOnly)) explored = true;
 					continue;
@@ -1649,12 +1693,12 @@ export class AreaMap extends Scriptable {
 
 	/** UpdateFog (Map.cpp:3086–3118). */
 	updateFog() {
-		const control = this.services.gameControl ?? this.game?.services.gameControl;
+		const control = mapGameControl(this);
 		// Map.cpp:3089 fills the visible bitmap only when not in cutscene mode. The port
 		// used to bail out entirely when the map had no fog bitmap and forward to a seam no
 		// host provides, which also skipped the actor/exploration/spawn half below — so
 		// TriggerSpawn never fired on such a map (r1707). Guard only the fill.
-		if (!(control?.inCutSceneMode?.() ?? control?.inCutscene?.())) {
+		if (!mapInCutSceneMode(control)) {
 			if (this.visibleBitmap) this.visibleBitmap.fill(0);
 			else this.#noFogBitmap();
 		}
@@ -2025,12 +2069,11 @@ export class AreaMap extends Scriptable {
 			// hosts without a writable TLK override still render (r1457 wiring).
 			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly, this.services);
 			note.text = textOrStrref;
-			note.unknowns = unknowns;
+			if (unknowns) note.unknowns = [...unknowns]; // else the ctor's `garbage {}` zeros
 			const ref = this.services?.updateString?.(ieStrRef.INVALID, textOrStrref);
 			if (typeof ref === "number" && ref !== ieStrRef.INVALID) note.strref = ref >>> 0;
 		} else {
 			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
-			note.unknowns = unknowns;
 		}
 		this.removeMapNote(point);
 		this.mapnotes.push(note);
@@ -2066,8 +2109,10 @@ export class AreaMap extends Scriptable {
 			const cell = cells[i];
 			// GemRB's VEF wrapper keeps the orientation of a standalone VVC
 			// when passed -1 (VEFObject.cpp:127–130).
-			if (cell.updateDrawingState?.(cell.Orientation ?? -1)) cells.splice(i, 1);
-			else i++;
+			if (cell.updateDrawingState?.(cell.Orientation ?? -1)) {
+				cells.splice(i, 1);
+				this.forgetStencil(cell.getSingleObject?.() ?? cell);
+			} else i++;
 		}
 	}
 
@@ -2127,7 +2172,7 @@ export class AreaMap extends Scriptable {
 		while (containerCount--) {
 			const c = containers[containerCount];
 			if (this.tileMap?.cleanupContainer?.(c)) {
-				this.objectStencils?.delete(c);
+				this.forgetStencil(c);
 				continue;
 			}
 			itemcount += c.inventory.getSlotCount();
@@ -2309,7 +2354,7 @@ export class AreaMap extends Scriptable {
 		}
 		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
-		const gc = this.services.gameControl;
+		const gc = mapGameControl(this, game);
 		if (
 			this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) &&
 			(gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS
@@ -2407,7 +2452,7 @@ export class AreaMap extends Scriptable {
 						// apparently birds and the dead are always visible
 						visible =
 							this.isVisible(actor.Pos) ||
-							Boolean(actor.Modified[IE.IE_DONOTJUMP] & DNJ.BIRD) ||
+							isBird(actor.Modified[IE.IE_DONOTJUMP]) ||
 							Boolean(actor.InternalFlags & IF.REALLYDIED);
 						if (visible) {
 							let flags = this.setDrawingStencilForScriptable(actor, viewport);
@@ -2460,6 +2505,7 @@ export class AreaMap extends Scriptable {
 					);
 					if (endReached) {
 						this.vvcCells.splice(scaidx, 1);
+						this.forgetStencil(sca.getSingleObject?.() ?? sca);
 					} else {
 						vd.setStencilBuffer(this.wallStencil);
 						const t = this.getLighting(sca.Pos);
@@ -2554,6 +2600,27 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
+	/**
+	 * objectStencils.erase (Map.cpp:1786, 2069, 3149, 3208). Upstream's VideoBufferPtr gives the
+	 * buffer back to the driver when its owner goes (Video.cpp:76–78); here that has to be said.
+	 * Port addition (rule 21; STENCILFREE-1): upstream forgets only actors and containers, so every
+	 * spell effect and projectile that passed a wall kept its buffer until the area was left.
+	 */
+	forgetStencil(object) {
+		const pair = this.objectStencils?.get(object);
+		if (!pair) return;
+		this.objectStencils.delete(object);
+		this.videoDriver().destroyBuffer(pair[0]);
+	}
+
+	/** The buffer half of `delete map` (Game.cpp:817): the wall masks go with the area. */
+	releaseBuffers() {
+		for (const object of [...(this.objectStencils?.keys() ?? [])]) this.forgetStencil(object);
+		if (this.wallStencil) this.videoDriver().destroyBuffer(this.wallStencil);
+		this.wallStencil = null;
+		this.stencilViewport = new Region();
+	}
+
 	/** SetDrawingStencilForObject (Map.cpp:1292–1341): the shared wall stencil, or a
 	 * per-object one when the object is both behind and in front of walls. */
 	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
@@ -2566,7 +2633,13 @@ export class AreaMap extends Scriptable {
 		if (behindWall && inFrontOfWall) {
 			// a custom stencil when both behind and in front of a wall
 			const pair = this.objectStencils.get(object);
-			if (pair?.[1].rectInside(objectRgn)) stencil = pair[0]; // still good
+			if (pair?.[1].rectInside(objectRgn)) {
+				stencil = pair[0]; // still good
+				// Port deviation (rule 25, CAGE-STENCIL-1): the buffer's origin is a screen position,
+				// and upstream leaves the one it was made at. After a scroll, a creature that stays
+				// inside its old box looked its walls up in the wrong place and was drawn over them.
+				stencil.setOrigin(new Point(pair[1].x - viewPortOrigin.x, pair[1].y - viewPortOrigin.y));
+			}
 			if (!stencil) {
 				const stencilRgn = new Region(
 					objectRgn.x - viewPortOrigin.x,
@@ -2604,8 +2677,8 @@ export class AreaMap extends Scriptable {
 	/** SetDrawingStencilForScriptable (Map.cpp:1343–1392). */
 	setDrawingStencilForScriptable(scriptable, vp) {
 		if (scriptable.Type === ScriptableType.ST_ACTOR) {
-			// birds are never occluded (any DNJ_BIRD bit: Map.cpp:1348 tests `& DNJ_BIRD`)
-			if (scriptable.getStat(IE.IE_DONOTJUMP) & DNJ.BIRD) return BlitFlags.NONE;
+			// birds are never occluded (Map.cpp:1348)
+			if (isBird(scriptable.getStat(IE.IE_DONOTJUMP))) return BlitFlags.NONE;
 		}
 		const bbox = toRegion(scriptable.drawingRegion());
 		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;
@@ -2651,7 +2724,11 @@ export class AreaMap extends Scriptable {
 	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
 		const bbox = toRegion(anim.drawingRegion());
 		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
-		const p = new Point(anim.Pos.x + anim.XOffset, anim.Pos.y - anim.ZOffset + anim.YOffset);
+		// a composite VEF has no offsets of its own (VEFPLAY-1); Map.cpp:1111 passes null there
+		const p = new Point(
+			anim.Pos.x + (anim.XOffset ?? 0),
+			anim.Pos.y - (anim.ZOffset ?? 0) + (anim.YOffset ?? 0),
+		);
 		if (
 			anim.SequenceFlags &
 			4 /* IE_VVC_HEIGHT (ScriptedAnimation.h:60; was 2 = LIGHTSPOT until r1325) */
@@ -3119,7 +3196,7 @@ export class AreaMap extends Scriptable {
 				this.#mergePiles(c, othercontainer);
 				// remove now empty pile immediately
 				if (this.tileMap?.cleanupContainer?.(c)) {
-					this.objectStencils?.delete(c);
+					this.forgetStencil(c);
 				}
 			}
 		}
@@ -3273,7 +3350,7 @@ export class AreaMap extends Scriptable {
 					}
 				}
 				this.tileMap?.cleanupContainer?.(c);
-				this.objectStencils?.delete(c);
+				this.forgetStencil(c);
 			}
 		}
 		// 3. reset living neutral actors to their HomeLocation (mirroring original behaviour)
@@ -3543,6 +3620,7 @@ export class AreaMap extends Scriptable {
 				i = at < 0 ? i + 1 : at + 1;
 			} else {
 				if (at >= 0) this.projectiles.splice(at, 1);
+				this.forgetStencil(pro);
 				i = at >= 0 ? at : i + 1;
 			}
 		}

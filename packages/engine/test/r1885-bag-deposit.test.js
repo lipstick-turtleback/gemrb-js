@@ -13,6 +13,7 @@ import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, getMainLogLevel, setMainLogLevel } from "../src/core/Logging/Logging.js";
 import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { onDragItem, putItemInBag } from "../src/GUIScripts/InventoryCommon.js";
+import { SClassID } from "../src/includes/SClassID.js";
 import { isDraggingItem } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SWORD = { ItemResRef: "SW1H01", Usages: [1, 0, 0], Flags: 0 };
@@ -137,10 +138,11 @@ test("putItemInBag: a family switch cannot change the message a bag refusal prod
 	}
 });
 
-test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream raises, :141–143)", () => {
-	// The bag slot holds the container; the cursor holds the sword. The deposit drops the
-	// sword into the slot (successful addSlotItem releases the drag op), which empties the
-	// cursor — and upstream's next line dereferences `GetSlotItem (0,0)` on None.
+/**
+ * Drop the sword from the cursor onto the bag slot through OnDragItem. `storeExists` is
+ * the `.sto` probe behind `GemRB.GetItem(...)["Function"] & ITM_F_CONTAINER`.
+ */
+function dropOnBag({ storeExists }) {
 	const lines = [];
 	addLogWriter({
 		writeLogMessage(msg) {
@@ -194,7 +196,9 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 			getItemSound: () => null,
 			freeItem: () => {},
 			getItem: (ref) => ({
+				Name: ref,
 				ItemType: 5,
+				extHeaders: [],
 				ItemExcl: 0,
 				ItemIcon: "ISW1H01",
 				getWeaponHeader: () => null,
@@ -205,6 +209,8 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 			getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 			getBAMSprite: () => null,
 			loadTable: () => null,
+			// GemRB.GetItem's CAN_STUFF needs the bag's .sto (GUIScript.cpp:9199–9200)
+			exists: (ref, type) => storeExists && ref === "BAG01" && type === SClassID.IE_STO_CLASS_ID,
 		},
 		itemTypes: { canUseItemType: () => SLOT.INVENTORY, checkItemType: () => true },
 		displaymsg: { displayStringRef: () => {}, displayConstantString: () => {} },
@@ -220,7 +226,15 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 	};
 	dragItem(SWORD, gs.gameData);
 	onDragItem(svc, { value: 4 });
+	setMainLogLevel(previous);
+	return { lines, globals, gs };
+}
 
+test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream raises, :141–143)", () => {
+	// The bag slot holds the container; the cursor holds the sword. The deposit drops the
+	// sword into the slot (successful addSlotItem releases the drag op), which empties the
+	// cursor — and upstream's next line dereferences `GetSlotItem (0,0)` on None.
+	const { lines, globals, gs } = dropOnBag({ storeExists: true });
 	assert.equal(isDraggingItem(gs), false, "the deposit consumed the cursor");
 	assert.deepEqual(globals, [], "the disguise block never ran (upstream raised before it)");
 	assert.ok(
@@ -228,5 +242,17 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 		"the abort is logged (rule 12)",
 	);
 	assert.equal(getCurrentStore(), null, "and the bag store was closed on the way");
-	setMainLogLevel(previous);
+});
+
+test("OnDragItem: a bag-type item without a .sto is no container, so no store session opens (INV-36)", () => {
+	// InventoryCommon.py:120–122 tests the GetItem dict's Function bit, which needs a bag
+	// item type AND `gamedata->Exists(resref, IE_STO_CLASS_ID)` (GUIScript.cpp:9199–9200).
+	// The port's bare `checkItemType(item, SLOT_BAG)` took the bag branch here anyway.
+	const { lines, gs } = dropOnBag({ storeExists: false });
+	assert.ok(
+		!lines.some((line) => /cursor was consumed before the trailing drop/.test(line)),
+		"the deposit branch never ran, so the trailing drop is reached normally",
+	);
+	assert.equal(isDraggingItem(gs), false, "the plain :146 DropDraggedItem placed the sword");
+	assert.equal(getCurrentStore(), null, "no bag store was ever entered");
 });

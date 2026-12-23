@@ -26,7 +26,7 @@ At entry mark a new traversability cache frame, scan for **any nonzero InParty**
 | No            | Yes         | Empty              | Return                                              |
 | No            | No          | Any                | Return                                              |
 
-Read `DF_FREEZE_SCRIPTS` **after** the area pass. If set, return immediately. A text screen opened by the area can thus prevent an actor from starting a cutscene on this update. [Dialogue](../scripting/dialog.md) starts with `DF_IN_DIALOG` and ORs in freeze when `(dlg.Flags & 7) == 0` (DialogHandler.cpp:114–126,172). For example flags 8 request freeze and flags 9 do not. Check the actual control flags because other operations may already have set them. Cutscene mode separately filters script slot evaluation (Scriptable/Scriptable.cpp:278–286). Existing orders can still drain on an eligible owner.
+Read `DF_FREEZE_SCRIPTS` **after** the area pass. If set, return immediately. A text screen opened by the area can thus prevent an actor from starting a cutscene on this update. [Dialogue](../scripting/dialog.md) starts with `DF_IN_DIALOG` and ORs in freeze when `(dlg.Flags & 7) == 0` (DialogHandler.cpp:114–126,172). For example flags 8 request freeze and flags 9 do not. Check the actual control flags because other operations may already have set them. Cutscene mode separately filters script slot evaluation (Scriptable/Scriptable.cpp:278–286). Existing orders can still drain on an eligible owner. The port reads the control as `core->GetGameControl()` does at every Map.cpp site: the map's seam, then the game's, then the control `StartGameControl` stored (Interface.cpp:701–710). The cutscene checks (stuck-actor NPCBump, Map.cpp:553; the fog fill, Map.cpp:3089) go through `Interface::InCutSceneMode` (Interface.cpp:2452–2463). An unset seam therefore no longer drops these gates (UE-WR-3, r2181). Pathing without a game still resolves immediately, because every `Game` builds its own scheduler (Game.js).
 
 If execution continues, follow Map.cpp:476–646 in order.
 
@@ -161,6 +161,13 @@ means the sender's position for actor and area senders. For the demo opening, fo
 [cutscene runner](../scripting/cutscenes.md). The [BG2:EE fixture](../../../tests/scripting/cutscenes.bg2ee.test.js)
 checks the separate Enhanced Edition resources.
 
+### A creature record without a creature
+
+"Lounge Guard 1" of `OH8100` is marked as stored in the area, with a size of 0. It is the only such
+record in the 423 areas of BG2:EE. Upstream reads the empty block and drops the guard
+(`plugins/AREImporter/AREImporter.cpp:1101–1111`). Port deviation (owner directive, ARE-CRESIZE-1):
+a size of 0 means the named creature file, like the other four guards.
+
 ### Active engine region mounting
 
 The active ARE importer now adds decoded info points to the engine `TileMap`
@@ -218,7 +225,7 @@ regions. The law, now ported end to end:
    `FindPC(1)` when forced. The port keeps all three pieces: `Interface::GameLoop`
    is `gameLoop` in `core/Interface.js` (`:2226–2236`), the control is the real
    `core/GUI/GameControl.js` `changeMap` (`:600–638`), and the boot loop passes
-   that live control (`boot.js:7626`), so `changeMap` still runs before
+   that live control (`boot.js:7874`), so `changeMap` still runs before
    `game.updateScripts()` in the same order.
 4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
    synchronously. The browser cache may not hold it yet, so both
@@ -284,7 +291,7 @@ and `RestorePartyLocations`, including forced uncached return trips. The focused
 travel/escape tests cover those paths. `TeleportParty` remains headless-only because the shipped `action.ids` does not
 define the symbol (452 symbols in BG2:EE, BG:EE and IWD:EE alike; measured
 2026-12-14), so no script can name it and only the headless tests reach the
-handler at `ActionLinks.js:3234–3244`. The forced AR0603 probe completed
+handler at `ActionLinks.js:3262–3272`. The forced AR0603 probe completed
 preparation, map load, party transfer and selection, but headless Chromium then
 stopped delivering animation frames while every host suspension gate was clear
 and the engine was unpaused. A manually delivered frame completed the host

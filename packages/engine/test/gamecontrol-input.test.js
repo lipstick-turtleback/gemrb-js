@@ -159,6 +159,59 @@ test("OnMouseOver/UpdateCursor: the actor under the mouse picks the attack, talk
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_WALK, "the map's own cursor");
 });
 
+test("one jump of the mouse onto a creature is enough to click it (HOVER-LAG-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const { gc } = setup({ actors: [neutral] });
+	move(gc, 20, 90);
+	// the order of EventMgr: the window manager's OnMouseOver first, the global monitor after
+	gc.onMouseOver({ pos: { x: 100, y: 50 }, x: 100, y: 50 });
+	gc.onGlobalMouseMove({ pos: { x: 100, y: 50 }, buttonStates: 0 });
+	gc.willDraw();
+	assert.equal(gc.getLastActor(), neutral);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
+});
+
+test("a tap reaches what is under it without a motion before it (HOVER-TAP-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [neutral, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	click(gc, 100, 50);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
+	assert.ok(
+		generated.some(({ target }) => target === neutral),
+		"the party member goes to talk",
+	);
+	// and the ground tapped next is the ground, not the creature seen last
+	generated.length = 0;
+	click(gc, 20, 90);
+	assert.equal(gc.getLastActor(), null);
+	assert.ok(!generated.some(({ target }) => target === neutral));
+	// a mouse: the motion, the press and the release all come before the next frame picks a cursor
+	generated.length = 0;
+	gc.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+	gc.onMouseOver({ pos: { x: 100, y: 50 }, x: 100, y: 50 });
+	click(gc, 100, 50);
+	assert.ok(generated.some(({ target }) => target === neutral));
+});
+
+test("a creature that walks on before the click leaves no talk mode behind (STICKY-MODE-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game } = setup({ actors: [neutral, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	move(gc, 100, 50);
+	neutral.Pos = new Point(180, 90);
+	click(gc, 100, 50);
+	assert.equal(gc.targetMode, TargetMode.None);
+	// a mode the player chose waits for its target
+	gc.setTargetMode(TargetMode.Talk);
+	click(gc, 100, 50);
+	assert.equal(gc.targetMode, TargetMode.Talk);
+});
+
 test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor", () => {
 	const door = {
 		Type: 4,
@@ -522,4 +575,26 @@ test("KEYS-FOCUS-1: an unbound key sends its uppercased character code to SendHo
 	assert.deepEqual(gc.hotKeys, [0x41, 0x41], "towupper('a') === 'A' === 65");
 	gc.onKeyPress({ keycode: 0x002c, character: 0x2c }, 0); // "," — not a special key
 	assert.equal(gc.hotKeys.at(-1), 0x2c, "a non-letter passes through unchanged");
+});
+
+test("EDGE-SCROLL-1: the view stops at once when the pointer leaves the window, keys keep scrolling", () => {
+	const { gc } = setup();
+	gc.services.getMouseScrollSpeed = () => 10;
+	const moves = [];
+	gc.moveViewportTo = (p) => {
+		moves.push([p.x, p.y]);
+		return true;
+	};
+	gc.onGlobalMouseMove({ x: 0, y: 50, buttonStates: 0 });
+	gc.willDraw();
+	assert.deepEqual(moves.splice(0), [[-10, 0]], "held at the left edge");
+	gc.setPointerOverWorld(false);
+	gc.onGlobalMouseMove({ x: -40, y: 50, buttonStates: 0 }); // the crossing point is reported last
+	gc.willDraw();
+	assert.deepEqual(moves, []);
+	gc.scrollKeysActive = 1;
+	gc.isReceivingEvents = () => true;
+	gc.vpVector = new Point(-7, 0);
+	gc.willDraw();
+	assert.deepEqual(moves, [[-7, 0]]);
 });

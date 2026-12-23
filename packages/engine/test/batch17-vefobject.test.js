@@ -11,6 +11,7 @@ import test from "node:test";
 import {
 	MemoryStream,
 	Point,
+	Region,
 	ScriptedAnimation,
 	Table,
 	VEFObject,
@@ -84,13 +85,13 @@ test("Load2DA builds entries from the table rows (VEFObject.cpp:169–199)", () 
 
 // ── LoadVEF ─────────────────────────────────────────────────────────────────
 
-const buildVEF = () => {
+const buildVEF = (signature = "VEF V1.0") => {
 	const bytes = [];
 	const str = (s, n) => {
 		for (let i = 0; i < n; i++) bytes.push(i < s.length ? s.charCodeAt(i) : 0);
 	};
 	const u32 = (v) => bytes.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
-	str("VEF V1.0", 8);
+	str(signature, 8);
 	u32(24); // offset1 (header = 8 + 16)
 	u32(1); // count1
 	u32(24 + 224); // offset2
@@ -114,6 +115,15 @@ test("LoadVEF parses the binary schedule (VEFObject.cpp:226–256)", () => {
 	assert.equal(vef.entries[0].resourceName, "ANIM");
 	assert.equal(vef.entries[0].length, 100);
 	assert.equal(vef.entries[0].type, VEFTypes.VVC);
+});
+
+test("LoadVEF takes the blank version of BG2:EE's own two files (VEFSIG-1)", () => {
+	const vef = new VEFObject(null, { game: game(0) });
+	vef.loadVEF(buildVEF("VEF "));
+	assert.equal(vef.entries.length, 1);
+	const other = new VEFObject(null, { game: game(0) });
+	other.loadVEF(buildVEF("VEF V2.0"));
+	assert.equal(other.entries.length, 0, "another version is still refused");
 });
 
 test("LoadVEF rejects a bad signature (VEFObject.cpp:236)", () => {
@@ -161,4 +171,103 @@ test("Draw dispatches to the queued entries (VEFObject.cpp:150–167)", () => {
 	vef.updateDrawingState(0);
 	vef.draw(null, null, 0, 0);
 	assert.equal(drawn, 1);
+});
+
+// ── a VEF file's parts (VEFPLAY-1) ──────────────────────────────────────────
+
+/** A file with `parts`: [type, resource, start, length]. */
+const buildParts = (parts) => {
+	const bytes = new Uint8Array(24 + parts.length * 224);
+	const view = new DataView(bytes.buffer);
+	bytes.set([0x56, 0x45, 0x46, 0x20]);
+	view.setUint32(8, 24, true);
+	view.setUint32(12, parts.length, true);
+	view.setUint32(16, bytes.length, true);
+	parts.forEach(([type, resource, start = 0, length = 0], i) => {
+		const at = 24 + i * 224;
+		view.setUint32(at, start, true);
+		view.setUint32(at + 8, length, true);
+		view.setUint32(at + 12, type, true);
+		for (let c = 0; c < resource.length; c++) bytes[at + 16 + c] = resource.charCodeAt(c);
+	});
+	return new MemoryStream("parts.vef", bytes);
+};
+
+const partsEffect = (parts, ends = {}) => {
+	const clock = game(100);
+	const played = [];
+	const made = {};
+	const vef = new VEFObject(null, {
+		game: clock,
+		audio: {
+			settings: { configPresetByChannel: (channel, pos) => ({ channel, x: pos.x, y: pos.y }) },
+			playback: { play: (ref, config) => played.push([ref, config]) },
+		},
+		gamedata: {
+			getScriptedAnimation: (ref) => {
+				if (ref === "MISSING") return null;
+				made[ref] = {
+					...mockSca(),
+					setPos: (p) => {
+						made[ref].at = [p.x, p.y];
+					},
+					playOnce: () => {
+						made[ref].once = true;
+					},
+					updateDrawingState: () => clock.gameTime >= (ends[ref] ?? Number.POSITIVE_INFINITY),
+					drawingRegion: () => new Region(300, 400, 50, 60),
+				};
+				return made[ref];
+			},
+		},
+	});
+	vef.loadVEF(buildParts(parts));
+	vef.Pos = new Point(320, 440);
+	return { vef, clock, played, made };
+};
+
+test("A VEF file plays each part once at the effect's place, sound included", () => {
+	const { vef, clock, played, made } = partsEffect(
+		[
+			[1, "LIGHT"],
+			[0, "BOOM"],
+		],
+		{ LIGHT: 130 },
+	);
+	assert.equal(vef.updateDrawingState(-1), false);
+	assert.deepEqual(made.LIGHT.at, [320, 440]);
+	assert.equal(made.LIGHT.once, true, "length 0 plays to the end instead of ending at once");
+	assert.deepEqual(played, [["BOOM", { channel: 18, x: 320, y: 440, loop: false }]]);
+	assert.deepEqual({ ...vef.drawingRegion() }, { ...new Region(300, 400, 50, 60) });
+	clock.gameTime = 129;
+	assert.equal(vef.updateDrawingState(-1), false);
+	assert.equal(played.length, 1, "the sound is not repeated");
+	clock.gameTime = 130;
+	assert.equal(vef.updateDrawingState(-1), true, "over with its last part");
+});
+
+test("A VEF file's other parts go on when one ends or is missing", () => {
+	const { vef, clock } = partsEffect(
+		[
+			[1, "SHORT"],
+			[1, "LONG"],
+			[1, "MISSING"],
+			[1, "LATE", 20, 10],
+		],
+		{ SHORT: 105, LONG: 110 },
+	);
+	const drawn = () => vef.drawQueue.map((entry) => entry.resourceName);
+	assert.equal(vef.updateDrawingState(-1), false);
+	assert.deepEqual(drawn(), ["SHORT", "LONG"]);
+	clock.gameTime = 105;
+	assert.equal(vef.updateDrawingState(-1), false);
+	assert.deepEqual(drawn(), ["LONG"]);
+	clock.gameTime = 110;
+	assert.equal(vef.updateDrawingState(-1), false, "one part has yet to start");
+	assert.deepEqual(drawn(), []);
+	clock.gameTime = 120;
+	assert.equal(vef.updateDrawingState(-1), false);
+	assert.deepEqual(drawn(), ["LATE"]);
+	clock.gameTime = 131;
+	assert.equal(vef.updateDrawingState(-1), true, "its ten ticks are up");
 });

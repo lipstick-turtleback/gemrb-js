@@ -2367,6 +2367,64 @@ function face(actor, other) {
 	return true;
 }
 
+/**
+ * Port addition (owner directive 2026-12-23, The Black Pits): where the hero's death does not end the
+ * game (team rule), a conversation meant for the dead hero goes to the first living member in the same
+ * area. Upstream refuses it, and a won arena fight then never ends: OHBARE1.BCS opens Dennaton's
+ * closing talk with Player1 only, and the raise (OHBRAISE) comes after that talk.
+ */
+function standInForFallenHero(sender, action, game, runtime) {
+	if (game?.protagonistMode !== 2 /* ProtagonistMode.Team (Game.h:51) */) return null;
+	if (!runtime.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) return null;
+	const hero = game.getPC(0, false);
+	const isDown = (pc) => Boolean(pc.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE);
+	if (!hero || !isDown(hero)) return null;
+	if (runtime.matching.getStoredActorFromObject(sender, action, 0) !== hero) return null;
+	const area = hero.getCurrentArea();
+	const standIn = game.pcs.find((pc) => !isDown(pc) && pc.getCurrentArea() === area) ?? null;
+	if (standIn)
+		Log(
+			LogLevel.MESSAGE,
+			"GameScript",
+			"{} answers for the fallen hero (Sender: {})",
+			standIn.getName(),
+			sender.getScriptName(),
+		);
+	return standIn;
+}
+
+/**
+ * Port addition (owner directive 2026-12-23, The Black Pits): a cutscene's talk with [PC] reaches the
+ * nearest living party member in the area even beyond the speaker's sight. Upstream matches [PC] by
+ * sight only (Matching.cpp:96–122); in OHBCUT24.BCS Dennaton stands on a dais about 750 pixels from
+ * where OH8400 lets the party in, so the talk was refused and the cutscene never ended.
+ */
+function partyMemberOutOfSight(sender, action, game, runtime) {
+	if (!runtime.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) return null;
+	if (!runtime.gameControl?.inCutscene?.()) return null;
+	const object = action.objects?.[1];
+	if (!object || object.objectName) return null;
+	const [ea, ...rest] = object.objectFields ?? [];
+	if (ea !== IE.EA_PC || rest.some(Boolean) || object.objectFilters?.some(Boolean)) return null;
+	const area = sender.getCurrentArea?.();
+	let nearest = null;
+	let best = Number.POSITIVE_INFINITY;
+	for (const pc of game?.pcs ?? []) {
+		if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE || pc.getCurrentArea() !== area) continue;
+		const distance = squaredDistance(sender.Pos, pc.Pos);
+		if (distance < best) [nearest, best] = [pc, distance];
+	}
+	if (nearest)
+		Log(
+			LogLevel.MESSAGE,
+			"GameScript",
+			"{} is out of sight of {} and is addressed all the same (cutscene)",
+			nearest.getName(),
+			sender.getScriptName(),
+		);
+	return nearest;
+}
+
 /** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action.
  * The refusal arms and the end-to-end flow are pinned by r1854-gsutils-travel-dialog.test.js
  * and dialog-links.test.js. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js). */
@@ -2374,7 +2432,10 @@ export function beginDialog(sender, action, flags, runtime) {
 	const handler = runtime.dialogHandler;
 	const gameControl = handler?.gameControl;
 	const game = handler?.game ?? runtime.matching?.game;
-	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+	let target =
+		runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD) ??
+		standInForFallenHero(sender, action, game, runtime) ??
+		partyMemberOutOfSight(sender, action, game, runtime);
 	let source = flags & BD.OWN ? target : sender;
 	if (!source) {
 		// GSUtils.cpp:1122–1127 — names the sender, its type and the flags (DMA-2)

@@ -553,8 +553,8 @@ test("ToggleJournalWindow/OpenJournalWindow ask for GUIJRNL window 0 (:77–78)"
 	resetPstJournal();
 	const svc = scene();
 	captureLogs(() => {
-		toggleJournalWindow(null, svc);
-		openJournalWindow(null, svc);
+		toggleJournalWindow(svc);
+		openJournalWindow(svc);
 	});
 	assert.deepEqual(
 		svc.loaded.map(([, id]) => id),

@@ -127,3 +127,4 @@ first:
 - [Rounds 2300–2334: IWD:EE/IWD2 UI, dual-class and level-up, the SDL proxy, the specs merge](decisions/rounds-2300-2334.md)
 - [2026-12-13: documentation navigation, resource lookup and the mechanics handover](decisions/2026-12-13.md) — the entries the living log opened with before the 2026-12-14 waves
 - [2026-12-14, waves two to seventeen](decisions/2026-12-14-waves-two-to-seventeen.md) — the entries those sixteen doc-truthfulness waves wrote, moved out verbatim to keep the living log under its length budget
+- [2026-12-15, waves thirty-one to thirty-eight](decisions/2026-12-15-waves-thirty-one-to-thirty-eight.md) — documentation and gate truthfulness waves, moved out on 2026-12-22

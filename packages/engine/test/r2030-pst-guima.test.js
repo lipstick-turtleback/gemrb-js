@@ -116,7 +116,7 @@ function harness() {
 			return {
 				getRowIndex: (row) => (row === "AR0601" ? 2 : -1),
 				getColumnIndex: (col) => (col === "STRING" ? 1 : -1),
-				queryField: (row, col) => (row === 2 && col === 1 ? "The Hive" : "?"),
+				queryField: (row, col) => (row === 2 && col === 1 ? "22125" : "4294967295"),
 			};
 		},
 		SetMapnote: (x, y, color, text) => notes.push([x, y, color, text]),
@@ -124,8 +124,8 @@ function harness() {
 		getWindow: () => mapWindow,
 	};
 	// SpriteFromPy resolves a resref through getImage/getMosaic/getPicture on the facade.
+	svc.game = { currentArea: "AR0601" };
 	svc.gs = {
-		game: { currentArea: "AR0601" },
 		gameData: null,
 		getMosaic: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 8, h: 8 } }),
 	};
@@ -157,8 +157,8 @@ test("InitMapWindow builds the map around the note editor and reparents the labe
 	// :30 — the Add-Note button is the SET_NOTE switch.
 	assert.equal(win.getControl(1).dictVariable(), "ShowMapNotes");
 	assert.equal(win.getControl(1).value, MapNoteState.SET_NOTE);
-	// :48–52 — the area's MAPNAME row, in the name label.
-	assert.equal(win.getControl(0x10000005).text, "The Hive");
+	// :48–52 — the area's MAPNAME row is a strref, which SetText resolves (GUIScript.cpp:1342).
+	assert.equal(win.getControl(0x10000005).text, "s22125");
 	// :59–60 — the label and the editor live under the map now.
 	assert.equal(win.getControl(0x10000005).superView, map);
 	assert.equal(edit.superView, map);

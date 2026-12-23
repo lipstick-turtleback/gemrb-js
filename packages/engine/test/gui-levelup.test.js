@@ -28,6 +28,7 @@ import {
 	setupSkillsWindow,
 } from "../src/GUIScripts/LUSkillsSelection.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { quiet } from "./helpers/boot-item-arena.js";
 
 test("HLA budget requires expansion data and every multiclass threshold", (t) => {
 	resetCommonTables();
@@ -1002,5 +1003,61 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	);
 	assert.equal(eng.dictionary.get("HLATopIndex"), 0, "another character opens at its own offset");
 	assert.equal(shorter.getControl(0).tooltipText(), label);
+	// HLA-SPARE-1: the 25th slot shows only for a list that needs it, the nameless plate never.
+	assert.equal(tail.isVisible(), true, "a long list uses the 25th slot");
+	assert.equal(shorter.getControl(24).isVisible(), false);
+	assert.equal(shorter.getControl(43).isVisible(), false);
 	shorter.close();
+});
+
+// LEVELUP-TITLE-1 — GUIREC:3 carries a "Character Generation" label under "Level up", which
+// LevelUp.py:70 deletes. Detaching it without clearing its scripting ref made the next
+// level-up of the session delete the dead label and draw both titles.
+test("every level-up of a session deletes the Character Generation title", {
+	skip: process.env.GRB_TEST_EE !== "1",
+}, async (t) => {
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
+		"@grb/engine"
+	);
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+	const manager = new WindowManager();
+	const loadWindow = (id) =>
+		createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+	const titled = (win) => [...win.controls].some((c) => c.controlId === 0x1000007e);
+	const authored = loadWindow(3);
+	assert.ok(titled(authored), "the shipped window carries the title");
+	authored.close();
+	for (const [slot, classId] of [2, 1, 4].entries()) {
+		const pc = eng.createPartyMember({ classId, level: 1, name: `PC${slot}` });
+		eng.game.joinParty(pc);
+		eng.game.selectPCSingle(slot + 1);
+		pc.setBase(IE.IE_XP, 10000);
+		openLevelUpWindow(pc, { ...eng.guiScriptSvc(), loadWindow });
+		const win = manager.modalWindow();
+		assert.equal(titled(win), false, `level-up ${slot + 1} shows one title`);
+		win.close();
+	}
 });

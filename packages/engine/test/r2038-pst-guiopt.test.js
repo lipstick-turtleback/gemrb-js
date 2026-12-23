@@ -460,7 +460,8 @@ test("the video page binds its sliders, checkboxes and the Done/Cancel pair (:94
 	assert.equal(window.getControl(8).vars.Cancel, 1, "and Cancel binds 1 (:130–131)");
 	assert.equal(window.getControl(1).knobStepsCount, 11);
 	assert.equal(window.modal, ModalShadow.Gray);
-	assert.equal(window.focused, window.getControl(7));
+	// OPT53-9: OptDone only makes Done the RETURN default (GUIOPTControls.py:109–116), never focus
+	assert.equal(window.focused, null, "Done is not focused");
 });
 
 test("the gamma sliders re-apply brightness/5 and contrast/20 as they move (:118–121)", () => {

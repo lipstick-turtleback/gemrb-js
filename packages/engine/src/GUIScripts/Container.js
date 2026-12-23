@@ -37,6 +37,7 @@ import {
 	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
+	getItemDict,
 	getSlotItem,
 	getSlots,
 	leaveContainer as leaveCurrentContainer,
@@ -342,8 +343,20 @@ export function openContainerWindow(svc = boundSvc) {
 
 	if (!pst) {
 		const table = svc.gs?.gameData?.loadTable?.("containr", true) ?? null;
+		if (!table) {
+			// Container.py:198 — LoadTable("containr", False, True): noerror is off, so a missing
+			// table raises "Can't find resource" (GUIScript.cpp:581–586) and the rest of
+			// OpenContainerWindow — the Done button, the scroll reset, the first update — never
+			// runs (B-F1). Unreachable on a retail install; ported so the two agree, and logged.
+			Log(
+				LogLevel.ERROR,
+				"Container",
+				"OpenContainerWindow: Can't find resource containr.2da; the window is left without Done",
+			);
+			return window;
+		}
 		const row = container.Type;
-		const rowName = table?.getRowName?.(row);
+		const rowName = table.getRowName?.(row);
 		const sound = rowName != null ? table.queryField(rowName, "SOUND") : undefined;
 		if (sound && sound !== "*") {
 			if (svc.gs.playSound) svc.gs.playSound(sound);
@@ -352,9 +365,6 @@ export function openContainerWindow(svc = boundSvc) {
 		const bam = rowName != null ? table.queryField(rowName, "BAM") : undefined;
 		if (bam && bam !== "*" && typeButton) {
 			setSprites(svc.gs, typeButton, bam, 0, 0, 0, 0, 0);
-		}
-		if (!table) {
-			Log(LogLevel.WARNING, "Container", "containr.2da unavailable — no type sound/art");
 		}
 	}
 
@@ -450,7 +460,7 @@ export function takeItemContainer(svc = boundSvc) {
 export function setItemButton(svc, button, slot, pressHandler, rightPressHandler) {
 	if (!button) return;
 	if (slot) {
-		const item = svc.gs.gameData.getItem(slot.ItemResRef);
+		const item = getItemDict(svc.gs, slot.ItemResRef); // Container.py:277 GemRB.GetItem
 		const identified = slot.Flags & IE_INV_ITEM.IDENTIFIED;
 		setItemIcon(svc.gs, button, slot.ItemResRef, 0);
 

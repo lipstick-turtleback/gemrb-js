@@ -43,7 +43,8 @@ engine objects alive (`INV-36`); `getItemDict` now builds the same dict and `svc
 while the engine-side seams (`actorServices.getItem`, the store session's pricing `getItem`) keep the
 live object — they stand in for C++ callers, not for scripts. The `Function`/`Spell` law
 (`:9164–9202`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
-its two script-side callers.
+its two script-side callers. Since r2168 the script call sites read the dict as well, and
+`PY_BINDINGS.CanUseItemType` frees the item it loads, as `:8967` does.
 
 ## One row is duplicated
 
@@ -54,22 +55,22 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3123–4979`) is one frozen
-object with 278 keys, and `installPythonBindings` (`:4831–4839`) copies every key onto the
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3136–4995`) is one frozen
+object with 278 keys, and `installPythonBindings` (`:5010–5018`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
 | ----------------------------------- | ------: | ----------------------------------------------------------------- |
 | inline arrow `(gs, …) => …`         |     174 | `impl(svc, ...args)` — the facade is the first argument           |
 | bare reference `Name: someFunction` |      39 | same, through the referenced exported function of the same module |
-| string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:4798–4811`)    |
+| string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5021–5034`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
-builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7032`) and the host
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7266`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
-(`:4798–4811`, mirroring upstream's `Missing function: {} from {}` at
+(`:5021–5034`, mirroring upstream's `Missing function: {} from {}` at
 `GUIScript.cpp:13420–13424`).
 
 **The surface is also pinned from the data side** (`guiscript-bindings-census.test.js`, r2122): a
@@ -136,7 +137,7 @@ a known gap changing shape. Seven call sites are counted but not judged (`Delete
 `KNOWN_OVERFLOWS` is empty, and the run fails if the measurement and that table ever disagree, so
 neither a new overflow nor a silent fix can pass. It is empty because the two seams it used to
 name now honour their second argument — `loadTable: (name, silent = true)` and
-`getSpell: (ref, silent = true)` in `boot.js:6669` — and because the third "overflow" was
+`getSpell: (ref, silent = true)` in `boot.js:6890` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
 The test pins the split (174 / 39 / 65, 275 with an arity, the three host-overridable names) so a
@@ -144,7 +145,7 @@ number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to th
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
 A module may also lift a binding out of the facade (`const { getString } = svc;`,
-`GUIScripts/GUISTORE.js:497`, `:689`) and call it unqualified, where a scanner reading only
+`GUIScripts/GUISTORE.js:507`, `:685`) and call it unqualified, where a scanner reading only
 `svc.<Name>(…)` sees nothing. Those sites are **judged now**, under a deliberately narrow rule: a
 name counts only when this file destructures it from `svc`, the facade or the binding table answers
 its member, and the file declares no `function`/`const`/`let`/`var` of that spelling — a local
@@ -161,3 +162,16 @@ literal `svc` is a source, so `const { x } = someOtherSvc;` is out of scope; and
 decided per file, so one declaration of a name leaves every call of it in that file unjudged and
 printed as `(shadowed)`. No file in the tree shadows a name it lifts today — the shadow test is
 defensive, and only the gate's own unit test exercises it.
+
+## `ApplySpell`: the binding and the service have different argument orders
+
+`GemRB.ApplySpell (globalID, spell[, casterID])` (`GUIScript.cpp:11301–11323`) resolves both ids and
+then calls `core->ApplySpell (spell, target, caster, level)` (`Interface.cpp:3648–3660`), which returns
+nothing. The port's service `gs.applySpell` is the second function and takes the second order.
+
+Until round 105 boot supplied it in the first order. Each call then looked for a spell named after the
+actor object, so no script's `ApplySpell` did anything in the game: temple cures, class abilities
+gained on level-up, high-level abilities, the Slayer change and IWD2 feats (APPLY-7). The binding's
+tests used a mock with the right order. `apps/game/hud-entergame.test.js` now buys Raise Dead through
+the booted engine. In the same round every other `gs.*` call of the table, and every alias a script
+calls, was compared with its definition in `boot.js`; the orders agree.

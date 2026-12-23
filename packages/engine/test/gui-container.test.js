@@ -346,7 +346,7 @@ function makeWorld({
 	const gs = {
 		gameData,
 		// Interface::CanUseItemType (UpdateInventorySlot's overlay law): usable here
-		itemTypes: { canUseItemType: () => 1 },
+		itemTypes: { canUseItemType: () => 1, checkItemType: () => false },
 		getGame: () => game,
 		getCurrentContainer: () => pile,
 		closeCurrentContainer: () => {
@@ -676,6 +676,26 @@ test("Container.py open wires the BG2 loot window, scroll ranges, slot actions, 
 		closeContainerWindow(svc);
 		bindContainer(null);
 		gameControl.clearScriptingRefs?.();
+	}
+});
+
+test("B-F1: a missing containr.2da aborts OpenContainerWindow before Done, as the raise does (Container.py:198)", () => {
+	const world = makeWorld();
+	world.gameData.loadTable = () => null;
+	const { svc, window } = makeContainerSvc(world);
+	bindContainer(svc);
+	try {
+		assert.equal(openContainerWindow(), window, "the window was already loaded and shown");
+		assert.equal(
+			window.getControl(51).actions.get(ControlAction.Click),
+			undefined,
+			"no Done action",
+		);
+		assert.notDeepEqual(window.getControl(51).hotkey, [GEM_KEY.ESCAPE, 0, false], "no MakeEscape");
+		assert.equal(world.vars.has("LeftTopIndex"), false, "the scroll reset never ran");
+	} finally {
+		closeContainerWindow(svc);
+		bindContainer(null);
 	}
 });
 

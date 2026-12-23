@@ -373,7 +373,11 @@ export class WindowManager {
 				}
 			}
 		}
-		if (this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
+		// FADE-LOAD-1: Interface::LoadProgress draws in the middle of an area load (Interface.cpp
+		// LoadProgress). A host that draws the world itself has pushed none then: there is nothing to
+		// fade and no buffer to draw on, and the throw aborted the load.
+		const worldDrawn = !this.services.gameWindowDrawnExternally || video.drawingBuffer !== null;
+		if (worldDrawn && this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
 			// fade in the screen (WindowManager.cpp:647–649), including an externally drawn world
 			video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
 		}

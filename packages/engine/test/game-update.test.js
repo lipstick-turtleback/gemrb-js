@@ -227,6 +227,28 @@ test("timed events fire on the zero-count pass before game-over and suppress par
 	assert.equal(game.partySizeLimit, 1);
 });
 
+test("an area whose script handles the defeat holds the game over; GameOver names its own text", () => {
+	const calls = [];
+	const game = new Game({
+		gameControl: { getDialogueFlags: () => 0 },
+		guiScriptEngine: { runFunction: (...args) => calls.push(args) },
+	});
+	const pc = new Actor();
+	pc.Modified[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	game.pcs.push(pc);
+	game.setProtagonistMode(ProtagonistMode.Team);
+	game.scriptedDefeatArea = "OH8000";
+	game.currentArea = "oh8000";
+	game.updateScripts();
+	assert.deepEqual(calls, [], "OH8000.BCS carries the fallen party off itself");
+	assert.equal(game.protagonistMode, ProtagonistMode.Team);
+	game.currentArea = "OH8100";
+	game.updateScripts();
+	assert.deepEqual(calls, [["GUIWORLD", "DeathWindow", []]], "anywhere else a wipe ends the game");
+	game.gameOver(103098);
+	assert.deepEqual(calls.at(-1), ["GUIWORLD", "DeathWindow", [103098]]);
+});
+
 test("party overflow waits for clear dialogue flags and disarms before opening reform", () => {
 	let flags;
 	const limits = [];

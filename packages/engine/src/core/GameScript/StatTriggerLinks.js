@@ -1138,9 +1138,14 @@ export const statTriggerLinks = [
 	[
 		"areacheckallegiance",
 		(sender, trigger) =>
-			sender
-				.getCurrentArea()
-				?.actors.some((actor) => (actor.getStat(IE.IE_EA) | 0) === trigger.int0Parameter)
+			sender.getCurrentArea()?.actors.some(
+				(actor) =>
+					// Port deviation (owner directive 2026-12-23): upstream counts corpses too. Every
+					// shipped use asks who is left standing (OHBVIC01.BCS waits for no ENEMY, 255,
+					// before it ends an arena fight; DORN.BCS likewise), so the dead do not count.
+					!(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) &&
+					(actor.getStat(IE.IE_EA) | 0) === trigger.int0Parameter,
+			)
 				? 1
 				: 0,
 		0,
@@ -2897,14 +2902,11 @@ export const statTriggerLinks = [
 	["e", (sender, trigger) => Number(trigger.int0Parameter === trigger.int1Parameter), 0],
 	["gt", (sender, trigger) => Number(trigger.int0Parameter > trigger.int1Parameter), 0],
 	["lt", (sender, trigger) => Number(trigger.int0Parameter < trigger.int1Parameter), 0],
-	// CutSceneBroken (Triggers.cpp:4730–4734) — upstream EE TODO: logs on every
-	// evaluation and fails; kept verbatim.
+	// CutSceneBroken (Triggers.cpp:4730–4734): an upstream EE TODO that always fails.
+	// Port addition (CUTSKIP-1): true once the player has skipped a breakable cutscene.
 	[
 		"cutscenebroken",
-		(sender, trigger, runtime) => {
-			(runtime.log ?? defaultRuntimeLog)("error", "CutSceneBroken has not been implemented yet!");
-			return 0;
-		},
+		(sender, trigger, runtime) => Number(runtime.gameControl?.cutSceneBroken?.() ?? false),
 		0,
 	],
 	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage

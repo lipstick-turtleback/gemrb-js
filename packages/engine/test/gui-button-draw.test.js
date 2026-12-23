@@ -170,6 +170,9 @@ test("ColorAnimation: default = ended no-op; param ctor alpha/timeOffset/reverse
 	// alpha is forced opaque ("we don't handle alpha", GUIAnimation.h:105–107).
 	assert.equal(anim.begin.a, 255);
 	assert.equal(anim.end.a, 255);
+	// PORTRAIT-FLASH-1: the frame before the first next() shows the first colour, not black
+	assert.deepEqual(anim.current, new Color(10, 20, 30, 255));
+	assert.equal(anim.hasEnded(), false);
 	// timeOffset = (now >>> 7) & 7 — `>>>` wraps tick_t, which is 32-bit here, not 64-bit (globals.h:160).
 	assert.equal(anim.timeOffset, (100000 >>> 7) & 7);
 	const big = new ColorAnimation(src, dst, false, 2 ** 32 + 1000);

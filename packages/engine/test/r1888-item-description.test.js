@@ -76,11 +76,13 @@ function harness({ gameType = "iwd2", tables = { aligstan: ALIGSTAN_TABLE } } = 
 	return { svc, loaded };
 }
 
+/** The GemRB.GetItem dict GetItemDescription reads (InventoryCommon.py:244–246). */
 function fakeItem({ desc = 4000, usability = 0, kits = 0 } = {}) {
 	return {
 		UsabilityBitmask: usability,
 		KitUsability: kits,
-		getItemDesc: (identified) => (identified ? desc : desc + 1),
+		ItemDescIdentified: desc,
+		ItemDesc: desc + 1,
 	};
 }
 
@@ -195,27 +197,27 @@ test("INV-16: BG2 items never consult the IWD2 tables", () => {
 test("INV-17: PST colours every leading NOTE-style paragraph, and only that", () => {
 	const { svc } = harness({ gameType: "pst" });
 	const desc = "NOTE: this charm clots blood.\n\nSecond paragraph.\n";
-	const item = { getItemDesc: () => desc, UsabilityBitmask: 0, KitUsability: 0 };
+	const item = { ItemDescIdentified: desc, UsabilityBitmask: 0, KitUsability: 0 };
 	const text = getItemDescription(svc, item, true);
 	// `$` under re.MULTILINE matches at the first line end, so only the prefixed LINE
 	// is wrapped — the blank line after it stays outside the tags, exactly as upstream.
 	assert.equal(text, "[color=ffffff]NOTE: this charm clots blood.[/color]\n\nSecond paragraph.\n");
 	// The Czech translation's prefix matches the same law (four capitals + ": ").
-	const czech = { getItemDesc: () => "POZN: sraženina.\n\nZbytek.\n", UsabilityBitmask: 0 };
+	const czech = { ItemDescIdentified: "POZN: sraženina.\n\nZbytek.\n", UsabilityBitmask: 0 };
 	assert.match(getItemDescription(svc, czech, true), /^\[color=ffffff\]POZN:/);
 	// A paragraph that does not start with four capitals is untouched.
-	const plain = { getItemDesc: () => "Note: lowercase is not the law.\n", UsabilityBitmask: 0 };
+	const plain = { ItemDescIdentified: "Note: lowercase is not the law.\n", UsabilityBitmask: 0 };
 	assert.equal(getItemDescription(svc, plain, true), "Note: lowercase is not the law.\n");
 	// And a non-PST family never recolours.
 	const bg = harness({ gameType: "bg2ee" });
-	const bgItem = { getItemDesc: () => "NOTE: untouched.\n", UsabilityBitmask: 0 };
+	const bgItem = { ItemDescIdentified: "NOTE: untouched.\n", UsabilityBitmask: 0 };
 	assert.equal(getItemDescription(bg.svc, bgItem, true), "NOTE: untouched.\n");
 });
 
 test("INV-17: the PST replacement is global (re.sub semantics), not first-match", () => {
 	const { svc } = harness({ gameType: "pst" });
 	const desc = "NOTE: first.\n\nWARN: second.\n\nplain tail.\n";
-	const item = { getItemDesc: () => desc, UsabilityBitmask: 0 };
+	const item = { ItemDescIdentified: desc, UsabilityBitmask: 0 };
 	const text = getItemDescription(svc, item, true);
 	assert.equal(
 		text,

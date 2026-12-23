@@ -228,6 +228,8 @@ export class EventMgr {
 		this.monitors = new Map(); // id -> {mask, cb}
 		this.nextMonitorId = 1;
 		this.lastKeyDown = 0;
+		/** @type {((event: object) => boolean) | null} see dispatchEvent */
+		this.keyCapture = null;
 		this.repeatCount = 0;
 		this.repeatKey = 0;
 		// EventMgr.cpp:243–265 — the shared mouse/touch press counter.
@@ -458,6 +460,9 @@ export class EventMgr {
 			e.repeats = this.repeatCount;
 			modKeys = e.mod ?? 0; // EventMgr.cpp:207
 			const flags = (e.mod << 16) | e.keycode;
+			// Port addition (ASSIGNKEYS-1): the page that waits for a key to bind reads it here, before
+			// that key can run what it is bound to now.
+			if (this.keyCapture?.(e)) return true;
 			for (const cb of this.hotKeys.get(flags) ?? []) {
 				if (cb(e)) return true; // hotkey consumed
 			}

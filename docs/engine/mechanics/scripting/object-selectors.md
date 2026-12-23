@@ -54,6 +54,8 @@ Area enumeration uses floor(sqrt(dx² + dy²)), while the IDS scan uses dx² + d
   missing operand counts as zero for count triggers. Object counts include
   other scriptables, while level counts sum only actor `GetXPLevel(true)`
   (`GameScript.h:71,83`, `Matching.cpp:217–278, 464–516`).
+  In text, `[ANYONE]` and `[0]` parse to no object at all, as in a compiled script
+  (`ParseBCS.cpp:97–99`), which is what sets that flag (CONFUSE-1).
 - IDS selectors scan actors backwards and exclude the sender unless
   `AREA_OVERRIDE` is set for PST. Zero fields impose no condition. An
   unimplemented predicate warns and leaves its nonzero field satisfied.

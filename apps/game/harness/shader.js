@@ -25,14 +25,16 @@ let post = null;
 
 async function applyShader(value) {
 	errors.length = 0;
+	// One chain at a time: each chain owns an overlay and its own frame tick.
+	post?.dispose();
+	post = null;
 	if (!value || value === "off") {
-		post = null;
 		statusEl.textContent = "post-processing off (raw 2D canvas)";
 		return;
 	}
 	try {
-		const { passes } = await resolveShader(value);
-		post = createShaderPost({ sourceCanvas: canvas, shaders: passes, log });
+		const { passes, params } = await resolveShader(value);
+		post = createShaderPost({ sourceCanvas: canvas, shaders: passes, paramOverrides: params, log });
 		statusEl.textContent = post.error
 			? `error: ${post.error}`
 			: `post-processing: ${post.names.join(", ")} · params: ${post.params.map((p) => p.name).join(", ") || "none"}`;
@@ -77,7 +79,7 @@ for (const s of shaderRegistry) {
 }
 shaderEl.onchange = () => applyShader(shaderEl.value);
 
-const initial = new URLSearchParams(location.search).get("shader") ?? "xbr-lv2";
+const initial = new URLSearchParams(location.search).get("shader") ?? "crt-guest-sm";
 shaderEl.value = initial;
 applyShader(initial);
 

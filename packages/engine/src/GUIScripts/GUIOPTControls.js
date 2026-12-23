@@ -118,6 +118,10 @@ export function optRadio(
 	// GUIOPTControls.py:59–62 — the IWD and BG1 radios carry their own sprites (CHU-74).
 	if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
 	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "TOGGLE", 0, 0, 1, 3, 2);
+	// Port deviation (owner directive, rule 25; RADIO-1): GUIOPT.CHU gives these buttons frame 0
+	// for "selected", the same picture as "not selected". OptCheckbox (:79–80) sets the lit frame
+	// for BG2; OptRadio has no such line, so upstream never shows which one is chosen.
+	else if (isBG2OrEE(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
 	const show = bindHelp(window, svc, label, name, help, defaultHelp);
 	const dict = getGuiDictionary();
 	const selected = svc.getOption(variable) ?? 0;
@@ -177,8 +181,9 @@ export function showOptionsDialog(
 		doneButton?.bindDictVariable("Cancel", 0); // :118–119
 		cancelButton?.bindDictVariable("Cancel", 1); // :130–131
 	}
+	// The oracle only makes Done the RETURN default (:113) and never moves focus (OPT53-9);
+	// the port used to call setFocused(doneButton) here.
 	window.displayModal(ModalShadow.Gray);
-	window.setFocused(doneButton);
 }
 
 /** HasMouseOver (GUIOPTControls.py:170–171) — PST and IWD2 are hover-driven. */

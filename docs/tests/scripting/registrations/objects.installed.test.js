@@ -10,7 +10,7 @@
 // B = BG:EE, S = BG2:EE, I = IWD:EE (`All` = all four, `EE` = the three EEs). The D (demo) limb
 // is not pinned: the demo ships as an ISO and has no unpacked chitin.key here.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
@@ -31,6 +31,11 @@ const INSTALLS = [
 	["S", "../../../../_blobs_/Baldur's Gate II Enhanced Edition/"],
 	["I", "../../../../_blobs_/Icewind Dale Enhanced Edition/"],
 ];
+
+/** An install that is not on this machine is left out, never failed. */
+const present = (root) => existsSync(fileURLToPath(new URL(`${root}chitin.key`, import.meta.url)));
+const installed = INSTALLS.filter(([, root]) => present(root));
+const needsBG2EE = { skip: present(INSTALLS[1][1]) ? false : "BG2:EE is not installed" };
 
 /** One install's OBJECT.IDS text: KEY → BIFF entry, read lazily and closed again. */
 async function readObjectIds(root) {
@@ -86,10 +91,14 @@ function winnersOf(ids) {
 const says = (base, letter) =>
 	base === "All" || (base === "EE" ? letter !== "D" : base.includes(letter));
 
-test("the Base column's B/S/I limbs are the installed OBJECT.IDS winner sets", async () => {
+test("the Base column's B/S/I limbs are the installed OBJECT.IDS winner sets", {
+	skip: installed.length ? false : "no Enhanced Edition is installed",
+}, async (t) => {
+	for (const [letter, root] of INSTALLS)
+		if (!present(root)) t.diagnostic(`${letter} is not installed; its limb is not checked`);
 	assert.equal(rows.length, 139);
 	const totals = [];
-	for (const [letter, root] of INSTALLS) {
+	for (const [letter, root] of installed) {
 		const { entries, won } = winnersOf(await readObjectIds(root));
 		totals.push([
 			letter,
@@ -106,37 +115,45 @@ test("the Base column's B/S/I limbs are the installed OBJECT.IDS winner sets", a
 		);
 	}
 	// The index row's census, one limb per installed set: names / in-range slots / linked slots.
-	assert.deepEqual(totals, [
+	const census = [
 		["B", 117, 115, 115],
 		["S", 117, 115, 115],
 		["I", 94, 94, 94],
-	]);
+	];
+	assert.deepEqual(
+		totals,
+		census.filter(([letter]) => installed.some(([name]) => name === letter)),
+	);
 });
 
-test("a duplicated number is claimed by the later spelling: the eigth* typos lose their slots", async () => {
-	const { entries, won } = winnersOf(await readObjectIds(INSTALLS[1][1]));
-	const at = (value) =>
-		entries.map((entry, i) => [i, entry]).filter(([, e]) => (e.value & 0x3fff) === value);
-	assert.deepEqual(
-		at(57).map(([i, e]) => [i, e.symbol]),
-		[
-			[57, "eigthnearestenemyoftype"],
-			[58, "eighthnearestenemyoftype"],
-		],
-	);
-	assert.equal(
-		won.get(57),
-		"eighthnearestenemyoftype",
-		"the later, corrected spelling owns slot 57",
-	);
-	assert.deepEqual(
-		at(67).map(([, e]) => e.symbol),
-		["eigthnearestmygroupoftype", "eighthnearestmygroupoftype"],
-	);
-	assert.equal(won.get(67), "eighthnearestmygroupoftype");
-});
+test(
+	"a duplicated number is claimed by the later spelling: the eigth* typos lose their slots",
+	needsBG2EE,
+	async () => {
+		const { entries, won } = winnersOf(await readObjectIds(INSTALLS[1][1]));
+		const at = (value) =>
+			entries.map((entry, i) => [i, entry]).filter(([, e]) => (e.value & 0x3fff) === value);
+		assert.deepEqual(
+			at(57).map(([i, e]) => [i, e.symbol]),
+			[
+				[57, "eigthnearestenemyoftype"],
+				[58, "eighthnearestenemyoftype"],
+			],
+		);
+		assert.equal(
+			won.get(57),
+			"eighthnearestenemyoftype",
+			"the later, corrected spelling owns slot 57",
+		);
+		assert.deepEqual(
+			at(67).map(([, e]) => e.symbol),
+			["eigthnearestmygroupoftype", "eighthnearestmygroupoftype"],
+		);
+		assert.equal(won.get(67), "eighthnearestmygroupoftype");
+	},
+);
 
-test("the port's linker binds the same slots in BG2:EE", async () => {
+test("the port's linker binds the same slots in BG2:EE", needsBG2EE, async () => {
 	const ids = await readObjectIds(INSTALLS[1][1]);
 	const { won } = winnersOf(ids);
 	const symbols = new Map([

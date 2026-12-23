@@ -44,6 +44,7 @@ import {
 	gameGetPartyGold,
 	getContainer,
 	getContainerItem,
+	getItemDict,
 	getPlayerStat,
 	getSlotItem,
 	getSlotType,
@@ -348,7 +349,7 @@ export function refreshInventoryWindow(window, svc) {
 			button.enableBorder(0, false);
 			continue;
 		}
-		const item = svc.gs.gameData.getItem(entry.ItemResRef, true); // :213
+		const item = getItemDict(svc.gs, entry.ItemResRef); // :213 GemRB.GetItem
 		const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED); // :214
 		setItemIcon(svc.gs, button, entry.ItemResRef); // :216
 		button.setFlags(ButtonFlags.PICTURE, BitOp.OR); // :217

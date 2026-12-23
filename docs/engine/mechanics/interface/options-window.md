@@ -88,8 +88,25 @@ A slider's `OnChange` is an action, and it is the only writer of anything live:
 `Difficulty Level` is an index into `difficulty.2da` (0 = easiest). The gameplay page binds it to a
 slider whose factor is 1, locks it under Nightmare Mode (`GUIOPT.py:310–313`), and the core maps it to
 `CFGCache.gameDifficulty = value + 1` (`Actor.cpp:1609–1613`). Two places deliberately **write** it
-back: Nightmare Mode (`:1595`) and Story Mode turning on (`:1605`). Because `LUCommon.py:434–436` gates
-the level-up HP roll on `>= 3`, a wrong value there is a gameplay bug, not a cosmetic one.
+back: Nightmare Mode (`:1595`) and Story Mode turning on (`:1605`). `LUCommon.py:434–436` gates
+the level-up HP roll on it, so a wrong value there is a gameplay bug, not a cosmetic one.
+
+| Value | Level      | Enemy damage | HP rolls and learning from scrolls |
+| ----- | ---------- | ------------ | ---------------------------------- |
+| 0     | Easy       | half         | maximum, always learned            |
+| 1     | Normal     | −25%         | maximum, always learned            |
+| 2     | Core Rules | as rolled    | rolled                             |
+| 3     | Hard       | +50%         | rolled                             |
+| 4     | Insane     | double       | rolled                             |
+
+**Port deviation (rule 25, DIFFSTART-2).** Upstream's own files count this value in two ways. The C++
+code and the slider count from 0. `defaults.ini:42` (`Difficulty Level = 3`), `LUCommon.py:434` and
+`Spellbook.py:728` count from 1 and mean Core Rules by 3. So a new game started on Hard, with enemies
+doing half as much damage again, and Core Rules gave the easy hit points and the easy scroll limit. The
+game settles the scale: its `UI.MENU` names 2 "Core Rules" (`getDifficulty`), and string 18020 lists
+the effects in the table. The default is 2 and both gates use `CORE_RULES` (`core/CharGen.js`). The
+vendored `defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. A browser that already stored
+the old default keeps it: the stored 3 cannot be told from a choice.
 
 ## Feedback level, autopause and the option rows
 
@@ -104,13 +121,32 @@ which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaul
 identical to the oracle's `unhardcoded/shared/defaults.ini` (155 keys); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
+Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden
+options" opens (`GUIOPTExtra.py:119–122`). A page may not write into the game folder, so the port
+splits the two:
+
+- `getConfigText()` gives the text `SaveConfig` would write. "Hidden options" lists it, so every
+  setting is there with its live value (CONFLIST-1; before, the value fields were blank and only the
+  `inimeta.2da` rows were listed).
+- The browser keeps the same text in its storage (`apps/game/stored-config.js`) and hands it to
+  `bootEngine` as `config.iniText`, which `InitializeVarsWithINI` reads in place of the file
+  (CONFSTORE-1). Before, about 30 settings were kept, and a change to Cheats, Maximum HP or HP Over
+  Head was gone after a reload.
+- The first `Game` is built before its difficulty service exists and held 0. Boot now sets it from
+  the dictionary, where the default is 2, Core Rules (DIFFSTART-1, DIFFSTART-2). The old store could save that 0
+  as if it had been chosen, so a stored 0 is dropped when the old settings are taken over.
+
 ## Deviations and known gaps
 
-- **`OPT53-7`** (P5, open): the port aliases `GC` at boot, so the quit dialog's Save-DISABLED arm
-  cannot fire; the oracle aliases it in the `QF_ENTERGAME` branch (`Interface.cpp:867`) and the dialog
-  is only reachable with a game loaded, so no player state differs.
-- **`OPT53-9`** (P5, open): `showOptionsDialog` focuses the Done button where `MakeDefault` only sets
-  the RETURN hotkey.
+- **`OPT53-7`** (P5, fixed r2178): boot builds the GameControl but no longer stores it or aliases it
+  as `GC`; `runEnterGame`'s `startGameControl` does both, as `Interface.cpp:867` does. Before a game
+  is entered `GetView("GC")` is empty, so the quit dialog's Save arm is DISABLED and, the reachable
+  half, GUILOAD's main-menu Load no longer asks the in-game "abandon" confirmation
+  (`GUILOAD.py:133–141`). Pinned by `save-pipeline-expiry-ee.test.js`.
+- **`OPT53-9`** (P5, fixed r2176): `showOptionsDialog` no longer focuses the Done button. `OptDone`'s
+  `MakeDefault` only sets the RETURN hotkey (`GUIOPTControls.py:109–116`), so focus stays where
+  `Window::SubviewAdded` put it (`Window.cpp:88–90`): control 8 on BG2:EE's Feedback window, not
+  Done (26). Pinned in `gui-options.test.js` "BG2 EE Feedback window".
 - `ApplyDifficulty`, `GetOption`/`SetOption` as oracle bindings, and a "lookup key" for the option
   rows do not exist upstream; the port's fallback table is inert.
 
@@ -129,3 +165,22 @@ against the shipped CHU. The oracle-side measurements are in
 ## Closing the quit prompt
 
 GUIOPT.py lines 483–484 suppress duplicate live prompts. The JS object survives removal from the window manager. WindowAction.Closed releases that reference and resets AskAndExit, just as Cancel does. A subsequent request opens a fresh window (r2102-round12-pins.test.js).
+
+## Assign Keys
+
+Upstream's `OpenHotkeyOptionsWindow` (`GUIOPT.py:528–531`) only prints a TODO, so the button did
+nothing. The BG2:EE data still holds the page, and the port builds it from there (**port deviation**,
+rule 25, ASSIGNKEYS-1; `GUIOPTKeys.js`):
+
+- The picture is `GKEYMAP.MOS`: names on the left, keys on the right, six tab sockets, a help box. No
+  CHU window uses it, so the page borrows GUIOPT window 10, as `GUIOPTExtra.py:78–105` does.
+- The texts are strings 77522 and 80749–80751. The rows are those of `keymap.2da`, in four tabs.
+- A click on a gem lights it and waits for a key. `EventMgr.keyCapture` hands that key to the page
+  before the button it is bound to can take it. Escape gives up.
+- A key belongs to one row. Taking it from another row leaves that row without one, and the help says so.
+- Digits, `-` and `=` are refused, because the game view reads them before the keymap
+  (`GameControl.cpp:763–801`); so are the keys `KeyMap.cpp:30` reserves.
+- Done binds the keys at once and saves them in the `[Keys]` section of the settings, as character
+  codes. Boot puts them over `keymap.ini`. Cancel changes nothing.
+
+A game without the picture (IWD2, classic BG2) logs that and opens nothing.

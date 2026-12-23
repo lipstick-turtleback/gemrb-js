@@ -6,7 +6,7 @@ A journal is an ordered sequence. Two records may reference the same string, inc
 
 ## Twelve bytes at the save boundary
 
-In GAME V2.0 read the little-endian u32 count at 0x4c and absolute u32 table offset at 0x50. Read record i at offset + 12i. GemRB validates neither number: it seeks to the stored offset and reads `JournalCount` records (GAMImporter.cpp:242–247). The bounds check is the port's addition — a positive count whose `offset + count × 12` runs past the stream, or an offset inside the header, throws a `BinaryFormatError` instead of allocating (`GAMImporter.js:752`). Load after globals, appending in order without merging, re-stamping or playing feedback. Write the same sequence and raw fields.
+In GAME V2.0 read the little-endian u32 count at 0x4c and absolute u32 table offset at 0x50. Read record i at offset + 12i. GemRB validates neither number: it seeks to the stored offset and reads `JournalCount` records (GAMImporter.cpp:242–247). The bounds check is the port's addition — a positive count whose `offset + count × 12` runs past the stream, or an offset inside the header, throws a `BinaryFormatError` instead of allocating (`GAMImporter.js:765`). Load after globals, appending in order without merging, re-stamping or playing feedback. Write the same sequence and raw fields.
 
 | Offset | Width | GemRB interpretation        | Compatibility evidence                                                                        |
 | ------ | ----: | --------------------------- | --------------------------------------------------------------------------------------------- |
@@ -105,9 +105,11 @@ player sees today because the port's own wiring passes `entry = null`; the diver
 `LANEA-F2` for the owner to settle (keep the working delete as a marked deviation, or match the
 no-op).
 
-The window's section is upstream **constant 1 on every open** (`GUIJRNL.py`); the port restores the
-section it remembered (measured 4 vs 1), open as `LANEA-F3` with the measurement the older `DLG-2`
-row was missing.
+A reopened window shows the last section, upstream and port alike. `Section = 1` is a module global
+set once at import (`bg2/GUIJRNL.py:15–16`), `UpdateLogWindow` rewrites it from the `Section`
+variable on every refresh (`:180–185`), and `InitJournalWindow` writes it back before the radios
+bind (`:46`). Python keeps the imported module, so the value survives the window. An earlier note
+here said "constant 1 on every open"; that was wrong (`LANEA-F3`, disproven r2182).
 
 ### Date calculation
 
@@ -126,5 +128,9 @@ HOUR = hours mod 24                                    # mod is non-negative
 ```
 
 Set GAMEDAYS in BG2 and GAMEDAY in BG1, IWD and IWD2 to the elapsed days. Resolve string 15980 after setting tokens and DAYANDMONTH. The start offset is added after the modulo, with no second wrap. At tick 112500 the elapsed date is day 1, hour 1. At tick 39420000 the year advances and the day remainder returns to zero. The [year-table test](../../../tests/scripting/journal.year-table.test.js) reads the seed out of all four timeline scripts and pins the pre-division, while it also pins the three constants on both ends.
+
+**Port deviation (rule 25, NOTETIME-1).** The page for a user note shows the current time.
+`GUIJRNL.py:158` gives `GemRB.GetGameTime()`, which is seconds, to a function that divides ticks, so a
+note written on day 12 was headed "Day 0". The port multiplies by the 15 ticks of a second first.
 
 See GUIScripts/bg1/GUIJRNL.py:26–27,61–77, GUIScripts/iwd/GUIJRNL.py:28–29,62–76 and GUIScripts/bg2/GUIJRNL.py:30–31,97–122,194–248. The port's [BG2 view](../../../../packages/engine/src/GUIScripts/GUIJRNL.js) also moves the sort caption onto its button when the authored label overlaps the chapter. The tests cover the calendar and record APIs, without visually validating journal windows in a retail executable.

@@ -11,7 +11,7 @@ import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
-import { Label } from "../src/core/GUI/Label.js";
+import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow, Window } from "../src/core/GUI/Window.js";
@@ -166,6 +166,10 @@ test("the version label is the authored 640×30 frame on FONTDLG (Start.py:32–
 	assert.equal(label.textColor.r, 255);
 	assert.equal(label.textColor.g, 255);
 	assert.equal(label.textColor.b, 255);
+	// Label.SetColor is Control_SetColor (GUIScript.cpp:1241–1243): the white only prints
+	// with UseColor, over ColorBlack.
+	assert.ok(label.flags & LabelFlags.UseColor, "SetColor sets UseColor");
+	assert.equal(label.bgColor.a, 255);
 	assert.equal(label.alignment & IE_FONT_SINGLE_LINE, IE_FONT_SINGLE_LINE);
 	assert.equal(label.alignment & IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_CENTER);
 });

@@ -36,9 +36,11 @@ import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { CursorFeedback } from "../GUI/WindowManager.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
 	checkItemType,
+	hasFeature as coreHasFeature,
 	getAmbientManager,
 	getConfig,
 	getGuiScriptEngine,
@@ -86,6 +88,7 @@ import {
 	AI_SCRIPT_LEVEL,
 	IF,
 	MAX_SCRIPTS,
+	SCR,
 	Scriptable,
 	TRIGGER,
 	TriggerEntry,
@@ -154,6 +157,9 @@ import {
 	RunAway,
 	SC,
 } from "./ScriptFlags.js";
+
+/** ASCRLEV.IDS (DEFAULT, GENERAL, RACE, CLASS, OVERRIDE) as script levels, for SetAreaScript. */
+const AREA_SCRIPT_LEVELS = [SCR.DEFAULT, SCR.GENERAL, SCR.RACE, SCR.CLASS, SCR.OVERRIDE];
 
 /** `core->GetGUIScriptEngine()->RunFunction(module, fn, params)` (Actions.cpp:3043, :5905).
  * The actions used to read `runtime.guiScriptEngine`, which nothing sets, so the optional
@@ -369,7 +375,10 @@ function restActor(sender, restoreSpells) {
  */
 function itemCoreSvc(runtime) {
 	const gameData = runtime?.gameData ?? runtime?.matching?.game?.services?.gameData ?? null;
-	const svc = readItemServices({ gameData, hasFeature: (f) => runtime?.hasFeature?.(f) ?? false });
+	const svc = readItemServices({
+		gameData,
+		hasFeature: (f) => (runtime?.hasFeature ?? coreHasFeature)(f),
+	});
 	return { ...svc, sanitizeItem: (item) => sanitizeItem(item, svc) };
 }
 
@@ -569,6 +578,11 @@ export const actionLinksBatch = [
 		["runawayfromnoleavearea", 0],
 		["runawayfromnointerruptnoleavearea", RunAway.NoInterrupt],
 		["runawayfrompoint", RunAway.LeaveArea | RunAway.UsePoint],
+		// GameScript.cpp:922 binds `runfollow` to GameScript::RunAwayFrom; upstream's own
+		// RunFollow (Actions.cpp:7163–7182) is registered nowhere. The port had bound that body
+		// instead (ACTION-REG-1, r2187). No shipped action.ids lists the token (4 EE installs
+		// searched), so this changes no live script.
+		["runfollow", RunAway.LeaveArea],
 	].map(([name, flags]) => [
 		name,
 		(sender, action, runtime) => runAwayFromCore(sender, action, runtime, flags),
@@ -895,7 +909,21 @@ export const actionLinksBatch = [
 		(sender, action) => {
 			const map = sender.getCurrentArea();
 			if (!map) return;
-			map.setScript(action.string0Parameter, action.int0Parameter, false);
+			// Port deviation (owner directive, rule 25; ASCRLEV-1): the slot is a number of ASCRLEV.IDS,
+			// where 0 is DEFAULT and 4 OVERRIDE. Upstream (Actions.cpp:940) takes it for a script level,
+			// which runs from the override (0) to the area's own script (7): the priorities upside down.
+			const level = AREA_SCRIPT_LEVELS[action.int0Parameter];
+			if (level === undefined) {
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"SetAreaScript: no slot {} for {}",
+					action.int0Parameter,
+					action.string0Parameter,
+				);
+				return;
+			}
+			map.setScript(action.string0Parameter, level, false);
 		},
 		0,
 	],
@@ -3698,30 +3726,6 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunFollow (Actions.cpp:7163–7182) — verified (2026-11-20 sweep):
-	[
-		"runfollow",
-		(sender, action, runtime) => {
-			const scr = asActor(sender);
-			if (!scr) {
-				sender.releaseCurrentAction();
-				return;
-			}
-			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
-			if (!actor) {
-				sender.releaseCurrentAction();
-				return;
-			}
-			scr.objects.LastFollowed = actor.getGlobalID();
-			// FollowOffset.Invalidate(): keep the Point (a plain object lost isInvalid & co.)
-			if (scr.FollowOffset?.invalidate) scr.FollowOffset.invalidate();
-			else scr.FollowOffset = new Point(-1, -1);
-			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
-				scr.walkTo(actor.Pos, IF.RUNNING, 1);
-			}
-		},
-		AF_BLOCKING | AF_ALIVE,
-	],
 	// AnkhegEmerge (Actions.cpp:3379–3389) — verified (2026-11-20 sweep):
 	[
 		"ankhegemerge",
@@ -5571,12 +5575,14 @@ export const actionLinksBatch = [
 	],
 	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
-	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; verified (2026-11-20 sweep):
-	// SetCutSceneBreakable (Actions.cpp:866–869): upstream only logs, it is unimplemented
+	// SetCutSceneBreakable (Actions.cpp:866–870): upstream only logs that it is unimplemented.
+	// Port addition (CUTSKIP-1): 32 BG2:EE cutscenes allow Escape through it; see CutSceneBroken.
 	[
 		"setcutscenebreakable",
-		() => {
-			Log(LogLevel.ERROR, "GameScript", "SetCutSceneBreakable is not implemented yet!"); // Actions.cpp:868
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc?.setCutSceneBreakable) gc.setCutSceneBreakable(Boolean(action.int0Parameter));
+			else Log(LogLevel.WARNING, "GameScript", "SetCutSceneBreakable: no game control");
 		},
 		0,
 	],
@@ -7364,6 +7370,20 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
+	// Port addition (BG2:EE action 366, GameOver(I:STRREF)); upstream has no entry for it. The Black Pits'
+	// OHBDEF01.BCS is the only shipped caller: it ends an arena fight the party has lost.
+	[
+		"gameover",
+		(_sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) {
+				(runtime.log ?? defaultRuntimeLog)("error", "GameOver: no game is running");
+				return;
+			}
+			game.gameOver(action.int0Parameter);
+		},
+		0,
+	],
 	// MoveToExpansion (Actions.cpp:654–660) — verified (2026-11-20 sweep):
 	[
 		"movetoexpansion",

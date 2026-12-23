@@ -164,6 +164,25 @@ test("BG2:EE opens the SoA / ToB / BP2 chooser, window 11", () => {
 	assert.deepEqual(svc.state.music, ["Theme.mus×1"]);
 });
 
+test("The Black Pits II plays its own intro and opens the main menu; SoA clears it again", () => {
+	const svc = fakeSvc({ gameType: "bg2ee", hasTOB: true });
+	const has = svc.hasResource;
+	svc.hasResource = (ref, type) => ref === "STARTBP" || has(ref, type);
+	const window = onLoad(svc);
+	click(window, 3);
+	assert.deepEqual(svc.state.movies, ["logo", "BLACKPIT"]);
+	assert.deepEqual(svc.state.scripts, ["Start2"]);
+	assert.equal(svc.state.vars.BlackPits, 1);
+	assert.equal(svc.state.vars.oldgame, 1);
+	assert.equal(svc.state.master.script, "BALDUR");
+	click(window, 1); // Shadows of Amn: the choice must not leak into the main campaign
+	assert.equal(svc.state.vars.BlackPits, 0);
+
+	const absent = fakeSvc({ gameType: "bg2ee", hasTOB: true });
+	click(onLoad(absent), 3);
+	assert.deepEqual(absent.state.scripts, [], "without STARTBP the button refuses");
+});
+
 test("Throne of Bhaal takes the INTRO/ThemeT arm; a skipped intro plays no movie", () => {
 	const tob = fakeSvc({ gameType: "bg2ee", hasTOB: true });
 	click(onLoad(tob), 2); // Throne of Bhaal

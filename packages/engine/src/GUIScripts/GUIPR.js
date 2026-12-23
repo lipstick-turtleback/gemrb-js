@@ -58,6 +58,7 @@ import {
 	getPlayerName,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
+import { layoutPreparedRow, placePreparedLabel, preparedSlot } from "./GUIMG.js";
 import { hasSorcererBook } from "./Spellbook.js";
 
 // GUIPR.py:21–24 — module state, exactly like the Python globals.
@@ -119,16 +120,14 @@ export function initPriestWindow(window, svc) {
 		slot.setState(ButtonState.LOCKED);
 		slot.bindDictVariable("Memorized", i);
 		slot.setAnimation(null); // SetAnimation(None)
-		// reposition from a 4x3 grid to the bottom (:61–68)
+		// from a 4x3 grid to the bottom (:61–68), see layoutPreparedRow
 		if (isBG2EE(svc)) {
-			const row = Math.trunc(i / 4);
-			const col = i % 4;
-			const width = 54 + 8; // slot + padding
-			slot.setFrameOrigin(new Point(100 + row * width * 4 + col * width, 644));
 			// "the bam isn't centered, so let's cheat"
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}
 	}
+
+	if (isBG2EE(svc)) placePreparedLabel(window);
 
 	// the known-spell (book) buttons (:70–75)
 	for (let i = 0; i < getGuiSpellButtonCount(svc); i++) {
@@ -162,8 +161,9 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 
 	const sorcerer = hasSorcererBook(pc) > 0;
 	const memCnt = pc ? getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false) : 0;
-	for (let i = 0; i < 12; i++) {
-		const slot = win?.getControl(3 + i);
+	const slots = layoutPreparedRow(win, Math.max(maxMemCnt, memCnt), svc);
+	for (let i = 0; i < slots; i++) {
+		const slot = preparedSlot(win, i);
 		// the sorcerer's page hides the slots entirely (:101–105)
 		slot.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, sorcerer ? BitOp.OR : BitOp.NAND);
 		if (sorcerer) continue;

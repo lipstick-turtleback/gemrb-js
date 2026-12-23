@@ -175,7 +175,7 @@ removed. The tombstone does not survive the frame: `Map::UpdateScripts`
 (`Map.cpp:424`) runs `actor->fxqueue.Cleanup()` at the head of the actor pass
 (`:501`, and again for the display queue at `:570`), and `EffectQueue::Cleanup`
 (`EffectQueue.cpp:446–455`) erases every `FX_DURATION_JUST_EXPIRED` record. The
-port keeps the same two sweeps (`core/Map.js:848,867`).
+port keeps the same two sweeps (`core/Map.js:883,902`).
 
 JUST_EXPIRED's own delayType is "permanent", so a tombstone **re-runs its
 handler** until `EffectQueue::Cleanup` sweeps it — which is why the sweep sits
@@ -272,11 +272,11 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4753–4756`, the 6/7/8 cases at `:4724–4736`), so the flip
-  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
-  `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
-  (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
-  (`:4749–4790`); the style block is live on BG2:EE (`stylbonu.2da` answers
+  (`Actor.js:4759–4762`, the 6/7/8 cases at `:4728–4740`), so the flip
+  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
+  `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
+  (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
+  (`:4753–4794`); the style block is live on BG2:EE (`stylbonu.2da` answers
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield or a two-handed weapon is equipped) — ported in `fxAcVsDamageTypePerType`; no disc equipping record uses it.
@@ -339,7 +339,7 @@ the host shows the effect with; every other mode is proven by synthetic
 records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
-engine state and is consumed by the effect pass (`Actor.js:3989–3997`), and
+engine state and is consumed by the effect pass (`Actor.js:3995–4003`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:591,:613`).
 
@@ -356,7 +356,7 @@ luck tail and before the haste APR tail (:2839), not rest-only. The engine ports
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:960`,
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:984`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`Actor.cpp:3164–3165`) is dead data on BG2.
 
@@ -417,9 +417,9 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5685`)
-  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2050`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4438–4540`, `Rest.js:39`, `ScriptLinks.js:396–398`)
+  (`Actor.js:1590, 6914`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5701`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
+  The HP paths that already folded (`Actor.js:4444–4546`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
@@ -431,7 +431,7 @@ Port answers:
   longer exists.
 - Unequip's recompute is unconditional (the map tick _is_ the `RefreshEffects`
   upstream only calls on `true`); the tombstone is swept by the per-tick
-  `fxqueue.cleanup()` in `Map.js:848`, the port of `Map.cpp:501`.
+  `fxqueue.cleanup()` in `Map.js:883`, the port of `Map.cpp:501`.
 
 ## 10. Weapon dice and bonuses — the ITM extended header
 
@@ -582,7 +582,7 @@ synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:3989–3997`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+suppression (`Actor.js:3995–4003`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
 engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
 Constitution-modifier copy of itself directly. The
 `STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

@@ -215,7 +215,7 @@ test("WorldMapControl ValueChange action recalculates distances with the value b
 test("WorldMapControl WillDraw advances the hover ColorAnimation", () => {
 	const { control } = setup();
 	control.window = { manager: { services: { getMilliseconds: () => 500 } } };
-	assert.equal(control.hoverAnim.current, undefined);
+	control.hoverAnim.current = null;
 	control.willDraw(null, null, null);
 	assert.ok(control.hoverAnim.current instanceof Color);
 });

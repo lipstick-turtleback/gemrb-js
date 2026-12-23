@@ -33,6 +33,7 @@ function makeHarness({ gameType = "bg2ee", enchantment = 0, itemType = 0 } = {})
 		ItemIcon: "ISW1H01",
 		Enchantment: enchantment,
 		ItemType: itemType,
+		extHeaders: [],
 		MaxStackAmount: 1,
 		Usages0: 1,
 		LoreToID: 0,
@@ -53,7 +54,7 @@ function makeHarness({ gameType = "bg2ee", enchantment = 0, itemType = 0 } = {})
 				return sprite(ref, which);
 			},
 		},
-		itemTypes: { canUseItemType: () => 0 },
+		itemTypes: { canUseItemType: () => 0, checkItemType: () => false },
 	};
 	const svc = {
 		gs,
@@ -76,7 +77,7 @@ test("setItemIcon: a bam3ResRef is stacked over the item icon (GUIScript.cpp:658
 		gameData: {
 			getItemSound: () => null,
 			freeItem: () => {},
-			getItem: () => ({ ItemIcon: "ISW1H01" }),
+			getItem: () => ({ ItemIcon: "ISW1H01", extHeaders: [] }),
 			getAnySprite: (ref, _x, which) => sprite(ref, which),
 		},
 	};

@@ -125,6 +125,14 @@ export class FogRenderer {
 		this.start = new FogPoint(0, 0);
 		this.end = new FogPoint(0, 0);
 		this.p0 = new Point(0, 0);
+		// Per-cell scratch values (ALC-1, audit-render-perf-2026-12-19): upstream's cell,
+		// neighbour and screen points are stack values (FogRenderer.cpp:70, 118–184), so a
+		// frame allocates nothing per fog cell. Each is rewritten before use and read only
+		// within the call that receives it: Bitmap.getAt reads x/y, setFogVerticesByOrigin
+		// copies into fogVertices, and the BAM blit builds its own region from the point.
+		this.cell = new FogPoint(0, 0);
+		this.probe = new FogPoint(0, 0);
+		this.cellScreen = new Point(0, 0);
 		// FogRenderer.cpp:43 — upstream loads the fogowar sprites unconditionally.
 		this.fogSprites = this.loadFogSprites();
 	}
@@ -141,6 +149,22 @@ export class FogRenderer {
 	isUncovered(p, mask) {
 		if (!mask) return true;
 		return mask.getAt(p, false);
+	}
+
+	/** IsUncovered for the cell at (x, y), through the scratch probe (no allocation). */
+	isUncoveredAt(x, y, mask) {
+		if (!mask) return true;
+		this.probe.x = x;
+		this.probe.y = y;
+		return mask.getAt(this.probe, false);
+	}
+
+	/** ConvertFogPointToScreen into the per-cell scratch point (read before the next cell). */
+	cellToScreen(x, y) {
+		const sp = this.cellScreen;
+		sp.x = (x - this.start.x) * CELL_SIZE + this.p0.x;
+		sp.y = (y - this.start.y) * CELL_SIZE + this.p0.y;
+		return sp;
 	}
 
 	/** DrawFog (FogRenderer.cpp:46–108) — the fog cell iteration + horizontal
@@ -170,7 +194,10 @@ export class FogRenderer {
 			let shroudedQueue = 0;
 			let x = this.start.x;
 			for (; x < this.end.x; x++) {
-				const cell = new FogPoint(x, y);
+				// FogRenderer.cpp:70 `FogPoint cell { x, y }` is a stack value: one scratch here
+				const cell = this.cell;
+				cell.x = x;
+				cell.y = y;
 				if (this.isUncovered(cell, mapData.exploredMask)) {
 					if (unexploredQueue) {
 						this.fillFog(
@@ -240,24 +267,24 @@ export class FogRenderer {
 	/** DrawVisibleCell (FogRenderer.cpp:152–184) — edge/corner fog direction from the
 	 * visible mask; BAM/geometry border + smoothing, else half-black fill. */
 	drawVisibleCell(p, visibleMask) {
-		const isVisible = (x, y) => this.isUncovered({ x, y }, visibleMask);
-		const sp = this.convertFogPointToScreen(p.x, p.y);
+		// the IsVisible lambda (FogRenderer.cpp:154–156), inlined: no closure per cell
+		const sp = this.cellToScreen(p.x, p.y);
 		const D = FogDirection;
-		let dirs = isVisible(p.x, p.y - 1) ? D.O : D.N;
-		if (!isVisible(p.x - 1, p.y)) dirs |= D.W;
-		if (!isVisible(p.x, p.y + 1)) dirs |= D.S;
-		if (!isVisible(p.x + 1, p.y)) dirs |= D.E;
+		let dirs = this.isUncoveredAt(p.x, p.y - 1, visibleMask) ? D.O : D.N;
+		if (!this.isUncoveredAt(p.x - 1, p.y, visibleMask)) dirs |= D.W;
+		if (!this.isUncoveredAt(p.x, p.y + 1, visibleMask)) dirs |= D.S;
+		if (!this.isUncoveredAt(p.x + 1, p.y, visibleMask)) dirs |= D.E;
 		if (dirs !== D.O && !this.drawFogCellByDirection(sp, dirs, TRANSPARENT_FOG)) {
 			this.fillFog(sp, 1, TRANSPARENT_FOG);
 		}
 		if (this.videoCanRenderGeometry) {
 			let smoothDirs = D.O;
-			if (!isVisible(p.x - 1, p.y - 1)) smoothDirs |= D.NW;
-			if (!isVisible(p.x + 1, p.y - 1)) smoothDirs |= D.NE;
+			if (!this.isUncoveredAt(p.x - 1, p.y - 1, visibleMask)) smoothDirs |= D.NW;
+			if (!this.isUncoveredAt(p.x + 1, p.y - 1, visibleMask)) smoothDirs |= D.NE;
 			if (smoothDirs !== D.O) this.drawFogSmoothing(sp, smoothDirs, TRANSPARENT_FOG, dirs);
 			smoothDirs = D.O;
-			if (!isVisible(p.x - 1, p.y + 1)) smoothDirs |= D.SW;
-			if (!isVisible(p.x + 1, p.y + 1)) smoothDirs |= D.SE;
+			if (!this.isUncoveredAt(p.x - 1, p.y + 1, visibleMask)) smoothDirs |= D.SW;
+			if (!this.isUncoveredAt(p.x + 1, p.y + 1, visibleMask)) smoothDirs |= D.SE;
 			if (smoothDirs !== D.O) this.drawFogSmoothing(sp, smoothDirs, TRANSPARENT_FOG, dirs);
 		}
 	}
@@ -265,24 +292,24 @@ export class FogRenderer {
 	/** DrawExploredCell (FogRenderer.cpp:118–150) — edge/corner shroud direction from
 	 * the explored mask; blended BAM/geometry border + smoothing, else opaque fill. */
 	drawExploredCell(p, exploredMask) {
-		const isExplored = (x, y) => this.isUncovered({ x, y }, exploredMask);
-		const sp = this.convertFogPointToScreen(p.x, p.y);
+		// the IsExplored lambda (FogRenderer.cpp:120–122), inlined: no closure per cell
+		const sp = this.cellToScreen(p.x, p.y);
 		const D = FogDirection;
-		let dirs = isExplored(p.x, p.y - 1) ? D.O : D.N;
-		if (!isExplored(p.x - 1, p.y)) dirs |= D.W;
-		if (!isExplored(p.x, p.y + 1)) dirs |= D.S;
-		if (!isExplored(p.x + 1, p.y)) dirs |= D.E;
+		let dirs = this.isUncoveredAt(p.x, p.y - 1, exploredMask) ? D.O : D.N;
+		if (!this.isUncoveredAt(p.x - 1, p.y, exploredMask)) dirs |= D.W;
+		if (!this.isUncoveredAt(p.x, p.y + 1, exploredMask)) dirs |= D.S;
+		if (!this.isUncoveredAt(p.x + 1, p.y, exploredMask)) dirs |= D.E;
 		if (dirs !== D.O && !this.drawFogCellByDirection(sp, dirs, BlitFlags.BLENDED)) {
 			this.fillFog(sp, 1, OPAQUE_FOG);
 		}
 		if (this.videoCanRenderGeometry) {
 			dirs = D.O;
-			if (!isExplored(p.x - 1, p.y - 1)) dirs |= D.NW;
-			if (!isExplored(p.x + 1, p.y - 1)) dirs |= D.NE;
+			if (!this.isUncoveredAt(p.x - 1, p.y - 1, exploredMask)) dirs |= D.NW;
+			if (!this.isUncoveredAt(p.x + 1, p.y - 1, exploredMask)) dirs |= D.NE;
 			if (dirs !== D.O) this.drawFogSmoothing(sp, dirs, OPAQUE_FOG, D.O);
 			dirs = D.O;
-			if (!isExplored(p.x - 1, p.y + 1)) dirs |= D.SW;
-			if (!isExplored(p.x + 1, p.y + 1)) dirs |= D.SE;
+			if (!this.isUncoveredAt(p.x - 1, p.y + 1, exploredMask)) dirs |= D.SW;
+			if (!this.isUncoveredAt(p.x + 1, p.y + 1, exploredMask)) dirs |= D.SE;
 			if (dirs !== D.O) this.drawFogSmoothing(sp, dirs, OPAQUE_FOG, D.O);
 		}
 	}
@@ -458,16 +485,20 @@ export class FogRenderer {
 		if ((direction & D.S) !== D.O) fillBits |= (3 << 7) | (1 << 5) | (1 << 10);
 		if ((direction & D.E) !== D.O) fillBits |= (3 << 4) | (1 << 2) | (1 << 7);
 		if ((direction & D.W) !== D.O) fillBits |= (3 << 10) | (1 << 1) | (1 << 8);
-		const baseColor =
-			flags & BlitFlags.HALFTRANS ? new Color(0, 0, 0, 128) : new Color(0, 0, 0, 255);
+		const baseAlpha = flags & BlitFlags.HALFTRANS ? 128 : 255; // baseColor is black
 		for (let i = 0; i < this.fogColors.length; i++) {
-			this.fogColors[i] = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
+			// FogRenderer.cpp:218 `fogColors[i] = baseColor` copies into the vector's slot
+			const c = this.fogColors[i];
+			c.r = 0;
+			c.g = 0;
+			c.b = 0;
+			c.a = baseAlpha;
 			if ((fillBits & (1 << i)) === 0) {
 				// 0xDB6 means all outer vertices are requested (fill); else reduce alpha
 				if (halvingBits & (1 << i) && fillBits !== 0xdb6) {
-					this.fogColors[i].a = Math.floor(baseColor.a / 2);
+					c.a = Math.floor(baseAlpha / 2);
 				} else {
-					this.fogColors[i].a = 0;
+					c.a = 0;
 				}
 			}
 		}
@@ -486,11 +517,14 @@ export class FogRenderer {
 		if ((direction & D.NE) === D.NE && !(adjacentDir & D.NE)) fillBits |= (1 << 2) | (1 << 4);
 		if ((direction & D.SE) === D.SE && !(adjacentDir & D.SE)) fillBits |= (1 << 5) | (1 << 7);
 		if ((direction & D.SW) === D.SW && !(adjacentDir & D.SW)) fillBits |= (1 << 8) | (1 << 10);
-		const baseColor =
-			flags & BlitFlags.HALFTRANS ? new Color(0, 0, 0, 128) : new Color(0, 0, 0, 255);
+		const baseAlpha = flags & BlitFlags.HALFTRANS ? 128 : 255; // baseColor is black
 		for (let i = 0; i < this.fogColors.length; i++) {
-			this.fogColors[i] = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
-			if ((fillBits & (1 << i)) === 0) this.fogColors[i].a = 0;
+			// FogRenderer.cpp:270 copies baseColor into the vector's slot
+			const c = this.fogColors[i];
+			c.r = 0;
+			c.g = 0;
+			c.b = 0;
+			c.a = (fillBits & (1 << i)) === 0 ? 0 : baseAlpha;
 		}
 		return this.renderFogGeometry();
 	}

@@ -53,6 +53,11 @@ test("the GUIScript service carries RestParty and GetRumour, not the camelCase n
 		// camelCase miss produced, and what GUISTORE turned into the blank error text).
 		const rumour = svc.GetRumour(100, "BIMOEN10");
 		assert.equal(typeof rumour, "number", "GetRumour answers a StrRef or -1");
+		// STORE-RUMOUR-1: the binding had no dialog loader, so no drink ever bought a rumour. The
+		// Copper Coronet's own dialog answers with a line for a party that has just arrived.
+		eng.createPartyMember({ classId: 2, level: 7, name: "TEST" });
+		const heard = svc.GetRumour(100, "RUMORA");
+		assert.ok(heard > 0 && svc.getString(heard).length > 0, `a rumour, not ${heard}`);
 		// RestParty's dict is what RentConfirm reads (`info.Error`/`info.ErrorMsg`/`info.Cutscene`).
 		const rest = svc.RestParty(18, 1, 1);
 		assert.ok(rest && typeof rest === "object", "RestParty answers its dict");

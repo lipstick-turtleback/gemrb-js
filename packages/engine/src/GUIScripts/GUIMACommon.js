@@ -114,7 +114,7 @@ function isPST(svc) {
 }
 
 /** GemRB.GetGameString(1) (GUIScript.cpp:288–291) — the current area resref. */
-function getGameString(svc, index) {
+export function getGameString(svc, index) {
 	if (svc.getGameString) return svc.getGameString(index);
 	return svc.game?.currentArea ?? svc.getGame?.()?.currentArea ?? "";
 }

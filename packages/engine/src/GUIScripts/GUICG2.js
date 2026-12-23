@@ -19,7 +19,7 @@ import { IE } from "../includes/ie_stats.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { hasCA, isAnyEE, isBGT, isTOB } from "./GameCheck.js";
+import { hasCA, isAnyEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import { createButton } from "./GUIClasses.js";
 import { getClassRowName, getRaceRowName, isMultiClassed } from "./GUICommon.js";
 import { getNextLevelFromExp } from "./LUCommon.js";
@@ -212,6 +212,11 @@ export function setClass(pc, svc) {
 	const gameCheck = { ...svc, getVar: (name) => vars.get(name) };
 	if (isTOB(gameCheck)) {
 		setPlayerStat(svc, pc, IE.IE_XP, classSkills.queryFieldSigned(className, "STARTXP2"));
+	} else if (isBlackPits(gameCheck)) {
+		// Port addition: The Black Pits II starts every class at STARTBP.2DA's START_XP.
+		const start = svc.loadTable?.("startbp") ?? svc.gameData?.loadTable?.("startbp", true);
+		if (start) setPlayerStat(svc, pc, IE.IE_XP, start.queryFieldSigned("START_XP", "VALUE"));
+		else Log(LogLevel.ERROR, "GUICG2", "SetClass: the startbp table is missing");
 	} else if (isBGT(gameCheck, "bg1")) {
 		// not tutorial (=soa->bg1, tob would be caught before)
 		setPlayerStat(svc, pc, IE.IE_XP, 0);

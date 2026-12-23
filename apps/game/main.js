@@ -1,6 +1,6 @@
 // GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area — the ENGINE draws it.
-// Movies play through the web movie factory (`createWebMovieFactory`, :200) and audio through
+// Movies play through the web movie factory (`createWebMovieFactory`) and audio through
 // `createSDLAudio` (:353); the silent device is `NullSound`, not this host. Actors draw through
 // the engine's own `CharAnimations`, loaded on the first draw (:1321) — no host-drawn markers.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -10,7 +10,6 @@ import {
 	ASI,
 	avatarStance,
 	BitOp,
-	BlitFlags,
 	BufferFormat,
 	bootEngine,
 	Color,
@@ -37,6 +36,7 @@ import {
 	Point,
 	parseBam,
 	Region,
+	SClassID,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	setVideoDriver,
@@ -68,6 +68,44 @@ const logControl = createLogControl(mainLogger, {
 	urlGeometry: logParams.get("debugGeometry"),
 	onGeometryChange: () => redrawDebugGeometry(getWindowManager()),
 });
+/** Debug drawer › Test saves, and the same calls on the console as `__grbSaves`. */
+function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
+	const open = (id) => {
+		const url = new URL(location.href);
+		for (const key of ["save", "saveWorldMap", "area", "debug", "hero", "campaign"])
+			url.searchParams.delete(key);
+		url.searchParams.set("scenario", findRecipe(id).id);
+		location.assign(url.toString());
+	};
+	const capture = async (name = `Debug ${eng.game.currentArea} ${eng.game.gameTime}`) => {
+		if (!saves) throw new Error(saveUnavailable);
+		const slot = await runSave(() => commitSave(eng, saves, name)); // null: the gate logged why
+		if (slot) setStatus(`Saved as ${name}`);
+		return slot && name;
+	};
+	window.__grbSaves = {
+		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
+		open,
+		capture,
+		snapshot: () => snapshotGame(eng),
+	};
+	const picker = document.getElementById("debug-scenario");
+	const button = document.getElementById("debug-capture-save");
+	picker.replaceChildren(
+		new Option("Open a prepared moment…", ""),
+		...SAVE_RECIPES.map(({ id, about }) => new Option(`${id} — ${about}`, id)),
+	);
+	picker.disabled = !saves;
+	button.disabled = !saves;
+	if (!saves) picker.title = saveUnavailable;
+	picker.onchange = () => picker.value && open(picker.value);
+	button.onclick = () =>
+		capture().catch((error) => {
+			mainLogger.error("SaveGame", "Debug save failed: {}", error.message);
+			setStatus(`Could not save: ${error.message}`);
+		});
+}
+
 window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
@@ -199,10 +237,19 @@ import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
-import { devEntryRecipe } from "./dev-entry.js";
+import {
+	buildDebugSave,
+	commitSave,
+	findRecipe,
+	recipeWorldMap,
+	snapshotGame,
+} from "./debug-saves.js";
+import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
+	GAME_FRAME,
 	loadHudWindows,
 	openHudCanvas,
 	prepareHudWindowManager,
@@ -217,6 +264,7 @@ import {
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
+import { readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -262,7 +310,7 @@ function persistedShaderChoice() {
 }
 
 /**
- * Apply a toolbar/`?shader=` selection: "off", a registry name ("xbr-lv2") or a raw
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
  * @param {string} value
@@ -279,8 +327,13 @@ async function applyShaderPost(value) {
 	// context with preserveDrawingBuffer: true (packages/sdl/src/render/{webgl,pixi}.js), so
 	// the presented frame stays readable after SDL_RenderPresent.
 	try {
-		const { passes } = await resolveShader(value);
-		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
+		const { passes, params: defaults } = await resolveShader(value);
+		// The registry's per-shader defaults (e.g. CRT-Lottes with its warp off), then
+		// any ?shaderParam= override on top.
+		const overrides = {
+			...defaults,
+			...parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam")),
+		};
 		if (!shaderPost)
 			shaderPost = createShaderPost({
 				sourceCanvas: canvas,
@@ -288,7 +341,7 @@ async function applyShaderPost(value) {
 				paramOverrides: overrides,
 				log,
 			});
-		else shaderPost.setShader(passes); // reuse the overlay/WebGL context
+		else shaderPost.setShader(passes, overrides); // reuse the overlay/WebGL context
 		shaderPost.setEnabled(true);
 		if (shaderPost.error) log(shaderPost.error);
 		else
@@ -299,7 +352,7 @@ async function applyShaderPost(value) {
 				"post-processing on: {}",
 				shaderPost.names.join(", "),
 			);
-		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("XBR_Y_WEIGHT", 60)
+		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("MASK_STRENGTH", 0.5)
 		persistShaderChoice(value);
 	} catch (error) {
 		log(`shader "${value}" failed to load: ${error.message}`);
@@ -320,6 +373,7 @@ if (shaderEl) {
 	};
 }
 /** Opaque black for the replace-fill bases (host paint constants). */
+const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const time = createTimeService();
 
@@ -360,6 +414,7 @@ const sdlAudio = createSDLAudio({
 			msg,
 		),
 });
+window.__grbAudio = sdlAudio; // console handle: __grbAudio.SDL.Mix_Playing(-1) counts busy channels
 for (const type of ["pointerdown", "keydown"]) {
 	window.addEventListener(type, () => sdlAudio.resume(), { once: true });
 }
@@ -407,22 +462,21 @@ async function boot(gameFilesystem, label, source = {}) {
 	// through reportBootFailure (rule 12).
 	if (!video) {
 		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-		// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
+		// GAME_FRAME is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
 			backend: params.get("sdl") ?? "webgl",
 			SDL: sdl,
-			width: 1024,
-			height: 768,
+			width: GAME_FRAME.w,
+			height: GAME_FRAME.h,
 			config: new CoreSettings(),
 		});
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
-	// Keep GUIW10's authored frame. Viewport changes only affect the host letterbox.
+	// Viewport changes only affect the host letterbox.
 	const stage = document.getElementById("stage");
-	const frameWidth = 1024;
-	const frameHeight = 768;
+	const { w: frameWidth, h: frameHeight } = GAME_FRAME;
 	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
 		if (video.resize) video.resize(frameWidth, frameHeight);
 		else
@@ -437,8 +491,21 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 	}
 	canvas.style.imageRendering = "pixelated";
-	const fitCanvas = () => fitCanvasToStage(canvas, stage);
+	// Fit the video mode, not the canvas: boot resizes the canvas only when it creates the display.
+	const fitCanvas = () => fitCanvasToStage(canvas, stage, GAME_FRAME);
 	fitCanvas();
+	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
+	// mirrors it); without the param, restore the last persisted choice. Applied as soon
+	// as the video mode is set, so the start menu, chargen and loading screens are
+	// post-processed too (the chain draws on its own frame tick, shader-post.js).
+	// Until the player chooses, sharp bilinear: the frame rarely fits the screen by a whole
+	// factor, and nearest scaling then draws letter strokes at uneven widths.
+	const initialShader =
+		params.get("shader") ?? (persistedShaderChoice() || "sharp-bilinear-simple");
+	if (!shaderPost && initialShader && initialShader !== "off") {
+		if (shaderEl) shaderEl.value = initialShader;
+		await applyShaderPost(initialShader);
+	}
 	const viewportObserver = new ResizeObserver(fitCanvas);
 	viewportObserver.observe(stage);
 	keyboard.signal.addEventListener("abort", () => viewportObserver.disconnect(), { once: true });
@@ -492,14 +559,19 @@ async function boot(gameFilesystem, label, source = {}) {
 			// GemRB.cfg Width/Height (InterfaceConfig.h:81–82): upstream builds the display
 			// from these (Interface.cpp:458–466), so GetSystemVariable(SV_WIDTH/SV_HEIGHT)
 			// always names the real screen. The host's display is the frame above; leaving
-			// them unset reported 640×480 on a 1024×768 screen, and GUIOPTExtra's
+			// them unset reported 640×480 on a larger screen, and GUIOPTExtra's
 			// full-screen "Hidden options" window shrank to 640×480 and scrolled its content
 			// out of view.
 			Width: frameWidth,
 			Height: frameHeight,
+			// The frame loop's own cap (FRAME_MS). The edge-scroll step is per frame
+			// (Interface.cpp:996–1013); without the cap it came from the display rate, measured once
+			// and far too low on a page that opened in the background (RV58-3).
+			CapFPS: MAX_FPS,
 			worldMap,
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
+			iniText: readStoredConfig(),
 		},
 		video,
 		makeMoviePlayer: createWebMovieFactory(
@@ -507,6 +579,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			gameFilesystem.inner ?? gameFilesystem, // Stream original media past the byte cache.
 			keyboard.signal,
 			() => eng.dictionary.get("Volume Movie") ?? 100,
+			{
+				languagePath: () => eng.config.GameLanguagePath,
+				readArchived: (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
+			},
 		),
 		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,
@@ -570,33 +646,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.set("hero", "random");
 		location.assign(url.toString());
 	};
-	const gameplayConfigKey = "grb.gameplayOptions";
 	const getGameplayOption = (name) =>
 		name === "Difficulty Level"
 			? eng.game.difficulty
 			: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
-	try {
-		const saved = JSON.parse(localStorage.getItem(gameplayConfigKey) ?? "{}");
-		for (const name of Object.keys(gameplayOptionDefaults)) {
-			if (Number.isSafeInteger(saved?.[name]) && saved[name] >= 0) {
-				eng.setGameplayOption(name, saved[name], { startup: true });
-			}
-		}
-	} catch (error) {
-		mainLogger.warning("Config", "Could not restore gameplay options: {}", error.message);
-	}
-	const saveGameplayConfig = () => {
-		const options = Object.fromEntries(
-			Object.keys(gameplayOptionDefaults).map((name) => [name, getGameplayOption(name)]),
-		);
-		try {
-			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
-			return true;
-		} catch (error) {
-			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
-			return false;
-		}
-	};
+	const saveGameplayConfig = () => writeStoredConfig(eng.getConfigText());
 	// Volume dropdowns — GUIOPT "Volume Music" / "Volume SFX" dictionary entries
 	// (GUIOPT.py:286–338): setGameplayOption writes the dictionary the engine's
 	// AudioSettings reads (AudioSettings.cpp:87–93,181–198). Music volume is
@@ -878,6 +932,22 @@ async function boot(gameFilesystem, label, source = {}) {
 	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
 	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with
 	// a recipe — which party, or which save — so the host never enters a game itself.
+	// ?scenario=<id>: build a prepared moment, save it, and reload the page onto that save. The
+	// game is then entered by the ordinary load path (debug-saves.js).
+	const scenario = params.get("scenario");
+	if (scenario) {
+		if (!saves) throw new Error(`scenario ${scenario}: ${saveUnavailable}`);
+		setStatus(`building ${scenario}…`);
+		const slot = await buildDebugSave(eng, saves, scenario);
+		const url = new URL(location.href);
+		for (const key of ["scenario", "area", "debug", "hero", "campaign"])
+			url.searchParams.delete(key);
+		url.searchParams.set("save", slot.getPath());
+		if (recipeWorldMap(findRecipe(scenario)) === "WORLDM25")
+			url.searchParams.set("saveWorldMap", "WORLDM25");
+		location.replace(url.toString());
+		return;
+	}
 	const { debugMode, randomHero, pregame } = bootEntry({
 		saveSlot,
 		params,
@@ -900,11 +970,11 @@ async function boot(gameFilesystem, label, source = {}) {
 				saveSlot,
 				debugMode,
 				randomHero,
+				blackPits: params.get("campaign") === "blackpits",
 				startArea,
 				onSaveQueued: () => {
 					setStatus("loading saved campaign…");
-					// bg2/Start.py:15–31 — a ToB save runs with oldgame = 0 (GameCheck.IsTOB).
-					if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
+					markSavedCampaign(eng.guiScriptSvc(), worldMap);
 				},
 			}),
 		);
@@ -963,18 +1033,6 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
-	// TEMP (owner): edge scrolling is off until the CHU HUD owns the screen.
-	// Upstream's GameControl frame is the whole window (GameControl.cpp:1667–1714),
-	// so a pointer can never leave it; the interim DOM layout lets the pointer sit
-	// outside the canvas, and the host then reports positions outside the frame.
-	// OnGlobalMouseMove insets the mask by ExpandAllSides(-EdgeScrollOffset), so a
-	// NEGATIVE offset grows it symmetrically: mask.x = frame.x + offset stays left
-	// of every position and mask.x + w = frame.right - offset stays right of every
-	// position, i.e. no edge scroll. (A positive offset shifts the mask instead and
-	// makes every position scroll up-left.) Remove when the frame covers the viewport.
-	// The value goes into the config GameControl reads (GameControl.cpp:1683), never
-	// into the control itself (wave-15 W15-12).
-	eng.config.EdgeScrollOffset = -1e7;
 
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
@@ -1104,13 +1162,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// fallback) — under a GL driver (SDL, Pixi) the canvas holds the GL context and
 	// getContext("2d") is null (perfGpu drain is skipped).
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
-	// mirrors it); without the param, restore the last persisted choice.
-	const initialShader = params.get("shader") ?? persistedShaderChoice();
-	if (initialShader && initialShader !== "off") {
-		if (shaderEl) shaderEl.value = initialShader;
-		await applyShaderPost(initialShader);
-	}
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -1444,7 +1495,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const hud = {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
-		getActive: () => hudTopPage(),
 		getTarget: () => gc.overMe,
 		pick: usePortrait,
 		openInventory(pc) {
@@ -1687,6 +1737,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	} else {
 		mainLogger.warning("SaveGame", "Debug drawer has no save-file buttons to bind");
 	}
+	bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave: withSaveGate });
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
@@ -1811,15 +1862,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		// the DOM label stand-in is retired (rule 13).
 		ema("floor", _t1 - _t0);
 		ema("ent", _t3 - _t1);
-		if (isWorldInputBlocked()) {
-			// "#0008" input-block darkening (UpdateRenderTarget: BLENDED → source-over).
-			gameVideo.drawRect(
-				new Region(0, 0, canvas.width, canvas.height),
-				{ r: 0, g: 0, b: 0, a: 136 },
-				true,
-				BlitFlags.BLENDED,
-			);
-		}
+		// No host dim here: the only darkening upstream draws over the world is the modal
+		// window's shadow, painted by WindowManager::DrawWindows (WindowManager.cpp:694–705,
+		// WindowManager.js:420). The host's own "#0008" rect doubled it under modals and
+		// dimmed the world under non-modal windows upstream leaves bright (UE-PI-2, rule 13).
 		// The selection rectangle is drawn by DrawSelf above (GameControl.cpp:597–600) in
 		// world space, so the host's zoomed copy is gone with the rest of the stand-in.
 		// Push the world layer, let the ported WindowManager push every GUI window
@@ -1836,7 +1882,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		gameVideo.swapBuffers();
 		// Host post-processing runs over the presented frame (after SwapBuffers); the
-		// engine is unaware of it. No-op unless a shader is selected in the toolbar.
+		// engine is unaware of it. No-op unless a shader is selected in the toolbar. The
+		// chain's own tick covers loops that do not call this (start menu, chargen).
 		shaderPost?.render();
 	};
 	drawWorld();
@@ -1932,7 +1979,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Perf counters + 60 fps cap: rAF follows the display (120/144 Hz screens would
 	// double the work), so skip callbacks arriving sooner than one 60 Hz frame.
 	// Skipped callbacks neither draw nor tick the engine (the timer is wall-clock).
-	const FRAME_MS = 1000 / 60;
+	const FRAME_MS = 1000 / MAX_FPS;
 	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
 	const perfGpu = params.get("perf") === "gpu";
 	let lastHUDRefresh = 0;

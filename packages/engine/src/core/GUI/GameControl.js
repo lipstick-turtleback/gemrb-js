@@ -32,8 +32,10 @@ import { SpecialSpell } from "../GameData.js";
 import { moveBetweenAreasCore } from "../GameScript/GSUtils.js";
 import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	cheatEnabled,
+	hasFeature as coreHasFeature,
 	EventFlags,
 	getConfig,
 	getDictionary,
@@ -263,6 +265,9 @@ export function pulsatePortraitBorder(actor, enable, button) {
 
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
+	/** Where onMouseOver looked last (HOVER-TAP-1). */
+	#lookedAt = null;
+
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
 
@@ -306,6 +311,8 @@ export class GameControl extends View {
 		this.pointerOverWorld = true;
 		this.vpVector = new Point(0, 0);
 		this.numScrollCursor = 0;
+		this.cutSceneBreakable = false;
+		this.cutSceneBrokenAt = null; // the game time of the break
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
 		this.scrollKeysActive = 0;
 		this.scrollKeysDown = 0;
@@ -763,6 +770,35 @@ export class GameControl extends View {
 	}
 
 	/**
+	 * SetCutSceneBreakable (action 387). Port addition (owner directive 2026-12-23, CUTSKIP-1):
+	 * upstream only logs this action and CutSceneBroken. IESDP: 387-bgee.yml. Allowing a break starts a new scene.
+	 */
+	setCutSceneBreakable(breakable) {
+		this.cutSceneBreakable = breakable;
+		if (breakable) this.cutSceneBrokenAt = null;
+		else if (this.cutSceneBrokenAt !== null)
+			this.cutSceneBrokenAt = this.services.game?.gameTime ?? 0;
+	}
+
+	/**
+	 * CutSceneBroken. The first block of CUTSKIP2.BCS runs SetCutSceneBreakable(FALSE) and continues
+	 * into a second one with the same condition, so a break outlives that action by the same tick only.
+	 */
+	cutSceneBroken() {
+		if (this.cutSceneBrokenAt === null) return false;
+		return this.cutSceneBreakable || this.cutSceneBrokenAt === (this.services.game?.gameTime ?? 0);
+	}
+
+	/** Escape in a breakable cutscene: the area's own script skips the rest. */
+	breakCutScene() {
+		const running = this.screenFlags & (1 << ScreenFlags.Cutscene);
+		if (!running || !this.cutSceneBreakable || this.cutSceneBrokenAt !== null) return false;
+		this.cutSceneBrokenAt = this.services.game?.gameTime ?? 0;
+		Log(LogLevel.MESSAGE, "GameControl", "The player skips the cutscene");
+		return true;
+	}
+
+	/**
 	 * DispatchEvent (GameControl.cpp:687–701): TAB shows the overhead names/HP while held
 	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
 	 *
@@ -773,6 +809,8 @@ export class GameControl extends View {
 	dispatchEvent(event) {
 		if (event.type === EventType.KeyUp)
 			return event.keycode === GEM_KEY.TAB && this.tabReveal && this.onKeyRelease(event);
+		// before the guard below: a cutscene ignores every other key
+		if (event.keycode === GEM_KEY.ESCAPE && this.breakCutScene()) return true;
 
 		// GameControl.cpp:687–690 — `if (!window || window->IsDisabled() || (Flags() &
 		// IgnoreEvents)) return false;`: the *window's* disabled state (a top window is open),
@@ -1953,6 +1991,14 @@ export class GameControl extends View {
 	onMouseDown(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) return true; // debug paint mode (GameControl.cpp:2166 — the event's own Mod)
+		// Port deviation (rule 25; HOVER-TAP-1): a window hears the motion that enters a view as
+		// MouseEnter only (Window.cpp:367–370), so upstream looks under the pointer from the second
+		// motion on. A finger's tap has none: it did nothing on a creature, and on the ground it
+		// went to the creature seen last. Look where the press lands.
+		if (this.#lookedAt?.x !== me.x || this.#lookedAt?.y !== me.y) this.onMouseOver(me);
+		// The release acts by the cursor, which upstream picks when it draws (GameControl.cpp:417).
+		// A motion, press and release within one frame acted by the cursor of the place before.
+		this.updateCursor();
 		const p = this.convertPointFromScreen(new Point(me.x, me.y));
 		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
 		switch (me.button) {
@@ -2032,9 +2078,18 @@ export class GameControl extends View {
 	 * OnMouseOver (GameControl.cpp:1298–1347): the actor under the mouse becomes the last
 	 * actor (hover circle); party members can be targeted even when invisible.
 	 */
-	onMouseOver(_me) {
+	onMouseOver(me) {
 		const area = this.currentArea();
 		if (!area) return false;
+		// Port deviation (owner directive, rule 25; HOVER-LAG-1): the window manager hears a motion
+		// before OnGlobalMouseMove stores it (WindowManager.cpp:47, GameControl.cpp:115–116), so
+		// upstream looks under the position of the motion before. SDL sends hundreds of small steps
+		// a second; a host that sends one per frame left the pointer on a creature without seeing it.
+		const pos = me?.pos ?? me;
+		if (pos?.x !== undefined) {
+			this.screenMousePos = new Point(pos.x, pos.y);
+			this.#lookedAt = this.screenMousePos;
+		}
 		let lastActor = area.getActorByGlobalID(this.lastActorID);
 		if (lastActor) {
 			lastActor.setOver(false);
@@ -2068,7 +2123,7 @@ export class GameControl extends View {
 		}
 		// "heh, i found no better place"
 		this.services.closeCurrentContainer?.();
-		const floatMenu = this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) ?? false;
+		const floatMenu = (this.services.hasFeature ?? coreHasFeature)(GFFlags.HAS_FLOAT_MENU);
 		const conv = this.convertPointFromScreen(new Point(me.x, me.y));
 		let p = new Point(conv.x + this.viewport.x, conv.y + this.viewport.y);
 		const isDoubleClick = me.repeats === 2;
@@ -2096,6 +2151,7 @@ export class GameControl extends View {
 			// any other button behaves as left click
 			if (isDoubleClick) this.moveViewportTo(p, true);
 			// handle actions
+			const chosenMode = this.targetMode;
 			if (this.targetMode === TargetMode.None && this.lastActorID) {
 				switch (this.lastCursor & ~IE_CURSOR.IE_CURSOR_GRAY) {
 					case IE_CURSOR.IE_CURSOR_TALK:
@@ -2149,6 +2205,12 @@ export class GameControl extends View {
 			}
 			if (this.targetMode !== TargetMode.None || (over && over.Type !== 0) /* ST_ACTOR */) {
 				if (!alreadyActed) this.performSelectedAction(p);
+				// Port deviation (rule 25; STICKY-MODE-1): GameControl.cpp:2279–2298 arms the mode from
+				// the last hover. When that creature walked on before the click nobody is hit and
+				// upstream stays in talk or attack mode, which the player never asked for.
+				if (chosenMode === TargetMode.None && this.targetMode !== chosenMode) {
+					this.resetTargetMode();
+				}
 				this.clearMouseState();
 				return true;
 			}
@@ -2981,6 +3043,16 @@ export class GameControl extends View {
 			this.scrollKeysActive = 0;
 			this.vpVector = new Point(0, 0);
 		}
+		// Port deviation (EDGE-SCROLL-1): the pointer left the host's window, so nothing holds the view
+		// at the edge any more. Upstream offers this as an option (`GUIEnhancements & 8`,
+		// SDL20Video.cpp:962–967), which also turns events back on during a dialogue when the pointer
+		// returns; the port stops the edge vector alone.
+		if (
+			!this.pointerOverWorld &&
+			!this.scrollKeysActive &&
+			!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))
+		)
+			this.vpVector = new Point(0, 0);
 		const moving =
 			(this.vpVector.x || this.vpVector.y) &&
 			this.moveViewportTo(

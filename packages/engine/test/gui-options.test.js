@@ -29,7 +29,7 @@ import {
 } from "@grb/engine";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonImage } from "../src/core/GUI/Button.js";
 import {
 	getGuiDictionary,
 	getScriptingView,
@@ -416,10 +416,10 @@ for (const [edition, install, env] of [
 		// (OPT-27-1, r2117); a save-file diff that shows 0 is upstream-identical.
 		assert.equal(ref("Keyboard Scroll Speed"), 0);
 		stepSlider(gameplay.getControl(12));
-		// The slider starts from the store the engine reads: `Difficulty Level` is 3 in this
-		// install's config at boot, so one step lands on 4 (`Actor.cpp:1600–1601`; the field
+		// The slider starts from the store the engine reads: `Difficulty Level` is 2, Core
+		// Rules, at boot (DIFFSTART-2), so one step lands on 3 (`Actor.cpp:1600–1601`; the field
 		// used to start at 0 and disagree with the dictionary — R15-2, r2105).
-		assert.equal(eng.game.difficulty, 4);
+		assert.equal(eng.game.difficulty, 3);
 		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
 		pressOption(gameplay.getControl(6));
@@ -451,17 +451,11 @@ for (const [edition, install, env] of [
 		// "<Damage1> (1)" (Actor.cpp:4642–4648); the autopause notice is
 		// DisplayConstantStringName (Interface.cpp:4088). r1708: the test pinned the IWD2
 		// detailed branch (:4633), which classic BG2 never takes.
-		// EE carries DamageDetail1, so it takes the detailed branch (:4608–4633), which with no
-		// damager shifts to Damage1 through DisplayConstantStringName; classic BG2 has no
-		// detailed strings and takes the bg1/iwd branch above.
-		if (pc.svc().hasStringReference?.(HCStrings.DamageDetail1)) {
-			assert.deepEqual(said, [HCStrings.Damage1, HCStrings.ApUnusable + AUTOPAUSE.HIT]);
-			assert.equal(named.length, 0);
-		} else {
-			assert.equal(named.length, 1, "one damage line");
-			assert.match(named[0], / \(1\)$/);
-			assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
-		}
+		// EE takes the detailed branch (:4608–4633) and shifts to Damage1, whose text there has no
+		// amount: the port adds it the same way (DAMAGE-AMOUNT-1).
+		assert.equal(named.length, 1, "one damage line");
+		assert.match(named[0], / \(1\)$/);
+		assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
 		assert.equal(eng.isPaused(), true);
 		eng.setPause(false, { forced: true, quiet: true });
 		pc.setBase(IE.IE_HITPOINTS, 3);
@@ -578,6 +572,9 @@ for (const [edition, install, env] of [
 		});
 		const fb = manager.modalWindow();
 		assert.equal(fb.windowId, 9, "Feedback window opens modally");
+		// OPT53-9: Done is only the RETURN default (GUIOPTControls.py:113), never focused; focus
+		// stays where Window::SubviewAdded's TrySetFocus put it (Window.cpp:88–90)
+		assert.equal(fb.focused?.controlId, 8, "focus is the window's own, not Done (26)");
 		// control 10 is the to-hit bit (1); toggling flips that bit
 		const toHit = fb.getControl(10);
 		const wasSelected = toHit.state === ButtonState.SELECTED;
@@ -644,6 +641,7 @@ for (const [edition, install, env] of [
 		}
 		openAudioOptions({
 			loadWindow,
+			gameType: eng.gameType,
 			gs: eng.guiScript,
 			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			getString: eng.getString,
@@ -683,6 +681,14 @@ for (const [edition, install, env] of [
 		assert.equal(CFGCache.footstepSnds, 0, "Footsteps refreshes Actor config immediately");
 		assert.equal(sounds.getControl(9).state, ButtonState.SELECTED);
 		assert.equal(sounds.getControl(59).state, ButtonState.SELECTED);
+		// RADIO-1: the chosen button does not look like the others
+		const pictures = (id) => sounds.getControl(id).buttonImages;
+		for (const id of [9, 59])
+			assert.notEqual(
+				pictures(id)[ButtonImage.Selected],
+				pictures(id)[ButtonImage.Unpressed],
+				`radio ${id} has its own lit picture`,
+			);
 		pressOption(sounds.getControl(8));
 		assert.equal(eng.dictionary.get("Command Sounds Frequency"), 3);
 		assert.equal(CFGCache.commandSndFreq, 3);

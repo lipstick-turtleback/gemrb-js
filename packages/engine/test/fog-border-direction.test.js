@@ -13,7 +13,10 @@ const mk = (visible) => {
 		calls,
 		ctx: {
 			isUncovered: (p) => visible.has(`${p.x},${p.y}`),
+			// the per-cell scratch forms the cell draws use (ALC-1, r2190)
+			isUncoveredAt: (x, y) => visible.has(`${x},${y}`),
 			convertFogPointToScreen: (x, y) => ({ x, y }),
+			cellToScreen: (x, y) => ({ x, y }),
 			drawFogCellByDirection: (sp, dirs, flags) => {
 				calls.push({ dirs, flags });
 				return true;

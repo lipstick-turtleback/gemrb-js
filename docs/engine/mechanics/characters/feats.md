@@ -14,7 +14,7 @@ reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
 grants one is `SetFeatValue` (`Actions.cpp:6988–6992`). BG/BG2 CREs never carry
 them, so on BG2 every feat gate reads a zero word. The GemRB.js CRE importer
 decodes only the `CRE V1.0` signature (`creVersionFromSignature`,
-`plugins/CREImporter/CREImporter.js:1316–1327`, pinned by `cre-v2-2.test.js`),
+`plugins/CREImporter/CREImporter.js:1787–1798`, pinned by `cre-v2-2.test.js`),
 so in this port feats can only be set by hand (`setFeatValue`) — no demo area
 can boot an actor that has one. That is why the pins below use a bare stat array, not a
 CRE fixture.
@@ -65,9 +65,9 @@ irregular pair and `count = 96`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
   actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2386`) — **third-edition
   path only**: the `!third` early return at `:2367–2369` skips the gate, so on BG2
-  the feat is inert here (port `getDexterityAC`, `Actor.js:2353–2355` returns
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2355–2357` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
-  (`:7516`) and the blindness opcode (`FXOpcodes.cpp:3093`).
+  (`:7528`) and the blindness opcode (`FXOpcodes.cpp:3093`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save
   (`Actor.cpp:3327–3330`, the dwarf's +2 sits at `:3328`), on the
   `IE_SAVEFORTITUDE` path that classic BG2 does not use.

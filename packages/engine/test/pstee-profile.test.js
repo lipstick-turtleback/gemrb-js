@@ -54,14 +54,15 @@ test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answer
 	assert.equal(UNHARDCODED_BY_TYPE.pstee["classes.2da"], UNHARDCODED_PST["classes.2da"]);
 	for (const name of Object.keys(UNHARDCODED_PST)) {
 		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 gemprjtl.ids, PSTEE-4 script.2da,
-		// PSTEE-17 slottype.2da (its own 39-slot layout, pstee-slottype.test.js).
-		if (["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da", "slottype.2da"].includes(name))
-			continue;
+		// PSTEE-17 slottype.2da (its own 39-slot layout, pstee-slottype.test.js), PSTEE-21 the two
+		// animation tables (r2192-pstee-first-area.test.js), PSTEE-30 randitem.2da (r2195).
+		const adapted = ["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da", "slottype.2da"];
+		if ([...adapted, "avatars.2da", "stances.2da", "randitem.2da"].includes(name)) continue;
 		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
 	}
 	assert.deepEqual(
 		Object.keys(UNHARDCODED_BY_TYPE.pstee).sort(),
-		Object.keys(UNHARDCODED_PST).sort(),
+		[...Object.keys(UNHARDCODED_PST), "keymap.ini"].sort(), // PSTEE-8
 	);
 	assert.equal(GUI_SCRIPT_GAME_DIR.pstee, "pst");
 	for (const module of ["Start", "GUIREC", "Game"]) {

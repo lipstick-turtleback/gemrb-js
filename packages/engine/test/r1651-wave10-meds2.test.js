@@ -101,6 +101,9 @@ test("r1651 W10-OPC-11: fxDeath runs GUIWORLD:DeathWindowPlot when the party is 
 	target.die = () => {};
 	desc.fn(null, target, { Opcode: 13, Parameter2: 0, Source: null }, ctx);
 	assert.deepEqual(calls, ["DeathWindowPlot"], "the wipe hook fired");
+	ctx.game.everyoneDead = () => false;
+	desc.fn(null, target, { Opcode: 13, Parameter2: 0, Source: null }, ctx);
+	assert.equal(calls.length, 1, "a killed orc is no wipe");
 });
 
 // ---------- W10-SCR-2: circleSize comes from the animation ----------

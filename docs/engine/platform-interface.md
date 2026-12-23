@@ -107,7 +107,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2284`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2320`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
@@ -172,7 +172,7 @@ Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM even
 `@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
 `plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does: the
 driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
-`plugins/SDLVideo/SDLVideo.js:232–244`); `Video::SwapBuffers` ends by returning
+`plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
 `PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
 sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
 `EventMgr.createKeyEvent`, `SDL20Video.js:820`). Gamepads come from `sdl-gamepad`, pumped by

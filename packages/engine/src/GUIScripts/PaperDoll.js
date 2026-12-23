@@ -15,7 +15,9 @@ import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import {
 	GTV,
+	getItemDict,
 	getSlotItem,
+	PY_BINDINGS,
 	setBAM,
 	setCreatureStat,
 	setPlt,
@@ -481,13 +483,15 @@ function setupEquipment(svc, pc, button, size, palette) {
 	const { gs } = svc;
 	const equippedItem = (slot) => {
 		const entry = getSlotItem(gs, pc, slot);
-		return entry ? gs.gameData.getItem(entry.ItemResRef, true) : null;
+		// PaperDoll.py:342,350,366 — GemRB.GetItem's dict (the reference is freed, GUIScript.cpp:9200)
+		return entry ? { ...getItemDict(gs, entry.ItemResRef), ref: entry.ItemResRef } : null;
 	};
 	const weapon = equippedItem(getEquippedQuickSlot(svc, pc));
 	if (weapon?.AnimationType) setPlt(gs, button, `WP${size}${weapon.AnimationType}INV`, palette, 1);
 	const offHand = equippedItem(3);
 	if (offHand?.AnimationType) {
-		const suffix = gs.itemTypes.canUseItemType(SLOT.WEAPON, offHand) ? "OIN" : "INV";
+		// PaperDoll.py:352 — GemRB.CanUseItemType(SLOT_WEAPON, itemname)
+		const suffix = PY_BINDINGS.CanUseItemType(gs, SLOT.WEAPON, offHand.ref) ? "OIN" : "INV";
 		setPlt(gs, button, `WP${size}${offHand.AnimationType}${suffix}`, palette, 2);
 	}
 	const helmet = equippedItem(1);

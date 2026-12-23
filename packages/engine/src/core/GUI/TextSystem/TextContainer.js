@@ -309,6 +309,11 @@ export class TextSpan extends Content {
 	drawContentsInRegions(regions, offset, video) {
 		let charsPrinted = 0;
 		for (const lrgn of regions) {
+			// Port deviation (owner directive, rule 25; SPANWRAP-1): a word that does not fit the rest
+			// of a line leaves a region without characters there and continues on the next line.
+			// Upstream prints into that region too, and Print breaks a word that fills a line of its
+			// own, so "gem-baldur.ini" came out as "gem-bald" and "ur.ini".
+			if (lrgn.endCharIdx < lrgn.beginCharIdx) continue;
 			const drawRect = new Region(
 				lrgn.region.x + offset.x,
 				lrgn.region.y + offset.y,

@@ -103,3 +103,53 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		setPlatformFilesystem(previous);
 	}
 });
+
+test("Cancel on the customise page puts back what its sub-pages changed (CUSTOMIZE-CANCEL-1)", () => {
+	const manager = new WindowManager();
+	const win = manager.createWindow(17, new Region(0, 0, 320, 240));
+	for (const id of [0, 1, 2, 3, 7, 8, 9]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		win.addSubview(b);
+	}
+	const strings = new Map([[70001, "Born in a barn."]]);
+	const stats = new Map([[208, 7]]);
+	const pc = {
+		InParty: 1,
+		LargePortrait: "GENDWRFM",
+		SmallPortrait: "GENDWRFS",
+		StrRefs: new Array(100).fill(70001),
+		voice: "MALE1",
+		script: "FIGHTER1",
+		getStat: (id) => stats.get(id) ?? 0,
+		getBase: (id) => stats.get(id) ?? 0,
+		getVerbalConstant: (slot) => pc.StrRefs[slot],
+		getSoundFolder: () => pc.voice,
+		setSoundFolder: (v) => {
+			pc.voice = v;
+		},
+		getScript: () => pc.script,
+		setScript: (name) => {
+			pc.script = name;
+		},
+		setPortrait: (ref, which) => {
+			pc[which === 1 ? "LargePortrait" : "SmallPortrait"] = ref;
+		},
+	};
+	const svc = {
+		getString: (ref) => strings.get(ref) ?? `str${ref}`,
+		createString: (ref, text) => strings.set(ref, text) && ref,
+		loadWindow: () => win,
+		gs: { gameData: { loadTable: () => null }, hasFeature: () => false },
+	};
+	const before = JSON.stringify([pc, [...strings]]);
+	openCustomizeWindow(pc, svc);
+	pc.LargePortrait = "GENMELFM";
+	pc.SmallPortrait = "GENMELFS";
+	pc.voice = "FEMALE4";
+	pc.script = "THIEF1";
+	strings.set(70001, "Raised by wolves.");
+	win.getControl(8).performAction(ControlAction.Click);
+	assert.equal(JSON.stringify([pc, [...strings]]), before);
+	assert.equal(manager.modalWindow() ?? null, null, "and the page closes");
+});

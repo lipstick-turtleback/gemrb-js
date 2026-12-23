@@ -156,7 +156,7 @@ writer would rename and re-index it).
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
 LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, `GUIColors::XPCHANGE`, `Highlightable.cpp:160`),
-nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:185`) queued **on the container**
+nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:187`) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:165`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–90`), the `ContBashDone` display (`FT_ANY`, no
 colour, `Container.cpp:144`),
@@ -181,6 +181,15 @@ arrow data and the transfer in both directions. The port verifies that the
 container and its window are available before hiding the two HUD panes, and
 releases container access when the window fails to load.
 
+The type sound and icon come from `containr.2da`, read with `noerror` off
+(`Container.py:198`). Without the table `GemRB.LoadTable` raises "Can't find
+resource" (`GUIScript.cpp:581–586`), so the rest of `OpenContainerWindow` never
+runs: the Done button gets no action or Escape key and the scroll indices are
+not reset. The port stops at the same point and logs an ERROR (B-F1, r2179;
+unreachable on a retail install). On close the raise comes after the window
+has closed and the panes are back (`Container.py:236`), so the port's logged
+skip of the CLOSE sound changes nothing a player sees.
+
 `AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
 container on the map, attaches its position, lock/trap state and key, copies
 its item records to the container's own inventory, and attaches its script.
@@ -194,10 +203,10 @@ The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. The wiring is in place: the ARE importer mounts each
 container with its outline polygon and script
-(`plugins/AREImporter/AREImporter.js:320–345`), the area pass updates
-containers beside doors (`Map.cpp:573–580` → `core/Map.js:868–869`), and the
+(`plugins/AREImporter/AREImporter.js:416–441`), the area pass updates
+containers beside doors (`Map.cpp:573–580` → `core/Map.js:903–904`), and the
 cursor hit-tests them through the point form of `TileMap.getContainer`
-(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2854`). The
+(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2916`). The
 pick law itself is §2's, pinned by
 [`containers.test.js`](../../../tests/world/containers.test.js).
 

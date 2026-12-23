@@ -73,6 +73,7 @@ test("the PST automap dword is written only for AUTOMAP_INI and keeps the header
 		name: "PST",
 		wedResRef: "WED",
 		hasAutomapIni: true,
+		hasPstMapNotes: true,
 		entities: emptyEntities(),
 	});
 	const header = parseAre(

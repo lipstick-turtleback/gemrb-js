@@ -8,6 +8,9 @@ nothing else, so the bare `npm run areas:census` in this file's earlier revision
 at all (the PLANPROBE-1 family). Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 
+For a check that also needs a certain party, items or story state, start from a
+[debug save](debug-saves.md).
+
 ## Icewind Dale: Enhanced Edition
 
 The local root is `_blobs_/Icewind Dale Enhanced Edition`. Open the directory

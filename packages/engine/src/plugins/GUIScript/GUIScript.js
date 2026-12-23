@@ -64,7 +64,6 @@ import {
 	getMessageLabel,
 	getPartyIni,
 	getQuestsIni,
-	getRumour,
 	getWorldMap,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
@@ -1714,7 +1713,17 @@ export function setKeymapHotKey(gs, btn, name, global = false) {
 		gs.runKeymapFunction?.(func.moduleName, func.function, btn),
 	);
 	btn.setHotKey(func.key, 0, global);
+	btn.keymapRow = { name, global }; // Port addition (ASSIGNKEYS-1): for refreshKeymapHotKeys
 	return btn;
+}
+
+/** Port addition (ASSIGNKEYS-1): give every button under `view` its keymap row's key of now. */
+export function refreshKeymapHotKeys(gs, view) {
+	if (view.keymapRow) {
+		const { name, global } = view.keymapRow;
+		view.setHotKey(gs.keyMap.lookupFunction(String(name).toLowerCase())?.key ?? 0, 0, global);
+	}
+	for (const child of view.subViews) refreshKeymapHotKeys(gs, child);
 }
 
 /** GemRB_Button_SetAnimation (GUIScript.cpp:3583–3650) string form: the BAM
@@ -1981,7 +1990,11 @@ function applyGradient(gs, sprite, palidx) {
 		);
 		return null; // ABORT_IF_NULL(pal)
 	}
-	const pal16 = gs?.getPalette16?.(palidx) ?? null;
+	// GUIScript.cpp:3557 — static_cast<uint8_t>(palidx): a creature file stores a colour as its
+	// byte four times (0x63636363), and only the low byte is the gradient (SWATCH-1). Port
+	// deviation: from gradient 128 up the packed number is negative in C++, which skips the
+	// recolouring there (:3550); a stat is unsigned here, so those swatches are coloured too.
+	const pal16 = gs?.getPalette16?.(palidx & 0xff) ?? null;
 	if (!pal16) {
 		Log(LogLevel.ERROR, "GUIScript", "GetSprite: no gradient palette {}", palidx);
 		return null;
@@ -2214,7 +2227,7 @@ export function setupQuickSpell(gs, actor, slot, which, type) {
 	const spelldata = actor.spellbook.getSpellInfo(type, which);
 	if (!spelldata?.spellName) return scriptError("SetupQuickSpell", "Spell not found");
 	actor.PCStats.QuickSpells[slot] = spelldata.spellName;
-	actor.PCStats.QuickSpellBookType[slot] = type;
+	actor.PCStats.QuickSpellBookType[slot] = type & 0xff; // GUIScript.cpp:10826 static_cast<ieByte> (QSLOT50-4)
 	return spelldata.Target;
 }
 
@@ -3877,7 +3890,9 @@ export const PY_BINDINGS = Object.freeze({
 			if (!actor) return scriptError("CanUseItemType", "actor not found", String(globalID));
 		}
 		if (!gs.itemTypes?.canUseItemType) return scriptError("CanUseItemType", "no slot-type law");
-		return gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
+		const ret = gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
+		gs.gameData.freeItem(item, resref, false); // :8967 — the GetItem reference is released
+		return ret;
 	},
 	/** ChangeItemFlag (GUIScript.cpp:5706?) — Inventory::ChangeItemFlag at the resolved
 	 * Interface slot. */
@@ -4597,9 +4612,11 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	/** GetRumour (GUIScript.cpp:10104–10115) — `percent` gates the lookup, -1 when the
 	 * roll fails. */
-	GetRumour: (_gs, percent, rumourRef) => {
+	GetRumour: (gs, percent, rumourRef) => {
 		if (RAND(0, 99) >= percent) return -1;
-		return getRumour(rumourRef) ?? -1;
+		// core->GetRumour, bound to the running game by the boot (STORE-RUMOUR-1)
+		if (!gs.rumourOf) return scriptError("GetRumour", "no rumour lookup", String(rumourRef)) ?? -1;
+		return gs.rumourOf(rumourRef) ?? -1;
 	},
 	/** GetPlayerActionRow (GUIScript.cpp:5390–5406) — GUIBT_COUNT action buttons. */
 	GetPlayerActionRow: (gs, globalID) => {
@@ -4878,8 +4895,9 @@ export const PY_BINDINGS = Object.freeze({
 						null);
 		}
 		if (!caster) caster = target;
-		const applied = gs.applySpell?.(String(ref), target, caster, 0);
-		if (applied === undefined) return scriptError("ApplySpell", "no spell service", String(ref));
+		// core->ApplySpell returns nothing (Interface.cpp:3648), so only its absence is an error.
+		if (!gs.applySpell) return scriptError("ApplySpell", "no spell service", String(ref));
+		gs.applySpell(String(ref), target, caster, 0);
 		return null;
 	},
 	// ChargeSpells (GUIScript.cpp:11645–11656) — a global id, like every binding here.

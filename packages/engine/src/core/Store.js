@@ -15,7 +15,8 @@
 // GetOwner() is declared upstream but never defined (dead declaration) —
 // GetOwnerID/SetOwnerID are the live accessors.
 
-import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { CHARGE_COUNTERS, hasFeature as coreHasFeature, GFFlags } from "./globals.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { IE_ITEM_RECHARGE } from "./Item.js";
 import { ieStrRef, resRefEquals } from "./ie_types.js";
@@ -205,7 +206,7 @@ export class Store {
 	 * `services.hasFeature` for SELLABLE_CRITS_NO_CONV.
 	 */
 	acceptableItemType(type, invflags, pc, services = {}) {
-		const hasFeature = services.hasFeature ?? (() => false);
+		const hasFeature = services.hasFeature ?? coreHasFeature;
 		const F = StoreActionFlags;
 		let ret;
 		if (invflags & IE_INV_ITEM.UNDROPPABLE) {
@@ -318,7 +319,7 @@ export class Store {
 	 */
 	rechargeItem(item, services = {}) {
 		const getItem = services.getItem ?? (() => null);
-		const hasFeature = services.hasFeature ?? (() => false);
+		const hasFeature = services.hasFeature ?? coreHasFeature;
 		const itm = getItem(item.ItemResRef);
 		if (!itm) return;
 		if (this.isBag() !== !(this.Flags & StoreActionFlags.ReCharge)) {

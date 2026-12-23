@@ -177,6 +177,19 @@ test("r1577: GetSoundFrom2DA — row per Verbal index, anisndex override, MESSAG
 	const s4 = { ref: "X" };
 	assert.equal(d.getSoundFrom2DA(s4, V.Damage), true);
 	assert.equal(s4.ref, "", "nosound → reset (:8960–8961)");
+	// SNDROW-1: MSAL's DIE row, one cell with three names; ADER's ATTACK row, silent twice over
+	const picks = (cell) => {
+		t4.MONS.queryField = () => cell;
+		const refs = new Set();
+		for (let i = 0; i < 200; i++) {
+			d.getSoundFrom2DA(s4, V.Die);
+			refs.add(s4.ref);
+		}
+		return [...refs].sort();
+	};
+	assert.deepEqual(picks("salam09b salam10a salam10b"), ["salam09b", "salam10a", "salam10b"]);
+	assert.deepEqual(picks("nosound nosound"), [""]);
+	assert.deepEqual(picks(""), [""]);
 	const s5 = { ref: "" };
 	const lines = captureLogs(() => d.getSoundFrom2DA(s5, 200));
 	assert.equal(d.getSoundFrom2DA(s5, 200), false);

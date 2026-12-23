@@ -106,10 +106,19 @@ const BGEE_CORRECTION = [
 	`\t"skills.2da": ${BT}${BGEE_SKILLS_2DA}${BT},`,
 	"});",
 ].join("\n");
+// Port correction to unhardcoded/shared/defaults.ini:42 (DIFFSTART-2). The options slider counts from
+// 0 (Actor.cpp:1600–1601 adds the 1), so upstream's 3 starts every new game on Hard: enemies do half
+// as much damage again. Core Rules, which the 3 meant, is 2.
+const CORRECTIONS = {
+	"shared/defaults.ini": [
+		"Difficulty Level = 3",
+		"Difficulty Level = 2         ; port correction: Core Rules, counted from 0 (was 3, Hard)",
+	],
+};
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
 // the plain shape the loop below emits.
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
-const PSTEE_EXPORT = `export { PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
+const PSTEE_EXPORT = `export { PSTEE_GUI_ART_SCALE, PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
 
 const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
@@ -151,7 +160,13 @@ for (const [dir, name, allowlist] of DIRS) {
 		const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
 		let value;
 		if (TEXT_EXT.has(ext)) {
-			const text = bytes.toString("latin1");
+			let text = bytes.toString("latin1");
+			const correction = CORRECTIONS[`${dir}/${file}`];
+			if (correction) {
+				if (!text.includes(correction[0]))
+					throw new Error(`${dir}/${file}: nothing to correct ("${correction[0]}")`);
+				text = text.replace(...correction);
+			}
 			if (/[\x80-\xff]/.test(text)) {
 				throw new Error(`${dir}/${file}: text-format file is not pure ASCII`);
 			}

@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags } from "../globals.js";
+import { Color } from "../RGBAColor.js";
 import { Control, ControlType } from "./Control.js";
 import { labelFeature } from "./GUIScriptInterface.js";
 import {
@@ -24,6 +25,9 @@ export const LabelFlags = Object.freeze({
 	UseColor: 1,
 });
 
+/** The brightest body tone of STONESML.BAM, over black. */
+const UNCOLORED = new PrintColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
+
 /** Label (Label.cpp) — a Control rendering text with a font + alignment. */
 export class Label extends Control {
 	constructor(frame, font = null, text = "") {
@@ -31,8 +35,11 @@ export class Label extends Control {
 		this.ControlType = ControlType.LABEL;
 		this.font = font;
 		this.text = "";
-		this.textColor = null;
-		this.bgColor = null;
+		// Label.h:56 `Font::PrintColors colors` is value-initialised: both are Color()
+		// = {0,0,0,0} (RGBAColor.h:15–17, Font.h:82–85), never absent. Null defaults
+		// crashed the UseColor print of a label whose background was never set.
+		this.textColor = new Color();
+		this.bgColor = new Color();
 		// Label.cpp:18–23 — center/middle, then the label ignores events entirely,
 		// then the initial string goes through SetText (lowercase pass included).
 		this.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
@@ -94,6 +101,16 @@ export class Label extends Control {
 		this.text = this.text.toLowerCase();
 	}
 
+	/**
+	 * Port deviation (owner directive, rule 25; LABEL-BG-1): Label.cpp:31 prints a label without
+	 * UseColor with no colours. A two-layer font such as NORMAL then shows its black body with a
+	 * white fringe: 51 labels of BG2:EE, the ability names of the Record page among them. The
+	 * Enhanced Editions print them in STONESML's light grey, like the labels beside them.
+	 */
+	#uncolored() {
+		return this.font.background && labelFeature(GFFlags.HAS_EE_EFFECTS) ? UNCOLORED : null;
+	}
+
 	/** Label::DrawSelf (Label.cpp:25–33) — print through the font's glyph blit. */
 	drawSelf(video, rgn, clip) {
 		if (this.font && this.text.length) {
@@ -101,7 +118,7 @@ export class Label extends Control {
 				const colors = new PrintColors(this.textColor, this.bgColor);
 				this.font.print(rgn, this.text, this.alignment, colors, video);
 			} else {
-				this.font.print(rgn, this.text, this.alignment, null, video);
+				this.font.print(rgn, this.text, this.alignment, this.#uncolored(), video);
 			}
 		}
 	}

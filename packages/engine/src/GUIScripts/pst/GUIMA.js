@@ -35,7 +35,12 @@ import {
 } from "../../plugins/GUIScript/GUIScript.js";
 import { createView, reparentSubview, replaceSubview, ViewType } from "../GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
-import { getWorldMapControl, moveToNewArea, setWorldMapControl } from "../GUIMACommon.js";
+import {
+	getGameString,
+	getWorldMapControl,
+	moveToNewArea,
+	setWorldMapControl,
+} from "../GUIMACommon.js";
 
 // GUIMA.py:16 `WorldMapControl` — the one live slot GUIMACommon reads (see that module).
 
@@ -109,11 +114,11 @@ export function initMapWindow(window, svc) {
 	// :48–52 — the area's row name from MAPNAME's STRING column.
 	const mapTable = svc.loadTable?.("MAPNAME") ?? null;
 	if (!mapTable) Log(LogLevel.WARNING, "pst/GUIMA", "InitMapWindow: MAPNAME.2DA did not load");
-	const mapName = mapTable
-		? (tableGetValue(mapTable, svc.gs?.game?.currentArea ?? "", "STRING") ?? "")
-		: "";
+	// The cell is a strref, and SetText resolves a number as one (GUIScript.cpp:1342–1344).
+	const mapName = mapTable ? tableGetValue(mapTable, getGameString(svc, 1), "STRING") : "";
 	const label = window.getControl(0x10000005);
-	label?.setText(mapName);
+	if (typeof mapName === "number") setTextRef(label, mapName, svc);
+	else label?.setText(mapName ?? "");
 
 	// :59–60 — both overlap the map, so they become its children and scroll with it.
 	if (label) reparentSubview(window, label, map);

@@ -17,7 +17,8 @@ import {
 	MAZE_ENTRY_SIZE,
 } from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
-import { getBeastsIni } from "../../core/Interface.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, getBeastsIni } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -242,13 +243,25 @@ export function importCampaignTemplate(game, gam, actors, options) {
 	importGame(game, gam, [], actors, options);
 }
 
+/**
+ * The party record whose joined slot is the viewed one (GAMImporter.cpp:173–182). A record's slot is
+ * `PartyOrder + 1` in a byte (:460), and one that comes out as 0 takes the next free slot when it
+ * joins (Game.cpp:497–500). The last match wins, because upstream overwrites as it reads.
+ */
+function viewedPartyRecord(gam) {
+	return gam.party.findLast((record, index) => {
+		const inParty = (record.partyOrder + 1) & 0xff || index + 1;
+		return ((inParty - 1) & 0xffff) === gam.npcAreaViewed;
+	});
+}
+
 /** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
 export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
 	// GAMImporter.cpp:176–180 — "GAMEV1.1" resolves to PST only through the feature table, which
 	// the importer already did, so use its answer rather than re-deriving from the signature.
 	const version = gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? gam.version;
 	if (version !== GAMVersion.PST) {
-		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		const viewed = viewedPartyRecord(gam);
 		if (viewed) return String(viewed.area ?? "").toUpperCase();
 	}
 	const table = loadTable("STARTARE", true);
@@ -267,7 +280,7 @@ export function importSavedGame(game, gam, party, npcs, currentArea, options) {
 	// AnotherArea follows CurrentArea only in that case — never for PST (SL-3).
 	game.currentArea = currentArea;
 	if (game.version !== GAMVersion.PST) {
-		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		const viewed = viewedPartyRecord(gam);
 		if (viewed) game.anotherArea = currentArea;
 	}
 	game.npcAreaViewed = gam.npcAreaViewed;
@@ -294,7 +307,7 @@ export function exportGame(game, services) {
 	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
 	// from the ARE/CHR path at `0x3B` (small portrait), the IWD magical⇄undroppable remap was
 	// skipped and FixSaveFlags took the non-EE branch (CRE-27-1, r2117).
-	const hasFeature = services.hasFeature ?? game.svc?.().hasFeature ?? (() => false);
+	const hasFeature = services.hasFeature ?? game.svc?.().hasFeature ?? coreHasFeature;
 	// ... and the CRE writer needs the resolved one, not just the injected one.
 	const putActor =
 		services.putActor ?? ((actor) => putCreature(actor, { ...services, hasFeature }));

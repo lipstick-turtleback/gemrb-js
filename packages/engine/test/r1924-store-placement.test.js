@@ -10,8 +10,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
-import { positionStoreWinRelativeTo } from "../src/GUIScripts/GUISTORE.js";
-import { Button, Region, WindowFlags, WindowManager } from "../src/index.js";
+import { positionStoreWinRelativeTo, storeWindowPlacement } from "../src/GUIScripts/GUISTORE.js";
+import { Button, Region, WindowFlags, WindowManager, WindowPosition } from "../src/index.js";
 
 function mkWindows() {
 	const manager = new WindowManager();
@@ -58,4 +58,52 @@ test("r1924: without a WIN_STORE view the placement is a no-op (:147–149)", ()
 	const top = manager.createWindow(8, new Region(100, 300, 400, 200));
 	positionStoreWinRelativeTo(top, { isIWD2: false, getView: () => null });
 	assert.equal(top.getControl(99), null, "no Escape button is created");
+});
+
+test("STORE-FIT-1: the EE page is top-aligned until page and bar fit when centred", () => {
+	const { Hmid, Vmid, Top } = WindowPosition;
+	const at = (gameType, h, extra = {}) =>
+		storeWindowPlacement({ gameType, getSystemVariable: () => h, ...extra });
+	// 598 px page + 112 px bar: centred at 821 the bar would end one row off the screen
+	assert.equal(at("bg2ee", 768), Hmid | Top);
+	assert.equal(at("bgee", 821), Hmid | Top);
+	assert.equal(at("bg2ee", 822), Hmid | Vmid);
+	assert.equal((822 - 598) / 2 + 598 + 112, 822, "the limit is the first height that fits");
+	// the oracle's own cases are unchanged (GUISTORE.py:97–102)
+	assert.equal(at("bg2", 768), Hmid | Vmid);
+	assert.equal(at("bg2", 599), Hmid | Top);
+	assert.equal(at("pstee", 768), Hmid | Vmid);
+	assert.equal(at("iwd2", 933, { isIWD2: true }), Hmid | Top);
+	assert.equal(at("iwd2", 934, { isIWD2: true }), Hmid | Vmid);
+});
+
+test("STORE-BAR-1: the backpack button is cut to the page and raises no scrollbar", () => {
+	// 44 on the buy page, 37 on the steal page
+	for (const id of [44, 37]) {
+		const { top, storeView } = mkWindows();
+		const backpack = new Button(new Region(14, 101, 68, 100));
+		backpack.controlId = id;
+		top.addSubview(backpack);
+		positionStoreWinRelativeTo(top, { isIWD2: false, getView: storeView });
+		assert.equal(backpack.frame.y + backpack.frame.h, top.frame.h, "nothing hangs below the page");
+		assert.equal(backpack.frame.y, 101, "only the overhang is cut");
+		assert.equal(top.contentView.frame.h, top.frame.h, "so the content needs no scrollbar");
+	}
+});
+
+test("STORE-CENTRE-1: the EE page and its bar are centred as one window", () => {
+	const place = (gameType, screenH) => {
+		const { bar, top, storeView } = mkWindows();
+		positionStoreWinRelativeTo(top, {
+			gameType,
+			isIWD2: false,
+			getView: storeView,
+			getSystemVariable: () => screenH,
+		});
+		return [top.frame.y, bar.frame.y];
+	};
+	// 200 px page + 60 px bar on 768 px: 254 px above and below
+	assert.deepEqual(place("bg2ee", 768), [254, 454]);
+	assert.deepEqual(place("bg2ee", 200), [0, 200], "never above the top of the screen");
+	assert.deepEqual(place("bg2", 768), [300, 500], "classic games keep the oracle's place");
 });

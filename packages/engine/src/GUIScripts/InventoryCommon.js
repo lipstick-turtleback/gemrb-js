@@ -39,6 +39,7 @@ import {
 	dragItem,
 	dropDraggedItem,
 	getContainerItem,
+	getItemDict,
 	getPlayerStat,
 	getSlotItem,
 	getSlotType,
@@ -179,7 +180,7 @@ export function tryAutoIdentification(
 	if (success) return true;
 
 	// :628–639 — potions get a second chance through alchemy.
-	if (item.ItemType === 9) {
+	if (item.Type === 9) {
 		const alchemy = playerStat(svc, pc, IE.IE_ALCHEMY); // :630
 		success = alchemy >= itemIdDC;
 		if (success) markAsIdentified(pc, nativeSlot, slotItem);
@@ -328,8 +329,8 @@ export function mouseEnterSlot(svc, button) {
 	const drag = getSlotItem(svc.gs, null, 0);
 	const slotType = updateSlot(svc, pc, button.value - 1);
 	if (!drag || !slotType) return;
-	const item = svc.gs.gameData.getItem(drag.ItemResRef, true);
-	const usable = item ? svc.gs.itemTypes.canUseItemType(slotType.Type, item) : 0;
+	// InventoryCommon.py MouseEnterSlot — GemRB.CanUseItemType(SlotType["Type"], drag["ItemResRef"])
+	const usable = PY_BINDINGS.CanUseItemType(svc.gs, slotType.Type, drag.ItemResRef);
 	button.setState(usable ? ButtonState.SELECTED : ButtonState.ENABLED);
 }
 
@@ -406,7 +407,7 @@ export function onDragItemGround(svc, btn) {
 		// :57–58 — PST plays the pile item's DescIcon as it is picked up. Sounds are the
 		// documented no-op seam (AGENTS.md "Skipped for now"), so only the lookup is noted.
 		if (isPST(svc)) {
-			const item = svc.gs.gameData?.getItem?.(slotItem.ItemResRef);
+			const item = getItemDict(svc.gs, slotItem.ItemResRef); // :57 GemRB.GetItem
 			Log(
 				LogLevel.DEBUG,
 				"GUIScript",
@@ -507,9 +508,12 @@ export function onDragItem(svc, btn) {
 		}
 		if (slotType.ResRef !== "") {
 			if (slotItem) {
-				const item = svc.gs.gameData.getItem(slotItem.ItemResRef, true);
+				// :120–122 — `GemRB.GetItem(...)["Function"] & ITM_F_CONTAINER`: a bag item type
+				// AND an existing .sto (GUIScript.cpp:9199–9204). The bare slot-type test this
+				// replaced also took bag types with no store file (INV-36).
+				const item = getItemDict(svc.gs, slotItem.ItemResRef);
 				// :124–139 — a container slot deposits through the bag's store session.
-				if (item && svc.gs.itemTypes.checkItemType(item, SLOT.BAG)) {
+				if (item && item.Function & ITM_ACTIONS.STUFF) {
 					putItemInBag(svc, pc, slot, slotItem);
 				}
 			}
@@ -527,7 +531,7 @@ export function onDragItem(svc, btn) {
 				refreshPage();
 				return;
 			}
-			const itemData = svc.gs.gameData.getItem(dragged.ItemResRef, true);
+			const itemData = getItemDict(svc.gs, dragged.ItemResRef); // :144 GemRB.GetItem
 			dropDraggedItem(svc.gs, pc, slot);
 			applyDisguiseAfterDrop(svc, slot, dragged, itemData);
 			// drop item if it caused us to disable the inventory view (cursed berserking sword)
@@ -616,7 +620,7 @@ export function bindItemSlotActions(svc, button, slot, location, hasItem = slot 
 		const pc = svc.GameGetSelectedPCSingle();
 		const entry = getSlotItem(svc.gs, pc, slot + 1);
 		if (!entry) return;
-		const item = svc.gs.gameData.getItem(entry.ItemResRef, true);
+		const item = getItemDict(svc.gs, entry.ItemResRef); // GemRB.GetItem (INV-36)
 		if (!item) return;
 		const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
 		const nativeSlot = svc.gs.getGame().slotTable.querySlot(slot + 1);
@@ -674,7 +678,7 @@ export function openItemAmountWindow(svc, button, ground) {
 		if (isDraggingItem(gs)) return;
 	}
 	const entry = readSlot(svc, pc, slot, ground);
-	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
+	const item = entry && getItemDict(gs, entry.ItemResRef); // :693 GemRB.GetItem
 	// :694–695 — "is it stackable at all?" returns *before* StackAmount is read, so this exit
 	// owes no repaint.
 	if (!(item?.MaxStackAmount > 1)) return;
@@ -930,7 +934,8 @@ function getIWD2RestrictedClassesAndKits(svc, classesMask, kitsMask) {
  * — verified, unit-tested (r1888-item-description.test.js).
  */
 export function getItemDescription(svc, item, identified) {
-	let text = svc.getString(item.getItemDesc(identified));
+	// GetItemDescription reads the GemRB.GetItem dict (InventoryCommon.py:245–246).
+	let text = svc.getString(identified ? item.ItemDescIdentified : item.ItemDesc);
 	if (isIWD2(svc)) {
 		// The C++ field is an unsigned dword, so the top bit must stay a magnitude
 		// (`> 0` is the gate) — `| 0` would make 0x80000000 negative and skip the listing.
@@ -971,7 +976,9 @@ export function openItemInfoWindow(svc, button, ground) {
 	const pc = svc.GameGetSelectedPCSingle();
 	const slot = button.value;
 	const entry = readSlot(svc, pc, slot, ground);
-	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
+	// DisplayItem (InventoryCommon.py:371) — `item = GemRB.GetItem(slotItem["ItemResRef"])`,
+	// the dict; the window keeps no cache reference (INV-36).
+	const item = entry && getItemDict(gs, entry.ItemResRef);
 	if (!item) return;
 	let identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const nativeSlot = ground ? -1 : gs.getGame().slotTable.querySlot(slot);
@@ -985,26 +992,28 @@ export function openItemInfoWindow(svc, button, ground) {
 	const strrefs = itemInfoStrRefs(svc, item); // :386–395
 	// InventoryCommon.py:457–469: read = copyable scroll, mage/bard only (IWD2: any
 	// mage level), and school exclusions are filtered by CanUseItemType.
-	const fn = itemFunction(gs, item);
+	const fn = { function: item.Function, spell: item.Spell ?? null }; // item["Function"]/["Spell"]
 	let read = !ground && (fn.function & ITM_ACTIONS.READ) !== 0 && fn.spell !== null;
 	if (read) {
 		if (isIWD2(svc)) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
 		else read = scrollLearnerClass(pc);
 	}
-	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
+	// :469 — GemRB.CanUseItemType(SLOT_ALL, slotItem['ItemResRef'], pc, False)
+	if (read) read = Boolean(PY_BINDINGS.CanUseItemType(gs, SLOT.ALL, entry.ItemResRef, pc, 0));
 	// :460–469 — the property flags the right button's chain reads, each gated on
 	// `itemtype & 1` (an interactive slot, never the ground pile).
 	let drink = !ground && (fn.function & ITM_ACTIONS.DRINK) !== 0;
 	const container = !ground && (fn.function & ITM_ACTIONS.STUFF) !== 0;
 	const dialog = !ground && item.Dialog !== "" && item.Dialog !== "*";
-	const familiar =
-		!ground && item.ItemType === 38 && Boolean(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
+	const familiar = !ground && item.Type === 38 && Boolean(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
 	// :487–490 — in PST the CONVERSABLE bit means "usable" (eg. clot charm), so it
 	// promotes `drink` *before* the chain instead of being a dialog-only special case.
 	if (isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE) drink = true;
 	// InventoryCommon.py:370 — the item info window lives in the GUIINV pack.
 	const window = svc.loadWindow(5, "GUIINV");
-	window.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
+	window
+		.getControl(0x10000000)
+		.setText(svc.getString(identified ? item.ItemNameIdentified : item.ItemName));
 	window.getControl(0x1000000b)?.setText(identified ? "" : svc.getString(strrefs[6]));
 	const icon = window.getControl(2);
 	icon.setState(ButtonState.LOCKED);
@@ -1098,7 +1107,6 @@ export function openItemInfoWindow(svc, button, ground) {
 			itemPress(window, () => svc.UseItem(pc, slot, 0, 5)),
 		);
 	}
-	const headers = item.extHeaders.slice(0, 3);
 	// :427–437 — an unidentified item offers Identify, an identified selectable one
 	// offers Abilities (never in PST).
 	if (!ground && !identified) {
@@ -1119,7 +1127,7 @@ export function openItemInfoWindow(svc, button, ground) {
 				Log(LogLevel.DEBUG, "GUIINV", "Abilities: item changed in slot {}", nativeSlot);
 				return;
 			}
-			openAbilitiesWindow(svc, pc, current, headers, nativeSlot);
+			openAbilitiesWindow(svc, pc, current, nativeSlot);
 		});
 	}
 	// :544–553 — in PST the description window cycles through the slot's items.
@@ -1284,16 +1292,19 @@ function dialogItemWindow(svc, pc, dialogRef) {
  * (GUIScript.cpp:10899–10919).
  * — verified, unit-tested (r1890-inventory-tail.test.js).
  */
-export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
+export function openAbilitiesWindow(svc, pc, entry, slot) {
 	// InventoryCommon.py:1037 — the abilities window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIINV", "Abilities: GUIINV:6 unavailable for item {}", entry.ItemResRef);
 		return;
 	}
-	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
+	// :1038–1040 — `item = GemRB.GetItem(slot_item["ItemResRef"])`, `Tips = item["Tooltips"]`
+	const tips = getItemDict(svc.gs, entry.ItemResRef)?.Tooltips ?? [];
+	const shown = Math.min(3, tips.length); // for i in range(3): if i < len(Tips)
+	let selected = Math.max(0, Math.min(shown - 1, entry.Header));
 	const refresh = () => {
-		for (let i = 0; i < headers.length; i++) {
+		for (let i = 0; i < shown; i++) {
 			window
 				.getControl(i + 1)
 				.setState(i === selected ? ButtonState.SELECTED : ButtonState.UNPRESSED);
@@ -1304,17 +1315,16 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	svc.gs?.setVar?.("Ability", selected);
 	for (let i = 0; i < 3; i++) {
 		const button = window.getControl(i + 1);
-		const header = headers[i];
 		// :1041–1042 — the GUIBTBUT frame only exists in the BG2 family.
 		if (isBG2OrEE(svc)) setSprites(svc.gs, button, "GUIBTBUT", i, 0, 1, 2, 0);
 		// :1043–1044 — the three buttons are one radio group bound to "Ability".
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		controlSetVarAssoc(svc.gs, button, "Ability", i);
 		const text = window.getControl(0x10000003 + i);
-		// `Tips = item["Tooltips"]` (:1036) and `if i < len(Tips)` (:1046): the item's own
-		// tooltip array, which the port's GetItem surfaces through each header.
-		text?.setText(header ? svc.getString(header.Tooltip) : "");
-		if (!header) {
+		// `if i < len(Tips)` (:1050): the item's own tooltip array from the dict.
+		const hasTip = i < tips.length;
+		text?.setText(hasTip ? svc.getString(tips[i]) : "");
+		if (!hasTip) {
 			// :1052–1055 — an empty slot clears its icon (`SetItemIcon("", 3)`), the text
 			// and disables the button; upstream does all three.
 			setItemIcon(svc.gs, button, "", 3);
@@ -1430,21 +1440,23 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		button.enableBorder(2, false);
 		return;
 	}
-	const item = svc.gs.gameData.getItem(slot.ItemResRef, true);
+	// InventoryCommon.py:1099 — GemRB.GetItem's dict; the cache reference is freed at
+	// GUIScript.cpp:9200, so a redraw pins nothing (INV-36).
+	const item = getItemDict(svc.gs, slot.ItemResRef);
 	if (!item) {
 		button.setPicture(null);
 		Log(LogLevel.WARNING, "GUIScript", "Inventory slot holds unknown item {}", slot.ItemResRef);
 		return;
 	}
 	let identified = Boolean(slot.Flags & IE_INV_ITEM.IDENTIFIED);
-	const magical = (item.Enchantment ?? 0) > 0; // :1101
+	const magical = item.Enchantment > 0; // :1101
 
 	// gemrb extension based on ImprovedGUI - mark scrolls that the pc hasn't learned yet
 	let scroll = false;
 	let knowsScroll = false;
 	let fn = null;
 	if (identified && (svc.gs.getVar?.("GUIEnhancements") ?? 0) & GE_MARK_SCROLLS) {
-		fn = itemFunction(svc.gs, item); // item["Function"] (GUIScript.cpp:9170–9187)
+		fn = { function: item.Function, spell: item.Spell }; // item["Function"], item["Spell"]
 		scroll = (fn.function & ITM_ACTIONS.READ) !== 0;
 	}
 	if (scroll && pc && !hasSorcererBook(pc)) {
@@ -1462,10 +1474,17 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	// reached from GemRB_View_SetTooltip (:1431–1446) — so the strref must go
 	// through setViewTooltip, not View.setTooltip's String() (r1648 W10-GUISA-1:
 	// every occupied slot showed a StrRef number instead of the item name).
-	setViewTooltip(svc.gs, button, item.getItemName(!unknownName));
+	setViewTooltip(svc.gs, button, unknownName ? item.ItemName : item.ItemNameIdentified);
 	button.enableBorder(0, unknownName);
 
-	const usable = svc.gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false, equipped);
+	// :1126 — GemRB.CanUseItemType(SLOT_ALL, Slot['ItemResRef'], pc, Equipped)
+	const usable = PY_BINDINGS.CanUseItemType(
+		svc.gs,
+		SLOT.ALL,
+		slot.ItemResRef,
+		pc ?? 0,
+		equipped ? 1 : 0,
+	);
 	if (usable) {
 		if (usable & SLOT.UMD) {
 			// enable yellow overlay for "use magical device"
@@ -1620,8 +1639,8 @@ export function updateSlot(svc, pc, slot) {
 		setSprites(svc.gs, button, "STONSLOT", 3 + (controlId - 15), 0, 1, 2, 3);
 	}
 	const usable = () => {
-		const item = itemname && svc.gs.gameData.getItem(itemname, true);
-		return item ? svc.gs.itemTypes.canUseItemType(slotType.Type, item) : 0;
+		// UpdateSlot — GemRB.CanUseItemType(SlotType["Type"], itemname)
+		return itemname ? PY_BINDINGS.CanUseItemType(svc.gs, slotType.Type, itemname) : 0;
 	};
 	if (!slotItem) button.setState(ButtonState.LOCKED);
 	else if (slotType.Type & SLOT.INVENTORY || !usable()) button.setState(ButtonState.UNPRESSED);

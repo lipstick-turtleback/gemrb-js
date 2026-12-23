@@ -57,3 +57,33 @@ test("GetString: strref 0 is empty unless ALLOW_ZERO; STRREFON prefixes the numb
 	assert.equal(tlk.getString(0), "");
 	assert.equal(tlk.getString(10, 1 /* STRREFON */), "10: he");
 });
+
+test("the Enhanced Editions' time-of-day tokens follow the game clock (TOKEN-DAY-1)", () => {
+	const words = ["day", "night", "morning", "afternoon", "evening"];
+	const at = (hour, dayParts = { day: 1, night: 2, morning: 3, afternoon: 4, evening: 5 }) =>
+		new TLKImporter({
+			getEntry: (ref) => ({ text: words[ref - 1], flags: 1 }),
+			getGame: () => ({
+				gameTime: hour,
+				time: { getHour: (time) => time },
+				isDay: () => hour >= 5 && hour <= 20,
+				getPC: () => actor("Abdel", 1),
+			}),
+			dayParts,
+		}).resolveTags("<DAYNIGHTALL>/<daynight>/<PRO_CHARNAME>");
+	// IESDP bgeetokens.htm: both sides of every border
+	const all = [5, 6, 11, 12, 17, 18, 21, 22].map((hour) => at(hour).split("/")[0]);
+	assert.deepEqual(all, [
+		"night",
+		"morning",
+		"morning",
+		"afternoon",
+		"afternoon",
+		"evening",
+		"evening",
+		"night",
+	]);
+	assert.equal(at(12), "afternoon/day/Abdel");
+	assert.equal(at(23), "night/night/Abdel");
+	assert.equal(at(12, null), "//", "a game without the strings keeps upstream's empty text");
+});

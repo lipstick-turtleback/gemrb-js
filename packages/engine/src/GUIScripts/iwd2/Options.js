@@ -13,11 +13,11 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import {
 	openAudioOptions,
 	openGameplayOptions,
-	openHotkeyOptionsWindow,
 	openMovieWindow,
 	openVideoOptions,
 } from "../GUIOPT.js";
 import { addGemRBOptionsButton } from "../GUIOPTExtra.js";
+import { openKeyOptions } from "../GUIOPTKeys.js";
 
 /** Options.py:13 — the page window, kept for the Return handler. */
 let optionsWindow = null;
@@ -102,7 +102,7 @@ export function onLoad(svc) {
 	bind(SOUND_BUTTON, TEXT_SOUND, () => openAudioOptions(svc)); // :38–39
 	bind(GAMEPLAY_BUTTON, TEXT_GAMEPLAY, () => openGameplayOptions(svc)); // :40–41
 	bind(MOVIES_BUTTON, TEXT_MOVIES, () => openMovieWindow(svc)); // :42–43
-	bind(KEYBOARD_BUTTON, TEXT_KEYBOARD, () => openHotkeyOptionsWindow(svc)); // :44–45
+	bind(KEYBOARD_BUTTON, TEXT_KEYBOARD, () => openKeyOptions(svc)); // :44–45
 
 	// :47–52 — Return closes the page and gives the menu back.
 	const returnButton = optionsWindow.getControl(RETURN_BUTTON);

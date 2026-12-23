@@ -70,6 +70,7 @@ function potionItem() {
 		DescriptionIcon: "IPOTN02",
 		SlotMask: SLOT.ITEM | SLOT.POTION | SLOT.INVENTORY,
 		MaxStackAmount: 20,
+		extHeaders: [],
 		getWeaponHeader: () => null,
 		getWeaponHeaderNumber: () => 0xffff,
 		getExtHeader: () => null,

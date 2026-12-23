@@ -4,7 +4,8 @@
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
 
-import { BitOp, GS, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { BitOp, GS, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
 /** Gold the `?debug=1` preview party starts with (host harness convenience, owner
@@ -18,6 +19,7 @@ export const DEBUG_PARTY_GOLD = 9000;
 export const DEBUG_PARTY = [
 	{
 		name: "Brogan",
+		portrait: "GENDWRF",
 		classId: 2, // FIGHTER
 		race: 4, // DWARF
 		sex: 1,
@@ -32,10 +34,24 @@ export const DEBUG_PARTY = [
 			{ ref: "POTN52", slot: "ITEM" }, // Potion of Extra Healing
 		],
 		spells: [],
+		proficiencies: [
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYSHORTSWORD,
+		],
 		script: "FIGHTER1", // PALADIN MELEE
 	},
 	{
 		name: "Aelis",
+		portrait: "WOMAN1",
 		classId: 3, // CLERIC
 		race: 1, // HUMAN
 		sex: 2,
@@ -62,10 +78,20 @@ export const DEBUG_PARTY = [
 			"SPPR304",
 			"SPPR401",
 		],
+		proficiencies: [
+			IE.IE_PROFICIENCYMACE,
+			IE.IE_PROFICIENCYSWORDANDSHIELD,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYWARHAMMER,
+			IE.IE_PROFICIENCYFLAIL,
+			IE.IE_PROFICIENCYCLUB,
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+		],
 		script: "CLERIC1", // CLERIC AGGRESSIVE
 	},
 	{
 		name: "Selune",
+		portrait: "WOMAN2",
 		classId: 1, // MAGE
 		race: 2, // ELF
 		sex: 2,
@@ -91,10 +117,17 @@ export const DEBUG_PARTY = [
 			"SPWI305",
 			"SPWI404",
 		],
+		proficiencies: [
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYDART,
+		],
 		script: "MAGE1", // WIZARD AGGRESSIVE
 	},
 	{
 		name: "Pip",
+		portrait: "GENMHLF",
 		classId: 4, // THIEF
 		race: 5, // HALFLING
 		sex: 1,
@@ -108,10 +141,29 @@ export const DEBUG_PARTY = [
 			{ ref: "POTN08", slot: "ITEM" },
 		],
 		spells: [],
+		proficiencies: [
+			IE.IE_PROFICIENCYSHORTSWORD,
+			IE.IE_PROFICIENCYSHORTBOW,
+			IE.IE_PROFICIENCYSINGLEWEAPON,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCY2WEAPON,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCYLONGSWORD,
+		],
+		skills: [
+			IE.IE_LOCKPICKING,
+			IE.IE_TRAPS,
+			IE.IE_HIDEINSHADOWS,
+			IE.IE_STEALTH,
+			IE.IE_SETTRAPS,
+			IE.IE_PICKPOCKET,
+			IE.IE_DETECTILLUSIONS,
+		],
 		script: "THIEF3", // THIEF ADVENTURER
 	},
 	{
 		name: "Fenwick",
+		portrait: "MAN1",
 		classId: 11, // DRUID
 		race: 3, // HALF_ELF
 		sex: 1,
@@ -137,6 +189,15 @@ export const DEBUG_PARTY = [
 			"SPPR303",
 			"SPPR401",
 		],
+		proficiencies: [
+			IE.IE_PROFICIENCYQUARTERSTAFF,
+			IE.IE_PROFICIENCYSLING,
+			IE.IE_PROFICIENCY2HANDED,
+			IE.IE_PROFICIENCYSCIMITAR,
+			IE.IE_PROFICIENCYDAGGER,
+			IE.IE_PROFICIENCYSPEAR,
+			IE.IE_PROFICIENCYCLUB,
+		],
 		script: "CLERIC3", // DRUID OFFENSIVE/DEFENSIVE
 	},
 ];
@@ -151,23 +212,49 @@ export const PROVISIONAL_FIGHTER = Object.freeze({
 });
 
 /**
+ * The variables the start menu leaves behind before it opens the load window: `oldgame` from the
+ * campaign choice (bg2/Start.py:15–31) and `PlayMode` from LoadSingle (bg2/Start2.py:115–119).
+ * `?save=` skips that menu. Without them Game.GameExpansion (bg2/Game.py:141–150) takes a Shadows
+ * of Amn save for a Throne of Bhaal game and rewrites it for good: scripts, dialogues, dream
+ * variables, and Yoshimo and Imoen removed (SAVEMODE-1).
+ */
+export function markSavedCampaign(svc, worldMap) {
+	const tob = worldMap === "WORLDM25";
+	svc.setVar("oldgame", tob ? 0 : 1);
+	svc.setVar("PlayMode", tob ? 2 : 0);
+}
+
+/**
  * The recipe DevStart/DevSetup read from `svc.devEntry`.
  * @param {object} eng boot result
- * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean,
+ * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean, blackPits?: boolean,
  *   startArea?: string|null, onSaveQueued?: (save: object) => void, rand?: () => number }} opts
  */
 export function devEntryRecipe(eng, opts) {
 	const { saveSlot = null, debugMode = false, randomHero = false, startArea = null } = opts;
+	const { blackPits = false } = opts; // ?campaign=blackpits: Start.runBlackPits' variables
 	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart queues the slot (SetupLoadGame),
 	// starts the load screen and enters; HandleFlags loads it (boot-order slice 3).
 	if (saveSlot) return { saveSlot, onSaveQueued: opts.onSaveQueued };
 	if (randomHero)
 		return {
 			// The ported chargen laws with random picks; CharGenEnd raises EnterGame itself.
-			setupParty: async () =>
-				(await rollRandomHero(eng, { rand: opts.rand, campaignReady: true })) ? "script" : false,
+			setupParty: async (svc) => {
+				if (blackPits) svc.setVar("BlackPits", 1);
+				return (await rollRandomHero(eng, { rand: opts.rand, campaignReady: true }))
+					? "script"
+					: false;
+			},
 		};
 	return { setupParty: async () => buildHostParty(eng, { debugMode, startArea }) };
+}
+
+/** One DEBUG_PARTY member with its stock portrait. */
+export function createDebugMember(eng, { portrait, ...spec }, level = 7) {
+	const pc = eng.createPartyMember({ ...spec, level });
+	pc.setPortrait(portrait);
+	trainMember(eng, pc, spec, level);
+	return pc;
 }
 
 /**
@@ -187,7 +274,7 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 	}
 	eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 	const party = debugMode
-		? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
+		? DEBUG_PARTY.map((member) => createDebugMember(eng, member))
 		: [eng.createPartyMember({ ...PROVISIONAL_FIGHTER })];
 	for (const pc of party) {
 		eng.game.joinParty(pc);
@@ -210,6 +297,9 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 			);
 	}
 	if (debugMode) {
+		// The shipped campaign templates open at reputation 10.0; at 0 UpdateHappiness
+		// (Actor.cpp:870) makes a good-aligned member quit as soon as it is recomputed.
+		if (!eng.game.reputation) eng.game.reputation = 100;
 		// A debug area jump skips the campaign start script. Match the journal's
 		// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
 		if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);

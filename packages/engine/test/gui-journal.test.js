@@ -77,7 +77,7 @@ function makeSvc({ game, strings, font, loadWindow }) {
 			return strings.get(ref) ?? `(${ref})`;
 		},
 		GetGameVar: (name) => game.getGlobal(String(name).toUpperCase(), 0),
-		GetGameTime: () => game.gameTime,
+		GetGameTime: () => Math.trunc(game.gameTime / 15), // seconds (GUIScript.cpp:4779)
 		SetToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => dict.get(name) ?? null,
 		setVar: (name, value) => dict.set(name, value),
@@ -328,6 +328,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	);
 
 	game.gameTime = 4500 * 24 * 10; // the editor title prints the current date
+	svc.gameType = "bg2ee";
 	win.getControl(10).performAction(ControlAction.Click);
 	assert.ok(editor, "GUIJRNL:9 loaded");
 	assert.equal(editor.getControl(5), null, "the unused control 5 is deleted");
@@ -338,6 +339,8 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(editor.getControl(3).isDisabled(), true, "revert starts disabled");
 	// title = the current game date
 	assert.equal(editor.getControl(0x10000005).text, "10 days, hour 0, year 1368");
+	// NOTEDATE-1: it stands on the dark top bar, so it is light.
+	assert.equal(editor.getControl(0x10000005).textColor.r, 206);
 
 	area.setText("My note");
 	editor.getControl(1).performAction(ControlAction.Click);
@@ -502,7 +505,7 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		SetToken: (name, value) => eng.guiScript.setToken(name, value),
 		GetGameVar: (name) => eng.guiScript.getGameVar(name),
-		GetGameTime: () => eng.game.gameTime,
+		GetGameTime: () => Math.trunc(eng.game.gameTime / 15),
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),

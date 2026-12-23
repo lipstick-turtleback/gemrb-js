@@ -15,7 +15,8 @@
 // runtime data model. Host reads (GetString, HasFeature, worlde.2da + game
 // globals, the icon BAM, the encounter RNG) arrive via injected services.
 
-import { BitOp, GFFlags, setBits } from "./globals.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { BitOp, hasFeature as coreHasFeature, GFFlags, setBits } from "./globals.js";
 import { ieStrRef, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -134,7 +135,7 @@ export class WMPAreaEntry {
 
 	/** GetAreaStatus (WorldMap.cpp:78–86) — KNOW_WORLD reveals all. */
 	getAreaStatus(saving = false, services = {}) {
-		const hasFeature = services.hasFeature ?? (() => false);
+		const hasFeature = services.hasFeature ?? coreHasFeature;
 		let tmp = this.AreaStatus;
 		if (!saving && hasFeature(GFFlags.KNOW_WORLD)) tmp |= WMP_ENTRY.VISITED;
 		return tmp;

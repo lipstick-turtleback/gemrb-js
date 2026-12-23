@@ -182,7 +182,7 @@ function findToken(tokens, name) {
  * resolution. Raw entries come from `services.getEntry(strref)` → `{ text, flags }` (the
  * synchronous `Tlk` above); the game state the tokens read is injected:
  *   loadTable, hasFeature, getSpeaker (dialoghandler->GetSpeaker), getGame,
- *   getFirstSelectedActor, getDictionary, getTokenDictionary, getCalendar.
+ *   getFirstSelectedActor, getDictionary, getTokenDictionary, getCalendar, dayParts.
  * The string-sound playback remains a host audio seam.
  */
 export class TLKImporter {
@@ -359,7 +359,29 @@ export class TLKImporter {
 			if (tm) return this.getString(tm.queryFieldAsStrRef(row, 2), 0);
 		}
 		if (Token === "TM") return "\u0099";
-		return "";
+		return this.enhancedToken(Token);
+	}
+
+	/**
+	 * Port deviation (owner directive, rule 25; TOKEN-DAY-1): tokens the Enhanced Editions use
+	 * and GemRB does not know. DAYNIGHTALL stands in 56 lines of BG2:EE ("Good <DAYNIGHTALL>."),
+	 * which read "Good ." without it. Their law is IESDP's token list (bgeetokens.htm): morning
+	 * from 6, afternoon from 12, evening from 18, night from 22. PRO_CHARNAME is not listed there;
+	 * the PRO_ prefix names the protagonist in every other token.
+	 * The host gives the game's own strings as `dayParts`; a game without them keeps upstream's "".
+	 */
+	enhancedToken(token) {
+		const { dayParts } = this.services;
+		if (!dayParts) return "";
+		if (token === "PRO_CHARNAME") return this.charName(0);
+		if (token !== "DAYNIGHT" && token !== "DAYNIGHTALL") return "";
+		const game = this.services.getGame?.();
+		if (!game?.time) return "";
+		if (token === "DAYNIGHT") return this.getString(game.isDay() ? dayParts.day : dayParts.night);
+		const hour = game.time.getHour(game.gameTime);
+		if (hour < 6 || hour >= 22) return this.getString(dayParts.night);
+		if (hour < 12) return this.getString(dayParts.morning);
+		return this.getString(hour < 18 ? dayParts.afternoon : dayParts.evening);
 	}
 
 	/** ExternalToken (:257–286) — tokentxt.2da user-defined tokens. */

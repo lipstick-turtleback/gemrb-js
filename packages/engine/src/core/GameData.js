@@ -80,8 +80,10 @@ export const WS = Object.freeze({
 export const WSB = Object.freeze({
 	DamageRight: 0,
 	DamageLeft: 1,
-	THAC0Left: 2,
-	THAC0Right: 3,
+	// Port deviation (owner directive, rule 25; TWOWEAPON-1): GameData.h:82–83 has Left before Right,
+	// but the column names (GameData.cpp:872) do not, so each hand read the other's penalty.
+	THAC0Right: 2,
+	THAC0Left: 3,
 	ACBase: 4,
 	ACMissile: 5,
 	Speed: 6,
@@ -362,6 +364,8 @@ export class GameData {
 		// under two spellings is ONE entry with one refCount (r1707).
 		this.ItemCache = new RCCache(resRefCacheKey);
 		this.SpellCache = new RCCache(resRefCacheKey);
+		// GameData.h:237,240 — EffectCache and `tables` are ResRefMaps (Resource.h:28, CstrHashCI):
+		// one entry per resource whatever its spelling, keyed through resRefCacheKey (UE-RES-4).
 		this.EffectCache = new Map();
 		this.PaletteCache = new Map(); // GameData.h:238
 		this.factory = new Factory(); // GameData.h:239
@@ -466,12 +470,13 @@ export class GameData {
 
 	/** LoadTable (GameData.cpp:108–129) — cached 2DA access. */
 	loadTable(tableRef, silent = false) {
-		if (this.tables.has(tableRef)) return this.tables.get(tableRef);
+		const key = resRefCacheKey(tableRef);
+		if (this.tables.has(key)) return this.tables.get(key);
 		const { loadTable } = this.svc();
 		const raw = loadTable(tableRef, silent);
 		if (!raw) return null;
 		const tm = raw instanceof Table ? raw : new Table(raw, tableRef);
-		this.tables.set(tableRef, tm);
+		this.tables.set(key, tm);
 		return tm;
 	}
 
@@ -884,11 +889,12 @@ export class GameData {
 	 * `loadEffect` seam; the cache stores the original and every caller gets a clone,
 	 * exactly as upstream copies before caching (`:232–234`). */
 	getEffect(resname) {
-		if (this.EffectCache.has(resname)) return this.EffectCache.get(resname).clone();
+		const key = resRefCacheKey(resname);
+		if (this.EffectCache.has(key)) return this.EffectCache.get(key).clone();
 		const { loadEffect } = this.svc();
 		const fx = loadEffect(resname);
 		if (!fx) return null;
-		this.EffectCache.set(resname, fx);
+		this.EffectCache.set(key, fx);
 		return fx.clone();
 	}
 
@@ -1323,10 +1329,11 @@ export class GameData {
 				return 0;
 			}
 			for (let i = 0; i < table.getRowCount(); i++) {
-				this.itemAnims.set(table.getRowName(i), table.queryFieldUnsigned(i, 0, 8));
+				this.itemAnims.set(resRefCacheKey(table.getRowName(i)), table.queryFieldUnsigned(i, 0, 8));
 			}
 		}
-		return this.itemAnims.get(itemRef) ?? 0;
+		// itemAnims is a ResRefMap (GameData.h:254): case-insensitive keys
+		return this.itemAnims.get(resRefCacheKey(itemRef)) ?? 0;
 	}
 
 	getStepTime() {
@@ -1368,11 +1375,13 @@ export class GameData {
 			}
 			let idx = table.getRowCount();
 			while (idx--) {
-				const key = table.getRowName(idx);
+				const key = resRefCacheKey(table.getRowName(idx));
 				this.AreaAliasTable.set(key, table.queryFieldUnsigned(idx, 0));
 			}
 		}
-		return this.AreaAliasTable.has(areaName) ? this.AreaAliasTable.get(areaName) : -1;
+		// AreaAliasTable is a ResRefMap (GameData.h:244): case-insensitive keys
+		const key = resRefCacheKey(areaName);
+		return this.AreaAliasTable.has(key) ? this.AreaAliasTable.get(key) : -1;
 	}
 
 	/** GetBAMSprite (GameData.cpp:284–294) — cycle -1 reads the flat frame list;
@@ -1695,6 +1704,7 @@ export class GameData {
 			game: this.services.getGame?.() ?? null,
 			gamedata: this,
 			time: this.services.time ?? undefined,
+			audio: this.services.audio ?? null, // the sound parts of a VEF file
 		};
 		let ret = null;
 		if (this.exists(vefRef, SClassID.IE_VEF_CLASS_ID, true)) {

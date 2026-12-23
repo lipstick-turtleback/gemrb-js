@@ -48,6 +48,12 @@ for half-transparent fog, and submit them to that same driver's
 when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
 `Video.h:146,185–189`).
 
+The port allocates nothing per fog cell, as upstream does with its stack points and
+member vectors: one scratch cell, neighbour probe and screen point per renderer, and
+the twelve `fogColors` entries written in place (`FogRenderer.cpp:70,218,270`).
+`ExploreMapChunk` likewise reassigns one `tile` and one `fogTile` per sample
+(`Map.cpp:3034–3050`). Why: [render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
+
 `Map::DrawMap` passes the tile map's pixel extent to the fog renderer:
 `XCellCount * 64` by `YCellCount * 64`. This is separate from the rounded
 search-map dimensions; the extent determines where viewport overscan becomes
@@ -123,7 +129,7 @@ constructor builds both from `FogMapSize()` (`Map.cpp:193–194`) — so its nul
 only reachable through a `nullptr` argument. The port can hold a map with no fog bitmap at all
 (a harness map), and in that state `isVisible`/`isExplored` delegate to a
 `services.isVisible`/`isExplored` hook and answer false when none is supplied
-(`Map.js:1538`). That is a test seam, not upstream behaviour; the bitmap path is what
+(`Map.js:1573`). That is a test seam, not upstream behaviour; the bitmap path is what
 [fog-of-war.bits.test.js](../../../tests/world/fog-of-war.bits.test.js) pins.
 
 `Explore()` and `UndoExplore()` fill or clear the explored mask only.

@@ -439,6 +439,7 @@ test("DrawWindows keeps the screen fade when the host already drew the world", (
 	manager.gameWin.setVisible(true);
 	manager.gameWin.backgroundColor = new Color(10, 20, 30, 255);
 	manager.fadeColor = new Color(0, 0, 0, 128);
+	video.pushDrawingBuffer(video.createBuffer(new Region(0, 0, 100, 100))); // the host's world
 	const previous = WindowManager.CursorMouseUp;
 	WindowManager.CursorMouseUp = { Frame: { w: 1, h: 1 } };
 	try {
@@ -447,6 +448,22 @@ test("DrawWindows keeps the screen fade when the host already drew the world", (
 		assert.equal(video.rects[0].color.a, 128);
 		assert.equal(video.rects[0].flags, BlitFlags.BLENDED);
 		assert.equal(video.blits.length, 1, "the cursor still composites above the world");
+	} finally {
+		WindowManager.CursorMouseUp = previous;
+	}
+});
+
+test("FADE-LOAD-1: a load screen skips the fade when the host pushed no world", () => {
+	const video = fakeVideo(100, 100);
+	assert.equal(video.drawingBuffer, null, "LoadProgress runs between two frames");
+	const manager = new WindowManager({ gameWindowDrawnExternally: true });
+	manager.gameWin.setVisible(true);
+	manager.fadeColor = new Color(0, 0, 0, 255);
+	const previous = WindowManager.CursorMouseUp;
+	WindowManager.CursorMouseUp = { Frame: { w: 1, h: 1 } };
+	try {
+		manager.drawWindows(video);
+		assert.equal(video.rects.length, 0, "SDL has no target for the fade here");
 	} finally {
 		WindowManager.CursorMouseUp = previous;
 	}

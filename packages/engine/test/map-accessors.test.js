@@ -170,18 +170,21 @@ test("PurgeArea keeps critical pile items and drops emptied piles' stencils (Map
 			removeItem: (i) => slots.splice(i, 1)[0],
 		},
 	};
-	const stencils = new Map([[pile, "stencil"]]);
+	const stencils = new Map([[pile, ["stencil"]]]);
+	const freed = [];
 	const map = bareMap(
 		{
 			actors: [],
 			InternalFlags: 0,
 			objectStencils: stencils,
+			videoDriver: () => ({ destroyBuffer: (b) => freed.push(b) }),
 			tileMap: { getContainers: () => [pile], cleanupContainer: () => false },
 		},
 		{ game: { gameTime: 0 } },
 	);
 	map.purgeArea(true);
 	assert.deepEqual(slots, [{ Flags: IE_INV_ITEM.CRITICAL }]);
+	assert.deepEqual(freed, ["stencil"], "given back to the driver (Video.cpp:76–78)");
 	assert.equal(stencils.size, 0, "upstream erases the stencil of every container visited");
 });
 

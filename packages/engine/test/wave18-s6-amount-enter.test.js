@@ -98,6 +98,7 @@ function mkSvc(pc, amountWindow) {
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
+					extHeaders: [], // a real Item always carries its headers
 					Name: ref,
 					ItemIcon: ref,
 					MaxStackAmount: 1,
