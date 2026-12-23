@@ -78,6 +78,25 @@ BG:EE moved those strrefs, and the port maps them per install while the oracle h
 `34881|18622` / 2240 for every game. Do not "restore" the oracle's numbers — see
 [the strref audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
 
+## The four statistics boxes of the Inventory and Record windows
+
+The BG2:EE window files hold four text boxes that upstream's scripts never fill: controls 77–80 of
+the inventory and 53–56 of the record sheet, with a label each for the THAC0 and the damage. GemRB
+shows them empty. The `INVENTORY` screen of the game's `UI.MENU` names their contents, in the order
+armour class, hit points, THAC0, damage, with a value and its details. It also lays the picture
+`INVSTATS` over that part of the inventory. Without it the window shows the table of the item
+comparison, whose lines do not fit the boxes.
+
+Port deviation (owner directive, RECBOX-1): `GUIScripts/StatDetails.js` adds the picture and fills
+the boxes. The record sheet has the same boxes and labels; its order is inferred from the inventory.
+The executable's own wording is not in any file. The lines are the parts that
+`GemRB.GetCombatDetails` reports, under captions from the game's text file, without the zero parts.
+With two weapons both hands are listed. A dead character shows only its hit points.
+
+The armour class shown includes the weapon style. `GUICommon.py` reads that from a column `AC`, but
+the game's `stylbonu.2da` calls it `AC_BASE`. Port deviation (owner directive, STYLEAC-1): the port
+reads the column the table has.
+
 ## IWD2's party-share rows
 
 IWD2's miscellaneous record page (`iwd2/GUIREC.py:861–907`) prints each PC's share of the party's

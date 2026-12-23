@@ -43,6 +43,7 @@ import {
 	updateSlot,
 } from "./InventoryCommon.js";
 import { selectPickerColor, setStanceAnim, updatePaperDoll } from "./PaperDoll.js";
+import { addInventoryStatsPicture, INVENTORY_DETAILS, updateStatDetails } from "./StatDetails.js";
 
 // bg2/GUIINV.py:22 — `PaperDoll.StanceAnim = "G11"`: the pack installs the paperdoll
 // suffix when it is imported (the sibling packs use "WK" for the demo, "G11" for the
@@ -62,6 +63,7 @@ const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 export function initInventoryWindow(window, svc) {
 	// GUIINV.py:27 — the inventory window's scripting alias.
 	viewAddAlias(window, "WIN_INV", 0, true);
+	addInventoryStatsPicture(window, svc); // port addition (RECBOX-1)
 	// bg2/GUIINV.py:30–36: DisplayMessage routes feedback to this alias.
 	const feedback = window.getControl(svc.isEE ? 64 : 0x1000003f);
 	if (feedback) {
@@ -234,6 +236,7 @@ export function refreshInventoryWindow(window, svc) {
 	if (portrait) updatePaperDoll(svc, pc, portrait);
 	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
+	updateStatDetails(window, pc, svc, INVENTORY_DETAILS); // port addition (RECBOX-1)
 	set(0x10000039, getPlayerStat(pc, IE.IE_HITPOINTS));
 	set(0x1000003a, getPlayerStat(pc, IE.IE_MAXHITPOINTS)); // :173 — GetPlayerStat narrows
 	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow

@@ -273,9 +273,9 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
   (`Actor.js:4757–4760`, the 6/7/8 cases at `:4726–4738`), so the flip
-  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7245–7258`),
-  `WEAPON_BYPASS` (`:7262–7272`) and the invisibility/DEX terms
-  (`:7274–7301`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
+  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
+  `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
+  (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
   (`:4751–4792`); the style block is live on BG2:EE (`stylbonu.2da` answers
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.

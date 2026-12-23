@@ -372,7 +372,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const altName = are.version === ARE_V9_1 ? "" : rd.readRTrimString(32);
 		const areaScript = are.version === ARE_V9_1 ? rd.readResRef() : "";
 		rd.seek(rd.Pos + (are.version === ARE_V9_1 ? 120 : 96), GEM_STREAM_START);
-		const embedded = creOffset !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
+		// Port deviation (owner directive, rule 25; ARE-CRESIZE-1): AREImporter.cpp:1101 ignores the
+		// size. OH8100's "Lounge Guard 1" has an offset and size 0; its creature is the named CRE.
+		const embedded = creOffset !== 0 && creSize !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
 		return {
 			name,
 			pos,

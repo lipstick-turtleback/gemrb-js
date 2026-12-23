@@ -254,6 +254,10 @@ records the video seam's blits rather than the canvas: the Progressbar
 knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-line
 `TextContainer` margin, and `Button::DrawLabel`'s flag-vs-align asymmetry.
 
+- **A label without a colour** — 51 labels of BG2:EE use the font `NORMAL` without the colour flag,
+  the six ability names of the record sheet among them. That font has two layers, and without
+  colours its black body shows with a white fringe. Port deviation (owner directive, LABEL-BG-1):
+  an Enhanced Edition prints them in the light grey of `STONESML`, like the labels beside them.
 - **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
   colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`

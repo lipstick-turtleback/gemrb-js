@@ -61,6 +61,7 @@ import { openLevelUpWindow } from "./LevelUp.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
 import { hasSpell } from "./Spellbook.js";
+import { RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -333,6 +334,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 
 	displayAC(pc, window, 0x10000028, svc);
+	updateStatDetails(window, pc, svc, RECORD_DETAILS); // port addition (RECBOX-1)
 
 	const hpNow = window.getControl(0x10000029);
 	if (hpNow) {

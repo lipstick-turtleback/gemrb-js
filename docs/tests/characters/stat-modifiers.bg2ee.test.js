@@ -85,13 +85,11 @@ test("stylbonu.2da ships the 13 rows and no SINGLEWEAPON-3 (GameData.cpp:858–8
 	assert.equal(bonus(WS.SingleWeapon, 3, WSB.ACBase), 0);
 	assert.equal(bonus(WS.TwoHanded, 3, WSB.ACBase), 0);
 	// The row is chosen by the WS ordinal and the column by the WSB ordinal
-	// (GameData.h:70–88). Upstream's bonusNames transposes the THAC0 pair (:872):
-	// WSB::THAC0Left (ordinal 2) reads "THAC0_RIGHT" — 4 on TWOWEAPON-0 — and
-	// THAC0Right (3) reads "THAC0_LEFT" = 8.
+	// (GameData.h:70–88). Upstream's enum and bonusNames disagree on the THAC0 pair
+	// (GameData.cpp:872); the port gives each hand its own column (TWOWEAPON-1).
 	assert.deepEqual([WS.SingleWeapon, WS.SwordAndShield, WSB.ACBase, WSB.ACMissile], [2, 3, 4, 5]);
-	assert.equal(WSB.THAC0Left, 2);
 	assert.deepEqual(
-		[bonus(WS.TwoWeapons, 0, WSB.THAC0Left), bonus(WS.TwoWeapons, 0, WSB.THAC0Right)],
+		[bonus(WS.TwoWeapons, 0, WSB.THAC0Right), bonus(WS.TwoWeapons, 0, WSB.THAC0Left)],
 		[4, 8],
 	);
 	// WS::None answers 0 before the table loads; a missing table latches the

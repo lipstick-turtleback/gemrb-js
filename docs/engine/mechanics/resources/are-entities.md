@@ -121,8 +121,8 @@ The tile object is the one record whose reader and writer disagree upstream:
 `PutTiles` (`AREImporter.cpp:2493–2508`) writes `openCount` and `closedCount` as
 dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
 more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
-purpose — reader `0x68` (`AREFormat.js:945`), writer `0x6C`
-(`AREFormat.js:1410–1418`) — and the writer half is pinned by
+purpose — reader `0x68` (`AREFormat.js:947`), writer `0x6C`
+(`AREFormat.js:1412–1420`) — and the writer half is pinned by
 `packages/engine/test/are-write.test.js:341`. Consequence: a tile record written
 by GemRB reads back four bytes short per record, so only its count survives a
 round-trip.

@@ -281,7 +281,10 @@ export function getACStyleBonus(actor, gameData, getCombatDetails) {
 	if (!rowName) return 0;
 	const styleTable = gameData.loadTable("stylbonu", true);
 	if (!styleTable) return 0;
-	return styleTable.queryFieldSigned(`${rowName}-${stars}`, "AC");
+	// Port deviation (owner directive, rule 25; STYLEAC-1): GUICommon.py reads "AC" only. The table
+	// of BG2:EE calls the column AC_BASE, so a single-weapon fighter's bonus was not shown.
+	const column = styleTable.getColumnIndex("AC_BASE") >= 0 ? "AC_BASE" : "AC";
+	return styleTable.queryFieldSigned(`${rowName}-${stars}`, column);
 }
 
 /** DisplayAC (GUICommon.py:772–777): AC + style bonus on the record label. */

@@ -353,3 +353,18 @@ test("PutTiles writes the area's tiled objects (AREImporter.cpp:2493–2508)", (
 	assert.equal(dv.getUint32(o + 56, true), 0, "closed tile index is not written (:2501)");
 	assert.equal(dv.getUint32(o + 60, true), 0, "the 48-byte filling starts here");
 });
+
+test("ARE-CRESIZE-1: an embedded creature of size 0 is the named creature file", () => {
+	const source = bytes.slice();
+	const header = parseAre({ name: "AR0100", bytes: source });
+	const view = new DataView(source.buffer);
+	const actor = view.getUint32(0x54, true);
+	view.setUint32(actor + 0x28, 0, true); // not "not loaded"
+	view.setUint32(actor + 0x88, 0x100, true);
+	const embedded = (size) => {
+		view.setUint32(actor + 0x8c, size, true);
+		return parseAreEntities(source, header).actors[0].embedded;
+	};
+	assert.equal(embedded(0), false);
+	assert.equal(embedded(0x2d4), true);
+});

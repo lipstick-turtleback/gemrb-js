@@ -626,3 +626,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - A script number is a row of the game's IDS file, not of our own constants. `SetAreaScript` had taken `ASCRLEV.IDS` for script levels.
   - The five later arena fights showed three of the defects. A finished campaign does not lead to them yet (BP-POST-1).
   - The fix for spells cast by an area is limited to the Enhanced Editions, because no classic script was checked.
+- **2026-12-23 · Round 111 · The inventory and record pages show how each value is made up (r2202).** [Statistics boxes](mechanics/interface/records-and-names.md) · [Two weapons](mechanics/combat/attack-resolution.md)
+  - The game's own `UI.MENU` answers what the empty boxes hold, so no retail screenshot was needed (RECBOX-1). Window questions should look there first.
+  - The filled boxes showed a rule error at once: an untrained fighter with two weapons had a bonus. The table's sign and the hands were both wrong upstream (TWOWEAPON-1).
+  - The wording of the lines is ours, because the executable's is not recorded in any file.

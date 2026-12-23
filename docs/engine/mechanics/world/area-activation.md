@@ -161,6 +161,13 @@ means the sender's position for actor and area senders. For the demo opening, fo
 [cutscene runner](../scripting/cutscenes.md). The [BG2:EE fixture](../../../tests/scripting/cutscenes.bg2ee.test.js)
 checks the separate Enhanced Edition resources.
 
+### A creature record without a creature
+
+"Lounge Guard 1" of `OH8100` is marked as stored in the area, with a size of 0. It is the only such
+record in the 423 areas of BG2:EE. Upstream reads the empty block and drops the guard
+(`plugins/AREImporter/AREImporter.cpp:1101–1111`). Port deviation (owner directive, ARE-CRESIZE-1):
+a size of 0 means the named creature file, like the other four guards.
+
 ### Active engine region mounting
 
 The active ARE importer now adds decoded info points to the engine `TileMap`

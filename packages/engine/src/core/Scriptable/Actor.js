@@ -7194,7 +7194,10 @@ export class Actor extends Movable {
 			stars = this.getStars(IE.IE_PROFICIENCY2WEAPON);
 			st = 1000 * stars + IE.IE_PROFICIENCY2WEAPON;
 			styleIdx = WS.TwoWeapons;
-			prof +=
+			// Port deviation (owner directive, rule 25; TWOWEAPON-1): Actor.cpp:6946 adds this. The
+			// column is a change of the THAC0 (4 and 8 without skill, IESDP stylbonu.2da), while
+			// `prof` is a bonus, negated for THAC0 games at :7036. Adding it made the penalty a bonus.
+			prof -=
 				this.services.gameData?.getWeaponStyleBonus?.(
 					styleIdx,
 					stars,
@@ -7235,7 +7238,7 @@ export class Actor extends Movable {
 			crit = this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.CriticalRoll) ?? 0;
 			if (styleIdx !== WS.TwoWeapons) {
 				// right hand bonus; dualwielding was already considered above
-				prof += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.THAC0Right) ?? 0;
+				prof -= this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.THAC0Right) ?? 0;
 				dmg += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.DamageRight) ?? 0;
 			}
 		}

@@ -80,8 +80,10 @@ export const WS = Object.freeze({
 export const WSB = Object.freeze({
 	DamageRight: 0,
 	DamageLeft: 1,
-	THAC0Left: 2,
-	THAC0Right: 3,
+	// Port deviation (owner directive, rule 25; TWOWEAPON-1): GameData.h:82–83 has Left before Right,
+	// but the column names (GameData.cpp:872) do not, so each hand read the other's penalty.
+	THAC0Right: 2,
+	THAC0Left: 3,
 	ACBase: 4,
 	ACMissile: 5,
 	Speed: 6,

@@ -74,7 +74,7 @@ test("r1541: melee bare hand → WS.SingleWeapon, stars from IE_PROFICIENCYSINGL
 	a.inventory.getUsedWeapon = () => ({ item: null, slot: 0 }); // no shield-slot weapon (:6951)
 	const r = a.getProficiencyBonus(0, false, 0, 0, 0);
 	assert.equal(r.style, 2000 + IE.IE_PROFICIENCYSINGLEWEAPON, "style = 1000*stars + prof (:6954)");
-	assert.equal(r.prof, 1 + 3, "racial + WSB.THAC0Right (:6976)");
+	assert.equal(r.prof, 1 - 3, "racial, less the column's THAC0 change (:6976, TWOWEAPON-1)");
 	assert.equal(r.damageBonus, 1 + 2, "DamageLeft + DamageRight (:6970,:6977)");
 	assert.equal(r.speedBonus, 4);
 	assert.equal(r.criticalBonus, 5, "crit ASSIGNED (not +=) from CriticalRoll (:6972)");
@@ -90,7 +90,7 @@ test("r1541: melee with shield-slot weapon → WS.SwordAndShield (:6957–6960)"
 	a.inventory.getUsedWeapon = () => ({ item: { ItemResRef: "SH01" }, slot: 999 });
 	const r = a.getProficiencyBonus(0, false, 0, 0, 0);
 	assert.equal(r.style, 1000 + IE.IE_PROFICIENCYSWORDANDSHIELD);
-	assert.equal(r.prof, 7);
+	assert.equal(r.prof, -7);
 });
 
 test("r1541: two-handed melee → WS.TwoHanded, right-hand tail included (:6945–6949,6975)", () => {
@@ -118,7 +118,7 @@ test("r1541: two-handed melee → WS.TwoHanded, right-hand tail included (:6945�
 		a._wsCalls.some(([s, st, c]) => s === WS.TwoHanded && st === 3 && c === WSB.THAC0Right),
 		"THAC0Right IS queried for TwoHanded — only TwoWeapons skips the right-hand tail (:6975)",
 	);
-	assert.equal(r.prof, 99, "prof picks up the THAC0Right bonus");
+	assert.equal(r.prof, -99, "prof picks up the THAC0Right change");
 });
 
 test("r1541: dual wielding → WS.TwoWeapons, left/right columns by leftOrRight, right-hand tail skipped (:6935–6943,6975)", () => {
@@ -149,7 +149,7 @@ test("r1541: dual wielding → WS.TwoWeapons, left/right columns by leftOrRight,
 	assert.equal(left.style, 3000 + IE.IE_PROFICIENCY2WEAPON);
 	assert.equal(
 		left.prof,
-		1 + 10,
+		1 - 10,
 		"off-hand (leftOrRight=true → weaponInfo[1]) THAC0Left (:6892,6938)",
 	);
 	assert.equal(
@@ -168,7 +168,7 @@ test("r1541: dual wielding → WS.TwoWeapons, left/right columns by leftOrRight,
 
 	a._wsCalls.length = 0;
 	const right = a.getProficiencyBonus(0, false, 0, 0, 0);
-	assert.equal(right.prof, 1 + 20, "main hand leftOrRight=false → THAC0Right (:6938)");
+	assert.equal(right.prof, 1 - 20, "main hand leftOrRight=false → THAC0Right (:6938)");
 	assert.equal(right.damageBonus, 3 + 2);
 });
 

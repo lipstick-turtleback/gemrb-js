@@ -727,7 +727,7 @@ test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic
 	assert.ok(checked > 50, `checked ${checked} areas`);
 });
 
-test("EE OH8100 loads although one embedded CRE is unreadable (actor skipped, area survives)", {
+test("EE OH8100 loads all five lounge guards, one of them a record of size 0 (ARE-CRESIZE-1)", {
 	skip,
 }, async () => {
 	const { bootEngine, composeAreaView } = await import("../src/index.js");
@@ -759,8 +759,11 @@ test("EE OH8100 loads although one embedded CRE is unreadable (actor skipped, ar
 	});
 	eng.cache.setSearchmap("OH8100", view.searchmap);
 	assert.ok(await eng.cache.prefetchArea("OH8100"));
-	assert.ok(eng.game.getMap("OH8100", true), "area loads");
-	assert.ok(errors.some((e) => e.includes("Couldn't read actor") && e.includes("OHBLNGG1")));
+	const map = eng.game.getMap("OH8100", true);
+	assert.ok(map, "area loads");
+	const guards = map.actors.filter((a) => a.getScriptName() === "OHBLNGGD");
+	assert.equal(guards.length, 5, map.actors.map((a) => a.getScriptName()).join(" "));
+	assert.ok(!errors.some((e) => e.includes("Couldn't read actor")));
 });
 
 test("EE boot prefetches every IDS table named by action/trigger signatures (GTIMES, DIR…)", {

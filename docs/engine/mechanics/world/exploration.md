@@ -108,7 +108,7 @@ The three operations are law:
 
 The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
 word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
-`AREFormat.js:818–823`) — and every built-in note is added `readonly=false`
+`AREFormat.js:820–825`) — and every built-in note is added `readonly=false`
 because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
 dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
 record — two point dwords, 500 bytes of text, a readonly dword and five unknown
