@@ -9,6 +9,7 @@ import {
 	glowFor,
 	glowPicture,
 	installCreatureEdges,
+	outlinePicture,
 	REACH,
 } from "./creature-edges.js";
 
@@ -223,4 +224,50 @@ test("with more real pixels, soft edges draws the enlarged frames; shadows and o
 	assert.deepEqual(drawn.splice(0), [1, 1]);
 	restore();
 	assert.equal(video.blitGameSpriteWithPalette, engines);
+});
+
+test("the outline is a thin dark line on the seam, soft on both sides", () => {
+	const { frame, pixels, dense } = outlinePicture([shape(picture(Array(12).fill("############")))]);
+	const w = 2 * frame.w;
+	// along one row of half pixels, from the ground on the left into the creature
+	const row = [];
+	for (let x = -4; x <= 4; x++) row.push(dense[((2 * frame.y + 12) * w + 2 * frame.x + x) * 4 + 3]);
+	const dark = Math.round(255 * 0.8);
+	assert.equal(row[0], 0, "clear on the ground");
+	assert.equal(row.at(-1), 0, "clear inside the creature");
+	assert.equal(Math.max(...row), dark);
+	const total = row.reduce((sum, a) => sum + a, 0) / dark;
+	assert.ok(total > 1.8 && total < 2.2, `about two half pixels wide, not ${total}`);
+	assert.ok(row.filter((a) => a > 0 && a < dark).length >= 2, "both sides fade");
+	assert.ok(dense.every((value, i) => i % 4 === 3 || value === 0));
+	// the picture for one real pixel per game pixel holds the same line
+	const sum = (values) => values.reduce((all, a, i) => all + (i % 4 === 3 ? a : 0), 0);
+	assert.ok(Math.abs(sum(pixels) * 4 - sum(dense)) < sum(dense) * 0.02);
+});
+
+test("one line goes around all parts, not between them", () => {
+	const parts = [
+		shape(picture(Array(8).fill("########"))),
+		shape(picture(Array(8).fill("########"), -8)),
+	];
+	const { frame, dense } = outlinePicture(parts);
+	const at = (x, y) => dense[((2 * frame.y + y) * 2 * frame.w + 2 * frame.x + x) * 4 + 3];
+	for (let x = 4; x < 28; x++) assert.equal(at(x, 8), 0, `no line at ${x}`);
+	for (let x = 4; x < 28; x++) assert.ok(at(x, -1) > 100, `the top line goes on at ${x}`);
+});
+
+test("the outline lies over its creature, with or without soft edges, and shadows have none", () => {
+	for (const soft of [true, false]) {
+		const { Creature, video, actor, log, anim, shadow, styleNow } = creature(255);
+		installCreatureEdges(video, { soft, glow: false, outline: true, circles: true }, Creature);
+		actor.drawActorSprite(at, 0, anim, LIT);
+		assert.deepEqual(
+			log.map((entry) => entry[0]),
+			["part", "part", "glow"], // the test's name for a picture made here
+		);
+		assert.equal(styleNow(), COPY_STYLE.PLAIN);
+		log.length = 0;
+		actor.drawActorSprite(at, 0, shadow, LIT);
+		assert.equal(log.length, 1);
+	}
 });

@@ -56,6 +56,12 @@ const PAIRS = [
 		tags: ["Soft edges off", "On"],
 	},
 	{
+		off: "edges-soft",
+		on: "edges-outline",
+		box: [890, 425, 200, 150],
+		tags: ["Soft edges", "And creature outline"],
+	},
+	{
 		off: "glow-off",
 		on: "glow-on",
 		box: [560, 200, 760, 500],

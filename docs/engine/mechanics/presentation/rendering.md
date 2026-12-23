@@ -167,13 +167,15 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 ## Creature edges
 
-Three switches of the page (owner request; not in GemRB):
+Four switches of the page (owner request; not in GemRB):
 
 - **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
   on it also draws their frames at twice the size.
 - **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
   dims that circle (`Selectable.cpp:48`).
+- **Creature outline** (same place, off at first) draws a thin dark line along the edge of every creature, the dead
+  included, over the seam between the drawn frame and the ground.
 - **Foot circles** (same place, on at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 
@@ -220,12 +222,24 @@ The glow is a picture, not a shader:
 - Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
-Both are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
+The outline is a picture too, made at twice the size:
+
+- It goes around the same mask as the glow, so there is one line around body, weapon and helmet and none between them.
+- The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
+  that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
+  sides, 80% black at its darkest.
+- It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
+- Without **Sharp text and lines** the same line is averaged down to the game's pixels and looks softer.
+- One takes about half a millisecond to make. The last million pixels are kept, about 20 MB and as much again on the
+  graphics card.
+
+All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
 empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
 into a cleared area replaces instead of blending.
 
 Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
-with every combination, at both densities, enlarged frames included. Only the WebGL renderer has the styles; the others log that once and
+with every combination, at both densities, enlarged frames included. The outline changes nothing measurable (54 to
+59, with and without it). Only the WebGL renderer has the styles; the others log that once and
 draw as usual.
 
 ## Fine circles and outlines

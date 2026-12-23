@@ -642,3 +642,7 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - One switch covers letters, circles, target marks and highlighted doors, chests and items. All of them need the denser picture and all get truly sharper, unlike the artwork. It is called **Sharp text and lines** now; the saved setting keeps its name.
   - The page replaces two driver calls on its own video object, so the port of the driver stays literal (AGENTS.md rules 13 and 23).
   - Rain, map debug lines and window frames are not changed.
+- **2026-12-23 · A thin dark outline around creatures, as a switch (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - The owner asked for a line about 2 pixels wide, dark, antialiased and half transparent on both sides, to hide the border between the drawn frame and the world.
+  - Two real pixels (one of the game's) was compared with twice that and with a softer line. Twice as wide looked like a cartoon and closed small gaps; the softer one was hard to see on dark ground.
+  - It is off at first, since it changes the look of the original art.

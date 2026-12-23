@@ -650,15 +650,19 @@
 			]
 		},
 		{
-			"id": "edges-soft",
+			"id": "edges-outline",
 			"width": 3840,
 			"group": "Edges and light",
-			"title": "The same moment with soft edges",
+			"title": "The same moment with soft edges and the creature outline",
 			"scenario": "promenade-day",
 			"shots": [
 				{
 					"id": "edges-hard",
 					"title": "The party at 200% zoom, without soft edges"
+				},
+				{
+					"id": "edges-soft",
+					"title": "The same moment with soft edges"
 				}
 			],
 			"steps": [
@@ -693,6 +697,14 @@
 				{
 					"set": {
 						"soft-edges": true
+					}
+				},
+				{
+					"shoot": "edges-soft"
+				},
+				{
+					"set": {
+						"creature-outline": true
 					}
 				}
 			]
