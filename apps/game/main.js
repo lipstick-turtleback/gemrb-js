@@ -150,6 +150,7 @@ import {
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { bindCreatureEdges } from "./creature-edges.js";
 import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
@@ -429,6 +430,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
 		});
+		bindCreatureEdges(video, params);
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.

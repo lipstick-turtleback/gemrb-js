@@ -14,8 +14,9 @@ import { Progressbar } from "../src/core/GUI/Progressbar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
+import { BitOp, GFFlags } from "../src/core/globals.js";
 import {
+	applyEnhancedEditionDefaults,
 	applyTooltipDelay,
 	consumeNextScript,
 	disableGameControl,
@@ -432,3 +433,12 @@ function parseDefaults(text) {
 			})),
 	};
 }
+
+test("SHADOW-1: the Enhanced Editions draw half transparent shadows, the classic games ask", () => {
+	const ee = new Map([["Translucent Shadows", 0]]);
+	applyEnhancedEditionDefaults((flag) => flag === GFFlags.HAS_EE_EFFECTS, ee);
+	assert.equal(ee.get("Translucent Shadows"), 1);
+	const classic = new Map([["Translucent Shadows", 0]]);
+	applyEnhancedEditionDefaults(() => false, classic);
+	assert.equal(classic.get("Translucent Shadows"), 0);
+});

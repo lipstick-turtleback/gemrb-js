@@ -48,12 +48,73 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
+uniform int u_style; // COPY_STYLE
+uniform vec3 u_glow;
 in vec2 v_uv;
 in vec4 v_color;
 out vec4 o_color;
+
+// A texel counts as part of the shape when it is solid; shadows are half transparent.
+float solid(vec4 c) { return step(0.75, c.a); }
+
+// The picture with a rim that fades: how much of the shape lies around this point decides how
+// much of the point it covers, so a staircase reads as a slope. Straight edges stay as they are.
+vec4 softened() {
+	ivec2 size = textureSize(u_tex, 0);
+	vec2 p = v_uv * vec2(size);
+	ivec2 t = ivec2(floor(p));
+	vec2 f = fract(p) - 0.5;
+	// one screen pixel per texel: weights 1 2 1. More: the point's own place inside the texel.
+	bool exact = fwidth(p.x) > 0.75;
+	vec2 mid = exact ? vec2(0.5) : 0.75 - f * f;
+	vec2 low = exact ? vec2(0.25) : 0.5 * (0.5 - f) * (0.5 - f);
+	vec2 high = exact ? vec2(0.25) : 0.5 * (0.5 + f) * (0.5 + f);
+	vec4 base = vec4(0.0);
+	vec3 sum = vec3(0.0);
+	float cover = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			ivec2 q = t + ivec2(x, y);
+			if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) continue;
+			vec4 c = texelFetch(u_tex, q, 0);
+			if (x == 0 && y == 0) base = c;
+			float w = (x < 0 ? low.x : x > 0 ? high.x : mid.x) * (y < 0 ? low.y : y > 0 ? high.y : mid.y);
+			w *= solid(c);
+			sum += c.rgb * w;
+			cover += w;
+		}
+	}
+	if (cover <= 0.0) return base;
+	float k = smoothstep(0.25, 0.75, cover);
+	if (solid(base) > 0.0) {
+		// Thin lines (spears, bowstrings) keep their strength. With pixels to spare they do so by
+		// themselves, the rim can be rounder, and the colours inside may flow into each other.
+		if (exact) return vec4(base.rgb, base.a * max(k, 0.65));
+		return vec4(mix(base.rgb, sum / cover, 0.6), base.a * max(k, 0.25));
+	}
+	float a = k + base.a * (1.0 - k);
+	if (a <= 0.0) return base;
+	return vec4((sum / cover * k + base.rgb * base.a * (1.0 - k)) / a, a);
+}
+
 void main() {
-	o_color = texture(u_tex, v_uv) * v_color;
+	if (u_style == 1) o_color = softened() * v_color;
+	else if (u_style == 2) o_color = vec4(u_glow, solid(texture(u_tex, v_uv)) * v_color.a * 0.4);
+	else o_color = texture(u_tex, v_uv) * v_color;
 }`;
+
+/** How a copy shows a picture: as it is, with a softened rim, or as a flat shape in one colour. */
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SHAPE: 2 });
+
+/** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
+const REPLACE = Object.freeze({
+	srcColor: SDL_BLENDFACTOR_ONE,
+	dstColor: SDL_BLENDFACTOR_ZERO,
+	colorOp: SDL_BLENDOPERATION_ADD,
+	srcAlpha: SDL_BLENDFACTOR_ONE,
+	dstAlpha: SDL_BLENDFACTOR_ZERO,
+	alphaOp: SDL_BLENDOPERATION_ADD,
+});
 
 /** SDL blend factor → GL enum (GLES2_GetBlendFunc). */
 export function glBlendFactor(gl, f) {
@@ -171,6 +232,8 @@ export function createWebGLBackend(opts) {
 		size: gl.getUniformLocation(prog, "u_size"),
 		flipY: gl.getUniformLocation(prog, "u_flipY"),
 		tex: gl.getUniformLocation(prog, "u_tex"),
+		style: gl.getUniformLocation(prog, "u_style"),
+		glow: gl.getUniformLocation(prog, "u_glow"),
 	};
 	const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 	gl.useProgram(prog);
@@ -231,8 +294,16 @@ export function createWebGLBackend(opts) {
 		sw: -1,
 		sh: -1,
 		active: false,
+		style: undefined,
+		glow: undefined,
 	};
+	// setCopyStyle: what the next copies of loaded pictures use (never those of render targets)
+	let copyStyle = COPY_STYLE.PLAIN;
+	let copyGlow = null;
+	/** The part of a target that was just cleared to nothing, until something is drawn there. */
+	const empty = { target: null, x: 0, y: 0, w: 0, h: 0 };
 	const invalidate = () => {
+		st.style = st.glow = undefined;
 		st.fbo = st.prog = st.vao = st.tex = st.blendOn = st.bf = st.scissorOn = undefined;
 		st.vw = st.vh = st.uw = st.uh = st.sw = st.sh = -1;
 		st.flip = 0;
@@ -308,7 +379,7 @@ export function createWebGLBackend(opts) {
 	let qVerts = 0;
 	// Command objects are pooled and reused flush after flush (PERF-2): opening a command
 	// copies the clip into the pooled object instead of allocating one.
-	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, clip:{x:number,y:number,w:number,h:number}}[]} */
+	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, style:number, glow:number[]|null, clip:{x:number,y:number,w:number,h:number}}[]} */
 	const cmdPool = [];
 	let cmdCount = 0;
 	const reserve = (n) => {
@@ -324,21 +395,38 @@ export function createWebGLBackend(opts) {
 	};
 	const sameClip = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 	/** Open (or extend) the command for `n` vertices; returns the first vertex index. */
-	const begin = (n, tex, bf, clip) => {
+	const begin = (n, tex, bf, clip, style = COPY_STYLE.PLAIN, glow = null) => {
 		reserve(n);
 		const last = cmdCount ? cmdPool[cmdCount - 1] : null;
-		if (last && last.tex === tex && last.bf === bf && sameClip(last.clip, clip)) {
+		if (
+			last &&
+			last.tex === tex &&
+			last.bf === bf &&
+			last.style === style &&
+			last.glow === glow &&
+			sameClip(last.clip, clip)
+		) {
 			last.count += n;
 		} else {
 			let c = cmdPool[cmdCount];
 			if (!c) {
-				c = { first: 0, count: 0, tex: null, bf: null, clip: { x: 0, y: 0, w: 0, h: 0 } };
+				c = {
+					first: 0,
+					count: 0,
+					tex: null,
+					bf: null,
+					style: 0,
+					glow: null,
+					clip: { x: 0, y: 0, w: 0, h: 0 },
+				};
 				cmdPool.push(c);
 			}
 			c.first = qVerts;
 			c.count = n;
 			c.tex = tex;
 			c.bf = bf;
+			c.style = style;
+			c.glow = glow;
 			c.clip.x = clip.x;
 			c.clip.y = clip.y;
 			c.clip.w = clip.w;
@@ -426,6 +514,14 @@ export function createWebGLBackend(opts) {
 			// below always moves the target's texture off unit 0 before the first draw.
 			bindTex(c.tex ?? white);
 			blend(c.bf);
+			if (st.style !== c.style) {
+				st.style = c.style;
+				gl.uniform1i(loc.style, c.style);
+			}
+			if (c.glow && st.glow !== c.glow) {
+				st.glow = c.glow;
+				gl.uniform3f(loc.glow, c.glow[0] / 255, c.glow[1] / 255, c.glow[2] / 255);
+			}
 			scissor(c.clip);
 			gl.drawArrays(gl.TRIANGLES, c.first, c.count);
 		}
@@ -486,6 +582,11 @@ export function createWebGLBackend(opts) {
 				st.fbo = target?.fbo ?? null;
 			}
 			return { tex, fbo, w, h, density: d };
+		},
+		/** COPY_STYLE for the copies that follow; `glow` is SHAPE's [r, g, b]. */
+		setCopyStyle(style, glow = null) {
+			copyStyle = style;
+			copyGlow = glow;
 		},
 		setScaleMode(h, scaleMode) {
 			runQueue(); // queued copies sampled with the old filter
@@ -551,6 +652,9 @@ export function createWebGLBackend(opts) {
 		fillRects(rects, color, bf, clip) {
 			const n = rects.length / 4;
 			if (!n) return;
+			const clears = n === 1 && !(color.r | color.g | color.b | color.a);
+			empty.target = clears && bf.srcAlpha === SDL_BLENDFACTOR_ONE ? target : null;
+			if (empty.target) [empty.x, empty.y, empty.w, empty.h] = rects;
 			const first = begin(n * 6, null, bf, clip);
 			for (let i = 0; i < n; i++) {
 				const x = rects[i * 4];
@@ -561,7 +665,20 @@ export function createWebGLBackend(opts) {
 			setColor(first, n * 6, color);
 		},
 		copy(h, size, src, dst, flip, mod, bf, clip) {
-			const first = begin(6, h.tex, bf, clip);
+			const style = h.fbo ? COPY_STYLE.PLAIN : copyStyle;
+			// Blending onto nothing would multiply a half transparent rim by its own alpha, and
+			// the caller's next blend would do it again: a dark line. There is nothing to blend.
+			const onNothing =
+				style !== COPY_STYLE.PLAIN &&
+				empty.target !== null &&
+				empty.target === target &&
+				dst.x >= empty.x &&
+				dst.y >= empty.y &&
+				dst.x + dst.w <= empty.x + empty.w &&
+				dst.y + dst.h <= empty.y + empty.h;
+			empty.target = null;
+			const glow = style === COPY_STYLE.SHAPE ? copyGlow : null;
+			const first = begin(6, h.tex, onNothing ? REPLACE : bf, clip, style, glow);
 			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, 0);
 			let u0 = src.x / size.w;
 			let u1 = (src.x + src.w) / size.w;
@@ -582,6 +699,7 @@ export function createWebGLBackend(opts) {
 		},
 		geometry(pos, col, count, bf, clip) {
 			if (!count) return;
+			empty.target = null;
 			const first = begin(count, null, bf, clip);
 			for (let i = 0; i < count; i++) {
 				const v = first + i;

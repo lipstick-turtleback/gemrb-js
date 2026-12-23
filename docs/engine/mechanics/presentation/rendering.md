@@ -155,6 +155,41 @@ ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
 and its colour returns on unpause). Records: GREY-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
 
+## Creature shadows
+
+A creature's shadow is color 1 of its palette. `Actor::DrawActorSprite` makes it half transparent when the
+option "Translucent Shadows" is on (`Actor.cpp:8345`, `Palette.cpp:78–83`).
+
+Port addition (SHADOW-1): the option is always on in the Enhanced Editions. They have no switch for it, and
+their shadows let the ground through, as
+[this screenshot of the original](../../../../_original_game_screenshots_/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
+shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration can still set it.
+
+## Creature edges
+
+Two switches of the page, both off at first (owner request; not in GemRB):
+
+- **Soft edges** (Settings › View) smooths the outline of people and monsters.
+- **Creature glow** (Debug › World › Overlays) puts a thin rim around the living: green for friends, grey for
+  neutrals, red for enemies.
+
+How it works:
+
+- `apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and names a `COPY_STYLE` for the drawing layer
+  (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged. Everything else on the
+  screen is drawn as before.
+- The shader weighs the nine texels around a point by how solid they are. The share that belongs to the
+  creature becomes the transparency of the rim. With **Sharp text** on there are four real pixels for each
+  texel, so the outline gets rounder and the colors inside flow into each other a little. Without it the effect is slight.
+- The glow draws all parts of a creature four times as a flat shape, one pixel off towards each corner, and
+  then the creature over it. So body, weapon and helmet share one rim. Half transparent shadows get none.
+- Both steps run before the picture is enlarged and before FSR.
+- Near walls the driver draws a creature into an empty scratch picture first. Blending there would darken a
+  half transparent rim twice, so the first soft copy into a cleared area replaces instead of blending.
+
+Measured in the Saradush fight on the development machine: 56 to 60 frames a second with and without, at both
+densities. Only the WebGL renderer has the styles; the others log that once and draw as usual.
+
 ## Host post-processing (shader chain)
 
 GemRB has no post-processing chain. This is host polish layered on top of the ported

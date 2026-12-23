@@ -767,7 +767,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
    **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
    `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
-   `boot.js:5503`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
+   `boot.js:5505`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
    clear and `:171` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
    pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
    `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
@@ -1171,9 +1171,9 @@ not host work.
    all present with the atlas drawing through the video seam.
 3. **Retire stand-ins** in rule 13's order (port → make visible → delete) — **verified done at
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
-   `.title` writes in `apps/game` are host chrome only (`page-chrome.js` status line, `main.js:1480`
+   `.title` writes in `apps/game` are host chrome only (`page-chrome.js` status line, `main.js:1482`
    save, `:2186` imported copy, `:338` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1773–1778`; the host only hides the native pointer,
+   engine-drawn (`main.js:1775–1780`; the host only hides the native pointer,
    `style.css` `#view`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -1477,7 +1477,7 @@ the notes + named tests ([`audit-ledger-baseline-2026-12-07.md`](archive/audits/
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3797` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:6011`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
+   `boot.js:6013`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -1755,12 +1755,12 @@ the notes + named tests ([`audit-ledger-baseline-2026-12-07.md`](archive/audits/
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
-   (`AREImporter.cpp:911–915`) at `boot.js:4724`; the PST maze is the full stack — `Game.h:138–193`'s
+   (`AREImporter.cpp:911–915`) at `boot.js:4725`; the PST maze is the full stack — `Game.h:138–193`'s
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:85–120`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3637–3750`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
    and `r1518`'s for the GAM packing; INI spawns are `Map.js:3092` behind `GFFlags::SPAWN_INI`; and
-   `AUTOMAP_INI` is the header dword at `boot.js:1618` / `AreaView.js:99`. No gap found, so nothing
+   `AUTOMAP_INI` is the header dword at `boot.js:1619` / `AreaView.js:99`. No gap found, so nothing
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
    upstream does the same (`PSTOpcodes.cpp:1170–1174`). Keep that line.
@@ -2136,7 +2136,7 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6155`) is followed by
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6157`) is followed by
     `installPythonBindings(svc)` (`GUIScript.js:4597`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
@@ -2461,7 +2461,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:7004`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:7006`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`

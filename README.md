@@ -29,7 +29,7 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 
 _Left: drawn at 1024×768 without filters and enlarged to the same size. Right: drawn for a 4K screen with **Sharp text** and **FSR** on. The artwork is the same file on both sides; only the drawing is new._
 
-Both are switches in **Settings**, next to other filters such as 5xBRZ and CRT screens. **Sharp text** starts with the next launch.
+Both are switches in **Settings**, next to other filters such as 5xBRZ and CRT screens. **Sharp text** starts with the next launch. **Soft edges** smooths the outlines of people and monsters.
 
 ## Fights, talk and everything between
 

@@ -105,17 +105,17 @@ as a missing file.
 
 ### 2.2 The host side — `main.js`, `boot-entry.js`, `dev-entry.js`
 
-`boot()` (`apps/game/main.js:401`) calls `bootEngine`, then `bootEntry`
-(`apps/game/boot-entry.js`, imported at `main.js:154`) turns the URL params into one of five
+`boot()` (`apps/game/main.js:402`) calls `bootEngine`, then `bootEntry`
+(`apps/game/boot-entry.js`, imported at `main.js:155`) turns the URL params into one of five
 entries, in this precedence: `?save=` → save, `?debug=1` → debug party, `?hero=random` → the
 BG2 chargen shortcut (BG2-family games only), `?chargen=0` → the provisional fighter,
 everything else → `pregame` (the game's own start flow). `apps/game/boot-entry.test.js` pins
 the precedence. `pregame` is the only branch the host can refuse: `if (pregame && !eng.hasStartFlow())`
-throws by name (`main.js:916–922`, D6). Every other branch arms the dev recipe
-(`eng.armDevStart`, `main.js:923–937`), and all five then run the **one** pre-game loop,
-`runCharGenScreen` (`main.js:942–945`), which resolves when `QF_ENTERGAME` has been handled. Only
+throws by name (`main.js:918–924`, D6). Every other branch arms the dev recipe
+(`eng.armDevStart`, `main.js:925–939`), and all five then run the **one** pre-game loop,
+`runCharGenScreen` (`main.js:944–947`), which resolves when `QF_ENTERGAME` has been handled. Only
 after it resolves does the host compose and prefetch the entered area, call `changeMap`/`getMap`
-and start the game frame loop (`main.js:1982–2020`). The party is built inside the DevSetup
+and start the game frame loop (`main.js:1984–2022`). The party is built inside the DevSetup
 recipe (`apps/game/dev-entry.js:296–297`), not by the host boot.
 
 Every way into `boot()` goes through `openGame` in `main.js`: a picked folder, the folder used
@@ -130,16 +130,16 @@ open by design and one is gated:
 
 | #   | Divergence                                                                                                     | Status today                                                                                                                                              |
 | --- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2911`); `r2282-dev-start.test.js`                                 |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:924`, `boot.js:9006–9009`), and `clearNextScript` survives only for headless drivers (D5) |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8724`)              |
-| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1982–2020`                                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9000` (`clearNextScript`, "hosts use armDevStart")                                                                          |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:916–922`, `boot.js:9012`)                                                       |
+| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2912`); `r2282-dev-start.test.js`                                 |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:926`, `boot.js:9008–9011`), and `clearNextScript` survives only for headless drivers (D5) |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8726`)              |
+| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1984–2022`                                                                         |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9002` (`clearNextScript`, "hosts use armDevStart")                                                                          |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:918–924`, `boot.js:9014`)                                                       |
 
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
-(`boot.js:8440`) refuses a session that already holds a game — "Save loading requires a fresh game"
-(`boot.js:8444–8445`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
+(`boot.js:8442`) refuses a session that already holds a game — "Save loading requires a fresh game"
+(`boot.js:8446–8447`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
 the flag pump drops the queued follow-up actions (`Interface.js:4027–4028`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —

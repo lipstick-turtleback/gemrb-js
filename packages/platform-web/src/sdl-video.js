@@ -180,6 +180,12 @@ export async function createSDLVideo(canvas, opts = {}) {
 			density,
 		);
 	video.setDensePixels = setDensePixels;
+	/** How the next pictures are drawn (COPY_STYLE); false where the renderer has no such styles. */
+	video.setCopyStyle = (style, glow = null) => {
+		const { setCopyStyle } = video.renderer?.backend ?? {};
+		setCopyStyle?.(style, glow);
+		return setCopyStyle !== undefined;
+	};
 	video.getStats = () => ({
 		backend: video.backend,
 		screenSize: { ...video.screenSize },

@@ -5218,3 +5218,13 @@ export function destroyInterface() {
 	ScriptEngine.GUIDict.clear();
 	setPvrzPageSource(null);
 }
+
+/**
+ * Port addition (SHADOW-1). The Enhanced Editions draw every shadow half transparent and their
+ * options have no "Translucent Shadows" switch (GUIOPT.py offers it to the classic games only),
+ * so the 0 of GemRB's defaults.ini:20 left them solid black with no way to change it. Runs after
+ * the INI values, which can only hold that same 0, and before `[vars]` of the config, which wins.
+ */
+export function applyEnhancedEditionDefaults(hasFeatureFn, dictionary) {
+	if (hasFeatureFn(GFFlags.HAS_EE_EFFECTS)) dictionary.set("Translucent Shadows", 1);
+}

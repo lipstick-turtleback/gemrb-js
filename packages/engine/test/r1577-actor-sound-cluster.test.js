@@ -44,7 +44,6 @@ function mkActor({
 	anims = { ResRefBase: "MONS" },
 	tables = {},
 	ini = null,
-	iwdSound = false,
 	oneByte = false,
 } = {}) {
 	const a = new Actor({
@@ -54,7 +53,6 @@ function mkActor({
 		roll: (n, d, b) => b + 1, // Roll(1, count, -1) → 0 (first element)
 	});
 	a.getAnims = () => anims;
-	a.svc = () => ({ iwdSound });
 	a.Modified[IE.IE_STATE_ID] = 0;
 	a.Modified[IE.IE_ANIMATION_ID] = 0x6000;
 	a.BaseStats[IE.IE_ANIMATION_ID] = 0x6000;
@@ -225,7 +223,7 @@ test("r1577: GetSoundFromINI — section = animid, key per index, EE/iwd gates, 
 		"HAS_EE_EFFECTS disables Attack0 sound (:8983–8985)",
 	);
 
-	const iwd = mkActor({ features: [GFFlags.RESDATA_INI], ini, iwdSound: true });
+	const iwd = mkActor({ features: [GFFlags.RESDATA_INI, GFFlags.SOUNDS_INI], ini });
 	const iniIwd = {
 		getKeyAsString: (sec, key) =>
 			({ selected: "SEL", btlcry: "CRY", damage: "D", death: "X", att2: "A2", att1: "A1" })[key] ??
@@ -234,7 +232,7 @@ test("r1577: GetSoundFromINI — section = animid, key per index, EE/iwd gates, 
 	iwd.services.getResDataINI = () => iniIwd;
 	const s4 = { ref: "" };
 	assert.equal(iwd.getSoundFromINI(s4, V.Select), true);
-	assert.equal(s4.ref, "SEL", "iwdSound → 'selected' key (:9000–9002)");
+	assert.equal(s4.ref, "SEL", "SOUNDS_INI → 'selected' key (:9000–9002)");
 	const s5 = { ref: "" };
 	assert.equal(
 		mkActor({ features: [GFFlags.RESDATA_INI], ini }).getSoundFromINI(s5, V.Select),

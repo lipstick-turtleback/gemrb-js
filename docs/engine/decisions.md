@@ -625,3 +625,7 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
 - **2026-12-23 · Round 130 · The game no longer stops for 20 seconds after it opens (HTTPLOCK-1).** [Platform](platform-interface.md)
   - After loading, the page copies the archives into the browser in the background. Chromium lets one request at a time use a cache entry and makes the next wait up to 20 seconds. A synchronous read of the archive being copied blocked the page that the copy needed to finish. Seen in the beholder den, with the server's request log: 20.0 s without a request, then `SFXSound.bif`.
   - Asynchronous reads now use `cache: "no-store"`. Nothing is lost: the server sends no validators, so Chromium fetched the files anew each time anyway. A folder opened with the picker does not use HTTP and was not affected.
+- **2026-12-23 · Round 131 · Soft edges and a glow for creatures; shadows let the ground through (SHADOW-1, CFGBAG-1).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - Both are switches of the page and off at first, like sharp text (owner request). The page wraps the one method that draws a creature, and the drawing layer does the rest in its shader, so the ported engine and driver stay as they are (rules 13 and 23).
+  - The Enhanced Editions always draw half transparent shadows. They have no switch, and the screenshots of the original show it.
+  - Options are read from `CFGCache`, as upstream does. A test must not supply a name that only the test knows.
