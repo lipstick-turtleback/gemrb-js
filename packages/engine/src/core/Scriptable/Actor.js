@@ -3528,14 +3528,21 @@ export class Actor extends Movable {
 					case 5: // MISSILE
 						break;
 					default:
-						this.inventory.equipItem(slot);
+						this.#equipWorn(slot);
 						break;
 				}
 			}
-			this.inventory.equipItem(this.inventory.getEquippedSlot());
+			this.#equipWorn(this.inventory.getEquippedSlot());
 			this.setEquippedQuickSlot(this.inventory.getEquipped(), this.inventory.getEquippedHeader());
 		}
 		if (this.blocksSearchMap()) map.blockSearchMapFor?.(this);
+	}
+
+	/** EquipItem of the first-area pass; gear given before it counts once (EffectQueue.withoutRepeats). */
+	#equipWorn(slot) {
+		const ref = this.inventory.getSlotItem(slot)?.ItemResRef;
+		if (!ref) return;
+		this.fxqueue.withoutRepeats(slot, ref, () => this.inventory.equipItem(slot));
 	}
 
 	/** ResetStats (Actor.cpp:2669–2700) — clears effect scratch (color mods, bonus
@@ -5816,6 +5823,10 @@ export class Actor extends Movable {
 				this.addPortraitIcon(PI.PROJIMAGE);
 				this.Modified[IE.IE_STATE_ID] |= IE.STATE_HELPLESS;
 				break;
+			case 3:
+				// port addition: a simulacrum leaves its caster free. Upstream has no case for it
+				// (fx_puppet_marker sets the type, FXOpcodes.cpp:6923) and logs an error every refresh.
+				break;
 			default:
 				Log(LogLevel.ERROR, "Actor", "Unknown puppet type: {}!", type); // Actor.cpp:2662
 				break;
@@ -6094,7 +6105,7 @@ export class Actor extends Movable {
 		newActor.setOrientation?.(this.getOrientation(), false);
 		newActor.setStance?.(IE_ANI.READY);
 		// copy the running effects
-		if (effects) newActor.addEffects(this.fxqueue);
+		if (effects) newActor.addEffects(this.fxqueue.copyFor(newActor.fxqueue));
 		return newActor;
 	}
 

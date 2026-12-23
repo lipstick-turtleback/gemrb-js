@@ -276,7 +276,17 @@ export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) 
 	const inventory = pc.inventory;
 	const slotTable = gs.getGame().slotTable;
 	let choices = getSlots(gs, pc, type, -1);
-	if (type === SLOT.WEAPON) choices = choices.slice(1); // exclude the offhand
+	if (type === SLOT.WEAPON) {
+		// Exclude the offhand (CharGenEnd.py:182–184). Port deviation (rule 25; STARTWEAP-1):
+		// - by its slot, not as the first free one, which with a shield worn is a weapon slot;
+		// - a class with two weapon slots (numwslot.2da) got its third weapon in a slot the
+		//   inventory does not show (GetSlotType gives it no ResRef, GUIScript.cpp:5687–5690),
+		//   out of the player's reach. Such a slot is no choice either.
+		const offhand = inventory.getShieldSlot();
+		choices = choices.filter(
+			(slot) => slotTable.querySlot(slot) !== offhand && getSlotType(gs, slot, pc).ResRef !== "",
+		);
+	}
 	if (!choices.length) choices = inventorySlots();
 	const [resref, stack = "0"] = cell.split(",");
 	const ref = resref === "LEATH14" ? "LEAT14" : resref;

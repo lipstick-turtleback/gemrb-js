@@ -490,6 +490,41 @@ export class EffectQueue {
 		return kept;
 	}
 
+	/**
+	 * Port deviation (rule 25; WORN-TWICE-1): run `equip`, which applies the block of the
+	 * item `ref` worn in `slot` again, so that it adds only what this queue does not hold.
+	 *
+	 * `Actor::SetMap`'s first-area pass (Actor.cpp:5095–5133) means to *delay* the equipping
+	 * effects until the actor has an area, but `Inventory::AddSlotItem` (Inventory.cpp:625)
+	 * and GemRB.CreateItem (GUIScript.cpp:9747) have applied them already, so an actor that
+	 * got its gear before its first area kept every worn item twice. The claim is SL39-F1's;
+	 * marks nothing consumed are taken back, so later live equipping never matches.
+	 */
+	withoutRepeats(slot, ref, equip) {
+		const marked = this.effects.filter(
+			(fx) => !fx._fromSave && fx.InventorySlot === slot && resRefEquals(fx.SourceRef, ref),
+		);
+		for (const fx of marked) fx._fromSave = true;
+		try {
+			return equip();
+		} finally {
+			for (const fx of marked) fx._fromSave = false;
+		}
+	}
+
+	/**
+	 * `EffectQueue(fxqueue)`, the copy `Actor::CopySelf` hands to `AddEffects`
+	 * (Actor.cpp:10717): the source keeps its owner. What `holder` — the new actor, already
+	 * wearing the copied items — holds by itself is left out (port deviation, WORN-TWICE-1).
+	 */
+	copyFor(holder) {
+		const copy = new EffectQueue(this.services);
+		const worn = new EffectQueue(this.services);
+		for (const fx of holder?.effects ?? []) worn.addSavedEffect(fx);
+		for (const fx of worn.claimSavedEffects(this.effects)) copy.addEffect(fx);
+		return copy;
+	}
+
 	/** RemoveEffect (EffectQueue.cpp:418–430) — content match. */
 	removeEffect(fx) {
 		for (let i = 0; i < this.effects.length; i++) {

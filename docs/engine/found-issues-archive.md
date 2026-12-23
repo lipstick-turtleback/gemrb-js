@@ -8,6 +8,25 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-23T17:20Z · Round 134 — effects that count more than once (WORN-TWICE-1, COPY-OWNER-1, DRAIN-SAVES-1, NESTED-ITEM-1, SRC-THIS-1, STARTWEAP-1, PUPPET-LOG-1)
+
+Method: all 1 648 spells and all 2 867 items of BG2:EE were applied to a hero of a prepared game, with four refreshes
+each, watching for exceptions, error lines and base values that keep moving. After the fixes none throws, and only hit
+points (poison, regeneration) and drink still move.
+
+| ID            | Sev | Subsystem · port location                                  | Oracle                                                              | Finding                                                                                                                                                                                                 | Status                                                                          |
+| ------------- | --- | ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| WORN-TWICE-1  | P1  | items · `core/Scriptable/Actor.js` `setMap`, `copySelf`    | `Actor.cpp:5095–5133`, `:10697–10717`                               | Every item a hero wore before the first area counted twice, in armor class, saves and the rest. Project Image and Simulacrum repeated it. Upstream does the same.                                       | fixed round 134; `r2335-kept-effects.test.js`, `apps/game/kept-effects.test.js` |
+| COPY-OWNER-1  | P2  | magic · `core/Scriptable/Actor.js` `copySelf`              | `Actor.cpp:10717`                                                   | The caster's own effect queue was handed to the image, which became its owner.                                                                                                                          | fixed round 134; both tests above                                               |
+| DRAIN-SAVES-1 | P1  | magic · `plugins/FXOpcodes/handlers.js`                    | `FXOpcodes.cpp:6213–6217`, `:3097–3101`, `:1775–1779`, `:4227–4258` | A permanent level drain worsened the base saves on every refresh, to the worst value, and Restoration did not help. Blindness, invisibility, Aid and Bless have the same fault. Upstream does the same. | fixed round 134; both tests above                                               |
+| NESTED-ITEM-1 | P2  | magic · `plugins/FXOpcodes/handlers.js` `fxApplyEffect`    | `FXOpcodes.cpp:3700–3739`, `:5428`                                  | Turning somebody into a rabbit or a squirrel recursed until the stack ran out. Upstream does the same.                                                                                                  | fixed round 134; both tests above                                               |
+| SRC-THIS-1    | P2  | dialog · `plugins/FXOpcodes/handlers.js` `fxDisplayString` | `FXOpcodes.cpp:4529`                                                | Every spell that shows a random line from a text list threw, because the list manager was called without itself.                                                                                        | fixed round 134; `r2335-kept-effects.test.js`                                   |
+| STARTWEAP-1   | P3  | characters · `GUIScripts/CharGenEnd.js` `giveStartingItem` | `CharGenEnd.py:181–225`                                             | The third starting weapon of a class with two weapon slots lay in a slot the inventory does not show. Upstream does the same.                                                                           | fixed round 134; `apps/game/kept-effects.test.js`                               |
+| PUPPET-LOG-1  | P5  | magic · `core/Scriptable/Actor.js` `checkPuppet`           | `Actor.cpp:2661`                                                    | A simulacrum logged "Unknown puppet type" on every refresh of its caster.                                                                                                                               | fixed round 134; `r1398-actor-damage-modtype.test.js`                           |
+
+Read against the oracle and found the same: resting and its healing (`Game.cpp:1849–2011`), healing (`Actor.cpp:8162`),
+luck in rolls (`Actor.cpp:10866`), finding secret doors (`Door.cpp:283`) and a failed theft (`GUIScript.cpp:11996–12031`).
+
 ## 2026-12-23T18:35Z · First letters on the wrong line (CAPLINE-1)
 
 Found by creating a character in the released build, from an empty browser.

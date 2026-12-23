@@ -161,11 +161,13 @@ test("250 of the 354 ids are named on a mechanics page; 104 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
-	assert.equal(byName, 126, "a page spells the descriptor name (weak: prose words collide)");
+	// 127 after `magic/effects.md` named Item:CreateMagic (2026-12-23).
+	assert.equal(byName, 127, "a page spells the descriptor name (weak: prose words collide)");
 	// 225 after `combat/resurrection.md` named FindTraps as `Op 150` (2026-12-14), 226 after
 	// `magic/projectiles.md` named 0x111 (2026-12-16), 227 after `world/black-pits.md` named 295 (r2200); the id form is weak on purpose, which is
 	// why the union and the gap list are pinned next to it.
-	assert.equal(byId, 227, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	// 228 after `magic/effects.md` named the kept effects by number (2026-12-23).
+	assert.equal(byId, 228, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
 	assert.equal(undocumented.length, 104);
 	assert.deepEqual(
