@@ -162,6 +162,7 @@ for (const [edition, install, env, packs] of [
 			GetGameTime: () => hours * 300,
 			isPaused: () => paused,
 			getView: (name) => (name === "OPTWIN" ? menu : name === "PORTWIN" ? portraits : null),
+			isRevealingDetails: () => false,
 			getPartySize: () => eng.game.getPartySize(false),
 			invoke: (a) => invoked.push(a),
 			getActive: () => active,
@@ -602,7 +603,7 @@ for (const [edition, install, env, packs] of [
 		const binding = bindActionsWindow(win, {
 			gs: eng.guiScript,
 			game: eng.game,
-			gameType: eng.gameType, // as the live host passes it (gui-window.js:710)
+			gameType: eng.gameType, // as the live host passes it (gui-window.js:707)
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,

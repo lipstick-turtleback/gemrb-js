@@ -295,7 +295,7 @@ every live mask equals `WED cells × 2 + 1`.
 
 The round-39 lane saw AR0602's 30 animation records come back in a different order after a
 save and reload, and suspected the load's second `parseAreEntities` pass. That pass
-(`boot.js:8486–8493`) decodes the saved area and **discards** the result — it touches no map.
+(`boot.js:8488–8495`) decodes the saved area and **discards** the result — it touches no map.
 
 The real cause is the oracle's own insertion law. `Map::AddAnimation` (`Map.cpp:1588–1598`)
 scans from the front and stops at the first element whose `GetHeight()` is _not_ smaller,

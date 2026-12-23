@@ -121,6 +121,16 @@ The whole pipeline above is pinned on synthetic 2DAs in the engine suite
 `i < 1` / count branches, gold, `no_drop`, `*N` stacks and the `UP` tier walk), so no
 second docs test restates it here.
 
+## Showing what can be opened
+
+Holding Alt, or Tab in the Enhanced Editions, outlines doors and containers
+(`GameControl.cpp:587–590`, `Map.cpp:728–771`): cyan for a container with something in it, pale grey for an
+empty one, magenta for a door. A container behind a closed door is left out.
+
+Port addition: the magnifier in the lower right corner of Baldur's Gate II: Enhanced Edition keeps the outlines
+on until it is clicked again, and stays lit while they are. GemRB leaves that button without an action. The button above
+it ("Selection") is for touch screens, where a drag scrolls the map. It has no action yet and is hidden.
+
 ## 5. Port status
 
 The engine ports the container as a Scriptable with its own inventory. `OpenContainer`

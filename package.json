@@ -5,6 +5,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"homepage": "https://gemrb-js.vercel.app/",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/lipstick-turtleback/gemrb-js.git"
@@ -52,6 +53,7 @@
 		"port:audit": "node --max-old-space-size=1024 scripts/port-filesystem-audit.mjs",
 		"verify:status": "node --max-old-space-size=1024 scripts/verify-status.mjs",
 		"dev": "node --max-old-space-size=64 scripts/mem-guard.mjs --label dev -- node --max-old-space-size=1024 scripts/server.mjs",
+		"build:site": "node --max-old-space-size=1024 scripts/build-web.mjs --site",
 		"watch:web": "node --max-old-space-size=64 scripts/mem-guard.mjs --label watch:web -- node --max-old-space-size=1024 scripts/build-web.mjs --watch",
 		"port:methods": "node --max-old-space-size=1024 scripts/port-methods.mjs",
 		"port:depth": "node --max-old-space-size=1024 scripts/port-depth.mjs",

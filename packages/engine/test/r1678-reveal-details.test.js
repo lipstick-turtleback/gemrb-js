@@ -12,6 +12,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MOD, setModState } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
@@ -124,19 +125,39 @@ test("the authored right-pane magnifier is bound on EE and drives the toggle", (
 	const control9 = {
 		setTooltip: (t) => bound.push(["tooltip", t]),
 		setAction: (kind, fn) => bound.push([kind, fn]),
+		setState: (state) => {
+			control9.state = state;
+		},
 	};
-	const win = { getControl: (id) => (id === 9 ? control9 : null) };
-	const clicks = [];
+	const control10 = {
+		setVisible: (visible) => {
+			control10.visible = visible;
+		},
+	};
+	const win = { getControl: (id) => ({ 9: control9, 10: control10 })[id] ?? null };
+	let on = false;
 	const svc = {
 		isEE: true,
 		gs: { getString: (ref) => (ref === 74260 ? "Highlight" : "") },
-		toggleRevealDetails: () => clicks.push("toggle"),
+		isRevealingDetails: () => on,
+		toggleRevealDetails: () => {
+			on = !on;
+			return on;
+		},
 	};
 	assert.equal(bindRevealDetails(win, svc), true, "the EE magnifier is bound");
 	assert.deepEqual(bound[0], ["tooltip", "Highlight"], "authored tooltip strref 74260");
 	const click = bound.find(([kind]) => kind === ControlAction.Click)[1];
+	assert.equal(control10.visible, false, "the touch screen's selection button is not shown");
+	assert.equal(control9.state, ButtonState.UNPRESSED, "dark while the mode is off");
 	click();
-	assert.deepEqual(clicks, ["toggle"], "the button flips the engine state");
+	assert.equal(on, true, "the button flips the engine state");
+	assert.equal(control9.state, ButtonState.SELECTED, "and stays lit");
+	control9.state = ButtonState.UNPRESSED;
+	bindRevealDetails(win, svc);
+	assert.equal(control9.state, ButtonState.SELECTED, "a pane built anew shows the same state");
+	click();
+	assert.deepEqual([on, control9.state], [false, ButtonState.UNPRESSED], "a second click ends it");
 
 	// Classic BG2 has no such control in the pack: nothing is bound (no invention).
 	const skipped = [];

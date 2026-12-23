@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2220-loot-button",
+			"source": "GUIScripts/PortraitWindow.py",
+			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",
+			"status": "verified",
+			"round": 2220,
+			"notes": "LOOTBTN-1",
+			"tests": [
+				"packages/engine/test/r1678-reveal-details.test.js"
+			]
+		},
+		{
 			"id": "r2219-script-records",
 			"source": "core/GameScript/GameScript.h",
 			"target": "packages/engine/src/core/GameScript/ActionParams.js",
