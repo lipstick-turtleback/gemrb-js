@@ -53,6 +53,13 @@ const RESERVED_KEY_NAMES = new Set([
 	"space",
 ]);
 
+/**
+ * Port addition (ASSIGNKEYS-1): the settings variable that keeps a changed key. The settings file
+ * holds numbers, so it stores the character code; 0 is a row with no key.
+ */
+export const KEY_SETTING = "Key ";
+export const keySetting = (row) => KEY_SETTING + row.toLowerCase();
+
 /** KeyMap (KeyMap.h:16–33). */
 export class KeyMap {
 	constructor(services = {}) {
@@ -137,6 +144,38 @@ export class KeyMap {
 		if (lookup === null) return false;
 		if (lookup.group !== group) return false;
 		this.services.runFunction?.(lookup.moduleName, lookup.function);
+		return true;
+	}
+
+	/**
+	 * Port addition (ASSIGNKEYS-1): bind a keymap.2da row to another key, or to none with 0. The
+	 * row stays known by name, so its buttons keep working; the row that held the key loses it.
+	 * @param {string} name the row
+	 * @param {number} key its new character code
+	 * @returns {boolean} false when keymap.2da has no such row
+	 */
+	assign(name, key) {
+		let func = this.keymap.get(name);
+		if (func === null) {
+			const kmtable = this.services.loadTable?.("keymap");
+			if (!kmtable || kmtable.getRowIndex(name) === TABLE_NPOS) {
+				Log(LogLevel.WARNING, "KeyMap", "Cannot bind key {}: no row '{}'", key, name);
+				return false;
+			}
+			func = new KeyMapFunction(
+				kmtable.queryField(name, "MODULE"),
+				kmtable.queryField(name, "FUNCTION"),
+				kmtable.queryFieldSigned(name, "GROUP"),
+			);
+			this.keymap.set(name, func);
+		}
+		if (func.key) this.keymap.erase(String.fromCharCode(func.key));
+		func.key = key;
+		if (!key) return true;
+		const keystr = String.fromCharCode(key);
+		const former = this.keymap.get(keystr);
+		if (former !== null) former.key = 0;
+		this.keymap.set(keystr, func);
 		return true;
 	}
 

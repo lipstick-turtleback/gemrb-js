@@ -60,6 +60,11 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	// the preview draws row name + "L" (:144–154, :420–425)
 	assert.equal(pictures[0], "p1qL");
 	assert.equal(findPortraitRow(table, "p1mm", svc), 0, "p1mm strips to p1, no row");
+	// PORTRAIT-CASE-1: the games store capitals, and a name may itself end in M
+	assert.equal(findPortraitRow(table, "P1QM", svc), 1);
+	const names = ["NCERND", "NYOSHIM"];
+	const pictureTable = { getRowCount: () => names.length, getRowName: (i) => names[i] };
+	assert.equal(findPortraitRow(pictureTable, "NYOSHIMM", svc), 1);
 	assert.equal(win.getControl(0).state, ButtonState.LOCKED);
 
 	// cycling skips rows of the other gender (:213–233)

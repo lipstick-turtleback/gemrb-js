@@ -33,6 +33,7 @@ import {
 	showOptionsDialog,
 } from "./GUIOPTControls.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
+import { openKeyOptions } from "./GUIOPTKeys.js";
 import { openSaveWindow } from "./GUISAVE.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
@@ -130,7 +131,7 @@ export function bindOptionsWindow(window, svc) {
 	// GUIOPT.py:76–86 — IWD2's in-game options add the keyboard and movies buttons. The port
 	// skipped this branch, so both stayed authored but unbound (CHU-70).
 	if (isIWD2(svc)) {
-		optButton(window, svc, 13, 33468, () => openHotkeyOptionsWindow());
+		optButton(window, svc, 13, 33468, () => openKeyOptions(svc));
 		optButton(window, svc, 14, 15415, () => openMovieWindow(svc));
 	}
 
@@ -362,8 +363,9 @@ export function openGameplayOptions(svc) {
 		});
 	}
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
-	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs.
-	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptionsWindow); // GUIOPT.py:528–531 stub
+	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs. Its window is
+	// upstream's TODO (:528–531); GUIOPTKeys.js has the port's.
+	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, () => openKeyOptions(svc));
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
@@ -751,13 +753,4 @@ export function openMovieWindow(svc) {
 	doneButton?.setAction(ControlAction.Click, () => window.close()); // :440
 	window.displayModal(ModalShadow.Gray); // :441
 	return window;
-}
-
-/**
- * OpenHotkeyOptionsWindow (GUIOPT.py:528–531) — upstream's own stub: `print("TODO:
- * implement OpenHotkeyOptionsWindow!")` and return. The port logs the same TODO instead
- * of inventing a keyboard-mapping window (rule 11).
- */
-export function openHotkeyOptionsWindow() {
-	Log(LogLevel.MESSAGE, "GUIOPT", "TODO: OpenHotkeyOptionsWindow is not implemented upstream");
 }

@@ -431,7 +431,7 @@ export function prepareINIKeyList(svc = {}) {
 		);
 	} else {
 		const { sections, values } = parseIniSections(text);
-		const ignored = new Set(["Movies", "Multiplayer"]);
+		const ignored = new Set(["Movies", "Multiplayer", "Keys"]);
 		const names = coolKeys.map(([cleanKey]) => cleanKey);
 		for (const section of sections) {
 			if (ignored.has(section)) continue;

@@ -1714,7 +1714,17 @@ export function setKeymapHotKey(gs, btn, name, global = false) {
 		gs.runKeymapFunction?.(func.moduleName, func.function, btn),
 	);
 	btn.setHotKey(func.key, 0, global);
+	btn.keymapRow = { name, global }; // Port addition (ASSIGNKEYS-1): for refreshKeymapHotKeys
 	return btn;
+}
+
+/** Port addition (ASSIGNKEYS-1): give every button under `view` its keymap row's key of now. */
+export function refreshKeymapHotKeys(gs, view) {
+	if (view.keymapRow) {
+		const { name, global } = view.keymapRow;
+		view.setHotKey(gs.keyMap.lookupFunction(String(name).toLowerCase())?.key ?? 0, 0, global);
+	}
+	for (const child of view.subViews) refreshKeymapHotKeys(gs, child);
 }
 
 /** GemRB_Button_SetAnimation (GUIScript.cpp:3583–3650) string form: the BAM

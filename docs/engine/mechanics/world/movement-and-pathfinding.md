@@ -434,7 +434,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
 `boot.js` injects the loaded table (`boot.js:4803–4806`), and `setFormation` accepts only 0–4,
-seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9171–9177`). The three properties
+seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9187–9193`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
 `row * 100 + column`, so every asserted pair is a literal.

@@ -126,3 +126,13 @@ of the source tree: the eight repaired sites by exact expression, then no GUI sc
 already pins the four arms of `GemRB.GetPlayerName` itself; the real-data evidence for the label
 (the short/long pair on window 2 of the shipped `GUIREC.chu`) is in
 [the records audit](../../archive/audits/audit-round53-records-2026-12-16.md).
+
+## The appearance page starts at the character's own portrait
+
+`FindPortraitRow` (`GUIPortraitCommon.py:144–154`) strips a lowercase `m` or `s` from the portrait's
+name to find its row. The games' creatures store capitals (`GENDWRFM`), so upstream finds nothing and
+opens on the first picture. The port ignores case, and when the stripped run matches no row
+(`NYOSHIMM`) it tries the name without its last letter (**port deviation**, rule 25, PORTRAIT-CASE-1).
+
+Cancel on the customise page keeps what its sub-pages already changed; upstream marks that as a FIXME
+(`GUIRECCommon.py:111`).

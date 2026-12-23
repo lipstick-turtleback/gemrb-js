@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2214-assign-keys-page",
+			"source": "GUIScripts/GUIOPT.py + GUIScripts/GUIPortraitCommon.py",
+			"target": "packages/engine/src/GUIScripts/GUIOPTKeys.js",
+			"status": "verified",
+			"round": 2214,
+			"notes": "ASSIGNKEYS-1, PORTRAIT-CASE-1",
+			"tests": [
+				"apps/game/assign-keys.test.js"
+			]
+		},
+		{
 			"id": "r2213-press-picks-the-cursor",
 			"source": "core/GUI/GameControl.cpp",
 			"target": "packages/engine/src/core/GUI/GameControl.js",

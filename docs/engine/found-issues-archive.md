@@ -28,6 +28,17 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T08:00Z · Round 123 — the Assign Keys page and the appearance page (ASSIGNKEYS-1, PORTRAIT-CASE-1)
+
+[decisions](decisions.md) 2026-12-23 · [options](mechanics/interface/options-window.md) · [records](mechanics/interface/records-and-names.md)
+
+| ID              | Sev | Subsystem · port location                            | Oracle                         | Finding                                                                                                                                      | Status                                                                                    |
+| --------------- | --- | ---------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| ASSIGNKEYS-1    | P2  | options · `GUIOPTKeys.js`                            | `GUIOPT.py:528–531`            | Port deviation (rule 25): the Assign Keys button did nothing, as upstream's window is a TODO. Built from the game's own picture and strings. | fixed r2214; `assign-keys.test.js`, `batch7-timer-keymap.test.js`; live to the next start |
+| PORTRAIT-CASE-1 | P3  | customise · `GUIPortraitCommon.js` `findPortraitRow` | `GUIPortraitCommon.py:144–154` | Port deviation (rule 25): the appearance page opened on a stranger, because only a lowercase size letter was stripped.                       | fixed r2214; `gui-portrait-window.test.js`; live                                          |
+
+Verified clean (BG2:EE, by eye): feedback and auto-pause options, sounds, colours, script and biography pages, and the Saradush fight up to the hero's death window.
+
 ## 2026-12-23T07:40Z · Round 122 — a quick click or a tap on a creature (HOVER-TAP-1)
 
 [decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)

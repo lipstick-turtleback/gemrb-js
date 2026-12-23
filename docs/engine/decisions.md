@@ -674,3 +674,8 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The question is a modal window over the greyed reform page (rule 25). Two plain windows of the same kind, one on the other, read as one window with two "Remove" buttons.
 - **2026-12-23 · Round 122 · A quick click or a tap on a creature (r2213).** [Interaction](mechanics/interface/interaction.md)
   - A press looks under itself and picks the cursor anew (rule 25). Upstream leans on a frame drawn between the motion and the click, which a fast click, a tap or a slow frame does not give.
+- **2026-12-23 · Round 123 · The Assign Keys page (r2214).** [Options](mechanics/interface/options-window.md) · [Records](mechanics/interface/records-and-names.md)
+  - Built rather than left as upstream's TODO (rule 25): the game ships the page's picture and texts, so its layout is not our invention.
+  - Changed keys live in the settings text, not in `keymap.ini`: a page may not write into the game folder, and the settings already survive on every host.
+  - The page waits for a key through one hook in `EventMgr`, ahead of the hotkeys; otherwise pressing I would open the inventory instead of being bound.
+  - The appearance page finds the portrait whatever its case.

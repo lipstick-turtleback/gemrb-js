@@ -247,7 +247,7 @@ test("r1620: findPortraitRow strips the trailing set {[, m, s, ]} then uppercase
 	assert.equal(findPortraitRow(table, "p1]m", svc), 2); // 'm' and ']' both stripped → P1
 	assert.equal(
 		findPortraitRow(table, "p1M", svc),
-		0,
-		"upper-case M is not in the set: no row, row 0",
+		2,
+		"PORTRAIT-CASE-1: a capital size letter counts too",
 	);
 });

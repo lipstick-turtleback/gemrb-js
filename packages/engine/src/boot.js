@@ -286,7 +286,7 @@ import {
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
 import { ieStrRef, isStar, resRefEquals, statArray } from "./core/ie_types.js";
-import { KeyMap } from "./core/KeyMap.js";
+import { KEY_SETTING, KeyMap, keySetting } from "./core/KeyMap.js";
 import { canLevelUp, dualClassInfo, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
 import {
@@ -6890,6 +6890,14 @@ export async function bootEngine({
 			// first fix put it only in the no-host fallback, which the live host never reaches
 			// (RV58-2). The host sink is read at call time: chargen installs it after boot.
 			saveConfig: () => guiSaveConfig(guiHooks.windowServices?.saveConfig),
+			/** Port addition (ASSIGNKEYS-1): bind keymap rows to other keys and remember them. */
+			bindKeys(changes) {
+				for (const row of changes.keys()) keyMap.assign(row, 0);
+				for (const [row, code] of changes) {
+					if (code) keyMap.assign(row, code);
+					dictionary.set(keySetting(row), code);
+				}
+			},
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
@@ -8423,6 +8431,14 @@ export async function bootEngine({
 	// Interface.cpp:637–640 — a failed keymap init logs upstream's warning
 	const keymapOk = keyMap.initializeKeyMap("keymap.ini", "keymap");
 	if (!keymapOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize keymaps."); // :639
+	// Port addition (ASSIGNKEYS-1): the keys the player changed go over the keymap's own. All are
+	// freed first, so two rows that traded keys do not take them from each other.
+	const changedKeys = [...dictionary.keys()].filter((key) => key.startsWith(KEY_SETTING));
+	for (const key of changedKeys) keyMap.assign(key.slice(KEY_SETTING.length), 0);
+	for (const key of changedKeys) {
+		const code = Number(dictionary.get(key)) | 0;
+		if (code) keyMap.assign(key.slice(KEY_SETTING.length), code);
+	}
 	const binding = keyMap.lookupFunction("quick_save");
 	const quickSaveKey =
 		binding?.moduleName === "GUISAVE" &&

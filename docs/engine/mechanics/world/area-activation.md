@@ -225,7 +225,7 @@ regions. The law, now ported end to end:
    `FindPC(1)` when forced. The port keeps all three pieces: `Interface::GameLoop`
    is `gameLoop` in `core/Interface.js` (`:2226–2236`), the control is the real
    `core/GUI/GameControl.js` `changeMap` (`:600–638`), and the boot loop passes
-   that live control (`boot.js:7854`), so `changeMap` still runs before
+   that live control (`boot.js:7862`), so `changeMap` still runs before
    `game.updateScripts()` in the same order.
 4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
    synchronously. The browser cache may not hold it yet, so both

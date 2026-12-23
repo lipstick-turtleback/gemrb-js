@@ -545,7 +545,7 @@ export {
 	RESREF_SIZE,
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
-export { KeyMap, KeyMapFunction } from "./core/KeyMap.js";
+export { KeyMap, KeyMapFunction, keySetting } from "./core/KeyMap.js";
 export { createLight, getLightPalette } from "./core/Light.js";
 export { Logger, LogLevel, LogMessage, LogWriter } from "./core/Logging/Logger.js";
 export {
@@ -1255,6 +1255,7 @@ export {
 	SV_GAMEPATH,
 	SV_INICONF,
 } from "./GUIScripts/GUIOPTExtra.js";
+export { isBindableKey, KEY_TABS, openKeyOptions } from "./GUIScripts/GUIOPTKeys.js";
 export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
 	bindRecordsWindow,

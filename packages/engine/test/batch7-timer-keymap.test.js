@@ -202,3 +202,18 @@ test("ResolveKey uses the low byte of the key code (KeyMap.cpp:94–106)", () =>
 	assert.equal(km.resolveKey("i".charCodeAt(0), 1), true);
 	assert.equal(km.resolveKey(0x1234, 1), false, "low byte 0x34 ('4') unmapped");
 });
+
+test("a row moves to another key, and the row that held it keeps only its name (ASSIGNKEYS-1)", () => {
+	const calls = [];
+	const km = makeKeyMap(calls);
+	km.initializeKeyMap("keymap.ini", "keymap");
+	const code = (key) => key.charCodeAt(0);
+	assert.equal(km.assign("Inventory", code("o")), true);
+	assert.equal(km.lookupFunction("i"), null, "the old key is free");
+	assert.equal(km.lookupFunction("options").key, 0, "the former owner has no key");
+	assert.equal(km.resolveKey(code("o"), 1), true);
+	assert.deepEqual(calls, [["GUIINV", "OpenInventory"]]);
+	assert.equal(km.assign("options", 0), true, "clearing a row without a key leaves the others");
+	assert.equal(km.lookupFunction("o").function, "OpenInventory");
+	assert.equal(km.assign("no_such_row", code("x")), false);
+});

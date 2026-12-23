@@ -69,6 +69,7 @@ import {
 } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { ieStrRef, makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { KEY_SETTING } from "./KeyMap.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
@@ -1771,6 +1772,9 @@ function openDefaultsINI(gamedata) {
 	}
 }
 
+/** Port addition (ASSIGNKEYS-1): the settings section of the keys the player changed. */
+const KEY_SECTION = "Keys";
+
 /**
  * The text SaveConfig writes (Interface.cpp:2405–2415): every key of the game's `defaults` INI
  * with its live value. The settings page lists the same text (GUIOPTExtra.py:119–122).
@@ -1796,6 +1800,12 @@ function configText(whitelist, dictionary) {
 			const stored = Number(dictionary.get(key)) | 0;
 			contents += `${key} = ${stored}\n`;
 		}
+	}
+	// Port addition (ASSIGNKEYS-1): the keys the player changed, which no `defaults` INI lists.
+	const keys = [...(dictionary.keys?.() ?? [])].filter((key) => key.startsWith(KEY_SETTING));
+	if (contents && keys.length) {
+		contents += `[${KEY_SECTION}]\n`;
+		for (const key of keys) contents += `${key} = ${Number(dictionary.get(key)) | 0}\n`;
 	}
 	return contents;
 }
@@ -2062,6 +2072,12 @@ export function initializeVarsWithINI(opts = {}) {
 			const value = group.getAsInt(key, 0);
 			dictionary.set(key, overrides.getKeyAsInt(group.getName(), key, value));
 		}
+	}
+
+	// Port addition (ASSIGNKEYS-1): the keys the player changed.
+	for (const group of overrides.tags) {
+		if (group.getName().toLowerCase() !== KEY_SECTION.toLowerCase()) continue;
+		for (const key of group.kvMap.keys()) dictionary.set(key, group.getAsInt(key, 0));
 	}
 
 	if (!overrides.getKeyAsInt("Config", "Sound", 1)) {

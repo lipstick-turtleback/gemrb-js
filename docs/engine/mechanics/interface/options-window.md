@@ -165,3 +165,22 @@ against the shipped CHU. The oracle-side measurements are in
 ## Closing the quit prompt
 
 GUIOPT.py lines 483–484 suppress duplicate live prompts. The JS object survives removal from the window manager. WindowAction.Closed releases that reference and resets AskAndExit, just as Cancel does. A subsequent request opens a fresh window (r2102-round12-pins.test.js).
+
+## Assign Keys
+
+Upstream's `OpenHotkeyOptionsWindow` (`GUIOPT.py:528–531`) only prints a TODO, so the button did
+nothing. The BG2:EE data still holds the page, and the port builds it from there (**port deviation**,
+rule 25, ASSIGNKEYS-1; `GUIOPTKeys.js`):
+
+- The picture is `GKEYMAP.MOS`: names on the left, keys on the right, six tab sockets, a help box. No
+  CHU window uses it, so the page borrows GUIOPT window 10, as `GUIOPTExtra.py:78–105` does.
+- The texts are strings 77522 and 80749–80751. The rows are those of `keymap.2da`, in four tabs.
+- A click on a gem lights it and waits for a key. `EventMgr.keyCapture` hands that key to the page
+  before the button it is bound to can take it. Escape gives up.
+- A key belongs to one row. Taking it from another row leaves that row without one, and the help says so.
+- Digits, `-` and `=` are refused, because the game view reads them before the keymap
+  (`GameControl.cpp:763–801`); so are the keys `KeyMap.cpp:30` reserves.
+- Done binds the keys at once and saves them in the `[Keys]` section of the settings, as character
+  codes. Boot puts them over `keymap.ini`. Cancel changes nothing.
+
+A game without the picture (IWD2, classic BG2) logs that and opens nothing.
