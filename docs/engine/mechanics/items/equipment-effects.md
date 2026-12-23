@@ -287,7 +287,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4816–4819`, the 6/7/8 cases at `:4728–4740`), so the flip
+  (`Actor.js:4822–4825`, the 6/7/8 cases at `:4728–4740`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
   `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
   (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -432,9 +432,9 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1627, 6992`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5733`)
+  (`Actor.js:1627, 6998`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5733`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4501–4603`, `Rest.js:39`, `ScriptLinks.js:396–398`)
+  The HP paths that already folded (`Actor.js:4501–4604`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).

@@ -214,6 +214,7 @@ test("setTarget: point overload, fake, missing actor, CONTINUE re-aim (:835–89
 	p.area = { getActorByGlobalID: (id) => (id === 9 ? target : null) };
 	p.ExtFlags = PEF.CONTINUE;
 	p.Origin = new Point(0, 0);
+	p.Pos = new Point(0, 0); // the path starts here, so the aim does too (BOLT-1)
 	p.Range = 30;
 	p.setTarget(9);
 	assert.deepEqual(

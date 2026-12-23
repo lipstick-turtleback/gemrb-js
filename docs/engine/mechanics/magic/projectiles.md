@@ -241,7 +241,7 @@ Des`, plus `GetStartOffset(caster)` unless `PEF_ITERATION`,
 `SetTarget(ieDword, fake)` (`:841–888`): `fake` stores `FakeTarget` (a globalID
 used only as payload target, never followed); otherwise unknown actor →
 `EXPIRED`; `PEF_CONTINUE` extends the destination beyond the target
-(`Feet2Pixels(Range)` along the caster→target angle); any target position
+(`Feet2Pixels(Range)` along the caster→target angle; the port measures from the hand, BOLT-1); any target position
 different from `Destination` calls `NextTarget(target->Pos)` (:805–833), which
 rebuilds the path via `Map::GetLinePath(Pos, dest, stepping, orient, flags)`
 with `stepping = (PEF_LINE ? Speed : 1)` (:831) and
@@ -289,10 +289,28 @@ The path carries one node per pixel. Per call:
   the 15 Hz reading of it. A frame that lasts 100 ms walks 16 nodes at Speed 20,
   which is the assertion the motion test makes (`nodesPerTick(20, 100) = 16`).
 - `PEF_CONTINUE` → `LineTarget(step)` for every node advanced (hit during
-  travel, not at impact).
+  travel, not at impact). The port aims and strikes differently, see
+  [below](#whom-a-passing-bolt-strikes-bolt-1).
 - Each step: `SetOrientation(step->orient); Pos = step->point`. The last node
   clears the path and returns `GetNextTravelState()`. Leftover sub-pixel
   time lerps `Pos` toward the next node.
+
+### Whom a passing bolt strikes (BOLT-1)
+
+Port deviation (rule 25). Lightning Bolt (`LIGHTB`, `LIGHTBNB`) hits while it flies and never on arrival. Upstream
+loses about half of those hits, measured at 69 of 133 throws at a creature standing in the open:
+
+- It is aimed from `Origin`, the caster's feet (`core/Projectile.cpp:860`), but starts at `Pos`, the hand
+  (`:902–904`), so its line passes up to a dozen pixels beside the target. The port measures from `Pos`.
+- `LineTarget` first keeps only creatures whose centre lies in the bare box around the piece flown in one tick
+  (`:1057–1061`), about 33×7 pixels. The port widens the box by 128 pixels and lets the distance to the line decide
+  (`PersonalLineDistance`, `core/Core.cpp:114`), which knows the size of the creature. This holds for all line projectiles.
+- The two projection skips (`:1075–1083`) strike twice, or not at all, where two ticks meet. IESDP (PRO V1, extended
+  flags bit 1) says that the projectile "targets each creature only once" and that a bounce clears the list. The port
+  keeps that list (`runStruck`) for each straight run between bounces.
+
+Now all 133 hit, and a second hit happens only after a bounce. Pinned by `r2337-bolts-drains-dice.test.js` and
+`apps/game/spell-damage.test.js`.
 
 ## 6. Impact: `GetNextTravelState` → `Payload` → `ProcessEffects`
 

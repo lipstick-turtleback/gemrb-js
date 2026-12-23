@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-23T20:20Z · Round 136 — spells that did nothing, or twice as much (BOLT-1, DRAIN-CAP-1, DICE-SPECIAL-1)
+
+Method: the 243 spells that had left no trace in round 135 were cast again at a creature that never saves, with its own
+statistics compared too. The 125 still silent were read against their descriptions. The rest of those are cures and
+removals with nothing to remove, sounds and pictures, or spells whose target was out of reach or not of the right kind.
+
+| ID             | Sev | Subsystem · port location                                                                | Oracle                                 | Finding                                                                                                                                                                                                     | Status                                                                               |
+| -------------- | --- | ---------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| BOLT-1         | P1  | magic · `core/Projectile.js` `lineTarget`, `setTarget`                                   | `Projectile.cpp:859–865`, `:1039–1107` | Lightning Bolt missed the creature it was cast at in 69 of 133 throws, and could strike twice where two ticks meet. Upstream does the same.                                                                 | fixed round 136; `r2337-bolts-drains-dice.test.js`, `apps/game/spell-damage.test.js` |
+| DICE-SPECIAL-1 | P1  | combat · `core/EffectQueue.js` `checkLevel`                                              | `EffectQueue.cpp:698–700`              | Every damage effect with a flag added the caster's level to its dice: 20d6 for a level 10 Fireball, 18d6 for a Vampiric Touch of 6d6. 116 spells and items of BG2:EE are concerned. Upstream does the same. | fixed round 136; both tests above                                                    |
+| DRAIN-CAP-1    | P1  | combat · `core/Scriptable/Actor.js` `damage`, `plugins/FXOpcodes/handlers.js` `fxDamage` | `Actor.cpp:4457–4477`, `:4516–4522`    | Draining spells, swords and vampires did nothing while the attacker was unhurt, The Vampire's Revenge healed nobody, and the temporary hit points of a drain were missing. Upstream does the same.          | fixed round 136; both tests above                                                    |
+
 ## 2026-12-23T19:40Z · Round 135 — summoned creatures and whom they attack (SUMMON-HOLD-1, WEAPAI-1, ARMSND-1)
 
 Method: all 1 433 spells whose names begin with SPWI, SPPR, SPIN, SPCL, SPWM or OH were cast for real in a prepared

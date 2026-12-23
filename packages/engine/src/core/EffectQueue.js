@@ -1419,7 +1419,12 @@ export class EffectQueue {
 		const s = this.svc();
 		const flags = s.opcodeFlags(fx.Opcode);
 		if (flags & EFFECT_FLAGS.DICED) {
-			if (fx.IsVariable) fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
+			// Port deviation (rule 25; DICE-SPECIAL-1): the field is a yes/no in the older games but a
+			// set of flags in the Enhanced Editions ("save for half" is 0x100, IESDP op 12), where
+			// upstream adds the caster level all the same (EffectQueue.cpp:698–700): a level 10
+			// Fireball rolled 20d6. The EE files already carry the dice for each caster level.
+			if (fx.IsVariable && !s.hasFeature(GFFlags.HAS_EE_EFFECTS))
+				fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
 			fx.Parameter1 = s.roll(fx.DiceThrown | 0, fx.DiceSides | 0, fx.Parameter1 | 0) >>> 0;
 			if (s.hasFeature(GFFlags.SAVE_FOR_HALF)) {
 				if (fx.Resource && !resRefEquals(fx.Resource.slice(0, 3), "NEG"))

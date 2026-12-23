@@ -4551,27 +4551,27 @@ export class Actor extends Movable {
 			}
 		}
 
-		// cap/drain limits (Actor.cpp:4479–4490) — EE effect special flags
-		const cap2Source = specialFlags & DamageFlags.CapToSource;
-		const cap2Target = specialFlags & DamageFlags.CapToTarget;
+		// cap/drain limits (Actor.cpp:4456–4478) — EE effect special flags.
+		// Port deviation (rule 25; DRAIN-CAP-1): upstream applies the two caps crosswise, so every
+		// draining attack did nothing in the hands of an unhurt attacker. IESDP, opcode 12 (BGEE),
+		// flag bits 6 and 7: bit 6 caps at what the drained side still has (its MINHITPOINTS kept),
+		// bit 7 at what the fed side is missing. The reversed drain bits swap the two sides.
 		const invertTarget =
 			specialFlags & (DamageFlags.DrainFromSource | DamageFlags.DrainFromSourceNC);
 		const chp = this.BaseStats[IE.IE_HITPOINTS] | 0; // (signed) BaseStats[IE_HITPOINTS]
-		let casterHP = 0;
+		const casterHP = damager ? damager.getBase(IE.IE_HITPOINTS) | 0 : 0;
 		if (damager) {
-			casterHP = damager.getBase(IE.IE_HITPOINTS) | 0;
-			if ((cap2Source && !invertTarget) || (cap2Target && invertTarget)) {
-				// damage limited to what the target has above its (signed) min hp
-				const minHP = this.getSafeStat(IE.IE_MINHITPOINTS) | 0;
-				if (minHP && chp - damage < minHP) {
-					damage = chp - minHP;
-				}
-			} else if ((cap2Target && !invertTarget) || (cap2Source && invertTarget)) {
-				// damage limited to the caster's missing hp
-				const maxHP = damager.getSafeStat(IE.IE_MAXHITPOINTS) | 0;
-				if (damage > maxHP - casterHP) {
-					damage = maxHP - casterHP;
-				}
+			const drained = invertTarget ? damager : this;
+			const fed = invertTarget ? this : damager;
+			if (specialFlags & DamageFlags.CapToTarget) {
+				const left =
+					(drained.getBase(IE.IE_HITPOINTS) | 0) - (drained.getSafeStat(IE.IE_MINHITPOINTS) | 0);
+				damage = Math.min(damage, Math.max(0, left));
+			}
+			if (specialFlags & DamageFlags.CapToSource) {
+				const missing =
+					(fed.getSafeStat(IE.IE_MAXHITPOINTS) | 0) - (fed.getBase(IE.IE_HITPOINTS) | 0);
+				damage = Math.min(damage, Math.max(0, missing));
 			}
 		}
 
@@ -4589,7 +4589,8 @@ export class Actor extends Movable {
 			game?.setReputation?.((game.reputation ?? 0) + mod);
 		}
 
-		const killed = damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0; // :4488
+		// :4488; a reversed drain feeds the target, so it cannot kill it
+		const killed = !invertTarget && damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0;
 		if (damage > 0) {
 			// NoAwake: suppress waking on damage for this hit (:4493–4495)
 			if (specialFlags & DamageFlags.NoAwake) {
@@ -4623,7 +4624,6 @@ export class Actor extends Movable {
 			) {
 				damager.setBase(IE.IE_HITPOINTS, casterHP + damage);
 			} else if (damager && invertTarget) {
-				this.BaseStats[IE.IE_HITPOINTS] = (this.BaseStats[IE.IE_HITPOINTS] + damage) >>> 0;
 				damager.setBase(IE.IE_HITPOINTS, casterHP - damage);
 			}
 		}
@@ -4634,7 +4634,13 @@ export class Actor extends Movable {
 		// same line.
 		const previousHP = this.getBase(IE.IE_HITPOINTS);
 		if (damage !== 0) {
-			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
+			// Upstream adds the points of a reversed drain (:4520) and takes them away again here,
+			// so the target gained nothing (DRAIN-CAP-1). SW1H19: "Inflicts damage upon the
+			// wielder and heals the target".
+			this.setBase(
+				IE.IE_HITPOINTS,
+				this.getBase(IE.IE_HITPOINTS) + (invertTarget && damager ? damage : -damage),
+			);
 			this.services.onDebugEvent?.({
 				type: "damage",
 				target: this,

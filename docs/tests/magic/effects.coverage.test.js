@@ -163,7 +163,8 @@ test("252 of the 354 ids are named on a mechanics page; 102 are not", () => {
 	const byId = rows.filter((r) => r.inDocById).length;
 	// 127 after `magic/effects.md` named Item:CreateMagic (2026-12-23).
 	// 129 after the same page named SummonDisable and AvatarRemovalModifier (2026-12-23).
-	assert.equal(byName, 129, "a page spells the descriptor name (weak: prose words collide)");
+	// 130 after it named MaximumHPModifier (2026-12-23).
+	assert.equal(byName, 130, "a page spells the descriptor name (weak: prose words collide)");
 	// 225 after `combat/resurrection.md` named FindTraps as `Op 150` (2026-12-14), 226 after
 	// `magic/projectiles.md` named 0x111 (2026-12-16), 227 after `world/black-pits.md` named 295 (r2200); the id form is weak on purpose, which is
 	// why the union and the gap list are pinned next to it.

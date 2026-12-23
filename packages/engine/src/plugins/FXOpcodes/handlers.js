@@ -5801,6 +5801,21 @@ function fxMaximumHpModifier(_o, target, fx) {
 			if (base) BASE_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
 			else STAT_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
 			break;
+		case MAX_HP_LARGEST: {
+			// EE only (IESDP op 18; DRAIN-CAP-1): several may sit side by side and the largest
+			// counts. A new one adds what it has beyond those already counted this refresh.
+			const rivals = target.fxqueue.effects.filter(
+				(other) => other !== fx && isLargestMode(other, fx.Opcode),
+			);
+			const most = Math.max(0, ...rivals.map((other) => other.Parameter1 | 0));
+			const own = fx.Parameter1 | 0;
+			if (fx.FirstApply) {
+				if (own > most) STAT_ADD(target, IE.IE_MAXHITPOINTS, own - most);
+			} else if (own > most || (own === most && firstOfEquals(target, fx))) {
+				STAT_ADD(target, IE.IE_MAXHITPOINTS, own);
+			}
+			break;
+		}
 	}
 	return FX_RESULT.PERMANENT;
 }
@@ -5887,7 +5902,8 @@ function fxDamage(_owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	}
 
-	target.damage(
+	const before = source ? source.getBase(IE.IE_HITPOINTS) | 0 : 0;
+	const dealt = target.damage(
 		fx.Parameter1,
 		damagetype,
 		caster,
@@ -5896,8 +5912,65 @@ function fxDamage(_owner, target, fx, ctx) {
 		fx.SavingThrowType,
 		fx.IsVariable,
 	);
+	if (source && source !== target && dealt > 0) keepExtraHitPoints(source, fx, before, dealt, ctx);
 	// this effect doesn't stick
 	return FX_RESULT.NOT_APPLIED;
+}
+
+/** The maximum hit points mode of drained points: only the largest effect counts (IESDP op 18). */
+const MAX_HP_LARGEST = 6;
+
+/**
+ * Port addition (rule 25; DRAIN-CAP-1): points drained beyond the drainer's normal maximum stay as
+ * temporary extra hit points for the effect's duration. Upstream leaves them out ("TODO: drains
+ * currently ignore desired non-cumulativeness", Actor.cpp:4516). IESDP, opcode 12 (BGEE): the maximum
+ * only grows by what is left once the drainer is at full health; opcode 18 says how it is kept.
+ * SPWI314 "temporary Hit Points last for 1 hour" carries 300, SPWI119 "after 1 turn" carries 60, and
+ * the drains that "will not heal beyond the wielder's maximum" (SW2H16) carry no duration.
+ */
+function keepExtraHitPoints(drainer, fx, before, dealt, ctx) {
+	const single = fx.IsVariable & DamageFlags.DrainFromTargetNC;
+	if (!(single || fx.IsVariable & DamageFlags.DrainFromTarget)) return;
+	if (!fx.Duration || !ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) return;
+	const ref = { name: "MaximumHPModifier", opcode: -1 };
+	const held = single ? largestExtra(drainer, ctx.resolveEffect(ref.name)) : 0;
+	const normal = (drainer.getSafeStat(IE.IE_MAXHITPOINTS) | 0) - held;
+	const extra = dealt - Math.max(0, normal - before);
+	if (extra <= 0) return;
+	const kind = single ? MAX_HP_LARGEST : MOD_TYPE.ADDITIVE;
+	const bonus = drainer.fxqueue.createEffect(ref, extra, kind, FX_DURATION.INSTANT_LIMITED);
+	if (!bonus) return;
+	bonus.Duration = fx.Duration;
+	bonus.IsVariable = 1; // the current points are written below
+	for (const key of ["SourceRef", "SourceType", "SourceFlags", "PrimaryType", "SecondaryType"])
+		bonus[key] = fx[key];
+	bonus.Power = fx.Power;
+	bonus.CasterLevel = fx.CasterLevel;
+	bonus.CasterID = fx.CasterID;
+	ctx.applyEffect(bonus, drainer, drainer);
+	drainer.setBase(IE.IE_HITPOINTS, before + dealt); // clamps at the new maximum
+}
+
+const isLargestMode = (fx, opcode) =>
+	fx.Opcode === opcode &&
+	fx.Parameter2 === MAX_HP_LARGEST &&
+	fx.TimingMode !== FX_DURATION.JUST_EXPIRED;
+
+/** Of equally large effects the first in the queue stands for all of them. */
+function firstOfEquals(target, fx) {
+	return (
+		target.fxqueue.effects.find(
+			(other) => isLargestMode(other, fx.Opcode) && other.Parameter1 === fx.Parameter1,
+		) === fx
+	);
+}
+
+/** The extra maximum that drains already give this creature. */
+function largestExtra(target, opcode) {
+	let most = 0;
+	for (const fx of target.fxqueue.effects)
+		if (isLargestMode(fx, opcode)) most = Math.max(most, fx.Parameter1 | 0);
+	return most;
 }
 
 /** MoveToArea (FXOpcodes.cpp:5493–5536). Parameter6 survives effect reload. */

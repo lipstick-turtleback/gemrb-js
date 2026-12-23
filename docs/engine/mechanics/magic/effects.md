@@ -1010,6 +1010,34 @@ Port deviation (AGENTS.md rule 25): it asks for `SummonDisable`, opcode 271, wit
 also sets `IE_SUMMONDISABLE`, which pauses its scripts (`FXOpcodes.cpp:7394–7403`, `Scriptable.cpp:306–307`). IESDP
 describes the mode the same way. The creature now stands where its arrival played and moves off afterwards.
 
+### A draining hit (DRAIN-CAP-1)
+
+`Damage` (opcode 12) can feed what it takes to somebody. The flags are in the "special" field (IESDP opcode 12, BGEE):
+
+| Bit     | Meaning                                                                  |
+| ------- | ------------------------------------------------------------------------ |
+| 0       | The target loses, the attacker gains                                     |
+| 1       | The same with the sides swapped: the attacker loses, the target gains    |
+| 3 and 4 | As bits 0 and 1, but extra hit points from several drains do not add up  |
+| 6       | Takes no more than the drained side has left, keeping its `MINHITPOINTS` |
+| 7       | Takes no more than the fed side is missing                               |
+
+The port differs from upstream in three places (rule 25):
+
+- Upstream swaps bits 6 and 7 (`Actor.cpp:4457–4477`). All of BG2:EE's drains carry bit 6, so Larloch's Minor Drain,
+  Vampiric Touch, the two powers of Bhaal like them, the Sword of Chaos and the vampires' blows did nothing while the
+  attacker was unhurt.
+- With the sides swapped, upstream adds the points to the target and takes them away again (`:4520`, `:4528`). The
+  Vampire's Revenge (SW1H19) says that it "heals the target", and now it does.
+- Points beyond the attacker's normal maximum were lost ("TODO: drains currently ignore desired non-cumulativeness",
+  `:4516`). They now stay as a `MaximumHPModifier` (opcode 18) for the duration of the damage effect: 60 seconds for
+  Larloch's Minor Drain ("after 1 turn"), 300 for Vampiric Touch ("for 1 hour"). A drain without a duration does not
+  heal beyond the maximum, as the Sword of Chaos says.
+
+With bit 3 the extra points use type 6 of opcode 18, which only the Enhanced Editions have: several such effects can sit
+side by side, and only the largest counts. IESDP's example is pinned as a test: a mage at 3 of 4 hit points who drains
+4 has 7 of 7, then 8 of 8, and never more. Tests: `r2337-bolts-drains-dice.test.js`, `apps/game/spell-damage.test.js`.
+
 ## ChangeWeather — op 320 (re-verified r1472)
 
 `fxChangeWeather` (`plugins/FXOpcodes/handlers.js`) ports `fx_change_weather`
