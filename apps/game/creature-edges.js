@@ -15,7 +15,7 @@ import {
 	Region,
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
-import { createFineFrames } from "./fine-frames.js";
+import { createFineFrames, enlarge } from "./fine-frames.js";
 import { createNeuralScale } from "./neural-frames.js";
 
 export const GLOW = Object.freeze({
@@ -35,6 +35,7 @@ export function glowFor(actor) {
 	return ea >= IE.EA_EVILCUTOFF ? GLOW.enemy : GLOW.neutral;
 }
 
+const BLACK = Object.freeze([0, 0, 0]);
 const MIRRORS = BlitFlags.MIRRORX | BlitFlags.MIRRORY;
 /** Three box blurs of this radius come close to a Gaussian one. */
 const BLUR = 2;
@@ -87,12 +88,8 @@ function stamp(mask, width, box, { sprite, palette, mirror }) {
 		for (let x = 0; x < w; x++, it.advance(1)) if (it.readRGBA().a >= 192) mask[at(x, y)] = 1;
 }
 
-/**
- * The light around a whole creature as a white picture that fades out: body, weapon and helmet
- * are one shape, so they share one glow.
- * @returns {{frame: Region, pixels: Uint8Array}}
- */
-export function glowPicture(shapes) {
+/** All parts of a creature as one shape (1 or 0 for each pixel), with `margin` pixels around it. */
+function wholeShape(shapes, margin) {
 	let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
 	for (const { x, y, w, h } of shapes.map((shape) => shape.sprite.Frame)) {
 		left = Math.min(left, -x);
@@ -100,12 +97,22 @@ export function glowPicture(shapes) {
 		right = Math.max(right, w - x);
 		bottom = Math.max(bottom, h - y);
 	}
-	const w = right - left + 2 * REACH;
-	const h = bottom - top + 2 * REACH;
-	const box = { x: left - REACH, y: top - REACH };
+	const w = right - left + 2 * margin;
+	const h = bottom - top + 2 * margin;
+	const box = { x: left - margin, y: top - margin };
 	const mask = new Float32Array(w * h);
-	const other = new Float32Array(w * h);
 	for (const shape of shapes) stamp(mask, w, box, shape);
+	return { mask, w, h, frame: new Region(-box.x, -box.y, w, h) };
+}
+
+/**
+ * The light around a whole creature as a white picture that fades out: body, weapon and helmet
+ * are one shape, so they share one glow.
+ * @returns {{frame: Region, pixels: Uint8Array}}
+ */
+export function glowPicture(shapes) {
+	const { mask, w, h, frame } = wholeShape(shapes, REACH);
+	const other = new Float32Array(w * h);
 	for (let pass = 0; pass < 3; pass++) {
 		blurTurned(mask, other, w, h);
 		blurTurned(other, mask, h, w);
@@ -113,11 +120,66 @@ export function glowPicture(shapes) {
 	const pixels = new Uint8Array(w * h * 4).fill(255);
 	for (let i = 0; i < mask.length; i++)
 		pixels[i * 4 + 3] = Math.round(255 * STRENGTH * Math.min(1, mask[i] * GAIN));
-	return { frame: new Region(-box.x, -box.y, w, h), pixels };
+	return { frame, pixels };
 }
 
-/** Draws glows and keeps the last ones: a walk repeats its few frames over and over. */
-export function createGlows(video, keptPixels = KEPT_PIXELS) {
+/** The dark line, in half pixels of the game: where its middle runs outside the creature's edge, how
+ * wide it is, how soft on each side, and how dark. */
+const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
+/** The same for outlines, which take up to 20 bytes for each pixel of the game. */
+const KEPT_LINES = 1_000_000;
+
+/**
+ * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
+ * creature and the ground. It follows the smooth outline of `enlarge`, by the distance to it.
+ * @returns {{frame: Region, pixels: Uint8Array, dense: Uint8Array}} at the game's size and at twice that
+ */
+export function outlinePicture(shapes) {
+	const line = LINE;
+	const far = Math.ceil(line.middle + line.width / 2 + line.soft) + 1;
+	const { mask, w, h, frame } = wholeShape(shapes, Math.ceil(far / 2) + 1);
+	const flat = new Uint32Array(w * h);
+	for (let i = 0; i < flat.length; i++) flat[i] = mask[i] ? 0xffffffff : 0;
+	const fine = enlarge(new Uint8Array(flat.buffer), w, h);
+	const W = 2 * w;
+	const H = 2 * h;
+	/** How far each pixel is from the outline: more than 0 outside, less inside. */
+	const away = new Float32Array(W * H);
+	for (let i = 0; i < away.length; i++) away[i] = fine[i * 4 + 3] >= 128 ? -far : far;
+	for (let y = 0; y < H; y++)
+		for (let x = 0; x < W; x++) {
+			const q = y * W + x;
+			const cover = fine[q * 4 + 3] / 255;
+			if (!cover) continue; // the outer pixels of the picture are always clear
+			const inner = fine[(q - 1) * 4 + 3] && fine[(q + 1) * 4 + 3];
+			if (cover === 1 && inner && fine[(q - W) * 4 + 3] && fine[(q + W) * 4 + 3]) continue;
+			// The outline runs through this pixel or beside it: tell the pixels around.
+			for (let yy = Math.max(0, y - far); yy <= Math.min(H - 1, y + far); yy++)
+				for (let xx = Math.max(0, x - far); xx <= Math.min(W - 1, x + far); xx++) {
+					const o = yy * W + xx;
+					const apart = Math.hypot(xx - x, yy - y);
+					if (fine[o * 4 + 3] >= 128) away[o] = Math.max(away[o], 0.5 - cover - apart);
+					else away[o] = Math.min(away[o], 0.5 - cover + apart);
+				}
+		}
+	const dense = new Uint8Array(W * H * 4);
+	const pixels = new Uint8Array(w * h * 4);
+	for (let y = 1; y < H - 1; y++)
+		for (let x = 1; x < W - 1; x++) {
+			const o = y * W + x;
+			if (away[o] === far || away[o] === -far) continue;
+			// a little of the neighbours takes the last steps out of the line
+			const near = away[o - 1] + away[o + 1] + away[o - W] + away[o + W];
+			const off = Math.abs(away[o] * 0.5 + near * 0.125 - line.middle);
+			const share = Math.min(1, Math.max(0, (line.width / 2 + line.soft / 2 - off) / line.soft));
+			dense[o * 4 + 3] = Math.round(255 * line.dark * share);
+			pixels[((y >> 1) * w + (x >> 1)) * 4 + 3] += dense[o * 4 + 3] / 4;
+		}
+	return { frame, pixels, dense };
+}
+
+/** Draws pictures made of whole creatures and keeps the last ones: a walk repeats its few frames. */
+export function createPictures(video, picture, keptPixels) {
 	const ids = new WeakMap();
 	let nextId = 0;
 	const kept = new Map(); // in the order of use
@@ -142,14 +204,15 @@ export function createGlows(video, keptPixels = KEPT_PIXELS) {
 				shapes.push({ sprite, palette: part.second ?? part.palette, mirror });
 			}
 			if (!shapes.length) return;
-			let glow = kept.get(key);
-			if (glow) kept.delete(key);
+			let made = kept.get(key);
+			if (made) kept.delete(key);
 			else {
-				const { frame, pixels } = glowPicture(shapes);
-				glow = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
+				const { frame, pixels, dense } = picture(shapes);
+				if (dense && video.density > 1) video.setDensePixels(pixels, 2, dense);
+				made = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
 				size += frame.w * frame.h;
 			}
-			kept.set(key, glow);
+			kept.set(key, made);
 			for (const [old, sprite] of kept) {
 				if (size <= keptPixels || old === key) break;
 				kept.delete(old);
@@ -159,15 +222,18 @@ export function createGlows(video, keptPixels = KEPT_PIXELS) {
 			// light keeps its colour in the dark; what hides or fades the creature stays in force
 			const own = (flags & ~(MIRRORS | BlitFlags.GREY | BlitFlags.SEPIA)) | BlitFlags.BLENDED;
 			const [r, g, b] = color;
-			video.blitGameSprite(glow, p, own | BlitFlags.COLOR_MOD, new Color(r, g, b, tint.a));
+			video.blitGameSprite(made, p, own | BlitFlags.COLOR_MOD, new Color(r, g, b, tint.a));
 		},
 	};
 }
 
+export const createGlows = (video, keptPixels = KEPT_PIXELS) =>
+	createPictures(video, glowPicture, keptPixels);
+
 /**
  * Draw creatures in the chosen style from now on.
  * @param {{setCopyStyle: (style: number) => boolean}} video
- * @param {{soft: boolean, glow: boolean, circles: boolean}} choice read at every draw, so a switch works at once
+ * @param {{soft: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
  * @returns {() => void} puts the engine's own method back
  */
@@ -175,6 +241,7 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
 	const glows = createGlows(video);
+	const lines = createPictures(video, outlinePicture, KEPT_LINES);
 	let refused = false;
 	// With more than one real pixel for each of the game's, the frames have twins that use them.
 	const scale = createNeuralScale((msg) => mainLogger.warning("CreatureEdges", "{}", msg));
@@ -190,7 +257,11 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		// a shadow has no edge to soften and nothing to glow
-		if (refused || !(choice.soft || choice.glow) || parts === this.currentStance?.shadow)
+		if (
+			refused ||
+			!(choice.soft || choice.glow || choice.outline) ||
+			parts === this.currentStance?.shadow
+		)
 			return plain.call(this, p, flags, parts, tint);
 		try {
 			const color = choice.glow && tint?.a !== 0 ? glowFor(this) : null;
@@ -200,10 +271,16 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 			}
 			if (!setStyle(choice.soft ? COPY_STYLE.SOFT : COPY_STYLE.PLAIN)) {
 				refused = true;
-				mainLogger.warning("CreatureEdges", "This renderer cannot draw soft edges or glows");
+				mainLogger.warning(
+					"CreatureEdges",
+					"This renderer cannot draw soft edges, glows or outlines",
+				);
 			}
 			refine = choice.soft && !refused;
-			return plain.call(this, p, flags, parts, tint);
+			const drawn = plain.call(this, p, flags, parts, tint);
+			if (choice.outline && tint?.a !== 0 && setStyle(COPY_STYLE.PLAIN))
+				lines.draw(p, tint.a < 255 ? flags | BlitFlags.ALPHA_MOD : flags, parts, tint, BLACK);
+			return drawn;
 		} finally {
 			refine = false;
 			setStyle(COPY_STYLE.PLAIN);
@@ -244,14 +321,17 @@ function bindSwitch(id, key, forced, apply, first = "0") {
 	});
 }
 
-/** The page's switches. `?softedges=`, `?glow=` and `?circles=` (1 or 0) set them for one visit. */
+/** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit. */
 export function bindCreatureEdges(video, params) {
-	const choice = { soft: false, glow: false, circles: true };
+	const choice = { soft: false, glow: false, outline: false, circles: true };
 	bindSwitch("soft-edges", "grb.softEdges", params.get("softedges"), (on) => {
 		choice.soft = on;
 	});
 	bindSwitch("creature-glow", "grb.creatureGlow", params.get("glow"), (on) => {
 		choice.glow = on;
+	});
+	bindSwitch("creature-outline", "grb.creatureOutline", params.get("outline"), (on) => {
+		choice.outline = on;
 	});
 	const showCircles = (on) => {
 		choice.circles = on;

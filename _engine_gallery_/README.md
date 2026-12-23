@@ -160,6 +160,10 @@ Edition in a browser. Nothing is retouched.
 
 ![The same moment with soft edges](edges-soft.webp)
 
+**The same moment with soft edges and the creature outline**
+
+![The same moment with soft edges and the creature outline](edges-outline.webp)
+
 **Saradush at 200% zoom, with the game's own foot circles**
 
 ![Saradush at 200% zoom, with the game's own foot circles](glow-off.webp)
