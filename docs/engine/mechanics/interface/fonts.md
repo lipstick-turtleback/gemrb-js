@@ -163,9 +163,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2671` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2674` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2639`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2642`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3397–3403`) is pinned by
@@ -230,6 +230,12 @@ line.length−1` the code assigns `linePos =` first non-whitespace **and only
   and `linePoint.x = lineSize.w`. Trailing `\n` bumps `point.y` by one more
   `LineHeight` (Font.cpp:390–396) — the returned point is `dp.y − LineHeight`,
   the top of the last _rendered_ line either way.
+- **Port deviations (rule 25).** `StringSize` kerns every pair inside a word, as
+  `RenderLine` draws it; upstream skips the first word of a line (Font.cpp:590–593),
+  and a spread pair there ("na" in BG2:EE's parchment font) pushed the last word off
+  the line (LASTWORD-1). A TrueType glyph carries the font's own left offset and
+  `advance`, where upstream moves the pen by the ink width (TTFFont.cpp:110,
+  LETTERSPACE-1). A BAM glyph's advance is its width, as upstream.
 - `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
   `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
   forced → truncate `word = word.substr(0, numChars)` and end; otherwise

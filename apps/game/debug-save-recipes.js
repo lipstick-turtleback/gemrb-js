@@ -247,6 +247,8 @@ export const SAVE_RECIPES = Object.freeze([
 					["SCRL77", 1],
 					["MISC07", 0],
 					["RING01", 0],
+					["RING06", 0],
+					["BAG04", 0],
 				],
 			},
 			Pip: {

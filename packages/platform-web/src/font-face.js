@@ -49,7 +49,7 @@ export async function loadFontFace(bytes, pxSize, makeCanvas) {
 			const pixels = ctx.getImageData(0, 0, width, height).data;
 			const coverage = new Uint8Array(width * height);
 			for (let i = 0; i < coverage.length; i++) coverage[i] = pixels[i * 4 + 3];
-			return { width, height, top, coverage };
+			return { width, height, top, left: -left, advance: Math.round(m.width), coverage };
 		},
 		getKerningOffset(prev, cur) {
 			const a = String.fromCharCode(prev);

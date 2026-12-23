@@ -165,6 +165,7 @@ export class GlyphAtlasPage {
 		// "have to adjust the x because BlitGlyphToCanvas will use g.pos.x"
 		blitGlyphToCanvas(g, new Point(this.pageXPos - g.pos.x, top), this.pageData, this.SheetRegion);
 		const glyph = new Glyph(g.size, g.pos, null, this.SheetRegion.w, g.bytesPerPx);
+		glyph.advance = g.advance;
 		glyph.chr = chr;
 		glyph.page = this;
 		// MapSheetSegment (Font.cpp:100) maps the row the blit actually wrote: the blit origin is
@@ -285,6 +286,7 @@ export class Glyph {
 		this.pixels = pixels;
 		this.pitch = pitch;
 		this.bytesPerPx = bytesPerPx;
+		this.advance = size.w; // how far the pen moves; a TrueType font sets its own
 	}
 }
 
@@ -329,9 +331,10 @@ export class Font {
 	 * (a new page when it is full), then index it. */
 	createGlyphForCharSprite(chr, spr) {
 		const size = new Size(spr.Frame.w, spr.Frame.h);
-		const pos = new Point(0, this.Baseline - spr.Frame.y);
+		const pos = new Point(spr.left ?? 0, this.Baseline - spr.Frame.y);
 		const tmp = new Glyph(size, pos, spr.pixels ?? null, spr.Frame.w, spr.getPalette?.() ? 1 : 4);
 		tmp.invertedPixels = spr.invertedPixels ?? null;
+		if (spr.advance !== undefined) tmp.advance = spr.advance;
 		if (!this.CurrentAtlasPage || !this.CurrentAtlasPage.addGlyph(chr, tmp)) {
 			// page is full (or none yet), make a new one (Font.cpp:205–213)
 			this.CurrentAtlasPage = new GlyphAtlasPage(
@@ -396,7 +399,7 @@ export class Font {
 			// C++ (the same `& 0xffff` stringSize keeps at :377). The port truncated only inside the
 			// `i > 0` branch, leaving the first glyph at full width where upstream wraps at 65536
 			// (TA28-5, r2118).
-			let chrW = g.size.w & 0xffff;
+			let chrW = g.advance & 0xffff;
 			if (i > 0) {
 				chrW =
 					(chrW - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) & 0xffff;
@@ -423,16 +426,16 @@ export class Font {
 		let charCount = 0;
 		for (let i = 0; i < string.length; i++) {
 			const ch = string[i];
-			const glyphWidth = this.getGlyph(string.charCodeAt(i)).size.w;
+			const glyphWidth = this.getGlyph(string.charCodeAt(i)).advance;
 			const end = i === string.length - 1;
 			const space = /[ \t\n\r\v\f]/u.test(ch);
 			if (!space) {
-				// Font.cpp:590–593 — `ieWord chrW`; kerning only once the line holds a committed
-				// word (`lineW > 0`), against string[i - 1] whatever it is. r1708 restored this
-				// 1:1 law (rule 13): the 2026-12-02 in-word kerning deviation is retired; upstream
-				// shows the same EE "Circus Worker" tooltip wrap.
+				// Port deviation (rule 25; LASTWORD-1): Font.cpp:590–593 kerns only once the line
+				// holds a committed word, while RenderLine kerns every pair inside a word. In BG2:EE's
+				// parchment font "na" is a pixel wider than its letters, so "eliminate the damage."
+				// was drawn wider than measured and lost its last word. Measure what is drawn.
 				let advance = glyphWidth;
-				if (lineWidth > 0) {
+				if (wordWidth > 0) {
 					advance =
 						(advance - this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))) &
 						0xffff;
@@ -557,7 +560,7 @@ export class Font {
 					break;
 				}
 				this.drawGlyph(curGlyph, glyphRgn, colors, video);
-				dp.x += curGlyph.size.w;
+				dp.x += curGlyph.advance;
 			}
 			linePos += i;
 			if (done) break;

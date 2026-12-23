@@ -8,6 +8,7 @@ import { GEM_OK, IE, IF, LOG_LEVEL, mainLogger } from "@grb/engine";
 import { createEffect } from "@grb/engine/core/Effect.js";
 import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
 import { applyEffect } from "@grb/engine/core/Interface.js";
+import { SLOT } from "@grb/engine/core/Inventory.js";
 import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
@@ -67,7 +68,8 @@ function applyMember(id, pc, change) {
 		pc.setBase(IE[stat], value);
 	}
 	for (const [ref, count] of change.items ?? []) {
-		const slot = pc.inventory.findCandidateSlot(-1, 0);
+		// the backpack: a slot of any type would put a halberd on the feet
+		const slot = pc.inventory.findCandidateSlot(SLOT.INVENTORY, 0);
 		if (slot === -1) refuse(id, `${pc.getName()} has no room for ${ref}`);
 		pc.inventory.addSlotItemRes(ref, slot, count, 0, 0);
 		if (!pc.inventory.Slots.some((item) => item?.ItemResRef === ref)) refuse(id, `no item ${ref}`);

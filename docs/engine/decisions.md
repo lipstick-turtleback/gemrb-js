@@ -651,3 +651,6 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Three deviations from upstream (rule 25). A refused rest returns the price. A click that armed talk or attack mode by itself drops it when nobody is hit. The end of a footstep is not cut to 32 bits, because the host's clock is calendar time.
   - Confusion wanders with `RandomWalk()` in every game: IESDP names it, and the EE run-away action had no target to run from.
   - A dead member in a prepared save now dies through `Actor.die`, so the save holds what the game itself would write.
+- **2026-12-23 · Round 117 · Scrolls teach, letters keep their distance, last words stay (r2208).** [Spells and abilities](mechanics/magic/spellbook-and-learning.md) · [Fonts](mechanics/interface/fonts.md)
+  - No mage could copy a scroll in the booted game. Every test of the copy passed, because each brought the effect lookup the boot had forgotten. The new test uses only what the boot itself wires.
+  - Two deviations from upstream's text (rule 25). TrueType letters use the offset and advance their font gives, where GemRB sets them ink to ink and says so in a FIXME. A word is measured with the same kerning it is drawn with, which retires the 1:1 rule restored in r1708: that rule cost the last word of a line whenever a pair in the first word is spread apart.

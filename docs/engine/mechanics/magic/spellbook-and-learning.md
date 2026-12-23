@@ -84,6 +84,11 @@ actor's current `GetStat(IE_INT)`. On the `LSR_FAILED` path upstream
 returns without releasing the borrowed spell; the port releases it, which
 is the one place the two differ (`:6438–6440,6463–6465`).
 
+The item page offers the copy only when the item dict has the "read" bit, which needs
+"Spell:Learn" resolved to its opcode (GUIScript.cpp:9181). `createGameDataServices`
+supplies that lookup as `services.resolveEffect`; without it no scroll could be copied
+(SCROLL-LEARN-1). One scroll is spent whether the roll succeeds or not.
+
 Result codes (`Spellbook.h:39–46`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
 `LSR_FAILED` 3; `LSR_STAT` 4, `LSR_LEVEL` 5 and `LSR_FULL` 6 are declared but
 `Actor::LearnSpell` never returns them (`Spellbook::LearnSpell` returns a spell

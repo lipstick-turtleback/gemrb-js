@@ -287,7 +287,7 @@ test("TA28-4: an arrow press that cannot move the bar repaints nothing", () => {
 test("TA28-5: StringSizeWidth truncates every glyph advance to ieWord", () => {
 	// Font.cpp:551 `ieWord chrW = curGlyph.size.w;` — the first glyph is truncated too.
 	const font = Object.create(Font.prototype);
-	font.getGlyph = () => ({ size: { w: 70000 } });
+	font.getGlyph = () => ({ size: { w: 70000 }, advance: 70000 });
 	font.getKerningOffset = () => 0;
 	assert.equal(font.stringSizeWidth("W"), 70000 & 0xffff);
 	assert.equal(font.stringSizeWidth("WW"), (70000 & 0xffff) * 2);

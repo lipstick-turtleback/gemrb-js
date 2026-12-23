@@ -28,6 +28,17 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T05:44Z · Round 117 — scrolls that teach, letters that do not touch, last words that stay (SCROLL-LEARN-1 … PACKSAVE-1)
+
+[decisions](decisions.md) 2026-12-23 · [spellbook](mechanics/magic/spellbook-and-learning.md) · [fonts](mechanics/interface/fonts.md)
+
+| ID             | Sev | Subsystem · port location                             | Oracle                                                        | Finding                                                                                                                                                                                                                                     | Status                                                |
+| -------------- | --- | ----------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| SCROLL-LEARN-1 | P1  | item page · `boot.js` `createGameDataServices`        | `GUIScript.cpp:9181`                                          | The item dict asked `gameData.services.resolveEffect` for "Spell:Learn" and the boot never supplied it, so no scroll was copyable and the item page never offered "Write Magic". The unit tests brought their own resolver.                 | fixed r2208 — `apps/game/debug-saves.test.js`         |
+| LASTWORD-1     | P2  | text · `Font.js` `stringSize`                         | `GUI/TextSystem/Font.cpp:590–593`                             | Port deviation (rule 25): the first word of a line was measured without kerning and drawn with it. In BG2:EE's parchment font "na" is spread by one pixel, so "eliminate the damage." was too wide for its own line and lost its last word. | fixed r2208 — `packages/engine/test/ttf-font.test.js` |
+| LETTERSPACE-1  | P3  | text · `TTFFont.js`, `font-face.js`                   | `TTFFont.cpp:110` ("glyph spacing is non-existent right now") | Port deviation (rule 25): letters were set ink to ink, so "NOT IDENTIFIED" ran together. A TrueType letter now sits at its own offset and moves the pen by its own advance.                                                                 | fixed r2208 — `packages/engine/test/ttf-font.test.js` |
+| PACKSAVE-1     | P3  | test saves · `apps/game/debug-saves.js` `applyMember` | none                                                          | The prepared items filled equipment slots first: plate on the feet, an axe on the hands and an empty backpack.                                                                                                                              | fixed r2208 — `apps/game/debug-saves.test.js`         |
+
 ## 2026-12-23T09:30Z · Round 116 — played through: temple, confusion, tavern and inn (MSGLOG-GAP-1 … STICKY-MODE-1)
 
 [decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md) · [conditions](mechanics/characters/conditions.md) · [audio](mechanics/presentation/audio.md) · [commerce](mechanics/items/commerce.md)

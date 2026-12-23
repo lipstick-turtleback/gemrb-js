@@ -5200,6 +5200,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2208-scroll-learning-and-letter-spacing",
+			"source": "core/GUI/TextSystem/Font.cpp",
+			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
+			"status": "verified",
+			"round": 2208,
+			"notes": "SCROLL-LEARN-1, LASTWORD-1, LETTERSPACE-1, PACKSAVE-1",
+			"tests": [
+				"packages/engine/test/ttf-font.test.js",
+				"packages/engine/test/font-render.test.js",
+				"apps/game/debug-saves.test.js"
+			]
+		},
+		{
 			"id": "r2207-played-through-temple-confusion-tavern-inn",
 			"source": "core/GUI/GameControl.cpp",
 			"target": "packages/engine/src/core/GUI/GameControl.js",

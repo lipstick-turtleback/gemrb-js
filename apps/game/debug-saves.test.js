@@ -8,6 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { extToType, GA, IE } from "@grb/engine";
+import { SLOT } from "@grb/engine/core/Inventory.js";
+import { LSR_FAILED, LSR_OK } from "@grb/engine/core/Spellbook.js";
+import { learnFromScroll } from "../../packages/engine/src/GUIScripts/Spellbook.js";
+import { getItemDict, ITM_ACTIONS } from "../../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { bootOnSaves, loadDebugSave } from "../../tools/debug-saves.mjs";
 import { SAVE_RECIPES } from "./debug-save-recipes.js";
 import {
@@ -71,6 +75,16 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 			pc.hp = before.party[i].hp;
 		}
 		assert.deepEqual(after, before, recipe.id);
+	}
+
+	// PACKSAVE-1: goods go to the backpack. A free slot of any type put plate mail on the feet.
+	const packs = findRecipe("full-packs");
+	await buildMoment(eng, packs);
+	for (const pc of eng.game.pcs) {
+		const packed = pc.inventory.Slots.filter((_, slot) => pc.inventory.inBackpack(slot));
+		const carried = packed.flatMap((item) => (item ? [item.ItemResRef] : []));
+		const wanted = (packs.member[pc.getName()]?.items ?? []).map(([ref]) => ref);
+		assert.deepEqual(carried, wanted, pc.getName());
 	}
 
 	const states = findRecipe("status-effects");
@@ -160,4 +174,49 @@ test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
 	assert.equal(tob.game.expansion, 5);
 	assert.equal(tob.game.getGlobal("INTOB"), 1);
 	tob.close?.();
+});
+
+test("BG2:EE: a mage's scroll is one to learn from in the booted game (SCROLL-LEARN-1)", {
+	skip,
+}, async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "grb-debug-saves-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const eng = await bootOnSaves(root, { logger: quiet });
+	t.after(() => eng.close?.());
+	// the services the boot itself wired: a hand-made resolver hid that nothing connected it
+	await buildMoment(eng, findRecipe("full-packs"));
+	const svc = eng.guiScriptSvc();
+	const item = getItemDict(svc.gs, "SCRL1B");
+	assert.equal(item.Function & ITM_ACTIONS.READ, ITM_ACTIONS.READ);
+	assert.equal(String(item.Spell).toUpperCase(), "SPWI217", "Agannazar's Scorcher");
+
+	// the item page's own path: each try spends the scroll, and a success is in the book
+	const pc = eng.game.pcs.find((member) => member.getName() === "Selune");
+	const known = () => Boolean(pc.spellbook.knowSpell("SPWI217"));
+	const scrolls = () => pc.inventory.countItems("SCRL1B", true);
+	const scrollSlot = () => {
+		for (let slot = 0; slot < pc.inventory.getSlotCount(); slot++) {
+			const native = eng.game.slotTable.querySlot(slot);
+			if (String(pc.inventory.getSlotItem(native)?.ItemResRef).toUpperCase() === "SCRL1B")
+				return slot;
+		}
+		return -1;
+	};
+	const xp = pc.getStat(IE.IE_XP);
+	assert.equal(known(), false);
+	let learned = LSR_FAILED;
+	let failed = 0;
+	for (; failed < 40; failed++) {
+		if (!scrolls()) {
+			const spare = pc.inventory.findCandidateSlot(SLOT.INVENTORY, 0);
+			pc.inventory.addSlotItemRes("SCRL1B", spare, 1, 0, 0);
+		}
+		learned = learnFromScroll(svc, pc, scrollSlot(), "SCRL1B", "SPWI217");
+		assert.equal(scrolls(), 0, "one scroll is spent either way");
+		if (learned === LSR_OK) break;
+		assert.equal(known(), false, "a failed copy teaches nothing");
+	}
+	assert.equal(learned, LSR_OK, "18 intelligence copies 85 in 100");
+	assert.equal(known(), true);
+	assert.ok(pc.getStat(IE.IE_XP) > xp, "learning gives experience");
 });

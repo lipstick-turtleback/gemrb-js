@@ -2392,13 +2392,16 @@ export function createGameDataServices(cache, opts = {}) {
 	services.setEffectRefResolver = (fn) => {
 		effectRefResolver = fn;
 	};
+	// EffectQueue::ResolveEffect for the item dict (GUIScript.cpp:9181): without it no scroll was
+	// a scroll to learn from, so the item page had no "Write Magic" (SCROLL-LEARN-1).
+	services.resolveEffect = (effectRef) => effectRefResolver?.(effectRef) ?? -1;
 	services.loadItem = (ref, silent) =>
 		importItem(cache.peekItem(ref, silent), {
 			name: ref,
 			itemMgr,
 			loadTable: services.loadTable,
 			loadSymbol: services.loadSymbol,
-			resolveEffect: (effectRef) => effectRefResolver?.(effectRef) ?? -1,
+			resolveEffect: services.resolveEffect,
 			isPST: opts.isPST ?? false,
 			hasFeature: opts.hasFeature ?? interfaceHasFeature,
 		}); // GameData.cpp:166–168, GetItem(resname, silent)
