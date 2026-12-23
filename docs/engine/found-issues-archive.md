@@ -28,6 +28,19 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T15:52Z · Round 133 — the shop pages (STOREPACK-1, STOREPARCH-1, DONATE-ZERO-1, STEAL-GREY-1)
+
+Method: every page of a shop, a temple and an inn was used in the browser and the gold compared before and after:
+buying, selling, identifying, healing, donating, a drink with its rumour, a theft that succeeds, one that fails, and a
+night in a room. All sums were right.
+
+| ID            | Sev | Subsystem · port location                                | Oracle                            | Finding                                                                                                                                                                    | Status                                                                          |
+| ------------- | --- | -------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| STOREPACK-1   | P4  | shops · `GUIScripts/GUISTORE.js` `setupStoreEncumbrance` | `GUISTORE.py:413–422`, `:596–606` | The carried weight and the limit lay across the window's frame, since the Enhanced Editions' button is larger than its painted panel.                                      | fixed round 133; `chu-text-placement.test.js`, live check                       |
+| STOREPARCH-1  | P4  | shops · `GUIScripts/StatDetails.js` `insetParchment`     | `GUISTORE.py:470–535`             | Item and cure descriptions ran along the parchment's metal border.                                                                                                         | fixed round 133; `chu-text-placement.test.js`, live check                       |
+| DONATE-ZERO-1 | P2  | shops · `GUIScripts/GUISTORE.js` `bindStoreDonateWindow` | `TextContainer.cpp:828–833`       | A click in the donation field put the caret before its "0". Typing 500 made 5000, was cut to the party's gold, and Donate gave all of it away. Upstream has the same trap. | fixed round 133; `r1922-store-donate.test.js`, live check                       |
+| STEAL-GREY-1  | P4  | shops · `GUIScripts/GUISTORE.js` `bindStoreStealWindow`  | `GUISTORE.py:1664`, `:1674–1679`  | What a character cannot steal looked available and did not react. The buy page had been corrected to upstream's greyed state, the steal page not.                          | fixed round 133; `wave17-s6-store.test.js`, `gui-inventory.test.js`, live check |
+
 ## 2026-12-23T15:39Z · Round 132 — kits got the abilities of the plain class (KIT-1, KIT-2, IDS-HIGH-1)
 
 Method: all 41 kits of BG2:EE's `kitlist.2da` were resolved to a name, a row and an ability table, and heroes were

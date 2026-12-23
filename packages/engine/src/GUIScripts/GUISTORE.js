@@ -13,6 +13,7 @@ import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_LEFT,
 	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_ALIGN_RIGHT,
@@ -69,7 +70,7 @@ import {
 // import this module, so the port can hoist it.
 import { openInventoryWindow } from "./GUIINV.js";
 import { createButtonLabel, ITM_ACTIONS, setEncumbranceLabels } from "./InventoryCommon.js";
-import { clearOfTop } from "./StatDetails.js";
+import { insetParchment } from "./StatDetails.js";
 
 /**
  * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions author
@@ -475,7 +476,7 @@ export function bindStoreFooter(footer, svc, close, active = "buy") {
 /** The store pages' encumbrance display (GUISTORE.py:413–422, :596–606): PST has one
  * NUMBER-font button, everyone else two labels on the backpack button. The port used the
  * labels on every game and dropped the IWD2/PST colours (CHU-76). */
-function setupStoreEncumbrance(win, svc, backpack, number, pstId) {
+export function setupStoreEncumbrance(win, svc, backpack, number, pstId) {
 	if (isPST(svc)) {
 		const button = win.getControl(pstId);
 		if (!button) {
@@ -491,8 +492,17 @@ function setupStoreEncumbrance(win, svc, backpack, number, pstId) {
 		Log(LogLevel.WARNING, "GUISTORE", "no backpack button for the encumbrance labels");
 		return;
 	}
-	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
-	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
+	const labels = [
+		createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP),
+		createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM),
+	];
+	if (!isAnyEE(svc)) return;
+	// Port deviation (rule 25; STOREPACK-1): this button is larger than the panel the backpack is
+	// painted on, so both weights lay across the window's frame. They keep to the panel.
+	for (const [i, edge] of [IE_FONT_ALIGN_TOP, IE_FONT_ALIGN_BOTTOM].entries()) {
+		labels[i].setFrame(new Region(4, 0, backpack.frame.w - 4, backpack.frame.h - 12));
+		labels[i].setAlignment(IE_FONT_ALIGN_CENTER | edge);
+	}
 }
 
 /** SetEncumbranceLabels at the redraws (GUISTORE.py:1294–1297, :1637–1640). */
@@ -627,7 +637,9 @@ export function bindStoreStealWindow(win, footer, svc) {
 							? ButtonState.SELECTED
 							: eligible
 								? ButtonState.UNPRESSED
-								: ButtonState.LOCKED,
+								: // GUISTORE.py:1664, :1674–1679 — what cannot be stolen is greyed out, and so
+									// is the thief's own pack, as on the buy page.
+									ButtonState.DISABLED,
 				);
 				button.setText(item?.MaxStackAmount > 1 ? String(entry.Usages[0]) : "");
 				button.setTooltip(name);
@@ -1429,6 +1441,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	// GUISTORE.py:489–490 — `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)`: View_SetFlags'
 	// Operation defaults to SET, so the identify pane's flag word is replaced too (RS-4).
 	textarea?.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
+	if (isAnyEE(svc)) insetParchment(textarea);
 
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "identify");
@@ -1666,7 +1679,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 	const bar = win.getControl(7);
 	const heal = win.getControl(5);
 	const textarea = win.getControl(23);
-	if (isAnyEE(svc)) clearOfTop(textarea);
+	if (isAnyEE(svc)) insetParchment(textarea);
 	const priceLabel = win.getControl(0x10000003);
 
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
@@ -1913,7 +1926,16 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	donate.makeDefault(); // GUISTORE.py:655–666 — Enter submits from the numeric field.
 
 	field.setText("0");
-	field.setAction(TextEdit.Action.Change, () => update());
+	// Port deviation (rule 25; DONATE-ZERO-1): a click puts the caret before the lone "0"
+	// (TextContainer.cpp:828–833), so typing 500 made 5000, cut to the whole purse. The first
+	// digit takes the zero's place.
+	let shown = "0";
+	field.setAction(TextEdit.Action.Change, () => {
+		const text = field.queryText();
+		const beforeZero = shown === "0" && field.textContainer.cursorPos === 1;
+		if (beforeZero && /^[1-9]0$/.test(text)) field.setText(text[0]);
+		update();
+	});
 	field.setFlags(TextEditFlags.Alpha, BitOp.NAND); // numeric-only entry (GUISTORE.py:662)
 	win.setFocused(field);
 
@@ -1930,6 +1952,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 		else if (number > max) number = max;
 		field.setText(String(number));
 		donate.setDisabled(!number);
+		shown = String(number);
 	};
 	const plus = win.getControl(6);
 	const minus = win.getControl(7);
@@ -1950,6 +1973,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 			field.setText(String(gold));
 		}
 		donate.setDisabled(!donation);
+		shown = field.queryText();
 	}
 
 	function donateGold(svcInner) {

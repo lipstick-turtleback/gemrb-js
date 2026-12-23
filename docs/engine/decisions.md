@@ -655,6 +655,11 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - `backstab.2da` has rows for the Shadowdancer and the Stalker, so they are read. The kit descriptions agree.
   - An IDS value with bit 31 keeps its bits, as the same number has in a compiled script. The clamp made two different flags equal.
   - Saves are not rewritten: abilities already granted cannot be told apart from ones a script gave.
+- **2026-12-23 · Round 133 · Shop pages: text keeps to its panel, and a donation costs what was typed (STOREPACK-1, STOREPARCH-1, DONATE-ZERO-1, STEAL-GREY-1).** [Shops](mechanics/items/commerce.md)
+  - All pages of a shop, a temple and an inn were used in the browser with the gold compared. Two placements were wrong; both are corrected in the window's script for the Enhanced Editions (AGENTS.md rule 25).
+  - The first digit typed before the donation field's lone "0" replaces it. Upstream's caret rule stays as it is for every other field.
+  - Identified items show "0 GP" on the identify page, as upstream's script does. This is kept.
+
 - **2026-12-23 · Smoother fights, and how the page starts (owner request: keep polishing; owner's settings as the first ones).** [Creature edges](mechanics/presentation/rendering.md) · [Tick loop](mechanics/runtime/tick-loop.md)
   - Measured in four scenes at density 2 with soft edges, glow and outline. In the Saradush fight the engine's tick went from about 21 ms to 8 and a usual drawn picture from 11–16 ms to about 8. At the docks the page rests 66% of the time, before 42%.
   - An actor's services are one list of about 230 entries. `svc()` compared all of it three times on every call (SVCSCAN-1). `bootEngine` now freezes the list when it is complete, and a frozen list is not compared again. Values that change while playing are getters, read only where they are used.

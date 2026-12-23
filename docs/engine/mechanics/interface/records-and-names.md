@@ -117,9 +117,11 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   page end at one edge.
 - **Hit points on a portrait** are centred inside the green frame, in the interface font, over a
   black shadow (HPTEXT-1).
-- **Text flush with its frame** starts 6 px lower: the record's list and the temple's description
+- **Text flush with its frame** starts 6 px lower: the record's list
   (TEXTTOP-1).
 - **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1).
+- **The two weights on a shop's backpack** are centred in its painted panel, which is smaller than the button (STOREPACK-1).
+- **Item and cure descriptions in a shop** keep 10 px from the parchment's border at the sides and 12 px at the top (STOREPARCH-1).
 - **A spell's title** is centred on the whole plate. The file has two labels there and only the left
   one is ever filled (SPELLTITLE-1).
 - **The portrait** on the Record and Dual-class pages (RECPORTRAIT-1). `Button::SetPicture` shrinks by
