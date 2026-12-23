@@ -18,6 +18,7 @@ export const DEBUG_PARTY_GOLD = 9000;
 export const DEBUG_PARTY = [
 	{
 		name: "Brogan",
+		portrait: "GENDWRF",
 		classId: 2, // FIGHTER
 		race: 4, // DWARF
 		sex: 1,
@@ -36,6 +37,7 @@ export const DEBUG_PARTY = [
 	},
 	{
 		name: "Aelis",
+		portrait: "WOMAN1",
 		classId: 3, // CLERIC
 		race: 1, // HUMAN
 		sex: 2,
@@ -66,6 +68,7 @@ export const DEBUG_PARTY = [
 	},
 	{
 		name: "Selune",
+		portrait: "WOMAN2",
 		classId: 1, // MAGE
 		race: 2, // ELF
 		sex: 2,
@@ -95,6 +98,7 @@ export const DEBUG_PARTY = [
 	},
 	{
 		name: "Pip",
+		portrait: "GENMHLF",
 		classId: 4, // THIEF
 		race: 5, // HALFLING
 		sex: 1,
@@ -112,6 +116,7 @@ export const DEBUG_PARTY = [
 	},
 	{
 		name: "Fenwick",
+		portrait: "MAN1",
 		classId: 11, // DRUID
 		race: 3, // HALF_ELF
 		sex: 1,
@@ -175,6 +180,13 @@ export function devEntryRecipe(eng, opts) {
 	return { setupParty: async () => buildHostParty(eng, { debugMode, startArea }) };
 }
 
+/** One DEBUG_PARTY member with its stock portrait. */
+export function createDebugMember(eng, { portrait, ...spec }, level = 7) {
+	const pc = eng.createPartyMember({ ...spec, level });
+	pc.setPortrait(portrait);
+	return pc;
+}
+
 /**
  * demo/SetupGame.py's CreatePlayer step for the host-built parties: the debug preview party
  * or the provisional fighter. DevSetup sets party AI and raises EnterGame afterwards.
@@ -192,7 +204,7 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 	}
 	eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 	const party = debugMode
-		? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
+		? DEBUG_PARTY.map((member) => createDebugMember(eng, member))
 		: [eng.createPartyMember({ ...PROVISIONAL_FIGHTER })];
 	for (const pc of party) {
 		eng.game.joinParty(pc);

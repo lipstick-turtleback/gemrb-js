@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Debug saves (port addition — host tooling, no GemRB counterpart; owner request, 2026-12-23).
+// Make a real save at any moment, or build one of the prepared moments of debug-save-recipes.js.
+// The writer is the engine's own (SaveGameIterator.cpp:387–450) and a save made here is opened by
+// the ordinary load path, so a test that starts from one also tests saving and loading.
+
+import { GEM_OK, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { createEffect } from "@grb/engine/core/Effect.js";
+import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
+import { applyEffect } from "@grb/engine/core/Interface.js";
+import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
+import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
+
+const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
+const EFFECT_SECONDS = 24 * 300; // one day of game time
+const TICKS_PER_DAY = 24 * HOUR;
+
+/** Log the reason and stop (rule 12): a save that misses its point must not be written. */
+function refuse(id, reason) {
+	mainLogger.event(LOG_LEVEL.ERROR, "DebugSave", { id }, "debug save {}: {}", id, reason);
+	throw new Error(`debug save ${id}: ${reason}`);
+}
+
+export function findRecipe(id) {
+	const wanted = String(id).toLowerCase();
+	const recipe = SAVE_RECIPES.find((candidate) => candidate.id === wanted);
+	return recipe ?? refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}`);
+}
+
+/** The template and world map a recipe's campaign starts from. */
+export function recipeWorldMap(recipe) {
+	return recipe.campaign === "tob" ? "WORLDM25" : "WORLDMAP";
+}
+
+function createMember(eng, recipe, who) {
+	if (who.startsWith("npc:")) {
+		const name = who.slice(4).toLowerCase();
+		const npc = eng.game.npcs.find((actor) => actor.getScriptName().toLowerCase() === name);
+		return npc ?? refuse(recipe.id, `the campaign has no companion ${who.slice(4)}`);
+	}
+	const spec = DEBUG_PARTY.find((member) => member.name === who);
+	if (!spec) refuse(recipe.id, `unknown party member ${who}`);
+	return createDebugMember(eng, spec, recipe.level);
+}
+
+function applyMember(id, pc, change) {
+	if (change.portrait) pc.setPortrait(change.portrait);
+	if (change.xp !== undefined) pc.setBase(IE.IE_XP, change.xp);
+	for (const [stat, value] of Object.entries(change.stats ?? {})) {
+		if (IE[stat] === undefined) refuse(id, `unknown stat ${stat}`);
+		pc.setBase(IE[stat], value);
+	}
+	for (const [ref, count] of change.items ?? []) {
+		const slot = pc.inventory.findCandidateSlot(-1, 0);
+		if (slot === -1) refuse(id, `${pc.getName()} has no room for ${ref}`);
+		pc.inventory.addSlotItemRes(ref, slot, count, 0, 0);
+		if (!pc.inventory.Slots.some((item) => item?.ItemResRef === ref)) refuse(id, `no item ${ref}`);
+	}
+	for (const [opcode, param1, param2] of change.effects ?? []) {
+		const fx = createEffect(opcode, param1, param2, LIMITED);
+		fx.Duration = EFFECT_SECONDS;
+		// Interface::ApplyEffect (Interface.cpp:3681): the actor's own queue would not start the clock
+		const createQueue = () => new EffectQueue(pc.fxqueue.services);
+		applyEffect(fx, pc, pc, { createQueue });
+		if (!pc.fxqueue.effects.some((live) => live.Opcode === opcode))
+			refuse(id, `effect ${opcode} did not take on ${pc.getName()}`);
+	}
+	if (change.effects) pc.refreshEffectsNow();
+	if (change.hp !== undefined) pc.setBase(IE.IE_HITPOINTS, change.hp);
+	if (change.dead) {
+		pc.setBase(IE.IE_HITPOINTS, 0);
+		pc.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, true);
+	}
+}
+
+/** Put the engine into a recipe's moment. Replaces the running game. */
+export async function buildMoment(eng, recipe) {
+	const { id } = recipe;
+	const svc = eng.guiScriptSvc();
+	svc.setVar("oldgame", recipe.campaign === "tob" ? 0 : 1);
+	svc.setVar("BlackPits", recipe.campaign === "blackpits" ? 1 : 0);
+	await eng.loadCampaignTemplate("BALDUR", recipeWorldMap(recipe));
+	const { game } = eng;
+	game.gameTime = (recipe.day ?? 0) * TICKS_PER_DAY + (recipe.hour ?? 10) * HOUR;
+	await eng.cache.prefetchArea?.(recipe.area);
+	const map = game.getMap(recipe.area, true);
+	if (!map) refuse(id, `no area ${recipe.area}`);
+	const at = recipe.at ?? [map.entrances[0]?.pos.x, map.entrances[0]?.pos.y];
+	if (!Number.isFinite(at[0]))
+		refuse(id, `${recipe.area} has no entrance; give the recipe a place`);
+
+	recipe.party.forEach((who, index) => {
+		const pc = createMember(eng, recipe, who);
+		game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
+		if (!who.startsWith("npc:")) pc.updateAnimationID(false);
+		// A new member's own gold moves to the party's purse on its first refresh in an area
+		// (Actor.cpp:1277–1287), which would change the recipe's amount after the save.
+		pc.setBase(IE.IE_GOLD, 0);
+		map.addActor(pc, true);
+		const spread = [(index % 3) * 30, Math.floor(index / 3) * 30];
+		pc.setPosition({ x: at[0] + spread[0], y: at[1] + spread[1] }, true, 0);
+	});
+	for (const [name, change] of Object.entries(recipe.member ?? {})) {
+		const pc = game.pcs.find((member) => member.getName() === name);
+		if (!pc) refuse(id, `${name} is not in the party`);
+		applyMember(id, pc, change);
+	}
+
+	game.currentArea = recipe.area;
+	game.partyGold = recipe.gold ?? 1000;
+	game.reputation = recipe.reputation ?? 100;
+	if (recipe.formation !== undefined) game.whichFormation = recipe.formation;
+	for (const [name, value] of Object.entries(recipe.globals ?? {})) game.locals.set(name, value);
+	for (const [name, value] of Object.entries(recipe.areaVars ?? {})) map.locals.set(name, value);
+	for (const strRef of recipe.journal ?? []) game.addJournalEntry(strRef, -1, 0);
+	return map;
+}
+
+/**
+ * Save the running game now. `force` skips the engine's CanSave refusals (combat, dialogue,
+ * cutscenes), because a debug save is wanted most at those moments.
+ * @returns {string} the slot's name
+ */
+export function captureSave(eng, name, { force = true } = {}) {
+	// The same name replaces its slot, so rebuilding a moment does not fill the load window.
+	const slot = findDebugSave(eng, name);
+	const result = eng.saveGame(name, slot, null, { force, displaySuccess: false });
+	if (result !== GEM_OK) refuse(name, `the engine refused to save (${result})`);
+	return name;
+}
+
+/**
+ * Build a prepared moment and save it under its own id.
+ * @param {{ commitNow: (write: () => number) => Promise<number> }} saves the browser's save storage
+ */
+export async function buildDebugSave(eng, saves, id) {
+	const recipe = findRecipe(id);
+	await buildMoment(eng, recipe);
+	return commitSave(eng, saves, recipe.id);
+}
+
+/** Save now and wait until the browser's storage has it. */
+export async function commitSave(eng, saves, name) {
+	await saves.commitNow(() => {
+		captureSave(eng, name);
+		return GEM_OK;
+	});
+	return findDebugSave(eng, name) ?? refuse(name, "the new save is not listed");
+}
+
+/** The slot of a save made here, as the engine's iterator finds it. */
+export function findDebugSave(eng, name) {
+	return eng.getSaveGames().find((save) => save.getName() === name) ?? null;
+}
+
+/** What a player would notice missing. Two equal snapshots mean the game came back whole. */
+export function snapshotGame(eng, recipe = null) {
+	const { game } = eng;
+	const map = game.getMap(game.currentArea, true);
+	return {
+		area: game.currentArea,
+		time: game.gameTime,
+		gold: game.partyGold,
+		reputation: game.reputation,
+		formation: game.whichFormation,
+		journal: game.getJournalCount(),
+		globals: Object.keys(recipe?.globals ?? {}).map((name) => [name, game.locals.get(name)]),
+		areaVars: Object.keys(recipe?.areaVars ?? {}).map((name) => [name, map?.locals.get(name)]),
+		party: game.pcs.map((pc) => ({
+			name: pc.getName(),
+			slot: pc.InParty,
+			area: pc.AreaName,
+			at: [pc.Pos.x, pc.Pos.y],
+			class: pc.getBase(IE.IE_CLASS),
+			levels: [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((stat) => pc.getBase(stat)),
+			xp: pc.getBase(IE.IE_XP),
+			hp: pc.getBase(IE.IE_HITPOINTS),
+			state: pc.getStat(IE.IE_STATE_ID),
+			effects: pc.fxqueue.getSavedEffectsCount(),
+			items: pc.inventory.Slots.flatMap((item, slot) =>
+				item ? [`${slot}:${item.ItemResRef}:${item.Usages[0]}`] : [],
+			),
+			spells: [0, 1, 2].flatMap((type) =>
+				Array.from({ length: 9 }, (_, level) => pc.spellbook.getKnownSpellsCount(type, level)),
+			),
+		})),
+	};
+}

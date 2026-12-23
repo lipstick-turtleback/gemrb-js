@@ -611,3 +611,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
 - **2026-12-23 · Round 108 · A bird needs both bits, and object stencils follow the view (r2199).** [Map rendering](mechanics/presentation/map-rendering.md)
   - Owner report: the animals of Waukeen's Promenade stood over their cages. Upstream has both faults; the port differs from it here under rule 25, with IESDP and NearInfinity as the grounds.
   - The jump rules (`Map.cpp:2005`, `Actor.cpp:5146`) still test single bits: there, "don't jump" is what opcode 184 means.
+- **2026-12-23 · Debug saves: 26 prepared moments, and a save at any moment (owner request; port addition, host tooling).** [Debug saves](verification/debug-saves.md)
+  - The recipes are committed, not the saves: a save holds game data (rule 2). The engine's own writer and loader do the work, so the 26 moments are also a save round-trip test.
+  - A recipe stops at the first thing that does not take. The first version of the effect step applied nothing, and before and after still matched.
+  - Aerie has no portrait in the campaign's file; the circus quest gives her one. The debug party now has stock portraits.

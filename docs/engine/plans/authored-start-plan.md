@@ -6,13 +6,13 @@ is GemRB; the archived web host and `packages/sim` are evidence and test ideas,
 not replacements for the engine port. Movies and sound are no longer no-op seams:
 `MoviePlayer` (`packages/engine/src/core/MoviePlayer.js`) carries
 `Interface::PlayMovie` (`Interface.cpp:2107–2248`), the web host supplies a real
-player (`apps/game/main.js:524` → `packages/platform-web/src/video.js:134`, an HTML
+player (`apps/game/main.js:570` → `packages/platform-web/src/video.js:134`, an HTML
 `<video>` fed from the resource bytes), the ported start script schedules the EE logo
 through it (`GUIScripts/Start.js:98–105`), and audio runs through
-`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:534`).
+`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:580`).
 `AGENTS.md:431–433` carries the surviving "deferred" wording, now scoped to rare high-level
 spells: movies and sound are explicitly **not** deferred there, with the same
-`Interface.cpp:2107–2248` and `apps/game/main.js:524` cites this page uses.
+`Interface.cpp:2107–2248` and `apps/game/main.js:570` cites this page uses.
 
 ## Goal and current boundary
 

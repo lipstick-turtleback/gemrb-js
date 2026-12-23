@@ -175,7 +175,7 @@ door outlines. The port combines them with GemRB's Alt and touch draw flags
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1006`), which puts the band far outside
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:1068`), which puts the band far outside
 the world viewport — the browser window edge is not the screen edge. The engine default is 5
 (`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
 move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`

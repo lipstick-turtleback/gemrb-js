@@ -1,6 +1,6 @@
 // GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area — the ENGINE draws it.
-// Movies play through the web movie factory (`createWebMovieFactory`, :200) and audio through
+// Movies play through the web movie factory (`createWebMovieFactory`) and audio through
 // `createSDLAudio` (:353); the silent device is `NullSound`, not this host. Actors draw through
 // the engine's own `CharAnimations`, loaded on the first draw (:1321) — no host-drawn markers.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -68,6 +68,44 @@ const logControl = createLogControl(mainLogger, {
 	urlGeometry: logParams.get("debugGeometry"),
 	onGeometryChange: () => redrawDebugGeometry(getWindowManager()),
 });
+/** Debug drawer › Test saves, and the same calls on the console as `__grbSaves`. */
+function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
+	const open = (id) => {
+		const url = new URL(location.href);
+		for (const key of ["save", "saveWorldMap", "area", "debug", "hero", "campaign"])
+			url.searchParams.delete(key);
+		url.searchParams.set("scenario", findRecipe(id).id);
+		location.assign(url.toString());
+	};
+	const capture = async (name = `Debug ${eng.game.currentArea} ${eng.game.gameTime}`) => {
+		if (!saves) throw new Error(saveUnavailable);
+		const slot = await runSave(() => commitSave(eng, saves, name)); // null: the gate logged why
+		if (slot) setStatus(`Saved as ${name}`);
+		return slot && name;
+	};
+	window.__grbSaves = {
+		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
+		open,
+		capture,
+		snapshot: () => snapshotGame(eng),
+	};
+	const picker = document.getElementById("debug-scenario");
+	const button = document.getElementById("debug-capture-save");
+	picker.replaceChildren(
+		new Option("Open a prepared moment…", ""),
+		...SAVE_RECIPES.map(({ id, about }) => new Option(`${id} — ${about}`, id)),
+	);
+	picker.disabled = !saves;
+	button.disabled = !saves;
+	if (!saves) picker.title = saveUnavailable;
+	picker.onchange = () => picker.value && open(picker.value);
+	button.onclick = () =>
+		capture().catch((error) => {
+			mainLogger.error("SaveGame", "Debug save failed: {}", error.message);
+			setStatus(`Could not save: ${error.message}`);
+		});
+}
+
 window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
@@ -199,7 +237,15 @@ import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
+import {
+	buildDebugSave,
+	commitSave,
+	findRecipe,
+	recipeWorldMap,
+	snapshotGame,
+} from "./debug-saves.js";
 import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
@@ -900,6 +946,22 @@ async function boot(gameFilesystem, label, source = {}) {
 	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
 	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with
 	// a recipe — which party, or which save — so the host never enters a game itself.
+	// ?scenario=<id>: build a prepared moment, save it, and reload the page onto that save. The
+	// game is then entered by the ordinary load path (debug-saves.js).
+	const scenario = params.get("scenario");
+	if (scenario) {
+		if (!saves) throw new Error(`scenario ${scenario}: ${saveUnavailable}`);
+		setStatus(`building ${scenario}…`);
+		const slot = await buildDebugSave(eng, saves, scenario);
+		const url = new URL(location.href);
+		for (const key of ["scenario", "area", "debug", "hero", "campaign"])
+			url.searchParams.delete(key);
+		url.searchParams.set("save", slot.getPath());
+		if (recipeWorldMap(findRecipe(scenario)) === "WORLDM25")
+			url.searchParams.set("saveWorldMap", "WORLDM25");
+		location.replace(url.toString());
+		return;
+	}
 	const { debugMode, randomHero, pregame } = bootEntry({
 		saveSlot,
 		params,
@@ -1702,6 +1764,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	} else {
 		mainLogger.warning("SaveGame", "Debug drawer has no save-file buttons to bind");
 	}
+	bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave: withSaveGate });
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
