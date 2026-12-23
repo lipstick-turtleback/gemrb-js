@@ -13,6 +13,8 @@ import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 } from "../core/GUI/TextSystem/Font.js";
@@ -67,6 +69,18 @@ import {
 // import this module, so the port can hoist it.
 import { openInventoryWindow } from "./GUIINV.js";
 import { createButtonLabel, ITM_ACTIONS, setEncumbranceLabels } from "./InventoryCommon.js";
+import { clearOfTop } from "./StatDetails.js";
+
+/**
+ * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions author
+ * these labels level with the row's icon but with the text at the top (alignment 16), so a
+ * one-line name sat above the middle of its picture. The text is centred on the row.
+ */
+export function rowName(svc, win, id) {
+	const label = win.getControl(id);
+	if (label && isAnyEE(svc)) label.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
+	return label;
+}
 
 /** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
  * then the host svc seam. */
@@ -584,7 +598,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 		for (const side of [0, 1]) {
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 11 + offset : 4) + i);
-				const label = win.getControl((side ? 0x10000019 : 0x1000000f) + i);
+				const label = rowName(svc, win, (side ? 0x10000019 : 0x1000000f) + i);
 				const entry = (side ? slots : stock)[bars[side].value + i];
 				// SetupItems(…, steal=True) (GUISTORE.py:1644–1707): overlays off, then
 				// unusable (border 1) and unidentified (border 0); no not-sellable border
@@ -982,7 +996,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			const top = topIndex(side);
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 13 : 5) + i);
-				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
+				const label = rowName(svc, win, (side ? 0x1000001e : 0x10000012) + i);
 				const row = lists[side][top + i];
 				// SetupItems (GUISTORE.py:1644–1646): every overlay starts off
 				button.enableBorder(0, false);
@@ -1440,7 +1454,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		button.setAction(ControlAction.Click, selectID);
 		button.setAction(ControlAction.RightClick, (btn) => infoIdentifyWindow(btn.value));
-		return { button, label: win.getControl(labelBase + i) };
+		return { button, label: rowName(svc, win, labelBase + i) };
 	});
 	getGuiDictionary().delete("Index"); // GemRB.SetVar("Index", None), GUISTORE.py:516
 
@@ -1652,6 +1666,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 	const bar = win.getControl(7);
 	const heal = win.getControl(5);
 	const textarea = win.getControl(23);
+	if (isAnyEE(svc)) clearOfTop(textarea);
 	const priceLabel = win.getControl(0x10000003);
 
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
@@ -1677,7 +1692,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 			svc.setVar?.("Index", i);
 			infoHealWindow();
 		});
-		return { button, label: win.getControl(labelBase + i) };
+		return { button, label: rowName(svc, win, labelBase + i) };
 	});
 	svc.setVar?.("Index", initialIndex);
 	// GUISTORE.py:740–743 — bind TopIndex and forward the cure column's wheel input.

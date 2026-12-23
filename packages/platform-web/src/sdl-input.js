@@ -228,10 +228,14 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 		const r = canvas.getBoundingClientRect();
 		return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height };
 	};
-	/** Window pixels → logical renderer coordinates (the canvas backing size). */
+	/** Page pixels → window pixels: the canvas's own size, less its density. */
 	const logical = (ev) => {
 		const p = normalized(ev);
-		return { x: Math.trunc(p.x * canvas.width), y: Math.trunc(p.y * canvas.height) };
+		const density = SDL.pixelDensity ?? 1;
+		return {
+			x: Math.trunc((p.x * canvas.width) / density),
+			y: Math.trunc((p.y * canvas.height) / density),
+		};
 	};
 	const motionTo = (ev) => {
 		const p = logical(ev);

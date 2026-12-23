@@ -4,8 +4,9 @@ Pictures of GemRB.js itself, running the player's own copy of Baldur's Gate II: 
 browser. Pictures of the original games are kept apart, in
 [`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
 
-The game draws at 1366×768. The page fits that to a 1440×900 window and sharpens it with AMD FSR 1.0,
-one of the filters in the Settings menu. Nothing is retouched.
+The game lays its picture out at 1366×768, with **Sharp text** on: letters are drawn at twice the size.
+The page fits that to a Full HD window and sharpens it with AMD FSR 1.0. Both are in the Settings menu.
+The page's own top bar is hidden for the picture; nothing is retouched.
 
 ## Taking the pictures again
 
@@ -23,7 +24,8 @@ It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `
 walks or a fight that rolls dice looks a little different each time.
 
 A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
-(`shader`), the browser window (`window`) and its `steps`, each with one entry:
+(`shader`), the browser window (`window`), address options
+(`params`) and its `steps`, each with one entry:
 
 | Step                              | Does                                                         |
 | --------------------------------- | ------------------------------------------------------------ |

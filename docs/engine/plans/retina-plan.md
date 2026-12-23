@@ -29,6 +29,9 @@ their units, and `plugins/SDLVideo` stays a literal port (AGENTS.md rules 13 and
 What assumes that a canvas pixel is a game pixel, and has to ask the video mode instead: `main.js` (five
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
+**Status (2026-12-23): steps 1 and 2 are done**, behind Settings › View › Sharp text (or `?density=2`), off
+by default. Frame time is unchanged on the development machine (60 frames a second either way).
+
 ## Steps
 
 Each step lands alone, behind one setting that is **off by default**, and is compared with the same
@@ -39,9 +42,10 @@ Each step lands alone, behind one setting that is **off by default**, and is com
 2. **Sharp text.** `loadFontFace` also gives each letter at 2×. The letter keeps the position, the advance and
    the kerning of the 1× letter, so no line breaks elsewhere. `GlyphAtlasPage` keeps a second sheet beside the
    first, and the sheet's texture is made from it. Done when line breaks are identical and the letters are sharp.
-3. **The filters.** Today's filters enlarge a 1× frame; FSR would now see repeated pixels and keep the steps.
+3. **The filters.** FSR already works: it runs at the dense frame's size and the browser shrinks the result,
+   which gives the cleanest letters of all. What remains is the art: the filters see repeated pixels there.
    The enlargement of the art moves to where a 1× texture is copied into a 2× target, so that text passes
-   untouched. Until then the setting works with `off` and `sharp-bilinear-simple`.
+   untouched.
 4. **Window art, then creatures, then the map.** One kind at a time, from the least risky. Known traps: the
    edges between map tiles, transparent pixels bleeding their hidden color into a smoothed edge, and stencils,
    which must stay exact.

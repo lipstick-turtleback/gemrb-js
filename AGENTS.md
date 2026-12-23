@@ -22,7 +22,9 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/archive/core-absorption-audit.md).
-- **BG2:EE first, then IWD2:EE, then PST:EE.** The stock BG2:EE game files with
+- **BG2:EE only, until it is right.** (owner directive, 2026-12-23) BG1:EE, IWD:EE, IWD2
+  and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
+  them, and what is ported for them stays working. The stock BG2:EE game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
   demo are compatibility references. The engine stays generic (rule 15).
@@ -440,8 +442,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:571`,
-`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:578`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:599`,
+`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:606`).
 
 ## Doc map
 

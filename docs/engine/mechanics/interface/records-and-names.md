@@ -97,6 +97,36 @@ The armour class shown includes the weapon style. `GUICommon.py` reads that from
 the game's `stylbonu.2da` calls it `AC_BASE`. Port deviation (owner directive, STYLEAC-1): the port
 reads the column the table has.
 
+GemRB keeps worn armour as a "deflection" from the natural 10 (`FXOpcodes.cpp:1012–1015`). The box adds
+it to the "Armor" line, so chain mail reads "Armor: 5" and not "Armor: 10, Miscellaneous: -5"
+(ARMORLINE-1).
+
+Armour class counts down, so the lines add up with their signs as shown: a buckler that gives 1
+says "Miscellaneous: -1, Missile: +1, Piercing: +1", because it does not help against those two
+(`Actor.cpp:7219–7278`, `FXOpcodes.cpp:1022–1033`).
+
+## Where the text sits in BG2:EE windows
+
+The window files give every control a place, and some of those places look wrong with the game's
+own font and pictures. Port deviations (rule 25), all in the script of the window concerned:
+
+- **The statistics boxes** start 7 px under their frame and 10 px from its side (RECBOX-2), and the
+  numbers stand 4 px further left, in the middle of their emblems.
+- **Headings** on one line stand level: the class beside the name, the rows of the Information page,
+  "Known" beside "Level 1" on the priest page (HEADLINE-1). The four slider captions of the Gameplay
+  page end at one edge.
+- **Hit points on a portrait** are centred inside the green frame, in the interface font, over a
+  black shadow (HPTEXT-1).
+- **Text flush with its frame** starts 6 px lower: the record's list and the temple's description
+  (TEXTTOP-1).
+- **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1).
+- **A spell's title** is centred on the whole plate. The file has two labels there and only the left
+  one is ever filled (SPELLTITLE-1).
+- **The portrait** on the Record and Dual-class pages (RECPORTRAIT-1). `Button::SetPicture` shrinks by
+  whole numbers only (`Button.cpp:604–606`), so the 210×330 `…L` picture that every companion's file
+  names was halved in a 171×268 frame. The `…M` picture (169×266) made for that frame is used. A
+  portrait without one keeps upstream's way.
+
 ## Two colours of BG2:EE pages
 
 - **Colour swatches (SWATCH-1).** A creature file stores a colour as its byte four times. `SetBAM`
@@ -117,6 +147,8 @@ the Python raises, which aborts the page before the last row. The port prints 0%
 warning instead (rule 12). Pinned by `r1980-iwd2-guirec-window.test.js` "PST-SAVE-7".
 
 ## Pins
+
+`packages/engine/test/chu-text-placement.test.js` and `stat-details.test.js` pin the placements above.
 
 [`docs/tests/interface/records-and-names.test.js`](../../../tests/interface/records-and-names.test.js) —
 `GetProtagonistBiography`'s two arms (including the race-0 negative index), the verbal-slot table

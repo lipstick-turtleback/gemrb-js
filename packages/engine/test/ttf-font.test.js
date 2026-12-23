@@ -168,3 +168,15 @@ test("a line fits the width measured for it when a pair is spread apart (LASTWOR
 	font.renderText("aa bbbb", new Region(0, 0, w, 16), 0, null, video);
 	assert.equal(blits.at(-1) + 5, w, "the last word is drawn and ends at the measured width");
 });
+
+test("a word gap is the face's own space, never less than upstream's quarter line (WORDGAP-1)", async () => {
+	const gap = async (spaceWidth, zeroSpace) => {
+		const face = { baseline: 12, lineHeight: 16, spaceWidth, getGlyph: () => null };
+		const font = await loadTtfFont(Uint8Array.of(1), 14, () => face, zeroSpace);
+		return font.getGlyph(32).size.w;
+	};
+	assert.equal(await gap(6), 6);
+	assert.equal(await gap(2), 4);
+	assert.equal(await gap(undefined), 4);
+	assert.equal(await gap(6, true), 1, "gemrb.ini NoSpaces still wins");
+});

@@ -181,7 +181,7 @@ async function photograph(chromium, url, scene, out) {
 			scene.opensWithText === true,
 			{ timeout: 60_000 },
 		);
-		await page.addStyleTag({ content: "#perf { display: none !important }" });
+		await page.addStyleTag({ content: "#perf, #topbar { display: none !important }" });
 		await page.waitForTimeout(1500);
 		for (const step of scene.steps) await runStep(page, step);
 		await page.waitForTimeout(400);

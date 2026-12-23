@@ -237,7 +237,7 @@ ask, and nothing in `plugins/SDLVideo` reads an `SDL_GL_*` name.
 
 **`SDL_Quit` is supplied** (since 2026-12-14): it is `SDL_QuitSubSystem` over
 the whole init set, innermost first (`SDL.c`), and the instance's refcount table
-(`packages/sdl/src/index.js:222–235`, a `Uint8Array(32)` indexed by the flag's most
+(`packages/sdl/src/index.js:224–237`, a `Uint8Array(32)` indexed by the flag's most
 significant bit and saturating at 255) makes it idempotent and re-openable. GemRB's driver never calls it, so it is a host
 convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
 pins the contract.
@@ -246,7 +246,7 @@ pins the contract.
 no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
 `SDL_CaptureMouse` without `host.captureMouse`, return `-1` and set
 `SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
-`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:587`
+`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:595`
 and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
 is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1087`), and the
 `SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
@@ -288,6 +288,16 @@ target's own texture is never on a sampler (WebGL refuses that feedback loop).
 The older `pixi-video.js` and `canvas-video.js` drivers (approximate blends, their own host
 input path) were retired in r2324; the SDL driver is the only one
 ([audit](../../archive/audits/audit-host-input-drivers-2026-12-12.md)).
+
+## Pixel density
+
+`createSDL({ density: 2 })` gives the window and its render targets two real pixels for every one the
+driver asks for, as a high-DPI window does in SDL. Sizes, the viewport, the clip rectangle and the
+pointer stay in the driver's units; the WebGL backend multiplies them. A texture may have a dense
+twin (`setDensePixels`), which is drawn instead of the plain pixels and survives
+`SDL_ConvertSurfaceFormat`. Reading pixels back averages them to the driver's size, so save pictures
+keep theirs. At density 1 nothing changes. The software and Pixi backends have density 1 only. Pinned
+by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` and `sdl-input.test.js`.
 
 ## Audio (r1698)
 

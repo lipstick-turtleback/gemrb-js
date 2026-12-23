@@ -446,8 +446,8 @@ export class Spellbook {
 		const sm = this.spells[spellType][spell.Level];
 		if (sm.SlotCountWithBonus <= sm.memorizedSpells.length && !(this.innate & (1 << spellType))) {
 			if (!(this.sorcerer & (1 << spellType))) {
-				// Spellbook.cpp:750–753 refuses silently; the caller (GUIMG.js:490 /
-				// GUIPR.js:347) only acts on true, so the refusal is invisible on screen
+				// Spellbook.cpp:750–753 refuses silently; the caller (GUIMG.js:491 /
+				// GUIPR.js:349) only acts on true, so the refusal is invisible on screen
 				// *and* in the dev console. Rule 12 marked port addition (MEMO24-F1).
 				Log(
 					LogLevel.DEBUG,

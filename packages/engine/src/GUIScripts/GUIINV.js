@@ -16,6 +16,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import {
 	gameGetPartyGold,
 	getContainer,
@@ -54,6 +55,17 @@ setStanceAnim("G11");
 const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
 /**
+ * bg2/GUIINV.py:47,98 — `SetSprites ("STONSLOT",0,0,2,4,3)`. Port deviation (rule 25, SLOTHOVER-1):
+ * picture 4 is the slot a dragged item fits into. The STONSLOT of BG2:EE ends at 3, so upstream's
+ * number left the slot undrawn; its golden frame is picture 2.
+ */
+export function setSlotSprites(svc, button) {
+	const slots = svc.gs.gameData.getFactoryResource("STONSLOT", SClassID.IE_BAM_CLASS_ID, false);
+	const fits = (slots?.getCycleSize(0) ?? 0) > 4 ? 4 : 2;
+	setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, fits, 3);
+}
+
+/**
  * InitInventoryWindow (bg2/GUIINV.py:24–102): alias the window, route feedback to
  * MsgSys:1 (control 64 on the EEs, the 0x1000003f label otherwise), bind the ground
  * slots, the two colour pickers, the auto-equip portrait, the encumbrance labels and
@@ -81,7 +93,7 @@ export function initInventoryWindow(window, svc) {
 		if (!button) continue;
 		button.setAction(ControlAction.HoverBegin, () => mouseEnterGround(svc, button));
 		button.setAction(ControlAction.HoverEnd, () => mouseLeaveGround(svc, button));
-		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+		setSlotSprites(svc, button);
 	}
 	// major & minor clothing colour (bg2/GUIINV.py:41–52): the buttons open the
 	// palette picker; RefreshInventoryWindow draws the COLGRAD swatch of the stat.
@@ -143,7 +155,7 @@ export function initInventoryWindow(window, svc) {
 		button.setAction(ControlAction.HoverBegin, () => mouseEnterSlot(svc, button));
 		button.setAction(ControlAction.HoverEnd, () => mouseLeaveSlot(svc, button));
 		// keeping 2 in the original place, because it is how the gui resource has it
-		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+		setSlotSprites(svc, button);
 	}
 	// bg2/GUIINV.py:100 — `GemRB.SetVar ("TopIndex", 0)`. The binding, not a facade bag:
 	// upstream keeps TopIndex in the GUIScript dictionary every `bindDictVariable` mirrors

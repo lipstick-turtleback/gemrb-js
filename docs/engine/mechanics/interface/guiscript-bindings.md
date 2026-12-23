@@ -145,7 +145,7 @@ number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to th
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
 A module may also lift a binding out of the facade (`const { getString } = svc;`,
-`GUIScripts/GUISTORE.js:507`, `:685`) and call it unqualified, where a scanner reading only
+`GUIScripts/GUISTORE.js:521`, `:685`) and call it unqualified, where a scanner reading only
 `svc.<Name>(…)` sees nothing. Those sites are **judged now**, under a deliberately narrow rule: a
 name counts only when this file destructures it from `svc`, the facade or the binding table answers
 its member, and the file declares no `function`/`const`/`let`/`var` of that spelling — a local

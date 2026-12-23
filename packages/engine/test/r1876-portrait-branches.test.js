@@ -283,6 +283,7 @@ test("SetupDamageInfo: the BG2:EE HP label prints its severity colour (port addi
 		PCStats: { getStateString: () => "" },
 	};
 	const { svc } = svcStub({
+		isIWD1: false,
 		isEE: true,
 		isBG2OrEE: true,
 		getPartySize: () => 1,
@@ -299,4 +300,10 @@ test("SetupDamageInfo: the BG2:EE HP label prints its severity colour (port addi
 		[255, 255, 0, 255],
 		"ColorFromPy fills a missing alpha with 0xff (PythonConversions.cpp:28–34, COL65-1)",
 	);
+	// HPTEXT-1: a black copy one pixel off, behind the text
+	const { shadow } = label;
+	assert.equal(shadow.text, label.text);
+	assert.deepEqual([shadow.frame.x - label.frame.x, shadow.frame.y - label.frame.y], [1, 1]);
+	assert.equal(shadow.textColor.r, 0);
+	assert.ok(slot.subViews.indexOf(shadow) < slot.subViews.indexOf(label), "drawn first");
 });

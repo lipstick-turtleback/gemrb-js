@@ -584,3 +584,13 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - The bar keeps what a player needs: open a folder, keep a copy, load, save, settings. The random hero, the test party and the area picker moved to Debug › World › Start a game.
   - Once a game runs, "Open folder" stops being the highlighted button, and the status line says the place, not the actor count.
   - `?debug=1` and the prepared saves place a party with the same `standApart`.
+- **2026-12-23 · Round 125 · Sharp text, and text in its place (r2216).** [Records](mechanics/interface/records-and-names.md) · [Fonts](mechanics/interface/fonts.md) · [SDL](mechanics/runtime/sdl-compatibility.md) · [Plan](plans/retina-plan.md)
+  - Letters are drawn at twice the size behind a setting that is off by default. The driver and the layout do not know: density lives in the SDL proxy.
+  - Window files are followed for what a control is, and corrected in the window's script where its text visibly misses its frame (rule 25, owner directive). Each correction has an id and applies to the Enhanced Editions only.
+  - Imoen's record was checked value by value against her file and the game's tables; only the halved portrait was wrong. An unexpected "-3, +3, +3" was not a stacked effect: equipping, swapping, changing weapon, travelling, rejoining and three saves and loads each left one copy, and one shipped buckler has those numbers.
+- **2026-12-23 · One name and one version (owner decision).**
+  - The project is GemRB.js, version 1.0.0, in the game's menus, the page title and every `package.json`. `VERSION` in `core/InterfaceConfig.js` is the one home; a test compares the packages with it.
+  - `VERSION_GEMRB` stays `0.9.5-git`: it says which upstream checkout is mirrored. A second, older copy in `versions.js` was what the Options page showed.
+  - The browser's storage keeps its old name, `grb-js`, because renaming it would lose the players' saves.
+- **2026-12-23 · BG2:EE only, until it is right (owner directive).** The other Enhanced Editions are deferred; what works for them stays pinned.
+- **2026-12-23 · The gallery is Full HD with sharp text (owner directive).** The window is 1920×1080, with FSR, and the page's top bar is hidden. This replaces the 1440×900 of the first gallery.

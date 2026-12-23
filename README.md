@@ -38,6 +38,8 @@ Look for `Resource pipeline OK.` after the resource counts. Warnings about missi
 
 ## Game compatibility
 
+Work is on Baldur’s Gate II: Enhanced Edition alone until it is complete. The other Enhanced Editions wait for that.
+
 | Installation                          | What to expect                                                                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Baldur’s Gate II: Enhanced Edition    | Primary development target. Explore the opening dungeon, fight, cast spells, trade and test save and restore.                   |
@@ -50,12 +52,17 @@ A successful boot does not establish that a campaign can be finished. The [gener
 
 ## The real game, running
 
-| Paused combat                                                                                                                                      | Character record                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [![A party facing an otyugh with the game paused](docs/media/screenshots/bg2ee-paused-melee.webp)](docs/media/screenshots/bg2ee-paused-melee.webp) | [![Imoen’s character record showing abilities and combat statistics](docs/media/screenshots/bg2ee-record-sheet.webp)](docs/media/screenshots/bg2ee-record-sheet.webp) |
-| [How an attack resolves](docs/engine/mechanics/combat/attack-resolution.md)                                                                        | [How characters progress](docs/engine/mechanics/characters/progression.md)                                                                                            |
+| Paused combat                                                                                                                                      | Inventory                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![A party facing an otyugh with the game paused](docs/media/screenshots/bg2ee-paused-melee.webp)](docs/media/screenshots/bg2ee-paused-melee.webp) | [![Imoen’s inventory with her equipment, quick items and combat statistics](docs/media/screenshots/bg2ee-inventory-imoen.webp)](docs/media/screenshots/bg2ee-inventory-imoen.webp) |
+| [How an attack resolves](docs/engine/mechanics/combat/attack-resolution.md)                                                                        | [How characters progress](docs/engine/mechanics/characters/progression.md)                                                                                                         |
 
-**[Engine gallery](_engine_gallery_/README.md)**: places, battles and windows, each retaken with one command. · [View an item description](docs/media/screenshots/bg2ee-item-description.webp) · [Explore the message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)
+| A spell’s page                                                                                                                                                                        | An unidentified item                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![The page of the Chromatic Orb spell with its effect at every level](docs/media/screenshots/bg2ee-spell-chromatic-orb.webp)](docs/media/screenshots/bg2ee-spell-chromatic-orb.webp) | [![The description page of an unidentified long sword](docs/media/screenshots/bg2ee-item-long-sword.webp)](docs/media/screenshots/bg2ee-item-long-sword.webp) |
+| [How spells are cast](docs/engine/mechanics/magic/spellcasting.md)                                                                                                                    | [The engine’s debug panel with every control framed](docs/media/screenshots/bg2ee-debug-panel-control-frames.webp)                                            |
+
+**[Engine gallery](_engine_gallery_/README.md)**: places, battles and windows, each retaken with one command. · [Character record](docs/media/screenshots/bg2ee-record-sheet.webp) · [An identified item](docs/media/screenshots/bg2ee-item-description.webp) · [Explore the message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)
 
 ## Why this exists — preservation
 

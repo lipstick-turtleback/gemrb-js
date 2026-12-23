@@ -211,7 +211,7 @@ function windowHarness({
 				freeItem: () => {},
 				getMiscRule: () => 0,
 				loadTable: () => null,
-				getFactoryResource: () => ({ getFrame: () => ({ frame: "bam" }) }),
+				getFactoryResource: () => ({ getCycleSize: () => 5, getFrame: () => ({ frame: "bam" }) }),
 				getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 				getItem: () => fakeItem,
 			},

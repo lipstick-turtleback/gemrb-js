@@ -22,6 +22,7 @@ import { AnimationFlags } from "../core/Animation.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { resRefEquals } from "../core/ie_types.js";
@@ -532,6 +533,18 @@ export function refreshMageLevel(svc) {
 	updateMageWindow(mageWindow, svc);
 }
 
+/**
+ * Port deviation (rule 25; SPELLTITLE-1): the Enhanced Editions author two labels side by side
+ * on the title plate and only the left one gets text, so it takes the whole plate.
+ */
+export function centreSpellTitle(win, svc) {
+	const title = win.getControl(0x0fffffff);
+	if (!title || !win.getControl(0x10000000) || !isAnyEE(svc)) return;
+	const { x, y, h } = title.frame;
+	title.setFrame(new Region(x, y, win.frame.w - 2 * x, h));
+	title.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
+}
+
 /** OpenMageSpellInfoWindow (GUIMG.py:283–312) — the modal spell description. */
 export function openMageSpellInfoWindow(spell, kind, svc) {
 	const win = svc.loadWindow?.(3, "GUIMG");
@@ -563,6 +576,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 	}
 
 	setTextRef(win.getControl(0x0fffffff), spell?.SpellName, svc);
+	centreSpellTitle(win, svc);
 	const icon = win.getControl(2);
 	if (icon) setSpellIcon(svc.gs, icon, spellRef, 1);
 	const text = win.getControl(3);

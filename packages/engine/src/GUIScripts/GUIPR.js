@@ -60,6 +60,7 @@ import {
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { layoutPreparedRow, placePreparedLabel, preparedSlot } from "./GUIMG.js";
 import { hasSorcererBook } from "./Spellbook.js";
+import { levelLabels } from "./StatDetails.js";
 
 // GUIPR.py:21–24 — module state, exactly like the Python globals.
 let priestSpellWindow = null;
@@ -128,6 +129,7 @@ export function initPriestWindow(window, svc) {
 	}
 
 	if (isBG2EE(svc)) placePreparedLabel(window);
+	if (isBG2EE(svc)) levelLabels(window, 0x10000034, 0x10000032); // "Known", port addition (HEADLINE-1)
 
 	// the known-spell (book) buttons (:70–75)
 	for (let i = 0; i < getGuiSpellButtonCount(svc); i++) {

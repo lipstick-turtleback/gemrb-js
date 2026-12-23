@@ -23,6 +23,7 @@ import {
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import {
+	isAnyEE,
 	isBG1,
 	isBG2,
 	isBG2Demo,
@@ -36,6 +37,7 @@ import {
 import {
 	canDualClass,
 	displayAC,
+	framedPortrait,
 	getActorClassTitle,
 	getClassRowName,
 	getKitIndex,
@@ -62,7 +64,7 @@ import { openLevelUpWindow } from "./LevelUp.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
 import { hasSpell } from "./Spellbook.js";
-import { RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
+import { clearOfTop, levelLabels, RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -100,6 +102,13 @@ function favouriteResource(entries) {
 	}
 	return favourite.first;
 }
+
+/** Port addition (HEADLINE-1): each value of the Information page, and the caption it belongs to. */
+const INFORMATION_ROWS = [
+	...[1, 2, 3, 4].map((i) => [0x10000004 + i, 0x10000000 + i]),
+	...[0, 1, 2, 3].map((i) => [0x1000000f + i, 0x10000009 + i]),
+	...[0, 1, 2, 3].map((i) => [0x10000013 + i, 0x10000009 + i]),
+];
 
 /** OpenInformationWindow (GUIREC.py:666–769). */
 function openInformationWindow(actor, services) {
@@ -153,6 +162,7 @@ function openInformationWindow(actor, services) {
 		set(amount, String(stats[key]));
 		set(percent, `${total ? Math.trunc((stats[key] * 100) / total) : 0}%`);
 	}
+	if (services.isEE) for (const row of INFORMATION_ROWS) levelLabels(information, ...row);
 	information.displayModal(ModalShadow.Gray);
 }
 
@@ -331,7 +341,7 @@ export function updateRecordsWindow(window, svc) {
 		const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
 		// :122 — `pic = portrait["Sprite"] if portrait else ""`: no PC → "" (the default is
 		// tried); a PC without a portrait → None (cleared, CHU-51).
-		buttonSetPicture(svc, portrait, info ? info.Sprite : "", defPic);
+		buttonSetPicture(svc, portrait, info ? framedPortrait(svc, info, portrait) : "", defPic);
 	}
 
 	displayAC(pc, window, 0x10000028, svc);
@@ -385,6 +395,7 @@ export function updateRecordsWindow(window, svc) {
 	setStat(0x1000000d, pc.getStat(IE.IE_CHR), IE.IE_CHR);
 
 	window.getControl(0x10000030)?.setText(getActorClassTitle(pc, svc.gameData, svc.getString));
+	if (svc.isEE) levelLabels(window, 0x10000030, 0x1000000e); // port addition (HEADLINE-1)
 
 	const tables = getCommonTables();
 	// GUIREC.py:191–196 writes the race label on every actor update.
@@ -457,6 +468,7 @@ function initRecordsWindow(window, svc) {
 	}
 	bindRecordsWindow(window, pc, svc);
 	window.getControl(45)?.setColor?.(new Color(215, 215, 215, 255), COLOR_TYPE.INITIALS); // GUIREC.py:69–70
+	if (isAnyEE(svc)) clearOfTop(window.getControl(45));
 	updateActorDescription(window, pc, svc);
 	recordsLastPC = pc;
 }

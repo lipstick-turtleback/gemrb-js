@@ -44,7 +44,7 @@ test("COMBATDETAILS-1: the facade carries the binding and answers a report", { s
 	assert.equal(typeof svc.GetCombatDetails, "function");
 	const report = svc.GetCombatDetails(pc, 1);
 	assert.ok(report && typeof report === "object", "a report object, not undefined");
-	assert.ok(report.ToHitStats, "GUIREC.js:555 reads ToHitStats");
+	assert.ok(report.ToHitStats, "GUIREC.js:567 reads ToHitStats");
 });
 
 test("COMBATDETAILS-2: an Actor object and a global id answer the same report", {

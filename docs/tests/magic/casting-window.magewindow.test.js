@@ -8,7 +8,7 @@
 //       EE      → SetVisible(False)
 //       classic → SetState(IE_GUI_BUTTON_DISABLED), SetText(None)
 //   else: SetState(IE_GUI_BUTTON_ENABLED), SetText(34586); EE → SetVisible(True)
-// Mapping to the port (GUIScripts/GUIMG.js:126–154): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
+// Mapping to the port (GUIScripts/GUIMG.js:127–155): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
 // `window.getControl`, `IsAnyEE`↔`isAnyEE` (GameCheck.js), `CountEffects`↔`countEffects`
 // (plugins/GUIScript/GUIScript.js, the same binding casting-window.test.js drives), `SetVisible`↔
 // `setVisible`, `SetState`↔`setState`, `SetText`↔`setText` through `setTextRef`.

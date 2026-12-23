@@ -31,6 +31,25 @@ export function asBytes(px) {
 }
 
 /** SDL_Surface (SDL_surface.h). `image` carries an opaque host image (no CPU pixels). */
+/** Denser twins of caller-owned pixels, by the memory they stand for. */
+const densePixels = new WeakMap();
+
+/**
+ * Host seam (not SDL API): `pixels`, a caller's RGBA picture, also exists at `density` pixels for
+ * each of its own, each way. A texture made or refreshed from `pixels` shows the denser one when
+ * the renderer can; every size stays the caller's.
+ * @param {Uint8Array} pixels
+ * @param {number} density
+ * @param {Uint8Array} dense RGBA
+ */
+export function setDensePixels(pixels, density, dense) {
+	densePixels.set(pixels.buffer, { density, pixels: dense });
+}
+
+/** The denser twin of `pixels`, if it has one. */
+export const densePixelsOf = (pixels) => densePixels.get(pixels?.buffer) ?? null;
+
+/** SDL_Surface */
 export class SDL_Surface {
 	constructor(format, w, h, pitch, pixels, flags = 0) {
 		this.flags = flags;
@@ -248,6 +267,8 @@ export function SDL_ConvertSurfaceFormat(src, format, _flags) {
 		}
 	}
 	encodeFromRGBA(rgba, src.w, src.h, dst.format, dst.pixels, dst.pitch);
+	const twin = densePixelsOf(src.pixels);
+	if (twin) setDensePixels(dst.pixels, twin.density, twin.pixels); // still the same picture
 	return dst;
 }
 

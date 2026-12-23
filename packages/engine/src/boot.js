@@ -3625,7 +3625,7 @@ export async function bootEngine({
 			interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) }),
 		loadTable: (name) => gameData.loadTable(name, true),
 		turnSec: () => timeStruct.turn_sec,
-		// core->config.UseAsLibrary is a bool member (InterfaceConfig.js:172 reads it from
+		// core->config.UseAsLibrary is a bool member (InterfaceConfig.js:175 reads it from
 		// the INI); one shape for every reader — handlers and Importers test the value,
 		// IWDOpcodes.cpp:1074 included (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
@@ -3935,7 +3935,7 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
-		// core->config.UseAsLibrary (InterfaceConfig.js:172) is a bool every reader tests
+		// core->config.UseAsLibrary (InterfaceConfig.js:175) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
 		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11309),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
@@ -6916,7 +6916,7 @@ export async function bootEngine({
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			// Wave 18 W18-S5-03 — the names the binding bodies read and no bag carried.
 			// Button/ScrollView construction (GUIScript.cpp:1984–2116) needs a BAM factory;
-			// LoadSymbol (GUIScript.cpp:923–935) wraps an ids table (PST GUIREC.js:352);
+			// LoadSymbol (GUIScript.cpp:923–935) wraps an ids table (PST GUIREC.js:362);
 			// GetWorldMap/UpdateWorldMap are `core->` reads (Interface.cpp:1292–1296, :2624–2652).
 			getAnimationFactory: cache.peekBamFactory,
 			loadSymbol: (name) => idsAdapter(cache.peekIds(name)),

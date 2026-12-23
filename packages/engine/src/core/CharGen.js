@@ -884,7 +884,7 @@ export function getKitRow(actor, gameData) {
  * The hpclass arithmetic of SetupHP (LUCommon.py:378–452) — ONE implementation, called by both
  * `core/CharGen.js setupHP` (below — the path `core/LevelUp.js` and the host facade use) and
  * `GUIScripts/LUCommon.js setupHP` (the authored chargen and level-up pages: CharGenEnd.js:78,
- * iwd2/GUIREC.js:661, iwd2/CharGen9.js:253). R21-HP-01 recorded that these were two copies of
+ * iwd2/GUIREC.js:673, iwd2/CharGen9.js:253). R21-HP-01 recorded that these were two copies of
  * the dice/clamp/minimum-roll/division code and could drift; the numbers now come from here.
  *
  * Each caller still resolves its own class rows, levels and level diffs the way its upstream

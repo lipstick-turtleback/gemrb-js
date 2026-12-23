@@ -370,7 +370,7 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 	if (!menuWin || !partyWin) return null;
 	// View aliases (MSGWIN/MsgSys/ACTWIN/OPTWIN/PORTWIN + HIDE_CUT/NOT_DLG) are
 	// registered by the ported engine scripts themselves — MessageWindow.js:121–266
-	// (MessageWindow.py:28–63) and PortraitWindow.js:312 (PortraitWindow.py:262).
+	// (MessageWindow.py:28–63) and PortraitWindow.js:320 (PortraitWindow.py:262).
 	// The host adds none (rule 13: engine owns the mechanism).
 	const facade = eng.guiScriptSvc();
 	const messageBinding =

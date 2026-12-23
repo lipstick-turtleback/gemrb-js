@@ -11,6 +11,7 @@ import { getACStyleBonus } from "../src/GUIScripts/GUICommon.js";
 import {
 	addInventoryStatsPicture,
 	INVENTORY_DETAILS,
+	levelLabels,
 	statDetails,
 	updateStatDetails,
 } from "../src/GUIScripts/StatDetails.js";
@@ -24,7 +25,15 @@ function fixture({ dual = false, dead = false } = {}) {
 	const reports = [0, 1].map((hand) => ({
 		Slot: hand,
 		Style: dual ? 0 : 2000 + IE.IE_PROFICIENCYSINGLEWEAPON,
-		AC: { Natural: 5, Armor: 0, Shield: -1, Dexterity: -4, Deflection: -1, Generic: 0, Wisdom: 0 },
+		AC: {
+			Natural: 10,
+			Armor: 0,
+			Shield: -1,
+			Dexterity: -4,
+			Deflection: -5,
+			Generic: -1,
+			Wisdom: 0,
+		},
 		ToHitStats: {
 			Total: 15 + 4 * hand,
 			Base: 18,
@@ -131,4 +140,23 @@ test("LABEL-BG-1: a two-layer font is never printed without colours in an Enhanc
 	assert.equal(printed(true, true).fg.r, 206);
 	assert.equal(printed(false, true), null);
 	assert.equal(printed(true, false), null);
+});
+
+test("RECBOX-2, HEADLINE-1: boxes get their insets, and a label moves to its neighbour's line", () => {
+	const { pc, svc } = fixture();
+	const margins = new Map();
+	const area = (id) => ({
+		getMargins: () => ({ top: 0, right: 17, bottom: 0, left: 3 }),
+		setMargins: (m) => margins.set(id, m),
+		setText() {},
+		setColor() {},
+	});
+	updateStatDetails({ getControl: area }, pc, svc, INVENTORY_DETAILS);
+	assert.deepEqual(margins.get(79), { top: 8, right: 17, bottom: 0, left: 3 });
+
+	const label = (y, h) => new Label(new Region(5, y, 50, h), null, "");
+	const labels = { 1: label(168, 24), 2: label(173, 30) };
+	levelLabels({ getControl: (id) => labels[id] }, 1, 2);
+	assert.deepEqual([labels[1].frame.x, labels[1].frame.y], [5, 176]);
+	levelLabels({ getControl: () => null }, 1, 2);
 });

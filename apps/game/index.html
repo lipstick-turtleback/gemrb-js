@@ -35,17 +35,20 @@
 							<option value="200">200%</option>
 						</select></label>
 						<label class="row" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader"><option value="off">Off</option></select></label>
+						<label class="dd-check" title="Draws the game's letters with twice the detail. Takes effect when the game is next opened"><input type="checkbox" id="sharp-text"> Sharp text <small>from the next start</small></label>
 						<h3>Sound</h3>
 						<label class="row" title="Music volume, the same as in the game's own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
 						<label class="row" title="Effects volume, the same as in the game's own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
 					</div>
 				</div>
+				<button id="fullscreen" type="button" class="icon-btn" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="lbl">Full screen</span></button>
 				<button id="debug-toggle" type="button" class="icon-btn" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg><span class="lbl">Debug</span><kbd>`</kbd></button>
 			</fieldset>
 		</header>
 		<main id="stage" aria-label="Game viewport">
 			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
 
+			<button id="fullscreen-exit" type="button" title="Leave full screen (Esc)">Leave full screen</button>
 			<div id="empty">
 				<div class="welcome">
 					<div class="ornament" aria-hidden="true">✦</div>

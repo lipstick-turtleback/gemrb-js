@@ -36,6 +36,7 @@ function fakeBrowser(t) {
 			},
 			clearRect() {},
 			fillText() {},
+			setTransform() {},
 			getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
 		}),
 	});
@@ -60,4 +61,15 @@ test("a glyph carries the font's own offset and advance (LETTERSPACE-1)", async 
 			advance: 7,
 		},
 	);
+});
+
+test("a dense face brings the same letter with more pixels; its own numbers do not move", async (t) => {
+	const plain = await loadFontFace(new Uint8Array(1), 14, fakeBrowser(t));
+	const sharp = await loadFontFace(new Uint8Array(1), 14, fakeBrowser(t), 2);
+	const { dense, ...glyph } = sharp.getGlyph(97);
+	assert.deepEqual(glyph, plain.getGlyph(97));
+	assert.equal(dense.density, 2);
+	assert.equal(dense.coverage.length, glyph.coverage.length * 4);
+	assert.equal(plain.getGlyph(97).dense, undefined);
+	assert.equal(plain.spaceWidth, 7, "the face's own word gap (WORDGAP-1)");
 });

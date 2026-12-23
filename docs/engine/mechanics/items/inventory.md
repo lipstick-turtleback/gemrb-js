@@ -104,6 +104,11 @@ emergency drop that just ran (`:701–703`). It paints only controls 0, 6, 4, 3,
 — there is no description icon in it; that belongs to the item info window (`:1062`).
 [Containers and treasure](../world/containers.md) · [Pins](../../../../packages/engine/test/r2112-round22-pins.test.js)
 
+A slot the dragged item fits into is highlighted. `SetSprites ("STONSLOT",0,0,2,4,3)`
+(`bg2/GUIINV.py:47,98`) asks for picture 4, but the `STONSLOT` of BG2:EE ends at 3, so the slot
+vanished under the item. Port deviation (rule 25; SLOTHOVER-1): the golden frame, picture 2, is used
+when there is no 4.
+
 ## Consuming an item
 
 Resolve the chosen ITM ability and its target before consuming the item.

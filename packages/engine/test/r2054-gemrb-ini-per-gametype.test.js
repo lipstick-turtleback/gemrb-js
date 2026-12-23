@@ -66,21 +66,21 @@ test("a PST boot reads unhardcoded/pst/gemrb.ini", async () => {
 
 test("the per-game setup is the type's own table: the title proves which ini answered", async () => {
 	const iwd2 = await boot("iwd2");
-	assert.equal(iwd2.call.title, "GemRB running Icewind Dale 2");
+	assert.equal(iwd2.call.title, "GemRB.js running Icewind Dale 2");
 	const pst = await boot("pst");
-	assert.equal(pst.call.title, "GemRB running Planescape: Torment");
+	assert.equal(pst.call.title, "GemRB.js running Planescape: Torment");
 	const bg2 = await boot("bg2");
-	assert.equal(bg2.call.title, "GemRB running Baldur's Gate 2");
+	assert.equal(bg2.call.title, "GemRB.js running Baldur's Gate 2");
 });
 
 test("bg2ee keeps its EE setup (the branch every other type must not inherit)", async () => {
 	const ee = await boot("bg2ee");
-	assert.equal(ee.call.title, "GemRB running Baldur's Gate 2 EE");
+	assert.equal(ee.call.title, "GemRB.js running Baldur's Gate 2 EE");
 	assert.equal(hasFeature(GFFlags.HAS_EE_EFFECTS), true);
 	assert.equal(hasFeature(GFFlags.RULES_3ED), false);
 	// The BG2 pair shares the 2ED rules table.
 	const bg2 = await boot("bg2");
-	assert.equal(bg2.call.title, "GemRB running Baldur's Gate 2");
+	assert.equal(bg2.call.title, "GemRB.js running Baldur's Gate 2");
 	assert.equal(hasFeature(GFFlags.HAS_EE_EFFECTS), false);
 });
 

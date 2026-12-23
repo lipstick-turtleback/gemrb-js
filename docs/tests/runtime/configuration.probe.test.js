@@ -9,7 +9,7 @@
 //   :269–284  ../demo/chitin.key, then <GemRBPath>/demo/chitin.key; a hit sets GamePath and
 //             `GameType = "demo"`.
 //   :252      the warning names the configured path before any guess.
-// The port keeps the same order (`core/InterfaceConfig.js:239–272`), with `fileExists` and
+// The port keeps the same order (`core/InterfaceConfig.js:242–275`), with `fileExists` and
 // `pathJoin` injected.
 import assert from "node:assert/strict";
 import test from "node:test";

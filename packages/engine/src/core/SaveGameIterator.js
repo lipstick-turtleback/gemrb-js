@@ -197,7 +197,7 @@ export class SaveGameIterator {
 	 * The save root every slot path hangs from (SaveGameIterator.cpp:267, 323, 345, 553, 674):
 	 * `PathJoin(core->config.SavePath, SaveDir())`. `SavePath` is a config path, computed by
 	 * `CONFIG_PATH("SavePath", config.SavePath, config.GamePath)` (InterfaceConfig.cpp:297 /
-	 * InterfaceConfig.js:262), and it reaches this class on the `savePath` service key — one
+	 * InterfaceConfig.js:265), and it reaches this class on the `savePath` service key — one
 	 * seam, four callers, so the join cannot drift between them again (w19 S2-01).
 	 *
 	 * Rule 12: a bag without `savePath` used to fall through `?? ""` and write every slot under

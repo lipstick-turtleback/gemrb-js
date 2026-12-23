@@ -214,7 +214,7 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 
 	// A slot hover re-runs UpdateSlot and then reports whether the dragged item fits:
 	// SELECTED when it does, ENABLED for a plain hover (InventoryCommon.py:214–228).
-	// GUIINV binds each slot button with `value = slot + 1` (GUIINV.js:121), and
+	// GUIINV binds each slot button with `value = slot + 1` (GUIINV.js:133), and
 	// MouseLeaveSlot/UpdateSlot read `Button.Value - 1` back as the slot-table row.
 	const rowType = getSlotType(eng.guiScript, backpackRow, fighter);
 	const slotButton = page.getControl(rowType.ID);

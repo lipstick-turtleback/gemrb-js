@@ -45,7 +45,7 @@ test("LoadGemRBINI fills GameName from [resources] WindowTitle (Interface.cpp:15
 
 test("LoadGemRBINI's WindowTitle read keeps upstream's GEMRB_STRING default and empty case", () => {
 	// GetKeyAsString("resources", "WindowTitle", GEMRB_STRING) — a missing key answers the
-	// default, so GameName becomes "GemRB running GemRB" (upstream's own literal).
+	// default, so GameName becomes "GemRB.js running GemRB.js" (upstream's own literal).
 	const missing = new CoreSettings();
 	loadGemRBFeatures(parseIni("[resources]\n"), missing);
 	assert.equal(missing.GameName, `${GEMRB_STRING} running ${GEMRB_STRING}`);

@@ -602,6 +602,12 @@ input[type="range"] {
 	transform: translateX(13px);
 }
 
+.dd-check small {
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--muted);
+}
+
 /* Debug drawer › Log (log-console.js): one compact select per category. */
 .log-filter {
 	display: grid;
@@ -627,6 +633,31 @@ input[type="range"] {
 }
 
 /* ───────────── stage ───────────── */
+/* Only in full screen, where the bar is gone: shown at first, then when pointed at. */
+#fullscreen-exit {
+	display: none;
+	position: absolute;
+	z-index: 30;
+	top: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	border-radius: 0 0 8px 8px;
+	opacity: 0;
+	animation: fullscreen-exit 4s;
+}
+#fullscreen-exit:hover,
+#fullscreen-exit:focus-visible {
+	opacity: 1;
+}
+#stage:fullscreen #fullscreen-exit {
+	display: block;
+}
+@keyframes fullscreen-exit {
+	0%,
+	70% {
+		opacity: 1;
+	}
+}
 #stage {
 	position: relative;
 	min-height: 0;

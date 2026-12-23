@@ -1840,7 +1840,7 @@ export function currentConfigText({ dictionary = getGuiDictionary(), gamedata = 
  * Marked deviations (rule 12), all on the failure branch: upstream truncates the target first,
  * writes nothing and returns `true` (:2418–2421); the port refuses before touching the target
  * and returns `false`, because two shipped callers report the answer — the movie tail
- * (`Interface.cpp:2244–2246`) and `pst/GUIOPT.js:90`'s `saveConfig() === false`. A short write
+ * (`Interface.cpp:2244–2246`) and `pst/GUIOPT.js:91`'s `saveConfig() === false`. A short write
  * is likewise an error instead of being ignored, and a whitelist that yields no bytes is a
  * failure, not a success.
  * @param {{ config: { GamePath: string, SavePath: string },

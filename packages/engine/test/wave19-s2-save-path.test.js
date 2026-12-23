@@ -5,7 +5,7 @@
 // relative "save". A configured `Save Path=` was therefore ignored (saves landed in the game
 // install), and on a read-only GamePath every save failed at `makeDirectory`. Upstream joins
 // `core->config.SavePath` at each site (`SaveGameIterator.cpp:267, 323, 345, 553, 674`), a value
-// `InterfaceConfig.cpp:297` / `InterfaceConfig.js:262` computes.
+// `InterfaceConfig.cpp:297` / `InterfaceConfig.js:265` computes.
 //
 // The seam is the `savePath` service key. `boot.js` must carry `savePath: config.SavePath`
 // (the coordinator owns that file); this pin supplies the key directly.

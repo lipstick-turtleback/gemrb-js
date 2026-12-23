@@ -122,6 +122,7 @@ export class GlyphAtlasPage {
 		this.SheetRegion = new Size(pageSize.w, pageSize.h);
 		this.pageData = new Uint8Array(this.SheetRegion.w * this.SheetRegion.h * GLYPH_BPP);
 		this.invertedPageData = null;
+		this.densePage = null; // { density, pixels }: the page with more pixels in the same places
 		this.Sheet = null;
 		this.invertedSheet = null;
 		this.glyphs = new Map(); // chr -> Glyph
@@ -139,6 +140,12 @@ export class GlyphAtlasPage {
 			const inv = new Uint8Array(bytes);
 			inv.set(this.invertedPageData.subarray(0, Math.min(this.invertedPageData.length, bytes)));
 			this.invertedPageData = inv;
+		}
+		if (this.densePage) {
+			const { density, pixels } = this.densePage;
+			const dense = new Uint8Array(bytes * density * density);
+			dense.set(pixels);
+			this.densePage = { density, pixels: dense };
 		}
 		this.SheetRegion.h = height;
 		// the old sprites wrap the old buffers
@@ -164,6 +171,7 @@ export class GlyphAtlasPage {
 		if (this.Sheet) this.Sheet.lockSprite?.(); // upstream asserts == pageData
 		// "have to adjust the x because BlitGlyphToCanvas will use g.pos.x"
 		blitGlyphToCanvas(g, new Point(this.pageXPos - g.pos.x, top), this.pageData, this.SheetRegion);
+		if (g.dense) this.#addDense(g, this.pageXPos, top);
 		const glyph = new Glyph(g.size, g.pos, null, this.SheetRegion.w, g.bytesPerPx);
 		glyph.advance = g.advance;
 		glyph.chr = chr;
@@ -198,6 +206,20 @@ export class GlyphAtlasPage {
 		this.glyphs.set(chr, glyph);
 		this.pageXPos = newX;
 		return true;
+	}
+
+	/**
+	 * Port addition (docs/engine/plans/retina-plan.md): pack the letter's denser picture at the same
+	 * place of a denser page. The driver may show that page instead; sizes and layout stay the page's.
+	 */
+	#addDense(g, x, top) {
+		const { density: d, pixels } = g.dense;
+		const { w, h } = this.SheetRegion;
+		this.densePage ??= { density: d, pixels: new Uint8Array(w * h * d * d * GLYPH_BPP) };
+		const size = new Size(g.size.w * d, g.size.h * d);
+		const glyph = new Glyph(size, new Point(g.pos.x * d, g.pos.y * d), pixels, size.w, GLYPH_BPP);
+		const origin = new Point((x - g.pos.x) * d, top * d);
+		blitGlyphToCanvas(glyph, origin, this.densePage.pixels, new Size(w * d, h * d));
 	}
 
 	/** GlyphForChr (Font.cpp:114–123) — the page-local glyph or null. */
@@ -239,6 +261,10 @@ export class GlyphAtlasPage {
 
 	/** Ensure the sheet sprites wrap the current buffers (Font.cpp:126–149). */
 	ensureSheets(video = null) {
+		if (this.densePage && !this.densePage.offered) {
+			video?.setDensePixels?.(this.pageData, this.densePage.density, this.densePage.pixels);
+			this.densePage.offered = true;
+		}
 		if (!this.Sheet) this.Sheet = this.#makeSheet(video, this.pageData);
 		if (this.invertedPageData && !this.invertedSheet)
 			this.invertedSheet = this.#makeSheet(video, this.invertedPageData);
@@ -334,6 +360,7 @@ export class Font {
 		const pos = new Point(spr.left ?? 0, this.Baseline - spr.Frame.y);
 		const tmp = new Glyph(size, pos, spr.pixels ?? null, spr.Frame.w, spr.getPalette?.() ? 1 : 4);
 		tmp.invertedPixels = spr.invertedPixels ?? null;
+		tmp.dense = spr.dense ?? null;
 		if (spr.advance !== undefined) tmp.advance = spr.advance;
 		if (!this.CurrentAtlasPage || !this.CurrentAtlasPage.addGlyph(chr, tmp)) {
 			// page is full (or none yet), make a new one (Font.cpp:205–213)

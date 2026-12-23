@@ -344,6 +344,17 @@ video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
   overloads are the caller's business.
 
+## Letters at twice the size (RETINA-TEXT-1)
+
+With **Sharp text** on, the platform's font face also draws each TrueType letter at 2×. The letter
+keeps its place, its advance and its kerning, so every line breaks where it did. `Font` keeps a second
+sheet beside each atlas page and offers it once through `video.setDensePixels`; the
+[SDL proxy](../runtime/sdl-compatibility.md#pixel-density) draws from it. Classic BAM fonts are
+bitmaps and have no such letters.
+
+A word gap is never narrower than the font's own space. Port deviation (rule 25; WORDGAP-1): upstream
+takes a quarter of the font's height (`TTFFont.cpp:187`), which ran words together in some faces.
+
 ## Effect icons that are files (STATEICON-1)
 
 **Port deviation (rule 25):** a portrait's effect icon is character state + 66 of STATES2, stored in a byte.

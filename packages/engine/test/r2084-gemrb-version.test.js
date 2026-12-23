@@ -11,9 +11,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Window, WindowManager } from "@grb/engine";
-import { GEMRB_STRING, GEMRB_VERSION, VERSION_GEMRB } from "../src/core/InterfaceConfig.js";
+import {
+	GEMRB_STRING,
+	GEMRB_VERSION,
+	VERSION,
+	VERSION_GEMRB,
+} from "../src/core/InterfaceConfig.js";
 import { Region } from "../src/core/Region.js";
 import { addVersionLabel } from "../src/GUIScripts/Start2.js";
 
@@ -28,8 +34,21 @@ test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () =>
 	// mirrors; :20 builds GEMRB_STRING from it. The port keeps the bare GEMRB_STRING (the window
 	// title compares against it, Interface.cpp:1546–1553) and derives the version constant.
 	assert.equal(VERSION_GEMRB, "0.9.5-git");
-	assert.equal(GEMRB_VERSION, `GemRB v${VERSION_GEMRB}`);
-	assert.equal(GEMRB_STRING, "GemRB", "the title prefix stays the bare name");
+	// VERNAME-1: the port's own name and version, never upstream's.
+	assert.equal(GEMRB_STRING, "GemRB.js", "the title prefix stays the bare name");
+	assert.equal(GEMRB_VERSION, `GemRB.js v${VERSION}`);
+});
+
+test("VER-4: every package carries the version the game shows (VERNAME-1)", () => {
+	const root = new URL("../../../", import.meta.url);
+	const read = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8")).version;
+	for (const path of [
+		"package.json",
+		"package-lock.json",
+		"apps/cli/package.json",
+		...["engine", "sdl", "platform-node", "platform-web"].map((n) => `packages/${n}/package.json`),
+	])
+		assert.equal(read(path), VERSION, path);
 });
 
 test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`", {
@@ -56,7 +75,7 @@ test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`
 	const svc = eng.guiScriptSvc();
 	// GUIScript.cpp:13204 — the one constant the module registers.
 	assert.equal(svc.GEMRB_VERSION, GEMRB_VERSION);
-	assert.ok(svc.GEMRB_VERSION.startsWith("GemRB v"));
+	assert.ok(svc.GEMRB_VERSION.startsWith("GemRB.js v"));
 	// The port's own spelling is gone; a script reading `GemRB.Version` now finds nothing, which is
 	// what upstream does (its AttributeError is recorded as FA-45, not silently papered over).
 	assert.equal(svc.version, undefined);

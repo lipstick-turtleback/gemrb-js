@@ -233,7 +233,11 @@ import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
-import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
+import {
+	createWebMovieFactory,
+	fitCanvasToStage,
+	setCanvasFullscreen,
+} from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
@@ -280,6 +284,28 @@ let video = null;
 // A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
 // libretro-style shaders over it. The SDL renderers preserve their drawing buffer, so the
 // presented frame is readable; the overlay never takes a context on the game canvas itself.
+for (const [id, on] of [
+	["fullscreen", true],
+	["fullscreen-exit", false],
+])
+	document.getElementById(id).addEventListener("click", () => {
+		setCanvasFullscreen(canvas, on);
+		canvas.focus();
+	});
+const sharpTextEl = document.getElementById("sharp-text");
+const SHARP_TEXT_KEY = "grb.sharpText";
+try {
+	sharpTextEl.checked = localStorage.getItem(SHARP_TEXT_KEY) === "1";
+} catch (error) {
+	mainLogger.warning("Config", "Could not read the sharp text choice: {}", error.message);
+}
+sharpTextEl.addEventListener("change", () => {
+	try {
+		localStorage.setItem(SHARP_TEXT_KEY, sharpTextEl.checked ? "1" : "0");
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save the sharp text choice: {}", error.message);
+	}
+});
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
 const SHADER_STORAGE_KEY = "grb.shader";
@@ -469,6 +495,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			SDL: sdl,
 			width: GAME_FRAME.w,
 			height: GAME_FRAME.h,
+			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
+			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
 		});
 		console.info("SDL video driver active", video.getStats());
@@ -895,7 +923,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const preparedHud = prepareHudWindowManager(eng, {
 		gameControl: gc,
 		deferGameWindow: true,
-		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+		getScreenSize: () => ({ w: frameWidth, h: frameHeight }),
 	});
 	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
 	// GUICommon.GetWindowPack (GUICommon.py:21–53) is the engine's law: the same pack the GUIScripts
@@ -1032,7 +1060,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	setStatus(`loading ${areaName}…`);
 
 	const vp = gc.viewport;
-	gc.setFrameSize(canvas.width, canvas.height);
+	gc.setFrameSize(frameWidth, frameHeight);
 
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
@@ -1592,7 +1620,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				gameControl: gc,
 				// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 				// Window::SetPosition (Window.cpp:262–280).
-				getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+				getScreenSize: () => ({ w: frameWidth, h: frameHeight }),
 				// MessageWindow.py:25–47 — the authored bottom pane (12) and action bar
 				// (3) are part of the same window stack; NOT_DLG gates the bar.
 				bottom: {
@@ -1758,8 +1786,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		const _t0 = performance.now();
 		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
 		if (eng.game.getCurrentArea() === map) gc.willDraw();
-		const sw = canvas.width / view.zoom;
-		const sh = canvas.height / view.zoom;
+		const sw = frameWidth / view.zoom;
+		const sh = frameHeight / view.zoom;
 		const vx = Math.floor(view.x);
 		const vy = Math.floor(view.y);
 		const vw = Math.ceil(sw) + 1;
@@ -1772,10 +1800,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
-		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
+		if (!sceneBuf || sceneBuf.size().w !== frameWidth || sceneBuf.size().h !== frameHeight) {
 			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
 			sceneBuf = gameVideo.createBuffer(
-				new Region(0, 0, canvas.width, canvas.height),
+				new Region(0, 0, frameWidth, frameHeight),
 				BufferFormat.DISPLAY,
 			);
 		}
@@ -1842,7 +1870,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
 		// SDL20Video.cpp:443–452 scales the world raster into the presentation target.
-		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
+		gameVideo.drawRect(new Region(0, 0, frameWidth, frameHeight), BLACK, true);
 		gameVideo.blitVideoBufferScaled(
 			worldBuf,
 			new Region(0, 0, vw, vh),
@@ -2074,7 +2102,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (perf.since)
 				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps${
 					perfDetail
-						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${canvas.width}x${canvas.height}`
+						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${frameWidth}x${frameHeight}`
 						: ""
 				}`;
 			perf.since = now;
@@ -2130,7 +2158,7 @@ async function boot(gameFilesystem, label, source = {}) {
 // Persist a picked game-folder handle across reloads (the zone dropdown reloads the
 // page with ?area=). File System Access handles are structured-cloneable into IDB;
 // read permission is re-requested on recovery (a user gesture may be needed).
-const IDB_NAME = "grb-js";
+const IDB_NAME = "grb-js"; // the old project name: renaming it would lose the players' saves
 const IDB_STORE = "handles";
 function openHandleDb() {
 	return new Promise((resolve, reject) => {

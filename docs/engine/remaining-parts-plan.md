@@ -31,7 +31,7 @@ a probe is not in a fresh checkout.
 | Bulk-translated markers              | 224: 223 test-pinned, 1 code-reviewed, 0 unchecked                                                        | `port-status.md` "Verification status"                                |
 | `verified` markers with no real test | **491** (470 name no test, 21 name a missing test file)                                                   | same                                                                  |
 | Seam-kind partials outside must-port | 16 GUI files (`View`, `Window`, `WindowManager`, `TextArea`, `Font`, `EventMgr`, `GUIScriptInterface`, …) | `port-manifest*.json`, `kind: "seam"`                                 |
-| Deferred game targets                | IWD2:EE, then PST:EE (AGENTS.md "Default target and sequencing")                                          | wave 16 `W16-S4-02` deferral                                          |
+| Deferred game targets                | BG1:EE, IWD:EE, IWD2, PST:EE until BG2:EE is right (AGENTS.md)                                            | wave 16 `W16-S4-02` deferral                                          |
 
 Every figure in this table is **r1766's**, kept as the plan's baseline. One caveat on the LOC
 figures: they were produced before wave 39 fixed the ledger's line count, which counted the
@@ -1171,9 +1171,9 @@ not host work.
    all present with the atlas drawing through the video seam.
 3. **Retire stand-ins** in rule 13's order (port → make visible → delete) — **verified done at
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
-   `.title` writes in `apps/game` are host chrome only (`main.js:402` status bar, `:1605`
+   `.title` writes in `apps/game` are host chrome only (`main.js:428` status bar, `:1605`
    save, `:2534` imported copy, `:384` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1816–1821`; the host only hides the native pointer,
+   engine-drawn (`main.js:1844–1849`; the host only hides the native pointer,
    `style.css:589`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -1416,7 +1416,8 @@ the notes + named tests ([`audit-ledger-baseline-2026-12-07.md`](archive/audits/
 
 ## 10. Phase 7 — IWD2:EE milestone (starts after BG2:EE exits Phases 0–5)
 
-The order follows AGENTS.md "Default target and sequencing".
+**Deferred (owner directive, 2026-12-23):** no round is spent here until BG2:EE is complete
+(AGENTS.md, "BG2:EE only, until it is right").
 
 1. **Engine tables — DONE r1961.** `unhardcoded/iwd2` (474 files, 546 KB of source) is vendored as
    `data/unhardcoded/iwd2.js` and `UNHARDCODED_BY_TYPE` carries the `iwd2` key, so a mount receives it
@@ -2274,9 +2275,9 @@ next wave what to skip.
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
     camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
-    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:776`),
-    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:571`) and `GetACStyleBonus`
-    (`GUICommon.py:783` → `GUICommon.js:212`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:788`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:583`) and `GetACStyleBonus`
+    (`GUICommon.py:783` → `GUICommon.js:218`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
     real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
     was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the
     site totals had been carried forward as decrements, and a recount at `HEAD` read 123 where the
@@ -2339,7 +2340,7 @@ next wave what to skip.
     seam now delegates to the engine's `GUIScript.js` `getSlotItem` (`GUIScript.cpp:8837–8880`), so the
     row→id translation (`:8851`), GET_ACTOR_GLOBAL's id law and the `translated` flag live in their
     GemRB home instead of being re-decided per call site; the three script sites keep the space they
-    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1346` passes a translated
+    actually speak (`GUICommonWindows.js:150` passes a row, `iwd2/GUIREC.js:1358` passes a translated
     id, `:1343` a row from `GetEquippedAmmunition`). Two traps paid for on the way: **(a)** the seam
     must be a _method_, because `installPythonBindings`' `callAlias` does `fn.apply(svc, args)` — a
     `(gs, …)`-shaped arrow silently read the global id as the facade (the same `this` trap the
@@ -3003,7 +3004,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     `SetSprites` port yet, so this waits for the IWD CHU sprite pack" since the store panes were read. Both halves are
     false: `SetSprites` is not a `Button` method upstream at all — it is the `Button_SetSprites` binding, and the port has
     had `setSprites` (`plugins/GUIScript/GUIScript.js:1460`) since the GUI-script work, with two live callers
-    (`iwd2/GUIINV.js:248`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
+    (`iwd2/GUIINV.js:260`, `GUIOPTControls.js:73`) — and the oracle span was the _price label_, while the law sits in the
     `for i in range (ItemButtonCount)` loop at `GUISTORE.py:503–508`. What actually blocked the row was imaginary: the
     sprite **data** needs an IWD install, the **law** does not.
     `bindStoreIdentifyWindow` now calls `setSprites(svc.gs, button, "GUISTMSC", 0, 1, 2, 0, 3)` between the `Index`
