@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2203-saved-campaign-mode",
+			"source": "GUIScripts/bg2/Start2.py:115-119",
+			"target": "apps/game/dev-entry.js",
+			"status": "verified",
+			"round": 2203,
+			"notes": "The variables of the start menu for a save entered without it (SAVEMODE-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
+			"tests": [
+				"apps/game/debug-saves.test.js"
+			]
+		},
+		{
 			"id": "r2202-stat-details-two-weapons",
 			"source": "GUIScripts/bg2/GUIINV.py:127-225",
 			"target": "packages/engine/src/GUIScripts/StatDetails.js",

@@ -438,7 +438,7 @@ path (r1058). **Two links are still missing on the host side**: `GameControl` is
 `Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
 default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
 the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:837`,
-`bottomPane = hudCanvas` at `:1626`, refreshed as `updateActionBar` at `:1533`) but the host
+`bottomPane = hudCanvas` at `:1625`, refreshed as `updateActionBar` at `:1532`) but the host
 routes no pointer events into the window manager, while the
 interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
 and spells only — no Thieving button. Wiring those two is the increment that makes thieving

@@ -81,6 +81,9 @@ export async function buildMoment(eng, recipe) {
 	svc.setVar("BlackPits", recipe.campaign === "blackpits" ? 1 : 0);
 	await eng.loadCampaignTemplate("BALDUR", recipeWorldMap(recipe));
 	const { game } = eng;
+	// Below 3 GameExpansion resets the reputation (bg2/Game.py:134–135); it still raises 3 to
+	// the campaign's own number when the save is entered.
+	game.expansion = 3;
 	game.gameTime = (recipe.day ?? 0) * TICKS_PER_DAY + (recipe.hour ?? 10) * HOUR;
 	await eng.cache.prefetchArea?.(recipe.area);
 	const map = game.getMap(recipe.area, true);
@@ -89,16 +92,28 @@ export async function buildMoment(eng, recipe) {
 	if (!Number.isFinite(at[0]))
 		refuse(id, `${recipe.area} has no entrance; give the recipe a place`);
 
+	game.currentArea = recipe.area; // JoinParty refuses a companion of another area
 	recipe.party.forEach((who, index) => {
 		const pc = createMember(eng, recipe, who);
-		game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
-		if (!who.startsWith("npc:")) pc.updateAnimationID(false);
+		const companion = who.startsWith("npc:");
+		if (!companion) {
+			game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
+			pc.updateAnimationID(false);
+		}
 		// A new member's own gold moves to the party's purse on its first refresh in an area
 		// (Actor.cpp:1277–1287), which would change the recipe's amount after the save.
 		pc.setBase(IE.IE_GOLD, 0);
 		map.addActor(pc, true);
 		const spread = [(index % 3) * 30, Math.floor(index / 3) * 30];
 		pc.setPosition({ x: at[0] + spread[0], y: at[1] + spread[1] }, true, 0);
+		if (companion) {
+			// The action their own dialogue runs (Actions.cpp:3097–3140): it also replaces the
+			// scripts and the dialogue of the place where the campaign first shows them.
+			svc.executeString("JoinParty()", pc.getGlobalID());
+			pc.processActions(); // the string is only queued
+			if (!game.pcs.includes(pc)) refuse(id, `${pc.getName()} did not join`);
+			game.selectActor(pc, true, 0);
+		}
 	});
 	for (const [name, change] of Object.entries(recipe.member ?? {})) {
 		const pc = game.pcs.find((member) => member.getName() === name);
@@ -106,7 +121,6 @@ export async function buildMoment(eng, recipe) {
 		applyMember(id, pc, change);
 	}
 
-	game.currentArea = recipe.area;
 	game.partyGold = recipe.gold ?? 1000;
 	game.reputation = recipe.reputation ?? 100;
 	if (recipe.formation !== undefined) game.whichFormation = recipe.formation;

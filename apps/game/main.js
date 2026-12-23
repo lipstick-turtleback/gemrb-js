@@ -246,7 +246,7 @@ import {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
-import { devEntryRecipe } from "./dev-entry.js";
+import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
 	GAME_FRAME,
@@ -993,8 +993,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				startArea,
 				onSaveQueued: () => {
 					setStatus("loading saved campaign…");
-					// bg2/Start.py:15–31 — a ToB save runs with oldgame = 0 (GameCheck.IsTOB).
-					if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
+					markSavedCampaign(eng.guiScriptSvc(), worldMap);
 				},
 			}),
 		);

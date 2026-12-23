@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T22:30Z · Round 112 — a loaded save keeps its campaign (SAVEMODE-1, DBGSAVE-1)
+
+[decisions](decisions.md) 2026-12-23 · [saves](mechanics/persistence/save-files.md)
+
+| id         | sev | port location                                                             | oracle cite                                                               | finding                                                                                                                                                                                                                                                    | status                              |
+| ---------- | --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| SAVEMODE-1 | P1  | saves · `apps/game/main.js`, `apps/game/dev-entry.js` `markSavedCampaign` | `GUIScripts/bg2/Start.py:15–31`, `Start2.py:115–119`, `Game.py:141–150`   | Loading a Shadows of Amn save in the browser changed it to a Throne of Bhaal game: scripts and dialogues replaced, dream variables set, Yoshimo and Imoen removed. The page enters a save without the start menu and did not set `oldgame` and `PlayMode`. | fixed r2203 — `debug-saves.test.js` |
+| DBGSAVE-1  | P4  | debug saves · `apps/game/debug-saves.js`                                  | `core/GameScript/Actions.cpp:3097–3140`; `GUIScripts/bg2/Game.py:134–135` | Prepared saves put companions in the party without `JoinParty`, so they kept their dungeon dialogue, and lost the recipe's reputation when entered.                                                                                                        | fixed r2203 — `debug-saves.test.js` |
+
 ## 2026-12-23T20:00Z · Round 111 — statistics boxes and the two-weapon penalty (TWOWEAPON-1, LABEL-BG-1, STYLEAC-1, ARE-CRESIZE-1)
 
 [decisions](decisions.md) 2026-12-23 · [statistics boxes](mechanics/interface/records-and-names.md) · [two weapons](mechanics/combat/attack-resolution.md)

@@ -630,3 +630,6 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The game's own `UI.MENU` answers what the empty boxes hold, so no retail screenshot was needed (RECBOX-1). Window questions should look there first.
   - The filled boxes showed a rule error at once: an untrained fighter with two weapons had a bonus. The table's sign and the hands were both wrong upstream (TWOWEAPON-1).
   - The wording of the lines is ours, because the executable's is not recorded in any file.
+- **2026-12-23 · Round 112 · A loaded save keeps its campaign (r2203).** [Saves](mechanics/persistence/save-files.md)
+  - The page loads a save by opening itself again, so it must also set what the start menu would have set. Every Shadows of Amn save entered that way was upgraded to Throne of Bhaal, and the change was permanent once saved again.
+  - The save round-trip tests had missed it: they called the loader and never entered the game. A test of saves now goes through the entry the page uses.

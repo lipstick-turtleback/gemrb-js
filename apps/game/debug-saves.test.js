@@ -18,6 +18,7 @@ import {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
+import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
@@ -83,4 +84,59 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 	const slots = eng.getSaveGames().length;
 	captureSave(eng, "slums");
 	assert.equal(eng.getSaveGames().length, slots, "the same name replaces its slot");
+});
+
+// SAVEMODE-1: the page enters a save without the start menu, so the entry itself has to say which
+// campaign it is. A Shadows of Amn save used to be upgraded to Throne of Bhaal, which removed
+// Yoshimo and Imoen from the party and swapped the campaign's scripts.
+test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "grb-debug-saves-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const writer = await bootOnSaves(root, { logger: quiet });
+	for (const id of ["companions", "shop-poor", "tob-pocket-plane"]) {
+		await buildMoment(writer, findRecipe(id));
+		captureSave(writer, id);
+	}
+	writer.close?.();
+
+	/** What the page does with `?save=`, up to the first frames of play. */
+	const enter = async (id) => {
+		const eng = await bootOnSaves(root, { logger: quiet });
+		const worldMap = recipeWorldMap(findRecipe(id));
+		let entered = false;
+		eng.guiHooks.enterGame = () => {
+			entered = true;
+		};
+		eng.armDevStart(
+			devEntryRecipe(eng, {
+				saveSlot: findDebugSave(eng, id).getPath(),
+				onSaveQueued: () => markSavedCampaign(eng.guiScriptSvc(), worldMap),
+			}),
+		);
+		for (let frame = 0; frame < 400 && !entered; frame++) {
+			eng.updatePregameLoop();
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+		assert.ok(entered, `${id} is entered`);
+		for (let frame = 0; frame < 5; frame++) eng.updateGameLoop();
+		return eng;
+	};
+
+	const soa = await enter("companions");
+	assert.equal(soa.game.expansion, 4);
+	assert.notEqual(soa.game.getGlobal("INTOB"), 1);
+	const names = soa.game.pcs.map((pc) => pc.getScriptName().toUpperCase());
+	assert.ok(names.includes("YOSHIMO"), names.join(" "));
+	const minsc = soa.game.pcs[names.indexOf("MINSC")];
+	assert.equal(String(minsc.getDialog(0)).toUpperCase(), "MINSCJ", "he joined by JoinParty()");
+	soa.close?.();
+
+	const poor = await enter("shop-poor");
+	assert.equal(poor.game.reputation, 30, "the recipe's reputation survives entry");
+	poor.close?.();
+
+	const tob = await enter("tob-pocket-plane");
+	assert.equal(tob.game.expansion, 5);
+	assert.equal(tob.game.getGlobal("INTOB"), 1);
+	tob.close?.();
 });

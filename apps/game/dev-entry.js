@@ -156,6 +156,19 @@ export const PROVISIONAL_FIGHTER = Object.freeze({
 });
 
 /**
+ * The variables the start menu leaves behind before it opens the load window: `oldgame` from the
+ * campaign choice (bg2/Start.py:15–31) and `PlayMode` from LoadSingle (bg2/Start2.py:115–119).
+ * `?save=` skips that menu. Without them Game.GameExpansion (bg2/Game.py:141–150) takes a Shadows
+ * of Amn save for a Throne of Bhaal game and rewrites it for good: scripts, dialogues, dream
+ * variables, and Yoshimo and Imoen removed (SAVEMODE-1).
+ */
+export function markSavedCampaign(svc, worldMap) {
+	const tob = worldMap === "WORLDM25";
+	svc.setVar("oldgame", tob ? 0 : 1);
+	svc.setVar("PlayMode", tob ? 2 : 0);
+}
+
+/**
  * The recipe DevStart/DevSetup read from `svc.devEntry`.
  * @param {object} eng boot result
  * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean, blackPits?: boolean,

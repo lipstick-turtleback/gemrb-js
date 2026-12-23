@@ -260,7 +260,7 @@ persistent quick-slot initialization remains outside this slice.
 
 The browser stages the destination view (`prepareArea`, `apps/game/main.js:721`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
-`:1914`, reached from the per-tick check at `:2059–2061`). During asynchronous
+`:1913`, reached from the per-tick check at `:2058–2060`). During asynchronous
 loading the source remains current and the session clock holds. The party
 moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1186`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1272`)
