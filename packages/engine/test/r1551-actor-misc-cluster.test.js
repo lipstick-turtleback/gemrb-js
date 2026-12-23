@@ -130,7 +130,10 @@ test("r1551: IsBehind — target orientation within ±2 orientations of ours (:1
 
 test("r1551: IsKitInactive — third/dual guards, active class kit ids (:11684–11695)", () => {
 	const mk = () => {
-		const a = mkActor({ class2kits: { 1: { ids: [0x4001, 0x4002] } } }, { [IE.IE_KIT]: 0x4001 });
+		const a = mkActor(
+			{ class2kits: { 1: { ids: [0x1, 0x2], indices: [1, 2] } } },
+			{ [IE.IE_KIT]: 0x4001 },
+		);
 		a.getActiveClass = () => 1;
 		return a;
 	};
@@ -143,7 +146,7 @@ test("r1551: IsKitInactive — third/dual guards, active class kit ids (:11684�
 	a.isDualInactive = () => false;
 	assert.equal(a.isKitInactive(), false, "not dual-inactive → false (:11687)");
 	a.isDualInactive = () => true;
-	assert.equal(a.isKitInactive(), false, "kit 0x4001 & ids[0] → active (:11692)");
+	assert.equal(a.isKitInactive(), false, "kit row 1 belongs to class 1 → active (:11692)");
 	a.BaseStats[IE.IE_KIT] = 0x8000;
 	a.Modified[IE.IE_KIT] = 0x8000;
 	assert.equal(a.isKitInactive(), true, "kit not in the active class's ids → inactive (:11694)");

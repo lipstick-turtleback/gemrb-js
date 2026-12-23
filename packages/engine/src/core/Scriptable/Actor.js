@@ -1067,6 +1067,41 @@ const KIT_BASECLASS = 0x4000;
 const KIT_SWASHBUCKLER = KIT_BASECLASS + 12;
 const KIT_WILDMAGE = KIT_BASECLASS + 30;
 const KIT_BARBARIAN = KIT_BASECLASS + 31;
+const BG2_KITMASK = 0xffffc000; // Actor.cpp:606
+// What the game files hold for the last two (kitlist.2da, kit.ids): usability flags, not
+// KIT_BASECLASS plus a row. With upstream's numbers alone neither kit is ever recognised.
+const KIT_FLAG_WILDMAGE = 0x80000000;
+const KIT_FLAG_BARBARIAN = 0x40000000;
+const isWildMageKit = (kit) => kit === KIT_WILDMAGE || kit === KIT_FLAG_WILDMAGE;
+const isBarbarianKit = (kit) => kit === KIT_BARBARIAN || kit === KIT_FLAG_BARBARIAN;
+
+/**
+ * The kitlist entry of a BG2 kit value, or null for a plain class (0 or 0x4000).
+ *
+ * Port deviation (KIT-1, AGENTS.md rule 25): Actor.cpp:631, :646, :11691 and :11727 test the
+ * value bit by bit against the usability flags. That fits IWD2 and the mage schools. Every
+ * other BG2 kit is stored as 0x4000 plus its kitlist row, so Kensai (0x4003) matched the
+ * Berserker (flag 1), and without a class upstream gives up (:664). The row is read here
+ * instead, as GUICommon.py:309 does; the remaining values are single flags and must be equal.
+ */
+function findBG2Kit(class2kits, kit) {
+	const value = kit >>> 0;
+	if (value === 0 || value === KIT_BASECLASS) return null;
+	const byRow = (value & BG2_KITMASK) >>> 0 === KIT_BASECLASS;
+	const row = value & ~BG2_KITMASK;
+	for (const [classID, entry] of Object.entries(class2kits ?? {})) {
+		const at = byRow
+			? (entry?.indices ?? []).indexOf(row)
+			: (entry?.ids ?? []).findIndex((flag) => flag >>> 0 === value);
+		if (at >= 0)
+			return {
+				classID: Number(classID),
+				row: entry.indices?.[at] ?? 0,
+				name: entry.kitNames?.[at] ?? "",
+			};
+	}
+	return null;
+}
 
 /**
  * ApplyClabEntry (Actor.cpp:531–584) — apply/remove one clab cell: AP_ applies a
@@ -2676,6 +2711,7 @@ export class Actor extends Movable {
 	/** GetKitName (Actor.cpp:11722–11734) — kit name from the class/kit table. */
 	getKitName(kitID) {
 		const class2kits = this.services.class2kits ?? [];
+		if (this.creVersion !== CREVersion.V2_2) return findBG2Kit(class2kits, kitID)?.name ?? "";
 		for (const clsKitPair of Object.values(class2kits)) {
 			let kitIdx = 0;
 			for (const kit of clsKitPair.ids ?? []) {
@@ -3572,8 +3608,10 @@ export class Actor extends Movable {
 		if (fl & LS_STATS && s.gameDifficulty > Difficulty.Normal) {
 			let roll = this.luckyRoll(1, 100, 0);
 			// specialist mages: +15 for their school, -15 otherwise (not bg1)
-			const kitIndex = this.getKitIndex(kit);
-			if (!s.third && kitIndex && spell.PrimaryType) {
+			// Schools only. GetKitIndex answered 0 for the 0x40xx kits (:664), so a Berserker who
+			// became a mage has never been a specialist here.
+			const isSchool = (kit & BG2_KITMASK) >>> 0 !== KIT_BASECLASS && this.getKitIndex(kit) > 0;
+			if (!s.third && isSchool && spell.PrimaryType) {
 				if (kit === 1 << (spell.PrimaryType + 5)) roll += 15;
 				else roll -= 15;
 			}
@@ -6121,21 +6159,31 @@ export class Actor extends Movable {
 			// adding up turn undead levels, but this is probably moot
 			if (adjustedTL > 0) turnundeadlevel += adjustedTL;
 		}
-		let backstabdamagemultiplier = this.getThiefLevel();
+		// Port deviation (KIT-2, AGENTS.md rule 25): Actor.cpp:10498–10518 always reads the THIEF
+		// row. BG2:EE's backstab.2da also has SHADOWDANCER (one step less, as the kit's text says)
+		// and STALKER, who has no thief level and got nothing. A kit's own row and level come first.
+		const kitStat = this.BaseStats[IE.IE_KIT];
+		const thiefLevel = this.getThiefLevel();
+		const backstabKit = findBG2Kit(this.services.class2kits, kitStat);
+		const readsTable = (thiefLevel || backstabKit) && kitStat !== KIT_SWASHBUCKLER;
+		const tm = readsTable ? this.services.gameData?.loadTable?.("backstab", true) : null;
+		const kitRow = backstabKit && tm ? tm.getRowIndex(backstabKit.name) : -1;
+		const kitLevel = kitRow >= 0 ? this.getLevelInClass(backstabKit.classID) : 0;
+		let backstabdamagemultiplier = thiefLevel || kitLevel;
 		if (backstabdamagemultiplier) {
-			// swashbucklers can't backstab, but backstab.2da only has THIEF in it
-			if (this.BaseStats[IE.IE_KIT] === KIT_SWASHBUCKLER) {
+			// swashbucklers can't backstab, and have no row to say so
+			if (kitStat === KIT_SWASHBUCKLER) {
 				backstabdamagemultiplier = 1;
 			} else {
-				// Actor.cpp:10504–10518 — `LoadTable("backstab")`, then `(thiefLevel+7)/4` when the
-				// table is missing. BG2:EE does ship backstab.2da (5 rows), so the table is the
-				// live path on stock data and the fallback is the designed one for installs
-				// without it; `true` keeps a missing table silent (the fallback is not a fault).
-				const tm = this.services.gameData?.loadTable?.("backstab", true);
-				// fallback to a general algorithm (bg2 backstab.2da version) if we can't find backstab.2da
+				// `true` above keeps a missing table silent: the fallback is upstream's general rule
+				// (bg2 backstab.2da version), not a fault. The assassin's extra steps are an effect
+				// (SPCL332) applied later, past the cap.
 				if (tm) {
 					backstabdamagemultiplier = Math.min(backstabdamagemultiplier, tm.getColumnCount?.() ?? 0);
-					backstabdamagemultiplier = tm.queryFieldUnsigned(0, backstabdamagemultiplier);
+					backstabdamagemultiplier = tm.queryFieldUnsigned(
+						Math.max(kitRow, 0),
+						backstabdamagemultiplier,
+					);
 				} else {
 					backstabdamagemultiplier = Math.floor((backstabdamagemultiplier + 7) / 4);
 				}
@@ -6730,7 +6778,7 @@ export class Actor extends Movable {
 		if (
 			isClass === 3 /* ISBARBARIAN */ &&
 			levelStats[classID]?.[0 /* ISFIGHTER */] &&
-			this.BaseStats[IE.IE_KIT] === KIT_BARBARIAN
+			isBarbarianKit(this.BaseStats[IE.IE_KIT])
 		) {
 			return this.BaseStats[IE.IE_LEVEL];
 		}
@@ -7057,19 +7105,14 @@ export class Actor extends Movable {
 
 	/** GetKitIndex (Actor.cpp:656–677) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getKitIndex(kit, baseclass) {
-		let kitindex = 0;
 		if (this.creVersion === CREVersion.V2_2) {
 			return this.services.getIWD2KitIndex?.(kit, baseclass) ?? 0;
 		}
-		if ((kit & 0xffffc000) /* BG2_KITMASK */ === 0x4000 /* KIT_BASECLASS */ && !baseclass) {
-			return 0;
-		}
-		if (kitindex === 0) {
-			const bc = baseclass || this.getActiveClass();
-			kitindex = this.services.getIWD2KitIndex?.(kit, bc) ?? -1;
-			if (kitindex === -1 /* TableMgr::npos */) kitindex = 0;
-		}
-		return kitindex;
+		const found = findBG2Kit(this.services.class2kits, kit); // KIT-1: by row, not by bits
+		if (found) return found.row;
+		if (kit && kit >>> 0 !== KIT_BASECLASS)
+			Log(LogLevel.ERROR, "Actor", "GetKitIndex: didn't find kit {} for any class, ignoring!", kit); // :652
+		return 0;
 	}
 
 	/** GetLevelInClass (Actor.cpp:10723–10741) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
@@ -7648,7 +7691,7 @@ export class Actor extends Movable {
 
 	/** GetWildMod (Actor.cpp:5249–5274) — verified, unit-tested (r1563-actor-style-wildmod.test.js). */
 	getWildMod(level) {
-		if (this.getStat(IE.IE_KIT) !== KIT_WILDMAGE) return 0;
+		if (!isWildMageKit(this.getStat(IE.IE_KIT))) return 0;
 		// avoid rerolling the mod, since we get called multiple times per cast
 		if (this.WMLevelMod) return 0;
 		const wmLevelMods = this.services.wmLevelMods ?? [];
@@ -8110,11 +8153,8 @@ export class Actor extends Movable {
 		if (!this.isDualInactive()) return false;
 		const baseclass = this.getActiveClass();
 		const kit = this.getStat(IE.IE_KIT);
-		const class2kits = this.services.class2kits ?? [];
-		for (const aKit of class2kits[baseclass]?.ids ?? []) {
-			if (kit & aKit) return false;
-		}
-		return true;
+		// KIT-1: the kit belongs to the active class. Matching bits found a kit in almost any class.
+		return findBG2Kit(this.services.class2kits, kit)?.classID !== baseclass;
 	}
 
 	/** IsReverseToHit (Actor.cpp:9973–9976) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
@@ -11202,7 +11242,8 @@ function pcf_level(actor, oldValue, newValue, baseClass = 0) {
 		actor.getFighterLevel() +
 		actor.getMageLevel() +
 		actor.getThiefLevel() +
-		actor.getBarbarianLevel() +
+		// a BG2 Barbarian is a fighter kit, and that level is counted above
+		(actor.creVersion === CREVersion.V2_2 ? actor.getBarbarianLevel() : 0) +
 		actor.getBardLevel() +
 		actor.getClericLevel() +
 		actor.getDruidLevel() +

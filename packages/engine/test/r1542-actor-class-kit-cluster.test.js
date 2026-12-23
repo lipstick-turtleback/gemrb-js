@@ -118,25 +118,16 @@ test("r1542: GetLevelInClass — bg levelslotsbg mapping, V2_2 classesiwd2 scan 
 	assert.equal(b.getLevelInClass(99), 0);
 });
 
-test("r1542: GetKitIndex — baseclass kit without baseclass → 0, table lookup else, npos → 0 (:656–677)", () => {
+test("r1542: GetKitIndex — by kitlist row for BG2 (KIT-1), GetIWD2KitIndex for IWD2 (:656–677)", () => {
 	const calls = [];
 	const a = mkActor({
-		getIWD2KitIndex: (kit, bc) => (calls.push([kit, bc]), kit === 0x4001 ? 5 : -1),
+		class2kits: { 2: { indices: [1, 7], ids: [0x1, 0x8000] } },
+		getIWD2KitIndex: () => assert.fail("the bit test is for IWD2 only"),
 	});
-	assert.equal(
-		a.getKitIndex(KIT_BASECLASS, 0),
-		0,
-		"(kit & BG2_KITMASK) == KIT_BASECLASS && !baseclass → 0 (:665–667)",
-	);
-	assert.equal(calls.length, 0, "no table lookup for a baseclass kit");
-	assert.equal(a.getKitIndex(0x4001, 3), 5, "table lookup with explicit baseclass (:670)");
-	assert.deepEqual(calls[0], [0x4001, 3]);
-	assert.equal(
-		a.getKitIndex(0x8001, 0),
-		0,
-		"npos (-1) → 0 (:671–673); baseclass defaults to GetActiveClass",
-	);
-	assert.deepEqual(calls[1], [0x8001, a.getActiveClass()]);
+	assert.equal(a.getKitIndex(KIT_BASECLASS, 0), 0, "a plain class (:665–667)");
+	assert.equal(a.getKitIndex(0x4001, 3), 1, "the row is in the number, whatever the class");
+	assert.equal(a.getKitIndex(0x8000, 0), 7, "a usability flag");
+	assert.equal(a.getKitIndex(0x10000, 0), 0, "unknown → 0 (:671–673)");
 
 	const b = mkActor({ getIWD2KitIndex: (kit, bc) => (calls.push(["v2", kit, bc]), 9) });
 	b.creVersion = CREVersion.V2_2;

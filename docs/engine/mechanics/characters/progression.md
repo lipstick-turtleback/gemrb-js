@@ -237,7 +237,7 @@ monk's AC and missile AC from `monkbon` (`:10524–10528`) and then writes
 `IE_TURNUNDEADLEVEL`, `IE_BACKSTABDAMAGEMULTIPLIER` and `IE_LAYONHANDSAMOUNT`
 (paladin level × 2) into `BaseStats` (`:10530–10532`).
 
-The backstab seed reads `GetThiefLevel()`. A non-thief keeps 0; a swashbuckler
+Upstream's backstab seed reads `GetThiefLevel()` (for kits the port differs, see [Kits](#kits)). A non-thief keeps 0; a swashbuckler
 (`KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c`, `:607–608`) is pinned to 1
 because "backstab.2da only has THIEF in it" (`:10500–10502`); every other thief
 indexes the table **by column** — the level is clamped to `GetColumnCount()` and
@@ -254,6 +254,37 @@ the load pass copies `Modified = BaseStats` (`InitStatsOnLoad`,
 `:6177–6210`, `:6198`/`:6205`). `progression.backstab.test.js` pins the table
 path with a literal `THIEF` row, the swashbuckler override, the min-5 cap, the
 `(level + 7) / 4` fallback, the column clamp and the non-PC early-out.
+
+## Kits
+
+**What the files hold.** BG2 stores a kit as `0x4000` plus its row in `kitlist.2da`
+(Berserker 0x4001, Kensai 0x4003, Inquisitor 0x4005). Mage schools, the wild mage (0x80000000)
+and the Barbarian (0x40000000) are single usability flags instead. Both 0 and 0x4000 mean a plain class.
+
+**GemRB.** `GetKitIndex`, `GetKitName` and `IsKitInactive` test the value bit by bit against the flags
+(`Actor.cpp:625–677`, `:11684–11734`). A Kensai then matches the Berserker, and without a class the index is 0,
+which means the plain class's abilities.
+
+**GemRB.js (port deviation KIT-1, AGENTS.md rule 25).** `findBG2Kit` reads the row, as upstream's own
+`GUICommon.py:309` does, and compares the remaining values for equality. All 41 kits of BG2:EE find their own row.
+This decides:
+
+- the ability table applied at level-up and on joining;
+- the kit limits of items, and whether a dual-classed hero's kit is active;
+- the wild mage's level variation and the Barbarian's level and backstab immunity;
+- the snare limit (`traplimt.2da`) and the monk's divisor for extra attacks: the kit's row if there is one, else the class's.
+
+IWD2 keeps upstream's rule.
+
+**Backstab (KIT-2).** A kit with its own row in `backstab.2da` uses it. The Shadowdancer is one step
+below other thieves, and the Stalker backstabs by ranger level. Upstream reads the THIEF row for everyone.
+
+**Older saves.** A hero saved before round 132 gets the right powers at the next level-up or on rejoining.
+Powers already received by mistake stay in the save.
+
+**Open.** The Bounty Hunter's +15% Set Traps has no known source in the tables (BOUNTY-1).
+
+Pinned by `r2222-kits.test.js`, including a check of all 41 kits on the real data.
 
 ## Reputation
 

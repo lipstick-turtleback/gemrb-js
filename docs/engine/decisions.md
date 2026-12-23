@@ -650,3 +650,8 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - The exact files for the web host were served and given a real folder handle from the browser's own storage in place of the system dialog. Opening the folder, the menus, a new game, the first conversation, saving, overwriting, coming back, loading, copying to the browser and playing the copy were each done by hand.
   - Fixed: **Save** on the page opened over a conversation (SAVEBTN-1), a movie without permission for sound stayed black for 15 seconds (MOVMUTE-1), and short messages pushed the picture down.
   - A shared link shows a picture now. It is drawn from the page's own artwork and holds nothing of the game (AGENTS.md rule 2).
+- **2026-12-23 · Round 132 · Kits are found by their row, not by bits (KIT-1, KIT-2, IDS-HIGH-1).** [Kits](mechanics/characters/progression.md#kits)
+  - Contest: `Actor.cpp:625–677` tests a kit value against usability flags; `kitlist.2da`, `kit.ids` and upstream's own `GUICommon.py:309` use 0x4000 plus a row. The data wins (AGENTS.md rule 25), since the C++ reading gave 31 of 41 kits the plain class's abilities.
+  - `backstab.2da` has rows for the Shadowdancer and the Stalker, so they are read. The kit descriptions agree.
+  - An IDS value with bit 31 keeps its bits, as the same number has in a compiled script. The clamp made two different flags equal.
+  - Saves are not rewritten: abilities already granted cannot be told apart from ones a script gave.

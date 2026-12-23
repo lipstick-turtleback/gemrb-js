@@ -17,7 +17,7 @@
 // prototype stash for the text compiler. BinaryFormatError is a shared core
 // primitive (absorbed in P2.3).
 
-import { strtosigned } from "../../core/globals.js";
+import { strtosigned, strtounsigned } from "../../core/globals.js";
 import { explode } from "../../core/Strings/String.js";
 
 export class IdsTable {
@@ -221,7 +221,12 @@ export function parseIds(text, name = "<memory>") {
 		// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): base-0
 		// strtol semantics (leading 0 = octal, 0x = hex, sign handled) and
 		// garbage parses as 0 without failing.
-		const value = strtosigned(parts[0], 32, 0).val;
+		// Port deviation (IDS-HIGH-1, AGENTS.md rule 25): a flag with bit 31 keeps its bits, as the
+		// same number has in a compiled script. The clamp of strtosigned (globals.h:166) turned
+		// 0x80000000 and state.ids' 0x80101FEF (CD_STATE_NOTVALID) both into 0x7fffffff: any state.
+		const wide = strtounsigned(parts[0], 32, 0).val;
+		const value =
+			wide > 0x7fffffff && !parts[0].startsWith("-") ? wide | 0 : strtosigned(parts[0], 32, 0).val;
 		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
 		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
 		let tail = parts[1];

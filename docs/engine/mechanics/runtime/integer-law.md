@@ -180,6 +180,9 @@ the pattern instead of the number (UI-INT-3).
   comparison let BG2:EE's `-1` rows through and every rest appended a blank line to the message
   window. `CREImporter` normalises the _actor_ verbal-constant table to `-1`
   on import (`CREImporter.js`), which is why `getVerbalConstant`'s own sentinel stays signed.
+- **An IDS value with bit 31 keeps its bits (IDS-HIGH-1, round 132, port deviation).** Upstream reads IDS
+  numbers with `strtosigned<int>` (`IDSImporter.cpp:41`), which clamps 0x80000000 and `state.ids`' 0x80101FEF
+  both to 0x7FFFFFFF. A compiled script holds the full pattern, so `parseIds` keeps it as well.
 - **A producer and its guard must spell the sentinel the same way (INV-8, r2140).** `Actor.Disabled`
   (`Actor.cpp:10245–10262`) answers `fx->Parameter1`/`IsVariable` — unsigned words — and
   `Interface::CanUseItemType` compares that answer with `ieStrRef::INVALID`
