@@ -1,0 +1,238 @@
+// The page around the game: which phase it is in, the status line, menus and the debug drawer.
+// Host chrome only. It shows what the host tells it and never touches engine state (rule 5).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { LOG_LEVEL, mainLogger } from "@grb/engine";
+
+const byId = (id) => document.getElementById(id);
+
+/** The phases of the page. `style.css` decides what each one shows (`body[data-phase]`). */
+export const PHASES = ["welcome", "loading", "menu", "playing", "error"];
+const REFUSAL_SHOWN_MS = 12_000;
+const currentPhase = () => document.body.dataset.phase;
+/** Is there a game on screen, so that a refused folder must not take it away? */
+export const gameOnScreen = () => currentPhase() === "menu" || currentPhase() === "playing";
+
+/** @param {"welcome"|"loading"|"menu"|"playing"|"error"} phase */
+export function setPhase(phase) {
+	if (!PHASES.includes(phase)) throw new Error(`unknown page phase ${phase}`);
+	document.body.dataset.phase = phase;
+	byId("empty").hidden = gameOnScreen();
+}
+
+/** "info", "busy" (still going, or counted) or "error": the colour of the status dot. */
+export function statusTone(message, progress = null) {
+	if (/\b(fail|failed|error|unavailable|could not|cannot)\b/i.test(message)) return "error";
+	return progress !== null || /…$/.test(message) ? "busy" : "info";
+}
+
+/**
+ * The status line, and the step under the title of the loading screen.
+ * @param {string} message
+ * @param {{progress?: number|null, tone?: string}} [options] progress runs from 0 to 1
+ */
+export function setStatus(message, { progress = null, tone = statusTone(message, progress) } = {}) {
+	const status = byId("status");
+	status.textContent = message;
+	status.title = message; // full text when the bar truncates it
+	status.dataset.tone = tone;
+	byId("loading-step").textContent = message;
+	const bar = byId("task-progress");
+	bar.hidden = progress === null;
+	if (progress !== null) bar.value = progress;
+}
+
+/** A folder or address names the game; a path such as "/game" does not. */
+export const gameName = (label) => (/^(\/|https?:)/.test(label) || !label ? "your game" : label);
+
+/** Show the loading screen for a game. */
+export function showLoading(label) {
+	byId("loading-title").textContent = `Opening ${gameName(label)}`;
+	setPhase("loading");
+}
+
+/** Refused before a running game was closed: `code` picks the words in `explainFailure`. */
+export function openRefusal(code, message) {
+	return Object.assign(new Error(message), { code, refused: true });
+}
+
+/**
+ * What went wrong in the player's words. The engine's own message is kept as the detail.
+ * `retry`: whether opening the same place again can help.
+ * @param {any} error
+ * @param {string} [label] the folder or address that was opened
+ */
+export function explainFailure(error, label = "") {
+	const place = gameName(label) === "your game" ? "that location" : `“${label}”`;
+	if (error?.code === "NO_GAME_KEY")
+		return {
+			title: "That isn’t a game folder",
+			text: `There is no chitin.key in ${place}. Choose the folder the game was installed to. The file sits directly inside it, next to the data folder.`,
+			retry: false,
+		};
+	if (error?.code === "NO_PERMISSION")
+		return {
+			title: "The browser needs your permission",
+			text: `Allow this page to read ${place}, then try again. It only reads the files; nothing is uploaded.`,
+			retry: true,
+		};
+	if (error?.name === "NotFoundError")
+		return {
+			title: "The folder has moved",
+			text: `${place} is not where it was. Choose its new location.`,
+			retry: false,
+		};
+	return {
+		title: "The game didn’t start",
+		text: "The files were found, but the engine stopped while opening them. Try again, or check that the installation is complete.",
+		retry: true,
+	};
+}
+
+/** Log a failed open and tell the player. A refusal leaves a running game on screen. */
+export function reportBootFailure(error, label) {
+	const message = error?.message ?? String(error);
+	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
+	const { title, text, retry } = explainFailure(error, label);
+	const before = byId("status").textContent;
+	const shown = error?.refused ? `${title}. ${text}` : `${title}: ${message}`;
+	setStatus(shown, { tone: "error" });
+	if (error?.refused && gameOnScreen()) {
+		// The game goes on, so its own line comes back once the refusal has been read.
+		setTimeout(() => {
+			if (byId("status").textContent === shown) setStatus(before);
+		}, REFUSAL_SHOWN_MS);
+		return;
+	}
+	byId("failure-title").textContent = title;
+	byId("failure-text").textContent = text;
+	byId("failure-detail").textContent = message;
+	// Without a folder picker, trying again is the only thing left to offer.
+	byId("retry").hidden = !retry && "showDirectoryPicker" in window;
+	setPhase("error");
+}
+
+/** A button and its popover. Closes on Escape, focus leaving, an outside click or a second press. */
+export function mountPopover(toggleId, menuId) {
+	const menu = byId(menuId);
+	const toggle = byId(toggleId);
+	if (!menu || !toggle) {
+		mainLogger.warning("Host", "popover markup missing (#{} / #{})", menuId, toggleId);
+		return;
+	}
+	const setOpen = (open) => {
+		menu.hidden = !open;
+		toggle.setAttribute("aria-expanded", String(open));
+	};
+	toggle.addEventListener("click", () => setOpen(menu.hidden));
+	menu.addEventListener("click", (e) => {
+		if (e.target.closest("button")) setOpen(false); // a command was chosen
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
+	});
+	toggle.parentElement.addEventListener("focusout", (e) => {
+		if (e.relatedTarget && !toggle.parentElement.contains(e.relatedTarget)) setOpen(false);
+	});
+	toggle.parentElement.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !menu.hidden) {
+			setOpen(false);
+			toggle.focus();
+		}
+		e.stopPropagation(); // keep game hotkeys out of the popover's controls
+	});
+}
+
+/** Live "%" readouts next to range inputs (`<output for=…>`). */
+export function mountRangeReadouts() {
+	for (const out of document.querySelectorAll("output[for]")) {
+		const input = byId(out.htmlFor.value);
+		if (!input) continue;
+		const sync = () => {
+			out.textContent = `${input.value}%`;
+		};
+		input.addEventListener("input", sync);
+		sync();
+	}
+}
+
+/** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
+ * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
+export function mountDebugDrawer() {
+	const drawer = byId("debug-drawer");
+	const toggle = byId("debug-toggle");
+	if (!drawer || !toggle) {
+		mainLogger.warning("Host", "debug drawer markup missing (#debug-drawer / #debug-toggle)");
+		return;
+	}
+	const KEY = "grb.ui.debugDrawer";
+	const tabs = [...drawer.querySelectorAll("[data-dtab]")];
+	let st = { open: false, tab: "world" };
+	try {
+		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+	} catch (err) {
+		// rule 12: a corrupt/unavailable drawer state resets to the defaults.
+		mainLogger.event(
+			LOG_LEVEL.DEBUG,
+			"Host",
+			{ error: String(err?.message ?? err) },
+			"debug drawer state unreadable; using defaults",
+		);
+	}
+	const apply = () => {
+		drawer.hidden = !st.open;
+		toggle.setAttribute("aria-expanded", String(st.open));
+		for (const b of tabs) {
+			const on = b.dataset.dtab === st.tab;
+			b.classList.toggle("on", on);
+			b.setAttribute("aria-selected", String(on));
+			b.tabIndex = on ? 0 : -1;
+		}
+		for (const p of drawer.querySelectorAll("[data-dpane]")) p.hidden = p.dataset.dpane !== st.tab;
+		try {
+			localStorage.setItem(KEY, JSON.stringify(st));
+		} catch (err) {
+			// rule 12: the drawer still works, the preference just does not survive a reload.
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"debug drawer state not persisted",
+			);
+		}
+	};
+	const set = (patch) => {
+		st = { ...st, ...patch };
+		apply();
+	};
+	toggle.addEventListener("click", () => set({ open: !st.open }));
+	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
+	// so the choice persists like a manual one.
+	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
+	byId("debug-close")?.addEventListener("click", () => {
+		set({ open: false });
+		toggle.focus();
+	});
+	for (const [i, b] of tabs.entries()) {
+		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));
+		b.addEventListener("keydown", (e) => {
+			const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+			if (!step) return;
+			e.stopPropagation(); // the arrows scroll the game map
+			const next = tabs[(i + step + tabs.length) % tabs.length];
+			set({ tab: next.dataset.dtab });
+			next.focus();
+		});
+	}
+	window.addEventListener("keydown", (e) => {
+		if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.target.closest?.("input, select, textarea, [contenteditable]")) return;
+		e.preventDefault();
+		set({ open: !st.open });
+	});
+	// keep game hotkeys from firing while typing in the drawer's fields
+	drawer.addEventListener("keydown", (e) => {
+		if (e.target.closest("input, select, textarea")) e.stopPropagation();
+	});
+	apply();
+}

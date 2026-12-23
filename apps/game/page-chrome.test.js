@@ -1,0 +1,126 @@
+// The page around the game: what each phase says, and that the script and the markup agree.
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+	explainFailure,
+	gameName,
+	openRefusal,
+	PHASES,
+	reportBootFailure,
+	setPhase,
+	setStatus,
+	statusTone,
+} from "./page-chrome.js";
+
+const read = (file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+const html = read("index.html");
+const css = read("style.css");
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+
+/** Just enough of a page: every id of index.html is an element that remembers what it is given. */
+function fakePage(t, phase) {
+	const elements = new Map(
+		ids.map((id) => [id, { id, dataset: {}, textContent: "", hidden: false }]),
+	);
+	const before = [globalThis.document, globalThis.window];
+	globalThis.document = {
+		body: { dataset: { phase } },
+		getElementById: (id) => elements.get(id) ?? null,
+	};
+	globalThis.window = { showDirectoryPicker() {} };
+	t.after(() => {
+		[globalThis.document, globalThis.window] = before;
+	});
+	return (id) => elements.get(id);
+}
+
+test("ids are unique, and every id the host scripts look up is on the page", () => {
+	assert.equal(new Set(ids).size, ids.length, "no id is used twice");
+	for (const file of ["main.js", "page-chrome.js", "lab.js"]) {
+		const asked = [
+			...read(file).matchAll(/(?:getElementById|byId|mountPopover)\("([\w-]+)"(?:, "([\w-]+)")?/g),
+			...read(file).matchAll(/(?:querySelector|\$)\("#([\w-]+)"\)/g),
+		].flatMap((m) => [m[1], m[2]].filter(Boolean));
+		assert.ok(asked.length > 5, `${file}: the lookups were found`);
+		assert.deepEqual(
+			asked.filter((id) => !ids.includes(id)),
+			[],
+			file,
+		);
+	}
+});
+
+test("every icon the page uses is drawn, and every drawn one is used", () => {
+	const used = new Set([...html.matchAll(/href="#(i-[\w-]+)"/g)].map((m) => m[1]));
+	const drawn = new Set([...html.matchAll(/<symbol id="(i-[\w-]+)"/g)].map((m) => m[1]));
+	assert.deepEqual([...used].sort(), [...drawn].sort());
+});
+
+test("a phase shows its own screen, and a game on screen hides them all", (t) => {
+	const el = fakePage(t, "welcome");
+	for (const phase of PHASES) {
+		setPhase(phase);
+		assert.equal(document.body.dataset.phase, phase);
+		assert.equal(el("empty").hidden, phase === "menu" || phase === "playing", phase);
+	}
+	for (const phase of ["welcome", "loading", "error"])
+		assert.ok(css.includes(`[data-phase="${phase}"] #empty > .`), `${phase} has a screen`);
+	assert.throws(() => setPhase("paused"), /unknown page phase/);
+});
+
+test("the status dot tells done, busy and failed apart", () => {
+	assert.equal(statusTone("Main menu"), "info");
+	assert.equal(statusTone("Loading AR0602…"), "busy");
+	assert.equal(statusTone("Copying: 1 of 2 GB", 0.5), "busy");
+	assert.equal(statusTone("Copy failed: disk full"), "error");
+});
+
+test("counted work shows its bar, and the next message takes it away", (t) => {
+	const el = fakePage(t, "playing");
+	setStatus("Copying", { progress: 0.25 });
+	assert.equal(el("task-progress").hidden, false);
+	assert.equal(el("task-progress").value, 0.25);
+	setStatus("Done");
+	assert.equal(el("task-progress").hidden, true);
+});
+
+test("an address is not a name; a folder is", () => {
+	assert.equal(gameName("/game"), "your game");
+	assert.equal(gameName("http://127.0.0.1/bg2"), "your game");
+	assert.equal(gameName(""), "your game");
+	assert.equal(gameName("Baldur's Gate II"), "Baldur's Gate II");
+});
+
+test("a wrong folder names the folder and the missing file, and offers no useless retry", (t) => {
+	const el = fakePage(t, "loading");
+	reportBootFailure(openRefusal("NO_GAME_KEY", "no chitin.key in Saves"), "Saves");
+	assert.equal(document.body.dataset.phase, "error");
+	assert.match(el("failure-text").textContent, /chitin\.key in “Saves”/);
+	assert.equal(el("retry").hidden, true);
+	reportBootFailure(new Error("engine stopped"), "Saves");
+	assert.equal(el("failure-detail").textContent, "engine stopped", "the cause is kept");
+	assert.equal(el("retry").hidden, false);
+});
+
+test("a refused folder leaves the running game on screen, and the line comes back", (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const el = fakePage(t, "playing");
+	setStatus("New campaign");
+	reportBootFailure(openRefusal("NO_GAME_KEY", "no chitin.key in Saves"), "Saves");
+	assert.equal(document.body.dataset.phase, "playing");
+	assert.equal(el("status").dataset.tone, "error");
+	t.mock.timers.tick(12_000);
+	assert.equal(el("status").textContent, "New campaign");
+});
+
+test("a moved folder and a missing permission have their own words", () => {
+	const moved = Object.assign(new Error("gone"), { name: "NotFoundError" });
+	const titles = [
+		explainFailure(moved, "BG2"),
+		explainFailure(openRefusal("NO_PERMISSION", "denied"), "BG2"),
+		explainFailure(new Error("other"), "BG2"),
+	].map(({ title }) => title);
+	assert.equal(new Set(titles).size, 3);
+});

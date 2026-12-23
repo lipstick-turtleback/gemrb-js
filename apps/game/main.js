@@ -1,7 +1,7 @@
 // GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area — the ENGINE draws it.
 // Movies play through the web movie factory (`createWebMovieFactory`) and audio through
-// `createSDLAudio` (:353); the silent device is `NullSound`, not this host. Actors draw through
+// `createSDLAudio` (:360); the silent device is `NullSound`, not this host. Actors draw through
 // the engine's own `CharAnimations`, loaded on the first draw (:1321) — no host-drawn markers.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -100,14 +100,18 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 	if (!saves) list.replaceChildren(saveUnavailable);
 	else
 		list.replaceChildren(
-			...Object.entries(SAVE_RECIPE_GROUPS).flatMap(([group, recipes]) => [
-				make("h4", {}, group),
-				...recipes.map(({ id, about }) => {
-					const name = id[0].toUpperCase() + id.slice(1).replaceAll("-", " ");
-					const link = { href: address(id), target: "_blank", rel: "noopener", title: about };
-					return make("a", link, name, make("small", {}, about));
-				}),
-			]),
+			...Object.entries(SAVE_RECIPE_GROUPS).map(([group, recipes]) =>
+				make(
+					"details",
+					{},
+					make("summary", {}, group, make("small", {}, String(recipes.length))),
+					...recipes.map(({ id, about }) => {
+						const name = id[0].toUpperCase() + id.slice(1).replaceAll("-", " ");
+						const link = { href: address(id), target: "_blank", rel: "noopener", title: about };
+						return make("a", link, name, make("small", {}, about));
+					}),
+				),
+			),
 		);
 	button.onclick = () =>
 		capture().catch((error) => {
@@ -120,114 +124,9 @@ window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
 mountDebugDrawer();
-mountSettingsMenu();
+mountPopover("settings-toggle", "settings-menu");
+mountPopover("game-toggle", "game-menu");
 mountRangeReadouts();
-
-/** Host settings for zoom, shaders and sound. Close on Escape, focus leaving the
- * controls, an outside click or a second press of the toggle. */
-function mountSettingsMenu() {
-	const menu = document.getElementById("settings-menu");
-	const toggle = document.getElementById("settings-toggle");
-	if (!menu || !toggle) {
-		mainLogger.warning("Host", "settings menu markup missing (#settings-menu / #settings-toggle)");
-		return;
-	}
-	const setOpen = (open) => {
-		menu.hidden = !open;
-		toggle.setAttribute("aria-expanded", String(open));
-	};
-	toggle.addEventListener("click", () => setOpen(menu.hidden));
-	document.addEventListener("pointerdown", (e) => {
-		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
-	});
-	toggle.parentElement.addEventListener("focusout", (e) => {
-		if (e.relatedTarget && !toggle.parentElement.contains(e.relatedTarget)) setOpen(false);
-	});
-	toggle.parentElement.addEventListener("keydown", (e) => {
-		if (e.key === "Escape" && !menu.hidden) {
-			setOpen(false);
-			toggle.focus();
-		}
-		e.stopPropagation(); // keep game hotkeys out of the popover's controls
-	});
-}
-
-/** Live "%" readouts next to range inputs (`<output for=…>`). */
-function mountRangeReadouts() {
-	for (const out of document.querySelectorAll("output[for]")) {
-		const input = document.getElementById(out.htmlFor.value);
-		if (!input) continue;
-		const sync = () => {
-			out.textContent = `${input.value}%`;
-		};
-		input.addEventListener("input", sync);
-		sync();
-	}
-}
-
-/** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
- * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
-function mountDebugDrawer() {
-	const drawer = document.getElementById("debug-drawer");
-	const toggle = document.getElementById("debug-toggle");
-	if (!drawer || !toggle) return;
-	const KEY = "grb.ui.debugDrawer";
-	let st = { open: false, tab: "world" };
-	try {
-		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-	} catch (err) {
-		// rule 12: a corrupt/unavailable drawer state resets to the defaults.
-		mainLogger.event(
-			LOG_LEVEL.DEBUG,
-			"Host",
-			{ error: String(err?.message ?? err) },
-			"debug drawer state unreadable; using defaults",
-		);
-	}
-	const apply = () => {
-		drawer.hidden = !st.open;
-		toggle.setAttribute("aria-expanded", String(st.open));
-		for (const b of drawer.querySelectorAll("[data-dtab]")) {
-			const on = b.dataset.dtab === st.tab;
-			b.classList.toggle("on", on);
-			b.setAttribute("aria-selected", String(on));
-		}
-		for (const p of drawer.querySelectorAll("[data-dpane]")) p.hidden = p.dataset.dpane !== st.tab;
-		try {
-			localStorage.setItem(KEY, JSON.stringify(st));
-		} catch (err) {
-			// rule 12: the drawer still works, the preference just does not survive a reload.
-			mainLogger.event(
-				LOG_LEVEL.DEBUG,
-				"Host",
-				{ error: String(err?.message ?? err) },
-				"debug drawer state not persisted",
-			);
-		}
-	};
-	const set = (patch) => {
-		st = { ...st, ...patch };
-		apply();
-	};
-	toggle.addEventListener("click", () => set({ open: !st.open }));
-	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
-	// so the choice persists like a manual one.
-	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
-	document.getElementById("debug-close")?.addEventListener("click", () => set({ open: false }));
-	for (const b of drawer.querySelectorAll("[data-dtab]"))
-		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));
-	window.addEventListener("keydown", (e) => {
-		if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.altKey) return;
-		if (e.target.closest?.("input, select, textarea, [contenteditable]")) return;
-		e.preventDefault();
-		set({ open: !st.open });
-	});
-	// keep game hotkeys from firing while typing in the drawer's fields
-	drawer.addEventListener("keydown", (e) => {
-		if (e.target.closest("input, select, textarea")) e.stopPropagation();
-	});
-	apply();
-}
 
 import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
@@ -275,14 +174,23 @@ import {
 	mountLogPanel,
 	redrawDebugGeometry,
 } from "./log-console.js";
+import {
+	gameName,
+	mountDebugDrawer,
+	mountPopover,
+	mountRangeReadouts,
+	openRefusal,
+	reportBootFailure,
+	setPhase,
+	setStatus,
+	showLoading,
+} from "./page-chrome.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const canvas = document.getElementById("view");
-const statusEl = document.getElementById("status");
-const emptyEl = document.getElementById("empty");
 // The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
 // (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
 // renderer under the same SDL API, `&sdl=software` the software one). It is created at the
@@ -363,6 +271,15 @@ function persistedShaderChoice() {
 }
 
 /**
+ * The filter to start with: `?shader=`, the player's last choice, or sharp bilinear. The frame
+ * rarely fits the screen by a whole factor, and nearest scaling then draws letter strokes at
+ * uneven widths.
+ */
+const firstShader = () =>
+	new URLSearchParams(location.search).get("shader") ??
+	(persistedShaderChoice() || "sharp-bilinear-simple");
+
+/**
  * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
@@ -421,6 +338,7 @@ if (shaderEl) {
 		opt.title = s.url;
 		shaderEl.appendChild(opt);
 	}
+	shaderEl.value = firstShader(); // the settings tell the truth before a game is open
 	shaderEl.onchange = () => {
 		applyShaderPost(shaderEl.value);
 	};
@@ -429,23 +347,6 @@ if (shaderEl) {
 const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const time = createTimeService();
-
-const setStatus = (msg) => {
-	statusEl.textContent = msg;
-	statusEl.title = msg; // full text when the bar truncates it
-	// Tone for the status pill only (host chrome); the message itself is unchanged.
-	statusEl.dataset.tone = /\b(fail|failed|error|unavailable|could not|cannot)\b/i.test(msg)
-		? "error"
-		: /…$/.test(msg)
-			? "busy"
-			: "info";
-};
-
-function reportBootFailure(error) {
-	const message = error?.message ?? String(error);
-	setStatus(`boot failed: ${message}`);
-	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
-}
 
 /** Audio output: SDL2 + SDL_mixer (@grb/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
  * driver (rule 23). The AudioContext may start suspended until a user gesture; resume it on
@@ -498,6 +399,7 @@ let activeKeyboard = null;
 let activeTeardown = null;
 
 async function boot(gameFilesystem, label, source = {}) {
+	showLoading(label);
 	activeKeyboard?.abort();
 	activeTeardown?.(); // stop the previous boot's frame loop + observers (H-1)
 	activeTeardown = null;
@@ -554,10 +456,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon
 	// as the video mode is set, so the start menu, chargen and loading screens are
 	// post-processed too (the chain draws on its own frame tick, shader-post.js).
-	// Until the player chooses, sharp bilinear: the frame rarely fits the screen by a whole
-	// factor, and nearest scaling then draws letter strokes at uneven widths.
-	const initialShader =
-		params.get("shader") ?? (persistedShaderChoice() || "sharp-bilinear-simple");
+	const initialShader = firstShader();
 	if (!shaderPost && initialShader && initialShader !== "off") {
 		if (shaderEl) shaderEl.value = initialShader;
 		await applyShaderPost(initialShader);
@@ -571,7 +470,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	loadButton.disabled = true;
 	saveButton.disabled = true;
 	saveButton.onclick = null;
-	setStatus(`booting ${label}…`);
+	setStatus("Reading the game files…");
 	let saves = null;
 	let saveUnavailable = "Browser storage is unavailable";
 	if (navigator.storage?.getDirectory) {
@@ -730,6 +629,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		};
 	}
 	offerImport(label); // the browser-storage copy offer (CachedFilesystem sources only)
+	if (source.imported) playCopyButton.hidden = true; // already playing it
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
 	await Promise.all(
@@ -804,7 +704,7 @@ async function boot(gameFilesystem, label, source = {}) {
 					key,
 					err?.message ?? err,
 				);
-				setStatus(`area ${key} failed: ${err?.message ?? err}`);
+				setStatus(`Area ${key} failed: ${err?.message ?? err}`);
 			});
 		}
 		return "pending";
@@ -993,7 +893,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const scenario = params.get("scenario");
 	if (scenario) {
 		if (!saves) throw new Error(`scenario ${scenario}: ${saveUnavailable}`);
-		setStatus(`building ${scenario}…`);
+		setStatus(`Preparing ${scenario}…`);
 		const slot = await buildDebugSave(eng, saves, scenario);
 		const url = new URL(location.href);
 		for (const key of ["scenario", "area", "debug", "hero", "campaign"])
@@ -1029,14 +929,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				blackPits: params.get("campaign") === "blackpits",
 				startArea,
 				onSaveQueued: () => {
-					setStatus("loading saved campaign…");
+					setStatus("Loading the saved campaign…");
 					markSavedCampaign(eng.guiScriptSvc(), worldMap);
 				},
 			}),
 		);
 	}
-	setStatus(pregame ? "start menu…" : "dev entry…");
-	emptyEl.hidden = true;
+	setStatus(pregame ? "Main menu" : "Starting the game…");
+	setPhase("menu");
 	let entry;
 	try {
 		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
@@ -1050,12 +950,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!entry || keyboard.signal.aborted) {
 			preparedHud.manager.dispose();
 			eng.cache.dispose();
-			if (!keyboard.signal.aborted) emptyEl.hidden = false;
+			if (!keyboard.signal.aborted) setPhase("welcome");
 		}
 	}
 	if (keyboard.signal.aborted) return;
 	if (!entry) {
 		setStatus("Campaign closed");
+		if (lastOpened) offerResume(lastOpened.label, lastOpened.open);
 		return;
 	}
 	const loadedCampaign = entry.saved;
@@ -1085,7 +986,7 @@ async function boot(gameFilesystem, label, source = {}) {
 					? "New campaign"
 					: "New campaign · provisional fighter (?chargen=0)";
 	const party = eng.game.pcs;
-	setStatus(`loading ${areaName}…`);
+	setStatus(`Loading ${areaName}…`);
 
 	const vp = gc.viewport;
 	gc.setFrameSize(frameWidth, frameHeight);
@@ -1941,7 +1842,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	drawWorld();
 
-	emptyEl.hidden = true;
+	setPhase("playing");
 	setStatus(`${campaignLabel} · ${areaName}`);
 	mountLab({
 		signal: keyboard.signal,
@@ -1995,7 +1896,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	async function swapToArea(ref) {
 		swapping = true;
 		try {
-			setStatus(`entering ${ref}…`);
+			setStatus(`Entering ${ref}…`);
 			const newMap = eng.game.getCurrentArea();
 			const view = preparedViews.get(ref.toUpperCase()) ?? (await prepareArea(ref));
 			cleanupSprites(); // free the previous area's decoded frames
@@ -2234,7 +2135,8 @@ function withCache(fs, namespace) {
 // One-time import: copy the whole install into OPFS (CachedFilesystem.importAll), so later
 // sessions boot from the browser copy alone (ImportedFilesystem) — no folder, no network.
 const importButton = document.getElementById("import-game");
-const playImportedButton = document.getElementById("play-imported");
+const playImportedButton = document.getElementById("play-imported"); // welcome screen
+const playCopyButton = document.getElementById("play-copy"); // Game menu
 const gb = (n) => `${(n / 1e9).toFixed(2)} GB`;
 /** Offer the import once a game booted through the cache (called from boot()). */
 function offerImport(label) {
@@ -2248,13 +2150,15 @@ function offerImport(label) {
 				label,
 				onProgress: (p) =>
 					setStatus(
-						`copying game into browser… ${p.done}/${p.total} files, ${gb(p.bytes)} of ${gb(p.totalBytes)}`,
+						`Copying the game into this browser: ${gb(p.bytes)} of ${gb(p.totalBytes)}, ${p.done} of ${p.total} files`,
+						{ progress: p.totalBytes ? p.bytes / p.totalBytes : 0 },
 					),
 			});
 			setStatus(
-				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “Play copy”`,
+				`Game copied into this browser: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""}. Start it from the Game menu`,
 			);
 			importButton.hidden = true;
+			await offerImported();
 		} catch (err) {
 			// rule 12: the status bar is not the dev console — a failed copy names its cause there
 			// too, or the only trace is a message the user cannot copy out of the page.
@@ -2263,7 +2167,7 @@ function offerImport(label) {
 				"Copying the game into browser storage failed: {}",
 				err?.message ?? err,
 			);
-			setStatus(`copy failed: ${err.message}`);
+			setStatus(`Copy failed: ${err.message}`);
 		} finally {
 			importButton.disabled = false;
 		}
@@ -2276,43 +2180,92 @@ async function offerImported() {
 	);
 	const latest = imports[0];
 	if (!latest) return;
-	playImportedButton.hidden = false;
-	playImportedButton.setAttribute("aria-label", `Play browser copy of ${latest.label}`);
-	playImportedButton.title = `Play from browser copy: ${latest.label} — ${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
-	playImportedButton.onclick = () =>
-		boot(
-			new ImportedFilesystem(latest.namespace, { encoded: true }),
-			`${latest.label} (browser copy)`,
-			{ imported: latest.namespace },
-		).catch(reportBootFailure);
+	const about = `${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? "earlier"}`;
+	for (const button of [playImportedButton, playCopyButton]) {
+		button.hidden = false;
+		button.title = `${latest.label}: ${about}`;
+		button.onclick = () => launch(latest.label, () => openImported(latest));
+	}
+}
+const openImported = (copy) =>
+	openGame(new ImportedFilesystem(copy.namespace, { encoded: true }), copy.label, {
+		imported: copy.namespace,
+	});
+
+/** The last game this page tried to open, for "Try again" and "Continue". */
+let lastOpened = null;
+/** Every way into a game goes through here, so every failure is reported the same way. */
+async function launch(label, open) {
+	const attempt = { label, open };
+	lastOpened = attempt;
+	try {
+		await open();
+	} catch (error) {
+		if (lastOpened === attempt) reportBootFailure(error, attempt.label);
+		else mainLogger.debug("Boot", "Closed game failed: {}", error?.message ?? error);
+	}
+}
+/** Refuse a folder that holds no game before the running one is closed. */
+async function openGame(filesystem, label, source) {
+	if (!(await filesystem.exists("chitin.key")))
+		throw openRefusal("NO_GAME_KEY", `no chitin.key in ${label}`);
+	await boot(filesystem, label, source);
+}
+/** Open a folder handle; the browser may ask the player to allow reading it. */
+async function openFolder(dir) {
+	const mode = { mode: "read" };
+	if (
+		(await dir.queryPermission(mode)) !== "granted" &&
+		(await dir.requestPermission(mode)) !== "granted"
+	)
+		throw openRefusal("NO_PERMISSION", `reading ${dir.name} was not allowed`);
+	await openGame(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
+}
+/** The welcome screen's first choice: the game played last, one click away. */
+function offerResume(label, open) {
+	const button = document.getElementById("resume");
+	button.querySelector(".lbl").textContent = `Continue with ${gameName(label)}`;
+	button.onclick = () => launch(label, open);
+	button.hidden = false;
 }
 
-async function openGameFolder() {
+async function chooseGameFolder() {
 	if (!("showDirectoryPicker" in window)) {
-		const message =
-			"Folder access unavailable. Use Chrome or Edge on desktop, or open ?game=<url>.";
+		const message = "Folder access unavailable. Use Chrome or Edge on a computer.";
 		mainLogger.warning("Host", message);
 		setStatus(message);
 		return;
 	}
+	let dir;
 	try {
-		const dir = await window.showDirectoryPicker({ mode: "read" });
-		// best-effort persistence: the folder handle is re-pickable, but the failure is named
-		await saveHandle(dir).catch((err) =>
-			mainLogger.event(
-				LOG_LEVEL.DEBUG,
-				"Host",
-				{ error: String(err?.message ?? err) },
-				"folder handle not persisted",
-			),
-		);
-		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
-	} catch (err) {
-		if (err?.name !== "AbortError") reportBootFailure(err);
+		dir = await window.showDirectoryPicker({ id: "game", mode: "read" });
+	} catch (error) {
+		if (error?.name === "AbortError") mainLogger.debug("Host", "folder picker closed");
+		else reportBootFailure(error);
+		return;
 	}
+	await launch(dir.name, async () => {
+		// Remember the folder only if it holds a game. The failure is named, never fatal: it
+		// can be picked again.
+		if (await new WebFilesystem(dir).exists("chitin.key"))
+			await saveHandle(dir).catch((err) =>
+				mainLogger.event(
+					LOG_LEVEL.DEBUG,
+					"Host",
+					{ error: String(err?.message ?? err) },
+					"folder handle not persisted",
+				),
+			);
+		await openFolder(dir);
+	});
 }
-document.getElementById("pick").addEventListener("click", openGameFolder);
-document.getElementById("start-folder").addEventListener("click", openGameFolder);
+for (const id of ["pick", "start-folder", "failure-folder"])
+	document.getElementById(id).addEventListener("click", chooseGameFolder);
+document.getElementById("retry").addEventListener("click", () => {
+	if (lastOpened) void launch(lastOpened.label, lastOpened.open);
+	else location.reload();
+});
+if (!("showDirectoryPicker" in window)) document.body.classList.add("no-folders");
 
 const startupParams = new URLSearchParams(location.search);
 const gameUrl = startupParams.get("game");
@@ -2326,46 +2279,39 @@ offerImported().catch((err) =>
 	),
 );
 if (imported) {
-	ImportedFilesystem.list()
-		.then((copies) => {
-			const copy = copies.find(({ namespace }) => namespace === imported);
-			if (!copy) throw new Error("The selected browser copy is unavailable");
-			return boot(
-				new ImportedFilesystem(copy.namespace, { encoded: true }),
-				`${copy.label} (browser copy)`,
-				{ imported: copy.namespace },
-			);
-		})
-		.catch(reportBootFailure);
+	showLoading("");
+	void launch("", async () => {
+		const copy = (await ImportedFilesystem.list()).find(({ namespace }) => namespace === imported);
+		if (!copy) throw new Error("The selected browser copy is unavailable");
+		lastOpened.label = copy.label;
+		await openImported(copy);
+	});
 } else if (gameUrl) {
-	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, { game: gameUrl }).catch(
-		reportBootFailure,
+	showLoading(gameUrl);
+	void launch(gameUrl, () =>
+		openGame(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, { game: gameUrl }),
 	);
 } else if ("indexedDB" in window) {
-	// No ?game= — recover a previously picked folder so the zone dropdown's reload
-	// keeps working in picked-folder mode. Permission may need a fresh user gesture.
+	// No ?game= — recover a previously picked folder so the zone dropdown's reload keeps
+	// working in picked-folder mode. Reading it again may need the player's click.
 	loadHandle()
 		.then(async (handle) => {
-			if (!handle) return;
-			let perm = await handle.queryPermission({ mode: "read" });
-			if (perm !== "granted")
-				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
-			if (perm === "granted")
-				await boot(
-					withCache(new WebFilesystem(handle), `folder:${handle.name}`),
-					handle.name,
-				).catch(reportBootFailure);
-			else setStatus("picked folder needs re-opening (permission) — use Open");
+			if (!handle) return setPhase("welcome");
+			if ((await handle.queryPermission({ mode: "read" })) === "granted")
+				return launch(handle.name, () => openFolder(handle));
+			offerResume(handle.name, () => openFolder(handle));
+			setPhase("welcome");
 		})
-		.catch((err) =>
+		.catch((err) => {
+			setPhase("welcome");
 			mainLogger.event(
 				LOG_LEVEL.ERROR,
 				"Host",
 				{ error: String(err?.message ?? err) },
 				"re-opening the saved folder failed",
-			),
-		);
-}
+			);
+		});
+} else setPhase("welcome");
 
 // Dev live-reload: scripts/server.mjs pushes an SSE "change" after each esbuild rebuild.
 if (typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__) {

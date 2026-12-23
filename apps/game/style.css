@@ -1,34 +1,38 @@
-/* Minimal host chrome; original game art stays on canvas. GPL-2.0-or-later.
-   Dark-only by design: the bar frames a game viewport, so it stays a quiet frame. */
+/* The page around the game; everything inside the picture is drawn by the engine.
+   GPL-2.0-or-later. Dark only by design: a quiet frame for a dark game.
+   `body[data-phase]` (page-chrome.js) says what is shown: welcome, loading, menu, playing, error. */
 :root {
 	color-scheme: dark;
+	--night: #0a141c; /* the top of dusk.svg's sky */
+	--bar: #10191f;
+	--panel: #141e25;
+	--raised: #1b2830;
+	--hover: #243540;
+	--active: #2d414d;
+	--field: #0c1419;
+	--line: #263640;
+	--line-strong: #3a4e5a;
+	--text: #e8ecec;
+	--muted: #a3b3ba;
+	--cream: #fff1d6;
+	--accent: #edc68a;
+	--accent-hover: #ffdaa0;
+	--accent-ink: #1a1408;
+	--ok: #7fbf8a;
+	--warn: #e0b35a;
+	--err: #ff9d8a;
+	--radius: 7px;
+	--bar-h: 46px;
+	--shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	--display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 	font:
 		14px / 1.5 system-ui,
 		-apple-system,
 		"Segoe UI",
 		sans-serif;
 	color: var(--text);
-	background: #000;
-	--bg-bar: #11191e;
-	--bg-raised: #1c2027;
-	--bg-hover: #262b34;
-	--bg-active: #2f3540;
-	--bg-input: #0d0f13;
-	--panel: rgba(18, 21, 26, 0.97);
-	--border: #2c323c;
-	--border-strong: #3c4350;
-	--text: #e4e6ea;
-	--muted: #a5b1bc;
-	--faint: #5f6774;
-	--accent: #edc68a;
-	--accent-hover: #ffdaa0;
-	--accent-ink: #1a1408;
-	--ok: #7fbf8a;
-	--warn: #e0b35a;
-	--err: #e57373;
-	--radius: 7px;
-	--bar-h: 42px;
-	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	background: var(--night);
 }
 * {
 	box-sizing: border-box;
@@ -40,118 +44,44 @@ body {
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
 	overflow: hidden;
-	background: #000;
 }
 [hidden] {
 	display: none !important;
 }
-
-/* ───────────── top bar ───────────── */
-header {
-	position: relative;
-	z-index: 20;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-height: var(--bar-h);
-	padding: 5px 10px;
-	background: var(--bg-bar);
-	border-bottom: 1px solid var(--border);
-	box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
-}
-.brand {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	color: var(--accent);
-	padding-right: 12px;
-	border-right: 1px solid var(--border-strong);
-}
-h1 {
-	margin: 0;
-	font-size: 15px;
-	font-weight: 700;
-	letter-spacing: -0.2px;
-	white-space: nowrap;
-	color: #f0e6d2;
-}
-h1 span {
-	color: var(--accent);
-	font-weight: 500;
-}
-
-/* Keep progress readable even when both sets of controls are visible. */
-#status {
-	flex: 1;
-	min-width: 0;
-	padding-left: 15px;
-	position: relative;
-	color: var(--muted);
-	font-size: 12px;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	overflow: hidden;
-}
-#status::before {
-	content: "";
+.symbols {
 	position: absolute;
-	left: 0;
-	top: 6px;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--faint);
 }
-#status[data-tone="info"]::before {
-	background: var(--ok);
-}
-#status[data-tone="busy"]::before {
-	background: var(--warn);
-	animation: pulse 1.2s ease-in-out infinite;
-}
-#status[data-tone="error"] {
-	color: var(--err);
-}
-#status[data-tone="error"]::before {
-	background: var(--err);
-}
-@keyframes pulse {
-	50% {
-		opacity: 0.3;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	#status[data-tone="busy"]::before {
-		animation: none;
-	}
+fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-inline-size: 0;
 }
 
-.toolbar {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-#topbar:has(#status[data-tone="error"]) {
-	flex-wrap: wrap;
-}
-#status[data-tone="error"] {
-	order: 3;
-	flex-basis: 100%;
-	white-space: normal;
-	overflow-wrap: anywhere;
-	max-height: 20dvh;
-	overflow-y: auto;
-}
-.tools {
-	margin-left: auto;
-}
-.dd-field:has(select:disabled),
-body:has(#areas:disabled) :is(#load-game, #save-game):disabled {
+/* ───────────── phases ───────────── */
+body:not([data-phase="menu"], [data-phase="playing"]) .in-game,
+body:not([data-phase="playing"]) :is(.while-playing, .row:has(#zoom)) {
 	display: none;
 }
+#empty > section {
+	display: none;
+}
+[data-phase="welcome"] #empty > .welcome,
+[data-phase="loading"] #empty > .loading,
+[data-phase="error"] #empty > .failure {
+	display: block;
+}
+/* The screen under the bar says it in full; the line stays for screen readers. */
+body:not([data-phase="menu"], [data-phase="playing"]) #status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
 
-/* shared control look */
+/* ───────────── controls ───────────── */
 button,
 select,
 input {
@@ -164,127 +94,33 @@ button {
 }
 .ico {
 	flex: none;
-	width: 16px;
-	height: 16px;
+	width: 17px;
+	height: 17px;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.8;
+	stroke-width: 1.7;
 	stroke-linecap: round;
 	stroke-linejoin: round;
-}
-.toolbar button {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	height: 30px;
-	padding: 0 10px;
-	font-size: 12.5px;
-	font-weight: 500;
-	color: var(--text);
-	background: transparent;
-	border: 1px solid transparent;
-	border-radius: var(--radius);
-	transition:
-		background-color 0.12s,
-		border-color 0.12s,
-		color 0.12s;
-}
-.toolbar button:hover:not(:disabled) {
-	background: var(--bg-hover);
-}
-.toolbar button:active:not(:disabled) {
-	background: var(--bg-active);
-}
-.toolbar button.primary {
-	color: var(--accent-ink);
-	font-weight: 600;
-	background: var(--accent);
-}
-.toolbar button.primary:hover:not(:disabled) {
-	background: var(--accent-hover);
-}
-.toolbar .icon-btn {
-	border-color: var(--border);
-	background: var(--bg-raised);
-}
-.toolbar .icon-btn[aria-expanded="true"] {
-	color: var(--accent);
-	border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-	background: color-mix(in srgb, var(--accent) 10%, var(--bg-raised));
 }
 button:disabled,
 select:disabled,
 input:disabled {
-	opacity: 0.4;
+	opacity: 0.45;
 	cursor: default;
 }
-:is(button, select, input, summary):focus-visible {
+:is(button, select, input, summary, a):focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
-
-/* With a game open, opening another is a secondary action. */
-body:has(#areas:enabled) #pick:not(:hover) {
+:is(.popover, .dd-pane) :is(select, input:not([type="checkbox"], [type="range"])) {
+	width: 100%;
+	min-width: 0;
+	height: 34px;
+	padding: 0 9px;
 	color: var(--text);
-	font-weight: 500;
-	background: transparent;
-}
-
-kbd {
-	font:
-		10.5px var(--mono),
-		monospace;
-	padding: 0 4px;
-	line-height: 15px;
-	color: var(--muted);
-	border: 1px solid var(--border-strong);
-	border-bottom-width: 2px;
-	border-radius: 4px;
-}
-
-.toolbar kbd {
-	margin-left: 2px;
-}
-
-/* View & sound popover */
-.popover {
-	position: absolute;
-	top: calc(100% + 8px);
-	right: 8px;
-	max-width: calc(100vw - 16px);
-	max-height: calc(100dvh - 120px);
-	overflow: auto;
-	z-index: 30;
-	width: 280px;
-	padding: 6px 14px 14px;
-	background: var(--panel);
-	border: 1px solid var(--border-strong);
-	border-radius: 10px;
-	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-}
-.popover h3,
-.dd-pane h3 {
-	margin: 10px 0 6px;
-	font-size: 10.5px;
-	font-weight: 600;
-	letter-spacing: 0.09em;
-	text-transform: uppercase;
-	color: var(--muted);
-}
-.popover .row {
-	display: grid;
-	grid-template-columns: 60px minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 10px;
-	min-height: 34px;
-	font-size: 13px;
-	color: var(--muted);
-}
-.popover output {
-	min-width: 38px;
-	text-align: right;
-	font: 12px var(--mono);
-	color: var(--text);
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: 6px;
 }
 input[type="range"] {
 	width: 100%;
@@ -292,91 +128,433 @@ input[type="range"] {
 	accent-color: var(--accent);
 }
 
-.popover select {
-	grid-column: 2 / -1;
-	min-width: 0;
-	color: var(--text);
-	background: var(--bg-raised);
-	padding: 5px;
-	border: 1px solid var(--border-strong);
-	border-radius: 5px;
+/* A setting with a switch at its end. */
+.dd-check {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 32px;
+	font-size: 13px;
+	cursor: pointer;
 }
-.popover h3 {
+.dd-check small {
+	display: block;
+	font-size: 12px;
+	color: var(--muted);
+}
+.dd-check input {
+	appearance: none;
+	flex: none;
+	position: relative;
+	width: 34px;
+	height: 20px;
+	margin: 0;
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: 999px;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+.dd-check input::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 12px;
+	height: 12px;
+	background: var(--muted);
+	border-radius: 50%;
+	transition: transform 0.15s;
+}
+.dd-check input:checked {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+.dd-check input:checked::after {
+	background: var(--accent-ink);
+	transform: translateX(14px);
+}
+
+/* ───────────── top bar ───────────── */
+#topbar {
+	position: relative;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	gap: 6px 14px;
+	min-height: var(--bar-h);
+	padding: 6px 10px 6px 14px;
+	background: var(--bar);
+	border-bottom: 1px solid var(--line);
+}
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	color: var(--accent);
 }
-
-/* Retain accessible names when reducing secondary actions to icons. */
-@media (max-width: 1400px) {
-	#import-game .lbl,
-	.toolbar kbd {
-		position: absolute;
-		clip-path: inset(50%);
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-	}
+h1 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: -0.2px;
+	white-space: nowrap;
+	color: var(--cream);
 }
-@media (max-width: 1200px) {
-	#play-imported .lbl {
-		position: absolute;
-		clip-path: inset(50%);
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-	}
+h1 span {
+	color: var(--accent);
+	font-weight: 500;
 }
-@media (max-width: 1050px) {
-	.toolbar button:not(#pick) .lbl {
-		position: absolute;
-		clip-path: inset(50%);
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-	}
-	header,
-	.toolbar {
-		gap: 4px;
-	}
-	header {
-		padding: 6px 8px;
-	}
-	.toolbar button {
-		padding: 0 8px;
-	}
-	.brand {
-		padding-right: 8px;
-	}
+.toolbar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
 }
-@media (max-width: 800px) {
-	header {
-		flex-wrap: wrap;
-		min-height: 0;
-	}
-	#status {
-		order: 3;
-		flex-basis: 100%;
-	}
-	.brand h1 {
-		display: none;
-	}
+.tools {
+	margin-left: auto;
 }
-@media (max-width: 640px) {
-	.tools {
-		flex: auto;
-		justify-content: flex-end;
-	}
+.toolbar > button,
+.menu > button {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 34px;
+	padding: 0 11px;
+	font-weight: 500;
+	background: transparent;
+	border: 0;
+	border-radius: var(--radius);
+	transition: background-color 0.12s;
 }
-@media (max-width: 390px) {
-	.brand {
-		display: none;
-	}
+.toolbar > button:hover:not(:disabled),
+.menu > button:hover {
+	background: var(--raised);
 }
-@media (max-width: 350px) {
-	.toolbar button {
-		padding: 0 6px;
-	}
+.toolbar > button:active:not(:disabled),
+.menu > button:active {
+	background: var(--active);
+}
+.toolbar button[aria-expanded="true"] {
+	color: var(--accent);
+	background: var(--raised);
+}
+#game-toggle {
+	gap: 3px;
+	padding-right: 6px;
 }
 
+#status {
+	flex: 1;
+	min-width: 0;
+	position: relative;
+	padding-left: 17px;
+	color: var(--muted);
+	font-size: 13px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+#status::before {
+	content: "";
+	position: absolute;
+	left: 1px;
+	top: 0.75em;
+	translate: 0 -50%;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+#status[data-tone="busy"]::before {
+	background: var(--warn);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+#status[data-tone="error"]::before {
+	background: var(--err);
+}
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+/* An error is read in full, on its own line. */
+#topbar:has(#status[data-tone="error"]) {
+	flex-wrap: wrap;
+}
+#status[data-tone="error"] {
+	order: 3;
+	flex-basis: 100%;
+	color: var(--err);
+	white-space: normal;
+	overflow-wrap: anywhere;
+	max-height: 20dvh;
+	overflow-y: auto;
+}
+#task-progress {
+	appearance: none;
+	position: absolute;
+	inset: auto 0 -1px;
+	width: 100%;
+	height: 2px;
+	border: 0;
+	background: var(--line);
+}
+#task-progress::-webkit-progress-bar {
+	background: var(--line);
+}
+#task-progress::-webkit-progress-value {
+	background: var(--accent);
+}
+
+/* ───────────── popovers ───────────── */
+.popover {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 10px;
+	z-index: 30;
+	width: 330px;
+	max-width: calc(100vw - 20px);
+	max-height: calc(100dvh - 120px);
+	overflow: auto;
+	padding: 6px 16px 16px;
+	background: var(--panel);
+	border: 1px solid var(--line-strong);
+	border-radius: 10px;
+	box-shadow: var(--shadow);
+}
+:is(.popover, .dd-pane) h3 {
+	margin: 12px 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--cream);
+}
+.popover .row {
+	display: grid;
+	grid-template-columns: 58px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	font-size: 13px;
+}
+.popover .row select {
+	grid-column: 2 / -1;
+}
+.popover output {
+	min-width: 38px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+}
+.commands {
+	right: auto;
+	left: 10px;
+	width: 320px;
+	padding: 6px;
+}
+.commands button {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+	padding: 9px 10px;
+	text-align: left;
+	font-weight: 500;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+}
+.commands .ico {
+	margin-top: 1px;
+	color: var(--accent);
+}
+.commands button:hover:not(:disabled) {
+	background: var(--hover);
+}
+.commands small {
+	display: block;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--muted);
+}
+
+/* ───────────── welcome, loading and error screens ───────────── */
+#empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-rows: minmax(max-content, 1fr) auto;
+	align-items: center;
+	overflow: auto;
+	padding: 32px clamp(24px, 7vw, 120px) 0;
+	/* The shade on the left keeps the words readable where they cross the mountains. */
+	background:
+		linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.62) 34%, transparent 58%),
+		var(--night) url("./dusk.svg") 72% 100% / cover no-repeat;
+	/* above the shader overlay (.shader-post, z-index 4): a post-processed frame of
+	   the idle canvas must never cover the welcome screen */
+	z-index: 5;
+}
+#empty > section {
+	max-width: 460px;
+	padding-bottom: 9vh;
+}
+#empty h2 {
+	margin: 0 0 16px;
+	font: 400 clamp(34px, 4.4vw, 56px) / 1.08 var(--display);
+	letter-spacing: -0.015em;
+	color: var(--cream);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+#empty p {
+	margin: 0;
+	font-size: 16px;
+	color: #d5dfe0;
+	text-wrap: pretty;
+}
+#empty code {
+	font: 0.92em var(--mono);
+	color: var(--accent-hover);
+	overflow-wrap: anywhere;
+}
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 28px 0 18px;
+}
+.choices button {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	max-width: 100%;
+	padding: 10px 20px;
+	text-align: left;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--accent-ink);
+	background: var(--accent);
+	border: 1px solid transparent;
+	border-radius: 8px;
+	transition: background-color 0.12s;
+}
+.choices button:hover {
+	background: var(--accent-hover);
+}
+/* The first choice on offer is the main one; the others step back. */
+.choices button:not([hidden]) ~ button {
+	color: var(--cream);
+	background: rgb(10 20 28 / 0.55);
+	border-color: rgb(255 241 214 / 0.35);
+}
+.choices button:not([hidden]) ~ button:hover {
+	background: rgb(10 20 28 / 0.85);
+	border-color: var(--accent);
+}
+#empty .hint {
+	font-size: 14px;
+}
+#empty details {
+	margin-top: 12px;
+	font-size: 14px;
+}
+#empty summary {
+	width: fit-content;
+	color: var(--accent);
+	cursor: pointer;
+	border-radius: 4px;
+}
+#empty summary:hover {
+	color: var(--accent-hover);
+}
+#empty details p {
+	margin-top: 8px;
+	padding: 12px 14px;
+	font-size: 14px;
+	background: rgb(10 20 28 / 0.82);
+	border-radius: 8px;
+}
+#empty .notice {
+	display: none;
+	margin: 24px 0 14px;
+	padding: 12px 14px;
+	color: var(--cream);
+	background: rgb(10 20 28 / 0.82);
+	border-radius: 8px;
+}
+.no-folders #empty .notice {
+	display: block;
+}
+.no-folders :is(#start-folder, #failure-folder, #pick, .hint, .welcome details) {
+	display: none;
+}
+.loading-bar {
+	width: min(320px, 100%);
+	height: 3px;
+	margin: 26px 0 14px;
+	overflow: hidden;
+	background: rgb(255 241 214 / 0.18);
+	border-radius: 3px;
+}
+.loading-bar::before {
+	content: "";
+	display: block;
+	width: 35%;
+	height: 100%;
+	background: var(--accent);
+	border-radius: 3px;
+	animation: slide 1.5s ease-in-out infinite alternate;
+}
+@keyframes slide {
+	to {
+		transform: translateX(186%);
+	}
+}
+#empty footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 24px;
+	padding: 14px 0 18px;
+	font-size: 13px;
+	color: #c2ced1;
+}
+#empty nav {
+	display: flex;
+	gap: 20px;
+}
+#empty footer a {
+	color: inherit;
+	text-underline-offset: 3px;
+}
+#empty footer a:hover {
+	color: var(--accent-hover);
+}
+
+/* ───────────── the picture ───────────── */
+#stage {
+	position: relative;
+	min-height: 0;
+	overflow: hidden;
+	background: #000;
+	/* The engine renders a fixed video frame (main.js videoMode); the host
+	   letterboxes it and scales it smoothly to whatever viewport it has. */
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+#view {
+	display: block;
+	image-rendering: auto;
+	outline: none;
+	/* The engine draws the arrow itself (WindowManager::DrawCursor,
+	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden
+	   over the game surface. DOM panes keep the browser arrow: they are the host's
+	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
+	cursor: none;
+}
 /* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
    Pointer events pass through to the game canvas; sits above the world raster but
    below the debug drawer (15+). */
@@ -386,285 +564,9 @@ input[type="range"] {
 	z-index: 4;
 	image-rendering: auto;
 }
-
-/* ───────────── debug drawer (main.js mountDebugDrawer) ─────────────
-   Docked right of the stage, left of the party column (--party-w). */
-#debug-drawer {
-	position: absolute;
-	top: 0;
-	right: var(--party-w, 0px);
-	bottom: var(--dock-h, 0px);
-	z-index: 15;
-	width: min(348px, 100%);
-	display: flex;
-	flex-direction: column;
-	background: var(--panel);
-	border-left: 1px solid var(--border);
-	box-shadow: -10px 0 28px rgba(0, 0, 0, 0.55);
-	backdrop-filter: blur(6px);
-}
-.dd-head {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 10px 10px 10px 14px;
-	border-bottom: 1px solid var(--border);
-}
-.dd-head strong {
-	font-size: 13px;
-	font-weight: 600;
-	color: #f0e6d2;
-}
-/* segmented tab control */
-.dd-tabs {
-	flex: 1;
-	display: flex;
-	gap: 2px;
-	padding: 2px;
-	background: var(--bg-input);
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-}
-.dd-tabs button {
-	flex: 1;
-	height: 26px;
-	padding: 0;
-	font-size: 12px;
-	font-weight: 500;
-	color: var(--muted);
-	background: transparent;
-	border: 0;
-	border-radius: 5px;
-}
-.dd-tabs button:hover {
-	color: var(--text);
-}
-.dd-tabs button.on {
-	color: var(--text);
-	background: var(--bg-active);
-	box-shadow: inset 0 -2px 0 var(--accent);
-}
-.dd-close {
-	flex: none;
-	width: 28px;
-	height: 28px;
-	padding: 0;
-	font-size: 18px;
-	line-height: 1;
-	color: var(--muted);
-	background: transparent;
-	border: 0;
-	border-radius: 6px;
-}
-.dd-close:hover {
-	color: var(--text);
-	background: var(--bg-hover);
-}
-.dd-pane {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding: 12px;
-	overflow-y: auto;
-	scrollbar-width: thin;
-}
-.dd-card {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: 4px 12px 12px;
-	background: var(--bg-raised);
-	border: 1px solid var(--border);
-	border-radius: 9px;
-}
-.dd-pane h3 small {
-	margin-left: 4px;
-	font-weight: 400;
-	letter-spacing: 0;
-	text-transform: none;
-	color: var(--muted);
-}
-.dd-pane code {
-	font: 11px var(--mono);
-	color: var(--muted);
-}
-.dd-pane button {
-	padding: 6px 10px;
-	background: var(--bg-hover);
-	border: 1px solid var(--border-strong);
-	border-radius: 6px;
-}
-.dd-pane button:hover:not(:disabled) {
-	background: var(--bg-active);
-}
-.dd-pane select,
-.dd-pane input:not([type="checkbox"]) {
-	width: 100%;
-	min-width: 0;
-	height: 32px;
-	padding: 0 8px;
-	background: var(--bg-input);
-	border: 1px solid var(--border);
-	border-radius: 6px;
-}
-
-.popover .row select {
-	grid-column: 2 / -1;
-	width: 100%;
-	min-width: 0;
-	height: 28px;
-	padding: 0 8px;
-	background: var(--bg-input);
-	border: 1px solid var(--border);
-	border-radius: 5px;
-}
-.dd-pane #lab-action {
-	font-family: var(--mono);
-	font-size: 12px;
-}
-#debug-scenes {
-	max-height: 320px;
-	overflow-y: auto;
-	scrollbar-width: thin;
-	font-size: 13px;
-	color: var(--muted);
-}
-#debug-scenes h4 {
-	margin: 8px 0 2px;
-	font-size: 11px;
-	font-weight: 600;
-}
-#debug-scenes a {
-	display: block;
-	padding: 5px 8px;
-	border-radius: 6px;
-	color: var(--text);
-	text-decoration: none;
-}
-#debug-scenes :is(a:hover, a:focus-visible) {
-	background: var(--bg-hover);
-}
-#debug-scenes small {
-	display: block;
-	overflow: hidden;
-	color: var(--muted);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 .no-frame-rate #perf {
 	display: none;
 }
-.dd-row {
-	display: flex;
-	gap: 6px;
-}
-.dd-row > * {
-	flex: 1;
-}
-.dd-row :is(input, select) {
-	flex: 2;
-}
-.dd-field {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	align-items: center;
-	gap: 10px;
-	font-size: 13px;
-	color: var(--muted);
-}
-.dd-grid {
-	display: grid;
-	grid-template-columns: repeat(4, 1fr);
-	gap: 6px;
-}
-.dd-grid button {
-	padding: 6px 4px;
-	font-size: 12px;
-}
-.dd-pane .dd-primary {
-	color: var(--accent-ink);
-	font-weight: 600;
-	background: var(--accent);
-	border-color: var(--accent);
-}
-.dd-pane .dd-primary:hover:not(:disabled) {
-	background: var(--accent-hover);
-}
-
-/* switch-style checkboxes */
-.dd-check {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-height: 28px;
-	font-size: 13px;
-	cursor: pointer;
-}
-.dd-check input[type="checkbox"] {
-	appearance: none;
-	flex: none;
-	position: relative;
-	width: 30px;
-	height: 17px;
-	margin: 0;
-	background: var(--bg-input);
-	border: 1px solid var(--border-strong);
-	border-radius: 999px;
-	cursor: pointer;
-	transition: background-color 0.15s;
-}
-.dd-check input[type="checkbox"]::after {
-	content: "";
-	position: absolute;
-	top: 2px;
-	left: 2px;
-	width: 11px;
-	height: 11px;
-	background: var(--muted);
-	border-radius: 50%;
-	transition: transform 0.15s;
-}
-.dd-check input[type="checkbox"]:checked {
-	background: var(--accent);
-	border-color: var(--accent);
-}
-.dd-check input[type="checkbox"]:checked::after {
-	background: var(--accent-ink);
-	transform: translateX(13px);
-}
-
-.dd-check small {
-	margin-left: auto;
-	font-size: 11px;
-	color: var(--muted);
-}
-
-/* Debug drawer › Log (log-console.js): one compact select per category. */
-.log-filter {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 6px 12px;
-}
-.log-filter .log-row {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	align-items: center;
-	gap: 6px;
-	font-size: 12px;
-	color: var(--muted);
-}
-.dd-pane .log-filter .log-row select {
-	width: auto;
-	height: 26px;
-	padding: 0 4px;
-	font-size: 12px;
-}
-.log-filter button {
-	grid-column: 1 / -1;
-}
-
-/* ───────────── stage ───────────── */
 /* Only in full screen, where the bar is gone: shown at first, then when pointed at. */
 #fullscreen-exit {
 	display: none;
@@ -673,7 +575,13 @@ input[type="range"] {
 	top: 0;
 	left: 50%;
 	transform: translateX(-50%);
-	border-radius: 0 0 8px 8px;
+	padding: 8px 18px 9px;
+	font-weight: 500;
+	color: var(--cream);
+	background: var(--panel);
+	border: 1px solid var(--line-strong);
+	border-top: 0;
+	border-radius: 0 0 9px 9px;
 	opacity: 0;
 	animation: fullscreen-exit 4s;
 }
@@ -690,107 +598,264 @@ input[type="range"] {
 		opacity: 1;
 	}
 }
-#stage {
-	position: relative;
-	min-height: 0;
-	overflow: hidden;
-	background: #000;
-	/* The engine renders a fixed video frame (main.js FRAME_W/FRAME_H); the host
-	   letterboxes it and scales it smoothly to whatever viewport it has. */
+
+/* ───────────── debug drawer (page-chrome.js mountDebugDrawer) ───────────── */
+#debug-drawer {
+	position: absolute;
+	inset: 0 0 0 auto;
+	z-index: 15;
+	width: min(360px, 100%);
+	display: flex;
+	flex-direction: column;
+	background: var(--panel);
+	border-left: 1px solid var(--line);
+	box-shadow: var(--shadow);
+}
+.dd-head {
+	flex: none;
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	gap: 12px;
+	padding: 10px 10px 10px 16px;
+	border-bottom: 1px solid var(--line);
 }
-#view {
-	display: block;
-	image-rendering: auto;
-	outline: none;
-	/* The engine draws the arrow itself (WindowManager::DrawCursor,
-	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden
-	   over the game surface. DOM panes keep the browser arrow: they are the host's
-	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
-	cursor: none;
+.dd-head strong {
+	font-weight: 600;
+	color: var(--cream);
 }
-#empty {
-	position: absolute;
-	inset: 0;
+.dd-tabs {
+	flex: 1;
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--field);
+	border-radius: var(--radius);
+}
+.dd-tabs button {
+	flex: 1;
+	height: 28px;
+	padding: 0;
+	font-weight: 500;
+	color: var(--muted);
+	background: transparent;
+	border: 0;
+	border-radius: 5px;
+}
+.dd-tabs button:hover {
+	color: var(--text);
+}
+.dd-tabs button.on {
+	color: var(--cream);
+	background: var(--active);
+}
+.dd-close {
+	flex: none;
 	display: grid;
 	place-items: center;
-	text-align: center;
-	padding: 20px;
-	overflow: auto;
-	background: #0c171e url("./dusk.svg") center / cover no-repeat;
-	/* above the shader overlay (.shader-post, z-index 4): a post-processed frame of
-	   the idle canvas must never cover the welcome screen */
-	z-index: 5;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	color: var(--muted);
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
 }
-.welcome {
-	padding-bottom: 10vh;
-	color: #fff3da;
-	text-shadow: 0 2px 6px #081519;
+.dd-close:hover {
+	color: var(--text);
+	background: var(--hover);
 }
-.ornament {
+.dd-pane {
+	padding: 4px 16px 20px;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--line-strong) transparent;
+}
+.dd-card {
 	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 12px;
-	color: var(--accent);
-	font-size: 20px;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 0 18px;
 }
-.ornament::before,
-.ornament::after {
-	content: "";
-	width: 80px;
-	height: 1px;
-	background: linear-gradient(90deg, transparent, var(--accent));
+.dd-card + .dd-card {
+	border-top: 1px solid var(--line);
 }
-.ornament::after {
-	transform: rotate(180deg);
+.dd-pane h3 {
+	margin-bottom: 2px;
 }
-#empty h2 {
-	font:
-		400 clamp(34px, 5vw, 58px) / 1.2 Georgia,
-		serif;
-	letter-spacing: -0.035em;
-	margin: 12px 0;
+.dd-pane h3 small {
+	margin-left: 5px;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--muted);
 }
-#empty p {
-	color: #d3dfe1;
-	font-size: 15px;
-	margin: 0 auto;
+.dd-pane code {
+	font: 11.5px var(--mono);
 }
-#empty code {
-	color: #ffe0ad;
-	font: 14px var(--mono);
+.dd-pane button {
+	min-height: 34px;
+	padding: 5px 10px;
+	background: var(--raised);
+	border: 1px solid var(--line-strong);
+	border-radius: 6px;
 }
-#start-folder {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-	margin: 28px 0 12px;
-	padding: 13px 22px;
-	border: 1px solid #ffe2af;
-	border-radius: var(--radius);
-	font-size: 15px;
-	font-weight: 600;
+.dd-pane button:hover:not(:disabled) {
+	background: var(--hover);
+}
+.dd-pane .dd-primary {
 	color: var(--accent-ink);
+	font-weight: 600;
 	background: var(--accent);
-	box-shadow: 0 5px 20px #0004;
+	border-color: var(--accent);
 }
-#start-folder:hover {
+.dd-pane .dd-primary:hover:not(:disabled) {
 	background: var(--accent-hover);
 }
-#start-folder .ico {
-	width: 20px;
-	height: 20px;
-}
-#empty .hint {
+.dd-pane #lab-action {
+	font-family: var(--mono);
 	font-size: 12px;
-	color: #beccd0;
 }
-fieldset {
-	border: 0;
-	padding: 0;
-	margin: 0;
-	min-inline-size: 0;
+.dd-row {
+	display: flex;
+	gap: 8px;
+}
+.dd-row > * {
+	flex: 1;
+}
+.dd-row :is(input, select) {
+	flex: 2;
+}
+.dd-field {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+}
+.dd-field:has(select:disabled) {
+	display: none;
+}
+.dd-grid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+}
+.dd-pane .dd-grid button {
+	padding: 5px 2px;
+	font-size: 12.5px;
+}
+#debug-scenes {
+	font-size: 13px;
+	color: var(--muted);
+}
+#debug-scenes summary {
+	padding: 6px 4px;
+	color: var(--text);
+	cursor: pointer;
+	border-radius: 6px;
+}
+#debug-scenes summary:hover {
+	background: var(--raised);
+}
+#debug-scenes summary small {
+	margin-left: 6px;
+	color: var(--muted);
+}
+#debug-scenes a {
+	display: block;
+	padding: 6px 8px 6px 20px;
+	border-radius: 6px;
+	color: var(--text);
+	text-decoration: none;
+}
+#debug-scenes :is(a:hover, a:focus-visible) {
+	background: var(--raised);
+}
+#debug-scenes a small {
+	display: block;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--muted);
+}
+#debug-scenes a small::first-letter {
+	text-transform: uppercase;
+}
+/* Log (log-console.js): one compact select per category. */
+.log-filter {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px 14px;
+}
+.log-filter .log-row {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	color: var(--muted);
+}
+.dd-pane .log-filter .log-row select {
+	width: auto;
+	height: 28px;
+	padding: 0 4px;
+	font-size: 12.5px;
+}
+.log-filter button {
+	grid-column: 1 / -1;
+}
+
+/* ───────────── smaller windows ───────────── */
+/* Icons keep their accessible names when the words go. */
+@media (max-width: 860px) {
+	.tools .lbl {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+@media (max-width: 640px) {
+	#topbar {
+		flex-wrap: wrap;
+	}
+	#status {
+		order: 3;
+		flex-basis: 100%;
+	}
+	[data-phase="menu"] h1,
+	[data-phase="playing"] h1,
+	.while-playing .lbl {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* The words take the sky and the castle stays whole below them. */
+	#empty {
+		align-items: start;
+		padding-top: 40px;
+		background: var(--night) url("./dusk.svg") 72% 100% / auto 400px no-repeat local;
+	}
+	#empty > section {
+		padding-bottom: 250px;
+	}
+	.choices button {
+		width: 100%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		transition: none !important;
+	}
+	#status::before,
+	.loading-bar::before {
+		animation: none !important;
+	}
+	.loading-bar::before {
+		width: 100%;
+		opacity: 0.6;
+	}
 }

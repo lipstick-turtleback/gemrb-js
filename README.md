@@ -40,12 +40,12 @@ Every picture here is the engine running the original game. The [engine gallery]
 ## Play it
 
 1. Open **[gemrb-js.vercel.app](https://gemrb-js.vercel.app/)** in desktop Chrome or Edge.
-2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted.
+2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted. If the browser refuses the folder, [copy the game elsewhere first](docs/playing.md#the-browser-refuses-the-folder).
 3. Follow the game’s own menus. In BG2, choose **Single Player** to begin or load a campaign.
 
 There is nothing to install. The page holds the engine only: your game files are read on your own computer and are not uploaded.
 
-Use **Settings** for zoom, shaders and sound. **Open folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
+Use **Settings** for zoom, filters and sound. **Game → Open another folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
 
 ### Run it yourself
 

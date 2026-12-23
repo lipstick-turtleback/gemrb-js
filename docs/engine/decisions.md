@@ -614,3 +614,8 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - The magnifier switched the outlines on and off already, but always looked the same. It now takes the selected frame its own artwork has, like the lantern below it.
   - The button above it (control 10, "Selection") did nothing. It belongs to touch screens and is hidden (owner request) until they are supported.
   - The game can be opened at [gemrb-js.vercel.app](https://gemrb-js.vercel.app/). `npm run build:site` makes that page: `SITE_FILES` plus one script, 2.2 MB compressed. No test pages, source maps or game data. Names in the script are kept, so a log line still names the function it came from.
+- **2026-12-23 · The page around the game, for the release (owner request).** [Boot order](mechanics/runtime/boot-order.md) · [Playing](../playing.md)
+  - The page has five named phases and shows only what works in each. The chrome moved out of `main.js` into `apps/game/page-chrome.js`; `page-chrome.test.js` checks that scripts and markup agree. It stays plain HTML and CSS (rule 3).
+  - A place without `chitin.key` is refused before the running game is closed, and is not remembered. Before, it closed the game and reported a missing font.
+  - Chromium refuses `Program Files`, `/Applications` and `~/Library` to every page (`chrome_file_system_access_permission_context.cc`, `kBlockPaths`). The page cannot tell that from a cancelled picker, so the welcome screen explains it.
+  - `dusk.svg` is a new drawing made for this project. The letterbox stays black.
