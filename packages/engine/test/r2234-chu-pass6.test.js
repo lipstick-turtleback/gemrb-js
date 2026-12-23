@@ -311,7 +311,8 @@ test("option checkboxes and radios use each family's BAM (GUIOPTControls.py:59â€
 	optRadio(win(), svcFor("iwd"), { id: 1, label: 2, variable: "Y", value: 1 });
 	assert.deepEqual(bams("iwd"), ["TOGGLE"], "IWD1 radio");
 	optRadio(win(), svcFor("bg2ee"), { id: 1, label: 2, variable: "Y", value: 1 });
-	assert.deepEqual(bams("bg2ee"), [], "BG2 radios keep their CHU sprites");
+	// GUIOPT.CHU gives "selected" the unlit frame, so BG2 lights it as a checkbox (RADIO-1).
+	assert.deepEqual(bams("bg2ee"), ["ROUNDBUT"], "BG2 radio");
 });
 
 test("IWD2's biography Revert reads the class's BIO from bios.2da (GUIRECCommon.py:308â€“321, CHU-75)", (t) => {

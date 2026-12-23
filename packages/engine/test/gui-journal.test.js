@@ -328,6 +328,7 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	);
 
 	game.gameTime = 4500 * 24 * 10; // the editor title prints the current date
+	svc.gameType = "bg2ee";
 	win.getControl(10).performAction(ControlAction.Click);
 	assert.ok(editor, "GUIJRNL:9 loaded");
 	assert.equal(editor.getControl(5), null, "the unused control 5 is deleted");
@@ -338,6 +339,8 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(editor.getControl(3).isDisabled(), true, "revert starts disabled");
 	// title = the current game date
 	assert.equal(editor.getControl(0x10000005).text, "10 days, hour 0, year 1368");
+	// NOTEDATE-1: it stands on the dark top bar, so it is light.
+	assert.equal(editor.getControl(0x10000005).textColor.r, 206);
 
 	area.setText("My note");
 	editor.getControl(1).performAction(ControlAction.Click);

@@ -31,6 +31,7 @@ import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
+import { isBG2EE } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
@@ -347,6 +348,9 @@ export function addUserEntry(svc, entry = null) {
 	const title = window.getControl(0x10000005);
 	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.GetGameTime?.() ?? 0, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
+	// Port deviation (owner directive, rule 25; NOTEDATE-1): the CHU prints this date in the
+	// near-black ink of the journal's parchment, but here it stands on the window's dark top bar.
+	if (isBG2EE(svc)) title?.setColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
 
 	const done = window.getControl(1);
 	setTextRef(done, 11973, svc);

@@ -29,7 +29,7 @@ import {
 } from "@grb/engine";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonImage } from "../src/core/GUI/Button.js";
 import {
 	getGuiDictionary,
 	getScriptingView,
@@ -647,6 +647,7 @@ for (const [edition, install, env] of [
 		}
 		openAudioOptions({
 			loadWindow,
+			gameType: eng.gameType,
 			gs: eng.guiScript,
 			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			getString: eng.getString,
@@ -686,6 +687,14 @@ for (const [edition, install, env] of [
 		assert.equal(CFGCache.footstepSnds, 0, "Footsteps refreshes Actor config immediately");
 		assert.equal(sounds.getControl(9).state, ButtonState.SELECTED);
 		assert.equal(sounds.getControl(59).state, ButtonState.SELECTED);
+		// RADIO-1: the chosen button does not look like the others
+		const pictures = (id) => sounds.getControl(id).buttonImages;
+		for (const id of [9, 59])
+			assert.notEqual(
+				pictures(id)[ButtonImage.Selected],
+				pictures(id)[ButtonImage.Unpressed],
+				`radio ${id} has its own lit picture`,
+			);
 		pressOption(sounds.getControl(8));
 		assert.equal(eng.dictionary.get("Command Sounds Frequency"), 3);
 		assert.equal(CFGCache.commandSndFreq, 3);

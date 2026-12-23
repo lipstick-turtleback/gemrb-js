@@ -27,7 +27,7 @@ import { BitOp } from "../core/globals.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Point } from "../core/Region.js";
+import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, LS_MEMO } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
@@ -111,6 +111,31 @@ export function toggleSpellWindow(btn, svc) {
 	}
 }
 
+/**
+ * Port deviation (owner directive, rule 25; SORCBOOK-1). BG2:EE's GUIMG window 8 keeps the
+ * classic coordinates over the new book art. GUIMG.py:116–119 moves the first twelve known spells
+ * onto the left page, where slots 13–18 already lie, and leaves the level caption in pale text at
+ * the foot of the page and the casts left across the frame. Lay the page out as the mage's
+ * (window 2): its slot grid, its caption place and ink, and the count in the empty strip below.
+ */
+function layoutSorcererBook(window) {
+	const columns = [169, 228, 286, 345, 461, 521, 580, 639];
+	const rows = [228, 288, 350];
+	for (let i = 0; i < 24; i++) {
+		const page = i < 12 ? 0 : 4;
+		const row = rows[Math.trunc((i % 12) / 4)];
+		window.getControl(27 + i)?.setFrameOrigin(new Point(columns[page + (i % 4)], row));
+	}
+	const ink = new Color(50, 10, 0, 255);
+	const paper = new Color(220, 170, 110, 255);
+	const caption = window.getControl(0x10000032);
+	caption?.setFrame(new Region(170, 194, 112, 30));
+	caption?.setColors(ink, paper);
+	const casts = window.getControl(0x10000040);
+	casts?.setFrame(new Region(100, 657, 660, 30));
+	casts?.setColors(ink, paper);
+}
+
 /** InitMageWindow (GUIMG.py:49–141). */
 export function initMageWindow(window, svc) {
 	const gs = svc.gs;
@@ -177,20 +202,13 @@ export function initMageWindow(window, svc) {
 
 	// BG2:EE repositions the 4x3 grid to a row at the bottom of the book (:106–124)
 	if (isBG2EE(svc)) {
-		const sorc = sorcerer ? 1 : 0;
-		for (let i = 0; i < 12; i++) {
-			const slot = window.getControl(3 + i + 24 * sorc);
+		if (sorcerer) layoutSorcererBook(window);
+		for (let i = 0; !sorcerer && i < 12; i++) {
+			const slot = window.getControl(3 + i);
 			if (!slot) continue;
-			const row = Math.trunc(i / 4);
-			const col = i % 4;
-			const width = 54 + 8 * (1 + sorc); // slot + padding
+			const width = 54 + 8; // slot + padding
 			// "don't bother transposing 4x3 grid to 3x4 grid" (:114)
-			if (sorcerer) {
-				const frame = slot.frame;
-				slot.setFrameOrigin(new Point(frame.x - (314 - 166), frame.y - (536 - 234)));
-			} else {
-				slot.setFrameOrigin(new Point(100 + row * width * 4 + col * width + 66 * sorc, 644));
-			}
+			slot.setFrameOrigin(new Point(100 + i * width, 644));
 			// "the bam isn't centered, so let's cheat" (:123)
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}

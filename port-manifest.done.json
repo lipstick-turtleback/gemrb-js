@@ -5200,6 +5200,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2204-settings-and-page-polish",
+			"source": "GUIScripts/GUIOPTExtra.py:107-167",
+			"target": "apps/game/stored-config.js",
+			"status": "verified",
+			"round": 2204,
+			"notes": "Settings file kept whole in the browser (CONFSTORE-1, CONFLIST-1, DIFFSTART-1); dashes and quotes in BAM fonts (FONTDASH-1); radio, swatch, sorcerer page, note date and split word (RADIO-1, SWATCH-1, SORCBOOK-1, NOTEDATE-1, SPANWRAP-1).",
+			"tests": [
+				"apps/game/stored-config.test.js",
+				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/gui-options.test.js"
+			]
+		},
+		{
 			"id": "r2203-saved-campaign-mode",
 			"source": "GUIScripts/bg2/Start2.py:115-119",
 			"target": "apps/game/dev-entry.js",

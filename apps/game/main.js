@@ -264,6 +264,7 @@ import {
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
+import { readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -569,6 +570,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			worldMap,
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
+			iniText: readStoredConfig(),
 		},
 		video,
 		makeMoviePlayer: createWebMovieFactory(
@@ -643,33 +645,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.set("hero", "random");
 		location.assign(url.toString());
 	};
-	const gameplayConfigKey = "grb.gameplayOptions";
 	const getGameplayOption = (name) =>
 		name === "Difficulty Level"
 			? eng.game.difficulty
 			: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
-	try {
-		const saved = JSON.parse(localStorage.getItem(gameplayConfigKey) ?? "{}");
-		for (const name of Object.keys(gameplayOptionDefaults)) {
-			if (Number.isSafeInteger(saved?.[name]) && saved[name] >= 0) {
-				eng.setGameplayOption(name, saved[name], { startup: true });
-			}
-		}
-	} catch (error) {
-		mainLogger.warning("Config", "Could not restore gameplay options: {}", error.message);
-	}
-	const saveGameplayConfig = () => {
-		const options = Object.fromEntries(
-			Object.keys(gameplayOptionDefaults).map((name) => [name, getGameplayOption(name)]),
-		);
-		try {
-			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
-			return true;
-		} catch (error) {
-			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
-			return false;
-		}
-	};
+	const saveGameplayConfig = () => writeStoredConfig(eng.getConfigText());
 	// Volume dropdowns — GUIOPT "Volume Music" / "Volume SFX" dictionary entries
 	// (GUIOPT.py:286–338): setGameplayOption writes the dictionary the engine's
 	// AudioSettings reads (AudioSettings.cpp:87–93,181–198). Music volume is

@@ -1981,7 +1981,11 @@ function applyGradient(gs, sprite, palidx) {
 		);
 		return null; // ABORT_IF_NULL(pal)
 	}
-	const pal16 = gs?.getPalette16?.(palidx) ?? null;
+	// GUIScript.cpp:3557 — static_cast<uint8_t>(palidx): a creature file stores a colour as its
+	// byte four times (0x63636363), and only the low byte is the gradient (SWATCH-1). Port
+	// deviation: from gradient 128 up the packed number is negative in C++, which skips the
+	// recolouring there (:3550); a stat is unsigned here, so those swatches are coloured too.
+	const pal16 = gs?.getPalette16?.(palidx & 0xff) ?? null;
 	if (!pal16) {
 		Log(LogLevel.ERROR, "GUIScript", "GetSprite: no gradient palette {}", palidx);
 		return null;

@@ -105,6 +105,7 @@ import {
 	compressSave,
 	createSpellCore,
 	createTooltip,
+	currentConfigText,
 	cursorAt,
 	destroyInterface,
 	disableMusicPlaylist,
@@ -5036,7 +5037,12 @@ export async function bootEngine({
 	// entries the host already set keep priority, exactly like GemRB.cfg (Interface.cpp:2341–2345).
 	// Interface.cpp:446 — upstream logs this WARNING when InitializeVarsWithINI fails
 	if (
-		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
+		!initializeVarsWithINI({
+			dictionary,
+			config,
+			iniText: config.iniText ?? null, // the host's stored copy of gem-<INIConfig>
+			defaultsText: UNHARDCODED_SHARED["defaults.ini"],
+		})
 	)
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
 	// Interface.cpp:315–316 — `vars = std::move(config.vars); vars.Set("MaxPartySize",
@@ -6035,6 +6041,8 @@ export async function bootEngine({
 		// services so `Game#reset` reaches the live stores, not a snapshot (R15-1/2, r2105).
 		game.services.getMasterScript = () => getGlobalScript();
 		game.services.getDifficulty = () => dictionary.get("Difficulty Level") ?? 0;
+		// The first Game was constructed before the service existed, so it still held 0.
+		game.difficulty = Number(game.services.getDifficulty());
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {
@@ -6652,6 +6660,9 @@ export async function bootEngine({
 		return scheduler.getTextSync(ref, extToType("ini")) ?? null;
 	}
 
+	/** The live settings as SaveConfig would write them (GUIOPTExtra.py:119–122, CONFLIST-1). */
+	const readConfigText = () => currentConfigText({ dictionary, gamedata: gameData });
+
 	/**
 	 * The `core`/`displaymsg` seams a `GemRB.*` binding reads off its first argument (`gs`).
 	 *
@@ -7248,6 +7259,7 @@ export async function bootEngine({
 			// GetIniText — the `core->config`/filesystem stand GUIOPTExtra.py:110–113 reads
 			// (port addition, see readIniText above).
 			getIniText: readIniText,
+			getConfigText: readConfigText,
 			/** Port addition (rule 1): the BG2:EE portrait pane's magnifier toggles the
 			 * engine's "Reveal Details" mode (`PortraitWindow.js` `bindRevealDetails`). GemRB
 			 * has no Python binding for it — the behaviour is `GameControl`'s own — so the
@@ -9074,6 +9086,7 @@ export async function bootEngine({
 		// PrepareINIKeyList (GUIOPTExtra.py:107–167) — the same module-level law the facade
 		// carries, so a script bag sees one implementation (rule 11).
 		getIniText: readIniText,
+		getConfigText: readConfigText,
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

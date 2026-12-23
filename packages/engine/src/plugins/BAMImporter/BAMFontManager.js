@@ -10,6 +10,7 @@
 import { Font } from "../../core/GUI/TextSystem/Font.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
+import { CP1252_PUNCTUATION } from "../../core/Strings/StringConversion.js";
 
 /**
  * GetFont (BAMFontManager.cpp:34–100) — build a Font from a parsed BAM. Numeric fonts
@@ -23,6 +24,26 @@ import { Color } from "../../core/RGBAColor.js";
  */
 export function loadBamFont(bam, resRef, background = false) {
 	return loadBamFontFromFactory(bam?.getAnimationFactory(), resRef, background);
+}
+
+/**
+ * Port deviation (owner directive, rule 25; FONTDASH-1): a BAM font keeps its glyphs at the byte
+ * of the game's code page, and the text is Unicode. Up to U+00FF the two agree. Past that upstream
+ * draws a blank: the em dash is byte 0x97 in the font and U+2014 in the text, so 2808 texts of
+ * BG2:EE lose it and two words run together. Give such a character the glyph the font has: its
+ * Windows-1252 byte, or for an accented Latin letter (U+0100–U+017F) the letter itself.
+ */
+function addUnicodeAliases(font) {
+	const alias = (chr, glyph) => {
+		if (!font.findGlyph(chr) && font.findGlyph(glyph)) font.createAliasForChar(glyph, chr);
+	};
+	for (const [character, byte] of CP1252_PUNCTUATION) alias(character.charCodeAt(0), byte);
+	for (let chr = 0x100; chr <= 0x17f; chr++) {
+		const [letter] = String.fromCharCode(chr).normalize("NFD");
+		if (letter.charCodeAt(0) < 0x80) alias(chr, letter.charCodeAt(0));
+	}
+	alias(0x141, 0x4c); // Ł and ł have no decomposition
+	alias(0x142, 0x6c);
 }
 
 /** GetFont (BAMFontManager.cpp:34–100) uses the same cycle lookup as other BAM controls. */
@@ -70,5 +91,6 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 			}
 		}
 	}
+	if (!isNumeric && !stateIcons) addUnicodeAliases(fnt);
 	return fnt;
 }

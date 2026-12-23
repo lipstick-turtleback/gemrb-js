@@ -1772,6 +1772,49 @@ function openDefaultsINI(gamedata) {
 }
 
 /**
+ * The text SaveConfig writes (Interface.cpp:2405–2415): every key of the game's `defaults` INI
+ * with its live value. The settings page lists the same text (GUIOPTExtra.py:119–122).
+ * @param {{ tags?: Iterable<object> }} whitelist the opened `defaults` INI
+ * @param {Map<string, number>} dictionary
+ * @returns {string} empty when the whitelist holds no variable
+ */
+function configText(whitelist, dictionary) {
+	let contents = "";
+	for (const group of whitelist.tags ?? []) {
+		contents += `[${group.getName()}]\n`;
+		for (const key of group.kvMap.keys()) {
+			if (!dictionary.has?.(key)) {
+				Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
+				continue;
+			}
+			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
+			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
+			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
+			// already do (boot.js:6476/7296 `Number(value) | 0`): a string value stores 0, a float
+			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
+			// (W19-S1-10).
+			const stored = Number(dictionary.get(key)) | 0;
+			contents += `${key} = ${stored}\n`;
+		}
+	}
+	return contents;
+}
+
+/**
+ * Port addition (CONFLIST-1): the text of `gem-<INIConfig>` as SaveConfig would leave it, without
+ * writing. Upstream saves the file and reads it back; a browser host keeps its settings elsewhere.
+ * @returns {string | null} null when the whitelist is unavailable (logged)
+ */
+export function currentConfigText({ dictionary = getGuiDictionary(), gamedata = null } = {}) {
+	const whitelist = openDefaultsINI(gamedata);
+	if (!whitelist) {
+		Log(LogLevel.ERROR, "Interface", "currentConfigText: the defaults INI is unavailable");
+		return null;
+	}
+	return configText(whitelist, dictionary) || null;
+}
+
+/**
  * SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested (interface-small-laws.test.js,
  * wave19-s1-saveconfig-defaults.test.js). Dump the game's own `defaults` INI (which upstream
  * opens here, :2399–2401) with the live values of the variable dictionary; a pre-prefixed
@@ -1820,26 +1863,9 @@ export function saveConfig({
 		Log(LogLevel.WARNING, "Interface", "SaveConfig wrote nothing; {} is left untouched", iniPath);
 		return false;
 	}
-	// The dump is assembled first (:2405–2415): a whitelist that yields no key must not truncate
-	// the file it cannot fill.
-	let contents = "";
-	for (const group of whitelist.tags ?? []) {
-		contents += `[${group.getName()}]\n`;
-		for (const key of group.kvMap.keys()) {
-			if (!dictionary.has?.(key)) {
-				Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
-				continue;
-			}
-			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
-			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
-			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6476/7296 `Number(value) | 0`): a string value stores 0, a float
-			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
-			// (W19-S1-10).
-			const stored = Number(dictionary.get(key)) | 0;
-			contents += `${key} = ${stored}\n`;
-		}
-	}
+	// The dump is assembled first: a whitelist that yields no key must not truncate the file it
+	// cannot fill.
+	const contents = configText(whitelist, dictionary);
 	if (!contents.length) {
 		Log(
 			LogLevel.ERROR,
@@ -1983,6 +2009,9 @@ export function initializeVarsWithINI(opts = {}) {
 		dictionary,
 		config,
 		iniFileName = "",
+		// Port addition (CONFSTORE-1): the user INI's text, from a host that stores it outside the
+		// game folder (a browser). It takes the place of the opened file.
+		iniText = null,
 		defaultsText = null,
 		gamedata = null,
 		fileStream = FileStream,
@@ -1994,7 +2023,8 @@ export function initializeVarsWithINI(opts = {}) {
 	const ini = new fileStream();
 	const opened = iniFileName ? ini.open(iniFileName) : false;
 	// One parse per holder: upstream keeps the DataFileMgr and iterates it repeatedly.
-	const iniParsed = opened ? parseIni(streamText(ini)) : null;
+	const iniParsed =
+		iniText !== null ? parseIni(iniText) : opened ? parseIni(streamText(ini)) : null;
 	let overrides = null;
 	if (iniFileName && !opened) {
 		Log(

@@ -97,6 +97,15 @@ The armour class shown includes the weapon style. `GUICommon.py` reads that from
 the game's `stylbonu.2da` calls it `AC_BASE`. Port deviation (owner directive, STYLEAC-1): the port
 reads the column the table has.
 
+## Two colours of BG2:EE pages
+
+- **Colour swatches (SWATCH-1).** A creature file stores a colour as its byte four times. `SetBAM`
+  takes the low byte (`GUIScript.cpp:3557`); the port had looked the whole number up, so the four
+  swatches of Record → Customize → Colour stayed grey. From gradient 128 up the number is negative
+  upstream and the swatch is not coloured (`:3550`); a stat is unsigned here, so it is.
+- **The date over a journal note (NOTEDATE-1).** `GUIJRNL` window 9 prints it in the parchment's
+  near-black ink on the dark top bar. **Port deviation:** light grey.
+
 ## IWD2's party-share rows
 
 IWD2's miscellaneous record page (`iwd2/GUIREC.py:861–907`) prints each PC's share of the party's

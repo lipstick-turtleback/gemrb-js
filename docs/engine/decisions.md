@@ -633,3 +633,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
 - **2026-12-23 · Round 112 · A loaded save keeps its campaign (r2203).** [Saves](mechanics/persistence/save-files.md)
   - The page loads a save by opening itself again, so it must also set what the start menu would have set. Every Shadows of Amn save entered that way was upgraded to Throne of Bhaal, and the change was permanent once saved again.
   - The save round-trip tests had missed it: they called the loader and never entered the game. A test of saves now goes through the entry the page uses.
+- **2026-12-23 · Round 113 · Every CHU page of BG2:EE looked at once more, and settings that stay (r2204).** [Options](mechanics/interface/options-window.md) · [Fonts](mechanics/interface/fonts.md) · [Sorcerer's page](mechanics/magic/spellbook-and-learning.md) · [Two colours](mechanics/interface/records-and-names.md)
+  - The host stores the settings file as text and returns it at start, so the engine's own reader restores all of it. A list of names kept by the host had fallen behind the engine's.
+  - Five of the nine defects are upstream's too. They are changed where the shipped data shows what was meant: the font has the dash, the CHU has the lit frame, and the mage's page has the layout (rule 25, owner directive).
+  - A panel of the picture tool must open the way the game does. The sorcerer's page was opened past its own set-up and showed a fault the game did not have.

@@ -154,3 +154,45 @@ test("the font sheet preserves the authored grayscale ramp and keys index zero",
 		Uint8Array.of(0, 0, 0, 0, 127, 127, 127, 255, 255, 255, 255, 255),
 	);
 });
+
+test("BG2:EE: a dash and an accented letter use the glyph the font has (FONTDASH-1)", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const { bootEngine } = await import("../src/boot.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	for (const name of ["NORMAL", "STONESML", "FLOATTXT"]) {
+		const font = eng.cache.peekBamFont(name);
+		for (const [character, byte] of [
+			["\u2014", 0x97],
+			["\u2013", 0x96],
+			["\u2026", 0x85],
+			["\u201d", 0x94],
+			["\u014d", 0x6f], // ō → o
+			["\u0142", 0x6c], // ł → l
+		])
+			assert.equal(font.findGlyph(character.charCodeAt(0)), font.findGlyph(byte), character);
+		assert.ok(font.findGlyph(0x2014).size.w > 0, `${name} draws the dash`);
+		// what the font has itself stays
+		assert.notEqual(font.findGlyph(0xe9), font.findGlyph(0x65), "é is not e");
+	}
+	// The state font numbers icons, not letters.
+	assert.equal(eng.cache.peekBamFont("STATES2").findGlyph(0x2014), null);
+});

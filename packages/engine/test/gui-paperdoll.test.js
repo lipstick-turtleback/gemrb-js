@@ -8,6 +8,7 @@ import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
 import { openPaperDollWindow, updatePaperDoll } from "../src/GUIScripts/PaperDoll.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { setBAM } from "../src/plugins/GUIScript/GUIScript.js";
 
 test("the paperdoll window picks a colour band and Done saves the stats (PaperDoll.py:143–327)", () => {
 	const manager = new WindowManager();
@@ -180,4 +181,21 @@ test("BG2 Inventory stacks both doll halves and the equipped overlays (bg2/GUIIN
 	updatePaperDoll(svc, pc, button);
 	assert.deepEqual(loaded, ["CHMT2INV"]);
 	assert.equal(button.pictureList.length, 2, "refresh removes the previous doll's equipment");
+});
+
+test("SWATCH-1: a colour stat of a creature file is its byte four times (GUIScript.cpp:3557)", () => {
+	const asked = [];
+	const sprite = { copy: () => sprite, getPalette: () => palette, setPalette() {} };
+	const palette = { copy: () => palette, copyColors() {} };
+	const gs = {
+		gameData: { getAnySprite: () => sprite },
+		getPalette16: (idx) => {
+			asked.push(idx);
+			return idx < 256 ? [] : null; // the gradient table has one row per byte value
+		},
+	};
+	const button = { setPicture() {} };
+	for (const colour of [4, 0x63636363, 0x8e8e8e8e]) setBAM(gs, button, "COLGRAD", 0, 0, colour);
+	setBAM(gs, button, "COLGRAD", 0, 0); // no colour given: the picture stays as it is
+	assert.deepEqual(asked, [4, 0x63, 0x8e]);
 });

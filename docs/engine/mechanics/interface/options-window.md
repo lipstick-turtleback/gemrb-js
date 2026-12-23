@@ -104,6 +104,21 @@ which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaul
 identical to the oracle's `unhardcoded/shared/defaults.ini` (155 keys); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
+Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden
+options" opens (`GUIOPTExtra.py:119–122`). A page may not write into the game folder, so the port
+splits the two:
+
+- `getConfigText()` gives the text `SaveConfig` would write. "Hidden options" lists it, so every
+  setting is there with its live value (CONFLIST-1; before, the value fields were blank and only the
+  `inimeta.2da` rows were listed).
+- The browser keeps the same text in its storage (`apps/game/stored-config.js`) and hands it to
+  `bootEngine` as `config.iniText`, which `InitializeVarsWithINI` reads in place of the file
+  (CONFSTORE-1). Before, about 30 settings were kept, and a change to Cheats, Maximum HP or HP Over
+  Head was gone after a reload.
+- The first `Game` is built before its difficulty service exists and held 0. Boot now sets it from
+  the dictionary, where the default is 3, Core Rules (DIFFSTART-1). The old store could save that 0
+  as if it had been chosen, so a stored 0 is dropped when the old settings are taken over.
+
 ## Deviations and known gaps
 
 - **`OPT53-7`** (P5, fixed r2178): boot builds the GameControl but no longer stores it or aliases it

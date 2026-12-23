@@ -407,7 +407,7 @@ hint), so the law is exercised rather than asserted.
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:491`, `GUIPR.js:348`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:509`, `GUIPR.js:348`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
@@ -416,6 +416,14 @@ reads (65/65), level-up slot grants for mage/specialist/kit/cleric/druid/multi (
 capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
 [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
+
+## The sorcerer's page on BG2:EE (SORCBOOK-1)
+
+**Port deviation.** `GUIMG` window 8 keeps the classic coordinates over new art. `GUIMG.py:116–119`
+moves known-spell slots 1–12 onto the left page, on top of slots 13–18, and leaves the level caption
+pale at the foot of the page and the casts left across the frame. The port lays the page out as the
+mage's window 2: twelve slots a page, the caption above them in dark ink, and the count in the strip
+below the book.
 
 ## Spellbook dialog ownership
 

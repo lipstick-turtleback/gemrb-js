@@ -123,6 +123,11 @@ the four facts a reader needs before touching a font, all from
   `lineHeight = GetFrame(0, 1)->Frame.h` — frame 0 **of cycle 1** (`:65–73`). A one-cycle
   ("numeric") font has `baseLine = 0` and `lineHeight = GetFrame(0)->Frame.h` (`:67–69`).
   Reading them as "cycle 0, frames 0 and 1" is the mistake this sentence exists to prevent.
+- **Port deviation (FONTDASH-1): characters beyond U+00FF use the glyph the font has.** The fonts
+  keep the dashes, curly quotes and the ellipsis at their Windows-1252 bytes (`0x85`–`0x97`), and the
+  text is Unicode. Upstream finds no glyph and draws a blank of no width: BG2:EE has the em dash in
+  2,808 texts and the en dash in 668. `loadBamFont` adds an alias for each of them, and for the
+  accented letters of U+0100–U+017F the plain letter. The state fonts, which number icons, are left out.
 - **The char code is a 256-cell page per cycle**: `chr = ((frame << 8) | (cycle & 0x00ff)) + 1`
   in an `ieWord`, so it wraps at 16 bits and cycle 0 frame 255 is `0xFF01`; the numeric font
   maps frame N to ASCII `'0' + N` instead (`:84–89`). Glyphs sharing one sprite become
@@ -140,6 +145,14 @@ exactly those four: the 13/16 baseline pair, the numeric font, the `((frame << 8
 table including the 16-bit wrap, cell size and placement, the page grown to 29 rows by a raised
 glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 
+## A word that does not fit the rest of a line (SPANWRAP-1)
+
+`TextSpan::LayoutForPointInRegion` reserves the rest of a line that is too short for the next word and
+puts the word on the next line (`TextContainer.cpp:147–197`). Upstream then prints into the reserved
+region as well, where `RenderLine` breaks a word that starts a line of its own (`Font.cpp:424–430`),
+so a coloured word near the edge appeared in two pieces. **Port deviation:** a region that holds no
+characters is not printed.
+
 ## Port deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--fonts2da-layer-loadfontsgetfont-ported-ttfimporter-gap-ruled-inert))
 
 - the unresolvable-`FONT_NAME` path logs at FATAL and throws instead of upstream's
@@ -150,12 +163,12 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2534` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2535` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2517`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2518`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3367–3373`) is pinned by
+  TTF; `Interface.js:3397–3403`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);

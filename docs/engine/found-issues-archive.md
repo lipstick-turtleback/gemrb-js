@@ -28,6 +28,22 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T23:30Z · Round 113 — settings that stay, dashes in the text, four pages (RADIO-1 … NOTEDATE-1)
+
+[decisions](decisions.md) 2026-12-23 · [options](mechanics/interface/options-window.md) · [fonts](mechanics/interface/fonts.md)
+
+| ID          | Sev | Subsystem · port location                                                      | Oracle                                          | Finding                                                                                                                                             | Status                                       |
+| ----------- | --- | ------------------------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| CONFSTORE-1 | P2  | options · `apps/game/stored-config.js`, `Interface.js` `initializeVarsWithINI` | `Interface.cpp:432–447, 2384–2425`              | The browser kept about 30 settings. A change to any other one in "Hidden options" was gone after a reload.                                          | fixed r2204 — `stored-config.test.js`        |
+| CONFLIST-1  | P3  | options · `GUIOPTExtra.js` `prepareINIKeyList`                                 | `GUIOPTExtra.py:119–122`                        | "Hidden options" listed only the table's rows, with blank value fields: the file it read never exists in a browser.                                 | fixed r2204 — `r2066-svc-names.test.js`      |
+| DIFFSTART-1 | P2  | options · `boot.js`                                                            | `Interface.cpp:2308–2378`, `defaults.ini`       | The first game object held difficulty 0, and saving any option stored that 0. The player then stayed on the easiest level without having chosen it. | fixed r2204 — `stored-config.test.js`        |
+| FONTDASH-1  | P2  | fonts · `BAMFontManager.js` `addUnicodeAliases`                                | `BAMFontManager.cpp:84–100`                     | Long dashes, curly quotes and the ellipsis were not drawn, so two words ran together in 2,808 texts. Same upstream.                                 | fixed r2204 — `bam-font.test.js`             |
+| SPANWRAP-1  | P4  | text · `TextContainer.js` `drawContentsInRegions`                              | `TextContainer.cpp:147–197`, `Font.cpp:424–430` | A coloured word near the right edge was broken over two lines. Same upstream.                                                                       | fixed r2204 — `gui-text-paragraph.test.js`   |
+| RADIO-1     | P3  | options · `GUIOPTControls.js` `optRadio`                                       | `GUIOPTControls.py:51–66, 79–80`                | The chosen line of the two sound-frequency groups never lit. Same upstream.                                                                         | fixed r2204 — `gui-options.test.js`          |
+| SWATCH-1    | P3  | record · `GUIScript.js` `applyGradient`                                        | `GUIScript.cpp:3550–3557`                       | The four swatches of the record page's colour window were grey.                                                                                     | fixed r2204 — `gui-paperdoll.test.js`        |
+| SORCBOOK-1  | P3  | spell book · `GUIMG.js` `layoutSorcererBook`                                   | `GUIMG.py:106–131`                              | The sorcerer's slots 13–18 lay over slots 1–12, and both captions were misplaced. Same upstream.                                                    | fixed r2204 — `gui-spellbook-window.test.js` |
+| NOTEDATE-1  | P4  | journal · `GUIJRNL.js`                                                         | `GUIJRNL.CHU` window 9                          | The date over a journal note was near-black on black. Same upstream.                                                                                | fixed r2204 — `gui-journal.test.js`          |
+
 ## 2026-12-23T22:30Z · Round 112 — a loaded save keeps its campaign (SAVEMODE-1, DBGSAVE-1)
 
 [decisions](decisions.md) 2026-12-23 · [saves](mechanics/persistence/save-files.md)

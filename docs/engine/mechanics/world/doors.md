@@ -371,7 +371,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
   `core/GUI/GameControl.js:2503`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4744`), not a sim concept (rule 5: sim is model).
+  `core/Interface.js:4774`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 

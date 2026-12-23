@@ -1002,6 +1002,14 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		);
 		assert.equal(eng.isPaused(), true);
 		const shared = getScriptingView("WIN_TOP", 0);
+		// SORCBOOK-1: no known-spell slot lies on another, and the captions stand on the page.
+		const slots = Array.from({ length: 24 }, (_, i) => shared.getControl(27 + i)).filter(Boolean);
+		assert.equal(slots.length, 24);
+		for (const [i, slot] of slots.entries())
+			for (const other of slots.slice(i + 1))
+				assert.equal(slot.frame.intersectsRegion(other.frame), false, `${i} overlaps`);
+		assert.ok(shared.getControl(0x10000032).frame.y < slots[0].frame.y, "level above the spells");
+		assert.ok(shared.getControl(0x10000040).frame.y >= 648, "casts left in the strip below");
 		const pool = () => sorcerer.spellbook.getMemorizedSpellsCount(wizard, 0, false);
 		assert.equal(pool(), 18);
 		for (const id of [27, 28, 29]) {
