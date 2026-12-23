@@ -337,6 +337,7 @@ export {
 	applyEffect,
 	applyEffectQueue,
 	applyEffectQueueAt,
+	applyEnhancedEditionDefaults,
 	applyMaximumFrameRate,
 	applySpell,
 	applySpellPoint,

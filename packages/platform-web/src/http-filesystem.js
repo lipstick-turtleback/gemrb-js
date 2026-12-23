@@ -39,6 +39,14 @@ function xhrSync(url, range = null, binary = true) {
 	return { status: x.status, bytes, text: "" };
 }
 
+/**
+ * Every asynchronous read goes past the browser's HTTP cache. Chromium lets one request at a time
+ * use a cache entry and makes the next one wait up to 20 seconds. A synchronous read that meets a
+ * background read of the same archive blocks the page the background read needs to finish, so the
+ * game stood still for all 20 (HTTPLOCK-1). The bytes are kept by the block cache and IndexedDB.
+ */
+const fetchFile = (url, init = {}) => fetch(url, { ...init, cache: "no-store" });
+
 class HttpSyncFile {
 	constructor(url, name, size) {
 		this.url = url;
@@ -114,7 +122,7 @@ export class HttpFilesystem {
 		const key = this.#key(relPosix);
 		const cached = this.fileCache.get(key);
 		if (cached) return cached.promise;
-		const promise = fetch(this.#url(relPosix)).then(async (res) => {
+		const promise = fetchFile(this.#url(relPosix)).then(async (res) => {
 			if (!res.ok) throw new Error(`HTTP ${res.status} for ${relPosix}`);
 			return new Uint8Array(await res.arrayBuffer());
 		});
@@ -140,7 +148,7 @@ export class HttpFilesystem {
 		// Needs a server that answers `Range` (scripts/server.mjs does); falls through otherwise.
 		if (!this.fileCache.has(this.#key(relPosix))) {
 			try {
-				const head = await fetch(this.#url(relPosix), { method: "HEAD" });
+				const head = await fetchFile(this.#url(relPosix), { method: "HEAD" });
 				const size = Number(head.headers.get("content-length"));
 				if (head.ok && head.headers.get("accept-ranges") === "bytes" && size > 4 * 1024 * 1024) {
 					const url = this.#url(relPosix);
@@ -154,7 +162,7 @@ export class HttpFilesystem {
 								);
 							}
 							if (length === 0) return new Uint8Array(0);
-							const res = await fetch(url, {
+							const res = await fetchFile(url, {
 								headers: { Range: `bytes=${offset}-${offset + length - 1}` },
 							});
 							if (res.status !== 206 && res.status !== 200) throw new Error(`HTTP ${res.status}`);
@@ -261,7 +269,7 @@ export class HttpFilesystem {
 	async exists(relPosix) {
 		// HEAD, not a full GET: exists() must not pull whole BIFs into the cache (H-8).
 		try {
-			const res = await fetch(this.#url(relPosix), { method: "HEAD" });
+			const res = await fetchFile(this.#url(relPosix), { method: "HEAD" });
 			return res.ok;
 		} catch (err) {
 			this.log?.("warning", `http-filesystem: HEAD ${relPosix} failed: ${err?.message ?? err}`);
@@ -273,7 +281,7 @@ export class HttpFilesystem {
 	async list(relPosix) {
 		const qs = relPosix ? `?dir=${encodeURIComponent(relPosix)}` : "";
 		try {
-			const res = await fetch(`${this.base}/-/ls${qs}`);
+			const res = await fetchFile(`${this.base}/-/ls${qs}`);
 			if (!res.ok) {
 				// rule 12 (audit UNI-5): an HTTP error is a failed listing, not an empty folder
 				this.log?.("warning", `directory listing ${relPosix || "."} returned HTTP ${res.status}`);

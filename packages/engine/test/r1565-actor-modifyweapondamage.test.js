@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
-import { Verbal } from "../src/core/Scriptable/Actor.js";
+import { CFGCache, Verbal } from "../src/core/Scriptable/Actor.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { Actor, HCStrings, IE } from "../src/index.js";
 
@@ -56,8 +56,8 @@ function mkAttacker({
 	a.InParty = inParty;
 	a.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER] = multiplier;
 	a.BackstabResRef = backstabResRef;
+	CFGCache.preferSneakAttack = Number(preferSneak); // the "3E Thief Sneak Attack" option
 	a.svc = () => ({
-		preferSneakAttack: preferSneak,
 		pstflags,
 		autopause: (...args) => pauses.push(args),
 	});

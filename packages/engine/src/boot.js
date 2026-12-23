@@ -98,6 +98,7 @@ import { BitOp, GFFlags, TIMEOFDAY, timeOfDay } from "./core/globals.js";
 import {
 	AUTOPAUSE,
 	addLoadedFont,
+	applyEnhancedEditionDefaults,
 	applyMaximumFrameRate,
 	applyTooltipDelay,
 	askAndExit,
@@ -5105,6 +5106,7 @@ export async function bootEngine({
 		})
 	)
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
+	applyEnhancedEditionDefaults(hf, dictionary);
 	// Interface.cpp:315–316 — `vars = std::move(config.vars); vars.Set("MaxPartySize",
 	// config.MaxPartySize)`: the authored [vars] section and the party cap live in the GUI
 	// dictionary. The port built config.vars and nobody read it, so GameCheck.maxPartySize()

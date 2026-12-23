@@ -28,6 +28,24 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T16:20Z · Round 131 — black shadows and two options nobody read (SHADOW-1, CFGBAG-1)
+
+Method: every name `Actor.js` reads through `svc()` was compared with what `Actor.svc`, `Scriptable.svc` and
+`boot.js` supply. 18 names were not in the first two; 15 are supplied by `boot.js` or have a working fallback, 3 were dead.
+
+| ID       | Sev | Subsystem · port location                                   | Oracle                                | Finding                                                                                                                                                                      | Status                                                                                         |
+| -------- | --- | ----------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| SHADOW-1 | P2  | presentation · `core/Scriptable/Actor.js` `drawActorSprite` | `Actor.cpp:8345`, `Palette.cpp:78–83` | Creatures cast solid black shadows. "Translucent Shadows" was read under a name nobody supplied, and it is off by default while the Enhanced Editions have no switch for it. | fixed round 131; `actor-drawsprite.test.js`, `interface-small-laws.test.js`, live check        |
+| CFGBAG-1 | P3  | combat, sound · `core/Scriptable/Actor.js`                  | `Actor.cpp:9634–9657`, `:8993–9009`   | The same mistake made "3E Thief Sneak Attack" do nothing, and gave Icewind Dale the wrong sound keys. The tests supplied the missing names themselves.                       | fixed round 131; `r1565-actor-modifyweapondamage.test.js`, `r1577-actor-sound-cluster.test.js` |
+
+## 2026-12-23T15:50Z · Round 130 — a 20-second stop after loading (HTTPLOCK-1)
+
+[decisions](decisions.md) 2026-12-23
+
+| ID         | Sev | Subsystem · port location                              | Oracle              | Finding                                                                                                                                    | Status                                                               |
+| ---------- | --- | ------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| HTTPLOCK-1 | P2  | files · `packages/platform-web/src/http-filesystem.js` | n/a (platform code) | Over the development server a synchronous read waited 20 s for Chromium's cache while a background copy of the same archive was under way. | fixed round 130; `filesystem.test.js`, live check (20.0 s to 0.09 s) |
+
 ## 2026-12-23T15:10Z · Round 129 — the loot button (LOOTBTN-1)
 
 [decisions](decisions.md) 2026-12-23

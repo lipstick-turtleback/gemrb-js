@@ -6505,7 +6505,7 @@ export class Actor extends Movable {
 			const palette = part.second ?? part.palette;
 			const currentFrame = anim?.currentFrame?.();
 			if (currentFrame) {
-				if (palette) palette.translucentShadowColor?.(this.svc().translucentShadows);
+				if (palette) palette.translucentShadowColor?.(CFGCache.translucentShadows);
 				(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
 					currentFrame,
 					palette,
@@ -7496,7 +7496,7 @@ export class Actor extends Movable {
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
 		const section = String(animid);
-		const IWDSound = this.svc().iwdSound;
+		const IWDSound = this.services.hasFeature?.(GFFlags.SOUNDS_INI);
 		const resdata = this.services.getResDataINI?.();
 		let resource = "";
 		const V = Verbal;
@@ -8187,7 +8187,7 @@ export class Actor extends Movable {
 				if (r && typeof r === "object" && "multiplier" in r) multiplier = r.multiplier;
 			}
 		} else if (multiplier > 1) {
-			if (this.svc().preferSneakAttack) {
+			if (CFGCache.preferSneakAttack) {
 				const sneakTable = this.services.gameData?.loadTable?.("sneakatt", true);
 				if (sneakTable) {
 					const rowName = this.getClassName(this.getActiveClass());
@@ -8208,14 +8208,14 @@ export class Actor extends Movable {
 			// penalty below was never given.
 			if (this.BackstabResRef && !isStar(this.BackstabResRef)) {
 				const cripTable = this.services.gameData?.loadTable?.("crippstr", true);
-				if (cripTable && this.svc().preferSneakAttack) {
+				if (cripTable && CFGCache.preferSneakAttack) {
 					const rowName = this.getClassName(this.getActiveClass());
 					const rowIdx = cripTable.getRowIndex(rowName);
 					spellPower = cripTable.queryFieldSigned(rowIdx, level - 1) + 1;
 				}
 				// extra spell delivery via fx_change_backstab
 				this.services.applySpell?.(this.BackstabResRef, target, this, spellPower);
-			} else if (this.svc().preferSneakAttack) {
+			} else if (CFGCache.preferSneakAttack) {
 				// Crippling Strike: -1 to hit and damage rolls, expires one turn later
 				// Actor.cpp:9659 — `-int((level-1)/4)` truncates toward zero
 				const malus = -Math.trunc((level - 1) / 4);

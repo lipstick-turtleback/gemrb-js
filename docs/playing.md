@@ -4,18 +4,25 @@
 
 ## Open an installation
 
-Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Edge. To run your own copy instead, start `npm run dev` from the repository root, keep that terminal open and visit [127.0.0.1:8080](http://127.0.0.1:8080/). Click **Choose game folder** on the welcome screen or **Open folder** in the toolbar.
+Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Edge. To run your own copy instead, start `npm run dev` from the repository root, keep that terminal open and visit [127.0.0.1:8080](http://127.0.0.1:8080/). Click **Choose game folder**.
 
-Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. Your browser may ask for permission again when you return.
+Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. When you return, the welcome screen offers **Continue** with the same folder; your browser may ask for permission again.
 
-| Control         | When to use it                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Open folder     | Select an installed game.                                                                                                            |
-| Copy to browser | When available, copy files into browser storage for later sessions. Movies and music are excluded. Check available disk space first. |
-| Play copy       | Start the most recent browser copy without reopening the folder.                                                                     |
-| Load / Save     | Open the game’s save slots. Availability depends on the game state.                                                                  |
-| Settings        | Change zoom, post-processing shader, music or effects volume. Press Escape to close.                                                 |
-| Debug           | Open the World, Lab and Log tools. The backtick key also toggles the drawer.                                                         |
+### The browser refuses the folder
+
+Chrome and Edge do not let any web page read `Program Files` on Windows, or `/Applications` and `~/Library` on a Mac. Steam installs into them by default. Copy the whole game folder to another place, such as a `Games` folder in your home folder, and choose the copy.
+
+### Controls around the game
+
+| Control                      | When to use it                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Game → Open another folder   | Switch to another installation. This closes the running game.                                                                                     |
+| Game → Copy to browser       | When available, copy files into browser storage for later sessions. Movies and music are excluded. Check available disk space first.              |
+| Game → Play the browser copy | Start the most recent browser copy without the folder. The welcome screen offers it too.                                                          |
+| Load / Save                  | Open the game’s save slots. They appear once you are playing.                                                                                     |
+| Settings                     | Change zoom, filter, sharp text and lines, soft edges, music or effects volume. Zoom and sound appear once a game is open. Press Escape to close. |
+| Full screen                  | Fill the screen with the game. Press Escape to leave.                                                                                             |
+| Debug (the beetle)           | Open the World, Lab and Log tools. **World** also has the creature glow and the foot circles. The backtick key toggles the drawer.                |
 
 Some buttons collapse to icons on smaller screens. Hover over an icon for its label. Watch the status line for loading progress and errors.
 
@@ -33,9 +40,9 @@ To keep a separate file, open **Debug → World → Save file → Export** durin
 
 | Symptom                               | What to check                                                                                                                                                           |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folder access unavailable             | Use desktop Chrome or Edge at the local address above, or use the local mount below.                                                                                    |
+| This browser can’t open game folders  | Use desktop Chrome or Edge, or use the local mount below.                                                                                                               |
 | The game cannot find its resources    | Select the directory containing `chitin.key`. Keep the original subdirectories and language files in place.                                                             |
-| The wrong game or area opens          | Return to the [base URL](http://127.0.0.1:8080/) without query parameters and use **Open folder**.                                                                      |
+| The wrong game or area opens          | Return to the [base URL](http://127.0.0.1:8080/) without query parameters and use **Choose game folder**.                                                               |
 | An earlier save is missing            | Check the installation, browser profile and site address before creating a new slot.                                                                                    |
 | The launcher loads but the game stops | Copy the status message and the first relevant console error. Check [known diagnostics](engine/verification/known-issues.md) and [open issues](engine/found-issues.md). |
 

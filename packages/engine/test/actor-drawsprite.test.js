@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Actor } from "../src/core/Scriptable/Actor.js";
+import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 
 test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () => {
@@ -13,7 +13,6 @@ test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () =>
 	let flags = 0;
 	const ctx = {
 		getAnims: () => ({ lockPalette: false }),
-		svc: () => ({ translucentShadows: 0 }),
 		services: {
 			videoDriver: {
 				blitGameSpriteWithPalette: (s, pal, p, f) => {
@@ -33,4 +32,24 @@ test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () =>
 	Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 128 });
 	assert.ok(flags & BlitFlags.ALPHA_MOD, "ALPHA_MOD for a translucent tint");
 	assert.equal(flags & BlitFlags.HALFTRANS, 0, "ALPHA_MOD is not HALFTRANS");
+});
+
+test("SHADOW-1: the option decides how solid a creature's shadow is", () => {
+	const saved = CFGCache.translucentShadows;
+	const asked = [];
+	const ctx = {
+		getAnims: () => ({ lockPalette: false }),
+		services: { videoDriver: { blitGameSpriteWithPalette() {} } },
+	};
+	const palette = { translucentShadowColor: (on) => asked.push(on) };
+	const parts = [{ first: { currentFrame: () => "F" }, second: palette }];
+	try {
+		for (const option of [1, 0]) {
+			CFGCache.translucentShadows = option;
+			Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 255 });
+		}
+	} finally {
+		CFGCache.translucentShadows = saved;
+	}
+	assert.deepEqual(asked, [1, 0]);
 });

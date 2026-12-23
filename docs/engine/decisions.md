@@ -614,3 +614,31 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - The magnifier switched the outlines on and off already, but always looked the same. It now takes the selected frame its own artwork has, like the lantern below it.
   - The button above it (control 10, "Selection") did nothing. It belongs to touch screens and is hidden (owner request) until they are supported.
   - The game can be opened at [gemrb-js.vercel.app](https://gemrb-js.vercel.app/). `npm run build:site` makes that page: `SITE_FILES` plus one script, 2.2 MB compressed. No test pages, source maps or game data. Names in the script are kept, so a log line still names the function it came from.
+- **2026-12-23 · The page around the game, for the release (owner request).** [Boot order](mechanics/runtime/boot-order.md) · [Playing](../playing.md)
+  - The page has five named phases and shows only what works in each. The chrome moved out of `main.js` into `apps/game/page-chrome.js`; `page-chrome.test.js` checks that scripts and markup agree. It stays plain HTML and CSS (rule 3).
+  - A place without `chitin.key` is refused before the running game is closed, and is not remembered. Before, it closed the game and reported a missing font.
+  - Chromium refuses `Program Files`, `/Applications` and `~/Library` to every page (`chrome_file_system_access_permission_context.cc`, `kBlockPaths`). The page cannot tell that from a cancelled picker, so the welcome screen explains it.
+  - `dusk.svg` is a new drawing made for this project. The letterbox stays black.
+- **2026-12-23 · The gallery also records videos (owner request).** [Gallery](../../_engine_gallery_/README.md) · [Videos](../../_gameplay_videos_/README.md)
+  - Seven clips, 28 MB, are committed with the owner's approval (rule 2).
+  - The recorder takes the filtered canvas and a copy of what goes to the speakers, so the page itself is unchanged. Chrome compresses on the graphics chip: 42 drawn frames a second in the Saradush fight, against about 8 with Chromium's own encoder on a busy machine.
+- **2026-12-23 · Round 130 · The game no longer stops for 20 seconds after it opens (HTTPLOCK-1).** [Platform](platform-interface.md)
+  - After loading, the page copies the archives into the browser in the background. Chromium lets one request at a time use a cache entry and makes the next wait up to 20 seconds. A synchronous read of the archive being copied blocked the page that the copy needed to finish. Seen in the beholder den, with the server's request log: 20.0 s without a request, then `SFXSound.bif`.
+  - Asynchronous reads now use `cache: "no-store"`. Nothing is lost: the server sends no validators, so Chromium fetched the files anew each time anyway. A folder opened with the picker does not use HTTP and was not affected.
+- **2026-12-23 · Round 131 · Soft edges and a glow for creatures; shadows let the ground through (SHADOW-1, CFGBAG-1).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - Both are switches of the page and off at first, like sharp text (owner request). The page wraps the one method that draws a creature, and the drawing layer does the rest in its shader, so the ported engine and driver stay as they are (rules 13 and 23).
+  - The Enhanced Editions always draw half transparent shadows. They have no switch, and the screenshots of the original show it.
+  - Options are read from `CFGCache`, as upstream does. A test must not supply a name that only the test knows.
+- **2026-12-23 · Soft edges redone, a glow that fades, and a switch for the foot circles (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - A close comparison of one held frame showed that round 131's soft edges did little at one pixel per texel and made things worse with **Sharp text** on: the shadow turned blocky and slopes got their steps back, because the shader skipped the smoothing that mode has. The new one follows the outline instead of the texels.
+  - Round 131's glow was the flat shape moved one pixel to four sides, a hard rim. A light has to reach past the creature's own picture, and the driver's scratch buffer is only cleared under that picture. So the glow is a sprite of its own, and walls hide it like any other.
+  - The circles also say who is selected. With them off, the glow does: it is dimmer for members who are not.
+- **2026-12-23 · Creatures at twice the size, made once and kept (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Plan](plans/retina-plan.md)
+  - The owner asked for FSR or DLSS, then for the page's neural filter, since each frame is only made once. A web page cannot use DLSS.
+  - xBR, FSR 1.0, NNEDI3 and 5xBRZ drew the same held moments, compared at 200% zoom. FSR put black specks on robes and made staffs glitter. 5xBRZ stayed blocky. NNEDI3 had the most natural shading, xBR the straightest outline. So NNEDI3 gives the colors and xBR the outline.
+  - It is always used with **Soft edges** and **Sharp text**. A choice of methods was considered and dropped by the owner.
+  - xBR is written anew from its published rules, since the usual xBRZ code is under the GPL 3 alone. NNEDI3 was already shipped by owner decision (2026-12-19).
+- **2026-12-23 · Smooth circles and outlines, on the switch for sharp text (owner request).** [Fine circles and outlines](mechanics/presentation/rendering.md#fine-circles-and-outlines) · [Plan](plans/retina-plan.md)
+  - One switch covers letters, circles, target marks and highlighted doors, chests and items. All of them need the denser picture and all get truly sharper, unlike the artwork. It is called **Sharp text and lines** now; the saved setting keeps its name.
+  - The page replaces two driver calls on its own video object, so the port of the driver stays literal (AGENTS.md rules 13 and 23).
+  - Rain, map debug lines and window frames are not changed.

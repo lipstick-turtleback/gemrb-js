@@ -6,10 +6,30 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>GemRB.js</title>
 		<meta name="description" content="A free, portable engine that runs the original Infinity Engine games in your browser, from the files you already own." />
+		<meta name="theme-color" content="#0a141c" />
+		<meta property="og:title" content="GemRB.js" />
+		<meta property="og:description" content="Play Baldur’s Gate II: Enhanced Edition in your browser, from the copy you already own." />
 		<link rel="icon" type="image/svg+xml" href="./gem.svg" />
 		<link rel="stylesheet" href="./style.css" />
 	</head>
-	<body>
+	<body data-phase="welcome">
+		<script>
+			// A page that opens a game by itself starts on the loading screen, not the welcome one.
+			if (/[?&](game|imported|save)=/.test(location.search)) document.body.dataset.phase = "loading";
+		</script>
+		<svg width="0" height="0" class="symbols" aria-hidden="true">
+			<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+			<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7Z"/></symbol>
+			<symbol id="i-copy" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+			<symbol id="i-load" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8"/></symbol>
+			<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+			<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+			<symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+			<symbol id="i-debug" viewBox="0 0 24 24"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></symbol>
+			<symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+			<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+			<symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/></symbol>
+		</svg>
 		<header id="topbar">
 			<div class="brand">
 				<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -17,47 +37,88 @@
 				</svg>
 				<h1>GemRB<span>.js</span></h1>
 			</div>
-			<fieldset class="toolbar" aria-label="Game files">
-				<button id="pick" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Open folder</span></button>
-				<button id="play-imported" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span class="lbl">Play copy</span></button>
-				<button id="import-game" type="button" hidden title="Keep a copy of the game in this browser, without movies and music, and start without the folder next time"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy to browser</span></button>
-				<button id="load-game" type="button" disabled title="Load game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load</span></button>
-				<button id="save-game" type="button" disabled title="Save game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbl">Save</span></button>
+			<fieldset class="toolbar in-game" aria-label="Game">
+				<div class="menu">
+					<button id="game-toggle" type="button" aria-expanded="false" aria-controls="game-menu">Game<svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+					<div id="game-menu" class="popover commands" hidden>
+						<button id="pick" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span>Open another folder<small>Closes this game. Save first.</small></span></button>
+						<button id="import-game" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy to browser<small>Start next time without the folder. Leaves out movies and music.</small></span></button>
+						<button id="play-copy" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>Play the browser copy<small>Closes this game. Save first.</small></span></button>
+					</div>
+				</div>
+				<button id="load-game" class="while-playing" type="button" disabled title="Load a saved game"><svg class="ico" aria-hidden="true"><use href="#i-load"/></svg><span class="lbl">Load</span></button>
+				<button id="save-game" class="while-playing" type="button" disabled title="Save the game"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
 			</fieldset>
 			<div id="status" role="status" aria-live="polite">No game open</div>
-			<fieldset class="toolbar tools" aria-label="Game tools">
+			<fieldset class="toolbar tools" aria-label="View and tools">
 				<div class="menu">
-					<button id="settings-toggle" type="button" class="icon-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="View &amp; sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
+					<button id="settings-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="View and sound"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Settings</span></button>
 					<div id="settings-menu" class="popover" role="dialog" aria-label="View and sound settings" hidden>
 						<h3>View</h3>
-						<label class="row" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
+						<label class="row in-game" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
 							<option value="100">100%</option>
 							<option value="150">150%</option>
 							<option value="200">200%</option>
 						</select></label>
 						<label class="row" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader"><option value="off">Off</option></select></label>
-						<label class="dd-check" title="Draws the game's letters with twice the detail. Takes effect when the game is next opened"><input type="checkbox" id="sharp-text"> Sharp text <small>from the next start</small></label>
-						<h3>Sound</h3>
-						<label class="row" title="Music volume, the same as in the game's own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
-						<label class="row" title="Effects volume, the same as in the game's own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
+						<label class="dd-check"><span>Sharp text and lines<small>Letters, circles and outlines at twice the detail, from the next start</small></span><input type="checkbox" id="sharp-text"></label>
+						<label class="dd-check"><span>Soft edges<small>Smoother people and monsters, best with Sharp text and lines</small></span><input type="checkbox" id="soft-edges"></label>
+						<div class="in-game">
+							<h3>Sound</h3>
+							<label class="row" title="The same as in the game’s own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
+							<label class="row" title="The same as in the game’s own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
+						</div>
 					</div>
 				</div>
-				<button id="fullscreen" type="button" class="icon-btn" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="lbl">Full screen</span></button>
-				<button id="debug-toggle" type="button" class="icon-btn" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg><span class="lbl">Debug</span><kbd>`</kbd></button>
+				<button id="fullscreen" class="in-game" type="button" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span class="lbl">Full screen</span></button>
+				<button id="debug-toggle" type="button" aria-expanded="false" aria-controls="debug-drawer" aria-label="Debug tools" title="Debug tools (`)"><svg class="ico" aria-hidden="true"><use href="#i-debug"/></svg></button>
 			</fieldset>
+			<progress id="task-progress" max="1" value="0" aria-label="Copying the game" hidden></progress>
 		</header>
 		<main id="stage" aria-label="Game viewport">
 			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
 
 			<button id="fullscreen-exit" type="button" title="Leave full screen (Esc)">Leave full screen</button>
 			<div id="empty">
-				<div class="welcome">
-					<div class="ornament" aria-hidden="true">✦</div>
-					<h2>Open your game</h2>
-					<p>Choose the original game folder containing <code>chitin.key</code>.</p>
-					<button id="start-folder" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Choose game folder</span></button>
-					<p class="hint">Your files stay on this device.</p>
-				</div>
+				<section class="welcome">
+					<h2>The golden age of RPGs, kept playable</h2>
+					<p>GemRB.js runs Baldur’s Gate II: Enhanced Edition in your browser, from the copy you already own.</p>
+					<div class="choices">
+						<button id="resume" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Continue</span></button>
+						<button id="play-imported" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl">Play the browser copy</span></button>
+						<button id="start-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose game folder</span></button>
+					</div>
+					<p class="notice">This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
+					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded.</p>
+					<details>
+						<summary>Trouble opening the folder?</summary>
+						<p>Browsers don’t let web pages read <code>Program Files</code> on Windows, or <code>Applications</code> and <code>Library</code> on a Mac. Steam installs there by default. Copy the whole game folder somewhere else, such as a <code>Games</code> folder in your home folder, and choose the copy.</p>
+					</details>
+				</section>
+				<section class="loading">
+					<h2 id="loading-title">Opening your game</h2>
+					<div class="loading-bar" aria-hidden="true"></div>
+					<p id="loading-step" aria-hidden="true">Reading the game files…</p>
+				</section>
+				<section class="failure" role="alert">
+					<h2 id="failure-title">The game didn’t start</h2>
+					<p id="failure-text"></p>
+					<div class="choices">
+						<button id="retry" type="button"><svg class="ico" aria-hidden="true"><use href="#i-retry"/></svg><span class="lbl">Try again</span></button>
+						<button id="failure-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose another folder</span></button>
+					</div>
+					<details>
+						<summary>Technical details</summary>
+						<p><code id="failure-detail"></code></p>
+					</details>
+				</section>
+				<footer>
+					<span>Developer preview. The games are not included.</span>
+					<nav aria-label="About GemRB.js">
+						<a href="https://github.com/lipstick-turtleback/gemrb-js/blob/main/docs/playing.md" target="_blank" rel="noopener">Player guide</a>
+						<a href="https://github.com/lipstick-turtleback/gemrb-js" target="_blank" rel="noopener">Source code</a>
+					</nav>
+				</footer>
 			</div>
 			<aside id="debug-drawer" aria-label="Debug tools" hidden>
 				<div class="dd-head">
@@ -67,7 +128,7 @@
 						<button type="button" role="tab" data-dtab="lab">Lab</button>
 						<button type="button" role="tab" data-dtab="log">Log</button>
 					</div>
-					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools" title="Close (`)">×</button>
+					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools" title="Close (`)"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
 				</div>
 				<section class="dd-pane" data-dpane="world" role="tabpanel">
 					<div class="dd-card">
@@ -83,13 +144,6 @@
 						</label>
 					</div>
 					<div class="dd-card">
-						<h3>Save file <small>current game state, to disk</small></h3>
-						<div class="dd-row">
-							<button id="debug-export-save" type="button" disabled title="Capture the game right now (party, area, globals) with the engine's save writer and download it as a ZIP of real save files — unzip it for NearInfinity or the engine's own slot layout">Export</button>
-							<button id="debug-import-save" type="button" disabled title="Load a save ZIP from disk: install it into browser save storage as a new slot and load it">Load file…</button>
-						</div>
-					</div>
-					<div class="dd-card">
 						<h3>Test scenes <small>each opens in a new tab</small></h3>
 						<nav id="debug-scenes" aria-label="Test scenes">Open a game first.</nav>
 						<div class="dd-row">
@@ -97,11 +151,20 @@
 						</div>
 					</div>
 					<div class="dd-card">
+						<h3>Save file <small>current game state, to disk</small></h3>
+						<div class="dd-row">
+							<button id="debug-export-save" type="button" disabled title="Capture the game right now (party, area, globals) with the engine's save writer and download it as a ZIP of real save files — unzip it for NearInfinity or the engine's own slot layout">Export</button>
+							<button id="debug-import-save" type="button" disabled title="Load a save ZIP from disk: install it into browser save storage as a new slot and load it">Load file…</button>
+						</div>
+					</div>
+					<div class="dd-card">
 						<h3>Overlays</h3>
-						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight"> Highlight objects</label>
-						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
-						<label class="dd-check"><input type="checkbox" id="debug-geometry"> GUI debug geometry</label>
-						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><input type="checkbox" id="frame-rate"> Frame rate counter</label>
+						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><span>Highlight objects</span><input type="checkbox" id="highlight"></label>
+						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><span>Highlight creatures</span><input type="checkbox" id="highlight-creatures"></label>
+						<label class="dd-check" title="A soft light around every living creature: friends green, neutrals grey, enemies red"><span>Creature glow</span><input type="checkbox" id="creature-glow"></label>
+						<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles" checked></label>
+						<label class="dd-check"><span>GUI debug geometry</span><input type="checkbox" id="debug-geometry"></label>
+						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><span>Frame rate counter</span><input type="checkbox" id="frame-rate"></label>
 					</div>
 				</section>
 				<section class="dd-pane" data-dpane="lab" role="tabpanel" hidden>

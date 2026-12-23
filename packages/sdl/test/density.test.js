@@ -4,7 +4,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL, densePixelsOf, setDensePixels } from "../src/index.js";
-import { averagePixels, createWebGLBackend, repeatPixels } from "../src/render/webgl.js";
+import {
+	averagePixels,
+	COPY_STYLE,
+	createWebGLBackend,
+	repeatPixels,
+} from "../src/render/webgl.js";
 
 /** A WebGL2 context that records its calls; every constant is its own name. */
 function fakeGL() {
@@ -93,4 +98,36 @@ test("averaging a repeated picture gives it back", () => {
 	const picture = Uint8Array.from({ length: 3 * 2 * 4 }, (_, i) => i * 7);
 	assert.deepEqual(averagePixels(repeatPixels(picture, 3, 2, 2), 3, 2, 2), picture);
 	assert.equal(averagePixels(picture, 3, 2, 1), picture);
+});
+
+test("a copy style is for loaded pictures, and a soft rim is not blended onto nothing", () => {
+	const { SDL, r, last } = setup(1);
+	const size = [SDL.SDL_PIXELFORMAT_ABGR8888, SDL.SDL_TEXTUREACCESS_TARGET, 6, 4];
+	const scratch = SDL.SDL_CreateTexture(r, ...size);
+	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
+	const surface = SDL.SDL_CreateRGBSurfaceFrom(new Uint8Array(16), 2, 2, 32, 8, ...masks);
+	const sprite = SDL.SDL_CreateTextureFromSurface(r, surface);
+	const area = { x: 1, y: 1, w: 2, h: 2 };
+	const clear = () => {
+		SDL.SDL_SetRenderDrawColor(r, 0, 0, 0, 0);
+		SDL.SDL_SetRenderDrawBlendMode(r, SDL.SDL_BLENDMODE_NONE);
+		SDL.SDL_RenderFillRect(r, area);
+	};
+	const drawn = (texture) => {
+		SDL.SDL_RenderCopy(r, texture, null, area);
+		SDL.SDL_RenderFlush(r);
+		return [last("uniform1i").at(-1), last("blendFuncSeparate")[1]];
+	};
+	SDL.SDL_SetRenderTarget(r, scratch);
+	clear();
+	assert.equal(drawn(sprite)[1], "SRC_ALPHA", "without a style SDL's blending stays");
+	r.backend.setCopyStyle(COPY_STYLE.SOFT);
+	clear();
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.SOFT, "ONE"]);
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.SOFT, "SRC_ALPHA"], "now something is there");
+	SDL.SDL_SetRenderTarget(r, null);
+	SDL.SDL_SetTextureBlendMode(scratch, SDL.SDL_BLENDMODE_BLEND);
+	assert.deepEqual(drawn(scratch), [COPY_STYLE.PLAIN, "SRC_ALPHA"], "a target is not a picture");
+	r.backend.setCopyStyle(COPY_STYLE.SMOOTH);
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.SMOOTH, "SRC_ALPHA"]);
 });

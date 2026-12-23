@@ -1,0 +1,246 @@
+// Creature frames at twice the size, made once and kept (owner request 2026-12-23;
+// docs/engine/mechanics/presentation/rendering.md § Creature edges).
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { decodeRLEData, PixelFormat, Region } from "@grb/engine";
+
+/** Pixels of the originals kept; each takes 4 bytes, and 16 more for its enlarged twin. */
+const KEPT_PIXELS = 2_000_000;
+/** Milliseconds a drawn frame may spend on new pictures; the rest are drawn as they are. */
+const BUDGET_MS = 4;
+
+/** The colours of a sprite as RGBA; null when the engine cannot read them. */
+function toRGBA(sprite, palette) {
+	const { format, pixels } = sprite;
+	const { w, h } = sprite.Frame;
+	const colors = palette?.colorData();
+	if (format?.Bpp !== 1 || !colors || !ArrayBuffer.isView(pixels)) return null;
+	const indices = format.RLE ? decodeRLEData(pixels, sprite.Frame.size, format.ColorKey) : pixels;
+	const out = new Uint8Array(w * h * 4);
+	for (let i = 0; i < w * h; i++) {
+		if (format.HasColorKey && indices[i] === format.ColorKey) continue;
+		const c = indices[i] * 4;
+		if (!colors[c + 3]) continue;
+		out[i * 4] = colors[c];
+		out[i * 4 + 1] = colors[c + 1];
+		out[i * 4 + 2] = colors[c + 2];
+		out[i * 4 + 3] = colors[c + 3];
+	}
+	return out;
+}
+
+const PAD = 2;
+let room = 0;
+/** What `enlarge` compares, a value for each pixel: the whole pixel, brightness, two hues, opacity. */
+let all = new Uint32Array(0);
+let Y = new Float32Array(0);
+let U = Y;
+let V = Y;
+let A = Y;
+
+const far = (a, b) =>
+	all[a] === all[b]
+		? 0
+		: 48 * (Math.abs(Y[a] - Y[b]) + Math.abs(A[a] - A[b])) +
+			7 * Math.abs(U[a] - U[b]) +
+			6 * Math.abs(V[a] - V[b]);
+const same = (a, b) => far(a, b) < 15 * 48;
+/** 1 for the same colour, 0 from twice the distance that still counts as the same. */
+const near = (a, b) => (A[a] === A[b] ? Math.max(0, 1 - far(a, b) / (30 * 48)) : 0);
+
+/** Read `rgba` with a clear border of two pixels, so that no neighbour has to be checked for. */
+function measure(rgba, w, h) {
+	const W = w + 2 * PAD;
+	const size = W * (h + 2 * PAD);
+	if (size > room) {
+		room = size;
+		all = new Uint32Array(size);
+		[Y, U, V, A] = [0, 1, 2, 3].map(() => new Float32Array(size));
+	} else for (const plane of [all, Y, U, V, A]) plane.fill(0, 0, size);
+	const whole = new Uint32Array(rgba.buffer, rgba.byteOffset, w * h);
+	for (let y = 0, i = 0; y < h; y++) {
+		for (let x = 0, o = (y + PAD) * W + PAD; x < w; x++, i++, o++) {
+			if (!whole[i]) continue;
+			const r = rgba[i * 4];
+			const g = rgba[i * 4 + 1];
+			const b = rgba[i * 4 + 2];
+			all[o] = whole[i];
+			Y[o] = 0.299 * r + 0.587 * g + 0.114 * b;
+			U[o] = -0.169 * r - 0.331 * g + 0.5 * b;
+			V[o] = 0.5 * r - 0.419 * g - 0.081 * b;
+			A[o] = rgba[i * 4 + 3];
+		}
+	}
+	return W;
+}
+
+/** Where a measured pixel is in the picture itself. */
+const placeOf = (o, w, W) => ((((o / W) | 0) - PAD) * w + (o % W) - PAD) * 4;
+
+/** Lay `share` of the colour `from` over the pixel `at` of `out`, each by what it covers. */
+function mix(out, at, rgba, from, share) {
+	const a = from < 0 ? 0 : rgba[from + 3] * share;
+	const b = out[at + 3] * (1 - share);
+	const sum = a + b;
+	if (a > 0)
+		for (let c = 0; c < 3; c++)
+			out[at + c] = Math.round((rgba[from + c] * a + out[at + c] * b) / sum);
+	out[at + 3] = Math.round(sum);
+}
+
+/**
+ * The part of pixel `e` that lies towards `f`, `h` and `i`: between them, as far as they are alike.
+ * Shading flows on, and a real edge stays one.
+ */
+function shade(out, at, rgba, w, W, e, f, h, i) {
+	if (all[e] === all[f] && all[e] === all[h] && all[e] === all[i]) return;
+	const nf = near(e, f) * 3;
+	const nh = near(e, h) * 3;
+	const ni = near(e, i);
+	const sum = 9 + nf + nh + ni;
+	const pe = placeOf(e, w, W);
+	const pf = placeOf(f, w, W);
+	const ph = placeOf(h, w, W);
+	const pi = placeOf(i, w, W);
+	for (let c = 0; c < 3; c++)
+		out[at + c] = Math.round(
+			(9 * rgba[pe + c] +
+				(nf && nf * rgba[pf + c]) +
+				(nh && nh * rgba[ph + c]) +
+				(ni && ni * rgba[pi + c])) /
+				sum,
+		);
+}
+
+/**
+ * A picture at twice its size by the xBR rules (Hyllian, 2011): where the pixels around a corner
+ * form a slope, the corner takes the colour from across it, more or less by how steep it is.
+ * Transparency counts as a colour, so the outline follows the same rules. Between colours that are
+ * alike there is no edge to follow, only shading to continue.
+ * @param {Uint8Array} rgba clear pixels are all zero
+ */
+export function enlarge(rgba, w, h) {
+	const W = measure(rgba, w, h);
+	const out = new Uint8Array(w * h * 16);
+	const whole = new Uint32Array(out.buffer);
+	const line = 2 * w;
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			const E = (y + PAD) * W + x + PAD;
+			const e = all[E];
+			const o = y * 2 * line + x * 2;
+			whole[o] = whole[o + 1] = whole[o + line] = whole[o + line + 1] = e;
+			if (e) {
+				shade(out, o * 4, rgba, w, W, E, E - 1, E - W, E - W - 1);
+				shade(out, (o + 1) * 4, rgba, w, W, E, E + 1, E - W, E - W + 1);
+				shade(out, (o + line) * 4, rgba, w, W, E, E - 1, E + W, E + W - 1);
+				shade(out, (o + line + 1) * 4, rgba, w, W, E, E + 1, E + W, E + W + 1);
+			}
+			// The four corners are one rule, turned: `r` is a step to the right, `d` a step down.
+			for (let turn = 0; turn < 4; turn++) {
+				const r = turn === 0 ? 1 : turn === 1 ? W : turn === 2 ? -1 : -W;
+				const d = turn === 0 ? W : turn === 1 ? -1 : turn === 2 ? -W : 1;
+				const F = E + r;
+				const H = E + d;
+				const right = turn === 0 || turn === 3 ? 1 : 0;
+				const low = turn < 2 ? 1 : 0;
+				const corner = (o + low * line + right) * 4;
+				if (e === all[F] || e === all[H]) continue;
+				const B = E - d;
+				const D = E - r;
+				const C = B + r;
+				const G = H - r;
+				const I = H + r;
+				const along = far(E, C) + far(E, G) + far(I, H + d) + far(I, F + r) + 4 * far(H, F);
+				const across = far(H, D) + far(H, I + d) + far(F, I + r) + far(F, B) + 4 * far(E, I);
+				if (along > across) continue;
+				const P = far(E, F) <= far(E, H) ? F : H;
+				if (same(E, P)) continue;
+				const from = all[P] ? placeOf(P, w, W) : -1;
+				const slope =
+					along < across &&
+					((!same(F, B) && !same(F, C)) ||
+						(!same(H, D) && !same(H, G)) ||
+						(same(E, I) &&
+							((!same(F, F + r) && !same(F, I + r)) || (!same(H, H + d) && !same(H, I + d)))) ||
+						same(E, G) ||
+						same(E, C));
+				const ke = slope ? far(F, G) : 1;
+				const ki = slope ? far(H, C) : 1;
+				const flat = ke * 2 <= ki && e !== all[G] && all[D] !== all[G];
+				const steep = ke >= ki * 2 && e !== all[C] && all[B] !== all[C];
+				mix(out, corner, rgba, from, flat && steep ? 0.875 : flat || steep ? 0.75 : 0.5);
+				// the two output pixels beside the corner: back along `r`, and back along `d`
+				const turned = turn & 1;
+				const back = (o + (turned ? 1 - low : low) * line + (turned ? right : 1 - right)) * 4;
+				const up = (o + (turned ? low : 1 - low) * line + (turned ? 1 - right : right)) * 4;
+				if (flat) mix(out, back, rgba, from, 0.25);
+				if (steep) mix(out, up, rgba, from, 0.25);
+			}
+		}
+	}
+	return out;
+}
+
+/** Enlarged frames in the colours of their owner, made when first shown. */
+export function createFineFrames(
+	video,
+	{ scale = enlarge, keptPixels = KEPT_PIXELS, now = () => performance.now() } = {},
+) {
+	const ids = new WeakMap();
+	const looks = new WeakMap(); // palette → { version, key }
+	const kept = new Map(); // in the order of use
+	let size = 0;
+	let nextId = 0;
+	let spent = 0;
+	let since = 0;
+	const lookOf = (palette) => {
+		const version = palette.getVersion?.()?.value ?? 0;
+		let look = looks.get(palette);
+		if (look?.version !== version) {
+			let [a, b] = [0x811c9dc5, 0x1505];
+			for (const v of palette.colorData()) {
+				a = Math.imul(a ^ v, 0x01000193);
+				b = (Math.imul(b, 33) + v) | 0;
+			}
+			look = { version, key: `${a}.${b}` };
+			looks.set(palette, look);
+		}
+		return look.key;
+	};
+	return {
+		get size() {
+			return size;
+		},
+		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. */
+		of(sprite, palette) {
+			if (!sprite?.pixels || !palette) return null;
+			if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nextId++);
+			const { x, y, w, h } = sprite.Frame;
+			const key = `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}`;
+			let fine = kept.get(key);
+			if (fine) {
+				kept.delete(key);
+				kept.set(key, fine);
+				return fine;
+			}
+			const start = now();
+			if (start - since > 16) [since, spent] = [start, 0];
+			if (spent > BUDGET_MS) return null;
+			const pixels = toRGBA(sprite, palette);
+			if (!pixels) return null;
+			video.setDensePixels(pixels, 2, scale(pixels, w, h));
+			fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
+			fine.renderFlags = sprite.renderFlags;
+			kept.set(key, fine);
+			size += w * h;
+			for (const [old, gone] of kept) {
+				if (size <= keptPixels || old === key) break;
+				kept.delete(old);
+				size -= gone.Frame.w * gone.Frame.h;
+				gone.dispose();
+			}
+			spent += now() - start;
+			return fine;
+		},
+	};
+}

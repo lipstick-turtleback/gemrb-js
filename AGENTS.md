@@ -73,10 +73,11 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`). Two owner-approved exceptions (2026-12-23), both under
+   `decisions.md`). Three owner-approved exceptions (2026-12-23), all under
    descriptive names: the reference screenshots in
    [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
-   engine in [`_engine_gallery_/`](_engine_gallery_/README.md).
+   engine in [`_engine_gallery_/`](_engine_gallery_/README.md), and short videos of it in
+   [`_gameplay_videos_/`](_gameplay_videos_/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -415,6 +416,7 @@ tools                    CHU window audit harness (`npm run chu:gallery` / `chu:
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
+_gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -442,8 +444,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:627`,
-`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:634`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:530`,
+`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:537`).
 
 ## Doc map
 

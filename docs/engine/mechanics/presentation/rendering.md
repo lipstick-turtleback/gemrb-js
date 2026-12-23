@@ -155,6 +155,101 @@ ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
 and its colour returns on unpause). Records: GREY-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
 
+## Creature shadows
+
+A creature's shadow is color 1 of its palette. `Actor::DrawActorSprite` makes it half transparent when the
+option "Translucent Shadows" is on (`Actor.cpp:8345`, `Palette.cpp:78–83`).
+
+Port addition (SHADOW-1): the option is always on in the Enhanced Editions. They have no switch for it, and
+their shadows let the ground through, as
+[this screenshot of the original](../../../../_original_game_screenshots_/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
+shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration can still set it.
+
+## Creature edges
+
+Three switches of the page (owner request; not in GemRB):
+
+- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
+  on it also draws their frames at twice the size.
+- **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
+  friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
+  dims that circle (`Selectable.cpp:48`).
+- **Foot circles** (same place, on at first) shows or hides the circles on the ground. The mark on whoever is
+  attacked, cast at or talked to is not a foot circle and stays.
+
+`apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and `Actor.drawCircle`, and names a `COPY_STYLE`
+for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
+Everything else on the screen is drawn as before.
+
+Soft edges, in the shader (`COPY_STYLE.SOFT`):
+
+- It weighs the 25 texels around a point, near ones most. The share that belongs to the creature is a half on
+  its outline, so following that half turns a staircase into a slope. The rim is about one screen pixel soft.
+- An outline has the creature on one side only. A spear or a chain has nothing on both sides and would fade
+  away. The shader compares how far the share leans to one side and leaves thin parts as they are.
+- Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
+  texels, which draws a dark fringe.
+- With **Sharp text and lines** on there are four real pixels for each texel and the outline becomes truly smooth.
+  Without it there is one, so the steps get softer but stay; the difference is slight.
+
+Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+
+- Each frame is enlarged once, when it is first shown. The colors come from NNEDI3, the small neural network the
+  page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
+- NNEDI3 knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried four
+  pixels outwards, which is as far as it looks.
+- The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
+  corner form a slope, the corner takes the color from across it. Transparency counts as a color.
+- Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
+  alike it lets the shading flow on instead of breaking into bands.
+- The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
+  and clicks stay the engine's. The soft rim above is then drawn from the twin.
+- A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
+  are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
+  goes first. Not at load: one creature has hundreds of frames, and most are never seen.
+- A frame of 100×100 takes about 4 ms, the first one longer while the shader is built. New twins get 4 ms of each drawn picture; the rest are drawn as they are and
+  follow in the next ones, so a crowd that comes into view does not stop the game.
+- With one real pixel for each of the game's there is no room for a twin, and none is made.
+
+The glow is a picture, not a shader:
+
+- All parts of a creature are stamped into one mask, which is blurred three times (close to a Gaussian blur of
+  2.4 pixels) and drawn under the creature. So body, weapon and helmet share one light that fades to nothing
+  six pixels out. Half transparent shadows give none.
+- It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
+- Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
+- `COPY_STYLE.SMOOTH` enlarges it without steps.
+
+Both are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
+empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
+into a cleared area replaces instead of blending.
+
+Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
+with every combination, at both densities, enlarged frames included. Only the WebGL renderer has the styles; the others log that once and
+draw as usual.
+
+## Fine circles and outlines
+
+With **Sharp text and lines** on (owner request; not in GemRB), `apps/game/fine-shapes.js` draws these as smooth
+lines at the real density:
+
+- foot circles and the dots of the area map (`DrawEllipse`),
+- the marks on whoever is attacked, cast at or talked to (`DrawTargetReticle`, `GameControl.cpp:317-395`),
+- the outline and the filling of doors, chests, items on the ground, traps and exits (`DrawPolygon`,
+  `Highlightable.cpp:26-44`).
+
+The engine still decides what is drawn, where, when, in which color and in what order. Only the filling of
+pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-398`) and `DrawPolygonImp`
+(`SDL20Video.cpp:701-730`). The ported driver is unchanged, and without the switch it draws everything itself.
+
+- A line is solid for half a game pixel and fades out over half a pixel on each side. That is as much color as the
+  driver's line of one pixel, so nothing looks bolder or fainter.
+- Lines run through the middle of the pixels the driver would fill (`Geometry.cpp:202` keeps them inside the box).
+- The four pieces of a target mark keep the engine's own corner points, so they open and close as before.
+- The filling is cut in rows of half a pixel. Its rim lies under the outline.
+- A polygon's triangles are made once and go with the polygon.
+- Ellipses under 4 pixels stay the driver's.
+
 ## Host post-processing (shader chain)
 
 GemRB has no post-processing chain. This is host polish layered on top of the ported
