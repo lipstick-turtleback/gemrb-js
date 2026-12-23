@@ -29,7 +29,7 @@ export function postOutputSize(source, display) {
 // One triangle strip; TexCoord (0,0) is the bottom-left of the sampled image (the
 // source canvas is uploaded with UNPACK_FLIP_Y_WEBGL so both canvas and FBO textures
 // share GL orientation).
-const QUAD = new Float32Array([
+export const QUAD = new Float32Array([
 	-1,
 	-1,
 	0,
@@ -94,7 +94,7 @@ const SAMPLER_NAMES = ["decal", "Texture", "s_p"];
  * locations (the input sampler is `decal` in classic glsl-shaders, `Texture` in the
  * newer ones, `s_p` in Hyllian's).
  */
-function compilePass(gl, spec, log) {
+export function compilePass(gl, spec, log) {
 	const { source, name } = spec;
 	const parsed = parseLibretroShader(source);
 	const vs = compileShader(gl, gl.VERTEX_SHADER, parsed.vertexSource, `${name}#vertex`, log);
@@ -155,6 +155,46 @@ function compilePass(gl, spec, log) {
 				? { x: spec.scale.x, y: spec.scale.y }
 				: "viewport";
 	return { name, program, attribs, uniforms, sampler, filter, scale, params: parsed.params };
+}
+
+/**
+ * Draw one pass over the whole target: QUAD is the bound array buffer, `input` the bound texture's size.
+ * @param {Record<string, number>} values parameters that differ from the shader's own
+ */
+export function drawPass(gl, pass, input, output, values, frameCount = 1) {
+	gl.viewport(0, 0, output.w, output.h);
+	gl.useProgram(pass.program);
+	const stride = 40;
+	for (const [name, size, offset] of [
+		["VertexCoord", 4, 0],
+		["Color", 4, 16],
+		["TexCoord", 2, 32],
+	]) {
+		const at = pass.attribs[name];
+		if (at === undefined) continue;
+		gl.enableVertexAttribArray(at);
+		gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
+	}
+	// Per-pass input filter (libretro `filter_linearN`): sharp-bilinear and FSR
+	// depend on hardware bilinear taps; the edge/CRT shaders filter themselves.
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pass.filter);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pass.filter);
+	if (pass.sampler) gl.uniform1i(pass.sampler, 0);
+	const u = pass.uniforms;
+	if (u.MVPMatrix) gl.uniformMatrix4fv(u.MVPMatrix, false, IDENTITY_MVP);
+	if (u.OutputSize) gl.uniform2f(u.OutputSize, output.w, output.h);
+	// TextureSize/InputSize describe the texture this pass samples: the original
+	// game frame for pass 0, the previous pass's output for later chain passes
+	// (RCAS after FSR-EASU must use its own input's texel size).
+	if (u.TextureSize) gl.uniform2f(u.TextureSize, input.w, input.h);
+	if (u.InputSize) gl.uniform2f(u.InputSize, input.w, input.h);
+	if (u.FrameCount) gl.uniform1i(u.FrameCount, frameCount);
+	if (u.FrameDirection) gl.uniform1i(u.FrameDirection, 1);
+	for (const p of pass.params) {
+		const loc = u[p.name];
+		if (loc) gl.uniform1f(loc, values[p.name] ?? p.def);
+	}
+	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
 /**
@@ -355,23 +395,6 @@ export function createShaderPost({
 		return sizes;
 	}
 
-	function setPassUniforms(pass, inputW, inputH, outputW, outputH) {
-		const u = pass.uniforms;
-		if (u.MVPMatrix) gl.uniformMatrix4fv(u.MVPMatrix, false, IDENTITY_MVP);
-		if (u.OutputSize) gl.uniform2f(u.OutputSize, outputW, outputH);
-		// TextureSize/InputSize describe the texture this pass samples: the original
-		// game frame for pass 0, the previous pass's output for later chain passes
-		// (RCAS after FSR-EASU must use its own input's texel size).
-		if (u.TextureSize) gl.uniform2f(u.TextureSize, inputW, inputH);
-		if (u.InputSize) gl.uniform2f(u.InputSize, inputW, inputH);
-		if (u.FrameCount) gl.uniform1i(u.FrameCount, frameCount);
-		if (u.FrameDirection) gl.uniform1i(u.FrameDirection, 1);
-		for (const p of pass.params) {
-			const loc = u[p.name];
-			if (loc) gl.uniform1f(loc, paramValues[p.name] ?? p.def);
-		}
-	}
-
 	/** Upload the presented game frame; reallocate only when its size changes. */
 	function uploadSource() {
 		gl.activeTexture(gl.TEXTURE0);
@@ -411,31 +434,10 @@ export function createShaderPost({
 			const target = isLast ? null : targets[i];
 			gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
 			const size = sizes[i];
-			gl.viewport(0, 0, size.w, size.h);
-			gl.useProgram(pass.program);
 			gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-			const stride = 40;
-			if (pass.attribs.VertexCoord !== undefined) {
-				gl.enableVertexAttribArray(pass.attribs.VertexCoord);
-				gl.vertexAttribPointer(pass.attribs.VertexCoord, 4, gl.FLOAT, false, stride, 0);
-			}
-			if (pass.attribs.Color !== undefined) {
-				gl.enableVertexAttribArray(pass.attribs.Color);
-				gl.vertexAttribPointer(pass.attribs.Color, 4, gl.FLOAT, false, stride, 16);
-			}
-			if (pass.attribs.TexCoord !== undefined) {
-				gl.enableVertexAttribArray(pass.attribs.TexCoord);
-				gl.vertexAttribPointer(pass.attribs.TexCoord, 2, gl.FLOAT, false, stride, 32);
-			}
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, inputTex);
-			// Per-pass input filter (libretro `filter_linearN`): sharp-bilinear and FSR
-			// depend on hardware bilinear taps; the edge/CRT shaders filter themselves.
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pass.filter);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pass.filter);
-			if (pass.sampler) gl.uniform1i(pass.sampler, 0);
-			setPassUniforms(pass, inputW, inputH, size.w, size.h);
-			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			drawPass(gl, pass, { w: inputW, h: inputH }, size, paramValues, frameCount);
 			if (!isLast) {
 				inputTex = target.tex;
 				inputW = size.w;

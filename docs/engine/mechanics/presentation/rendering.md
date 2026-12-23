@@ -169,7 +169,8 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 Three switches of the page (owner request; not in GemRB):
 
-- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters.
+- **Soft edges** (Settings › View, off at first) smooths the outline of people and monsters. With **Sharp text**
+  on it also draws their frames at twice the size.
 - **Creature glow** (Debug › World › Overlays, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
   dims that circle (`Selectable.cpp:48`).
@@ -191,6 +192,25 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
 - With **Sharp text** on there are four real pixels for each texel and the outline becomes truly smooth.
   Without it there is one, so the steps get softer but stay; the difference is slight.
 
+Frames at twice the size, with **Sharp text** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+
+- Each frame is enlarged once, when it is first shown. The colors come from NNEDI3, the small neural network the
+  page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
+- NNEDI3 knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried four
+  pixels outwards, which is as far as it looks.
+- The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
+  corner form a slope, the corner takes the color from across it. Transparency counts as a color.
+- Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
+  alike it lets the shading flow on instead of breaking into bands.
+- The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
+  and clicks stay the engine's. The soft rim above is then drawn from the twin.
+- A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
+  are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
+  goes first. Not at load: one creature has hundreds of frames, and most are never seen.
+- A frame of 100×100 takes about 4 ms, the first one longer while the shader is built. New twins get 4 ms of each drawn picture; the rest are drawn as they are and
+  follow in the next ones, so a crowd that comes into view does not stop the game.
+- With one real pixel for each of the game's there is no room for a twin, and none is made.
+
 The glow is a picture, not a shader:
 
 - All parts of a creature are stamped into one mask, which is blurred three times (close to a Gaussian blur of
@@ -205,7 +225,7 @@ empty scratch picture first. Blending there would darken a half transparent rim 
 into a cleared area replaces instead of blending.
 
 Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
-with every combination, at both densities. Only the WebGL renderer has the styles; the others log that once and
+with every combination, at both densities, enlarged frames included. Only the WebGL renderer has the styles; the others log that once and
 draw as usual.
 
 ## Host post-processing (shader chain)

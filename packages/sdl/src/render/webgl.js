@@ -53,8 +53,9 @@ in vec2 v_uv;
 in vec4 v_color;
 out vec4 o_color;
 
-// A texel counts as part of the shape when it is solid; shadows are half transparent.
-float solid(vec4 c) { return step(0.75, c.a); }
+// How much of a texel is part of the shape. Shadows are half transparent and are not; the rim of an
+// enlarged frame is covered in part.
+float solid(vec4 c) { return smoothstep(0.55, 0.95, c.a); }
 
 // The picture with a smooth rim. The share of the shape around a point, near texels counting most,
 // is a half on its outline; following that half turns a staircase into a slope. The outline is about
@@ -78,10 +79,11 @@ vec4 softened() {
 			float w = exp(-0.5 * dot(d, d));
 			vec2 l = max(1.0 - abs(d), 0.0);
 			all += w;
-			if (solid(c) > 0.0) {
-				wide += vec4(c.rgb, 1.0) * w;
-				lean += d * w;
-				near += vec4(c.rgb, 1.0) * l.x * l.y;
+			float s = solid(c);
+			if (s > 0.0) {
+				wide += vec4(c.rgb, 1.0) * w * s;
+				lean += d * w * s;
+				near += vec4(c.rgb, 1.0) * l.x * l.y * s;
 			} else under += vec4(c.rgb * c.a, c.a) * w;
 		}
 	}

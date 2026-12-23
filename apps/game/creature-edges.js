@@ -15,6 +15,8 @@ import {
 	Region,
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
+import { createFineFrames } from "./fine-frames.js";
+import { createNeuralScale } from "./neural-frames.js";
 
 export const GLOW = Object.freeze({
 	friend: Object.freeze([70, 255, 90]),
@@ -174,6 +176,17 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	const plain = proto.drawActorSprite;
 	const glows = createGlows(video);
 	let refused = false;
+	// With more than one real pixel for each of the game's, the frames have twins that use them.
+	const scale = createNeuralScale((msg) => mainLogger.warning("CreatureEdges", "{}", msg));
+	const fine = video.density > 1 ? createFineFrames(video, { scale }) : null;
+	const blit = video.blitGameSpriteWithPalette;
+	let refine = false;
+	if (fine)
+		video.blitGameSpriteWithPalette = function (sprite, palette, p, flags, tint) {
+			const twin = refine ? fine.of(sprite, palette) : null;
+			if (twin) return this.blitGameSprite(twin, p, flags, tint);
+			return blit.call(this, sprite, palette, p, flags, tint);
+		};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		// a shadow has no edge to soften and nothing to glow
@@ -189,8 +202,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 				refused = true;
 				mainLogger.warning("CreatureEdges", "This renderer cannot draw soft edges or glows");
 			}
+			refine = choice.soft && !refused;
 			return plain.call(this, p, flags, parts, tint);
 		} finally {
+			refine = false;
 			setStyle(COPY_STYLE.PLAIN);
 		}
 	};
@@ -202,6 +217,7 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	return () => {
 		proto.drawActorSprite = plain;
 		proto.drawCircle = circle;
+		if (fine) video.blitGameSpriteWithPalette = blit;
 	};
 }
 

@@ -633,3 +633,8 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - A close comparison of one held frame showed that round 131's soft edges did little at one pixel per texel and made things worse with **Sharp text** on: the shadow turned blocky and slopes got their steps back, because the shader skipped the smoothing that mode has. The new one follows the outline instead of the texels.
   - Round 131's glow was the flat shape moved one pixel to four sides, a hard rim. A light has to reach past the creature's own picture, and the driver's scratch buffer is only cleared under that picture. So the glow is a sprite of its own, and walls hide it like any other.
   - The circles also say who is selected. With them off, the glow does: it is dimmer for members who are not.
+- **2026-12-23 · Creatures at twice the size, made once and kept (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Plan](plans/retina-plan.md)
+  - The owner asked for FSR or DLSS, then for the page's neural filter, since each frame is only made once. A web page cannot use DLSS.
+  - xBR, FSR 1.0, NNEDI3 and 5xBRZ drew the same held moments, compared at 200% zoom. FSR put black specks on robes and made staffs glitter. 5xBRZ stayed blocky. NNEDI3 had the most natural shading, xBR the straightest outline. So NNEDI3 gives the colors and xBR the outline.
+  - It is always used with **Soft edges** and **Sharp text**. A choice of methods was considered and dropped by the owner.
+  - xBR is written anew from its published rules, since the usual xBRZ code is under the GPL 3 alone. NNEDI3 was already shipped by owner decision (2026-12-19).

@@ -6,6 +6,7 @@
 //   npm run gallery -- <id>…         only these
 //   npm run gallery -- --list        what there is
 //   npm run gallery -- --out DIR     somewhere else, to compare with the committed pictures
+//   npm run gallery -- --url URL     with a server that is running, which several runs may share
 //
 // The scene format is described in `_engine_gallery_/README.md`. The browser is its own: the
 // pages, saves and settings of a running browser are not touched.
@@ -385,19 +386,22 @@ async function main(argv) {
 		for (const { id, title } of scenes) console.log(`${id.padEnd(44)} ${title}`);
 		return;
 	}
-	const at = argv.indexOf("--out");
-	const out = at < 0 ? (films ? FILMS : GALLERY) : resolve(argv[at + 1]);
-	const wanted = argv.filter((arg, i) => !arg.startsWith("--") && (at < 0 || i !== at + 1));
+	const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
+	const out = resolve(option("--out") ?? (films ? FILMS : GALLERY));
+	const url = option("--url");
+	const wanted = argv.filter(
+		(arg, i) => !arg.startsWith("--") && !["--out", "--url"].includes(argv[i - 1]),
+	);
 	const unknown = wanted.filter((id) => !scenes.some((scene) => scene.id === id));
 	if (unknown.length) throw new Error(`gallery: no scene ${unknown.join(", ")} (try --list)`);
 	mkdirSync(out, { recursive: true });
-	if (out === GALLERY) {
+	if (out === resolve(GALLERY)) {
 		const readme = join(GALLERY, "README.md");
 		writeFileSync(readme, writePictures(readFileSync(readme, "utf8"), scenes));
 	}
 
 	const chosen = wanted.length ? scenes.filter((scene) => wanted.includes(scene.id)) : scenes;
-	if (chosen.length === 1) return takeOne(chosen[0], out);
+	if (chosen.length === 1) return url ? take(url, chosen[0], out) : takeOne(chosen[0], out);
 	// A process per scene: a game takes most of the memory guard's 4 GB, and gives it all back.
 	let failed = 0;
 	for (const scene of chosen) {
@@ -410,6 +414,7 @@ async function main(argv) {
 				"--out",
 				out,
 				...(films ? ["--films"] : []),
+				...(url ? ["--url", url] : []),
 			],
 			{ cwd: repo, stdio: "inherit" },
 		);
@@ -418,7 +423,6 @@ async function main(argv) {
 	if (failed) throw new Error(`gallery: ${failed} of ${chosen.length} scenes failed`);
 }
 
-/** Serve the game, photograph one scene and stop. */
 /** A port nobody uses, so that two runs, or a developer's own server, do not meet. */
 async function freePort() {
 	const probe = createServer().listen(0, "127.0.0.1");
@@ -429,6 +433,17 @@ async function freePort() {
 	return port;
 }
 
+async function take(url, scene, out) {
+	const { chromium } = await import("playwright");
+	// A hidden browser now and then never draws a frame after it opens; a new one does.
+	await photograph(chromium, url, scene, out).catch((error) => {
+		console.error(`${error.message}; trying once more`);
+		return photograph(chromium, url, scene, out);
+	});
+	console.log(`gallery: ${scene.id}`);
+}
+
+/** Serve the game, photograph one scene and stop. */
 async function takeOne(scene, out) {
 	const port = await freePort();
 	const game = process.env.GRB_DEV_GAME ?? join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
@@ -437,7 +452,6 @@ async function takeOne(scene, out) {
 		env: { ...process.env, GRB_DEV_GAME: game },
 		stdio: ["ignore", "ignore", "inherit"],
 	});
-	const { chromium } = await import("playwright");
 	try {
 		const url = `http://localhost:${port}`;
 		for (let tries = 0; tries < 60; tries++) {
@@ -448,12 +462,7 @@ async function takeOne(scene, out) {
 			if (up) break;
 			await new Promise((done) => setTimeout(done, 500));
 		}
-		// A hidden browser now and then never draws a frame after it opens; a new one does.
-		await photograph(chromium, url, scene, out).catch((error) => {
-			console.error(`${error.message}; trying once more`);
-			return photograph(chromium, url, scene, out);
-		});
-		console.log(`gallery: ${scene.id}`);
+		await take(url, scene, out);
 	} finally {
 		const stopped = new Promise((done) => server.once("exit", done));
 		server.kill();

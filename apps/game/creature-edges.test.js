@@ -195,3 +195,32 @@ test("a failed draw does not leave its style behind", () => {
 	assert.throws(() => actor.drawActorSprite(at, 0, anim, LIT), /no frame/);
 	assert.equal(styleNow(), COPY_STYLE.PLAIN);
 });
+
+test("with more real pixels, soft edges draws the enlarged frames; shadows and others stay", () => {
+	const { Creature, video, actor, anim, shadow } = creature(2);
+	const drawn = [];
+	Object.assign(video, {
+		density: 2,
+		setDensePixels: () => {},
+		blitGameSprite: (sprite) => drawn.push(sprite.format.Bpp),
+		blitGameSpriteWithPalette: (sprite) => drawn.push(sprite.format.Bpp),
+	});
+	const engines = video.blitGameSpriteWithPalette;
+	Creature.prototype.drawActorSprite = (p, flags, parts, tint) => {
+		for (const { first } of parts) {
+			const sprite = first.currentFrame();
+			video.blitGameSpriteWithPalette(sprite, sprite.format.palette, p, flags, tint);
+		}
+	};
+	const choice = { soft: true, glow: false, circles: true };
+	const restore = installCreatureEdges(video, choice, Creature);
+	actor.drawActorSprite(at, 0, anim, LIT);
+	assert.deepEqual(drawn.splice(0), [4, 4]);
+	actor.drawActorSprite(at, 0, shadow, LIT);
+	assert.deepEqual(drawn.splice(0), [1]);
+	choice.soft = false;
+	actor.drawActorSprite(at, 0, anim, LIT);
+	assert.deepEqual(drawn.splice(0), [1, 1]);
+	restore();
+	assert.equal(video.blitGameSpriteWithPalette, engines);
+});

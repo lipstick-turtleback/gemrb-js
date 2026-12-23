@@ -179,6 +179,7 @@ export async function createSDLVideo(canvas, opts = {}) {
 			},
 			density,
 		);
+	video.density = density;
 	video.setDensePixels = setDensePixels;
 	/** How the next pictures are drawn (COPY_STYLE); false where the renderer has no such styles. */
 	video.setCopyStyle = (style) => {

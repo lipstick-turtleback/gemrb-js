@@ -29,7 +29,7 @@ their units, and `plugins/SDLVideo` stays a literal port (AGENTS.md rules 13 and
 What assumes that a canvas pixel is a game pixel, and has to ask the video mode instead: `main.js` (five
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
-**Status (2026-12-23): steps 1 and 2 are done**, behind Settings › View › Sharp text (or `?density=2`), off
+**Status (2026-12-23): steps 1 and 2 and the creatures of step 4 are done**, behind Settings › View › Sharp text (or `?density=2`), off
 by default. Frame time is unchanged on the development machine (60 frames a second either way).
 
 ## Steps
@@ -46,7 +46,8 @@ Each step lands alone, behind one setting that is **off by default**, and is com
    which gives the cleanest letters of all. What remains is the art: the filters see repeated pixels there.
    The enlargement of the art moves to where a 1× texture is copied into a 2× target, so that text passes
    untouched.
-4. **Window art, then creatures, then the map.** One kind at a time, from the least risky. Known traps: the
+4. **Window art, then creatures, then the map.** Creatures are done, as part of **Soft edges**
+   ([how](../mechanics/presentation/rendering.md#creature-edges)). One kind at a time, from the least risky. Known traps: the
    edges between map tiles, transparent pixels bleeding their hidden color into a smoothed edge, and stencils,
    which must stay exact.
 5. **Drawn shapes.** Circles and lines at the real density.
