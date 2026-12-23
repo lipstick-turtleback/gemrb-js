@@ -159,6 +159,34 @@ test("OnMouseOver/UpdateCursor: the actor under the mouse picks the attack, talk
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_WALK, "the map's own cursor");
 });
 
+test("one jump of the mouse onto a creature is enough to click it (HOVER-LAG-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const { gc } = setup({ actors: [neutral] });
+	move(gc, 20, 90);
+	// the order of EventMgr: the window manager's OnMouseOver first, the global monitor after
+	gc.onMouseOver({ pos: { x: 100, y: 50 }, x: 100, y: 50 });
+	gc.onGlobalMouseMove({ pos: { x: 100, y: 50 }, buttonStates: 0 });
+	gc.willDraw();
+	assert.equal(gc.getLastActor(), neutral);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
+});
+
+test("a creature that walks on before the click leaves no talk mode behind (STICKY-MODE-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game } = setup({ actors: [neutral, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	move(gc, 100, 50);
+	neutral.Pos = new Point(180, 90);
+	click(gc, 100, 50);
+	assert.equal(gc.targetMode, TargetMode.None);
+	// a mode the player chose waits for its target
+	gc.setTargetMode(TargetMode.Talk);
+	click(gc, 100, 50);
+	assert.equal(gc.targetMode, TargetMode.Talk);
+});
+
 test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor", () => {
 	const door = {
 		Type: 4,

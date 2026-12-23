@@ -139,7 +139,11 @@ export class ParseText {
 			case "[":
 				cursor.pos++; // ParseText.cpp:123 — skipping [
 				this.#idsTarget(cursor, object);
-				return object;
+				// Port deviation (rule 25; CONFUSE-1): a compiled script drops an object with nothing
+				// in it (ParseBCS.cpp:97–99), so `[ANYONE]` gets the MISSING_OBJECT flag and matches
+				// everyone. ParseText.cpp:97–146 keeps the empty object, which matches nobody: the
+				// `Attack([ANYONE])` of a confused creature (Actor.cpp:3978–3981) never had a target.
+				return object.objectFields.some(Boolean) ? object : null;
 			default:
 				break;
 		}
@@ -270,8 +274,7 @@ export class ParseText {
 						cursor.pos++;
 						break;
 					case "o": {
-						const object = this.#object(cursor);
-						if (!object) return null;
+						const object = this.#object(cursor); // null for [ANYONE]
 						if (action) {
 							if (objectIndex === 3) {
 								// ParseText.cpp:244–246

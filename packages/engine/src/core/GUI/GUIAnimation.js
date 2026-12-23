@@ -163,6 +163,9 @@ export class ColorAnimation extends GUIAnimation {
 		// (GUIAnimation.h:116) over the 64-bit unsigned tick_t (globals.h:160) — the
 		// host clock's full value, not a uint32 truncation (r1680 W10-UIC-8).
 		this.timeOffset = (Math.floor(now / 128) & 7) >>> 0;
+		// Port deviation (rule 25; PORTRAIT-FLASH-1): upstream leaves `current` at Color() until the
+		// first DidDraw, so a portrait was painted black for one frame at every loss of hit points.
+		this.current = new Color(begin.r, begin.g, begin.b, 0xff);
 	}
 
 	/** GenerateNext (GUIAnimation.cpp:50–54) — note the reversed Blend(end, begin). */

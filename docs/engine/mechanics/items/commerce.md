@@ -217,9 +217,9 @@ it had used BG2's ids for every game.
 Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1945`).
 
 For room selection and affordability see the [room controls](../../../../packages/engine/test/gui-store-rent.test.js).
-Confirmation debits gold before RestParty. A refused rest can leave the stay
-paid. Check gold and healed HP independently and close the store if a cutscene
-starts. [Rent confirmation tests](../../../../packages/engine/test/r1924-store-rent.test.js).
+Confirmation debits gold before RestParty (`GUISTORE.py:1935–1939`), and upstream keeps it when the
+rest is refused, so a scattered party pays for no night. The port gives the price back with the
+refusal (RENT-REFUND-1, rule 25). The store closes if a cutscene starts. [Rent confirmation tests](../../../../packages/engine/test/r1924-store-rent.test.js).
 
 ## Where the store windows sit, and who is on the bar beside them
 

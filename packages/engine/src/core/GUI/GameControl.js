@@ -2067,9 +2067,15 @@ export class GameControl extends View {
 	 * OnMouseOver (GameControl.cpp:1298–1347): the actor under the mouse becomes the last
 	 * actor (hover circle); party members can be targeted even when invisible.
 	 */
-	onMouseOver(_me) {
+	onMouseOver(me) {
 		const area = this.currentArea();
 		if (!area) return false;
+		// Port deviation (owner directive, rule 25; HOVER-LAG-1): the window manager hears a motion
+		// before OnGlobalMouseMove stores it (WindowManager.cpp:47, GameControl.cpp:115–116), so
+		// upstream looks under the position of the motion before. SDL sends hundreds of small steps
+		// a second; a host that sends one per frame left the pointer on a creature without seeing it.
+		const pos = me?.pos ?? me;
+		if (pos?.x !== undefined) this.screenMousePos = new Point(pos.x, pos.y);
 		let lastActor = area.getActorByGlobalID(this.lastActorID);
 		if (lastActor) {
 			lastActor.setOver(false);
@@ -2131,6 +2137,7 @@ export class GameControl extends View {
 			// any other button behaves as left click
 			if (isDoubleClick) this.moveViewportTo(p, true);
 			// handle actions
+			const chosenMode = this.targetMode;
 			if (this.targetMode === TargetMode.None && this.lastActorID) {
 				switch (this.lastCursor & ~IE_CURSOR.IE_CURSOR_GRAY) {
 					case IE_CURSOR.IE_CURSOR_TALK:
@@ -2184,6 +2191,12 @@ export class GameControl extends View {
 			}
 			if (this.targetMode !== TargetMode.None || (over && over.Type !== 0) /* ST_ACTOR */) {
 				if (!alreadyActed) this.performSelectedAction(p);
+				// Port deviation (rule 25; STICKY-MODE-1): GameControl.cpp:2279–2298 arms the mode from
+				// the last hover. When that creature walked on before the click nobody is hit and
+				// upstream stays in talk or attack mode, which the player never asked for.
+				if (chosenMode === TargetMode.None && this.targetMode !== chosenMode) {
+					this.resetTargetMode();
+				}
 				this.clearMouseState();
 				return true;
 			}

@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { extToType, IE } from "@grb/engine";
+import { extToType, GA, IE } from "@grb/engine";
 import { bootOnSaves, loadDebugSave } from "../../tools/debug-saves.mjs";
 import { SAVE_RECIPES } from "./debug-save-recipes.js";
 import {
@@ -80,6 +80,27 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 	assert.ok(state(2) & IE.STATE_BLIND, "blind");
 	assert.ok(state(3) & IE.STATE_CONFUSED, "confused");
 	assert.ok(state(4) & IE.STATE_SLOWED, "slowed");
+
+	// CONFUSE-1: a confused member finds somebody to attack; they used to stand still every round.
+	const confused = eng.game.pcs[3];
+	const runtime = confused.services.scriptRuntime;
+	const attack = runtime.generateAction("Attack([ANYONE])");
+	const victim = runtime.matching.getStoredActorFromObject(confused, attack, GA.NO_DEAD);
+	assert.ok(victim && victim !== confused, "the nearest creature");
+
+	// The dead member is one a temple can raise: SPPR504 works through splprot.2da row 103, which
+	// asks for GENERAL = DEAD. A mere STATE_DEAD took the gold and raised nobody (DEADSAVE-1).
+	await loadDebugSave(eng, root, "dead-member");
+	const dead = eng.game.pcs.find((pc) => pc.getName() === "Pip");
+	const isDead = () => Boolean(dead.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+	assert.ok(isDead());
+	assert.equal(dead.getBase(IE.IE_GENERAL), IE.GEN_DEAD);
+	const temple = eng.game.getMap(eng.game.currentArea, true);
+	const priest = temple.actors.find((a) => a.getScriptName() === "helmpr");
+	eng.guiScriptSvc().ApplySpell(dead, "SPPR504", priest.getGlobalID());
+	for (let i = 0; i < 40 && isDead(); i++) eng.updateGameLoop();
+	assert.equal(isDead(), false, "raised");
+	assert.equal(dead.getBase(IE.IE_HITPOINTS), 1);
 
 	const slots = eng.getSaveGames().length;
 	captureSave(eng, "slums");

@@ -206,7 +206,7 @@ container with its outline polygon and script
 (`plugins/AREImporter/AREImporter.js:416–441`), the area pass updates
 containers beside doors (`Map.cpp:573–580` → `core/Map.js:903–904`), and the
 cursor hit-tests them through the point form of `TileMap.getContainer`
-(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2889`). The
+(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2902`). The
 pick law itself is §2's, pinned by
 [`containers.test.js`](../../../tests/world/containers.test.js).
 

@@ -210,9 +210,19 @@ export const SAVE_RECIPES = Object.freeze([
 		party: FIVE,
 		member: {
 			Brogan: { effects: [[16, 0, 0]] }, // haste
-			Aelis: { effects: [[130, 1, 0]] }, // bless
+			Aelis: {
+				effects: [
+					[130, 1, 0],
+					[142, 0, 17],
+				],
+			}, // bless; 142 is the icon, as SPPR101 adds it
 			Selune: { effects: [[74, 0, 0]] }, // blindness
-			Pip: { effects: [[128, 0, 0]] }, // confusion
+			Pip: {
+				effects: [
+					[128, 0, 0],
+					[142, 0, 3],
+				],
+			}, // confusion and its icon, as SPWI401
 			Fenwick: { effects: [[40, 0, 0]] }, // slow
 		},
 	},

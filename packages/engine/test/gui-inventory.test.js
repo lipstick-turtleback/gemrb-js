@@ -1888,8 +1888,8 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	assert.equal(eng.game.gameTime, deniedTime);
 	assert.equal(
 		rent.getControl(0x10000009).text,
-		String(goldBefore - 7),
-		"balance reflects the fee",
+		String(goldBefore - 6),
+		"a refused rest costs nothing (RENT-REFUND-1)",
 	);
 	click(denied.getControl(0));
 
@@ -1906,5 +1906,5 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 	await Promise.resolve();
 	assert.equal(fighter.getStat(IE.IE_HITPOINTS), hp + 1, "the real inn rest heals one hit point");
 	assert.equal(eng.game.gameTime, timeBefore + 8 * eng.game.time.hour_size);
-	assert.equal(eng.game.partyGold, goldBefore - 8);
+	assert.equal(eng.game.partyGold, goldBefore - 7);
 });

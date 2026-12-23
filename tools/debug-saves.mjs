@@ -29,7 +29,7 @@ export const BG2EE = join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
  * written, and the player's own saves are not visible.
  * @param {string} root where the links and the `save` folder go; reused when it exists
  */
-export async function bootOnSaves(root, { game = BG2EE, logger } = {}) {
+export async function bootOnSaves(root, { game = BG2EE, logger, getMilliseconds } = {}) {
 	if (!existsSync(join(root, "save"))) {
 		mkdirSync(join(root, "save"), { recursive: true });
 		for (const name of readdirSync(game))
@@ -40,6 +40,7 @@ export async function bootOnSaves(root, { game = BG2EE, logger } = {}) {
 		compression: nodeCompression,
 		config: { gamePath: root },
 		...(logger ? { logger } : {}),
+		...(getMilliseconds ? { getMilliseconds } : {}),
 	});
 }
 

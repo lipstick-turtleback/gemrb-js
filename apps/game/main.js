@@ -414,6 +414,7 @@ const sdlAudio = createSDLAudio({
 			msg,
 		),
 });
+window.__grbAudio = sdlAudio; // console handle: __grbAudio.SDL.Mix_Playing(-1) counts busy channels
 for (const type of ["pointerdown", "keydown"]) {
 	window.addEventListener(type, () => sdlAudio.resume(), { once: true });
 }

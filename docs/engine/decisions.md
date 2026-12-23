@@ -646,3 +646,8 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The pages were played with four classes, twice in one session. The wrong title appeared only the second time, so no single-page test or picture could show it.
   - A token nobody sets leaves no error, only a gap. All tokens of BG2:EE's dialog.tlk were listed and searched for in the engine. DOTS1 to DOTS5, DAYNIGHT, DAYNIGHTALL and PRO_CHARNAME had no source in either code base and are filled now (rule 25). The rest without one belong to multiplayer, downloads and an unused area line. The hours come from IESDP and the words from the game's own text.
   - The blank 25th ability slot and the blank button are authored in the CHU. They are hidden rather than named, because no file says what the button was for.
+- **2026-12-23 · Round 116 · Played through: temple, confusion, tavern and inn (r2207).** [Interaction](mechanics/interface/interaction.md) · [Conditions](mechanics/characters/conditions.md) · [Audio](mechanics/presentation/audio.md) · [Commerce](mechanics/items/commerce.md)
+  - Prepared saves were played as a player would. They found what page tests had not: confusion that did nothing, a tavern whose footsteps silenced everything else, and a room paid without a night.
+  - Three deviations from upstream (rule 25). A refused rest returns the price. A click that armed talk or attack mode by itself drops it when nobody is hit. The end of a footstep is not cut to 32 bits, because the host's clock is calendar time.
+  - Confusion wanders with `RandomWalk()` in every game: IESDP names it, and the EE run-away action had no target to run from.
+  - A dead member in a prepared save now dies through `Actor.die`, so the save holds what the game itself would write.

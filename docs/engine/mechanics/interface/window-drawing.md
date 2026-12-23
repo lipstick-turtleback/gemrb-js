@@ -331,7 +331,8 @@ test):
 
 Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
 `SetupDamageInfo`'s blood overlay clipped at the HP ratio with the 0x70→0xf7 red band
-(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead),
+(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
+its first colour from the first frame, where it used to flash black at each wound, PORTRAIT-FLASH-1),
 the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded with
 238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
 (control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for

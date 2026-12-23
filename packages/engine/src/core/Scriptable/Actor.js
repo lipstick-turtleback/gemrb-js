@@ -3803,9 +3803,11 @@ export class Actor extends Movable {
 				actionString = "Attack([ANYONE])";
 				break;
 			case 2:
-				actionString = this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)
-					? "RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)"
-					: "RandomWalk()";
+				// Port deviation (rule 25; CONFUSE-1): Actor.cpp:3983–3985 gives the EE games
+				// "RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)", but Nearest picks from an
+				// empty list (Objects.cpp:1041), so nobody ever moved. The Confusion spell says its
+				// victims "wander about" and IESDP (opcode 128) names RandomWalk().
+				actionString = "RandomWalk()";
 				break;
 			default:
 				actionString = "NoAction()";
@@ -8183,7 +8185,10 @@ export class Actor extends Movable {
 			}
 			// crippling strike HoW or EE-style
 			let spellPower = level;
-			if (this.BackstabResRef) {
+			// Port deviation (rule 25; BACKSTAB-STAR-1): Actor.cpp:9648 asks IsEmpty(), but "no spell" is
+			// "*" (Actor.h:521), as :9739 knows. Every blow asked for a spell named "*", and the
+			// penalty below was never given.
+			if (this.BackstabResRef && !isStar(this.BackstabResRef)) {
 				const cripTable = this.services.gameData?.loadTable?.("crippstr", true);
 				if (cripTable && this.svc().preferSneakAttack) {
 					const rowName = this.getClassName(this.getActiveClass());
@@ -8993,7 +8998,10 @@ export class Actor extends Movable {
 		const walkChannel = this.InParty ? SFXChannel.WALK_CHAR : SFXChannel.WALK_MONSTER;
 		const handle = this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, walkChannel);
 		const length = handle?.getLengthMs?.() ?? 0;
-		this.Timers.nextWalkSound = (thisTime + length) >>> 0; // Actor.cpp:4714 ieDword(thisTime + length)
+		// Port deviation (WALKSOUND-1): Actor.cpp:4714 narrows to ieDword. Upstream's steady_clock
+		// (globals.h:161–165) fits it; the host's calendar time does not, so the narrowed value was
+		// always in the past and a walker played a step on every tick, filling all channels.
+		this.Timers.nextWalkSound = thisTime + length;
 	}
 
 	/** PlayWarCry (Actor.cpp:3794–3804) — verified, unit-tested (r1578-actor-playsounds.test.js). */

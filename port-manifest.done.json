@@ -5200,6 +5200,20 @@
 	},
 	"entries": [
 		{
+			"id": "r2207-played-through-temple-confusion-tavern-inn",
+			"source": "core/GUI/GameControl.cpp",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 2207,
+			"notes": "MSGLOG-GAP-1, HOVER-LAG-1, DEADSAVE-1, CONFUSE-1, AUTOPLAY-1, PORTRAIT-FLASH-1, BACKSTAB-STAR-1, WALKSOUND-1, RENT-REFUND-1, STICKY-MODE-1",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js",
+				"packages/engine/test/batch216-override.test.js",
+				"packages/engine/test/r1578-actor-playsounds.test.js",
+				"packages/engine/test/r1924-store-rent.test.js"
+			]
+		},
+		{
 			"id": "r2206-level-up-pages-and-text-tokens",
 			"source": "GUIScripts/LUProfsSelection.py:125-161",
 			"target": "packages/engine/src/GUIScripts/LUProfsSelection.js",

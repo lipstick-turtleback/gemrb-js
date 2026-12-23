@@ -262,7 +262,9 @@ playback call with a real WAV resource in the original window.
 The test stops at the mixer call. Everything below it is device behaviour that a
 headless run cannot prove, and it is deliberately not faked here:
 
-- that Web Audio actually starts (`AudioContext` suspended until a user gesture,
+- that Web Audio actually starts (until a user gesture the `AudioContext` is suspended, and a timer
+  pulls the device and drops the bytes, as SDL's Emscripten driver does, so sounds still end and
+  free their channels, AUTOPLAY-1;
   the `resume()` hook) and that the `ScriptProcessorNode` pulls the mixer's
   bytes at the device rate;
 - that 22050 Hz avoids the fractional-frame misalignment the file's header
@@ -319,6 +321,10 @@ silence, not a missing file.
 - a footstep waits for the one before it (`Actor.cpp:4685`, `:4707–4714`);
 - an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
 - `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
+
+The time a footstep ends is kept whole. Upstream narrows it to 32 bits (`Actor.cpp:4714`), which its
+clock fits, but the host's calendar clock does not: every walker played a step on every update until
+all 24 channels were taken and other sounds were refused (WALKSOUND-1).
 
 `boot.js` `playSoundRes` answered 0 for every sound, so footsteps restarted on every update. It now
 returns the handle, or null when nothing was played. The ambient comment also needs the string block

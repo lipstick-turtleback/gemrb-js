@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5180–5198`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5182–5200`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1298–1309`; called at `Actor.js:8416`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1298–1309`; called at `Actor.js:8421`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -346,8 +346,8 @@ resistance = 0` (`:7857–7861`) — defends against out-of-range values in
 (999999)` (`:7868`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
-   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4283+`, never `Heal()`).
-6. The COMBAT log prints the **original** damage value (`:7865`, as `damage + resisted`).
+   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4285+`, never `Heal()`).
+6. The COMBAT log prints the **original** damage value (`:7867`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
 `spells.js damageActor`):** the modType switch runs first, then
@@ -511,7 +511,7 @@ fumble handling (`Actor.cpp:7512–7542,7577–7583`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8373–8384`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8378–8389`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
 raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
@@ -912,6 +912,9 @@ on the next eligible attack. There is no payload spell to load in that case,
 and Crippling Strike still applies if the attacker has the feat
 (`Actor.cpp:9736–9765`, `ie_types.h:192–196`, `Interface.cpp:3648–3653`,
 `GameData.cpp:181–183`).
+
+A backstab spell of `*`, the default (`Actor.h:521`), also means none. Upstream (`Actor.cpp:9648`) tests only
+for an empty name, so it would look the star up as a spell; the port tests for both (BACKSTAB-STAR-1).
 
 ## RefreshEffects tail limbs
 

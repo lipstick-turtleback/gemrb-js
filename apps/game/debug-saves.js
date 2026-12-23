@@ -4,10 +4,11 @@
 // The writer is the engine's own (SaveGameIterator.cpp:387–450) and a save made here is opened by
 // the ordinary load path, so a test that starts from one also tests saving and loading.
 
-import { GEM_OK, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { GEM_OK, IE, IF, LOG_LEVEL, mainLogger } from "@grb/engine";
 import { createEffect } from "@grb/engine/core/Effect.js";
 import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
 import { applyEffect } from "@grb/engine/core/Interface.js";
+import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
 
@@ -43,6 +44,21 @@ function createMember(eng, recipe, who) {
 	return createDebugMember(eng, spec, recipe.level);
 }
 
+/**
+ * A real death, not only its flag: Raise Dead asks for GENERAL = DEAD (splprot.2da row 103), which
+ * Actor::Die sets, and the belongings lie on the ground. The game clock stands still here, so
+ * the steps that follow one another over a few ticks are taken in turn.
+ */
+function kill(id, pc) {
+	pc.setBase(IE.IE_HITPOINTS, 0);
+	pc.die(null);
+	pc.checkOnDeath(); // drops the belongings
+	pc.InternalFlags &= ~IF.JUSTDIED;
+	pc.setStance(IE_ANI.TWITCH); // the falling animation is over
+	pc.checkOnDeath(); // and now the actor is dead
+	if (!(pc.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD)) refuse(id, `${pc.getName()} did not die`);
+}
+
 function applyMember(id, pc, change) {
 	if (change.portrait) pc.setPortrait(change.portrait);
 	if (change.xp !== undefined) pc.setBase(IE.IE_XP, change.xp);
@@ -67,10 +83,7 @@ function applyMember(id, pc, change) {
 	}
 	if (change.effects) pc.refreshEffectsNow();
 	if (change.hp !== undefined) pc.setBase(IE.IE_HITPOINTS, change.hp);
-	if (change.dead) {
-		pc.setBase(IE.IE_HITPOINTS, 0);
-		pc.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, true);
-	}
+	if (change.dead) kill(id, pc);
 }
 
 /** Put the engine into a recipe's moment. Replaces the running game. */

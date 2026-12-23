@@ -205,7 +205,8 @@ const spec = (SDL) => ({ freq: 22050, format: SDL.AUDIO_S16SYS, channels: 2, sam
 test("SWA-7: reopening the device detaches the previous script processor", () => {
 	const { Ctx, made } = stubContext();
 	const logs = [];
-	const { SDL } = createSDLAudio({ AudioContext: Ctx, log: (l, m) => logs.push([l, m]) });
+	const audio = createSDLAudio({ AudioContext: Ctx, log: (l, m) => logs.push([l, m]) });
+	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
 	assert.ok(SDL.SDL_OpenAudioDevice(null, 0, spec(SDL), {}, 0) > 0);
 	assert.ok(SDL.SDL_OpenAudioDevice(null, 0, spec(SDL), {}, 0) > 0);
@@ -214,6 +215,7 @@ test("SWA-7: reopening the device detaches the previous script processor", () =>
 	assert.equal(made.processors[0].onaudioprocess, null, "the old node stops pulling");
 	assert.equal(made.processors[1].disconnected, false);
 	assert.ok(logs.some(([l, m]) => l === "warning" && /reopened/.test(m)));
+	audio.close();
 });
 
 test("SWA-7: a refused script processor fails the open with a logged reason", () => {

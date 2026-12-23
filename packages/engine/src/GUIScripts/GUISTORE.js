@@ -2482,8 +2482,9 @@ export function bindStoreRentWindow(win, footer, svc) {
 		};
 		confirm.close();
 		if (info.Error) {
-			// Deviation RT-4: upstream shows the error over the stale gold label (:1950–1952);
-			// the port redraws first so the paid balance stays visible.
+			// Port deviation (rule 25; RENT-REFUND-1): GUISTORE.py:1939 pays before RestParty and keeps
+			// the gold when the rest is refused, so a scattered party paid for no night at all.
+			gameSetPartyGold(svcInner, gameGetPartyGold(svcInner) + result.cost);
 			update();
 			showStoreError(svcInner, getString(info.ErrorMsg ?? -1));
 			return;

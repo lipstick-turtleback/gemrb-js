@@ -165,6 +165,19 @@ test("r1565: non-3ed preferSneak — sneakatt table dice, crippling strike malus
 	assert.equal(applied.length, 2, "both applied to the target");
 });
 
+// BACKSTAB-STAR-1: "*" is "no spell" (Actor.h:521), so nothing is cast and the penalty is given.
+test("r1565: a backstab without its own spell casts nothing", () => {
+	const { a, spells, created } = mkAttacker({
+		multiplier: 2,
+		preferSneak: true,
+		backstabResRef: "*",
+		level: 9,
+	});
+	a.modifyWeaponDamage(WI, mkTarget(), 10, false);
+	assert.equal(spells.length, 0);
+	assert.equal(created.length, 2);
+});
+
 test("r1565: BackstabResRef set → crippstr power + ApplySpell(BackstabResRef) instead of malus fx (:9639–9646)", () => {
 	const { a, spells, created } = mkAttacker({
 		multiplier: 2,

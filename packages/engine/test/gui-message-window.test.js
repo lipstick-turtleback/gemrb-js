@@ -257,6 +257,15 @@ test("the styled log prints names in capitals and breaks lines between messages,
 	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
 });
 
+test("a bare line break waits for the next message, so the closed log shows the last line (MSGLOG-GAP-1)", () => {
+	const { area } = styledArea();
+	area.textContainer.contents.push({});
+	assert.equal(area.style.markup("\n"), "", "the end of a dialogue adds nothing yet");
+	assert.equal(area.style.markup("\n"), "", "two in a row stay one empty line");
+	assert.equal(area.style.markup("Paused\n"), "\n\nPaused");
+	assert.equal(area.style.markup("Unpaused\n"), "\nUnpaused", "the gap is used once");
+});
+
 test("a game without the log fonts keeps upstream's look", () => {
 	const { area, styled } = styledArea({});
 	assert.equal(styled, false);

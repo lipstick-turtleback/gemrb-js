@@ -107,6 +107,22 @@ test("nested selectors reverse filters, reorder dialog IDS fields, and retain om
 	assert.equal(compiler.generateAction("Absent()").flags, ACF_MISSING_OBJECT);
 });
 
+// CONFUSE-1: a compiled script drops an object with nothing in it (ParseBCS.cpp:97–99) and flags it.
+test("[ANYONE] in text means everyone, as it does in a compiled script", () => {
+	const { compiler } = fixture();
+	compiler.actionFlags[5] = AF_HAS_OBJECT;
+	compiler.triggerFlags[2] = TF_HAS_OBJECT;
+	for (const anyone of ["[ANYONE]", "[0]"]) {
+		const action = compiler.generateAction(`Named(${anyone})`);
+		assert.equal(action.objects[1], null);
+		assert.equal(action.flags, ACF_MISSING_OBJECT);
+		assert.equal(compiler.generateTrigger(`Seen(${anyone})`).flags, TF_MISSING_OBJECT);
+	}
+	const elf = compiler.generateAction("Named([0.Elf])");
+	assert.deepEqual(elf.objects[1].objectFields.slice(0, 2), [4, 0]);
+	assert.equal(elf.flags, 0);
+});
+
 test("ActionOverride keeps the inner action and transfers its sender into slot zero", () => {
 	const { compiler } = fixture();
 	const action = compiler.generateAction('ActionOverride("Imoen",SetGlobal("Door","MYAREA",1))');

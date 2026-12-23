@@ -192,8 +192,15 @@ export function styleMessageArea(area, svc) {
 	const name = svc.getFont?.("LOGNAME");
 	if (!text || !name) return false;
 	if (area.style) return true; // the HUD mount binds the same window again
+	let gap = ""; // an empty line that waits for the message after it
 	area.style = {
 		markup: (line) => {
+			// A dialogue ends with a bare line break (DialogHandler.cpp:267,298,428). Shown at once
+			// it pushed the last line half out of the closed log (MSGLOG-GAP-1).
+			if (line === "\n") {
+				gap = "\n";
+				return "";
+			}
 			const named = line.replace(NAME_MARKUP, (_all, color, speaker) => {
 				const lifted = legible(new Color(Number.parseInt(color, 16)));
 				const hex = lifted.packed().toString(16).padStart(8, "0").toUpperCase();
@@ -202,7 +209,9 @@ export function styleMessageArea(area, svc) {
 			// A message ends in a line break, so the pane scrolled to an empty row and the closed
 			// log, one row high, cut its only line. The break goes between messages instead.
 			const started = area.textContainer.contents.length > 0;
-			return (started ? "\n" : "") + (named.endsWith("\n") ? named.slice(0, -1) : named);
+			const lead = started ? `\n${gap}` : "";
+			gap = "";
+			return lead + (named.endsWith("\n") ? named.slice(0, -1) : named);
 		},
 		color: (color, attr) => (attr === COLOR_TYPE.SELECTED ? legible(color) : color),
 		optionPrefix: (number) => `${number}. `,
