@@ -263,7 +263,7 @@ import {
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
-	GAME_FRAME,
+	gameFrame,
 	loadHudWindows,
 	openHudCanvas,
 	prepareHudWindowManager,
@@ -306,7 +306,7 @@ const frameRateEl = document.getElementById("frame-rate");
 const FRAME_RATE_KEY = "grb.frameRate";
 const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
 try {
-	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) !== "0";
+	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) === "1";
 } catch (error) {
 	mainLogger.warning("Config", "Could not read the frame rate choice: {}", error.message);
 }
@@ -510,18 +510,19 @@ async function boot(gameFilesystem, label, source = {}) {
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
+	const videoMode = gameFrame(params.get("frame"));
 	// The SDL driver must exist before anything grabs a 2d context on `canvas`. GemRB stops
 	// when its video driver cannot start (Interface::Init returns GEM_ERROR); so does boot,
 	// through reportBootFailure (rule 12).
 	if (!video) {
 		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-		// GAME_FRAME is the video mode; CoreSettings defaults stand in for
+		// The frame is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
 			backend: params.get("sdl") ?? "webgl",
 			SDL: sdl,
-			width: GAME_FRAME.w,
-			height: GAME_FRAME.h,
+			width: videoMode.w,
+			height: videoMode.h,
 			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
 			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
@@ -531,7 +532,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
 	// Viewport changes only affect the host letterbox.
 	const stage = document.getElementById("stage");
-	const { w: frameWidth, h: frameHeight } = GAME_FRAME;
+	const { w: frameWidth, h: frameHeight } = videoMode;
 	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
 		if (video.resize) video.resize(frameWidth, frameHeight);
 		else
@@ -547,7 +548,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	}
 	canvas.style.imageRendering = "pixelated";
 	// Fit the video mode, not the canvas: boot resizes the canvas only when it creates the display.
-	const fitCanvas = () => fitCanvasToStage(canvas, stage, GAME_FRAME);
+	const fitCanvas = () => fitCanvasToStage(canvas, stage, videoMode);
 	fitCanvas();
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon

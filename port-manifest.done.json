@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2219-script-records",
+			"source": "core/GameScript/GameScript.h",
+			"target": "packages/engine/src/core/GameScript/ActionParams.js",
+			"status": "verified",
+			"round": 2219,
+			"notes": "SCRIPTMEM-1",
+			"tests": [
+				"packages/engine/test/r2219-script-records.test.js"
+			]
+		},
+		{
 			"id": "r2218-message-log",
 			"source": "core/DisplayMessage.cpp",
 			"target": "packages/engine/src/GUIScripts/MessageWindow.js",

@@ -1,51 +1,12 @@
 # Engine gallery
 
-Pictures of GemRB.js itself, running the player's own copy of Baldur's Gate II: Enhanced Edition in a
-browser. Pictures of the original games are kept apart, in
-[`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
+![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js](../docs/media/gallery-places.webp)
 
-The game lays its picture out at 1366×768, with **Sharp text** on: letters are drawn at twice the size.
-The page fits that to a Full HD window and sharpens it with AMD FSR 1.0. Both are in the Settings menu.
-The page's own top bar is hidden for the picture; nothing is retouched.
+Pictures of [GemRB.js](../README.md) itself, running the player's own copy of Baldur's Gate II: Enhanced
+Edition in a browser. Nothing is retouched.
 
-## Taking the pictures again
-
-Every picture is a scene in [`scenes.json`](scenes.json), so the whole gallery can be retaken when the
-engine improves:
-
-```sh
-npm run gallery                      # every scene, one after another
-npm run gallery -- docks-at-night    # only this one
-npm run gallery -- --list            # what there is
-npm run gallery -- --out grb-tmp/new # somewhere else, to compare first
-```
-
-It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `cwebp`. A creature that
-walks or a fight that rolls dice looks a little different each time.
-
-A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
-(`shader`), the browser window (`window`), address options
-(`params`) and its `steps`, each with one entry:
-
-| Step                              | Does                                                         |
-| --------------------------------- | ------------------------------------------------------------ |
-| `{ "wait": 3000 }`                | lets the game run, in milliseconds                           |
-| `{ "key": "i" }`                  | presses a key                                                |
-| `{ "press": "Level Up" }`         | clicks the visible button with this text                     |
-| `{ "click": [x, y] }`             | clicks a point of the 1366×768 picture                       |
-| `{ "mouse": [x, y] }`             | moves the pointer there                                      |
-| `{ "select": 2 }` or `"all"`      | selects a party member, counted from 0                       |
-| `{ "center": [x, y] }`            | moves the camera, counted from the first party member        |
-| `{ "explore": true }`             | uncovers the area's map                                      |
-| `{ "act": { "by": 0, "do": … } }` | has a member run a script action                             |
-| `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
-| `{ "close": true }`               | closes the window in front                                   |
-
-`"opensWithText": true` marks a place that greets the party with a chapter's text.
-
-## Pictures
-
-The lists below are written by `npm run gallery` from `scenes.json`.
+[Places](#places) · [Combat](#combat) · [Windows](#windows) · [Dialogue](#dialogue) ·
+[Then and now](#then-and-now) · [How they are taken](#taking-the-pictures-again)
 
 <!-- pictures -->
 
@@ -181,7 +142,72 @@ The lists below are written by `npm run gallery` from `scenes.json`.
 
 ![General Sovalidaas greets the party in the elven war camp, in the rain](elven-war-camp.webp)
 
+### Then and now
+
+**A conversation at 1024×768, no filter**
+
+![A conversation at 1024×768, no filter](dragon-then.webp)
+
+**A conversation at 4K, with sharp text and FSR**
+
+![A conversation at 4K, with sharp text and FSR](dragon-now.webp)
+
+**The character record at 1024×768, no filter**
+
+![The character record at 1024×768, no filter](record-then.webp)
+
+**The character record at 4K, with sharp text and FSR**
+
+![The character record at 4K, with sharp text and FSR](record-now.webp)
+
 <!-- /pictures -->
+
+## How it looks this way
+
+The game lays its picture out at 1366×768, with **Sharp text** on: letters are drawn at twice the size.
+The page fits that to a Full HD window and sharpens it with AMD FSR 1.0. Both are in the Settings menu.
+The page's own top bar is hidden for the picture.
+
+## Taking the pictures again
+
+Every picture is a scene in [`scenes.json`](scenes.json), so the whole gallery can be retaken when the
+engine improves:
+
+```sh
+npm run gallery                      # every scene, one after another
+npm run gallery -- docks-at-night    # only this one
+npm run gallery -- --list            # what there is
+npm run gallery -- --out grb-tmp/new # somewhere else, to compare first
+```
+
+It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `cwebp`. A creature that
+walks or a fight that rolls dice looks a little different each time.
+
+A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
+(`shader`), the browser window (`window`), address options
+(`params`) and its `steps`, each with one entry:
+
+| Step                              | Does                                                         |
+| --------------------------------- | ------------------------------------------------------------ |
+| `{ "wait": 3000 }`                | lets the game run, in milliseconds                           |
+| `{ "key": "i" }`                  | presses a key                                                |
+| `{ "press": "Level Up" }`         | clicks the visible button with this text                     |
+| `{ "click": [x, y] }`             | clicks a point of the 1366×768 picture                       |
+| `{ "mouse": [x, y] }`             | moves the pointer there                                      |
+| `{ "select": 2 }` or `"all"`      | selects a party member, counted from 0                       |
+| `{ "center": [x, y] }`            | moves the camera, counted from the first party member        |
+| `{ "explore": true }`             | uncovers the area's map                                      |
+| `{ "act": { "by": 0, "do": … } }` | has a member run a script action                             |
+| `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
+| `{ "close": true }`               | closes the window in front                                   |
+
+`"opensWithText": true` marks a place that greets the party with a chapter's text.
+
+The lists above are written by the same command from `scenes.json`. The collages here and in the main
+README are cut from these pictures by `npm run gallery:collage`.
+
+Pictures of the original games are kept apart, in
+[`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
 
 The artwork belongs to the game's publishers and is not covered by this repository's licence. The owner
 approved keeping these pictures here on 2026-12-23 (AGENTS.md rule 2).

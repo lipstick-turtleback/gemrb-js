@@ -88,6 +88,15 @@ import {
  */
 export const GAME_FRAME = Object.freeze({ w: 1366, h: 768 });
 
+/** The video mode asked for in the address (`?frame=1024x768`), or the usual one. */
+export function gameFrame(asked) {
+	if (!asked) return GAME_FRAME;
+	const [, w, h] = (/^(\d{3,4})x(\d{3,4})$/.exec(asked) ?? []).map(Number);
+	if (w >= 1024 && h >= 768) return { w, h };
+	mainLogger.warning("Boot", "frame '{}' is not WIDTHxHEIGHT of 1024x768 or more", asked);
+	return GAME_FRAME;
+}
+
 export function createSaveWindowServices(eng, saves, runSave) {
 	const unavailable = (operation, name) => {
 		mainLogger.warning("GUI", `Save window ${operation} unavailable for '{}'`, name);

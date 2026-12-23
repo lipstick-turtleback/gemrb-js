@@ -604,3 +604,9 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - The test scenes are links that open in a new tab, listed under the headings of `SAVE_RECIPE_GROUPS`. The frame rate counter can be switched off (owner requests).
   - Paladins turn undead by the rule the game prints, not by the number in GemRB's table. The vendored table stays verbatim; the engine corrects the value when it loads (PALTURN-1).
   - The gallery retakes a scene once when its browser never drew a frame.
+- **2026-12-23 · Round 128 · A front page for the public, and lighter scripts (r2219).** [README](../../README.md) · [Gallery](../../_engine_gallery_/README.md)
+  - The README leads with what the project is for: old games kept playable, from the player's own files. It claims only what was tried. Phones and tablets are named as untested.
+  - Its collages are cut from the gallery's own pictures by `npm run gallery:collage`, so they follow the engine.
+  - `?frame=1024x768` draws the game at another size, for the comparison with 4K. The usual frame stays 1366×768.
+  - The frame rate counter is off until somebody switches it on (owner request).
+  - All script records share one set of alias accessors. Each used to build its own closures: 268,000 pairs after 24 places, about 90 MB. The cache of decoded animations grows about 5 MB with each new place and is kept, as upstream keeps its `Factory`.

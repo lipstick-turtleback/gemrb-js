@@ -612,6 +612,102 @@
 					"wait": 1500
 				}
 			]
+		},
+		{
+			"id": "dragon-then",
+			"group": "Then and now",
+			"title": "A conversation at 1024×768, no filter",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [60, -70]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			],
+			"window": [1024, 811],
+			"shader": "off",
+			"params": {
+				"density": "1",
+				"frame": "1024x768"
+			}
+		},
+		{
+			"id": "dragon-now",
+			"group": "Then and now",
+			"title": "A conversation at 4K, with sharp text and FSR",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [60, -70]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			],
+			"window": [3840, 2160],
+			"shader": "fsr",
+			"params": {
+				"density": "2"
+			}
+		},
+		{
+			"id": "record-then",
+			"group": "Then and now",
+			"title": "The character record at 1024×768, no filter",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			],
+			"window": [1024, 811],
+			"shader": "off",
+			"params": {
+				"density": "1",
+				"frame": "1024x768"
+			}
+		},
+		{
+			"id": "record-now",
+			"group": "Then and now",
+			"title": "The character record at 4K, with sharp text and FSR",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			],
+			"window": [3840, 2160],
+			"shader": "fsr",
+			"params": {
+				"density": "2"
+			}
 		}
 	]
 }

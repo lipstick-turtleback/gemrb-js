@@ -25,6 +25,9 @@ export const STEPS = new Set(
 const LAUNCH_ARGS = [
 	process.platform === "darwin" ? "--use-angle=metal" : "--enable-gpu",
 	"--js-flags=--max-old-space-size=768", // the page's own share of the guard's 4 GB
+	// Now and then a new window was taken for a hidden one and never drew a frame.
+	"--disable-backgrounding-occluded-windows",
+	"--disable-renderer-backgrounding",
 ];
 
 /** The scenes with the file's defaults filled in. Throws on anything the runner cannot do. */
@@ -134,8 +137,25 @@ const late = (ms, what) =>
 		setTimeout(() => fail(new Error(what)), ms).unref();
 	});
 
+/** A new window now and then draws no frame at all until it changes size. */
+async function startDrawing(page, [width, height]) {
+	const draws = () =>
+		page.evaluate(
+			() =>
+				new Promise((done) => {
+					requestAnimationFrame(() => requestAnimationFrame(() => done(true)));
+					setTimeout(() => done(false), 2000);
+				}),
+		);
+	for (let tries = 0; tries < 5; tries++) {
+		if (await draws()) return;
+		await page.setViewportSize({ width, height: height - 1 });
+		await page.setViewportSize({ width, height });
+	}
+}
+
 async function photograph(chromium, url, scene, out) {
-	// The game always draws 1366×768; the page fits it to the window as it does for a player.
+	// The game draws 1366×768 unless a scene asks for another `frame`; the page fits it to the window.
 	const [width, height] = scene.window;
 	// A profile on disk: a private window would keep the game's saves in memory.
 	const profile = mkdtempSync(join(tmpdir(), "grb-gallery-"));
@@ -176,6 +196,7 @@ async function photograph(chromium, url, scene, out) {
 			timeout: 150_000,
 		});
 		await page.bringToFront();
+		await startDrawing(page, scene.window);
 		// A place that greets the party with a chapter's text waits for the player to close it.
 		await page
 			.waitForFunction(
@@ -271,7 +292,9 @@ async function takeOne(scene, out) {
 		});
 		console.log(`gallery: ${scene.id}`);
 	} finally {
+		const stopped = new Promise((done) => server.once("exit", done));
 		server.kill();
+		await stopped; // a server left behind counts as a failed run
 	}
 }
 

@@ -11,7 +11,7 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 > (`Interface.cpp:408`) whenever no dev URL parameter is present, and
 > `apps/game/boot-entry.js:21` sets `pregame` only when there is no `?save=`, `?debug=1`,
 > `?hero=random` or `?chargen=0`. The dev parameters still arm the `DevStart` chain in
-> its place (`apps/game/main.js:1022–1036`). The authoritative implementation checklist
+> its place (`apps/game/main.js:1023–1037`). The authoritative implementation checklist
 > for the original opening and the separate debug-party mode is
 > [authored-start-plan.md](authored-start-plan.md). The historical round-936
 > summary below describes the sandbox entry and does not establish current campaign
@@ -170,9 +170,9 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > (`packages/engine/src/plugins/CHUImporter/CHUImporter.js`) through the video seam
 > ([platform interface](../platform-interface.md) ·
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
-> in `apps/game/gui-window.js:173` (`prepareHudWindowManager`, which attaches `GameControl`
+> in `apps/game/gui-window.js:182` (`prepareHudWindowManager`, which attaches `GameControl`
 > as a `gameWin` subview) and `:385` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:930`) and container loot (`:1276–1278`, `:1288`) are engine-drawn windows, not DOM
+> (`apps/game/main.js:931`) and container loot (`:1276–1278`, `:1288`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.

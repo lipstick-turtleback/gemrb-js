@@ -1173,7 +1173,7 @@ not host work.
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
    `.title` writes in `apps/game` are host chrome only (`main.js:455` status bar, `:1605`
    save, `:2534` imported copy, `:384` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1871–1876`; the host only hides the native pointer,
+   engine-drawn (`main.js:1872–1877`; the host only hides the native pointer,
    `style.css:589`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -1995,7 +1995,7 @@ next wave what to skip.
 5. **Round D (r1929) — the instrument was lying, so it was fixed first.** Re-running the census before
    trusting its numbers showed four "unresolved" rows that were all tool errors, not missing ports
    (**LB-2**, `found-issues.md`): `PrintAction` is a `static` formatter the method census cannot see
-   (`GameScript.cpp:2175–2178`, folded at `GameScript.js:614–623`) and the three opcode plugins keep a
+   (`GameScript.cpp:2175–2178`, folded at `GameScript.js:618–627`) and the three opcode plugins keep a
    null-handler placeholder row for the opcodes they do not handle (`PSTOpcodes.cpp:79`,
    `IWDOpcodes.cpp:280`, `FXOpcodes.cpp:780`). With `isUnresolved()` as the single definition, the
    report is clean (0 across the 26 must-port partials) and `--check` now fails on a real gap. The
@@ -2757,7 +2757,7 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
     mode or level-up.
     One test fell out of it and it is the round's lesson: `gui-dualclass.test.js` bound
     `eng.guiHooks.windowServices` — the raw hook bag — as if it were the bag the scripts get, which is
-    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:632`, `:614`). It only worked while the
+    `{ ...eng.guiScriptSvc (), ...hostWindowServices }` (`gui-window.js:641`, `:614`). It only worked while the
     host duplicated those bindings; with the forward gone, `svc.getVar` was `undefined` and the chain's modal
     focus check failed (`5 !== 7`). The test builds the production bag now (FA-81). Pins:
     `apps/game/host-facade-shadow.test.js` (5-name allowlist), `gui-dualclass.test.js`, `hud-entergame.test.js`,
