@@ -608,3 +608,6 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Port extension: the Black Pits button starts the campaign from the game's own tables. Saves stay in the common `save` folder, because the web save storage has no other.
   - The default scaler is `sharp-bilinear-simple`. The canvas is shown at a scale that is not a whole number, and nearest-pixel scaling gave letters strokes of uneven width.
   - The engine package names its movie players as modules with side effects. The build had warned that it dropped them; a build warning is a finding, not noise.
+- **2026-12-23 · Round 108 · A bird needs both bits, and object stencils follow the view (r2199).** [Map rendering](mechanics/presentation/map-rendering.md)
+  - Owner report: the animals of Waukeen's Promenade stood over their cages. Upstream has both faults; the port differs from it here under rule 25, with IESDP and NearInfinity as the grounds.
+  - The jump rules (`Map.cpp:2005`, `Actor.cpp:5146`) still test single bits: there, "don't jump" is what opcode 184 means.

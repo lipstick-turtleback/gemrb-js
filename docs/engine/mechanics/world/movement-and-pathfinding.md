@@ -98,7 +98,7 @@ was first written for the retired `@grb/sim` and twice described guards upstream
 does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
 branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
 name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
-never by the step time). The port's `core/Map.js:1069` gates and
+never by the step time). The port's `core/Map.js:1077` gates and
 `core/Scriptable/Movable.js` step states are the truth below.
 
 ```
@@ -433,8 +433,8 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4739–4742`), and `setFormation` accepts only 0–4,
-seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8524–8529`). The three properties
+`boot.js` injects the loaded table (`boot.js:4742–4745`), and `setFormation` accepts only 0–4,
+seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8527–8532`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
 `row * 100 + column`, so every asserted pair is a literal.

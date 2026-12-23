@@ -126,12 +126,12 @@ test("an extra font is drawn at its own size, and never from a fixed-size BAM", 
 			},
 		},
 		extraFonts: [
-			{ resref: "PROBELOG", fontName: "PROBEA", pxSize: 20 },
-			{ resref: "PROBENONE", fontName: "PROBEB", pxSize: 16 },
+			{ resref: "PROBELOG", fontName: "PROBEA", pxSize: 20, lineHeight: 22 },
+			{ resref: "PROBENONE", fontName: "PROBEB", pxSize: 16, lineHeight: 22 },
 		],
 	});
 	assert.deepEqual(sizes, [20]);
-	assert.equal(getFont("PROBELOG").LineHeight, 19);
+	assert.equal(getFont("PROBELOG").LineHeight, 22);
 	assert.equal(getFont("PROBENONE"), null);
 });
 

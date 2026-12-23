@@ -145,9 +145,11 @@ almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/Mes
 the look only, never what is said:
 
 - text is `NORMAL` at 20 px and names are `STONESML` at 16 px, in small capitals followed by a colon;
+- lines are 22 px apart; the faces' own 19 px let capitals touch the line above;
 - a name colour is raised until its strongest channel is 170, which keeps its hue;
 - replies are `0xF0503C` and numbered `1.`, not `1. -`;
-- the text keeps 8 px from the left edge and 5 px from the top and bottom;
+- the text keeps 8 px from the left edge, and its area starts 5 px lower, below the frame art, so the
+  closed window shows one whole line and nothing of the line above;
 - the line break goes between messages, so the closed window shows the last line, not an empty row.
 
 The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
@@ -183,7 +185,7 @@ the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, 
 `ScrollToY(−bottom, 500)` when positive.
 
 The port keeps the whole state machine (`core/GUI/TextArea.js:564–651`,
-`GUIScripts/MessageWindow.js:243–252`). The timer half is pinned by
+`GUIScripts/MessageWindow.js:248`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 

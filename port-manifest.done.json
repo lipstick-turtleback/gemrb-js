@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2199-caged-animals",
+			"source": "core/Map.cpp:1292-1392",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 2199,
+			"notes": "A bird needs both DNJ_BIRD bits, and a cached object stencil follows the view (marked port deviations; CAGE-DRAW-1, CAGE-STENCIL-1).",
+			"tests": [
+				"packages/engine/test/map-stencil.test.js"
+			]
+		},
+		{
 			"id": "r2198-message-window-style",
 			"source": "core/GUI/TextArea.cpp:28-44",
 			"target": "packages/engine/src/GUIScripts/MessageWindow.js",

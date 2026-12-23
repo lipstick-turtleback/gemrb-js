@@ -767,7 +767,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
    port reproduces the abort with a log. `r1885-bag-deposit.test.js` (5 tests, real `Store`/`StoreSession`).
    **r1886 (inventory, fifth slice — the tail handlers):** read against `InventoryCommon.py:45–62` and
    `:161–171`, `:230–235`. **INV-8**: `onDropItemToPC`'s party gate (`:164–165`) lived only in the host hook
-   `boot.js:5429`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
+   `boot.js:5432`, so the engine function could hand an item to a non-member; the gate (plus the `:168` MsgSys
    clear and `:171` drop) now lives in the engine function and the hook delegates to it. **INV-9**: the PST
    pickup sound arm (`:57–58`) was missing (lands as the documented sound-seam DEBUG line naming the resolved
    `DescIcon`) and two `if (!x) return` guards were silent (rule 12). Three markers added
@@ -1308,7 +1308,7 @@ Each capability still needs proxy code in `@grb/sdl`, a web adapter in
 
 | Item                                       | Status / plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5565`, `:6116`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:857` and drives `checkOnDeath` at `:921`. INI spawns stay PST/IWD-only (§10/§11).                                                                                                                                                                          |
+| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5565`, `:6116`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:865` and drives `checkOnDeath` at `:929`. INI spawns stay PST/IWD-only (§10/§11).                                                                                                                                                                          |
 | PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem (unchanged). If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam and record it in `decisions.md`.                                                                                                                                                                                                                                                                                                       |
 | VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                                                                                                                                                                                                    |
 | Remaining preservation parsers             | **Re-measured this wave**: of the parsers this row used to list, INI, MVE, WBM, OGG, PVRZ, TTF, MUS and WAV are ported (`INIImporter`, `MVEPlayer`, `MoviePlayer`, `OGGReader`, `PVRZImporter`, `TTFImporter`, `MUSImporter`, `WAVReader`); only **BIO, SRC and CHR** are still unported, each to land with its first consumer. Movies and sound are ported (AGENTS.md's selection rule), so nothing here stays deferred on their account; ACM renaming waits for the audio milestone. |
@@ -1476,7 +1476,7 @@ The order follows AGENTS.md "Default target and sequencing".
    `50.8 %` depth is the IWD2-specific bodies themselves reading shorter than C++, not missing branches.
 4. **3ED rules — DONE, measured r1965.** Every item of this list is already in the port:
    `gs.feats` (`GUIScript.js:3784` `CheckFeatCondition` plus the `Feats` callback binding in
-   `boot.js:5937`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
+   `boot.js:5940`), `SetLevelBAB` and `GetIWD2BoonBonus` (`Actor.js:729,740`), the IWD2 skill stats,
    and the `Actor.cpp` `third` branches. The measurement, so the claim is checkable: `Actor.cpp`
    carries a `third` branch in **53 functions**; a script mapped each to the port's method of the same
    name and looked for a `third` test within its body — 51 matched directly, and the two that did not
@@ -1754,11 +1754,11 @@ The order follows AGENTS.md "Default target and sequencing".
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
-   (`AREImporter.cpp:911–915`) at `boot.js:4659`; the PST maze is the full stack — `Game.h:138–193`'s
+   (`AREImporter.cpp:911–915`) at `boot.js:4662`; the PST maze is the full stack — `Game.h:138–193`'s
    layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:85–120`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3624–3737`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
-   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3044` behind `GFFlags::SPAWN_INI`; and
+   and `r1518`'s for the GAM packing; INI spawns are `Map.js:3060` behind `GFFlags::SPAWN_INI`; and
    `AUTOMAP_INI` is the header dword at `boot.js:1609` / `AreaView.js:99`. No gap found, so nothing
    was re-ported — the round's evidence is the code cites plus the two existing pin files.
 4. PSTOpcodes depth (541 LOC left). `fx_hostile_image` logs "not implemented" on purpose, because
@@ -2135,7 +2135,7 @@ next wave what to skip.
     logger that never received `message`, passes for the wrong reason.
 14. **r2066 — the GUI-script facade was measured in the wrong direction.** `FA-22` (r2040) claimed the
     `iwd2/` GUI scripts call capitalised Python names (`svc.GetVar`, `svc.GetString`, …) that no facade
-    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6079`) is followed by
+    defines. The census disproves it: `guiScriptSvc()` (`boot.js:6082`) is followed by
     `installPythonBindings(svc)` (`GUIScript.js:4584`), which installs **every** `GemRBMethods[]` row
     (`GUIScript.cpp:12810–13136`), and a live boot answers `GetVar`, `GetString`, `SetVar`, `LoadTable`,
     `Control_SetText`, `GameGetSelectedPCSingle`, `GetPCStats`, `GetMultiClassPenalty` and
@@ -2460,7 +2460,7 @@ next wave what to skip.
     The three `svc.classTables` sites handed a `{Classes, ClassText, KitList, …}` bag to `GUICommon`'s
     lookup helpers. Upstream keeps those tables in `CommonTables`' module globals
     (`CommonTables.py:41–54`), loaded once by `CommonTables.Load()` (the port's boot calls it,
-    `boot.js:6916`), and `resolveTables` already falls back to them — so the faithful fix is deleting
+    `boot.js:6919`), and `resolveTables` already falls back to them — so the faithful fix is deleting
     the arguments. No host supplied the bag, which is why the sites never failed: the helpers'
     `?? getCommonTables()` limb was doing the work and the read was pure noise.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`

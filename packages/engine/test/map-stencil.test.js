@@ -21,6 +21,10 @@ function recordingVideo() {
 		rect: r,
 		size: () => r.size,
 		origin: () => r.origin,
+		setOrigin(p) {
+			r.x = p.x;
+			r.y = p.y;
+		},
 		clear: () => calls.push(["clear"]),
 	});
 	return {
@@ -149,16 +153,12 @@ test("SetDrawingStencilForScriptable: behind a wall → DITHER + RED, ALPHA when
 		BlitFlags.NONE,
 		"birds are never occluded",
 	);
-	// Map.cpp:1348 tests `& DNJ_BIRD`, not equality: *either* bit makes a bird
-	// (Actor.h:78 — DNJ_BIRD = DNJ_FIT|DNJ_UNHINDERED).
-	for (const [dnj, name] of [
-		[1, "DNJ_FIT"],
-		[2, "DNJ_UNHINDERED"],
-	]) {
+	// CAGE-DRAW-1: opcode 184 gives a caged animal DNJ_FIT alone, which does not make it a bird.
+	for (const dnj of [1, 2, 4]) {
 		assert.equal(
 			map.setDrawingStencilForScriptable(actorAt(100, 60, { dnj }), vp),
-			BlitFlags.NONE,
-			`DNJ_BIRD is any bit, so ${name} alone is not occluded`,
+			BlitFlags.STENCIL_DITHER | BlitFlags.STENCIL_RED,
+			`IE_DONOTJUMP ${dnj} is hidden by the wall`,
 		);
 	}
 });
@@ -175,6 +175,21 @@ test("SetDrawingStencilForObject builds a per-object stencil when both behind an
 	assert.ok(own, "object stencil created");
 	assert.notEqual(own[0], map.wallStencil);
 	assert.equal(video.calls.filter((c) => c[0] === "stencil").at(-1)[1], own[0].id);
+});
+
+test("a cached per-object stencil follows the view when it scrolls (CAGE-STENCIL-1)", () => {
+	const video = recordingVideo();
+	const front = wall("front", 80, 40, 60, 60);
+	const back = { ...wall("back", 80, 0, 60, 30), pointBehind: () => false };
+	const map = mapWith([front, back], video);
+	const actor = actorAt(100, 60); // a caged animal: it never leaves its box
+	const box = actor.drawingRegion();
+	map.setDrawingStencilForScriptable(actor, new Region(0, 0, 640, 480));
+	const [stencil] = map.objectStencils.get(actor);
+	assert.deepEqual([stencil.origin().x, stencil.origin().y], [box.x, box.y]);
+	map.setDrawingStencilForScriptable(actor, new Region(40, 30, 640, 480));
+	assert.equal(map.objectStencils.get(actor)[0], stencil, "the walls are not drawn again");
+	assert.deepEqual([stencil.origin().x, stencil.origin().y], [box.x - 40, box.y - 30]);
 });
 
 test("SelectObject: dead actors first, then piles, then the lowest height (Map.cpp:86–140)", () => {

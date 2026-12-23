@@ -191,6 +191,7 @@ export function styleMessageArea(area, svc) {
 	const text = svc.getFont?.("LOGTEXT");
 	const name = svc.getFont?.("LOGNAME");
 	if (!text || !name) return false;
+	if (area.style) return true; // the HUD mount binds the same window again
 	area.style = {
 		markup: (line) => {
 			const named = line.replace(NAME_MARKUP, (_all, color, speaker) => {
@@ -210,7 +211,11 @@ export function styleMessageArea(area, svc) {
 	area.setFont(name, 1);
 	area.setColor(new Color(0xd7d7beff), COLOR_TYPE.NORMAL); // colors.2da LIGHT_GREY
 	area.setColor(new Color(0xf0503cff), COLOR_TYPE.OPTIONS);
-	area.setMargins({ ...area.getMargins(), top: 5, bottom: 5, left: 8 });
+	// The frame art covers the top 5 px of the authored area. Below it the closed window has 25 px:
+	// one 22-px line and the margins, so nothing of the line above shows.
+	const { x, y, w, h } = area.frame;
+	area.setFrame(new Region(x, y + 5, w, h - 5));
+	area.setMargins({ ...area.getMargins(), top: 2, bottom: 1, left: 8 });
 	return true;
 }
 

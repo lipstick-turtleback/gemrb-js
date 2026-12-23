@@ -187,10 +187,10 @@ test("the actor's tint is the lightmap colour at its 16×12 searchmap cell, and 
 	);
 });
 
-test("an unseen actor is still drawn when it is a bird or really dead — `& DNJ_BIRD`, not equality", () => {
+test("an unseen actor is still drawn when it is a bird or really dead", () => {
 	// Map.cpp:1053 — visible = IsVisible(Pos) || Modified[IE_DONOTJUMP] & DNJ_BIRD
-	// || GetInternalFlag() & IF_REALLYDIED. The middle test is any-bit
-	// (Actor.h:78: DNJ_BIRD = DNJ_FIT|DNJ_UNHINDERED), so one flag alone suffices.
+	// || GetInternalFlag() & IF_REALLYDIED. Port deviation (CAGE-DRAW-1): both bits of DNJ_BIRD
+	// are needed, because opcode 184 sets DNJ_FIT alone on animals that are not birds.
 	const drawn = (modified, internalFlags = 0) => {
 		const { area } = fixture({ layered: true });
 		area.visibleBitmap.data().fill(0); // nothing on the map is seen
@@ -200,16 +200,9 @@ test("an unseen actor is still drawn when it is a bird or really dead — `& DNJ
 		return actor.calls.length;
 	};
 	assert.equal(drawn({}), 0, "seen by nobody and not a bird: skipped");
-	for (const [dnj, name] of [
-		[1, "DNJ_FIT"],
-		[2, "DNJ_UNHINDERED"],
-		[3, "DNJ_FIT|DNJ_UNHINDERED"],
-	]) {
-		assert.equal(
-			drawn({ [IE.IE_DONOTJUMP]: dnj }),
-			1,
-			`birds are always visible: ${name} alone is enough`,
-		);
+	assert.equal(drawn({ [IE.IE_DONOTJUMP]: 3 }), 1, "birds are always visible");
+	for (const dnj of [1, 2]) {
+		assert.equal(drawn({ [IE.IE_DONOTJUMP]: dnj }), 0, `${dnj} alone is not a bird`);
 	}
 	assert.equal(drawn({}, IF.REALLYDIED), 1, "the dead are always visible too");
 	// …but DNJ_JUMP (4) is not a bird: it only marks an actor that may hop walls.

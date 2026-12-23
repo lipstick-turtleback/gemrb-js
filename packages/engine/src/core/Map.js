@@ -141,6 +141,14 @@ const DEBUG_SHOW_HEIGHTMAP = 0x80;
 const DEBUG_SHOW_LIGHTMAP = 0x0100;
 const DEBUG_SHOW_MAPS_ALL =
 	DEBUG_SHOW_LIGHTMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_SEARCHMAP;
+/**
+ * Is this IE_DONOTJUMP value a bird's? Port deviation (rule 25, CAGE-DRAW-1): Map.cpp:1053 and
+ * :1348 test `& DNJ_BIRD`, which either bit passes. Opcode 184 sets DNJ_FIT alone on creatures
+ * placed in tight spots, so the caged animals of AR0700 were drawn over their bars and through
+ * the fog. GameControl.cpp:1431 and Actor.cpp:4304 compare with the whole value, as this does.
+ */
+const isBird = (value) => (value & DNJ.BIRD) === DNJ.BIRD;
+
 const DEBUG_SHOW_WALLS = 0x0200;
 const DEBUG_SHOW_WALLS_ANIM_COVER = 0x0400;
 const DEBUG_SHOW_WALLS_ALL = DEBUG_SHOW_WALLS | DEBUG_SHOW_WALLS_ANIM_COVER;
@@ -2442,7 +2450,7 @@ export class AreaMap extends Scriptable {
 						// apparently birds and the dead are always visible
 						visible =
 							this.isVisible(actor.Pos) ||
-							Boolean(actor.Modified[IE.IE_DONOTJUMP] & DNJ.BIRD) ||
+							isBird(actor.Modified[IE.IE_DONOTJUMP]) ||
 							Boolean(actor.InternalFlags & IF.REALLYDIED);
 						if (visible) {
 							let flags = this.setDrawingStencilForScriptable(actor, viewport);
@@ -2601,7 +2609,13 @@ export class AreaMap extends Scriptable {
 		if (behindWall && inFrontOfWall) {
 			// a custom stencil when both behind and in front of a wall
 			const pair = this.objectStencils.get(object);
-			if (pair?.[1].rectInside(objectRgn)) stencil = pair[0]; // still good
+			if (pair?.[1].rectInside(objectRgn)) {
+				stencil = pair[0]; // still good
+				// Port deviation (rule 25, CAGE-STENCIL-1): the buffer's origin is a screen position,
+				// and upstream leaves the one it was made at. After a scroll, a creature that stays
+				// inside its old box looked its walls up in the wrong place and was drawn over them.
+				stencil.setOrigin(new Point(pair[1].x - viewPortOrigin.x, pair[1].y - viewPortOrigin.y));
+			}
 			if (!stencil) {
 				const stencilRgn = new Region(
 					objectRgn.x - viewPortOrigin.x,
@@ -2639,8 +2653,8 @@ export class AreaMap extends Scriptable {
 	/** SetDrawingStencilForScriptable (Map.cpp:1343–1392). */
 	setDrawingStencilForScriptable(scriptable, vp) {
 		if (scriptable.Type === ScriptableType.ST_ACTOR) {
-			// birds are never occluded (any DNJ_BIRD bit: Map.cpp:1348 tests `& DNJ_BIRD`)
-			if (scriptable.getStat(IE.IE_DONOTJUMP) & DNJ.BIRD) return BlitFlags.NONE;
+			// birds are never occluded (Map.cpp:1348)
+			if (isBird(scriptable.getStat(IE.IE_DONOTJUMP))) return BlitFlags.NONE;
 		}
 		const bbox = toRegion(scriptable.drawingRegion());
 		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;

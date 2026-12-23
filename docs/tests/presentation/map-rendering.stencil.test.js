@@ -34,6 +34,10 @@ function recordingVideo() {
 				rect: new Region(r),
 				size: () => buf.rect.size,
 				origin: () => buf.rect.origin,
+				setOrigin: (p) => {
+					buf.rect.x = p.x;
+					buf.rect.y = p.y;
+				},
 				clear: () => calls.push(["clear", buf.id]),
 			};
 			calls.push(["create", buf.id]);

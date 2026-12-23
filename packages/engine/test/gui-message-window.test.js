@@ -220,6 +220,10 @@ function styledArea(fonts = { LOGTEXT: { id: "text" }, LOGNAME: { id: "name" } }
 		colors: new Map(),
 		margins: { top: 0, right: 20, bottom: 0, left: 3 },
 		textContainer: { contents: [] },
+		frame: new Region(13, 4, 790, 30),
+		setFrame(frame) {
+			this.frame = frame;
+		},
 		setFont(font, which) {
 			this.fonts[which] = font;
 		},
@@ -240,7 +244,10 @@ test("the styled log prints names in capitals and breaks lines between messages,
 	const { area, styled } = styledArea();
 	assert.equal(styled, true);
 	assert.deepEqual(area.fonts, [{ id: "text" }, { id: "name" }]);
-	assert.deepEqual(area.margins, { top: 5, right: 20, bottom: 5, left: 8 });
+	assert.deepEqual(area.margins, { top: 2, right: 20, bottom: 1, left: 8 });
+	styleMessageArea(area, { getFont: () => ({}) }); // a second bind must not move it again
+	const { y, h } = area.frame;
+	assert.deepEqual([y, h], [9, 25], "the text starts below the frame art");
 	const line = "[color=4B4B4BFF]Bard - [/color][p][color=F0F0F0FF]one - two[/color][/p]\n";
 	const shown = "[cap][color=AAAAAAFF]Bard: [/color][/cap][p][color=F0F0F0FF]one - two[/color][/p]";
 	assert.equal(area.style.markup(line), shown, "the first line starts the pane");

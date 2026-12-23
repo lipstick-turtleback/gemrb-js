@@ -28,6 +28,15 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T03:00Z · Round 108 — caged animals were drawn over their bars (CAGE-DRAW-1, CAGE-STENCIL-1)
+
+[decisions](decisions.md) 2026-12-23 · [map rendering](mechanics/presentation/map-rendering.md)
+
+| id             | sev | port location                                                          | oracle cite                                                      | finding                                                                                                                                                                                                                            | status                                                       |
+| -------------- | --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| CAGE-DRAW-1    | P2  | areas · `packages/engine/src/core/Map.js` `isBird`                     | `core/Map.cpp:1053,1348`; `plugins/FXOpcodes/FXOpcodes.cpp:5486` | Port deviation: upstream's bird test passes on either bit, and opcode 184 sets one of them on caged animals. The moose, leopard, snake and squirrel of AR0700 were drawn over walls and through the fog. Both bits are now needed. | fixed r2199 — `map-stencil.test.js`, `map-rendering.test.js` |
+| CAGE-STENCIL-1 | P3  | areas · `packages/engine/src/core/Map.js` `setDrawingStencilForObject` | `core/Map.cpp:1301–1321`                                         | Port deviation: upstream keeps the screen position a cached object stencil was made at. After a scroll, a creature that had not moved was hidden in the wrong places.                                                              | fixed r2199 — `map-stencil.test.js`                          |
+
 ## 2026-12-23T02:30Z · Round 107 — the game frame, the message window and the Black Pits (WP28-5, MWIN-ART-1, MWIN-STYLE-1, BP-START-1, WIN-CENTRE-1, WEB-PLAYERS-1)
 
 [decisions](decisions.md) 2026-12-23 · [message window](mechanics/interface/message-window-and-action-bar.md) · [starting placement](mechanics/world/area-placement.md)

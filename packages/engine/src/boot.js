@@ -2595,11 +2595,12 @@ export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
 /**
  * Port addition (owner directive 2026-12-23): the message window's text and name fonts at the
  * original Enhanced Editions' sizes (MessageWindow.js styleMessageArea). They live here because
- * fonts.2da is GemRB's own file, vendored byte for byte.
+ * fonts.2da is GemRB's own file, vendored byte for byte. The faces' own line height (19 at 20 px) is
+ * less than their letters need: capitals ran into the line above.
  */
 export const MESSAGE_LOG_FONTS = Object.freeze([
-	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20 },
-	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16 },
+	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20, lineHeight: 22 },
+	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16, lineHeight: 22 },
 ]);
 
 /** Resource-only font bootstrap shared by the Interface and isolated GUI previews. */
@@ -2639,10 +2640,12 @@ export async function loadGameFonts({
 		},
 	});
 	// Only a TrueType face can be drawn at another size; without one the log keeps upstream's font.
-	for (const { resref, fontName, pxSize } of extraFonts) {
+	for (const { resref, fontName, pxSize, lineHeight } of extraFonts) {
 		const font = await resolveTtf(fontName, pxSize);
-		if (font) addLoadedFont(resref, font);
-		else
+		if (font) {
+			font.LineHeight = lineHeight;
+			addLoadedFont(resref, font);
+		} else
 			logger.debug("FONT", "No TrueType {} for {}; the log keeps its CHU font", fontName, resref);
 	}
 }
