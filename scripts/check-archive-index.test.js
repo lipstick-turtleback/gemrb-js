@@ -105,7 +105,7 @@ test("a link inside a fence or inline code is not a row", () => {
 
 test("the real archive is fully indexed and the walk sees all of it", () => {
 	const pages = archivePages();
-	assert.ok(pages.length >= 200, `only ${pages.length} archive pages found`);
+	assert.ok(pages.length >= 30, `only ${pages.length} archive pages found`);
 	const { covered, missing } = indexDrift();
 	assert.deepEqual(missing, [], "every archive page is rowed, bundle-linked or dated");
 	assert.equal(covered, pages.length);

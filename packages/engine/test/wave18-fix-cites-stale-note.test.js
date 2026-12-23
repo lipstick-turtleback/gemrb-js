@@ -68,13 +68,6 @@ test("the note says the wave-16 row was right, landed in r1766, and is not calle
 	);
 });
 
-test("the archive row still says the same thing: fixed r1766", () => {
-	const archive = readFileSync(new URL("docs/engine/found-issues-archive.md", REPO), "utf8");
-	const row = archive.split("\n").find((line) => line.startsWith("| W16-S2-01 "));
-	assert.ok(row, "the archive still carries W16-S2-01");
-	assert.match(row, /fixed r1766/, "the note and the ledger agree on the round");
-});
-
 test("the body the note describes is ported: RULES_3ED entries get their MC flags (:1139–1147)", () => {
 	const mc = (actor) => actor.BaseStats[IE.IE_MC_FLAGS] ?? 0;
 	// AF_SEEN_PARTY | AF_INVULNERABLE | AF_ENABLED on the one entry: all four limbs fire.

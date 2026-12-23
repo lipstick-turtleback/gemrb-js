@@ -33,7 +33,7 @@ Read all integers little-endian. Offsets are absolute from the beginning of this
 
 NearInfinity reads the word when the state offset exceeds 48 (DlgResource.java:107,304–305). WeiDU uses zero at 48 and reads the word for other offsets (src/dlg.ml:119). Its zero represents the absent file field. Runtime defaults still depend on the profile. IESDP file_formats/ie_formats/dlg_v1.htm:132–142 associates the low three bits with hostility responses and the removal of automatic pause.
 
-[Indexed resource census](../../archive/audits/audit-cutscenes-2026-12-13.md#dialogue-freeze-cross-check) before loose overrides, counted by file layout and exact header word.
+[Indexed resource census](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-cutscenes-2026-12-13.md#dialogue-freeze-cross-check) before loose overrides, counted by file layout and exact header word.
 
 | Installation | Short header | Long, 0 | Long, 1 | Long, 2 | Long, 4 |
 | ------------ | -----------: | ------: | ------: | ------: | ------: |
@@ -128,7 +128,7 @@ For five physical states with only 0 and 2 passing, starts [0,1,2,3,4] produce [
 
 ### How often these cases occur
 
-[Indexed DLG census](../../archive/audits/audit-dialogue-journal-2026-12-13.md) before overrides. Counts describe authored records. A playthrough may never reach them.
+[Indexed DLG census](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-dialogue-journal-2026-12-13.md) before overrides. Counts describe authored records. A playthrough may never reach them.
 
 | Installation | States | Index 0xffffffff | Transitions | Mixed states | External links | Continue candidates |
 | ------------ | -----: | ---------------: | ----------: | -----------: | -------------: | ------------------: |
@@ -369,7 +369,7 @@ Two controls isolate the ordering dependencies.
   P survives. Expect no current action, queue P, Off, B, R, On, IF_NOINT
   clear and 0 0 0. The next visit gives 1 0 1. No condition runs again.
 
-The [audit](../../archive/audits/audit-action-queue-2026-12-13.md) records
+The [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-action-queue-2026-12-13.md) records
 the harness scope. See `core/GameScript/GameScript.cpp:1885–1927`,
 `core/Scriptable/Scriptable.cpp:377–411,494–554` and
 `core/DialogHandler.cpp:230–367` for the individual decisions.

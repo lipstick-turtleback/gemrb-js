@@ -5,7 +5,7 @@
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
 > host's resolution (`sprites.js`); its host-integration notes are
-> [archived](../../archive/avatar-web-host-integration.md).
+> [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/avatar-web-host-integration.md).
 
 How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /

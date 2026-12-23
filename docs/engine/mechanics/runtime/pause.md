@@ -9,7 +9,7 @@ The soft pause is a single bit, `DF_FREEZE_SCRIPTS` (`GameControlDefs.h:12`), he
 `Interface::IsFreezed()` returns `!update_scripts` (`:1887–1890`) and is the
 query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
 `PauseGame` and autopause set the same bit (audit table:
-[`audit-pause-2026-12-12.md`](../../archive/audits/audit-pause-2026-12-12.md)).
+[`audit-pause-2026-12-12.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pause-2026-12-12.md)).
 
 ## Entering and leaving
 

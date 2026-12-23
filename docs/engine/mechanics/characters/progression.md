@@ -19,7 +19,7 @@ areas. `core/DialogHandler.cpp:51–114,259–367`,
 Use the [journal transition rules](../scripting/journal.md) for matching, section changes,
 group replacement and duplicate records on load. See the
 [journal tests](../../../../packages/engine/test/journal.test.js) and
-[Opening quest integration](../../archive/audits/feature-audit.md#integrated-dungeon-encounter)
+[Opening quest integration](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)
 
 ## Companions and party scripts
 

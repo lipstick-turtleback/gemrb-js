@@ -1107,7 +1107,7 @@ selecting AR0601 reloads into it with 12 actors, no page errors). Totals: unit
 **Systematic verification of the `unverified, mechanically translated` ports.**
 Owner directive: mine the archived web UI for hints (without overriding ported
 engine code), and test/fix/verify the mechanical warnings fired during initial
-load + gameplay. New doc [`archive-web-ui-hints.md`](../archive-web-ui-hints.md)
+load + gameplay. New doc [`archive-web-ui-hints.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/archive-web-ui-hints.md)
 catalogs the archive (`_archive_/web-ui`) and maps the first-load warnings to
 upstream cites + existing specs. New tool `scripts/capture-warnings.mjs` boots
 AR0602 + a party and drives idle/attack/cast/item/move, collecting the unique

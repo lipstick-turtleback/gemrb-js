@@ -40,7 +40,7 @@ bytes of padding (`EFFImporter.cpp:182–183`), so a file short only in that
 padding (BG:EE's 271-byte `SPANDEAD`) is whole. The port decodes any file of at
 least `EFF_V2_FIELDS_END` (212) bytes the same way, zero-filling and logging the
 missing padding, and refuses a shorter one
-([census audit](../../archive/audits/audit-ee-resource-census-2026-12-14.md), EE-RES-2). The in-memory struct is
+([census audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-resource-census-2026-12-14.md), EE-RES-2). The in-memory struct is
 `Effect` (`core/Effect.h:87`); the reader order is
 `EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:77–115,117–195`,
 full V1→V2 diff in `docs/en/Engine/Effects.txt`). Area _variables_ are not
@@ -630,7 +630,7 @@ opcodes exactly like BG:EE (IESDP gives them the BG:EE page). The composed `pste
 ([`data/unhardcoded/pstee.js`](../../../../packages/engine/src/data/unhardcoded/pstee.js)) is
 bg2ee's without the line GemRB adds as its own extension (PST:EE uses that number for Move View), plus sixteen of PST:EE's own
 opcodes bound to the PST handlers they mirror (347 MoveView … 383 TransferHP), nineteen in all
-since 354 FlashScreen, 357 SetStatus and 375 Overlay joined ([audit](../../archive/audits/audit-pstee-opcodes-2026-12-14.md),
+since 354 FlashScreen, 357 SetStatus and 375 Overlay joined ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-opcodes-2026-12-14.md),
 PSTEE-10). Only 358 Incite Berserk Attack is unbound: GemRB has no handler for it even in classic
 PST (PSTEE-12). One of PST:EE's 2 802 shipped effect uses is left without a handler.
 

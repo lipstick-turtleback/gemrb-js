@@ -1274,7 +1274,7 @@ before believing any row that says it is blocked.
 
 ## Lesson 51 — the oracle's test suite is not our coverage; a neighbour's green proves nothing (r2175)
 
-Recorded with the audit: [`gemrb-test-suite-audit.md`](../archive/audits/gemrb-test-suite-audit.md).
+Recorded with the audit: [`gemrb-test-suite-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/gemrb-test-suite-audit.md).
 
 Upstream ships tests, but they are opt-in (`USE_TESTS`, default off), they date from 2023 onto a
 2003 codebase, and they cover 20 files / 233 cases of pathfinding, strings, VFS, importers and an
@@ -1789,7 +1789,7 @@ Choose the relevant cases below.
   with a fresh render. Hold inputs constant and exclude genuine changes
   such as elapsed game time.
 
-See the [weekly review](../archive/audits/audit-guidelines-2026-12-18.md)
+See the [weekly review](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-guidelines-2026-12-18.md)
 for examples from the commit history.
 
 ## Lesson 68 — a harness that skips the engine's path tests the harness

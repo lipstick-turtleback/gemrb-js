@@ -83,7 +83,7 @@ GetCastingDistance independently selects using the actor's current caster level 
 
 ## Archive observations
 
-The [scan](../../archive/audits/audit-spell-loading-2026-12-13.md) uses indexed V1 resources and counts references before target normalization. Multi means more than one ability. First > 1 counts spells whose first requirement exceeds 1. Zero count refers to the ability target count byte.
+The [scan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-spell-loading-2026-12-13.md) uses indexed V1 resources and counts references before target normalization. Multi means more than one ability. First > 1 counts spells whose first requirement exceeds 1. Zero count refers to the ability target count byte.
 
 | Installation | Spells | Abilities | Multi | First > 1 | Zero count | Casting references | Ability references |
 | ------------ | -----: | --------: | ----: | --------: | ---------: | -----------------: | -----------------: |

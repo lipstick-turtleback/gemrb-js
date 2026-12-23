@@ -34,7 +34,7 @@ export const LIVE = "docs/engine/found-issues.md";
 export const ARCHIVE = "docs/engine/found-issues-archive.md";
 
 // Closing findings transfers rows between files. The combined floor survives an empty live ledger.
-export const FLOORS = { total: 1496, archive: 1444 };
+export const FLOORS = { total: 220, archive: 150 };
 export const FIXED_CEILING = 0;
 
 // An id is one or more upper-case words, then a hyphen and a number: `FA-23`, `ST-10`, `W16-S1-01`,

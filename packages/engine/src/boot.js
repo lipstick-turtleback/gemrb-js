@@ -4509,7 +4509,11 @@ export async function bootEngine({
 	// OverHeadMsg::Draw (OverHeadText.cpp:140–194) seams: the video driver,
 	// core->GetTextFont (Interface.cpp:1674–1677) and core->GetGameControl (:170).
 	actorServices.video = () => video;
-	actorServices.getTextFont = () => getTextFont();
+	// Port addition (owner request 2026-12-23): the host may name another of the game's fonts for text
+	// over heads. The Enhanced Editions ship Tahoma as FLOATTXT; NORMAL is the message window's font.
+	const overheadFont = () =>
+		(config.OverheadFont && enhancedEdition && getFont(config.OverheadFont)) || getTextFont();
+	actorServices.getTextFont = overheadFont;
 	actorServices.getGameControl = () => coreGameControl;
 	// GameData::ModifyColor (:573) names the color via displaymsg->GetColorName (:575, GameData.cpp)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
@@ -5655,7 +5659,7 @@ export async function bootEngine({
 					resetTargetMode: () => coreGameControl?.resetTargetMode?.(),
 					// OverHeadMsg::Draw seams for containers/doors/info-points (:140–194)
 					video: () => video,
-					getTextFont: () => getTextFont(),
+					getTextFont: overheadFont,
 					getGameControl: () => coreGameControl,
 					// Map::HandleAutopauseForVisible's core->Autopause(AUTOPAUSE::ENEMY)
 					autopause: (flag, target) => autopauseImpl(flag, target),
@@ -9047,6 +9051,7 @@ export async function bootEngine({
 		// resolve through this map, not through the BAM font cache directly.
 		getFont,
 		getTextFont,
+		getOverheadFont: overheadFont,
 		getButtonFont,
 		getCursorSprite, // GetCursorSprite (Interface.cpp:3611–3614)
 		game,

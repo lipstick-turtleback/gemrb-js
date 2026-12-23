@@ -370,7 +370,9 @@ GemRB's two-row guard even after preceding rows have fit
 text with a separate initials font, the first non-whitespace character
 occupies its glyph's full dimensions. A glyph taller than the body line
 reserves three extra horizontal pixels, and wrapped lines avoid that
-rectangle (`TextArea.cpp:469–495`). In markup, `[cap]` swaps both the
+rectangle (`TextArea.cpp:469–495`). Port deviation (rule 25; CAPLINE-1): a glyph counts as
+taller only from one and a half lines on. An outline font's G is one pixel over the line in BG2:EE's
+character creation, and reserving that pixel moved the first letters of the next lines. In markup, `[cap]` swaps both the
 font and its colors, while `[color]` changes the foreground and keeps
 the configured background (`GemMarkup.h:63–72`, `GemMarkup.cpp:145–226`).
 The `[int=…]` tag reads a base-zero unsigned integer prefix and narrows it

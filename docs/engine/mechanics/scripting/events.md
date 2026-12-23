@@ -157,4 +157,4 @@ early branch **before** the negation is applied, so `!` cannot rescue an unlinka
 `SendTrigger`'s own record is pinned by
 [the action sweep](../../../../packages/engine/test/actionlinks-sweep.test.js).
 
-See [event predicate tests](../../../../packages/engine/test/event-triggers.test.js), [saved trigger flags](../../../../packages/engine/test/trigger-flags-parity.test.js) and the [verification record](../../archive/audits/audit-script-events-2026-12-13.md).
+See [event predicate tests](../../../../packages/engine/test/event-triggers.test.js), [saved trigger flags](../../../../packages/engine/test/trigger-flags-parity.test.js) and the [verification record](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-script-events-2026-12-13.md).

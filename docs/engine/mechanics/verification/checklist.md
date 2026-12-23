@@ -337,7 +337,7 @@ there is exactly one place for each kind of record (AGENTS.md rule 7):
   one Id resolved twice with different dispositions, and a `fixed` row still in the live
   file (`FIXED_CEILING` is 0, since a fixed row moves to the archive verbatim in the
   round that fixes it). It counts through floors
-  (1496 rows across live + archive, 1444 in the archive), so a parse that stops seeing
+  (220 rows across live + archive, 150 in the archive), so a parse that stops seeing
   rows fails instead of reporting a clean ledger (`scripts/check-found-issues.mjs:37–38,95–107,122–167`).
 - **A choice the audit forced** (a deviation, a port decision, a data-layout
   answer) is a dated entry in [decisions](../../decisions.md).

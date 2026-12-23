@@ -39,7 +39,7 @@ See the [contract template](plans/specification-plan.md#required-shape-of-a-cont
 > record a save round-trips (`Test_SaveGame.cpp:82`). A green upstream test says nothing about
 > the ported JavaScript; only a pin of our own does. Counts, coverage table and the
 > maintenance model upstream used instead:
-> [GemRB test-suite audit](archive/audits/gemrb-test-suite-audit.md).
+> [GemRB test-suite audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/gemrb-test-suite-audit.md).
 
 ## Which reference for which subsystem
 
@@ -78,7 +78,7 @@ layout is ambiguous.
 
 The references above have very different lifetimes, and knowing which one an answer came from
 matters as much as the answer. The full table and reasoning: [GemRB test-suite audit
-§6](archive/audits/gemrb-test-suite-audit.md).
+§6](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/gemrb-test-suite-audit.md).
 
 1. **The original binaries on period hardware/OS, in front of a player who remembers the feel** —
    the ground truth, and it is expiring: 32-bit support, period GPUs and software renderers, and

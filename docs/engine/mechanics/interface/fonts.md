@@ -83,6 +83,11 @@ fallback can differ from FreeType. A host without a face raster driver uses BAM.
   tooltip call site is pinned in
   [fonts.tooltip.test.js](../../../tests/interface/fonts.tooltip.test.js).
 
+- **Port deviation (owner request 2026-12-23): text over heads uses `NORMAL`.** The original draws it
+  with `FLOATTXT`, which is Tahoma Bold in BG2:EE. The web host passes `OverheadFont: "NORMAL"` to
+  `bootEngine`, the font of the message and dialog window. It counts for the Enhanced Editions only.
+  Without the option, or with a font the game does not have, it is `GetTextFont` as upstream.
+  Everything else that asks for the text font still gets `FLOATTXT`.
 - The vendored unhardcoded tables ship `TextFont = FLOATTXT`,
   `ButtonFont = STONESML` (`data/unhardcoded/bg2.js` :76/:79).
 

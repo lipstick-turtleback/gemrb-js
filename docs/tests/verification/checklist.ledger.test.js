@@ -19,11 +19,11 @@ const page = fs.readFileSync(PAGE, "utf8");
 test("the page's ledger floors and fixed ceiling are the script's constants", () => {
 	// scripts/check-found-issues.mjs:37–38
 	assert.deepEqual([...Object.keys(FLOORS)].sort(), ["archive", "total"]);
-	assert.equal(FLOORS.total, 1496);
-	assert.equal(FLOORS.archive, 1444);
+	assert.equal(FLOORS.total, 220);
+	assert.equal(FLOORS.archive, 150);
 	assert.equal(FIXED_CEILING, 0);
 	// The page states both floors and the ceiling, so neither side can drift alone.
-	assert.match(page, /1496 rows across live \+ archive, 1444 in the archive/u);
+	assert.match(page, /220 rows across live \+ archive, 150 in the archive/u);
 	assert.match(page, /`FIXED_CEILING` is 0/u);
 });
 

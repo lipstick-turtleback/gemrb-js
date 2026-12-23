@@ -83,7 +83,7 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:870`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:871`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
@@ -194,7 +194,7 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:566–655`,
+The port keeps the whole state machine (`core/GUI/TextArea.js:566–662`,
 `GUIScripts/MessageWindow.js:268`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
@@ -202,7 +202,7 @@ trim are pinned by [the queue test](../../../tests/interface/message-window-and-
 ### Round-50 measurements on this page's two surfaces
 
 A read-only audit drove both halves against transcriptions of `DisplayMessage.cpp`, `TextArea.cpp`,
-`ActionsWindow.py` and `Button.cpp` on a real BG2:EE boot (1 596 155 points; [audit](../../archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md)).
+`ActionsWindow.py` and `Button.cpp` on a real BG2:EE boot (1 596 155 points; [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md)).
 Measured clean and now recorded rather than assumed: the pane's scroll offset (400/400 over the
 authored `GUIW10` window 12, 790×120, `LineHeight` 13), its colour table (662/662), the
 `RESOLVE_TAGS`/sound flag words, `SetFlags(OP_SET)`, the button table and the whole modal matrix

@@ -28,14 +28,14 @@ covers yet.
 
 ### Relationship to the sibling audits
 
-| Doc                                                                        | Axis                                          | This plan's use                                  |
-| -------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| [full-port-plan.md](plans/full-port-plan.md)                               | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
-| [Archived format audit](archive/format-coverage.md)                        | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
-| [correctness-audit.md](archive/correctness-audit.md)                       | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
-| [Port status](port-status.md)                                              | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
-| [mechanics-verification-checklist.md](mechanics/verification/checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
-| [port-manifest.json](../../port-manifest.json)                             | machine-readable source→target status         | every pass updates it; it is the progress ledger |
+| Doc                                                                                                                             | Axis                                          | This plan's use                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| [full-port-plan.md](plans/full-port-plan.md)                                                                                    | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
+| [Archived format audit](archive/format-coverage.md)                                                                             | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
+| [correctness-audit.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
+| [Port status](port-status.md)                                                                                                   | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
+| [mechanics-verification-checklist.md](mechanics/verification/checklist.md)                                                      | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
+| [port-manifest.json](../../port-manifest.json)                                                                                  | machine-readable source→target status         | every pass updates it; it is the progress ledger |
 
 ## 2. The recursion
 
@@ -177,7 +177,7 @@ model.
 
 Recorded during the 2026-11-12 housekeeping, when the behavioral port still
 lived in the since-retired `packages/sim` and `packages/core` (see
-[core absorption audit](archive/core-absorption-audit.md)). Kept as the history
+[core absorption audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md)). Kept as the history
 of what pass 1 closed; new findings go to [found issues](found-issues.md):
 
 - **Manifest under-coverage:** `port-manifest.json` carries 60 entries while
@@ -205,7 +205,7 @@ of what pass 1 closed; new findings go to [found issues](found-issues.md):
   (append at the end; never rewrite history).
 - **Constant table verdict** → a [found issues](found-issues.md) row (a
   verified-clean area gets one line; the old
-  [correctness audit](archive/correctness-audit.md) is archived).
+  [correctness audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) is archived).
 - **Feature-level gap** → `port-manifest.json → pending` with priority and cite.
 - **Status** → the split ledger (`port-manifest.json` active work,
   `port-manifest.unverified.json`, `port-manifest.done.json`, merged and split by

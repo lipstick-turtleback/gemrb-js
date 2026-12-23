@@ -239,7 +239,7 @@ an `int` and the total handed to `LuckyRoll`'s `int add` can be negative — a r
 case, not a theoretical one: `BRAC11.ITM` (Bracers of Binding) carries the
 equipping damage-bonus effect with `parameter1 = 0xFFFFFFFB`, i.e. −5 (the effect's
 id and its seven shipped writers are named in the
-[round's audit](../../archive/audits/audit-round9-combat-rounds-2026-12-16.md)). Adding the raw
+[round's audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round9-combat-rounds-2026-12-16.md)). Adding the raw
 bit pattern made one 1d6 swing of 4 deal 4294967295, which `Damage()` took as a
 chunking blow and `Die()` applied (M-12, r2098). The port casts at the add with
 `signedStat(…)` and narrows the returned value once, and pins it in

@@ -29,7 +29,7 @@ in one engine is identical to the first and to a fresh process' first load (28/2
 exactly `partySize` joins and zero `leaveParty`/`delPC`/`delNPC` per load; 43/43 module-level
 values). The owner's "second load breaks and Imoen leaves the party" is therefore **not** a
 save/load mechanism in the engine — the honest candidate left is the host boot path above, which
-is what `close()` addresses. [Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+is what `close()` addresses. [Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
 
 ## 1. What a save slot is (BG2)
@@ -701,7 +701,7 @@ is installed only by `Interface::InitVideo` (`Interface.cpp:1086`). A headless b
 none, so `CopyPortrait`/`GetPreview` answer null there — an engine test that expects
 portrait or preview bytes must install a `Video` stub with `createSprite` (what the
 browser host's driver is), or it measures the harness. That is exactly how
-[SL39-F4](../../found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18)
+[SL39-F4](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18)
 was mis-read; [`r2136-round42-save-portraits-pins.test.js`](../../../../packages/engine/test/r2136-round42-save-portraits-pins.test.js)
 pins both halves.
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in

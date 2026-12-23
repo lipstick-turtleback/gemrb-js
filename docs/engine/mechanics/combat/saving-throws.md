@@ -149,7 +149,7 @@ console.assert(firstSave(16, dice, thresholds, 0, 0) === null);
 
 ## Tests
 
-The [scan procedure and exclusions](../../archive/audits/audit-saving-throws-2026-12-13.md) count distinct referenced 48-byte records per indexed SPL V1 resource. Selected means any of bits 0–4. The resistance and bonus columns are subsets of selected. Upper only means nonzero mask with all five low bits clear.
+The [scan procedure and exclusions](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-saving-throws-2026-12-13.md) count distinct referenced 48-byte records per indexed SPL V1 resource. Selected means any of bits 0–4. The resistance and bonus columns are subsets of selected. Upper only means nonzero mask with all five low bits clear.
 
 | Installation | Spells | Records | Selected | Resistance 1 | Bonus < 0 | Bonus > 0 | Upper only |
 | ------------ | -----: | ------: | -------: | -----------: | --------: | --------: | ---------: |
@@ -162,7 +162,7 @@ No sampled record had multiple ordinary save bits or a nonzero word at +0x2e. Th
 
 The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving.
 
-Round 22 re-measured the whole damage path against the oracle — **240,236 assertions, one mismatch** (a `MOD_PERCENT` product-width corner in `Actor::Damage`, unreachable with shipped data; `SAVE22-F1`, fixed in r2112) — including `GetSavingThrow`'s entire stat space (238,841 cases), the save-for-half / evasion / improved-evasion ladder, magic resistance ahead of the save (step 5 before step 6, and a resisted `Sequencer:Activate` still reaching the save), the resistance ordering, the `maximum_values` clamp on save and resist stats (negatives included) and the `Resource`/`VariableName` union alias through the EFF v2 reader. [Audit](../../archive/audits/audit-round22-casting-drag-saves-2026-12-16.md) · [Pins](../../../../packages/engine/test/r2112-round22-pins.test.js)
+Round 22 re-measured the whole damage path against the oracle — **240,236 assertions, one mismatch** (a `MOD_PERCENT` product-width corner in `Actor::Damage`, unreachable with shipped data; `SAVE22-F1`, fixed in r2112) — including `GetSavingThrow`'s entire stat space (238,841 cases), the save-for-half / evasion / improved-evasion ladder, magic resistance ahead of the save (step 5 before step 6, and a resisted `Sequencer:Activate` still reaching the save), the resistance ordering, the `maximum_values` clamp on save and resist stats (negatives included) and the `Resource`/`VariableName` union alias through the EFF v2 reader. [Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round22-casting-drag-saves-2026-12-16.md) · [Pins](../../../../packages/engine/test/r2112-round22-pins.test.js)
 [The chain test](../../../tests/combat/saving-throws.chain.test.js) pins the modifier
 build and the school adjustment with literal totals: the replace / multiply / add
 modes (including the `−1 × 100 → 42 949 671` unsigned wrap), the `ieWord(school)`

@@ -65,7 +65,7 @@ the engine's event flags, not host seams. Tests: `r1482-setmodal.test.js`,
 `r1555-actor-modal-cluster.test.js`, `r1564-actor-trytohide.test.js`,
 `r1586-actor-hibernate-modal.test.js` and `r1587-actor-copyself-modalcheck.test.js`.
 The retired sim's port notes, deviations and tests are
-[archived](../../archive/modal-states-sim-port.md).
+[archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/modal-states-sim-port.md).
 
 What the [executable test](../../../tests/characters/modal-states.test.js) pins:
 the validate/toggle pair (only the selected actor toggles, `force` defaults to

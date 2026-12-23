@@ -29,7 +29,7 @@ calculation. The opening and quest examples use authored BG2 demo resources.
    center fallback.
 
 `core/Game.cpp:393–431`, `core/Map.cpp:285–330`.
-[Real placement measurements](../../archive/audits/feature-audit.md#player-start-and-rendering-details) ·
+[Real placement measurements](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#player-start-and-rendering-details) ·
 [Travel tests](../../../../packages/engine/test/boot-scripts.test.js)
 
 ## Attack resolution with fractional APR and typed damage
@@ -163,4 +163,4 @@ party state. `core/GameScript/Actions.cpp:2988–2992,4151–4160`,
 `core/GameScript/GameScript.cpp:1859–1926`,
 `core/Game.cpp:1228–1270`.
 [Authored script trace](../scripting/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
-[Campaign integration](../../archive/audits/feature-audit.md#integrated-dungeon-encounter)
+[Campaign integration](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)

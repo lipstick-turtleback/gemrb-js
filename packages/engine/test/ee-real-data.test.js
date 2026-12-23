@@ -39,6 +39,28 @@ const SIG = {
 	sto: "83,84,79,82,86,49,46,48",
 };
 
+test("the host can put the message window's font over heads; without a choice it is FLOATTXT", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	for (const [OverheadFont, used] of [
+		["NORMAL", "NORMAL"],
+		["NOSUCH", "FLOATTXT"],
+		[undefined, "FLOATTXT"],
+	]) {
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(GAME),
+			compression,
+			config: { gamePath: GAME, worldMap: "FONTPROB", OverheadFont },
+			logger: { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 },
+		});
+		assert.equal(eng.getOverheadFont(), eng.getFont(used), `${OverheadFont}`);
+		assert.equal(eng.getTextFont(), eng.getFont("FLOATTXT"), "the engine's own answer stays");
+	}
+});
+
 test("EE overhead font draws black outline and white ink from the authored BAM palette", {
 	skip,
 }, async () => {

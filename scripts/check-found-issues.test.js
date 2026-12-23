@@ -120,9 +120,8 @@ test("a parse that finds too few rows fails instead of reporting a clean ledger"
 		assert.equal(problems.length, 2);
 		assert.match(problems[0].why, new RegExp(`below the ${FLOORS.total} floor`, "u"));
 		assert.match(problems[1].why, new RegExp(`below the ${FLOORS.archive} floor`, "u"));
-		// The floors moved when the id rule was widened: 472 archive rows and 7 live rows were
-		// invisible to the old regex, so the whole corpus was 967 rows while the files held 1496.
-		assert.deepEqual(FLOORS, { total: 1496, archive: 1444 });
+		// The floors went down with the housekeeping of 2026-12-23, which cleared the older fixed rows.
+		assert.deepEqual(FLOORS, { total: 220, archive: 150 });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

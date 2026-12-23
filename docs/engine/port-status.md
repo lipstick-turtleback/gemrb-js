@@ -348,7 +348,7 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 
 **Focus:** The import and export halves are ported (r1518): GAMEV1.1 resolves PST by feature, the 184-byte header is read and written as its own layout, the packed 1720-byte maze round-trips through Game.mazedata (28-byte in-memory strides), the…
 
-**Source:** [docs/engine/archive/audits/bg2-new-game-audit.md](./archive/audits/bg2-new-game-audit.md)
+**Source:** `docs/engine/archive/audits/bg2-new-game-audit.md`
 
 <details><summary>Full detail and 3 oracle cites</summary>
 

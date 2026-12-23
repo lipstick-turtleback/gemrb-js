@@ -32,7 +32,7 @@ Taking it still transfers the item, even if a message formats
 the usage field as a zero stack count.
 `plugins/CREImporter/CREImporter.cpp:1088–1135`.
 [Creature inventories](item-icons-and-trade.md#creature-inventories-at-area-boot) ·
-[Opening route observations](../../archive/audits/feature-audit.md#integrated-dungeon-encounter)
+[Opening route observations](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)
 
 ## Equipment slots and effects
 
@@ -133,7 +133,7 @@ combat or dialog gate on either side of the port: cursed, undroppable, stolen,
 unidentified and `IDReq` items are all consumed. `item_use.2da` is a different law —
 the `USER/STRREF/FLAG` keep-table read by `ReadUsedItems` (`GUIScript.cpp:7758`),
 which is what decides whether a used container item survives.
-[Pins](../../../../packages/engine/test/r2113-round23-pins.test.js) · [Use-item round](../../archive/audits/audit-round23-items-quickslots-ai-scenes-2026-12-16.md)
+[Pins](../../../../packages/engine/test/r2113-round23-pins.test.js) · [Use-item round](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round23-items-quickslots-ai-scenes-2026-12-16.md)
 
 ### `itemuse.2da`: byte columns, and the one sentinel that matters (r2146)
 

@@ -8,7 +8,7 @@ itself (countdown, depletion at cast start, disruption) is in
 [spellcasting](spellcasting.md), [casting time](casting-time.md) and
 [spell disruption](spell-disruption.md). This page's former round 260–261
 design notes for the retired `@grb/sim` casting window are
-[archived](../../archive/casting-window-option-b.md).
+[archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/casting-window-option-b.md).
 
 ## GUI effect counts
 

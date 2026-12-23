@@ -67,4 +67,4 @@ The port follows NearInfinity, as `Port deviation (owner directive 2026-12-14, A
 A `CRE V1.1` is read with the V1.2 header and 38 slots, with a warning naming the file. The actor
 is `CREVersion.V1_2`, and it is written back as `CRE V1.1` with 38 slots, the form it came in. Its
 kit dword follows V1.2's unswapped rule; PST has no kits, so the value is never consulted. Found
-issue EE-RES-1; [census audit](../../archive/audits/audit-ee-resource-census-2026-12-14.md).
+issue EE-RES-1; [census audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-resource-census-2026-12-14.md).

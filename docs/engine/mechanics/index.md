@@ -20,7 +20,7 @@ It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
 describes the upstream rule and **GemRB.js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resources/resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
 
-For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
+For historical comparisons, see the [BG2:EE rules review](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
 
 ## Gameplay order
 
@@ -40,7 +40,7 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 
 The source locations use paths relative to the read-only GemRB checkout's
 `gemrb/` directory. The linked [engine specs](../overview.md#spec-index) carry
-detailed edge cases and tests. The [opening encounter audit](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
+detailed edge cases and tests. The [opening encounter audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)
 traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities. `npm run test:docs:coverage` prints, per chapter, whether an executable check pins it (`test`), a checked example (`example`), or neither (`gap`) — a `gap` chapter is prose a reader can only take on trust. This page is checked too, from the other side: [index.test.js](../../tests/index.test.js) reads this file and fails when a mechanics page has no row below, when a row links a page the tree does not have, when a page is listed twice, or when an `#anchor` names a heading that no longer exists — a table of contents is a claim about the tree.
 
 The [worked examples](verification/worked-examples.md) trace concrete starting positions,

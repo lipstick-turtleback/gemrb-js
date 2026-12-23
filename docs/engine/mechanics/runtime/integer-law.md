@@ -1,6 +1,6 @@
 # The integer law — one rule for signedness and overflow
 
-[Executable law](../../../../packages/engine/test/r2086-integer-law.test.js) · [Chapter](../../../tests/runtime/integer-law.test.js) · [Gate test](../../../../scripts/check-ie-numbers.test.js) · [Audit 1](../../archive/audits/audit-signed-unsigned-2026-12-15.md) · [Audit 2](../../archive/audits/audit-integer-law-2026-12-15.md)
+[Executable law](../../../../packages/engine/test/r2086-integer-law.test.js) · [Chapter](../../../tests/runtime/integer-law.test.js) · [Gate test](../../../../scripts/check-ie-numbers.test.js) · [Audit 1](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md) · [Audit 2](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-integer-law-2026-12-15.md)
 
 Every signed/unsigned and counter-overflow defect this port has had came from the
 same three places, and each now has exactly one home. The rule is not "everything
@@ -97,7 +97,7 @@ of the gate table, in `npm run check`) fails when:
 All three are ratchets: they may only shrink. The product one sits at **zero**
 since round 33, which measured eight float-written products (68 of 148 probe
 points divergent, 148/148 after the fix —
-[audit](../../archive/audits/audit-round33-stat-products-2026-12-16.md), rows
+[audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round33-stat-products-2026-12-16.md), rows
 `SP33-1`…`4`): a "_reduce_ max HP by 100%" effect that instead **adds** 42 949 673
 HP, a `HPPercentLT` threshold of 42 949 673 where the oracle has 0, a wing buffet
 that teleports an actor to x = −1 073 740 824, and a blur box **six billion
@@ -190,4 +190,4 @@ the pattern instead of the number (UI-INT-3).
   `str !== -1`, so the two spellings disagreed at one seam; both now read `ieStrRef.INVALID` /
   `isInvalidStrRef`. A census of the retail install (4 515 `itm`/`spl`, 35 884 effects) finds no
   effect with opcode 260, 261 or 299 — the three names `HandleDisabled` reads — so the arm is
-  latent on BG2:EE and the fix is a law fix, not a behaviour change ([audit](../../archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md)).
+  latent on BG2:EE and the fix is a law fix, not a behaviour change ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md)).

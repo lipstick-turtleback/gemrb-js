@@ -128,7 +128,7 @@ For direct engine checks see [constructor and script state](../../../../packages
 
 ### Two-area replay
 
-The following direct engine checks used the installed campaign data in separate processes. They exercise explicit detachment and insertion, bypassing travel eligibility, landing selection and script processing. Use [the audit](../../archive/audits/audit-script-events-2026-12-13.md#installation-replay) for boot diagnostics.
+The following direct engine checks used the installed campaign data in separate processes. They exercise explicit detachment and insertion, bypassing travel eligibility, landing selection and script processing. Use [the audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-script-events-2026-12-13.md#installation-replay) for boot diagnostics.
 
 1. Boot with a fixed millisecond clock, load the campaign template, then compose and prefetch the two area views including their search maps. Get the first map as current and the second without changing the current area. Keep both resident.
 2. Select the first source actor in the NPC store for a roster case, or the first outside it for the local case. Record the ID. Clear the actor’s pending list and append a single Trigger message with param1 = 42. Do not execute a script pass between these operations.

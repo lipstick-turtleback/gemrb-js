@@ -61,11 +61,11 @@ startup from **two IDS-style symbol tables**, `gemprjtl` and `projectl`
 (GemRB replaced the original engine's `PRODIR.2da` with these .ids files). `gemprjtl` is added
 second and always wins (`:50–55`). PST:EE's `projectl.ids` puts `// comment` tails on its rows;
 the port's IDS reader cuts them, a rule-25 deviation backed by NearInfinity and WeiDU
-([audit](../../archive/audits/audit-pstee-projectl-2026-12-14.md), PSTEE-2). GemRB's pst
+([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-projectl-2026-12-14.md), PSTEE-2). GemRB's pst
 `gemprjtl` rebuilds classic PST's hardcoded projectiles. On `pstee` it would replace 74 of those 81
 rows, so the profile drops the 50 rows PST:EE ships its own `.PRO` for: GemRB's files there fire
 implicit spells that PST:EE's SPL files already carry, so Chromatic Orb's stun and Ice Knife's damage
-applied twice ([audit](../../archive/audits/audit-pstee-projectiles-2026-12-14.md), PSTEE-14). PST:EE's
+applied twice ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-projectiles-2026-12-14.md), PSTEE-14). PST:EE's
 own header words at 0x54–0x63 (angle, curve, THAC0 bonus and radius ranges; IESDP's `[PSTEE]` rows,
 NearInfinity `ProResource.java:276–284`) are read for every file, since no other game's data sets
 them, and kept as `psteeFields` on the projectile. Only the THAC0 bonus acts. It is set exactly
@@ -73,7 +73,7 @@ on PST:EE's `PEF_TOUCH` files, so it is added to the caster's to-hit in the touc
 (`Actor.cpp:11853–11896`). Its non-actor twin is -127 wherever set, which matches GemRB's miss for
 a non-actor caster. A speed-0 projectile still arrives at once, as GemRB's (`Projectile.cpp:809–812`):
 nothing shows PST:EE flies one. The angle, curve and radius ranges have no documented meaning and
-are not used (PSTEE-18) ([audit](../../archive/audits/audit-pstee-pro-fields-2026-12-14.md), PSTEE-15,
+are not used (PSTEE-18) ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-pro-fields-2026-12-14.md), PSTEE-15,
 a rule-25 port deviation). A
 `projectl.ids` file is an `IDS V1.0` header followed by `0xNNNN RESREF` lines —
 the numeric first column is the projectile index, the string is the `.pro`

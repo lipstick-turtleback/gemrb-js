@@ -49,7 +49,7 @@ Count each indexed DLG transition table record with bit 0x10 once, before loose 
 | BG2:EE   |     383 |           1573 |          580 |    0 |             0 |
 | IWD:EE   |       4 |              2 |            0 |    0 |             0 |
 
-[Reproduction](../../archive/audits/audit-dialogue-journal-2026-12-13.md). Nonzero groups and the both-set branch require [controlled transitions](../../../tests/scripting/dialog.test.js) in this sample. The counts exclude writes issued by script actions.
+[Reproduction](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-dialogue-journal-2026-12-13.md). Nonzero groups and the both-set branch require [controlled transitions](../../../tests/scripting/dialog.test.js) in this sample. The counts exclude writes issued by script actions.
 
 ## Mutation algorithm
 

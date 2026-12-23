@@ -113,7 +113,7 @@ reached through a real stat write, the four overlay indices, the bounce slot's
 whole-word test, and both dispatch sites' change laws.
 
 No deviations are known for this page; the retired sim's notes on its "family
-approach" are [archived](../../archive/spell-protection-sim-notes.md).
+approach" are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/spell-protection-sim-notes.md).
 
 [`spell-protection.test.js`](../../../tests/magic/spell-protection.test.js) pins
 all of the above through the real handlers and the real `EffectQueue` gate: the

@@ -90,7 +90,7 @@ touch/gesture branches are ported and pinned headlessly (`r1337-sdl-gamepad`,
 `r1926-sdl-axis-motion`, `r1338-sdl-touch`); no pad or touch device has been tried live.
 
 The pad's virtual cursor is the driver's own state, not SDL's, and two laws keep it
-alive (INPT-1/INPT-4, [audit](../../archive/audits/audit-event-input-handlers-2026-12-14.md)):
+alive (INPT-1/INPT-4, [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-event-input-handlers-2026-12-14.md)):
 `ConfigurePointer` (`SDLVideo.cpp:346–349`) forwards straight to
 `gamepadControl.ConfigurePointer` (`GamepadControl.cpp:7–13` — speed = value /
 `JOY_SPEED_MOD` 500, accel = value / 100, both dead zones), the driver keeps no copy of
@@ -166,7 +166,7 @@ SDL behaviour the input path keeps (round r1330):
   title, event pump). GemRB links one libSDL2, so audio and video share one tick base, one
   subsystem table and one error string.
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
-- Senders (r2320, [audit](../../archive/audits/audit-sdl-web-adapters-2026-12-12.md)): the adapter calls the
+- Senders (r2320, [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-sdl-web-adapters-2026-12-12.md)): the adapter calls the
   functions a video backend calls and the proxy keeps SDL's bookkeeping.
   `sendMouseMotion` is `SDL_PrivateSendMouseMotion` (absolute): `xrel/yrel` against the last
   position (0 on the first), a motion that does not move the mouse is dropped, `state` is
@@ -287,7 +287,7 @@ for triangle edges, and untextured GL draws sample a 1×1 white texture so a ren
 target's own texture is never on a sampler (WebGL refuses that feedback loop).
 The older `pixi-video.js` and `canvas-video.js` drivers (approximate blends, their own host
 input path) were retired in r2324; the SDL driver is the only one
-([audit](../../archive/audits/audit-host-input-drivers-2026-12-12.md)).
+([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-host-input-drivers-2026-12-12.md)).
 
 ## Pixel density
 

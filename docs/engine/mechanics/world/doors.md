@@ -540,7 +540,7 @@ sets each door tile's `tileIndex` in place, and the map draw reads
 `anim[tileIndex]` the next frame; the drawing law is in
 [map rendering](../presentation/map-rendering.md). The first port's
 composite-over-baked-floor approach and its colored debug outlines are
-[archived](../../archive/doors-web-host-art.md).
+[archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/doors-web-host-art.md).
 
 ## 15. Door accessors (round 662, Batch 285)
 

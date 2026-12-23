@@ -437,7 +437,7 @@ path (r1058). **Two links are still missing on the host side**: `GameControl` is
 `View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
 `Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
 default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
-the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:783`,
+the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:784`,
 `bottomPane = hudCanvas` at `:1606`, refreshed as `updateActionBar` at `:1513`) but the host
 routes no pointer events into the window manager, while the
 interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
@@ -514,7 +514,7 @@ fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
 `IW_NO_EQUIPPED (1000, Inventory.h:62)` in the slot → fist.
 
 The retired sim's thieving host seam (synthetic PC stats and stand-in slot
-lookups) is [archived](../../archive/thieving-sim-host-seam.md); the engine reads
+lookups) is [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/thieving-sim-host-seam.md); the engine reads
 the CRE skill stats and its own `Inventory`.
 
 ## Thieving-skill dex/race bonuses (ported round 294)
@@ -555,7 +555,7 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4730`, read at
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4734`, read at
 `Actor.js:7297`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by

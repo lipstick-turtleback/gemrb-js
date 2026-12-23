@@ -2,6 +2,9 @@
 
 Owner request (2026-12-23): draw at twice the pixel density, starting with text, without breaking the engine.
 
+Text, drawn shapes and creatures are done, and it is on from the start (2026-12-23). What is left: the filters for the
+art (step 3), then windows and the map (step 4).
+
 ## What can get sharper, and what cannot
 
 | Source                                                     | At 2×                                                                       |

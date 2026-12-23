@@ -21,7 +21,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   `core/`, `engine/src/plugins/` ↔ `plugins/`). One canonical home per GemRB
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
-  that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/archive/core-absorption-audit.md).
+  that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
 - **BG2:EE only, until it is right.** (owner directive, 2026-12-23) BG1:EE, IWD:EE, IWD2
   and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
   them, and what is ported for them stays working. The stock BG2:EE game files with
@@ -233,6 +233,8 @@ Rules are numbered for citation and the numbers never change. By theme:
     `disproven` with the reason / `fixed <round/commit>` with the pinning
     test). Never silently delete a row. Fixed rows move verbatim (newest
     first) to [`found-issues-archive.md`](docs/engine/found-issues-archive.md).
+    Old sections of the archive may be cleared in a housekeeping round: its head then links the last full
+    version in git (first done 2026-12-23, owner request).
     Verified-clean areas get one line each so later rounds do not re-audit
     them blindly. The ledger is committed with the round that produced it
     (`npm run check:ledger` enforces the shape).
@@ -254,7 +256,8 @@ Rules are numbered for citation and the numbers never change. By theme:
     rule, 2026-11-30) When subagents or audits report findings, the
     consolidated report is written to a docs file (e.g.
     `docs/engine/archive/audits/audit-<topic>-<date>.md`) in the same session, BEFORE any
-    fix lands. Never fix from an in-chat summary alone.
+    fix lands. Never fix from an in-chat summary alone. Once every finding is fixed or has a row in the open
+    ledger, the report may be removed; git keeps it.
 
 21. **Review every loop and every retention for termination and bounds.**
     (owner directive, 2026-11-30) Code we write or port — engine, plugins,

@@ -160,7 +160,7 @@ borderless flag per page — plus the quit dialog's flag-without-alias, both sli
 writes. [`r2147-round54-options.test.js`](../../../../packages/engine/test/r2147-round54-options.test.js)
 and [`gui-options.test.js`](../../../../packages/engine/test/gui-options.test.js) carry the same laws
 against the shipped CHU. The oracle-side measurements are in
-[the round-53 options audit](../../archive/audits/audit-round53-options-2026-12-16.md).
+[the round-53 options audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round53-options-2026-12-16.md).
 
 ## Closing the quit prompt
 
