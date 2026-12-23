@@ -670,3 +670,5 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The prepared party was one no player could have. Its members now get what the game's own tables give their level, and full books showed at once what empty ones had hidden.
   - Spell pages grow with the book (rule 25, owner directive). The CHU has fewer places than the shipped data can fill.
   - An effect icon past the sheet gets a character of its own and not a wider byte, because 189 and the level-up sign share one.
+- **2026-12-23 · Round 121 · The question before a companion leaves (r2212).** [Interaction](mechanics/interface/interaction.md)
+  - The question is a modal window over the greyed reform page (rule 25). Two plain windows of the same kind, one on the other, read as one window with two "Remove" buttons.

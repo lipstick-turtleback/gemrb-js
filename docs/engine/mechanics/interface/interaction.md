@@ -486,10 +486,13 @@ Two kept deviations guard the Remove step. `UpdateReformWindow` clears the Remov
 exportable selection, where `PartyReform.py:31–35` leaves an earlier callback bound (party20-F4).
 The confirm handler refuses when its slot no longer holds the companion the prompt named.
 `RemovePlayerConfirm` (`PartyReform.py:78–87`) calls `LeaveParty(select)`, and `GET_ACTOR_GLOBAL`
-resolves a number up to 1000 through `FindPC` at confirm time (`GUIScript.cpp:123–129`). The prompt
+resolves a number up to 1000 through `FindPC` at confirm time (`GUIScript.cpp:123–129`). Upstream's prompt
 is not modal, so two Remove presses leave two prompts: after the first leave the next companion
 shifts into the slot, and upstream's second confirm would dismiss them (party20-F3).
-`gui-partyreform.test.js` pins both.
+The prompt also lies on the page that asked it, two bright "Remove" buttons side by side, so the
+port shows it as a modal window over the greyed page and gives each portrait its owner's name as a
+tooltip, where upstream shows the slot's number (**port deviation, rule 25; REFORMASK-1**).
+`gui-partyreform.test.js` pins all of this.
 
 ## Overhead text runs on the live clock, and the option sliders quantise (r2117)
 

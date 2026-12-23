@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2212-reform-party-question",
+			"source": "GUIScripts/PartyReform.py",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js",
+			"status": "verified",
+			"round": 2212,
+			"notes": "REFORMASK-1",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
+		},
+		{
 			"id": "r2211-trained-party-and-full-spell-pages",
 			"source": "GUIScripts/GUIMG.py",
 			"target": "packages/engine/src/GUIScripts/GUIMG.js",

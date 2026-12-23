@@ -28,6 +28,16 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T07:25Z · Round 121 — the question before a companion leaves (REFORMASK-1)
+
+[decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)
+
+| ID          | Sev | Subsystem · port location                                            | Oracle                  | Finding                                                                                                                                                                                   | Status                                       |
+| ----------- | --- | -------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| REFORMASK-1 | P3  | reform party · `PartyReform.js` `removePlayer`, `updateReformWindow` | `PartyReform.py:65–101` | Port deviation (rule 25): the question lay on the page that asked it without greying it, so two "Remove" buttons stood side by side and both worked; a portrait's tooltip was its number. | fixed r2212; `gui-partyreform.test.js`; live |
+
+Verified clean with a high-level party (BG2:EE, by eye in the running game): action bar spell list, character information, level-up of a mage and a fighter, high-level abilities through to the action bar, customise, export, gameplay and GemRB options.
+
 ## 2026-12-23T07:08Z · Round 120 — a trained party and full spell pages (TRAINSAVE-1 … SPELLPICK-1)
 
 [decisions](decisions.md) 2026-12-23 · [spells](mechanics/magic/spellbook-and-learning.md) · [fonts](mechanics/interface/fonts.md)

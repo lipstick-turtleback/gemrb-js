@@ -97,6 +97,8 @@ export function updateReformWindow(window, select, svc) {
 		}
 
 		button.setVisible(true);
+		// Port addition (REFORMASK-1): without it the tooltip is the slot's number
+		button.setTooltip?.(svc.game.findPC(pc)?.getName?.() ?? "");
 		buttonSetPicture(svc, button, portraitSprite(svc, pc), "NOPORTSM"); // :56–58
 	}
 
@@ -136,7 +138,7 @@ export function removePlayer(svc, select) {
 	confirm?.setAction(ControlAction.Click, () => {
 		// Deliberate deviation from PartyReform.py:78–87 (party20-F3): upstream's
 		// LeaveParty(select) re-resolves the slot through FindPC at confirm time
-		// (GUIScript.cpp:123–129). The prompt is not modal, so a second prompt would
+		// (GUIScript.cpp:123–129). Upstream's prompt is not modal, so a second one would
 		// dismiss whoever shifted into the slot. Refuse unless the slot still holds
 		// the companion this prompt named.
 		if (svc.game.findPC(select) !== actor || !canDismiss(actor)) {
@@ -163,6 +165,10 @@ export function removePlayer(svc, select) {
 	cancel?.setAction(ControlAction.Click, () => window.close());
 	// MakeEscape (GUIClasses.py:349–350)
 	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
+
+	// Port deviation (rule 25; REFORMASK-1): upstream shows the question as a plain window. It lies
+	// on the page that asked it, so two bright "Remove" buttons stood side by side and both worked.
+	window.displayModal(ModalShadow.Gray);
 	return window;
 }
 
