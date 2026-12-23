@@ -780,7 +780,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// expression the close/leave paths read. `?? bag` made a container look like an open
 	// inventory window, which flipped the two sums, the price labels, SetupItems' quote and the
 	// two action captions all at once (ST-6/ST-8/ST-10, r1920).
-	const inventory = Boolean(view("WIN_INV", svc));
+	const inventory = storeInventory ?? Boolean(view("WIN_INV", svc));
 
 	function releaseRightStore() {
 		closeRighthandStore(svc); // GUIScript.cpp:6705–6710
@@ -1238,15 +1238,29 @@ export function storeWindowPlacement(svc) {
 }
 
 /** Port deviation (rule 25, STORE-BAR-1): the EE buy and steal pages author the backpack button
- * (44) one pixel past their own bottom edge. ScrollView::ContentView::ResizeToSubviews
+ * (44 on the buy page, 37 on the steal page) one pixel past their own bottom edge. ScrollView::ContentView::ResizeToSubviews
  * (ScrollView.cpp:39–68) then finds 599 px of content in a 598 px window and shows the window's
  * scrollbar beside the page. The button is cut to the page's edge. */
 function trimBackpackOverhang(win) {
-	const button = win.getControl(44);
-	const over = button ? button.frame.y + button.frame.h - win.frame.h : 0;
-	if (over <= 0) return;
-	const { x, y, w, h } = button.frame;
-	button.setFrame(new Region(x, y, w, h - over));
+	for (const id of [44, 37]) {
+		const button = win.getControl(id);
+		const over = button ? button.frame.y + button.frame.h - win.frame.h : 0;
+		if (over <= 0) continue;
+		const { x, y, w, h } = button.frame;
+		button.setFrame(new Region(x, y, w, h - over));
+	}
+}
+
+/** Port deviation (owner directive, 2026-12-16; STORE-CENTRE-1): the EE page and its bar read as one
+ * window, so the pair is centred on the screen. Upstream places the page alone and hangs the
+ * bar under it (GUISTORE.py:97–102, :161–162), which leaves the pair high or low. */
+function centreStorePair(topwin, storewin, svc) {
+	if (!isBG2EE(svc) && !isBGEE(svc)) return;
+	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
+	if (h <= 0) return; // no screen size to centre on
+	const { x, w, h: pageH } = topwin.frame;
+	const y = Math.max(0, Math.trunc((h - pageH - storewin.frame.h) / 2));
+	topwin.setFrame(new Region(x, y, w, pageH));
 }
 
 /** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits
@@ -1257,6 +1271,7 @@ export function positionStoreWinRelativeTo(topwin, svc = storeSvc) {
 	const storewin = view("WIN_STORE", svc); // :147 — GetView("WIN_STORE")
 	if (!storewin) return;
 	trimBackpackOverhang(topwin);
+	centreStorePair(topwin, storewin, svc);
 	// :151–153 — a zero-size Escape button, so Esc closes the joined pane.
 	const esc = new Button(new Region(0, 0, 0, 0));
 	esc.controlId = 99;
@@ -1272,6 +1287,9 @@ export function positionStoreWinRelativeTo(topwin, svc = storeSvc) {
 
 let storeWindow = null;
 let storeTab = "buy";
+// GUISTORE.py:174 — `Inventory`, decided once by OpenStoreWindow. The inventory window itself
+// closes as the bag's page takes its place, so it cannot be asked again later. null = no store.
+let storeInventory = null;
 let storeSvc = null;
 // GUISTORE.py:33–44 — `Store`, `Bag`, `inventory_slots`, `ItemButtonCount` are module globals the GUI
 // functions reach directly; `EnterStore`/EF_OPENSTORE runs OpenStoreWindow with NO arguments. The port
@@ -2547,11 +2565,19 @@ export function openStoreWindow(svc) {
 	resetStorePC();
 	// The first StoreButtons action is the store's own service (temple: cures).
 	// GUISTORE.py:197–205 — `store_buttons[0]` decides the pane the store opens on.
-	storeTab = storeButtons(store)[0]?.tab ?? "buy";
+	const firstTab = storeButtons(store)[0]?.tab ?? "buy";
 	const inventory = Boolean(view("WIN_INV", svc));
+	storeInventory = inventory;
+	// No page of this store is up yet. A tab name here made openStoreService take the open
+	// inventory (WIN_TOP) for the page, so a bag never opened from it (STORE-BAG-OPEN-1).
+	storeTab = null;
 
-	const topwin = openStoreService(storeTab, svc);
-	if (!topwin) return null;
+	const topwin = openStoreService(firstTab, svc);
+	if (!topwin) {
+		storeInventory = null;
+		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: page '{}' did not open", firstTab);
+		return null;
+	}
 
 	// repmodst rides the session price law (boot.openStoreSession); storespl and
 	// the temple tables belong to the heal increment (deviation above).
@@ -2574,7 +2600,8 @@ export function openStoreWindow(svc) {
 
 /** CloseStoreWindow (GUISTORE.py:112–137). */
 export function closeStoreWindow(svc, top = view("WIN_TOP", svc)) {
-	const inventory = Boolean(view("WIN_INV", svc));
+	const inventory = storeInventory ?? Boolean(view("WIN_INV", svc)); // :134
+	storeInventory = null;
 	if (storeWindow) {
 		storeWindow.close();
 		storeWindow = null;

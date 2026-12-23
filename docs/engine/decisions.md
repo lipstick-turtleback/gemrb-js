@@ -637,3 +637,8 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - The host stores the settings file as text and returns it at start, so the engine's own reader restores all of it. A list of names kept by the host had fallen behind the engine's.
   - Five of the nine defects are upstream's too. They are changed where the shipped data shows what was meant: the font has the dash, the CHU has the lit frame, and the mage's page has the layout (rule 25, owner directive).
   - A panel of the picture tool must open the way the game does. The sorcerer's page was opened past its own set-up and showed a fault the game did not have.
+- **2026-12-23 · Round 114 · The store pages, bags, and the size of the titles (r2205).** [Stores](mechanics/items/commerce.md) · [Fonts](mechanics/interface/fonts.md)
+  - The picture tool draws the eight store pages now. The first picture of a bag showed that bags did not open from the inventory at all. The tests had bound the bag's page directly and never came from an open inventory.
+  - Port deviation (owner directive): a store page and the bar under it are centred as one window.
+  - The tool draws with the bitmap fonts and the browser with the game's TrueType faces, so a fault of the faces is visible only in the browser. The bitmaps are what the CHU pages are laid out around, and they give the right size: REALMS opens at 28 px, not at fonts.2da's 14 (rule 25).
+  - The recorded deviation TRADE-STORES-4 is closed: the case it described cannot happen in BG2:EE.

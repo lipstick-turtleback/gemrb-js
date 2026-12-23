@@ -163,9 +163,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2535` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2666` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2518`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2634`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3397–3403`) is pinned by
@@ -177,6 +177,19 @@ characters is not printed.
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
   fallback changes nothing about what a glyph looks like.
+
+**Two corrections to the EE TrueType faces (port deviations, owner directive).** Only a host with a
+face driver draws them, so the picture tool, which uses the bitmaps, shows neither fault.
+
+- _The title size (TITLEFONT-1)._ GemRB's `bg2ee/fonts.2da` opens every face at 14 px. The CHU pages
+  are laid out around the bitmap fonts. For REALMS, the font of the page titles, the bitmap's letters
+  are exactly twice as wide as the face's at 14 px (H 20 to 10, A 18 to 9, x 20 to 10). `EE_FACE_SIZES`
+  in `boot.js` opens it at 28. The other faces match their bitmaps to within two pixels.
+- _Capitals out of their line (FONTTOP-1)._ NORMAL and STONESML state an ascent of 10 px at 14 px, but
+  their capitals and digits are 11 px high. Upstream takes the stated ascent as the baseline
+  (`TTFFontManager.cpp:115–126`), so the top row lies above the line, and a box one line high cuts it.
+  `loadGameFonts` lowers the baseline to the height of the H and makes the line higher by the same
+  amount. The bitmap NORMAL has its baseline at 11 too.
 
 **`PrintColors` copies its colours (MWD-2, r2102).** Upstream declares `Color fg; Color bg;` as
 **value** members and copies in the constructor (`Font.h:82–88`). The port aliased the caller's

@@ -78,12 +78,32 @@ test("STORE-FIT-1: the EE page is top-aligned until page and bar fit when centre
 });
 
 test("STORE-BAR-1: the backpack button is cut to the page and raises no scrollbar", () => {
-	const { top, storeView } = mkWindows();
-	const backpack = new Button(new Region(14, 101, 68, 100));
-	backpack.controlId = 44;
-	top.addSubview(backpack);
-	positionStoreWinRelativeTo(top, { isIWD2: false, getView: storeView });
-	assert.equal(backpack.frame.y + backpack.frame.h, top.frame.h, "nothing hangs below the page");
-	assert.equal(backpack.frame.y, 101, "only the overhang is cut");
-	assert.equal(top.contentView.frame.h, top.frame.h, "so the content needs no scrollbar");
+	// 44 on the buy page, 37 on the steal page
+	for (const id of [44, 37]) {
+		const { top, storeView } = mkWindows();
+		const backpack = new Button(new Region(14, 101, 68, 100));
+		backpack.controlId = id;
+		top.addSubview(backpack);
+		positionStoreWinRelativeTo(top, { isIWD2: false, getView: storeView });
+		assert.equal(backpack.frame.y + backpack.frame.h, top.frame.h, "nothing hangs below the page");
+		assert.equal(backpack.frame.y, 101, "only the overhang is cut");
+		assert.equal(top.contentView.frame.h, top.frame.h, "so the content needs no scrollbar");
+	}
+});
+
+test("STORE-CENTRE-1: the EE page and its bar are centred as one window", () => {
+	const place = (gameType, screenH) => {
+		const { bar, top, storeView } = mkWindows();
+		positionStoreWinRelativeTo(top, {
+			gameType,
+			isIWD2: false,
+			getView: storeView,
+			getSystemVariable: () => screenH,
+		});
+		return [top.frame.y, bar.frame.y];
+	};
+	// 200 px page + 60 px bar on 768 px: 254 px above and below
+	assert.deepEqual(place("bg2ee", 768), [254, 454]);
+	assert.deepEqual(place("bg2ee", 200), [0, 200], "never above the top of the screen");
+	assert.deepEqual(place("bg2", 768), [300, 500], "classic games keep the oracle's place");
 });

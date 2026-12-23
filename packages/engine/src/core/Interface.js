@@ -2010,7 +2010,7 @@ export function initializeVarsWithINI(opts = {}) {
 		config,
 		iniFileName = "",
 		// Port addition (CONFSTORE-1): the user INI's text, from a host that stores it outside the
-		// game folder (a browser). It takes the place of the opened file.
+		// game folder. It takes the place of the opened file.
 		iniText = null,
 		defaultsText = null,
 		gamedata = null,

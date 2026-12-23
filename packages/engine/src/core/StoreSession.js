@@ -600,10 +600,9 @@ export class StoreSession {
 	 * SellPressed credits SellSum (:1131), so that is the payout; the row label still shows
 	 * the full price (SetupItems :1688). */
 	saleQuote(pc, item) {
-		// DEVIATION (recorded r1920): upstream's SellSum pays `GetRealPrice("buy")` even for a
-		// container store (`GUISTORE.py:1227–1231,1131`), i.e. stuffing an item into a bag mints
-		// its price in gold. The row's price/label still follow that law (salePrice, no bag arm),
-		// but the payout stays 0 here — the exploit is not worth the parity.
+		// A container opens only from the inventory: no script of BG2:EE starts one as a shop. There
+		// upstream's button is ToBagPressed (GUISTORE.py:1101–1111), which moves no gold, and the
+		// price labels stay empty (:1255). So 0 is upstream's own answer (TRADE-STORES-4, closed r2205).
 		if (this.store.isBag()) return 0;
 		if (this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.ID) return 1;
 		return this.salePrice(item, pc);

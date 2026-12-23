@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadGameFonts } from "../src/boot.js";
+import { EE_FACE_SIZES, loadGameFonts } from "../src/boot.js";
 import {
 	getButtonFont,
 	getFont,
@@ -133,6 +133,56 @@ test("an extra font is drawn at its own size, and never from a fixed-size BAM", 
 	assert.deepEqual(sizes, [20]);
 	assert.equal(getFont("PROBELOG").LineHeight, 22);
 	assert.equal(getFont("PROBENONE"), null);
+});
+
+test("TITLEFONT-1: the EE title face opens at the authored size, the others at fonts.2da's", async () => {
+	const sizes = [];
+	const load = (faceSizes) =>
+		loadGameFonts({
+			loadTable: () =>
+				fakeTable([
+					{ RESREF: "PROBETITLE", FONT_NAME: "REALMS", PX_SIZE: 14, FLAGS: 0 },
+					{ RESREF: "PROBEBODY", FONT_NAME: "NORMAL", PX_SIZE: 14, FLAGS: 0 },
+				]),
+			loadBam: () => null,
+			getTtfBytes: () => Uint8Array.of(1),
+			video: {
+				init: () => 0,
+				loadFontFace: (_bytes, size) => {
+					sizes.push(size);
+					return { baseline: size - 2, lineHeight: size };
+				},
+			},
+			...(faceSizes ? { faceSizes } : {}),
+		});
+	await load(EE_FACE_SIZES);
+	await load();
+	assert.deepEqual(sizes, [28, 14, 14, 14]);
+});
+
+test("FONTTOP-1: a face whose capitals leave the line gets a lower baseline", async () => {
+	const load = async (top) => {
+		await loadGameFonts({
+			loadTable: () =>
+				fakeTable([{ RESREF: "PROBETOP", FONT_NAME: "NORMAL", PX_SIZE: 14, FLAGS: 0 }]),
+			loadBam: () => null,
+			getTtfBytes: () => Uint8Array.of(1),
+			video: {
+				init: () => 0,
+				loadFontFace: () => ({
+					baseline: 10,
+					lineHeight: 14,
+					getGlyph: () => ({ width: 2, height: top, top, coverage: new Uint8Array(2 * top) }),
+				}),
+			},
+		});
+		return getFont("PROBETOP");
+	};
+	const high = await load(11);
+	assert.equal(high.Baseline, 11);
+	assert.equal(high.LineHeight, 15, "and keeps its room for tails");
+	assert.equal(high.getGlyph("H".charCodeAt(0)).pos.y, 0, "the letter starts inside its line");
+	assert.equal((await load(9)).Baseline, 10, "a face that fits is left alone");
 });
 
 test("unresolvable FONT_NAME is fatal and names both resrefs (Logging.h:37–43)", async () => {

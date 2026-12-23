@@ -169,7 +169,7 @@ by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10034–10064
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3733`; `:2172–2181`,
+(`services.randomFlip`, supplied at `boot.js:3758`; `:2172–2181`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by

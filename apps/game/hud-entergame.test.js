@@ -799,6 +799,43 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	hud.closeTop();
 	assert.equal(getScriptingView("WIN_STORE", 0), null);
 
+	// STORE-BAG-OPEN-1: a bag opened from the inventory shows its own page, takes an item in and
+	// out for no gold, and Done goes back to the inventory (GUISTORE.py:134–137).
+	click(hud.menuWin, 3);
+	const pack = getView("WIN_INV");
+	assert.ok(pack, "the inventory is up");
+	const free = eng.slotLayout().backpack.find((slot) => !fighter.inventory.getSlotItem(slot));
+	fighter.inventory.addSlotItemRes("MISC17", free, 1, 0, 0);
+	fighter.inventory.getSlotItem(free).Flags |= 1; // identified: the name on the row
+	eng.game.selectActor(fighter, true, 1);
+	eng.game.selectPCSingle(fighter.InParty);
+	const gold = eng.game.partyGold;
+	assert.ok(await hud.openStore("BAG02"));
+	const bagPage = getView("WINSHOP");
+	assert.ok(bagPage && hud.getTopWindow() === bagPage, "the bag's page replaces the inventory");
+	assert.equal(
+		bagPage.getControl(3).queryText(),
+		eng.getString(51883).toUpperCase(),
+		"it offers To Container",
+	);
+	const gemName = eng.getString(eng.gameData.getItem("MISC17").getItemName(true));
+	const rowOf = (base) =>
+		[0, 1, 2, 3, 4, 5]
+			.map((i) => base + i)
+			.find((id) => bagPage.getControl(id).tooltip === gemName);
+	click(bagPage, rowOf(13));
+	click(bagPage, 3);
+	assert.equal(fighter.inventory.getSlotItem(free), null, "the gem left the backpack");
+	assert.equal(rowOf(5), 5, "and lies in the bag");
+	click(bagPage, 5);
+	click(bagPage, 2);
+	assert.equal(rowOf(5), undefined, "the bag is empty again");
+	assert.equal(eng.game.partyGold, gold, "no gold changes hands");
+	hud.closeTop();
+	assert.equal(getView("WIN_STORE"), null, "Done closes the bag");
+	assert.ok(getView("WIN_INV"), "and the inventory is back");
+	hud.closeTop();
+
 	// The Temple of Helm raises a dead companion, by portrait (HUD-VIEW-1: a dead member's
 	// portrait is up only beside WINHEAL, PortraitWindow.py:392–394) and through the real
 	// GemRB.ApplySpell → Interface::ApplySpell → opcode 0x20 path (APPLY-6).

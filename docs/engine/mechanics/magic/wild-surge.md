@@ -256,7 +256,7 @@ Each case-'3' iteration calls the port's own `castSpell`/`castSpellPoint`, and
 those run `checkWildSurge` first (`Scriptable.cpp:1329`), so the chain really
 does reroll per iteration. One caveat remains: the `+` arm reaches
 `core->ApplySpell` through the `svc().applySpell` seam, whose bare default is a
-no-op (`Scriptable.js:387`); boot installs the real one (`boot.js:3313`), so only
+no-op (`Scriptable.js:387`); boot installs the real one (`boot.js:3338`), so only
 a `Scriptable` built without services skips that extra cast.
 
 ## Case '3' exact law (dug round 377)

@@ -61,6 +61,7 @@ import { ADIRF } from "../packages/engine/src/core/Map.js";
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
 import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
 import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
+import { openStoreService } from "../packages/engine/src/GUIScripts/GUISTORE.js";
 import { IE } from "../packages/engine/src/includes/ie_stats.js";
 import {
 	getContainerItem,
@@ -452,6 +453,29 @@ const panels = [
 	{ name: "options", open: (s) => openOptionsWindow(s) },
 ];
 if (args.extended) panels.push(...extendedPanels(pc, mage, cleric, sorcerer, selectPartyMember));
+/** One store page: `ref` is opened as the game does, then its footer tab is pressed. */
+const storePage = (name, ref, tab, before) => ({
+	name,
+	open: async (s) => {
+		engine.game.partyGold = 50000;
+		before?.(s);
+		await windows.openStore(ref);
+		// The store remembers its last page; an unknown tab would keep the wrong one on screen.
+		if (tab && !openStoreService(tab, s)) throw new Error(`${ref} has no page '${tab}'`);
+		return getScriptingView("WIN_TOP", 0);
+	},
+});
+if (args.extended && !args.layouts && !args.outcomes)
+	panels.push(
+		storePage("storeBuy", "ROGER", "buy"),
+		storePage("storeSteal", "ROGER", "steal"),
+		storePage("storeIdentify", "ROGER", "identify"),
+		storePage("storeCures", "BHELM", "cures"),
+		storePage("storeDonate", "BHELM", "donate"),
+		storePage("storeDrinks", "BINNKEEP", "drinks"),
+		storePage("storeRooms", "BINNKEEP", "rooms"),
+		storePage("storeBag", "BAG02", null, (s) => openInventoryWindow(s)),
+	);
 const only = args.panel ? [].concat(args.panel) : null;
 
 if (only)

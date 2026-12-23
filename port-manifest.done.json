@@ -5200,6 +5200,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2205-store-pages-and-title-size",
+			"source": "GUIScripts/GUISTORE.py:166-260",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js",
+			"status": "verified",
+			"round": 2205,
+			"notes": "Bags open from the inventory and return to it (STORE-BAG-OPEN-1, STORE-BAG-DONE-1); store page and bar centred (STORE-CENTRE-1); steal page scrollbar (STORE-BAR-2); EE title size and capitals kept in their line (TITLEFONT-1, FONTTOP-1).",
+			"tests": [
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/r1924-store-placement.test.js",
+				"packages/engine/test/fonts-table.test.js"
+			]
+		},
+		{
 			"id": "r2204-settings-and-page-polish",
 			"source": "GUIScripts/GUIOPTExtra.py:107-167",
 			"target": "apps/game/stored-config.js",

@@ -188,12 +188,12 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6598–6637`): a `windowServices.playMovie` override wins; without a
+(`packages/engine/src/boot.js:6624–6663`): a `windowServices.playMovie` override wins; without a
 `makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending is
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
-wires that function into the script bindings and the game (`boot.js:5534`, `:5576`, `:6609`,
-`:7052`). The host supplies the factory: `apps/game/main.js:577` passes
+wires that function into the script bindings and the game (`boot.js:5560`, `:5602`, `:6635`,
+`:7078`). The host supplies the factory: `apps/game/main.js:577` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:144`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:96–131`) which extends the ported `MoviePlayer` — so `isPlaying`,

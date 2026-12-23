@@ -2606,6 +2606,17 @@ export const MESSAGE_LOG_FONTS = Object.freeze([
 	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16, lineHeight: 22 },
 ]);
 
+/**
+ * Port deviation (owner directive, 2026-12-12; TITLEFONT-1): the size a TrueType face is opened at when
+ * fonts.2da's own is wrong for the pages. GemRB asks for 14 px in every row (bg2ee/fonts.2da), but
+ * the EE CHU pages are laid out around the REALMS bitmap font, whose letters are exactly twice as
+ * wide as the face's at 14 px (H 20 to 10, A 18 to 9, x 20 to 10), so every page title drew at half
+ * its size. The other faces match their bitmaps to within two pixels.
+ */
+export const EE_FACE_SIZES = Object.freeze({ REALMS: 28 });
+
+const CAPITAL_H = "H".charCodeAt(0);
+
 /** Resource-only font bootstrap shared by the Interface and isolated GUI previews. */
 export async function loadGameFonts({
 	loadTable,
@@ -2615,6 +2626,7 @@ export async function loadGameFonts({
 	zeroSpace = false,
 	logger = mainLogger,
 	extraFonts = [],
+	faceSizes = {},
 }) {
 	// ResourceManager.cpp:194–213 tries the preferred type first, then the other
 	// registered font type. Hosts without a face raster driver use BAM fallback.
@@ -2623,12 +2635,24 @@ export async function loadGameFonts({
 		const bytes = getTtfBytes(fontName);
 		if (!bytes) return null;
 		try {
-			return await loadTtfFont(
+			const font = await loadTtfFont(
 				bytes,
 				pxSize,
 				(data, size) => video.loadFontFace(data, size),
 				zeroSpace,
 			);
+			// Port deviation (owner directive, 2026-12-12; FONTTOP-1): the EE faces state an ascent lower
+			// than their capitals (NORMAL and STONESML at 14 px: 10, with letters of 11), so the letters
+			// left their line and a box one line high cut them. The baseline drops by that much, which is
+			// also where the bitmap NORMAL has it (11), and the line grows by it, or the tails of the last
+			// line are cut instead. Asked of the face: the font would keep the H.
+			if (font) {
+				const capital = font.face.getGlyph?.(CAPITAL_H)?.top ?? 0;
+				const rise = Math.max(0, capital - font.Baseline);
+				font.Baseline += rise;
+				font.LineHeight += rise;
+			}
+			return font;
 		} catch (err) {
 			logger.warning("FONT", "Could not load font {}: {}", fontName, err.message);
 			return null;
@@ -2636,8 +2660,9 @@ export async function loadGameFonts({
 	}
 	await loadFonts({
 		loadTable,
-		resolveFont: async (fontName, { background, preferredType, pxSize }) => {
+		resolveFont: async (fontName, { background, preferredType, pxSize: tableSize }) => {
 			const bam = () => loadBam(fontName, background);
+			const pxSize = faceSizes[fontName.toUpperCase()] ?? tableSize;
 			if (preferredType === SClassID.IE_BAM_CLASS_ID) return bam() ?? resolveTtf(fontName, pxSize);
 			return (await resolveTtf(fontName, pxSize)) ?? bam();
 		},
@@ -4380,6 +4405,7 @@ export async function bootEngine({
 		zeroSpace: getTLKEncoding().zerospace,
 		logger,
 		extraFonts: isAnyEE({ gameType }) ? MESSAGE_LOG_FONTS : [],
+		faceSizes: isBG2EE({ gameType }) || isBGEE({ gameType }) ? EE_FACE_SIZES : {},
 	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.

@@ -115,9 +115,10 @@ item leaves the inventory, and only `!Expired && (Flags & RESELLABLE)` puts it i
 cleared only inside that guard. The port's bag arm added unconditionally until r2097
 (`TRADE-STORES-7`); pinned by `r2097-store-gold.test.js`.
 
-One row stays open in the ledger on purpose. **TRADE-STORES-4** is the recorded deviation
-(r1920): upstream pays `GetRealPrice("buy")` even when the left store is a container, so
-stuffing an item into a bag mints its price, and the port deliberately pays 0.
+**An item put into a bag earns nothing, here and upstream.** A container opens only from the
+inventory: none of the 106 stores that BG2:EE's dialogues start is a `BAG*`, and no script names one. In that mode
+the right button is `ToBagPressed` (`GUISTORE.py:394, 1101–1111`), which moves no gold. `SellPressed`
+would pay the item's price, but a container never reaches it (TRADE-STORES-4, disproven r2205).
 
 **The row sums are one function** (`storeRowSubtotal`, `GUIScripts/GUISTORE.js`, pinned by
 `r2139-round45-bag-sell-sum.test.js`) — `GUISTORE.py:1210–1234` in four branches: with an
@@ -172,8 +173,7 @@ binding assigns `rhstore = newrhstore` even when the new store fails to load (`G
 the consolidated binding had kept the old, already-saved store instead, fixed in r2152 (`RV58-1`),
 which also logs the miss (rule 12).
 
-Still open in the ledger for this page: **TRADE-STORES-4** (the recorded deviation on the deposit
-price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), described below.
+`STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), described below.
 
 ## Identification, theft, and drinks
 
@@ -183,7 +183,7 @@ price). `STORE17-F8`'s bag-deposit predicate is closed by `ST26-1` (r2116), desc
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1426`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1444`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
@@ -230,15 +230,24 @@ starts. [Rent confirmation tests](../../../../packages/engine/test/r1924-store-r
   112 px. Centred on a 768 px screen, the bar ends 27 px below it and cuts off Done. Upstream has the
   same fault. The port applies upstream's own rule with these sizes: below
   (710 − 598) × 2 + 598 = 822 px the page is top-aligned, which is how the packs author it.
+- **Page and bar are centred together (port deviation, owner directive, STORE-CENTRE-1).** Once the
+  bar exists, `centreStorePair` moves the page so that the pair is in the middle: 29 px above and
+  below on a 768 px screen. Upstream centres the page alone and hangs the bar under it.
+- **A bag opens over the inventory (STORE-BAG-OPEN-1, STORE-BAG-DONE-1).** `OpenStoreWindow` asks
+  once whether the inventory is up (`GUISTORE.py:174`) and keeps the answer: the bag's page takes the
+  inventory's place, so the window is gone afterwards. The answer decides the two captions ("To
+  Backpack", "To Container") and sends Done back to the inventory (`:134–137`). The port asked again
+  at closing. Before that, it took the open inventory for the bag's page and showed no page at all.
 - **Pop-ups.** The amount, error and rent-confirmation windows use the default centred placement
   (`:1311`, `:1975`, `:1997`), not the page's.
 - **The stray scrollbar (port deviation, STORE-BAR-1).** The EE buy and steal pages author the
-  backpack button (44) one pixel past the page's edge. When the zero-size Escape button is added,
+  backpack button (44 and 37) one pixel past the page's edge. When the zero-size Escape button is added,
   `ResizeToSubviews` (`ScrollView.cpp:39–68`) measures 599 px of content in a 598 px window and shows
   a scrollbar. The port cuts the button to the page.
 - **Portraits.** A shop opened from the world shows the whole party, so members can take turns. Only
   a bag opened from the inventory narrows the bar to the selected member
-  (`PortraitWindow.py:389–391`). Dead members are listed only beside the temple's cure page
+  (`PortraitWindow.py:389–391`), and only while the inventory window still exists: the bag's page
+  replaces it, so in play the whole party stays listed. Dead members are listed only beside the temple's cure page
   (`:392–394`). Both rules ask `GemRB.GetView` whether a window is open, so the host's `getView`
   answers with the registered window and nothing else (HUD-VIEW-1).
 
@@ -257,9 +266,9 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1872`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1869`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
-(`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
+(`:1959–1960`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)
@@ -284,9 +293,9 @@ the eligibility law 26,160 cells.
 
 Recorded, not defects: `ST26-2` (the port re-picks the highest-CHA member per quote where
 `GUISTORE.py:424–431` picks `BestCharmer` once when the window opens — a 600 gp difference on one
-row after a mid-shopping charisma change), `ST26-3` (the STO `Expired` word is parsed but read by
-neither engine), and `ST26-4` (depositing into a container pays 0 gp where upstream credits the
-buy-mode quote — the recorded `TRADE-STORES-4` deviation).
+row after a mid-shopping charisma change), and `ST26-3` (the STO `Expired` word is parsed but read by
+neither engine). `ST26-4` (depositing into a container pays 0 gp) is upstream's own result:
+see `TRADE-STORES-4` above.
 
 Two premises worth retiring: `Store::Init`/`GetBuyPrice`/`GetSellPrice`/`BuyItem`/`SellItem`/
 `StealItem` exist in **neither** tree, and the whole price law lives in `GUISTORE.py`, not
