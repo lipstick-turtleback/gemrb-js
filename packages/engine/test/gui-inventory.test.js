@@ -403,7 +403,7 @@ for (const [root, dataFlag] of [
 		eng.game.selectPCSingle(fighter.InParty);
 		fighter.setBase(IE.IE_PICKPOCKET, 0);
 		shop.selectPC();
-		assert.equal(item.state, ButtonState.LOCKED);
+		assert.equal(item.state, ButtonState.DISABLED);
 		assert.equal(steal.state, ButtonState.DISABLED);
 
 		eng.game.selectPCSingle(thief.InParty);

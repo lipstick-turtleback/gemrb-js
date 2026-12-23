@@ -178,17 +178,17 @@ Edition in a browser. Nothing is retouched.
 
 ![A conversation at 1024×768, no filter](dragon-then.webp)
 
-**A conversation at 4K, with sharp text and lines, soft edges and FSR**
+**A conversation at 4K, with the settings the page starts with**
 
-![A conversation at 4K, with sharp text and lines, soft edges and FSR](dragon-now.webp)
+![A conversation at 4K, with the settings the page starts with](dragon-now.webp)
 
 **The character record at 1024×768, no filter**
 
 ![The character record at 1024×768, no filter](record-then.webp)
 
-**The character record at 4K, with sharp text and lines, soft edges and FSR**
+**The character record at 4K, with the settings the page starts with**
 
-![The character record at 4K, with sharp text and lines, soft edges and FSR](record-now.webp)
+![The character record at 4K, with the settings the page starts with](record-now.webp)
 
 <!-- /pictures -->
 

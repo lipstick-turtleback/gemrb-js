@@ -779,7 +779,7 @@
 		{
 			"id": "dragon-now",
 			"group": "Then and now",
-			"title": "A conversation at 4K, with sharp text and lines, soft edges and FSR",
+			"title": "A conversation at 4K, with the settings the page starts with",
 			"scenario": "red-dragon",
 			"steps": [
 				{
@@ -799,7 +799,10 @@
 			"shader": "fsr",
 			"params": {
 				"density": "2",
-				"softedges": "1"
+				"softedges": "1",
+				"glow": "1",
+				"outline": "1",
+				"circles": "0"
 			},
 			"width": 3840
 		},
@@ -829,7 +832,7 @@
 		{
 			"id": "record-now",
 			"group": "Then and now",
-			"title": "The character record at 4K, with sharp text and lines, soft edges and FSR",
+			"title": "The character record at 4K, with the settings the page starts with",
 			"scenario": "companions",
 			"steps": [
 				{
@@ -846,7 +849,10 @@
 			"shader": "fsr",
 			"params": {
 				"density": "2",
-				"softedges": "1"
+				"softedges": "1",
+				"glow": "1",
+				"outline": "1",
+				"circles": "0"
 			},
 			"width": 3840
 		}

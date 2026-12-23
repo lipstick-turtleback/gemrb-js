@@ -655,9 +655,18 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - `backstab.2da` has rows for the Shadowdancer and the Stalker, so they are read. The kit descriptions agree.
   - An IDS value with bit 31 keeps its bits, as the same number has in a compiled script. The clamp made two different flags equal.
   - Saves are not rewritten: abilities already granted cannot be told apart from ones a script gave.
+- **2026-12-23 · Round 133 · Shop pages: text keeps to its panel, and a donation costs what was typed (STOREPACK-1, STOREPARCH-1, DONATE-ZERO-1, STEAL-GREY-1).** [Shops](mechanics/items/commerce.md)
+  - All pages of a shop, a temple and an inn were used in the browser with the gold compared. Two placements were wrong; both are corrected in the window's script for the Enhanced Editions (AGENTS.md rule 25).
+  - The first digit typed before the donation field's lone "0" replaces it. Upstream's caret rule stays as it is for every other field.
+  - Identified items show "0 GP" on the identify page, as upstream's script does. This is kept.
+
 - **2026-12-23 · Smoother fights, and how the page starts (owner request: keep polishing; owner's settings as the first ones).** [Creature edges](mechanics/presentation/rendering.md) · [Tick loop](mechanics/runtime/tick-loop.md)
   - Measured in four scenes at density 2 with soft edges, glow and outline. In the Saradush fight the engine's tick went from about 21 ms to 8 and a usual drawn picture from 11–16 ms to about 8. At the docks the page rests 66% of the time, before 42%.
   - An actor's services are one list of about 230 entries. `svc()` compared all of it three times on every call (SVCSCAN-1). `bootEngine` now freezes the list when it is complete, and a frozen list is not compared again. Values that change while playing are getters, read only where they are used.
   - Enlarged creature frames are fetched from the graphics card when they are ready, and the next two of each animation are begun ahead (FRAMEWAIT-1).
   - A visitor who chose nothing starts with FSR, sharp text and lines, soft edges, glow and outline on, foot circles off, music at 50% and effects at 65%. Choices made earlier stay. The filter used to be stored at every start, so a stored `sharp-bilinear-simple` does not count as a choice.
   - Gallery scenes name every switch, so the committed pictures do not depend on how the page starts.
+- **2026-12-23 · No light behind a creature, and "then and now" with the first settings (owner request and report).** [Creature edges](mechanics/presentation/rendering.md)
+  - The README's comparison now shows the plain look of 2000 on the left and the settings the page starts with on the right.
+  - Taking it showed thin lines across the red dragon and a pale patch on its body (GLOWSEAM-1). The glow was painted behind the whole body and shone through wherever that is half transparent. It is hollow now, but for a rim of two pixels.
+  - A dragon is drawn in pieces, and each faded at its border. `COPY_STYLE.PIECE` lets a piece go on past its border. It is used only where the frames of a creature meet and none overlap: a shield or a mace really ends at its border and looked cut off.

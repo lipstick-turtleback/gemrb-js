@@ -239,3 +239,21 @@ test("W17-S6-18 disproven: DonatePress spends the typed amount unclamped (GUISTO
 		"IncreaseReputation(500) clears the floor and buys a point",
 	);
 });
+
+test("DONATE-ZERO-1: digits typed before the field's lone 0 replace it", () => {
+	const { svc } = mkSvc({ gold: 5000 });
+	const win = mkDonateWindow(new WindowManager());
+	bindStoreDonateWindow(win, null, svc);
+	const field = win.getControl(5);
+	const type = (text) => {
+		for (const digit of text) field.onTextInput({ text: digit });
+	};
+	field.textContainer.cursorHome(); // where a click left of the 0 puts the caret
+	type("500");
+	assert.equal(field.queryText(), "500", "not 5000, the whole purse");
+	field.setText("1");
+	field.performAction(TextEdit.Action.Change);
+	field.textContainer.cursorEnd();
+	type("0");
+	assert.equal(field.queryText(), "10", "a 0 typed after another digit stays");
+});

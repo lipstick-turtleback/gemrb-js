@@ -233,7 +233,12 @@ test("STEAL-PC-1: choosing another portrait changes who steals (GUISTORE.py:632)
 	svc.loadWindow = () => win;
 	svc.game = { controlStatus: 0 };
 	openStoreStealWindow(svc);
-	assert.equal(win.getControl(4).state, ButtonState.LOCKED, "the fighter picks no pockets");
+	assert.equal(win.getControl(4).state, ButtonState.DISABLED, "the fighter picks no pockets");
+	assert.equal(
+		win.getControl(4).isDisabled(),
+		true,
+		"greyed out, as on the buy page (STEAL-GREY-1)",
+	);
 	selected = thief;
 	getSelectionChangeHandler()();
 	assert.equal(win.getControl(4).state, ButtonState.UNPRESSED, "the thief does");

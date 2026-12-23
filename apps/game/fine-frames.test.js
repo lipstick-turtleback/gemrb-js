@@ -38,6 +38,18 @@ test("a staircase becomes a slope, in the figure's colour alone", () => {
 	assert.ok(partly.length >= 6, "the steps are half covered now");
 });
 
+test("two pieces of a large creature meet without a gap", () => {
+	const rows = ["....", "..##", "####", "####", "####", ".###"];
+	const fine = enlarge(paint(rows), 4, 6, true);
+	for (let y = 2; y < 12; y++)
+		assert.deepEqual(pixel(fine, 8, 7, y), INK["#"], `the right border is whole at ${y}`);
+	for (let x = 3; x < 8; x++) assert.equal(pixel(fine, 8, x, 11)[3], 255, `and the lower at ${x}`);
+	assert.ok(
+		pixel(enlarge(paint(rows), 4, 6), 8, 7, 2)[3] < 255,
+		"a whole figure ends at its border",
+	);
+});
+
 test("shading flows without bands, and stops at an edge", () => {
 	const ramp = new Uint8Array(6 * 3 * 4);
 	for (let i = 0; i < 18; i++)

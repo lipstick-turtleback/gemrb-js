@@ -10,6 +10,7 @@ import {
 	GLOW,
 	glowFor,
 	glowPicture,
+	inPieces,
 	installCreatureEdges,
 	outlinePicture,
 	REACH,
@@ -139,6 +140,17 @@ test("the light fades step by step from the edge to nothing", () => {
 	assert.deepEqual([frame.x, frame.y, frame.w, frame.h], [REACH, REACH, 32, 32]);
 });
 
+test("there is no light behind the creature, where a wall that half hides it would show it", () => {
+	const block = glowPicture([shape(picture(Array(20).fill("#".repeat(20))))]);
+	assert.ok(
+		alphaAt(block, 0, 10) > 128 && alphaAt(block, 1, 10) > 128,
+		"the soft rim has light under it",
+	);
+	for (const x of [2, 3, 10, 17]) assert.equal(alphaAt(block, x, 10), 0, `none at ${x}`);
+	const tiles = [0, -10].map((x) => shape(picture(Array(20).fill("#".repeat(10)), x)));
+	assert.deepEqual(glowPicture(tiles), block, "nor where two pieces of a large creature meet");
+});
+
 test("parts are one shape, each at its own place and mirrored as it is drawn", () => {
 	const joined = glowPicture([shape(picture(["####"], 2))]);
 	const halves = glowPicture([shape(picture(["##"], 2)), shape(picture(["##"], 0))]);
@@ -261,6 +273,19 @@ test("one glow lies under the whole creature", () => {
 	restore();
 	actor.drawActorSprite(at, 0, anim, LIT);
 	assert.equal(log.length, 3);
+});
+
+test("a dragon's pieces meet without a gap, a fighter and a sword end at their borders", () => {
+	const tiles = [0, -4, -8].flatMap((x) => [0, -4].map((y) => new Region(x, y, 4, 4)));
+	assert.ok(inPieces(tiles));
+	assert.ok(!inPieces([new Region(5, 9, 20, 40), new Region(9, 3, 30, 12), undefined]));
+	assert.ok(!inPieces([new Region(0, 0, 4, 4), new Region(-4, -4, 4, 4)]), "a corner is no edge");
+	const armed = [new Region(0, 0, 4, 9), new Region(-4, 0, 4, 4), new Region(-1, 0, 5, 5)];
+	assert.ok(!inPieces(armed), "a sword beside the shield, both over the body");
+	const { Creature, video, actor, log } = creature(255);
+	installCreatureEdges(video, { soft: true, glow: false, circles: true }, Creature);
+	actor.drawActorSprite(at, 0, [part(picture(["##"])), part(picture(["##"], -2))], LIT);
+	assert.deepEqual(log[0].slice(0, 2), ["part", COPY_STYLE.PIECE]);
 });
 
 test("a renderer without styles draws every creature once, as before", () => {

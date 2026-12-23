@@ -114,19 +114,23 @@ function wholeShape(shapes, margin) {
 
 /**
  * The light around a whole creature as a white picture that fades out: body, weapon and helmet
- * are one shape, so they share one glow.
+ * are one shape, so they share one glow. Behind the creature there is no light but for its rim, which is
+ * soft: a wall in front makes it half transparent, and so are a ghost and the seams of a dragon's pieces.
  * @returns {{frame: Region, pixels: Uint8Array}}
  */
 export function glowPicture(shapes) {
 	const { mask, w, h, frame } = wholeShape(shapes, REACH);
 	const other = new Float32Array(w * h);
+	const covered = new Uint8Array(w * h);
 	for (let pass = 0; pass < 3; pass++) {
 		blurTurned(mask, other, w, h);
 		blurTurned(other, mask, h, w);
+		// after one blur only a pixel with nothing but creature around it is still whole
+		if (pass === 0) for (let i = 0; i < mask.length; i++) covered[i] = mask[i] > 0.99 ? 1 : 0;
 	}
 	const pixels = new Uint8Array(w * h * 4).fill(255);
 	for (let i = 0; i < mask.length; i++)
-		pixels[i * 4 + 3] = Math.round(255 * STRENGTH * Math.min(1, mask[i] * GAIN));
+		pixels[i * 4 + 3] = covered[i] ? 0 : Math.round(255 * STRENGTH * Math.min(1, mask[i] * GAIN));
 	return { frame, pixels };
 }
 
@@ -192,6 +196,25 @@ export function frameAhead(anim, steps) {
 	const index = (anim.frameIdx + steps) % count;
 	return anim.frames[anim.playReversed ? count - 1 - index : index];
 }
+/**
+ * Whether a creature is drawn in pieces that meet edge to edge, as a dragon is. A body, a shield and a
+ * weapon lie over each other instead, even when two of them happen to touch.
+ */
+export function inPieces(frames) {
+	let meet = false;
+	for (let i = 1; i < frames.length; i++)
+		for (let k = 0; k < i; k++) {
+			const [a, b] = [frames[i], frames[k]];
+			if (!a || !b) continue;
+			// how far the two reach into each other; 0 where they touch
+			const across = Math.min(a.w - a.x, b.w - b.x) - Math.max(-a.x, -b.x);
+			const down = Math.min(a.h - a.y, b.h - b.y) - Math.max(-a.y, -b.y);
+			if (across > 0 && down > 0) return false;
+			if (across + down > 0 && across * down === 0) meet = true;
+		}
+	return meet;
+}
+
 /** Animation frames made ahead. One lasts about four drawn pictures, the graphics card needs one to three. */
 const AHEAD = 2;
 
@@ -284,9 +307,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	const fine = video.density > 1 ? createFineFrames(video, { scale, budget }) : null;
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;
+	let piece = false;
 	if (fine)
 		video.blitGameSpriteWithPalette = function (sprite, palette, p, flags, tint) {
-			const twin = refine ? fine.of(sprite, palette) : null;
+			const twin = refine ? fine.of(sprite, palette, piece) : null;
 			if (twin) return this.blitGameSprite(twin, p, flags, tint);
 			return blit.call(this, sprite, palette, p, flags, tint);
 		};
@@ -297,10 +321,12 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 		if (!(lead?.frames?.length > 1) || readied.get(lead) === lead.frameIdx) return;
 		for (let steps = 1; steps <= AHEAD; steps++) {
 			let done = true;
-			if (refine)
-				for (const part of parts)
-					if (!fine.prepare(frameAhead(part.first, steps), part.second ?? part.palette))
-						done = false;
+			if (refine) {
+				const sprites = parts.map((part) => frameAhead(part.first, steps));
+				const pieces = inPieces(sprites.map((sprite) => sprite?.Frame));
+				for (const [i, part] of parts.entries())
+					if (!fine.prepare(sprites[i], part.second ?? part.palette, pieces)) done = false;
+			}
 			if (glow && !glows.prepare(flags, parts, steps)) done = false;
 			if (line && !lines.prepare(flags, parts, steps)) done = false;
 			if (!done) return;
@@ -322,7 +348,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 				const faded = tint.a < 255 ? BlitFlags.ALPHA_MOD : 0;
 				glows.draw(p, flags | faded, parts, tint, color);
 			}
-			if (!setStyle(choice.soft ? COPY_STYLE.SOFT : COPY_STYLE.PLAIN)) {
+			piece =
+				choice.soft && inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
+			const soft = piece ? COPY_STYLE.PIECE : COPY_STYLE.SOFT;
+			if (!setStyle(choice.soft ? soft : COPY_STYLE.PLAIN)) {
 				refused = true;
 				mainLogger.warning(
 					"CreatureEdges",

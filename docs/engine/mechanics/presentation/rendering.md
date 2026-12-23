@@ -192,6 +192,9 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
   away. The shader compares how far the share leans to one side and leaves thin parts as they are.
 - Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
   texels, which draws a dark fringe.
+- Dragons are drawn in several pieces that meet edge to edge, and a piece that fades at its border leaves a line
+  across the body. So where the frames of a creature meet and none overlap (`inPieces`), each goes on past its border like its
+  outermost texels (`COPY_STYLE.PIECE`). The xBR rules below do the same.
 - With **Sharp text and lines** on there are four real pixels for each texel and the outline becomes truly smooth.
   Without it there is one, so the steps get softer but stay; the difference is slight.
 
@@ -226,6 +229,8 @@ The glow is a picture, not a shader:
   six pixels out. The shadow, a part of the same frame, gives none.
   It is known by its palette entry 1 (`Palette.cpp:78–83`), not by being transparent: the engine makes it so only
   while it draws, and the glow comes first.
+- Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
+  whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
 - Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.

@@ -28,6 +28,19 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T15:52Z · Round 133 — the shop pages (STOREPACK-1, STOREPARCH-1, DONATE-ZERO-1, STEAL-GREY-1)
+
+Method: every page of a shop, a temple and an inn was used in the browser and the gold compared before and after:
+buying, selling, identifying, healing, donating, a drink with its rumour, a theft that succeeds, one that fails, and a
+night in a room. All sums were right.
+
+| ID            | Sev | Subsystem · port location                                | Oracle                            | Finding                                                                                                                                                                    | Status                                                                          |
+| ------------- | --- | -------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| STOREPACK-1   | P4  | shops · `GUIScripts/GUISTORE.js` `setupStoreEncumbrance` | `GUISTORE.py:413–422`, `:596–606` | The carried weight and the limit lay across the window's frame, since the Enhanced Editions' button is larger than its painted panel.                                      | fixed round 133; `chu-text-placement.test.js`, live check                       |
+| STOREPARCH-1  | P4  | shops · `GUIScripts/StatDetails.js` `insetParchment`     | `GUISTORE.py:470–535`             | Item and cure descriptions ran along the parchment's metal border.                                                                                                         | fixed round 133; `chu-text-placement.test.js`, live check                       |
+| DONATE-ZERO-1 | P2  | shops · `GUIScripts/GUISTORE.js` `bindStoreDonateWindow` | `TextContainer.cpp:828–833`       | A click in the donation field put the caret before its "0". Typing 500 made 5000, was cut to the party's gold, and Donate gave all of it away. Upstream has the same trap. | fixed round 133; `r1922-store-donate.test.js`, live check                       |
+| STEAL-GREY-1  | P4  | shops · `GUIScripts/GUISTORE.js` `bindStoreStealWindow`  | `GUISTORE.py:1664`, `:1674–1679`  | What a character cannot steal looked available and did not react. The buy page had been corrected to upstream's greyed state, the steal page not.                          | fixed round 133; `wave17-s6-store.test.js`, `gui-inventory.test.js`, live check |
+
 ## 2026-12-23T15:39Z · Round 132 — kits got the abilities of the plain class (KIT-1, KIT-2, IDS-HIGH-1)
 
 Method: all 41 kits of BG2:EE's `kitlist.2da` were resolved to a name, a row and an ability table, and heroes were
@@ -38,6 +51,14 @@ taken through creation, level-up and rejoining. Level 12 powers were compared wi
 | KIT-1      | P1  | characters · `core/Scriptable/Actor.js` `findBG2Kit`       | `Actor.cpp:625–677`, `:11684–11734`   | A kit is stored as 0x4000 plus its row, but was matched bit by bit against usability flags. 31 of 41 kits got the plain class's abilities on level-up and joining, item limits for kits never applied, thief kits could set no snares, and wild mages had no level variation. Upstream has the same fault. | fixed round 132; `r2222-kits.test.js` |
 | KIT-2      | P2  | combat · `core/Scriptable/Actor.js` `createDerivedStatsBG` | `Actor.cpp:10498–10518`               | Only the THIEF row of `backstab.2da` was read. Stalkers could not backstab and Shadowdancers were one step too strong.                                                                                                                                                                                     | fixed round 132; `r2222-kits.test.js` |
 | IDS-HIGH-1 | P2  | scripts · `plugins/IDSImporter/IDSImporter.js`             | `IDSImporter.cpp:41`, `globals.h:166` | IDS values with bit 31 were clamped to 0x7fffffff. 13 dialogue checks on `CD_STATE_NOTVALID` and 3 on the wild mage kit compared with the wrong number.                                                                                                                                                    | fixed round 132; `r2222-kits.test.js` |
+
+## 2026-12-23T19:00Z · Light behind a creature (GLOWSEAM-1)
+
+Method: the red dragon behind a wall at 4K, before and after, brightened and enlarged.
+
+| ID         | Sev | Subsystem · port location                                                                                 | Oracle     | Finding                                                                                                                                                                                                                     | Status                                                                              |
+| ---------- | --- | --------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| GLOWSEAM-1 | P2  | presentation · `apps/game/creature-edges.js` `glowPicture`, `packages/sdl/src/render/webgl.js` `softened` | n/a (host) | Thin lines ran across a dragon and a pale patch lay on it where a wall half hides it (reported by the owner). The glow was painted behind the whole body, and the soft edges faded each of a dragon's pieces at its border. | fixed 2026-12-23; `creature-edges.test.js`, `fine-frames.test.js`, retaken pictures |
 
 ## 2026-12-23T18:10Z · Fights and the creature glow (GLOWSHADOW-1, SVCSCAN-1, FRAMEWAIT-1)
 

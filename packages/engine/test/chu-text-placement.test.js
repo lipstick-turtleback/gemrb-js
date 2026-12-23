@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Where the BG2:EE windows put their text and pictures when the CHU's own numbers look wrong:
-// RECPORTRAIT-1, STOREROW-1, TEXTTOP-1, SPELLTITLE-1 and the slot highlight SLOTHOVER-1.
+// RECPORTRAIT-1, STOREROW-1, STOREPACK-1, STOREPARCH-1, TEXTTOP-1, SPELLTITLE-1 and the slot highlight SLOTHOVER-1.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import {
+	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_ALIGN_TOP,
@@ -14,8 +15,8 @@ import { Region } from "../src/core/Region.js";
 import { framedPortrait } from "../src/GUIScripts/GUICommon.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
 import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";
-import { rowName } from "../src/GUIScripts/GUISTORE.js";
-import { clearOfTop } from "../src/GUIScripts/StatDetails.js";
+import { rowName, setupStoreEncumbrance } from "../src/GUIScripts/GUISTORE.js";
+import { clearOfTop, insetParchment } from "../src/GUIScripts/StatDetails.js";
 
 setLabelFeatureProvider(() => false);
 const ee = { gameType: "bg2ee" };
@@ -88,4 +89,36 @@ test("a slot under a dragged item takes a picture its file has (SLOTHOVER-1)", (
 	assert.ok(!shown(4).includes(4), "BG2:EE's STONSLOT has pictures 0–3");
 	assert.ok(shown(4).includes(2), "the golden frame");
 	assert.ok(shown(5).includes(4), "classic: upstream's picture");
+});
+
+test("the shop's two weights keep to the backpack's panel (STOREPACK-1)", () => {
+	const made = (svc) => {
+		const labels = [];
+		const backpack = { frame: new Region(14, 499, 68, 99), addSubview: (l) => labels.push(l) };
+		setupStoreEncumbrance({}, svc, backpack, { LineHeight: 16 }, 22);
+		return labels;
+	};
+	const [carried, limit] = made(ee);
+	for (const { frame } of [carried, limit]) {
+		assert.ok(499 + frame.y + frame.h <= 587, "the panel ends 11 px above the window's edge");
+		assert.ok(14 + frame.x + frame.w <= 84);
+	}
+	assert.equal(carried.alignment, IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_TOP);
+	assert.equal(limit.alignment, IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_BOTTOM);
+	assert.deepEqual(
+		made({ gameType: "bg2" }).map(({ frame }) => frame.h),
+		[99, 99],
+		"classic: the whole button, as upstream",
+	);
+});
+
+test("descriptions keep clear of the shop's parchment border on every side (STOREPARCH-1)", () => {
+	let margins;
+	insetParchment({
+		setMargins: (next) => {
+			margins = next;
+		},
+	});
+	assert.ok(Object.values(margins).every((side) => side >= 6));
+	assert.equal(margins.left, margins.right);
 });

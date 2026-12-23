@@ -178,6 +178,14 @@ export function clearOfTop(area) {
 	area?.setMargins?.({ ...area.getMargins(), top: 6 });
 }
 
+/**
+ * Port deviation (rule 25; STOREPARCH-1): the shop's parchment for items and cures is authored with
+ * the text area right up to the painted border, so a description ran along the metal frame.
+ */
+export function insetParchment(area) {
+	area?.setMargins?.({ top: 12, right: 10, bottom: 6, left: 10 });
+}
+
 /** Centre the label `id` on the line of its neighbour `neighbour`; the CHUs miss by some pixels. */
 export function levelLabels(window, id, neighbour) {
 	const label = window.getControl(id);
