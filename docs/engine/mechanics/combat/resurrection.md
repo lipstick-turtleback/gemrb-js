@@ -20,18 +20,18 @@ return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
 "True seeing" has **no separate opcode** — it is a spell bundling op 193
 see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
 fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered as
-`InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3320–3323`,
+`InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3332–3335`,
 registered `:6199`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
-checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8091`), never for
+checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8134`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
-refresh at `:3139` (port `Actor.js:9265`). The stat's only behavioural reader is the
+refresh at `:3139` (port `Actor.js:9308`). The stat's only behavioural reader is the
 `FindTraps` illusion sweep: `diSkill = target->GetStat(IE_DETECTILLUSIONS)`
 (`FXOpcodes.cpp:4857–4858`, only under `Parameter2 == 1` and without
 `GFFlags::RULES_3ED`) feeds the neighbour loop where
 `diSkill < neighbour->LuckyRoll(1,100,0,LR_NEGATIVE)` skips the target and otherwise
 `CureInvisibility()` plus `RemoveLevelEffects(level, RL_MATCHSCHOOL, 5, …)` strip
 every illusion school-5 effect (`:4890–4912`; port `fxFindTraps`,
-`handlers.js:5121–5192`, `diSkill` at `:5112`, the test at `:5159`). Op 150
+`handlers.js:5153–5224`, `diSkill` at `:5112`, the test at `:5159`). Op 150
 `FindTraps` with Parameter2 = 1 is therefore the "see through illusions" mechanic,
 and the see-invisible limb is pinned by the chapter test above.
 
@@ -86,7 +86,8 @@ while a profile without that flag subtracts. It costs `Parameter1 / 2` of to-hit
 `IE_PICKPOCKET`, `IE_HIDEINSHADOWS`, `IE_DETECTILLUSIONS`, `IE_SETTRAPS`
 (`:6223–6226`, the hard-coded `skillStats[]`; `IE_OPENLOCKS` is _not_ in it, so
 lockpicking survives a drain) — and `Parameter1` of lore, and shows the
-level-drain portrait icon. `Cure:LevelDrain` (op 224) only removes those records; the stat
+level-drain portrait icon. The saves move only while the record stays, whatever its
+timing ([DRAIN-SAVES-1](../magic/effects.md#an-effect-that-stays-may-not-write-the-base-drain-saves-1)). `Cure:LevelDrain` (op 224) only removes those records; the stat
 subtraction undoes itself when the effect leaves the queue, not when the opcode
 runs. None of the three functions reads or writes XP or a class level, and
 `Actor::Resurrect` does not either: the raise restores hit points, state and

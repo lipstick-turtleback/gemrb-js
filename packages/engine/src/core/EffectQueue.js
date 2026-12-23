@@ -490,6 +490,41 @@ export class EffectQueue {
 		return kept;
 	}
 
+	/**
+	 * Port deviation (rule 25; WORN-TWICE-1): run `equip`, which applies the block of the
+	 * item `ref` worn in `slot` again, so that it adds only what this queue does not hold.
+	 *
+	 * `Actor::SetMap`'s first-area pass (Actor.cpp:5095–5133) means to *delay* the equipping
+	 * effects until the actor has an area, but `Inventory::AddSlotItem` (Inventory.cpp:625)
+	 * and GemRB.CreateItem (GUIScript.cpp:9747) have applied them already, so an actor that
+	 * got its gear before its first area kept every worn item twice. The claim is SL39-F1's;
+	 * marks nothing consumed are taken back, so later live equipping never matches.
+	 */
+	withoutRepeats(slot, ref, equip) {
+		const marked = this.effects.filter(
+			(fx) => !fx._fromSave && fx.InventorySlot === slot && resRefEquals(fx.SourceRef, ref),
+		);
+		for (const fx of marked) fx._fromSave = true;
+		try {
+			return equip();
+		} finally {
+			for (const fx of marked) fx._fromSave = false;
+		}
+	}
+
+	/**
+	 * `EffectQueue(fxqueue)`, the copy `Actor::CopySelf` hands to `AddEffects`
+	 * (Actor.cpp:10717): the source keeps its owner. What `holder` — the new actor, already
+	 * wearing the copied items — holds by itself is left out (port deviation, WORN-TWICE-1).
+	 */
+	copyFor(holder) {
+		const copy = new EffectQueue(this.services);
+		const worn = new EffectQueue(this.services);
+		for (const fx of holder?.effects ?? []) worn.addSavedEffect(fx);
+		for (const fx of worn.claimSavedEffects(this.effects)) copy.addEffect(fx);
+		return copy;
+	}
+
 	/** RemoveEffect (EffectQueue.cpp:418–430) — content match. */
 	removeEffect(fx) {
 		for (let i = 0; i < this.effects.length; i++) {
@@ -1384,7 +1419,12 @@ export class EffectQueue {
 		const s = this.svc();
 		const flags = s.opcodeFlags(fx.Opcode);
 		if (flags & EFFECT_FLAGS.DICED) {
-			if (fx.IsVariable) fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
+			// Port deviation (rule 25; DICE-SPECIAL-1): the field is a yes/no in the older games but a
+			// set of flags in the Enhanced Editions ("save for half" is 0x100, IESDP op 12), where
+			// upstream adds the caster level all the same (EffectQueue.cpp:698–700): a level 10
+			// Fireball rolled 20d6. The EE files already carry the dice for each caster level.
+			if (fx.IsVariable && !s.hasFeature(GFFlags.HAS_EE_EFFECTS))
+				fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
 			fx.Parameter1 = s.roll(fx.DiceThrown | 0, fx.DiceSides | 0, fx.Parameter1 | 0) >>> 0;
 			if (s.hasFeature(GFFlags.SAVE_FOR_HALF)) {
 				if (fx.Resource && !resRefEquals(fx.Resource.slice(0, 3), "NEG"))

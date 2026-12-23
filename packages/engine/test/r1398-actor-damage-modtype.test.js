@@ -94,8 +94,11 @@ test("r1398 CheckPuppet: unknown type logs 'Unknown puppet type' (Actor.cpp:2662
 		lines.some((l) => l.startsWith("ERROR [Actor]") && l.includes("Unknown puppet type: 99!")),
 		`got: ${JSON.stringify(lines)}`,
 	);
-	// known type stays silent
-	const ok = capture(() => a.checkPuppet(puppet, 1));
+	// known types stay silent; 3 is a simulacrum (port addition, upstream logs it each refresh)
+	const ok = capture(() => {
+		a.checkPuppet(puppet, 1);
+		a.checkPuppet(puppet, 3);
+	});
 	assert.ok(!ok.lines.some((l) => l.includes("Unknown puppet type")));
 });
 

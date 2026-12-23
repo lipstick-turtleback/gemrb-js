@@ -595,8 +595,8 @@ test("Damage — EE special flags: drain to caster, cap to caster's missing hp (
 	target.damage(6, DAMAGE.DAMAGE_FIRE, caster, 0, 0, 0, DamageFlags.DrainFromTarget);
 	assert.equal(caster.getStat(IE.IE_HITPOINTS), 16, "caster drained +6");
 	assert.equal(target.getStat(IE.IE_HITPOINTS), 44, "target lost 6");
-	// CapToTarget: damage limited to the caster's missing hp (20-16=4)
-	target.damage(10, DAMAGE.DAMAGE_FIRE, caster, 0, 0, 0, DamageFlags.CapToTarget);
+	// CapToSource: damage limited to the caster's missing hp (20-16=4); DRAIN-CAP-1, IESDP op 12 bit 7
+	target.damage(10, DAMAGE.DAMAGE_FIRE, caster, 0, 0, 0, DamageFlags.CapToSource);
 	assert.equal(target.getStat(IE.IE_HITPOINTS), 40, "only 4 damage through the cap");
 	assert.equal(caster.getStat(IE.IE_HITPOINTS), 16, "no drain without the drain flag");
 });

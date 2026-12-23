@@ -290,7 +290,7 @@ that registry rather than a bare map: `OpcodeRegistry` binds `EffectDesc` rows
 into an `Opcodes[MAX_EFFECTS]` table from effects.ids
 (`packages/engine/src/core/OpcodeRegistry.js:111–145`, `init`), and
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
-(`packages/engine/src/core/EffectQueue.js:1211`).
+(`packages/engine/src/core/EffectQueue.js:1246`).
 
 The twelve `FX_DURATION_*` constants (`core/Effect.h:33–45`, `MAX_TIMING_MODE` = 12) — eleven usable modes 0–10 plus the internal `JUST_EXPIRED` 11 — decide when
 an effect is applied, how long it lives and what it becomes at expiry (0 limited,

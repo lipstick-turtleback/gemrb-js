@@ -8118,6 +8118,12 @@ export async function bootEngine({
 		// GameData.cpp:100–104 and Game.cpp:435–437 create PCStats before the
 		// GUI adds starting items. EquipItem needs it to record the weapon mapping.
 		actor.createStats();
+		// SetPersistent (Actor.cpp:5755–5776) opens the four weapon slots, and CreateDerivedStats
+		// closes those the class lacks. This actor joins only after it has its gear.
+		for (let i = 0; i < 4; i++)
+			actor.setupQuickSlot(16 /* ACT_WEAPON1 */ + i, Inventory.getWeaponSlotFromQuick(i), 0);
+		actor.weapSlotCount = actorServices.numWeaponSlots?.[actor.getActiveClass()] ?? 0;
+		actor.reinitQuickSlots();
 		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
 		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
 		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);

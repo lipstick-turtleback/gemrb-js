@@ -147,6 +147,29 @@ function handleBonus(target, stat, mod, timingMode, ctx) {
 	else STAT_ADD(target, stat, mod);
 }
 
+/** The five saving throws HandleBonus moves together, in upstream's order (FXOpcodes.cpp:6213–6217). */
+const SAVE_STATS = [
+	IE.IE_SAVEVSDEATH,
+	IE.IE_SAVEVSWANDS,
+	IE.IE_SAVEVSPOLY,
+	IE.IE_SAVEVSBREATH,
+	IE.IE_SAVEVSSPELL,
+];
+
+/**
+ * The saving throw bonus of an effect that stays in the queue (returns FX_APPLIED).
+ *
+ * Port deviation (rule 25; DRAIN-SAVES-1): upstream passes the timing to HandleBonus
+ * (FXOpcodes.cpp:1775–1779, 4227–4231, 6213–6217), so an INSTANT_PERMANENT one writes the
+ * BASE saves — and, being kept, writes them again on every refresh. One hit of a vampire
+ * (39 retail items drain with timing 1) ran the saves to the worst value in seconds, and
+ * Restoration, which only removes the effect, could not bring them back. A kept effect
+ * moves the current value alone and ends with its record.
+ */
+function handleHeldSaves(target, mod, ctx) {
+	for (const stat of SAVE_STATS) handleBonus(target, stat, mod, FX_DURATION.INSTANT_LIMITED, ctx);
+}
+
 /**
  * HandlePercentageDamage (FXOpcodes.cpp:958–968) — on first apply of a percent
  * DoT, spread the total (% of max HP) across the remaining one-second intervals
@@ -1166,7 +1189,6 @@ function fxSetBlind(_o, target, fx, ctx) {
 	}
 	// don't do this effect twice (bug exists in BG2, fixed in IWD2)
 	const reverse = ctx.hasFeature(GFFlags.REVERSE_TOHIT);
-	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
 	if (!target.stateGet(IE.STATE_BLIND)) {
 		target.stateSet(IE.STATE_BLIND);
 		// the feat normally exists only in IWD2, but won't hurt
@@ -1174,12 +1196,13 @@ function fxSetBlind(_o, target, fx, ctx) {
 		if (!target.hasFeat?.(Feat.BlindFight)) {
 			target.addPortraitIcon(PI.BLIND);
 			if (reverse) {
-				// BG2
-				target.AC.HandleFxBonus(-4, permanent);
-				target.ToHit.HandleFxBonus(-4, permanent);
+				// BG2. Port deviation (rule 25; DRAIN-SAVES-1): the effect stays in the queue, so
+				// a permanent one must not write the base (:3097–3101) again on every refresh.
+				target.AC.HandleFxBonus(-4, false);
+				target.ToHit.HandleFxBonus(-4, false);
 			} else {
 				// IWD2 (no dex bonus to AC is handled in core)
-				target.AC.HandleFxBonus(-2, permanent);
+				target.AC.HandleFxBonus(-2, false);
 			}
 		}
 	}
@@ -1218,11 +1241,7 @@ function fxSetInvisible(_o, target, fx, ctx) {
 	}
 	if (fx.Parameter2 > 0 && ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 		// hardcoded save bonuses in the ees to avoid stacking issues
-		handleBonus(target, IE.IE_SAVEVSDEATH, 4, fx.TimingMode, ctx);
-		handleBonus(target, IE.IE_SAVEVSWANDS, 4, fx.TimingMode, ctx);
-		handleBonus(target, IE.IE_SAVEVSPOLY, 4, fx.TimingMode, ctx);
-		handleBonus(target, IE.IE_SAVEVSBREATH, 4, fx.TimingMode, ctx);
-		handleBonus(target, IE.IE_SAVEVSSPELL, 4, fx.TimingMode, ctx);
+		handleHeldSaves(target, 4, ctx);
 	}
 	let trans = fx.Parameter4;
 	if (fx.Parameter3) {
@@ -1478,11 +1497,7 @@ function fxLevelDrain(_o, target, fx, ctx) {
 	if (mod * 4 < x) x = mod * 4;
 	STAT_ADD(target, IE.IE_LEVELDRAIN, mod);
 	STAT_SUB(target, IE.IE_MAXHITPOINTS, x);
-	handleBonus(target, IE.IE_SAVEVSDEATH, -mod, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSWANDS, -mod, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSPOLY, -mod, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSBREATH, -mod, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSSPELL, -mod, fx.TimingMode, ctx);
+	handleHeldSaves(target, -mod, ctx);
 	// to-hit is recalculated by class, but estimate it; same for skills
 	STAT_SUB(target, IE.IE_TOHIT, Math.trunc(mod / 2));
 	for (const stat of [
@@ -2057,13 +2072,9 @@ function fxSetAid(_o, target, fx, ctx) {
 	STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter2);
 	// this better happens after increasing maxhitpoints
 	if (fx.FirstApply) BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter2);
-	handleBonus(target, IE.IE_SAVEVSDEATH, fx.Parameter1, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSWANDS, fx.Parameter1, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSPOLY, fx.Parameter1, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSBREATH, fx.Parameter1, fx.TimingMode, ctx);
-	handleBonus(target, IE.IE_SAVEVSSPELL, fx.Parameter1, fx.TimingMode, ctx);
+	handleHeldSaves(target, fx.Parameter1, ctx);
 	// bless effect too
-	target.ToHit.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(fx.Parameter1, false); // a kept effect (DRAIN-SAVES-1)
 	STAT_ADD(target, IE.IE_DAMAGEBONUS, fx.Parameter1);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.AID);
@@ -2079,7 +2090,7 @@ function fxSetBless(_o, target, fx, ctx) {
 	if (fx.FirstApply) target.fxqueue.removeAllEffects(ctx.resolveEffect("Bane"));
 	target.stateSet(IE.STATE_BLESS);
 	target.setSpellState(OpcodeParams.SS_BLESS);
-	target.ToHit.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(fx.Parameter1, false); // a kept effect (DRAIN-SAVES-1)
 	STAT_ADD(target, IE.IE_DAMAGEBONUS, fx.Parameter1);
 	if (target.shouldModifyMorale()) STAT_ADD(target, IE.IE_MORALE, fx.Parameter1);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
@@ -2933,13 +2944,14 @@ function fxDisplayString(_o, target, fx, ctx) {
 		// gamedata->SrcManager.GetSrc(fx->Resource) (:4529) — GameData.h:263. The SRC vector
 		// parses itself (SrcMgr.cpp:24–46), so no importer plugin is involved upstream either;
 		// an absent resource yields an EMPTY vector and falls through to the 2DA list.
-		const getSrc = ctx.gameData?.SrcManager?.getSrc;
-		if (!getSrc) {
+		const srcManager = ctx.gameData?.SrcManager;
+		if (!srcManager) {
 			// r1688 W10-OPC-3 (rule 12): upstream always has SrcManager (GameData.h:263), so a
 			// missing seam silently loses the whole SRC display path; say it once per resource.
 			SrcSeamReport(fx.Resource);
 		}
-		const strList = getSrc?.(fx.Resource);
+		// called on the manager: getSrc keeps its cache on `this` (SRC-THIS-1)
+		const strList = srcManager?.getSrc(fx.Resource);
 		if (strList && !strList.isEmpty()) {
 			const str = strList.randomRef(); // :4531 RandomRef (weighted)
 			if (fx.IsVariable) {
@@ -3878,7 +3890,9 @@ function fxApplyEffect(owner, target, fx, ctx) {
 			target.fxqueue.addEffect(myfx);
 			return FX_RESULT.NOT_APPLIED;
 		}
+		const opcode = myfx.Opcode;
 		ret = target.fxqueue.applyEffect(target, myfx, fx.FirstApply, bypass ? 0 : 1);
+		if (keepItemRemoval(target, myfx, opcode, ctx)) return FX_RESULT.NOT_APPLIED;
 	} else {
 		const fxqueue = new EffectQueue({ ...ctx, owner });
 		ret = fxqueue.applyEffect(null, myfx, fx.FirstApply, bypass ? 0 : 1);
@@ -3892,6 +3906,22 @@ function fxApplyEffect(owner, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter5 = 1;
 	else if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) fx.Parameter3 = 1;
 	return ret;
+}
+
+/**
+ * Port deviation (rule 25; NESTED-ITEM-1): an applied Item:Create* turns itself into the
+ * Item:Remove* that ends it (MaybeTransformTo, FXOpcodes.cpp:3700–3710). Upstream does that
+ * on the throw-away copy fx_apply_effect made (:5428), so the parent creates the item again
+ * on every refresh and nothing takes it away — and since equipping refreshes, a squirrel's
+ * paws (PLYSQUWE, PLYRABWE) never returned. The queue keeps the transformed record instead,
+ * exactly as for a direct Item:CreateMagic.
+ */
+function keepItemRemoval(target, applied, opcode, ctx) {
+	if (applied.Opcode === opcode) return false;
+	const ends = ["Item:Remove", "Item:RemoveInventory"].map((name) => ctx.resolveEffect(name));
+	if (!ends.includes(applied.Opcode)) return false;
+	target.fxqueue.addEffect(applied);
+	return true;
 }
 
 // fx_apply_effect_curse (op 0x11b, FXOpcodes.cpp:7618) — like ApplyEffect but
@@ -3908,7 +3938,9 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 			myfx.Duration = fx.Duration;
 			myfx.Target = FX_TARGET.PRESET;
 			myfx.CasterID = fx.CasterID;
+			const opcode = myfx.Opcode;
 			ret = target.fxqueue.applyEffect(target, myfx, fx.FirstApply, 0);
+			if (keepItemRemoval(target, myfx, opcode, ctx)) return FX_RESULT.NOT_APPLIED;
 		}
 	}
 	return ret;
@@ -5769,6 +5801,21 @@ function fxMaximumHpModifier(_o, target, fx) {
 			if (base) BASE_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
 			else STAT_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
 			break;
+		case MAX_HP_LARGEST: {
+			// EE only (IESDP op 18; DRAIN-CAP-1): several may sit side by side and the largest
+			// counts. A new one adds what it has beyond those already counted this refresh.
+			const rivals = target.fxqueue.effects.filter(
+				(other) => other !== fx && isLargestMode(other, fx.Opcode),
+			);
+			const most = Math.max(0, ...rivals.map((other) => other.Parameter1 | 0));
+			const own = fx.Parameter1 | 0;
+			if (fx.FirstApply) {
+				if (own > most) STAT_ADD(target, IE.IE_MAXHITPOINTS, own - most);
+			} else if (own > most || (own === most && firstOfEquals(target, fx))) {
+				STAT_ADD(target, IE.IE_MAXHITPOINTS, own);
+			}
+			break;
+		}
 	}
 	return FX_RESULT.PERMANENT;
 }
@@ -5855,7 +5902,8 @@ function fxDamage(_owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	}
 
-	target.damage(
+	const before = source ? source.getBase(IE.IE_HITPOINTS) | 0 : 0;
+	const dealt = target.damage(
 		fx.Parameter1,
 		damagetype,
 		caster,
@@ -5864,8 +5912,65 @@ function fxDamage(_owner, target, fx, ctx) {
 		fx.SavingThrowType,
 		fx.IsVariable,
 	);
+	if (source && source !== target && dealt > 0) keepExtraHitPoints(source, fx, before, dealt, ctx);
 	// this effect doesn't stick
 	return FX_RESULT.NOT_APPLIED;
+}
+
+/** The maximum hit points mode of drained points: only the largest effect counts (IESDP op 18). */
+const MAX_HP_LARGEST = 6;
+
+/**
+ * Port addition (rule 25; DRAIN-CAP-1): points drained beyond the drainer's normal maximum stay as
+ * temporary extra hit points for the effect's duration. Upstream leaves them out ("TODO: drains
+ * currently ignore desired non-cumulativeness", Actor.cpp:4516). IESDP, opcode 12 (BGEE): the maximum
+ * only grows by what is left once the drainer is at full health; opcode 18 says how it is kept.
+ * SPWI314 "temporary Hit Points last for 1 hour" carries 300, SPWI119 "after 1 turn" carries 60, and
+ * the drains that "will not heal beyond the wielder's maximum" (SW2H16) carry no duration.
+ */
+function keepExtraHitPoints(drainer, fx, before, dealt, ctx) {
+	const single = fx.IsVariable & DamageFlags.DrainFromTargetNC;
+	if (!(single || fx.IsVariable & DamageFlags.DrainFromTarget)) return;
+	if (!fx.Duration || !ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) return;
+	const ref = { name: "MaximumHPModifier", opcode: -1 };
+	const held = single ? largestExtra(drainer, ctx.resolveEffect(ref.name)) : 0;
+	const normal = (drainer.getSafeStat(IE.IE_MAXHITPOINTS) | 0) - held;
+	const extra = dealt - Math.max(0, normal - before);
+	if (extra <= 0) return;
+	const kind = single ? MAX_HP_LARGEST : MOD_TYPE.ADDITIVE;
+	const bonus = drainer.fxqueue.createEffect(ref, extra, kind, FX_DURATION.INSTANT_LIMITED);
+	if (!bonus) return;
+	bonus.Duration = fx.Duration;
+	bonus.IsVariable = 1; // the current points are written below
+	for (const key of ["SourceRef", "SourceType", "SourceFlags", "PrimaryType", "SecondaryType"])
+		bonus[key] = fx[key];
+	bonus.Power = fx.Power;
+	bonus.CasterLevel = fx.CasterLevel;
+	bonus.CasterID = fx.CasterID;
+	ctx.applyEffect(bonus, drainer, drainer);
+	drainer.setBase(IE.IE_HITPOINTS, before + dealt); // clamps at the new maximum
+}
+
+const isLargestMode = (fx, opcode) =>
+	fx.Opcode === opcode &&
+	fx.Parameter2 === MAX_HP_LARGEST &&
+	fx.TimingMode !== FX_DURATION.JUST_EXPIRED;
+
+/** Of equally large effects the first in the queue stands for all of them. */
+function firstOfEquals(target, fx) {
+	return (
+		target.fxqueue.effects.find(
+			(other) => isLargestMode(other, fx.Opcode) && other.Parameter1 === fx.Parameter1,
+		) === fx
+	);
+}
+
+/** The extra maximum that drains already give this creature. */
+function largestExtra(target, opcode) {
+	let most = 0;
+	for (const fx of target.fxqueue.effects)
+		if (isLargestMode(fx, opcode)) most = Math.max(most, fx.Parameter1 | 0);
+	return most;
 }
 
 /** MoveToArea (FXOpcodes.cpp:5493–5536). Parameter6 survives effect reload. */

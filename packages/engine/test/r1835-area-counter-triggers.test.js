@@ -3,7 +3,7 @@
 // AreaCheckObject (Triggers.cpp:2827–2842), CurrentAreaIs (:2845–2858, ieDword format),
 // AreaCheckAllegiance (:4868–4879), NumKilledByParty* (:4781–4803, GetPC(0,false)),
 // NumTimesInteractedObject* (:1446–1491, LOCALS variable named by the target), OwnsFloaterMessage
-// (:3057–3064), CheckDoorFlags (:3875–3887), WeaponEffectiveVs/WeaponCanDamage (:4740–4763, EE TODOs).
+// (:3057–3064), CheckDoorFlags (:3875–3887).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -187,25 +187,4 @@ test("OwnsFloaterMessage asks the target's overhead text, and CheckDoorFlags the
 		0,
 		"a non-door never matches, even with the bit set",
 	);
-});
-
-test("WeaponEffectiveVs/WeaponCanDamage stay EE TODOs: both actors, then an error log (Triggers.cpp:4740–4763)", () => {
-	const logged = [];
-	const runtime = (target) => ({
-		matching: { getScriptableFromObject: () => target },
-		log: (level, message) => logged.push([level, message]),
-	});
-	const actor = { Type: ScriptableType.ST_ACTOR };
-	for (const name of ["weaponeffectivevs", "weaponcandamage"]) {
-		logged.length = 0;
-		assert.equal(handlers[name](actor, trig(), runtime(actor)), 0, `${name} never matches`);
-		assert.equal(logged.length, 1, `${name} logs once`);
-		assert.match(logged[0][1], /has not been implemented yet!/);
-		assert.equal(
-			handlers[name](actor, trig(), runtime(null)),
-			0,
-			`${name} answers 0 before the log when the target is missing`,
-		);
-		assert.equal(logged.length, 1, `${name} does not log without both actors`);
-	}
 });

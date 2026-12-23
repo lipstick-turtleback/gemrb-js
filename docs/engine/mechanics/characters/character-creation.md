@@ -89,6 +89,12 @@ The SoA compatibility upgrade adds the areas and links from
 `plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
 `core/Interface.cpp:778–781,857`.
 
+**Port deviation (rule 25; STARTWEAP-1):** the third weapon of a class with two weapon slots (`numwslot`) goes to the
+backpack. Upstream puts it in the third weapon slot, which the inventory does not show for that class
+(`GUIScript.cpp:5687–5690`), so a new thief, cleric, bard or mage could not reach the staff.
+The off hand is left out by its slot. Upstream drops the first free weapon slot instead, which is a real one when a
+shield is worn.
+
 **GemRB.js.** `GUIScripts/CharGenCommon.js` ports the whole overview hub
 (`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
 Biography handlers), and `GUIScripts/CharGen.js` and `CharGen2.js`–`CharGen9.js` port the step entries.

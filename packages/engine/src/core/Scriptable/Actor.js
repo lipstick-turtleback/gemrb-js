@@ -3528,14 +3528,21 @@ export class Actor extends Movable {
 					case 5: // MISSILE
 						break;
 					default:
-						this.inventory.equipItem(slot);
+						this.#equipWorn(slot);
 						break;
 				}
 			}
-			this.inventory.equipItem(this.inventory.getEquippedSlot());
+			this.#equipWorn(this.inventory.getEquippedSlot());
 			this.setEquippedQuickSlot(this.inventory.getEquipped(), this.inventory.getEquippedHeader());
 		}
 		if (this.blocksSearchMap()) map.blockSearchMapFor?.(this);
+	}
+
+	/** EquipItem of the first-area pass; gear given before it counts once (EffectQueue.withoutRepeats). */
+	#equipWorn(slot) {
+		const ref = this.inventory.getSlotItem(slot)?.ItemResRef;
+		if (!ref) return;
+		this.fxqueue.withoutRepeats(slot, ref, () => this.inventory.equipItem(slot));
 	}
 
 	/** ResetStats (Actor.cpp:2669–2700) — clears effect scratch (color mods, bonus
@@ -4544,27 +4551,27 @@ export class Actor extends Movable {
 			}
 		}
 
-		// cap/drain limits (Actor.cpp:4479–4490) — EE effect special flags
-		const cap2Source = specialFlags & DamageFlags.CapToSource;
-		const cap2Target = specialFlags & DamageFlags.CapToTarget;
+		// cap/drain limits (Actor.cpp:4456–4478) — EE effect special flags.
+		// Port deviation (rule 25; DRAIN-CAP-1): upstream applies the two caps crosswise, so every
+		// draining attack did nothing in the hands of an unhurt attacker. IESDP, opcode 12 (BGEE),
+		// flag bits 6 and 7: bit 6 caps at what the drained side still has (its MINHITPOINTS kept),
+		// bit 7 at what the fed side is missing. The reversed drain bits swap the two sides.
 		const invertTarget =
 			specialFlags & (DamageFlags.DrainFromSource | DamageFlags.DrainFromSourceNC);
 		const chp = this.BaseStats[IE.IE_HITPOINTS] | 0; // (signed) BaseStats[IE_HITPOINTS]
-		let casterHP = 0;
+		const casterHP = damager ? damager.getBase(IE.IE_HITPOINTS) | 0 : 0;
 		if (damager) {
-			casterHP = damager.getBase(IE.IE_HITPOINTS) | 0;
-			if ((cap2Source && !invertTarget) || (cap2Target && invertTarget)) {
-				// damage limited to what the target has above its (signed) min hp
-				const minHP = this.getSafeStat(IE.IE_MINHITPOINTS) | 0;
-				if (minHP && chp - damage < minHP) {
-					damage = chp - minHP;
-				}
-			} else if ((cap2Target && !invertTarget) || (cap2Source && invertTarget)) {
-				// damage limited to the caster's missing hp
-				const maxHP = damager.getSafeStat(IE.IE_MAXHITPOINTS) | 0;
-				if (damage > maxHP - casterHP) {
-					damage = maxHP - casterHP;
-				}
+			const drained = invertTarget ? damager : this;
+			const fed = invertTarget ? this : damager;
+			if (specialFlags & DamageFlags.CapToTarget) {
+				const left =
+					(drained.getBase(IE.IE_HITPOINTS) | 0) - (drained.getSafeStat(IE.IE_MINHITPOINTS) | 0);
+				damage = Math.min(damage, Math.max(0, left));
+			}
+			if (specialFlags & DamageFlags.CapToSource) {
+				const missing =
+					(fed.getSafeStat(IE.IE_MAXHITPOINTS) | 0) - (fed.getBase(IE.IE_HITPOINTS) | 0);
+				damage = Math.min(damage, Math.max(0, missing));
 			}
 		}
 
@@ -4582,7 +4589,8 @@ export class Actor extends Movable {
 			game?.setReputation?.((game.reputation ?? 0) + mod);
 		}
 
-		const killed = damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0; // :4488
+		// :4488; a reversed drain feeds the target, so it cannot kill it
+		const killed = !invertTarget && damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0;
 		if (damage > 0) {
 			// NoAwake: suppress waking on damage for this hit (:4493–4495)
 			if (specialFlags & DamageFlags.NoAwake) {
@@ -4616,7 +4624,6 @@ export class Actor extends Movable {
 			) {
 				damager.setBase(IE.IE_HITPOINTS, casterHP + damage);
 			} else if (damager && invertTarget) {
-				this.BaseStats[IE.IE_HITPOINTS] = (this.BaseStats[IE.IE_HITPOINTS] + damage) >>> 0;
 				damager.setBase(IE.IE_HITPOINTS, casterHP - damage);
 			}
 		}
@@ -4627,7 +4634,13 @@ export class Actor extends Movable {
 		// same line.
 		const previousHP = this.getBase(IE.IE_HITPOINTS);
 		if (damage !== 0) {
-			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
+			// Upstream adds the points of a reversed drain (:4520) and takes them away again here,
+			// so the target gained nothing (DRAIN-CAP-1). SW1H19: "Inflicts damage upon the
+			// wielder and heals the target".
+			this.setBase(
+				IE.IE_HITPOINTS,
+				this.getBase(IE.IE_HITPOINTS) + (invertTarget && damager ? damage : -damage),
+			);
 			this.services.onDebugEvent?.({
 				type: "damage",
 				target: this,
@@ -5816,6 +5829,10 @@ export class Actor extends Movable {
 				this.addPortraitIcon(PI.PROJIMAGE);
 				this.Modified[IE.IE_STATE_ID] |= IE.STATE_HELPLESS;
 				break;
+			case 3:
+				// port addition: a simulacrum leaves its caster free. Upstream has no case for it
+				// (fx_puppet_marker sets the type, FXOpcodes.cpp:6923) and logs an error every refresh.
+				break;
 			default:
 				Log(LogLevel.ERROR, "Actor", "Unknown puppet type: {}!", type); // Actor.cpp:2662
 				break;
@@ -6094,7 +6111,7 @@ export class Actor extends Movable {
 		newActor.setOrientation?.(this.getOrientation(), false);
 		newActor.setStance?.(IE_ANI.READY);
 		// copy the running effects
-		if (effects) newActor.addEffects(this.fxqueue);
+		if (effects) newActor.addEffects(this.fxqueue.copyFor(newActor.fxqueue));
 		return newActor;
 	}
 
@@ -6692,7 +6709,9 @@ export class Actor extends Movable {
 		// Character has mage animation or is a non-mage wearing mage robes
 		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
 		const armorCode = this.getArmorCode();
-		if (armorCode === "1") return "";
+		// Armor with no look of its own (a creature's hide) has two zero bytes here; upstream then
+		// asks for a sound that no game has.
+		if (armorCode === "1" || !armorCode?.trim()) return "";
 		let maxChar = 6;
 		if (armorCode === "4") maxChar = 8;
 		if (this.IWDSound) {
@@ -7691,6 +7710,30 @@ export class Actor extends Movable {
 		// only use the shield slot if we are dual wielding
 		const lr = leftOrRight && this.isDualWielding();
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
+	}
+
+	/**
+	 * Whether a blow with the weapon in the given hand would pass the target's weapon immunity,
+	 * asked the way ModifyWeaponDamage asks it (Actor.cpp:9617–9620), and with `needDamage` whether
+	 * the target's resistance leaves any of its damage (HandleDamageTypeMods, Actor.cpp:7853–7863).
+	 * Port addition for the EE triggers upstream leaves as TODOs (Triggers.cpp:4740–4763; WEAPAI-1).
+	 * Stone skins do not count: they are a number of blows, and only blows wear them off.
+	 */
+	weaponWorksOn(target, leftHand, needDamage) {
+		const wi = this.weaponInfo[leftHand ? 1 : 0];
+		if (!wi.extHeader || (leftHand && !this.isDualWielding())) return false;
+		// AdjustEnchantment reads the hand of the current blow, which this question must not change
+		const hand = this.usedLeftHand;
+		this.usedLeftHand = leftHand;
+		const enchantment = adjustEnchantment(this, target, wi);
+		this.usedLeftHand = hand;
+		if (target.fxqueue.weaponImmunity(enchantment, wi.itemflags)) return false;
+		if (!needDamage) return true;
+		const type = target.convertDamageType(wi.extHeader.DamageType);
+		const stat = target.svc().damageInfo?.()?.get(type)?.resistStat;
+		if (!stat) return true;
+		const resistance = signedStat(target.getSafeStat(stat));
+		return resistance < 100 || resistance > (MAXIMUM_VALUES[stat] ?? 0);
 	}
 
 	/** GetWeaponRange (Actor.cpp:7670–7673) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */

@@ -55,7 +55,7 @@ function mkCopy({ ea = 10, mislead = false, effects = true, slotCount = 38 } = {
 		copyFrom: () => calls.invCopy++,
 	};
 	src.PCStats = { QSlots: [1, 2, 3] };
-	src.fxqueue = { tag: "FX" };
+	src.fxqueue = { copyFor: () => "a copy of the queue" };
 	src.getCurrentArea = () => ({ addActor: (a2, b) => calls.addActor.push([a2, b]) });
 	src.services.createActor = () => {
 		const n = {
@@ -112,7 +112,11 @@ test("r1587: CopySelf â€” clone fields, EA remap, mislead vs full copy (:10666â€
 	assert.deepEqual(calls.position, [[src.Pos, true]]);
 	assert.equal(calls.orientation, 5);
 	assert.deepEqual(calls.stance, [IE_ANI.READY], "SetStance(IE_ANI_READY) (:10707)");
-	assert.deepEqual(calls.effects, [src.fxqueue], "AddEffects(EffectQueue(fxqueue)) (:10711)");
+	assert.deepEqual(
+		calls.effects,
+		["a copy of the queue"],
+		"AddEffects(EffectQueue(fxqueue)) (:10711)",
+	);
 
 	// EA remap branches
 	for (const [ea, want] of [
