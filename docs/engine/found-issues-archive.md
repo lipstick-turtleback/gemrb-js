@@ -28,6 +28,16 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T07:40Z · Round 122 — a quick click or a tap on a creature (HOVER-TAP-1)
+
+[decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)
+
+| ID          | Sev | Subsystem · port location                 | Oracle                                             | Finding                                                                                                                                                                                                                                                                 | Status                                                                             |
+| ----------- | --- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| HOVER-TAP-1 | P2  | clicking · `GameControl.js` `onMouseDown` | `GameControl.cpp:2164–2190`, `GameControl.cpp:417` | Port deviation (rule 25): the cursor that decides a click is picked when a frame is drawn, so a motion, press and release within one frame acted by the cursor of the place before; a click on a merchant did nothing. A tap, with no motion, also missed the creature. | fixed r2213; `gamecontrol-input.test.js`; live with a mouse, not on a touch screen |
+
+Verified clean (BG2:EE, by eye in the running game): shop dialog, buy and sell, item description, identify, display case as a container, sound and graphics options.
+
 ## 2026-12-23T07:25Z · Round 121 — the question before a companion leaves (REFORMASK-1)
 
 [decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)

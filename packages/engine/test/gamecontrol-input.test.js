@@ -171,6 +171,31 @@ test("one jump of the mouse onto a creature is enough to click it (HOVER-LAG-1)"
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
 });
 
+test("a tap reaches what is under it without a motion before it (HOVER-TAP-1)", () => {
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [neutral, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	click(gc, 100, 50);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
+	assert.ok(
+		generated.some(({ target }) => target === neutral),
+		"the party member goes to talk",
+	);
+	// and the ground tapped next is the ground, not the creature seen last
+	generated.length = 0;
+	click(gc, 20, 90);
+	assert.equal(gc.getLastActor(), null);
+	assert.ok(!generated.some(({ target }) => target === neutral));
+	// a mouse: the motion, the press and the release all come before the next frame picks a cursor
+	generated.length = 0;
+	gc.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+	gc.onMouseOver({ pos: { x: 100, y: 50 }, x: 100, y: 50 });
+	click(gc, 100, 50);
+	assert.ok(generated.some(({ target }) => target === neutral));
+});
+
 test("a creature that walks on before the click leaves no talk mode behind (STICKY-MODE-1)", () => {
 	const neutral = creature({ x: 100, y: 50 }, 128);
 	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });

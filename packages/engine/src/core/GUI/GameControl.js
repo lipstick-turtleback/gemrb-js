@@ -265,6 +265,9 @@ export function pulsatePortraitBorder(actor, enable, button) {
 
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
+	/** Where onMouseOver looked last (HOVER-TAP-1). */
+	#lookedAt = null;
+
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
 
@@ -1988,6 +1991,14 @@ export class GameControl extends View {
 	onMouseDown(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) return true; // debug paint mode (GameControl.cpp:2166 — the event's own Mod)
+		// Port deviation (rule 25; HOVER-TAP-1): a window hears the motion that enters a view as
+		// MouseEnter only (Window.cpp:367–370), so upstream looks under the pointer from the second
+		// motion on. A finger's tap has none: it did nothing on a creature, and on the ground it
+		// went to the creature seen last. Look where the press lands.
+		if (this.#lookedAt?.x !== me.x || this.#lookedAt?.y !== me.y) this.onMouseOver(me);
+		// The release acts by the cursor, which upstream picks when it draws (GameControl.cpp:417).
+		// A motion, press and release within one frame acted by the cursor of the place before.
+		this.updateCursor();
 		const p = this.convertPointFromScreen(new Point(me.x, me.y));
 		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
 		switch (me.button) {
@@ -2075,7 +2086,10 @@ export class GameControl extends View {
 		// upstream looks under the position of the motion before. SDL sends hundreds of small steps
 		// a second; a host that sends one per frame left the pointer on a creature without seeing it.
 		const pos = me?.pos ?? me;
-		if (pos?.x !== undefined) this.screenMousePos = new Point(pos.x, pos.y);
+		if (pos?.x !== undefined) {
+			this.screenMousePos = new Point(pos.x, pos.y);
+			this.#lookedAt = this.screenMousePos;
+		}
 		let lastActor = area.getActorByGlobalID(this.lastActorID);
 		if (lastActor) {
 			lastActor.setOver(false);

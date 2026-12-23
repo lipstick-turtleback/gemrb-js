@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2213-press-picks-the-cursor",
+			"source": "core/GUI/GameControl.cpp",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 2213,
+			"notes": "HOVER-TAP-1",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js"
+			]
+		},
+		{
 			"id": "r2212-reform-party-question",
 			"source": "GUIScripts/PartyReform.py",
 			"target": "packages/engine/src/GUIScripts/PartyReform.js",
