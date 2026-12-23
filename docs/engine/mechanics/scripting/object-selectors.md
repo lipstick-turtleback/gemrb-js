@@ -211,3 +211,18 @@ All four supply Myself (1), NearestEnemyOf (12) and LastSeenBy (18). Compare IES
 The JavaScript implementation guards the actor death check after erasure, returns an empty enumeration without a map and fails mapless direct membership. The native enumeration assumes a current map. An empty native ANYONE list also has no valid front element to pop.
 
 Use [lookup scopes](../world/area-lookup.md#lookup-scopes) for actor, region, container, door and map IDs. [LastTrigger](events.md#lasttrigger-and-saved-trigger-metadata) specifically uses the sender’s area even if another object supplied the remembered ID.
+
+## Can my weapon hurt this one? `WeaponEffectiveVs` and `WeaponCanDamage` (WEAPAI-1)
+
+The Enhanced Edition scripts for party members (`BDDEFAI`) and for all 120 ordinary summoned creatures (`BDSUM00`)
+look through the six nearest enemies and keep the last one that passes both triggers. Upstream logs a TODO and answers
+no (`Triggers.cpp:4740–4763`), so the scripts fell back to the nearest enemy, even one that no weapon can hurt.
+
+Port deviation (AGENTS.md rule 25), with the meaning from IESDP (`0x40EC`, `0x40F2`):
+
+- `WeaponEffectiveVs(target, hand)`: the weapon passes the target's weapon immunity, asked as a real blow asks it
+  (`Actor.cpp:9617–9620`).
+- `WeaponCanDamage(target, hand)`: that, and the target resists less than 100% of the weapon's damage type
+  (`Actor.cpp:7853–7863`).
+- The hand is `HAND.IDS`: 1 main, 2 off, 3 either one.
+- Stone skins do not count. They are a number of blows, and only blows wear them off.

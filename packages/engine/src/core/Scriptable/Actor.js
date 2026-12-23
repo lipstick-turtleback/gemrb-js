@@ -6703,7 +6703,9 @@ export class Actor extends Movable {
 		// Character has mage animation or is a non-mage wearing mage robes
 		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
 		const armorCode = this.getArmorCode();
-		if (armorCode === "1") return "";
+		// Armor with no look of its own (a creature's hide) has two zero bytes here; upstream then
+		// asks for a sound that no game has.
+		if (armorCode === "1" || !armorCode?.trim()) return "";
 		let maxChar = 6;
 		if (armorCode === "4") maxChar = 8;
 		if (this.IWDSound) {
@@ -7702,6 +7704,30 @@ export class Actor extends Movable {
 		// only use the shield slot if we are dual wielding
 		const lr = leftOrRight && this.isDualWielding();
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
+	}
+
+	/**
+	 * Whether a blow with the weapon in the given hand would pass the target's weapon immunity,
+	 * asked the way ModifyWeaponDamage asks it (Actor.cpp:9617–9620), and with `needDamage` whether
+	 * the target's resistance leaves any of its damage (HandleDamageTypeMods, Actor.cpp:7853–7863).
+	 * Port addition for the EE triggers upstream leaves as TODOs (Triggers.cpp:4740–4763; WEAPAI-1).
+	 * Stone skins do not count: they are a number of blows, and only blows wear them off.
+	 */
+	weaponWorksOn(target, leftHand, needDamage) {
+		const wi = this.weaponInfo[leftHand ? 1 : 0];
+		if (!wi.extHeader || (leftHand && !this.isDualWielding())) return false;
+		// AdjustEnchantment reads the hand of the current blow, which this question must not change
+		const hand = this.usedLeftHand;
+		this.usedLeftHand = leftHand;
+		const enchantment = adjustEnchantment(this, target, wi);
+		this.usedLeftHand = hand;
+		if (target.fxqueue.weaponImmunity(enchantment, wi.itemflags)) return false;
+		if (!needDamage) return true;
+		const type = target.convertDamageType(wi.extHeader.DamageType);
+		const stat = target.svc().damageInfo?.()?.get(type)?.resistStat;
+		if (!stat) return true;
+		const resistance = signedStat(target.getSafeStat(stat));
+		return resistance < 100 || resistance > (MAXIMUM_VALUES[stat] ?? 0);
 	}
 
 	/** GetWeaponRange (Actor.cpp:7670–7673) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */

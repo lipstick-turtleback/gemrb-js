@@ -999,6 +999,17 @@ subband decoder. Chromium verifies that Dimension Door starts a
 stereo Web Audio source for the original cue.
 The demo census decoded all 4,112 WAVC/ACM resources.
 
+### A creature arrives, then acts (SUMMON-HOLD-1)
+
+`SummonCreature` plays an arrival animation and hides the creature for nine tenths of it (`Interface.cpp:1795–1811`).
+Upstream's reference is called `fx_summon_disable_ref` but asks for `AvatarRemovalModifier`, which only hides. The
+creature's scripts ran on, and since a hidden creature stops nobody (`Actor.cpp:10815–10820`), a pack ran unseen
+through each other and appeared three seconds later on one and the same spot.
+
+Port deviation (AGENTS.md rule 25): it asks for `SummonDisable`, opcode 271, with mode 1. That hides the creature and
+also sets `IE_SUMMONDISABLE`, which pauses its scripts (`FXOpcodes.cpp:7394–7403`, `Scriptable.cpp:306–307`). IESDP
+describes the mode the same way. The creature now stands where its arrival played and moves off afterwards.
+
 ## ChangeWeather — op 320 (re-verified r1472)
 
 `fxChangeWeather` (`plugins/FXOpcodes/handlers.js`) ports `fx_change_weather`

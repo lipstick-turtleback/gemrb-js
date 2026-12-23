@@ -597,36 +597,6 @@ test("usedexit: the exit name comparison stops at the ieVariable width", () => {
 	assert.equal(handlers.usedexit(null, trigger, runtime), 0);
 });
 
-// --- EE TODO stubs (Triggers.cpp:4740–4763) ---
-
-test("WeaponEffectiveVs/WeaponCanDamage: require both actors, log and fail like upstream", () => {
-	const logs = [];
-	const runtime = rt(null, {}, { log: (level, msg) => logs.push(msg) });
-	assert.equal(
-		handlers.weaponeffectivevs(
-			actorFake(),
-			trig(),
-			rt(actorFake(), {}, { log: (level, msg) => logs.push(msg) }),
-		),
-		0,
-	);
-	assert.match(logs[0] ?? "", /WeaponEffectiveVs has not been implemented yet!/);
-	assert.equal(
-		handlers.weaponcandamage(
-			actorFake(),
-			trig(),
-			rt(actorFake(), {}, { log: (level, msg) => logs.push(msg) }),
-		),
-		0,
-	);
-	assert.match(logs[1] ?? "", /WeaponCanDamage has not been implemented yet!/);
-	assert.equal(
-		handlers.weaponeffectivevs({ Type: ScriptableType.ST_AREA }, trig(), rt(actorFake())),
-		0,
-		"non-actor sender fails silently before the TODO log",
-	);
-});
-
 // --- INI (Triggers.cpp:4765–4778; function-local static stream cache) ---
 
 test("ini scans the cached lua stream for the SetPrivateProfileString probe", () => {

@@ -3564,8 +3564,12 @@ export function summonCreature(
 				0;
 			map.addVVCell(vvc);
 			// set up the summon disable effect
+			// Port deviation (rule 25; SUMMON-HOLD-1): Interface.cpp:1693 names it fx_summon_disable
+			// but asks for "AvatarRemovalModifier", which only hides the creature. It ran off unseen
+			// while its arrival played, walked through everyone, and appeared somewhere else.
+			// "SummonDisable" with parameter 1 (FXOpcodes.cpp:7394–7403) hides it and holds its scripts.
 			const newfx = svc.createEffect?.(
-				{ name: "AvatarRemovalModifier", opcode: -1 },
+				{ name: "SummonDisable", opcode: -1 },
 				0,
 				1,
 				FX_DURATION.ABSOLUTE,

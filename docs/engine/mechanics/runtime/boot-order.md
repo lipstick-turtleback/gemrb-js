@@ -140,7 +140,7 @@ open by design and one is gated:
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
 (`boot.js:8452`) refuses a session that already holds a game — "Save loading requires a fresh game"
 (`boot.js:8456–8457`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
-the flag pump drops the queued follow-up actions (`Interface.js:4027–4028`). In GemRB, `LoadGame` swaps the
+the flag pump drops the queued follow-up actions (`Interface.js:4031–4032`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
 a quick-load with no restart — meets the refusal. Ledger BO-7.

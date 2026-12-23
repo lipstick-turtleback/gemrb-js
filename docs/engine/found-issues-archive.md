@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-23T19:40Z · Round 135 — summoned creatures and whom they attack (SUMMON-HOLD-1, WEAPAI-1, ARMSND-1)
+
+Method: all 1 433 spells whose names begin with SPWI, SPPR, SPIN, SPCL, SPWM or OH were cast for real in a prepared
+game, with flight, area and four seconds of game time after each. None threw.
+
+| ID            | Sev | Subsystem · port location                                                                   | Oracle                             | Finding                                                                                                                                                     | Status                                                                        |
+| ------------- | --- | ------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| SUMMON-HOLD-1 | P2  | magic · `core/Interface.js` `summonCreature`                                                | `Interface.cpp:1693`, `:1794–1810` | A summoned creature ran off unseen while its arrival played, through everyone, and a pack appeared on one spot away from the light. Upstream does the same. | fixed round 135; `r2336-weapon-triggers.test.js`, `apps/game/summons.test.js` |
+| WEAPAI-1      | P2  | scripts · `core/GameScript/StatTriggerLinks.js`, `core/Scriptable/Actor.js` `weaponWorksOn` | `Triggers.cpp:4740–4763`           | Summoned creatures and party members on the EE script attacked the nearest enemy even when no weapon can hurt it. The two triggers that tell were TODOs.    | fixed round 135; both tests above                                             |
+| ARMSND-1      | P5  | sound · `core/Scriptable/Actor.js` `getArmorSound`                                          | `Actor.cpp:11765–11798`            | A creature whose armor has no look asked for the sound `ARM_0undefined`.                                                                                    | fixed round 135; `r2336-weapon-triggers.test.js`                              |
+
 ## 2026-12-23T17:20Z · Round 134 — effects that count more than once (WORN-TWICE-1, COPY-OWNER-1, DRAIN-SAVES-1, NESTED-ITEM-1, SRC-THIS-1, STARTWEAP-1, PUPPET-LOG-1)
 
 Method: all 1 648 spells and all 2 867 items of BG2:EE were applied to a hero of a prepared game, with four refreshes

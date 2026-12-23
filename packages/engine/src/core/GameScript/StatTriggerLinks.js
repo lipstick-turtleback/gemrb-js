@@ -2909,18 +2909,24 @@ export const statTriggerLinks = [
 		(sender, trigger, runtime) => Number(runtime.gameControl?.cutSceneBroken?.() ?? false),
 		0,
 	],
-	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage
-	// (Triggers.cpp:4754–4763) — upstream EE TODOs: they still require both
-	// sender and target to be Actors, then log and fail.
-	// — verified, unit-tested (r1835-area-counter-triggers.test.js).
-	...["WeaponEffectiveVs", "WeaponCanDamage"].map((label) => [
-		label.toLowerCase(),
+	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage (Triggers.cpp:4754–4763).
+	// Port deviation (rule 25; WEAPAI-1): upstream logs a TODO and fails, and the only attack of the
+	// EE party script (BDDEFAI) and of every summoned creature (BDSUM00) asks for both, so neither
+	// ever fought by itself. Meaning from IESDP (bgeetriggers.htm#0x40EC, #0x40F2); the hand is
+	// HAND.IDS: 1 main, 2 off, 3 both. Either hand will do for "both".
+	// — verified, unit-tested (r2336-weapon-triggers.test.js).
+	...["weaponeffectivevs", "weaponcandamage"].map((name) => [
+		name,
 		(sender, trigger, runtime) => {
 			const target = resolveActor(sender, trigger, runtime);
 			const actor = asActor(sender);
 			if (!target || !actor) return 0;
-			(runtime.log ?? defaultRuntimeLog)("error", `${label} has not been implemented yet!`);
-			return 0;
+			const damage = name === "weaponcandamage";
+			const hand = trigger.int0Parameter;
+			return Number(
+				((hand & 1) !== 0 && actor.weaponWorksOn(target, false, damage)) ||
+					((hand & 2) !== 0 && actor.weaponWorksOn(target, true, damage)),
+			);
 		},
 		0,
 	]),
