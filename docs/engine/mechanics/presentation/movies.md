@@ -193,7 +193,7 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5595`, `:5633`, `:6667`,
-`:7118`). The host supplies the factory: `apps/game/main.js:537` passes
+`:7118`). The host supplies the factory: `apps/game/main.js:539` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:144`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:96–131`) which extends the ported `MoviePlayer` — so `isPlaying`,
@@ -201,7 +201,8 @@ wires that function into the script bindings and the game (`boot.js:5595`, `:563
 engine's — and takes its decode loop from an `HTMLVideoElement` playing the WebM. That
 is the same split upstream has for `.wbm`: `VLCPlayer` decodes through libVLC, a native library
 the port models as a backend seam (`plugins/VLCPlayer/VLCPlayer.js` header), so the browser's own
-WebM codec stands where libVLC stands, not where the engine's decoders do. Two consequences a
+WebM codec stands where libVLC stands, not where the engine's decoders do. A page that opened by itself, without
+a click, may not play sound yet; the movie then plays silently instead of not at all. Two consequences a
 reader will otherwise get wrong:
 
 - the engine's `.mve`/`.bik` route (`createMoviePlayer` → `MOVIE_PLAYER_PLUGINS`) is **not** what

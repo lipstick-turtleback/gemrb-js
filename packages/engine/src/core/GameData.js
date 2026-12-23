@@ -1046,17 +1046,15 @@ export class GameData {
 	getTrapLimit(trapper) {
 		const trapLimit = this.loadTable("traplimt", true);
 		if (trapper.Type !== ScriptableType.ST_ACTOR || !trapLimit) return 6;
-		const kit = trapper.getStat(IE.IE_KIT);
-		let rowName;
-		if (kit !== 0x4000) {
-			// KIT_BASECLASS
-			rowName = trapper.getKitName(kit);
-		} else {
-			const cls =
-				this.svc().getActiveClass?.(trapper) ??
-				(trapper.Modified[IE.IE_CLASS] || trapper.BaseStats[IE.IE_CLASS]);
-			rowName = trapper.getClassName(cls);
-		}
+		// Port deviation (KIT-1): the kit's row if the table has one, else the class's. Upstream
+		// asks for the kit alone, so an illusionist-thief, or a companion whose file says 0 and
+		// not 0x4000 for "no kit", could set no snares at all.
+		const kitName = trapper.getKitName(trapper.getStat(IE.IE_KIT));
+		const cls =
+			this.svc().getActiveClass?.(trapper) ??
+			(trapper.Modified[IE.IE_CLASS] || trapper.BaseStats[IE.IE_CLASS]);
+		const rowName =
+			kitName && trapLimit.getRowIndex(kitName) >= 0 ? kitName : trapper.getClassName(cls);
 		return trapLimit.queryFieldSigned(rowName, "LIMIT");
 	}
 
@@ -1609,8 +1607,12 @@ export class GameData {
 			}
 			const className = actor.getClassName(actor.getActiveClass());
 			const kitName = actor.getKitName(actor.getBase(IE.IE_KIT));
-			let bonus = weaponMisc.queryFieldSigned(className, "UNARMED_DIVISOR");
-			bonus += weaponMisc.queryFieldSigned(kitName, "UNARMED_DIVISOR");
+			// Port deviation (KIT-1): the kit's divisor or the class's, not their sum. The table
+			// gives 3 to the monk and to both monk kits; upstream adds them, which would halve the
+			// extra attacks of the kits (it does not show there, because the kit name is wrong).
+			const bonus =
+				weaponMisc.queryFieldSigned(kitName, "UNARMED_DIVISOR") ||
+				weaponMisc.queryFieldSigned(className, "UNARMED_DIVISOR");
 			if (bonus === 0) return 0;
 			return Math.min(6, Math.trunc(level / bonus));
 		}

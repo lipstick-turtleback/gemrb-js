@@ -546,6 +546,11 @@ leaves the simulation clock running, with a suspension only during the
 actual browser storage transaction (`GUISAVE.py:175–197,308–319`,
 `GUICommonWindows.py:130–167`).
 
+That Save button is always in reach, while the game's own menus are closed during a conversation. So it asks `CanSave`
+(`SaveGameIterator.cpp:453–549`) before it opens the window, shows the game's message, and names the reason in the
+page's status line. Before this, a window opened over a running conversation and number keys typed into the save's
+name also picked replies, because `TextArea`'s choices listen to every key (`TextArea.cpp:61–66`).
+
 Save and Quit captures the same game-window preview as a direct save.
 `QuitAfterSave` is honoured on **every** close of the save window, Cancel
 included: `CloseSaveWindow` closes, then quits and hands over to `Start` when the

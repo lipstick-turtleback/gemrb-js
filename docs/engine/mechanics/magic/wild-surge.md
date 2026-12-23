@@ -16,6 +16,9 @@ random-known-spell ('7') round 304, the recursive-reroll ('3') case with the
 saved `WMLevelMod`, and the chaos-shield counter decrement round 305. Every case
 below is live; the only open item is data coverage, not code (see §"Port").
 
+The level variation (`GetWildMod`) needs the wild mage kit. BG2:EE stores it as the flag 0x80000000, which the
+port accepts beside upstream's 0x401E (KIT-1, [Kits](../characters/progression.md#kits)).
+
 ## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
 
 A wild-magic caster's spell may "surge" into a different spell from

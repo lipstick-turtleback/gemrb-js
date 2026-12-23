@@ -28,6 +28,27 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T15:39Z · Round 132 — kits got the abilities of the plain class (KIT-1, KIT-2, IDS-HIGH-1)
+
+Method: all 41 kits of BG2:EE's `kitlist.2da` were resolved to a name, a row and an ability table, and heroes were
+taken through creation, level-up and rejoining. Level 12 powers were compared with the game's own kit descriptions.
+
+| ID         | Sev | Subsystem · port location                                  | Oracle                                | Finding                                                                                                                                                                                                                                                                                                    | Status                                |
+| ---------- | --- | ---------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| KIT-1      | P1  | characters · `core/Scriptable/Actor.js` `findBG2Kit`       | `Actor.cpp:625–677`, `:11684–11734`   | A kit is stored as 0x4000 plus its row, but was matched bit by bit against usability flags. 31 of 41 kits got the plain class's abilities on level-up and joining, item limits for kits never applied, thief kits could set no snares, and wild mages had no level variation. Upstream has the same fault. | fixed round 132; `r2222-kits.test.js` |
+| KIT-2      | P2  | combat · `core/Scriptable/Actor.js` `createDerivedStatsBG` | `Actor.cpp:10498–10518`               | Only the THIEF row of `backstab.2da` was read. Stalkers could not backstab and Shadowdancers were one step too strong.                                                                                                                                                                                     | fixed round 132; `r2222-kits.test.js` |
+| IDS-HIGH-1 | P2  | scripts · `plugins/IDSImporter/IDSImporter.js`             | `IDSImporter.cpp:41`, `globals.h:166` | IDS values with bit 31 were clamped to 0x7fffffff. 13 dialogue checks on `CD_STATE_NOTVALID` and 3 on the wild mage kit compared with the wrong number.                                                                                                                                                    | fixed round 132; `r2222-kits.test.js` |
+
+## 2026-12-23T16:40Z · First visit on the built site (SAVEBTN-1, MOVMUTE-1)
+
+Method: the files built for the web host, opened with a real folder handle, and one pass through menus, a new game,
+saving, overwriting, returning, loading and the browser copy.
+
+| ID        | Sev | Subsystem · port location                     | Oracle                                               | Finding                                                                                                                                                                                                                                                                                            | Status                                              |
+| --------- | --- | --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| SAVEBTN-1 | P2  | saves · `apps/game/main.js` `openSaveScreen`  | `SaveGameIterator.cpp:453–549`, `TextArea.cpp:61–66` | The page's Save button opened the save window during a conversation, a fight or a scene, where the game's own menus are closed. Number keys typed into the name also answered the conversation, and its Continue button was drawn over the window. The refusal came only after the name was typed. | fixed 2026-12-23; `page-chrome.test.js`, live check |
+| MOVMUTE-1 | P3  | movies · `packages/platform-web/src/video.js` | n/a (browser rule)                                   | A page that opens its game without a click may not play sound yet. The movie then stood black for 15 seconds behind controls that stopped it.                                                                                                                                                      | fixed 2026-12-23; `video.test.js`                   |
+
 ## 2026-12-23T16:20Z · Round 131 — black shadows and two options nobody read (SHADOW-1, CFGBAG-1)
 
 Method: every name `Actor.js` reads through `svc()` was compared with what `Actor.svc`, `Scriptable.svc` and

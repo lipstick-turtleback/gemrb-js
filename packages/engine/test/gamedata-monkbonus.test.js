@@ -19,7 +19,7 @@ test("GetMonkBonus: missing monkbon table -> 0 + latch", () => {
 	assert.equal(GameData.prototype.getMonkBonus.call(ctx, 1, 5, {}), 0);
 });
 
-test("GetMonkBonus: APR divides by class+kit UNARMED_DIVISOR, capped at 6 (GameData.cpp:837–849)", async () => {
+test("GetMonkBonus: APR divides by the kit's or the class's UNARMED_DIVISOR (KIT-1), capped at 6 (GameData.cpp:837–849)", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const tables = {
 		monkbon: new Table("2DA V1.0\n0\nL1 L2 L3\nAPR 9 9 9\nAC 1 2 3\n"),
@@ -35,7 +35,7 @@ test("GetMonkBonus: APR divides by class+kit UNARMED_DIVISOR, capped at 6 (GameD
 	const monk = (level, kit = "NONE") =>
 		GameData.prototype.getMonkBonus.call(ctx, 0, level, actor("MONK", kit));
 	assert.equal(monk(8), 2);
-	assert.equal(monk(8, "SUNSOUL"), 2, "the kit divisor adds to the class one");
+	assert.equal(monk(5, "SUNSOUL"), 5, "the kit's divisor replaces the class's");
 	assert.equal(monk(40), 6, "capped at six attacks");
 	assert.equal(GameData.prototype.getMonkBonus.call(ctx, 0, 5, actor("FIGHTER", "NONE")), 0);
 	// other bonus types: level-1 column, the last column extended (:851–855)
