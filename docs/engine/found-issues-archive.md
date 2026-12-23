@@ -28,6 +28,20 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T07:00Z · Round 115 — level-up, dual class, and the words that vanished (LEVELUP-TITLE-1 … HLA-SPARE-1)
+
+[decisions](decisions.md) 2026-12-23 · [progression](mechanics/characters/progression.md) · [spells and abilities](mechanics/magic/spellbook-and-learning.md) · [tokens](mechanics/resources/talk-tables.md)
+
+| ID              | Sev | Subsystem · port location                             | Oracle                        | Finding                                                                                                                                                               | Status                                                                |
+| --------------- | --- | ----------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| LEVELUP-TITLE-1 | P3  | level-up · `LevelUp.js` `openLevelUpWindow`           | `LevelUp.py:65–70`            | Every level-up after the first one of a session drew "Character Generation" over "Level up": the removed title was only detached, and its scripting reference stayed. | fixed r2206 — `gui-levelup.test.js`                                   |
+| DOTS-1          | P3  | level-up · `LUProfsSelection.js` `setupProfsWindow`   | none, GemRB never sets them   | The weapon descriptions and the proficiency help had blank lines where BG2:EE explains the five ranks (`<DOTS1>` to `<DOTS5>`).                                       | fixed r2206 — `r1908-profs-offset.test.js`                            |
+| TOKEN-DAY-1     | P3  | text · `TLKImporter.js` `enhancedToken`               | none; IESDP `bgeetokens.htm`  | `<DAYNIGHTALL>` vanished from 56 lines of dialogue ("Good ." for "Good evening."), and `<DAYNIGHT>` and `<PRO_CHARNAME>` from one each.                               | fixed r2206 — `tlk-tags.test.js`                                      |
+| DUALHINT-1      | P4  | dual class · `LUProfsSelection.js` `setupProfsWindow` | `LUProfsSelection.py:125–161` | The dual-class page of BG2 had an empty text box: the port gave the help text to the classic games only.                                                              | fixed r2206 — `r1908-profs-offset.test.js`                            |
+| DUALTITLE-1     | P4  | dual class · `DualClass.js` `dcOpenProfsWindowIn`     | none, the CHU has no label    | The BG2:EE dual-class skill page had an empty title plate.                                                                                                            | fixed r2206 — `r1907-dualclass-profswindow.test.js`                   |
+| LUHINT-1        | P4  | level-up · `LUSpellSelection.js` `openSpellsWindow`   | `LUSpellSelection.py:473`     | A sorcerer's level-up showed the text of character creation, with a "Pick For Me" button that is not there.                                                           | fixed r2206 — `r1489-luspellselection.test.js`                        |
+| HLA-SPARE-1     | P4  | level-up · `LUHLASelection.js`, `LUSpellSelection.js` | `LUHLASelection.py:141–144`   | The ability page showed an empty 25th slot, and both pages a blank button that does nothing.                                                                          | fixed r2206 — `gui-levelup.test.js`, `r1489-luspellselection.test.js` |
+
 ## 2026-12-23T04:00Z · Round 114 — the store pages, and the size of the titles (STORE-BAG-OPEN-1 … FONTTOP-1)
 
 [decisions](decisions.md) 2026-12-23 · [stores](mechanics/items/commerce.md) · [fonts](mechanics/interface/fonts.md)

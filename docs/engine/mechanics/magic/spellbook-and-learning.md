@@ -159,6 +159,12 @@ advances to the next budgeted page, and closes after the final page
 (`DualClass.py:511–519`, `LUSpellSelection.py:47–305,421–565,637–689`,
 `Spellbook.py:515–552,906–921`).
 
+At a BG2:EE level-up the page shows the game's own sentences: 55488 for a
+sorcerer and 55489 for a new mage. GemRB shows character creation's 17250,
+which speaks of a "Pick For Me" button this page does not have (LUHINT-1).
+The blank plate where that button would be (control 43) is hidden, here and
+on the high-level ability page (HLA-SPARE-1).
+
 Level Up presents its main modal first, then opens that picker for a
 class with the spontaneous-book bit when total wizard slots increase.
 `SPLSRCKN` determines the actual known-spell gain across the old and new
@@ -208,7 +214,8 @@ With Throne of Bhaal data present, Level Up counts new levels starting at
 each class's `lunumab` threshold. Every component of a multiclass must meet
 its threshold. The sum is divided by the class rate. Done is gated by
 the pending high-level ability picks as well as skills and proficiencies.
-The picker uses the authored `GUIREC:8` grid
+The picker uses the authored `GUIREC:8` grid. With fewer than 25 abilities
+the 25th slot is hidden instead of standing empty (HLA-SPARE-1)
 (`LevelUp.py:201–241,294–317,501–513`, `LUHLASelection.py:29–88`).
 
 `luabbr` resolves the class or kit's ability table. Level ranges, alignment,

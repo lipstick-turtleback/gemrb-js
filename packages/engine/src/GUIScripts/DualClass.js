@@ -11,6 +11,11 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_SINGLE_LINE,
+} from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { SLOT } from "../core/Inventory.js";
@@ -29,7 +34,8 @@ import {
 	isDraggingItem,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
-import { usesBG2GUI } from "./GameCheck.js";
+import { isBG2EE, usesBG2GUI } from "./GameCheck.js";
+import { createWindowLabel } from "./GUIClasses.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
@@ -41,6 +47,10 @@ import {
 	learnPriestSpells,
 	removeKnownSpells,
 } from "./Spellbook.js";
+
+/** The title GUIREC:7 authors ("SKILLS"), and how both sister pages align theirs (flags 0x46). */
+const TITLE_SKILLS = 11983;
+const TITLE_ALIGN = IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE;
 
 /** DualClass.py module state (:26–38); one flow is live at a time (ShowModal
  * chain), so the module-level shape mirrors upstream's globals. */
@@ -426,6 +436,12 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 		return;
 	}
 	state.profsWindow = window;
+	// Port addition (DUALTITLE-1): BG2:EE authors the title plate of GUIREC:15 without the label
+	// its sisters 6 and 7 have (0x0fffffff at 73,13), so the page had no title.
+	if (isBG2EE(state.svc)) {
+		const title = state.svc.getString(TITLE_SKILLS);
+		createWindowLabel(window, 0x0fffffff, 73, 13, 719, 41, "REALMS", title, TITLE_ALIGN);
+	}
 	// :464 — the class id is looked up again here, not carried over from DCClassDonePress.
 	const classText = state.svc?.gameData?.loadTable("clastext", true);
 	const classId = classText?.queryFieldSigned(state.className, "CLASSID");

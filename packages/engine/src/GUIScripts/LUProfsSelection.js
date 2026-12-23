@@ -19,7 +19,7 @@ import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js"
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -33,6 +33,7 @@ export const LUPROFS_TYPE_LEVELUP = 1;
 export const LUPROFS_TYPE_DUALCLASS = 2;
 export const LUPROFS_TYPE_CHARGEN = 4;
 
+const FIRST_RANK_TEXT = 32116; // BG2:EE dialog.tlk
 const BG2_PROFS_TABLE_OFFSET = 8;
 let profsTableOffset = 0; // LUProfsSelection.py:44,73
 
@@ -302,10 +303,17 @@ export function setupProfsWindow(
 		if (charGenWindow) positionCharGenWin(window, charGenWindow);
 		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
 	}
-	if (
-		proftype === LUPROFS_TYPE_CHARGEN ||
-		(proftype === LUPROFS_TYPE_DUALCLASS && offsets.press === -1)
-	) {
+	// Port deviation (owner directive, rule 25; DOTS-1): 9588 and every weapon description of
+	// BG2:EE end in <DOTS1>…<DOTS5>, one line per rank. GemRB sets none of them, so the lines
+	// were blank; the texts lie together at 32116–32120, "Proficient (1 slot)" to "Grand
+	// Master (5 slots)", and agree with the shipped wspecial.2da.
+	if (isBG2EE(svc)) {
+		for (let slots = 1; slots <= 5; slots++)
+			svc.SetToken?.(`DOTS${slots}`, getString(FIRST_RANK_TEXT + slots - 1));
+	}
+	// Every chargen and dual-class arm opens with 9588 (LUProfsSelection.py:125–161); the port
+	// gave it to the classic dual-class pages only, so BG2's had an empty text box (DUALHINT-1).
+	if (proftype === LUPROFS_TYPE_CHARGEN || proftype === LUPROFS_TYPE_DUALCLASS) {
 		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
 	// LUProfsSelection.py:176–188,228–241 — a pending class switch

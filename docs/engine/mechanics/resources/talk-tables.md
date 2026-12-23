@@ -123,6 +123,15 @@ Slot −1 means current dialogue speaker. Slot 0 calls GetPC(0, false). Other sl
 | FIGHTERTYPE, MAGESCHOOL       | Resolve 10174 for FIGHTERTYPE. For MAGESCHOOL use the dictionary row, default zero, in magesch.2da column 2.                                                                  |
 | TM                            | U+0099                                                                                                                                                                        |
 
+Port deviation (owner directive, rule 25; TOKEN-DAY-1). BG2:EE's text uses tokens GemRB does not know, and they vanished from the sentence. The port answers them when the game supplies its day words (`dayParts` in `boot.js`: 4388–4392 in BG2:EE), and stays empty like GemRB in every other game. The hours are those of IESDP's token list (`appendices/token_lists/bgeetokens.htm`).
+
+| Enhanced Edition token | Result                                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| DAYNIGHTALL            | morning from 6:00, afternoon from 12:00, evening from 18:00, night from 22:00                                                    |
+| DAYNIGHT               | day or night, by the engine's own IsDay                                                                                          |
+| PRO_CHARNAME           | the protagonist's name. Not in IESDP's list. One line uses it (8229)                                                             |
+| DOTS1 to DOTS5         | the five weapon-rank lines, 32116–32120. Set by the proficiency page, not built in ([progression](../characters/progression.md)) |
+
 ExternalToken scans tokentxt.2da in file order. Column 0 matches the key. Column 1 selects speaker at zero or protagonist otherwise. Skip a match with no actor. Read the actor stat identified by column 2. Compare with the signed threshold in column 3 using strict less-than when column 4 is nonzero and equality otherwise. Return column 5 on success or 6 on failure as UTF-8. Empty output permits dictionary fallback.
 
 ### Test vectors

@@ -642,3 +642,7 @@ Waves thirty-one to thirty-eight of 2026-12-15 are in [their own archive](archiv
   - Port deviation (owner directive): a store page and the bar under it are centred as one window.
   - The tool draws with the bitmap fonts and the browser with the game's TrueType faces, so a fault of the faces is visible only in the browser. The bitmaps are what the CHU pages are laid out around, and they give the right size: REALMS opens at 28 px, not at fonts.2da's 14 (rule 25).
   - The recorded deviation TRADE-STORES-4 is closed: the case it described cannot happen in BG2:EE.
+- **2026-12-23 · Round 115 · Level-up, dual class, and the words that vanished (r2206).** [Progression](mechanics/characters/progression.md) · [Spells and abilities](mechanics/magic/spellbook-and-learning.md) · [Tokens](mechanics/resources/talk-tables.md)
+  - The pages were played with four classes, twice in one session. The wrong title appeared only the second time, so no single-page test or picture could show it.
+  - A token nobody sets leaves no error, only a gap. All tokens of BG2:EE's dialog.tlk were listed and searched for in the engine. DOTS1 to DOTS5, DAYNIGHT, DAYNIGHTALL and PRO_CHARNAME had no source in either code base and are filled now (rule 25). The rest without one belong to multiplayer, downloads and an unused area line. The hours come from IESDP and the words from the game's own text.
+  - The blank 25th ability slot and the blank button are authored in the CHU. They are hidden rather than named, because no file says what the button was for.

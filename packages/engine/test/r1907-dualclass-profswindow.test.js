@@ -54,6 +54,10 @@ function fakeWindow(id) {
 			if (!controls.has(cid)) controls.set(cid, fakeControl());
 			return controls.get(cid);
 		},
+		subviews: [],
+		addSubview(view) {
+			this.subviews.push(view);
+		},
 		displayModal: (shadow) => {
 			modal++;
 			if (shadow !== ModalShadow.Gray) throw new Error(`wrong shadow ${shadow}`);
@@ -184,6 +188,18 @@ test("a setup that refuses leaves a window with no selection state", () => {
 	dcOpenProfsWindowIn(state, { setup: () => null });
 	assert.equal(state.profsSel, null);
 	assert.doesNotThrow(() => dcOpenProfsWindowIn(state, { setup: () => null }));
+});
+
+test("BG2:EE's page gets the title its sister pages author (DUALTITLE-1)", () => {
+	const state = stateFor();
+	dcOpenProfsWindowIn(state, { setup: () => null });
+	const [title] = state.window15.subviews;
+	assert.equal(title.queryText(), "str:11983");
+	assert.deepEqual([title.frame.x, title.frame.y, title.frame.w], [73, 13, 719]);
+	const classic = stateFor();
+	classic.svc.gameType = "bg2";
+	dcOpenProfsWindowIn(classic, { setup: () => null });
+	assert.equal(classic.window15.subviews.length, 0);
 });
 
 test("a missing flow is a no-op", () => {

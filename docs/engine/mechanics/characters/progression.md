@@ -277,3 +277,15 @@ the paladin-fall check reacts to it. What stays outside the engine is
 data/script territory: automatic crime consequences and companion barks,
 which the game's own scripts drive. [Store reputation and donations](../items/commerce.md) ·
 [Save state](../persistence/campaign-state.md#state-that-survives-reload)
+
+## What the BG2:EE proficiency pages say
+
+- Every dual-class page opens with the help text 9588, like character creation
+  (`LUProfsSelection.py:125–161`).
+- 9588 and all weapon descriptions end in `<DOTS1>` to `<DOTS5>`. GemRB never sets
+  them. The port fills in 32116–32120, one line per rank, which agree with the
+  shipped `wspecial.2da` (port deviation, rule 25, DOTS-1).
+- `GUIREC:15`, the dual-class page, authors a title plate and no title. The port adds
+  "SKILLS" where the sister pages 6 and 7 have theirs (port addition, DUALTITLE-1).
+- The level-up page deletes "Character Generation" with its scripting reference
+  (`LevelUp.py:65–70`), so the second level-up of a session cannot show it again.

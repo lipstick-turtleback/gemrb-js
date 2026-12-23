@@ -29,6 +29,7 @@ import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
+import { deleteControl } from "./GUIClasses.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -248,7 +249,9 @@ export function openLevelUpWindow(pc, services) {
 	}
 	const chrome = levelUpChrome(services);
 	// hide the "Character Generation" title (LevelUp.py:65–70, BG2/EE only)
-	if (chrome.hideCharGenTitle) window.getControl(0x1000007e)?.removeFromSuperview();
+	// Only detaching it left its scripting ref behind: the next level-up of the session
+	// found the dead label and drew the new one over "Level up" (LEVELUP-TITLE-1).
+	if (chrome.hideCharGenTitle) deleteControl(window, 0x1000007e, "LevelUp");
 	const old = {
 		hp: getPlayerStat(pc, IE.IE_MAXHITPOINTS, 1),
 		thaco: getPlayerStat(pc, IE.IE_TOHIT, 1),

@@ -5200,6 +5200,21 @@
 	},
 	"entries": [
 		{
+			"id": "r2206-level-up-pages-and-text-tokens",
+			"source": "GUIScripts/LUProfsSelection.py:125-161",
+			"target": "packages/engine/src/GUIScripts/LUProfsSelection.js",
+			"status": "verified",
+			"round": 2206,
+			"notes": "Level-up title, dual-class title and help, spell-page sentences, unused ability slot and button (LEVELUP-TITLE-1, DUALTITLE-1, DUALHINT-1, LUHINT-1, HLA-SPARE-1); weapon-rank and time-of-day tokens of BG2:EE (DOTS-1, TOKEN-DAY-1).",
+			"tests": [
+				"packages/engine/test/gui-levelup.test.js",
+				"packages/engine/test/r1489-luspellselection.test.js",
+				"packages/engine/test/r1907-dualclass-profswindow.test.js",
+				"packages/engine/test/r1908-profs-offset.test.js",
+				"packages/engine/test/tlk-tags.test.js"
+			]
+		},
+		{
 			"id": "r2205-store-pages-and-title-size",
 			"source": "GUIScripts/GUISTORE.py:166-260",
 			"target": "packages/engine/src/GUIScripts/GUISTORE.js",

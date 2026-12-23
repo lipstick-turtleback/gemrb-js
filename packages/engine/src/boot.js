@@ -710,6 +710,11 @@ export function panicFleeCore(target, caster, deps) {
 	target.addActionInFront(action);
 }
 
+/** The strings behind <DAYNIGHT> and <DAYNIGHTALL>, per game (TOKEN-DAY-1; read in its dialog.tlk). */
+const DAY_PART_STRREFS = Object.freeze({
+	bg2ee: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+});
+
 export const GUI_SCRIPT_GAME_DIR = Object.freeze({
 	how: "iwd",
 	bg2ee: "bg2",
@@ -6181,6 +6186,7 @@ export async function bootEngine({
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
 		getTokenDictionary: () => tokenDictionary,
 		getCalendar: () => script?.runtime?.calendar ?? null,
+		dayParts: DAY_PART_STRREFS[gameType] ?? null,
 	});
 	tlkImporter.probeEndingNewline();
 

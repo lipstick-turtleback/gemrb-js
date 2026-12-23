@@ -185,6 +185,10 @@ export function openSpellsWindow(
 		window.close();
 		return null;
 	}
+	// Port addition (HLA-SPARE-1): only chargen has a "pick for me" button
+	// (LUSpellSelection.py:123–128); BG2:EE's level-up window authors the same plate as 43, blank
+	// and without an action.
+	if (ee && !chargen) window.getControl(43)?.setVisible(false);
 	const title = window.getControl(0x10000000);
 	// :63–65 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
@@ -385,7 +389,13 @@ export function openSpellsWindow(
 		// pane and the picker share it through the TLK dictionary.
 		svc.SetToken?.("number", String(page.points));
 		// :373 (ShowKnownSpells) vs :473 (ShowSpells) — the two pages carry different hints.
-		hint.setText(svc.getString(page.memoizing ? 17253 : 17250));
+		// Port deviation (LUHINT-1): LUSpellSelection.py:473 shows chargen's 17250 at a level-up
+		// too, which speaks of "the beginning of the game" and a "Pick For Me" button this window
+		// does not have. BG2:EE ships the sorcerer's sentence as 55488 ("the ability to cast") and
+		// the new mage's as 55489 ("knowledge of"); a dual class starts at its first level (diff).
+		const levelUpHint = diff < level ? 55488 : 55489;
+		const learnHint = ee && !chargen ? levelUpHint : 17250;
+		hint.setText(svc.getString(page.memoizing ? 17253 : learnHint));
 		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {
