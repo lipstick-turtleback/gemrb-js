@@ -536,6 +536,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
 			iniText: readStoredConfig() ?? FIRST_CONFIG,
+			OverheadFont: "NORMAL", // speech over heads in the message window's lettering, not Tahoma
 		},
 		video,
 		makeMoviePlayer: createWebMovieFactory(

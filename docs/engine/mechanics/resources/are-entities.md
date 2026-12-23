@@ -278,7 +278,7 @@ load. `GetHeight()` is the record's `height` except for a `Background` record
 runs again: the order **flips every load and back every second one** (period 2), which is
 upstream's own behaviour, not a save bug (round 43 measured 14/14 against a transcription
 of the loop over three real cycles —
-[audit](../../archive/audits/audit-round43-area-animation-order-2026-12-16.md), pin
+[audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round43-area-animation-order-2026-12-16.md), pin
 `r2137-round43-area-animation-order.test.js`). `UseAsLibrary` skips the pass entirely
 (`Map.cpp:1588`, `push_back`).
 

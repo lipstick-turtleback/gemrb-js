@@ -252,7 +252,7 @@ test("INV-21: the split dialog seeds half the stack and paints no page refresh",
 
 test("CHU-40: IWD2's split dialog sizes the amount field 40×40 (InventoryCommon.py:721–723)", () => {
 	const h = harness({ stack: 7, gameType: "iwd2" });
-	h.svc.isIWD2 = true; // boot spreads the GameCheck flags into the svc (boot.js:6012)
+	h.svc.isIWD2 = true; // boot spreads the GameCheck flags into the svc (boot.js:6016)
 	openAmount(h.svc, { value: 1 }, false);
 	const edit = h.controls.get(6);
 	assert.deepEqual([edit.size?.w, edit.size?.h], [40, 40]);

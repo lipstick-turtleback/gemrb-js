@@ -52,7 +52,7 @@ The port allocates nothing per fog cell, as upstream does with its stack points 
 member vectors: one scratch cell, neighbour probe and screen point per renderer, and
 the twelve `fogColors` entries written in place (`FogRenderer.cpp:70,218,270`).
 `ExploreMapChunk` likewise reassigns one `tile` and one `fogTile` per sample
-(`Map.cpp:3034–3050`). Why: [render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
+(`Map.cpp:3034–3050`). Why: [render performance audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
 
 `Map::DrawMap` passes the tile map's pixel extent to the fog renderer:
 `XCellCount * 64` by `YCellCount * 64`. This is separate from the rounded
@@ -171,7 +171,7 @@ reports out of bounds; AR0602's mask held 17 670 cells instead of 17 515). Fixed
 r2138 — `loadMapResource` seeds the TileMap from the area's **day** WED through
 `overlayCellCounts(wed)`, and a night WED cannot shrink it, so every live mask
 equals `WED cells × 2 + LargeFog`
-([audit](../../archive/audits/audit-round44-fog-map-size-2026-12-16.md)).
+([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round44-fog-map-size-2026-12-16.md)).
 
 The drawing half is pinned as far as it is arithmetic rather than pixels.
 [fog-of-war.edges.test.js](../../../tests/world/fog-of-war.edges.test.js) runs a

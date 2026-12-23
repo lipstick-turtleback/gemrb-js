@@ -440,7 +440,7 @@ Every subsystem's law now lives in [`mechanics/`](mechanics/index.md) (AGENTS.md
 rule 25): the gameplay pages in play order, then the engine-law pages by subsystem.
 Related method docs:
 
-| Doc                                                              | Content                                                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------- |
-| [archive/implementation-plan.md](archive/implementation-plan.md) | (historical) early build/test order and mock boundaries |
-| [parity-recheck-plan.md](parity-recheck-plan.md)                 | recursive code-vs-GemRB parity re-audit                 |
+| Doc                                                                                                                                         | Content                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [archive/implementation-plan.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/implementation-plan.md) | (historical) early build/test order and mock boundaries |
+| [parity-recheck-plan.md](parity-recheck-plan.md)                                                                                            | recursive code-vs-GemRB parity re-audit                 |

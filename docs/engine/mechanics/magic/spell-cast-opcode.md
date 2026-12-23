@@ -71,4 +71,4 @@ null-target refusal, and the `SpellResRef` save/restore around the instant modes
 probe's precondition: a container, door or infopoint sitting on `fx.Pos` forces the queued arm
 **only when no actor target was passed** (`:4753`), so mode 1 keeps casting instantly with a target
 present and the same scene queues once the target is removed. The retired sim's action-queue bridge and its
-deviations are [archived](../../archive/spell-cast-opcode-sim-bridge.md).
+deviations are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/spell-cast-opcode-sim-bridge.md).

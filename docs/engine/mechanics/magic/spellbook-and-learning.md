@@ -426,7 +426,7 @@ in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included
 re-flagging the same records, the partial-rest `~0` mask no-op, the add/remove writes the picker
 reads (65/65), level-up slot grants for mage/specialist/kit/cleric/druid/multi (52/52) and the GUI
 capacity band reading the same `SlotCountWithBonus` the engine caps on (18/18).
-[Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)
 
 ## The sorcerer's page on BG2:EE (SORCBOOK-1)

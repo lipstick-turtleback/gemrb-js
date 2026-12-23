@@ -28,17 +28,17 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 ## 2026-12-17T12:00Z · Round 59 — review of the 50 commits before round 36: one open row
 
-[Audit](archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-previous-50-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full `bc86e398`…`44644b8a` source diff read end to end (6 741 lines), with oracle checks on `GetPlayerStat`, `HasSpecialItem`, `CanUseActionButton`, `TryAutoIdentification`, the stride and the journal seed. RV59-1…3 are fixed (r2153) and moved to the [verification history](found-issues-archive.md).
 
 | RV59-4 | P5 | `packages/platform-web/src/cache-filesystem.js:54,412,423`; `filesystem.js:72` | AGENTS.md rule 12 | The web adapters default their injected `log` to a no-op (HOST-1 chose the same for `ImportedFilesystem`), so a host that forgets to inject one loses every adapter diagnostic silently. This is a convention across four constructors, left for a host-layer round. | open |
 
 ## 2026-12-17T09:30Z · Round 58 — review of the last 30 commits (no open rows)
 
-[Audit](archive/audits/audit-recent-30-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full rounds 36–57 source diff read end to end, oracle spot-checks on SL39-F1, save-and-quit and the right-hand store. RV58-1 and RV58-2 are fixed (r2152) and moved to the [verification history](found-issues-archive.md).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-recent-30-commits-2026-12-17.md) · [decisions](decisions.md) 2026-12-17 · the full rounds 36–57 source diff read end to end, oracle spot-checks on SL39-F1, save-and-quit and the right-hand store. RV58-1 and RV58-2 are fixed (r2152) and moved to the [verification history](found-issues-archive.md).
 
 ## 2026-12-16T21:55Z · Round 57, party-roster lane — a failed load costs the player the party, and two loads in flight keep the first
 
-[Audit](archive/audits/audit-round57-party-roster-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [boot order](mechanics/runtime/boot-order.md) · [decisions](decisions.md) 2026-12-16 · the real load path executed headlessly on BG2:EE (54 assertion points, 47 matched), with the oracle side a line-by-line transcription because no C++ binary is buildable here.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round57-party-roster-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [boot order](mechanics/runtime/boot-order.md) · [decisions](decisions.md) 2026-12-16 · the real load path executed headlessly on BG2:EE (54 assertion points, 47 matched), with the oracle side a line-by-line transcription because no C++ binary is buildable here.
 
 The roster itself is faithful — three loads of one slot identical (`1c58cb4ae9136e7e`, 6 PCs, 17 NPCs), and the adversarial matrix (party-order gap, order 7, zero order, a record in both arrays, a party of 7, a dead PC, a shared external CRE) matches the oracle model. What is not faithful is what a load does when it **fails** or when it is asked for **twice**: the port destroys the running game before it knows the load can complete, and `GemRB.LoadGame` is wired to the immediate loader instead of upstream's queue, so the second request dies silently and the first slot wins.
 
@@ -47,7 +47,7 @@ The roster itself is faithful — three loads of one slot identical (`1c58cb4ae9
 
 ## 2026-12-16T21:20Z · Round 57 — load idempotence: no sibling of the ARE effect-queue growth, but a dead decode and a hotkey that appends
 
-[Audit](archive/audits/audit-round57-load-idempotence-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · three loads of one slot in one engine (278-leaf signature), three save→load cycles against a fresh engine, all 36 area actors × 512 stat words, and every byte of the slot's three files.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round57-load-idempotence-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · three loads of one slot in one engine (278-leaf signature), three save→load cycles against a fresh engine, all 36 area actors × 512 stat words, and every byte of the slot's three files.
 
 The family round 39 opened (SL39-F1: the effect queue re-grown by the item-effect count on every load) has **no sibling in a three-cycle window**: the GAM is byte-stable from cycle 1, the ARE is flat at 93 830 B, `fxqueue` stays at 820 effects across the area, and every container, door and animation comes back exactly once. What the lane did find is a full ARE decode per load whose result is discarded, a public hotkey seam that appends a second Ctrl+Space callback per attach, a one-time carried-gold re-allocation that fires only without instrumentation, and two recorded non-defects (the ARE's period-2 animation order and CREImporter's own `RAND` body colours).
 
@@ -56,7 +56,7 @@ The family round 39 opened (SL39-F1: the effect queue re-grown by the item-effec
 
 ## 2026-12-16T22:10Z · Round 54 — the options window: one value, one store
 
-[Audit](archive/audits/audit-round53-options-2026-12-16.md) · pins [`r2147-round54-options.test.js`](../../packages/engine/test/r2147-round54-options.test.js) · [`gui-options.test.js`](../../packages/engine/test/gui-options.test.js) · [decisions](decisions.md) 2026-12-16 · nine findings, six fixed in the same round, one kept as a recorded deviation, two kept open as P5 latent differences.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round53-options-2026-12-16.md) · pins [`r2147-round54-options.test.js`](../../packages/engine/test/r2147-round54-options.test.js) · [`gui-options.test.js`](../../packages/engine/test/gui-options.test.js) · [decisions](decisions.md) 2026-12-16 · nine findings, six fixed in the same round, one kept as a recorded deviation, two kept open as P5 latent differences.
 
 The whole surface was one mistake in seven places: a value the oracle keeps in **one** store that the
 port kept in two. `UpdateActorConfig` writes `Difficulty Level` into the GUI dictionary
@@ -72,7 +72,7 @@ instead of `Interface::mousescrollspd`.
 
 ## 2026-12-16T20:20Z · Round 53 — the seven round-52 audit rows are closed
 
-[Audit](archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · pins [`r2146-round53-itemuse-and-worldmap.test.js`](../../packages/engine/test/r2146-round53-itemuse-and-worldmap.test.js) · [`gui-worldmap-control.test.js`](../../packages/engine/test/gui-worldmap-control.test.js) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · [decisions](decisions.md) 2026-12-16 · all seven rows moved to the [verification history](found-issues-archive.md) (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · pins [`r2146-round53-itemuse-and-worldmap.test.js`](../../packages/engine/test/r2146-round53-itemuse-and-worldmap.test.js) · [`gui-worldmap-control.test.js`](../../packages/engine/test/gui-worldmap-control.test.js) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · [decisions](decisions.md) 2026-12-16 · all seven rows moved to the [verification history](found-issues-archive.md) (rule 18).
 
 Every finding was a **width** or a **moment**, and each fix is one expression. `itemuse.2da`'s
 WHICH/MCOL/VCOL are `ieByte` reads that clamp (`GameData.cpp:982–984` → `globals.h:195–207`), so PST's
@@ -90,7 +90,7 @@ roster, and the port's own report now happens at the end of the walk.
 
 ## 2026-12-16T19:40Z · Round 52 audit — using an item, and travelling the world map
 
-[Audit](archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · 429 167 probe points over two read-only lanes, 33 mismatched, seven findings, none fixed yet (rule 20 — the report lands first).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round52-itemuse-travel-2026-12-16.md) · [using an item](mechanics/items/inventory.md) · [the world map](mechanics/world/worldmap.md) · 429 167 probe points over two read-only lanes, 33 mismatched, seven findings, none fixed yet (rule 20 — the report lands first).
 
 Both lanes came back close to clean: `Item::UseCharge` matched 369 348 of 369 348 points across every
 shipped `ITM` on both installs, the whole `UseItem`/`UseItemPoint`/`ChargeItem` path 8 064 of 8 064,
@@ -103,7 +103,7 @@ three world-map edges — a tooltip that resolves an `HCStrings` ordinal as a TL
 
 ## 2026-12-16T18:36Z · Round 52 — the static bar row, the unknown-colour fallback, the silent modal read
 
-[Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2145-round52-static-row-and-colors.test.js`](../../packages/engine/test/r2145-round52-static-row-and-colors.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · the three rows moved to the [verification history](found-issues-archive.md) (rule 18); `MW50-4` stays live as the **kept deviation** it is.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2145-round52-static-row-and-colors.test.js`](../../packages/engine/test/r2145-round52-static-row-and-colors.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · the three rows moved to the [verification history](found-issues-archive.md) (rule 18); `MW50-4` stays live as the **kept deviation** it is.
 
 The three round-50 rows that were _not_ a wrong value but a wrong **shape** land here. `InitButtons`
 declared `ActionButtonRow& myrow = DefaultButtons` (`Actor.cpp:9985`) — a reference — so
@@ -125,7 +125,7 @@ asserts the read arrives non-silent.
 
 ## 2026-12-17T02:10Z · Round 51 — the bar's press gate and the log's sentinels are fixed
 
-[Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2144-round51-bar-log-sentinels.test.js`](../../packages/engine/test/r2144-round51-bar-log-sentinels.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · five rows moved to the [verification history](found-issues-archive.md) (rule 18); `MW50-4` stays live as a **kept deviation** whose comment was wrong, not its behaviour.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · pins [`r2144-round51-bar-log-sentinels.test.js`](../../packages/engine/test/r2144-round51-bar-log-sentinels.test.js) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [decisions](decisions.md) 2026-12-16 · five rows moved to the [verification history](found-issues-archive.md) (rule 18); `MW50-4` stays live as a **kept deviation** whose comment was wrong, not its behaviour.
 
 `ActionsWindow.py:1308–1314` writes a button's state **and then** its press gate, because
 `Button::SetState` derives the flag from the state (`Button.cpp:321–322`) and BG1's disabled frames are
@@ -141,7 +141,7 @@ and fifth spellings of that sentinel (`getStringReference`/`hasStringReference` 
 
 ## 2026-12-17T00:20Z · Round 50 — the action bar, the message window and the dialog machine, measured
 
-[Audit](archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [dialog](mechanics/scripting/dialog.md) · 1 596 155 probe points over three read-only lanes, 1 327 mismatched, thirteen findings.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round50-actionbar-messages-dialog-2026-12-16.md) · [the bar and the log](mechanics/interface/message-window-and-action-bar.md) · [dialog](mechanics/scripting/dialog.md) · 1 596 155 probe points over three read-only lanes, 1 327 mismatched, thirteen findings.
 
 The dialog machine is clean: 1 449 959 of 1 449 962 points, including every shipped conversation's
 opening state (46 886), the importer over 5 208 DLGs, party switching and the journal effect of a
@@ -165,7 +165,7 @@ Rows: `QSLOT50-1`…`5`, `MW50-1`…`5`, `DLG50-1`…`3`, all open until the fix
 
 ## 2026-12-16T22:55Z · Round 49 — the four rows round 48 left open are closed
 
-[Audit](archive/audits/audit-round48-timers-money-groundpiles-2026-12-16.md) · pins [`r2143-round49-ground-piles-and-timers.test.js`](../../packages/engine/test/r2143-round49-ground-piles-and-timers.test.js) · [containers](mechanics/world/containers.md) · [script timers](mechanics/scripting/script-timers.md) · [decisions](decisions.md) 2026-12-16 · the rows moved to the [verification history](found-issues-archive.md#2026-12-16t2255z--round-49--gp48-1-gp48-2-and-gt48-2-fixed-gp48-3-disproven-the-name-field-the-merge-guard-and-the-clock-seam-moved-from-the-live-ledger-rule-18) (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round48-timers-money-groundpiles-2026-12-16.md) · pins [`r2143-round49-ground-piles-and-timers.test.js`](../../packages/engine/test/r2143-round49-ground-piles-and-timers.test.js) · [containers](mechanics/world/containers.md) · [script timers](mechanics/scripting/script-timers.md) · [decisions](decisions.md) 2026-12-16 · the rows moved to the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t2255z--round-49--gp48-1-gp48-2-and-gt48-2-fixed-gp48-3-disproven-the-name-field-the-merge-guard-and-the-clock-seam-moved-from-the-live-ledger-rule-18) (rule 18).
 
 Round 48's ground-pile lane and timer lane left four rows behind; three were port-fidelity gaps with
 a one-line law and land together, and the fourth is **disproven**. `PutContainers` writes
@@ -184,7 +184,7 @@ fallback was silent, which rule 12 forbids because a 0 makes `TimerActive` true 
 
 ## 2026-12-16T21:40Z · Round 48 — the purse has one representation, and three lanes' disproven premises
 
-[Audit](archive/audits/audit-round48-timers-money-groundpiles-2026-12-16.md) · pins [`r2142-round48-party-gold.test.js`](../../packages/engine/test/r2142-round48-party-gold.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · 2 309 542 probe points over three read-only lanes (script timers, party money, ground piles), 1 761 mismatched, all accounted for by ten findings; six are fixed or deviated here, four stay open below.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round48-timers-money-groundpiles-2026-12-16.md) · pins [`r2142-round48-party-gold.test.js`](../../packages/engine/test/r2142-round48-party-gold.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · 2 309 542 probe points over three read-only lanes (script timers, party money, ground piles), 1 761 mismatched, all accounted for by ten findings; six are fixed or deviated here, four stay open below.
 
 The owner's standing question — "one comprehensive law for signed/unsigned and overflow" — got its
 answer applied to the one field that had two live spellings. `PartyGold` is an `ieDword`
@@ -208,7 +208,7 @@ deviation already recorded on 2026-11-17; it keeps its reason (no drift on moder
 
 ## 2026-12-16T17:25Z · Round 40 — SL39-F1 closed by the owner's "bounded saves" deviation
 
-[Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) (round-40 addendum) · pins [`r2134-round40-slot-effects-bounded-saves.test.js`](../../packages/engine/test/r2134-round40-slot-effects-bounded-saves.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · the row and its diagnosis are in the [verification history](found-issues-archive.md#2026-12-16t1725z--round-40--bounded-saves-an-equipping-block-the-save-already-carries-moved-from-the-live-ledger-rule-18) (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) (round-40 addendum) · pins [`r2134-round40-slot-effects-bounded-saves.test.js`](../../packages/engine/test/r2134-round40-slot-effects-bounded-saves.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · the row and its diagnosis are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1725z--round-40--bounded-saves-an-equipping-block-the-save-already-carries-moved-from-the-live-ledger-rule-18) (rule 18).
 
 The round-39 lane measured that every load grew an area creature's effect queue by its item-effect
 count (AR0602's Smoke Mephit 15 → 22 → 29, `ar0602.are` +1 848 B per cycle). Round 40 traced it to
@@ -230,7 +230,7 @@ slot) were still open then; all three are closed now (rounds 41, 43 and 42 — s
 
 ## 2026-12-16T20:05Z · Round 47 — CGR14-4 proven: BG1:EE relocates the biography strings, and the deviation stays
 
-[Audit](archive/audits/audit-round47-biography-strrefs-2026-12-16.md) · pins [`r2141-round47-biography-strrefs.test.js`](../../packages/engine/test/r2141-round47-biography-strrefs.test.js) · [character creation](mechanics/characters/character-creation.md) · [decisions](decisions.md) 2026-12-16 · the row stays below as **deviation kept, proven r2141**: both retail `dialog.tlk` files were read, and the oracle's numbers are the wrong labels on BG1:EE.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round47-biography-strrefs-2026-12-16.md) · pins [`r2141-round47-biography-strrefs.test.js`](../../packages/engine/test/r2141-round47-biography-strrefs.test.js) · [character creation](mechanics/characters/character-creation.md) · [decisions](decisions.md) 2026-12-16 · the row stays below as **deviation kept, proven r2141**: both retail `dialog.tlk` files were read, and the oracle's numbers are the wrong labels on BG1:EE.
 
 `GUIRECCommon.py` hardcodes one install's numbering — `BioStrRef = 33347` (`:318`), Clear
 `IsBG2OrEE ? 34881 : 18622` (`:345–349`), Revert `2240` (`:355`) — but a strref is _data_. In
@@ -246,7 +246,7 @@ install. Both installs are now pinned, data and labels.
 
 ## 2026-12-16T19:10Z · Round 46 — INV-8 fixed: the `Disabled` strref is unsigned (and unreachable in retail data)
 
-[Audit](archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md) · pins [`r2140-round46-inv8-strref-sentinel.test.js`](../../packages/engine/test/r2140-round46-inv8-strref-sentinel.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1910z--round-46--inv-8-fixed-and-measured-latent-the-disabled-strref-is-unsigned-moved-from-the-live-ledger-rule-18) as **fixed r2140** (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round46-inv8-strref-sentinel-2026-12-16.md) · pins [`r2140-round46-inv8-strref-sentinel.test.js`](../../packages/engine/test/r2140-round46-inv8-strref-sentinel.test.js) · [equipping effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1910z--round-46--inv-8-fixed-and-measured-latent-the-disabled-strref-is-unsigned-moved-from-the-live-ledger-rule-18) as **fixed r2140** (rule 18).
 
 `Actor::Disabled` (`Actor.cpp:10245–10262`) answers `fx->Parameter1` / `fx->IsVariable` — the
 unsigned words the effect was parsed from — and `Interface::CanUseItemType` compares that with
@@ -262,7 +262,7 @@ finds **zero** uses of opcode 260 (`CantUseItem`), 261 (`CantUseItemType`) or 29
 
 ## 2026-12-16T18:20Z · Round 45 — TRADE-STORES-6 closed: the row-sum law now has a pin of its own
 
-[Audit](archive/audits/audit-round45-bag-sell-sum-2026-12-16.md) · pins [`r2139-round45-bag-sell-sum.test.js`](../../packages/engine/test/r2139-round45-bag-sell-sum.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1820z--round-45--trade-stores-6-verified-and-pinned-the-row-sum-law-has-one-home-moved-from-the-live-ledger-rule-18) as **fixed r2107, pinned r2139** (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round45-bag-sell-sum-2026-12-16.md) · pins [`r2139-round45-bag-sell-sum.test.js`](../../packages/engine/test/r2139-round45-bag-sell-sum.test.js) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1820z--round-45--trade-stores-6-verified-and-pinned-the-row-sum-law-has-one-home-moved-from-the-live-ledger-rule-18) as **fixed r2107, pinned r2139** (rule 18).
 
 The row described the r2107 defect — the `Price *= Purchased` multiplier keyed on the
 current store being a container instead of the open righthand `Bag` (`GUISTORE.py:1226–1227`,
@@ -278,7 +278,7 @@ the inventory, where upstream moves no gold either.
 
 ## 2026-12-16T17:15Z · Round 44 — FOG21-F2 fixed: the fog masks are sized from the WED's cell counts
 
-[Audit](archive/audits/audit-round44-fog-map-size-2026-12-16.md) · pins [`r2138-round44-fog-map-size.test.js`](../../packages/engine/test/r2138-round44-fog-map-size.test.js) · [fog of war](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1715z--round-44--fog21-f2-fixed-the-fog-masks-are-sized-from-the-weds-cell-counts-moved-from-the-live-ledger-rule-18) as **fixed r2138** (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round44-fog-map-size-2026-12-16.md) · pins [`r2138-round44-fog-map-size.test.js`](../../packages/engine/test/r2138-round44-fog-map-size.test.js) · [fog of war](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1715z--round-44--fog21-f2-fixed-the-fog-masks-are-sized-from-the-weds-cell-counts-moved-from-the-live-ledger-rule-18) as **fixed r2138** (rule 18).
 
 `Map::FogMapSize` (`Map.cpp:711–717`) is `TMap->XCellCount * 2 + largefog` in both axes,
 and those counts are the WED overlays' `max(w)`/`max(h)` (`TileMap.cpp:125–132`).
@@ -299,11 +299,11 @@ every live mask equals `WED cells × 2 + 1`.
 
 ## 2026-12-16T16:40Z · Round 43 — SL39-F3 disproven: the area-animation order flip is `Map::AddAnimation`'s tie-break
 
-[Audit](archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1640z--round-43--sl39-f3-disproven-the-area-animation-order-flip-is-mapaddanimations-tie-break-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round43-area-animation-order-2026-12-16.md) · pins [`r2137-round43-area-animation-order.test.js`](../../packages/engine/test/r2137-round43-area-animation-order.test.js) · [ARE entities](mechanics/resources/are-entities.md) · [draw order](mechanics/presentation/draw-order.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1640z--round-43--sl39-f3-disproven-the-area-animation-order-flip-is-mapaddanimations-tie-break-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
 
 The round-39 lane saw AR0602's 30 animation records come back in a different order after a
 save and reload, and suspected the load's second `parseAreEntities` pass. That pass
-(`boot.js:8490–8497`) decodes the saved area and **discards** the result — it touches no map.
+(`boot.js:8494–8501`) decodes the saved area and **discards** the result — it touches no map.
 
 The real cause is the oracle's own insertion law. `Map::AddAnimation` (`Map.cpp:1588–1598`)
 scans from the front and stops at the first element whose `GetHeight()` is _not_ smaller,
@@ -323,7 +323,7 @@ real install over three load cycles.
 
 ## 2026-12-16T20:20Z · Round 42 — SL39-F4 disproven: the saved portraits are gated on the video driver
 
-[Audit](archive/audits/audit-round42-save-portraits-2026-12-16.md) · pins [`r2136-round42-save-portraits-pins.test.js`](../../packages/engine/test/r2136-round42-save-portraits-pins.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round42-save-portraits-2026-12-16.md) · pins [`r2136-round42-save-portraits-pins.test.js`](../../packages/engine/test/r2136-round42-save-portraits-pins.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t2020z--round-42--sl39-f4-disproven-the-saved-portraits-are-gated-on-the-video-driver-moved-from-the-live-ledger-rule-18) as **disproven** (rule 18).
 
 Re-measured on the same retail install: with a `Video` driver installed (what `Interface::InitVideo`
 does at boot, and what the browser host supplies), `copyPortrait(true)` answers a sprite and the slot
@@ -340,7 +340,7 @@ pinned.
 
 ## 2026-12-16T19:05Z · Round 41 — SL39-F2 closed: the loaded zoom is applied on entry
 
-[Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](found-issues-archive.md#2026-12-16t1905z--round-41--the-loaded-ee-zoom-is-applied-on-entry-moved-from-the-live-ledger-rule-18) (rule 18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · pins [`r2135-round39-f2-zoom-roundtrip.test.js`](../../packages/engine/test/r2135-round39-f2-zoom-roundtrip.test.js) · [save files](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16 · the row is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1905z--round-41--the-loaded-ee-zoom-is-applied-on-entry-moved-from-the-live-ledger-rule-18) (rule 18).
 
 The GAM's EE zoom was read into `Game.zoomLevel` and written back from the live control, but the
 entry step that hands it to the control — `Interface.cpp:876`, `gc->SetScalePercent(GetGame()->zoomLevel)`
@@ -355,7 +355,7 @@ by round 43 and round 42 (see the [verification history](found-issues-archive.md
 
 ## 2026-12-16T16:20Z · Round 39, save/load lane — four field findings, none fixed yet
 
-[Audit](archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round39-saveload-field-completeness-2026-12-16.md) · [save/load law](mechanics/persistence/save-files.md) · [decisions](decisions.md) 2026-12-16
 
 A read-only lane drove the port's real save/load path and diffed every persisted field. The
 consolidated report is committed (rule 20) before any fix; the probes stay gitignored under
@@ -368,7 +368,7 @@ the [verification history](found-issues-archive.md), newest first.
 
 ## 2026-12-16T14:40Z · Round 36 — the IWD2 journal's date arithmetic (no open rows)
 
-[Audit](archive/audits/audit-round36-iwd2-journal-date-2026-12-16.md) · pins [`r2129-round36-iwd2-journal-pins.test.js`](../../packages/engine/test/r2129-round36-iwd2-journal-pins.test.js) · [journal](mechanics/scripting/journal.md) · [decisions](decisions.md) 2026-12-16 · the row (`IWJ36-1`) is in the [verification history](found-issues-archive.md#2026-12-16t1440z--round-36--the-iwd2-journals-date-arithmetic-a-round-late-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round36-iwd2-journal-date-2026-12-16.md) · pins [`r2129-round36-iwd2-journal-pins.test.js`](../../packages/engine/test/r2129-round36-iwd2-journal-pins.test.js) · [journal](mechanics/scripting/journal.md) · [decisions](decisions.md) 2026-12-16 · the row (`IWJ36-1`) is in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1440z--round-36--the-iwd2-journals-date-arithmetic-a-round-late-moved-from-the-live-ledger-rule-18).
 
 Found by sweeping the port for truncating divisions under `GUIScripts/` (the Python-sourced layer, where `//` must floor) and comparing each hit with its oracle line: the IWD2 journal was the **second home** of the law round 33 fixed in bg2 — `Math.trunc` where Python floors, JS `%` where Python's remainder is non-negative. `HOUR 0` instead of `23` for a negative tick count. P4, same reachability as `JRN30-1`; fixed, pinned, and the mechanics page now names both homes.
 
@@ -379,7 +379,7 @@ The same round checked two further instrument families and found nothing, so a l
 
 ## 2026-12-16T14:05Z · Round 35 — the `ieWord`/`ieByte` parameter family, swept (no open rows)
 
-[Audit](archive/audits/audit-round35-parameter-casts-2026-12-16.md) · probe `grb-tmp/round35/sweep-params.mjs` · [verification history](found-issues-archive.md) · [decisions](decisions.md) 2026-12-16
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round35-parameter-casts-2026-12-16.md) · probe `grb-tmp/round35/sweep-params.mjs` · [verification history](found-issues-archive.md) · [decisions](decisions.md) 2026-12-16
 
 The family round 34c found by accident, swept on purpose: **52** oracle declarations name an `ieWord`/`ieByte` parameter, **82** port definitions answer to the same names, **76** carry no narrowing in their first lines, and after removing **58** name collisions (the port's own `draw`/`print`/`getResource`/`tryPickLock`-style overloads) **18 are the same law** — every one of them latent, none with a demonstrated reachable divergence. The full candidate table with a disposition per row is in the audit; no code changed, so no rows.
 
@@ -389,7 +389,7 @@ The family round 34c found by accident, swept on purpose: **52** oracle declarat
 
 ## 2026-12-16T13:20Z · Round 34, level-up lane — the THAC0 row namespace and three dead game arms (no open rows)
 
-[Audit](archive/audits/audit-round34-levelup-2026-12-16.md) · pins [`r2128-round34d-levelup-pins.test.js`](../../packages/engine/test/r2128-round34d-levelup-pins.test.js) · [progression](mechanics/characters/progression.md) · [decisions](decisions.md) 2026-12-16 · all seven rows (`LVL34-1`…`LVL34-7`) are in the [verification history](found-issues-archive.md#2026-12-16t1320z--round-34-level-up-lane--the-thac0-row-namespace-and-three-dead-game-arms-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round34-levelup-2026-12-16.md) · pins [`r2128-round34d-levelup-pins.test.js`](../../packages/engine/test/r2128-round34d-levelup-pins.test.js) · [progression](mechanics/characters/progression.md) · [decisions](decisions.md) 2026-12-16 · all seven rows (`LVL34-1`…`LVL34-7`) are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1320z--round-34-level-up-lane--the-thac0-row-namespace-and-three-dead-game-arms-moved-from-the-live-ledger-rule-18).
 
 11 278 probe points, 5 mismatched, seven findings: the defence's THAC0 row was read by name where the oracle reads row `Classes[1]-1` of the old class id (`LVL34-1`, P3, reachable on a shipped dual), all three `canLevelUp` game arms were dead for want of `opts` (`LVL34-4`, P3 — PST:EE is a declared target), and five transcription divergences with no demonstrated effect (the proficiency law's two homes, the HP order, the three level-stat writes, the news page's base flag).
 
@@ -401,7 +401,7 @@ The family round 34c found by accident, swept on purpose: **52** oracle declarat
 
 ## 2026-12-16T12:45Z · Round 34, thieving lane — three casts at the boundary (no open rows)
 
-[Audit](archive/audits/audit-round34-thieving-2026-12-16.md) · pins [`r2127-round34c-thieving-pins.test.js`](../../packages/engine/test/r2127-round34c-thieving-pins.test.js) · [thieving](mechanics/characters/thieving.md) · [decisions](decisions.md) 2026-12-16 · all three rows (`THF34-1`…`THF34-3`) are in the [verification history](found-issues-archive.md#2026-12-16t1245z--round-34-thieving-lane--three-casts-at-the-boundary-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round34-thieving-2026-12-16.md) · pins [`r2127-round34c-thieving-pins.test.js`](../../packages/engine/test/r2127-round34c-thieving-pins.test.js) · [thieving](mechanics/characters/thieving.md) · [decisions](decisions.md) 2026-12-16 · all three rows (`THF34-1`…`THF34-3`) are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1245z--round-34-thieving-lane--three-casts-at-the-boundary-moved-from-the-live-ledger-rule-18).
 
 8 790 probe points against the oracle transcription, 118 mismatched, three defects — every one a C++ conversion the port skipped at a boundary: `GetPlayerStat`'s `int64_t → int32_t` narrowing behind shop theft (`THF34-1`, P2, reachable: a wrapped-negative pickpocket stat stole), `DetectTrap`'s `int skill` parameter (`THF34-2`, P3, latent: the `>= 100` cap fired on a negative), and the `ieWord lockDifficulty` of both lock methods (`THF34-3`, P4, unreachable in retail content).
 
@@ -412,11 +412,11 @@ The family round 34c found by accident, swept on purpose: **52** oracle declarat
 
 ## 2026-12-16T12:10Z · Round 33 — the product before the division (no open rows)
 
-[Audit](archive/audits/audit-round33-stat-products-2026-12-16.md) · pins [`r2123-round33-pins.test.js`](../../packages/engine/test/r2123-round33-pins.test.js) · [integer law](mechanics/runtime/integer-law.md) · [decisions](decisions.md) 2026-12-16 · all five closed rows (`SP33-1`…`SP33-4` and the round-20 `C-F2`) are in the [verification history](found-issues-archive.md#2026-12-16t1210z--round-33--the-product-before-the-division-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round33-stat-products-2026-12-16.md) · pins [`r2123-round33-pins.test.js`](../../packages/engine/test/r2123-round33-pins.test.js) · [integer law](mechanics/runtime/integer-law.md) · [decisions](decisions.md) 2026-12-16 · all five closed rows (`SP33-1`…`SP33-4` and the round-20 `C-F2`) are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1210z--round-33--the-product-before-the-division-moved-from-the-live-ledger-rule-18).
 
 The family: a stat or EFF-parameter product that GemRB evaluates in `int`/`ieDword` (wrapping at 2^32) and the port evaluated as a float before dividing. Eight lines, four laws, **68 of 148** probe points divergent pre-fix and **148/148** after; `npm run check:ie-numbers` now holds the shape at a ratchet of zero, so the ninth cannot land.
 
-The round's second lane audited the journal end to end (4 967 assertion points against the mutation core, the GAM block, the bindings, the feedback line and the page's date/sort path) and closed two Python-isms: [`JRN30-1`](found-issues-archive.md#2026-12-16t1240z--round-33-journal-lane--two-python-isms-in-the-quest-log-moved-from-the-live-ledger-rule-18) (the date floors and takes a non-negative modulo where the port truncated, and `GetJournalEntry` hands the window a **signed** tick count) and `JRN30-2` (the chapter sentinel is `ieDword` all-ones, not `-1`).
+The round's second lane audited the journal end to end (4 967 assertion points against the mutation core, the GAM block, the bindings, the feedback line and the page's date/sort path) and closed two Python-isms: [`JRN30-1`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1240z--round-33-journal-lane--two-python-isms-in-the-quest-log-moved-from-the-live-ledger-rule-18) (the date floors and takes a non-negative modulo where the port truncated, and `GetJournalEntry` hands the window a **signed** tick count) and `JRN30-2` (the chapter sentinel is `ieDword` all-ones, not `-1`).
 
 The third lane audited morale, fear and breaking (251 277 points; the law is `pcf_morale`/`pcf_morale_break` plus the recovery tick, not the `MoraleCheck`/`MS_*` family a brief would look for) and closed three reads in the same family: a panic that the **unsigned** recovery test must keep (`MOR30-1`), a recovery tick that reads the base **signed** (`MOR30-2`), and `MoraleSet`'s PST delta, which reaches the script as an `unsigned long` (`MOR30-3`).
 
@@ -427,16 +427,16 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-18T23:40Z · Round 28 — one row left open (a store that does not exist)
 
-[Audit](archive/audits/audit-round28-windowpack-textlayout-cre-scriptslot-2026-12-18.md) · [teardown lane](archive/audits/audit-round28-teardown-retention-2026-12-18.md) · [interaction](mechanics/interface/interaction.md) · [decisions](decisions.md) 2026-12-18 · the fifteen closed rows are in the [verification history](found-issues-archive.md#2026-12-18t2130z--round-28--window-packs-text-layout-and-the-cre-writers-script-slot-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round28-windowpack-textlayout-cre-scriptslot-2026-12-18.md) · [teardown lane](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round28-teardown-retention-2026-12-18.md) · [interaction](mechanics/interface/interaction.md) · [decisions](decisions.md) 2026-12-18 · the fifteen closed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-18t2130z--round-28--window-packs-text-layout-and-the-cre-writers-script-slot-moved-from-the-live-ledger-rule-18).
 
-| id        | sev | port location                            | oracle cite                                                                                                | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | status |
-| --------- | --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| CACHE28-3 | P4  | `core/Interface.js` `destroyInterface()` | `core/Interface.cpp:695` `gamedata.reset();`; `core/GameData.h:267`; `~GameData` `core/GameData.cpp:38–46` | There is no canonical GameData store: `getGameData`/`setGameData` exist nowhere in `packages/engine/src`, so `~Interface`'s `gamedata.reset()` has no target. The port keeps GameData only inside the boot frame and `eng.gameData`, and the factory is emptied by the _cache's_ `dispose()` rather than by `~GameData`. No bytes hang on it any more (after `eng.dispose()` + dropping the handle the residual above the module baseline is +4.2 MB heap / +0.1 MB AB and `Game` is collectable — [teardown audit](archive/audits/audit-round28-teardown-retention-2026-12-18.md)), but the law is still unported: a GameData store is what would make it portable. | open   |
+| id        | sev | port location                            | oracle cite                                                                                                | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | status |
+| --------- | --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| CACHE28-3 | P4  | `core/Interface.js` `destroyInterface()` | `core/Interface.cpp:695` `gamedata.reset();`; `core/GameData.h:267`; `~GameData` `core/GameData.cpp:38–46` | There is no canonical GameData store: `getGameData`/`setGameData` exist nowhere in `packages/engine/src`, so `~Interface`'s `gamedata.reset()` has no target. The port keeps GameData only inside the boot frame and `eng.gameData`, and the factory is emptied by the _cache's_ `dispose()` rather than by `~GameData`. No bytes hang on it any more (after `eng.dispose()` + dropping the handle the residual above the module baseline is +4.2 MB heap / +0.1 MB AB and `Game` is collectable — [teardown audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round28-teardown-retention-2026-12-18.md)), but the law is still unported: a GameData store is what would make it portable. | open   |
 
 ### Verified clean in this round (one line each, so a later round need not re-audit)
 
 - **The Interface's member stores after a boot** — `getGame()`, `getGameControl()` and `getWindowManager()` all `null`, `timerCount()` 0, measured after the port's own teardown on a 1/3/6-area BG2:EE boot; the 193 MB that stayed live was one graph pinned by module-level boot closures, not a member the teardown forgot (CACHE28-1/2).
-- **The byte accounting after `eng.dispose()`** — boot 172.2 MB heap + 242.4 MB ArrayBuffers for a campaign + 3 areas, 41.2/0.2 MB after `dispose()` and dropping the handle against a 37.0/0.1 MB module baseline, `Game` collectable ([teardown audit](archive/audits/audit-round28-teardown-retention-2026-12-18.md)); re-measure, do not re-attribute.
+- **The byte accounting after `eng.dispose()`** — boot 172.2 MB heap + 242.4 MB ArrayBuffers for a campaign + 3 areas, 41.2/0.2 MB after `dispose()` and dropping the handle against a 37.0/0.1 MB module baseline, `Game` collectable ([teardown audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round28-teardown-retention-2026-12-18.md)); re-measure, do not re-attribute.
 
 ### Verified clean in round 32 (one line each, so a later round need not re-audit)
 
@@ -444,7 +444,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-18T18:00Z · Round 27 — three rows left open (two are work, one is a kept divergence)
 
-[Audit](archive/audits/audit-round27-screentext-options-cache-crewrite-worldtrigger-gameover-2026-12-18.md) · [interaction](mechanics/interface/interaction.md) · [save files](mechanics/persistence/save-files.md) · [game features](mechanics/runtime/game-features.md) · [decisions](decisions.md) 2026-12-18 · the thirteen closed rows are in the [verification history](found-issues-archive.md#2026-12-18t1800z--round-27--overhead-text-options-cache-teardown-cre-writer-world-triggers-game-over-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round27-screentext-options-cache-crewrite-worldtrigger-gameover-2026-12-18.md) · [interaction](mechanics/interface/interaction.md) · [save files](mechanics/persistence/save-files.md) · [game features](mechanics/runtime/game-features.md) · [decisions](decisions.md) 2026-12-18 · the thirteen closed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-18t1800z--round-27--overhead-text-options-cache-teardown-cre-writer-world-triggers-game-over-moved-from-the-live-ledger-rule-18).
 
 | id       | sev | port location                                          | oracle cite                                               | finding                                                                                                                                                                                                                                                                                                           | status                 |
 | -------- | --- | ------------------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
@@ -453,7 +453,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-17T10:45Z · Round 21 — four rows left open (one is a boot seam, not the fog code)
 
-[Audit](archive/audits/audit-round21-audio-fog-modals-2026-12-16.md) · [audio](mechanics/presentation/audio.md) · [fog](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-17 · six fixed rows are in the [verification history](found-issues-archive.md#2026-12-17t0715z--round-21--audio-fog-of-war-the-modal-stances-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round21-audio-fog-modals-2026-12-16.md) · [audio](mechanics/presentation/audio.md) · [fog](mechanics/world/fog-of-war.md) · [decisions](decisions.md) 2026-12-17 · six fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-17t0715z--round-21--audio-fog-of-war-the-modal-stances-moved-from-the-live-ledger-rule-18).
 
 | id     | sev | port location                         | oracle cite                                                                 | finding                                                     | status                |
 | ------ | --- | ------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------- |
@@ -461,7 +461,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-17T09:40Z · Round 20 — a kept deviation and two open rows
 
-[Audit](archive/audits/audit-round20-party-movement-effects-2026-12-16.md) · [party reform](../../packages/engine/test/r2110-round20-pins.test.js) · [pathfinding](mechanics/world/movement-and-pathfinding.md) · [decisions](decisions.md) 2026-12-17 · six fixed rows are in the [verification history](found-issues-archive.md#2026-12-17t0520z--round-20--party-membership-movement-the-high-traffic-opcodes-moved-from-the-live-ledger-rule-18) (`C-F2` was the sixth, fixed in round 33).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round20-party-movement-effects-2026-12-16.md) · [party reform](../../packages/engine/test/r2110-round20-pins.test.js) · [pathfinding](mechanics/world/movement-and-pathfinding.md) · [decisions](decisions.md) 2026-12-17 · six fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-17t0520z--round-20--party-membership-movement-the-high-traffic-opcodes-moved-from-the-live-ledger-rule-18) (`C-F2` was the sixth, fixed in round 33).
 
 | id         | sev | port location                                        | oracle cite                                                   | finding                                                                                                                                                                                                                                                                   | status                                                                                                                                                                                                                                                                                                                      |
 | ---------- | --- | ---------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -470,7 +470,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-17T08:05Z · Round 19 — one kept deviation and two portrait-sheet rows
 
-[Audit](archive/audits/audit-round19-doors-combat-sheets-2026-12-16.md) · [doors](mechanics/world/doors.md) · [decisions](decisions.md) 2026-12-17 · eight fixed rows are in the [verification history](found-issues-archive.md#2026-12-17t0340z--round-19--doors-and-travel-attack-rounds-the-character-sheets-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round19-doors-combat-sheets-2026-12-16.md) · [doors](mechanics/world/doors.md) · [decisions](decisions.md) 2026-12-17 · eight fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-17t0340z--round-19--doors-and-travel-attack-rounds-the-character-sheets-moved-from-the-live-ledger-rule-18).
 
 | id        | sev | port location                                                                             | oracle cite                                                      | finding                                                                                                                                                                                                                                                                                                                      | status                                                                 |
 | --------- | --- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -479,7 +479,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-17T06:20Z · Round 18 — three rows left open (two are the oracle's own TODOs)
 
-[Audit](archive/audits/audit-round18-dialog-piles-triggers-2026-12-16.md) · [containers](mechanics/items/inventory.md) · [journal](mechanics/scripting/journal.md) · [dialog](mechanics/scripting/dialog.md) · [decisions](decisions.md) 2026-12-17 · the two fixed rows are in the [verification history](found-issues-archive.md#2026-12-17t0110z--round-18--dialog-and-journal-state-containers-and-piles-triggers-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round18-dialog-piles-triggers-2026-12-16.md) · [containers](mechanics/items/inventory.md) · [journal](mechanics/scripting/journal.md) · [dialog](mechanics/scripting/dialog.md) · [decisions](decisions.md) 2026-12-17 · the two fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-17t0110z--round-18--dialog-and-journal-state-containers-and-piles-triggers-moved-from-the-live-ledger-rule-18).
 
 | id       | sev | port location                               | oracle cite                                                                                               | finding                                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------- | --- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -488,7 +488,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-17T05:15Z · Round 17 — three store rows left open (rule 11: re-read before changing)
 
-[Audit](archive/audits/audit-round17-virts-stores-thieving-2026-12-16.md) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-17 · thirteen fixed rows are in the [verification history](found-issues-archive.md#2026-12-16t2330z--round-17--every-skipped-virtual-the-store-session-and-the-thieving-skills-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round17-virts-stores-thieving-2026-12-16.md) · [commerce](mechanics/items/commerce.md) · [decisions](decisions.md) 2026-12-17 · thirteen fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t2330z--round-17--every-skipped-virtual-the-store-session-and-the-thieving-skills-moved-from-the-live-ledger-rule-18).
 
 | id  | sev | port location | oracle cite | finding | status |
 | --- | --- | ------------- | ----------- | ------- | ------ |
@@ -497,7 +497,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-16T19:40Z · Round 15 — the action queue's 1000-action cap, a kept deviation
 
-[Audit](archive/audits/audit-round15-reload-actions-areas-2026-12-16.md) · [action queue](mechanics/scripting/action-queue.md) · [decisions](decisions.md) 2026-12-16 · the ten fixed rows are in the [verification history](found-issues-archive.md#2026-12-16t1940z--round-15--the-reload-path-the-action-queue-and-area-scripts-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round15-reload-actions-areas-2026-12-16.md) · [action queue](mechanics/scripting/action-queue.md) · [decisions](decisions.md) 2026-12-16 · the ten fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1940z--round-15--the-reload-path-the-action-queue-and-area-scripts-moved-from-the-live-ledger-rule-18).
 
 | id      | sev | port location                                    | oracle cite              | finding                                                                                                                                                                                                                                                                                                                                                                               | status                                 |
 | ------- | --- | ------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -505,14 +505,14 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-16T18:30Z · Round 14 — the chargen biography strref, a recorded deviation
 
-[Audit](archive/audits/audit-round14-saveload-chargen-combat-2026-12-16.md) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows are in the [verification history](found-issues-archive.md#2026-12-16t1830z--round-14--the-saveload-windows-character-generation-and-combat-damage-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round14-saveload-chargen-combat-2026-12-16.md) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1830z--round-14--the-saveload-windows-character-generation-and-combat-damage-moved-from-the-live-ledger-rule-18).
 
 | id  | sev | port location | oracle cite | finding | status |
 | --- | --- | ------------- | ----------- | ------- | ------ |
 
 ## 2026-12-16T15:30Z · Round 13 — a kept spellbook deviation
 
-[Audit](archive/audits/audit-round13-records-spellbook-travel-2026-12-16.md) · [erase law](mechanics/magic/spellbook-and-learning.md#erase-and-the-index-it-removes-spbk-1-recorded-r2103) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows are in the [verification history](found-issues-archive.md#2026-12-16t1530z--round-13--world-map-travel-recordslevel-up-and-the-spellbook-moved-from-the-live-ledger-rule-18).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round13-records-spellbook-travel-2026-12-16.md) · [erase law](mechanics/magic/spellbook-and-learning.md#erase-and-the-index-it-removes-spbk-1-recorded-r2103) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1530z--round-13--world-map-travel-recordslevel-up-and-the-spellbook-moved-from-the-live-ledger-rule-18).
 
 | id     | sev | port location                                          | oracle cite                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                 |
 | ------ | --- | ------------------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -520,7 +520,7 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 
 ## 2026-12-16T02:30Z · Window destruction (GUI hotkey leak), dialog and inventory sweeps
 
-[Audit](archive/audits/audit-round7-destroy-dialog-inventory-2026-12-15.md) · [verification history](found-issues-archive.md#2026-12-16t0230z--window-destruction-the-gui-hotkey-leak-dialog-and-inventory) · [decisions](decisions.md) 2026-12-16
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round7-destroy-dialog-inventory-2026-12-15.md) · [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t0230z--window-destruction-the-gui-hotkey-leak-dialog-and-inventory) · [decisions](decisions.md) 2026-12-16
 
 The open row `KEYS-FOCUS-2` is closed: C++ deletes a window's control tree and every control's
 destructor runs, but the port had no destructor pass at all — `Button` and `View` had no
@@ -544,7 +544,7 @@ mutation-checked: 4 of 5 fail without `Button#dispose`).
 
 ## 2026-12-16T01:10Z · Save/load reload path, records window, item icons, GUI hotkeys
 
-[Audit](archive/audits/audit-round6-reload-stubs-2026-12-15.md) · [save/load law](mechanics/persistence/save-files.md#active-engine-loading-a-second-save-reload) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows plus `M3` are in the [verification history](found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round6-reload-stubs-2026-12-15.md) · [save/load law](mechanics/persistence/save-files.md#active-engine-loading-a-second-save-reload) · [decisions](decisions.md) 2026-12-16 · the seven fixed rows plus `M3` are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t0110z--saveload-reload-path-records-window-item-icons-gui-hotkeys).
 
 The owner reported that a **second** game load breaks — "something gets not initialized
 correctly or initialized 2 times", with Imoen leaving the party. The audit found the cause in
@@ -560,7 +560,7 @@ that slot produces — same roster (Imoen included, once), same gold, no stale `
 the reloaded game saves normally. `SetItemIcon` type 3 wiping the description icons, the records window's
 `LastPC` holding the party slot and the unclamped reputation are the remaining rows. Retention came back clean with
 measurements (see the audit's "verified clean" list); its one confirmed finding duplicated
-`KEYS-FOCUS-2` (closed in r2093 — see the [verification history](found-issues-archive.md#2026-12-16t0230z--window-destruction-the-gui-hotkey-leak-dialog-and-inventory)),
+`KEYS-FOCUS-2` (closed in r2093 — see the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t0230z--window-destruction-the-gui-hotkey-leak-dialog-and-inventory)),
 and the per-tick allocations are a GC-churn note, not a leak.
 
 **This row stays open** — recorded, not silently dropped:
@@ -571,7 +571,7 @@ and the per-tick allocations are a GC-churn note, not a leak.
 
 ## 2026-12-15T23:20Z · Party formation/follow, script triggers, music, movies, animation, modal states
 
-[Audit](archive/audits/audit-formation-triggers-music-movies-anim-modal-2026-12-15.md) · [formation law](mechanics/world/movement-and-pathfinding.md) · [audio](mechanics/presentation/audio.md) · [movies](mechanics/presentation/movies.md) · the fixed rows live in the [verification history](found-issues-archive.md#2026-12-15t2320z--party-formationfollow-script-triggers-music-movies-animation-modal-states).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-formation-triggers-music-movies-anim-modal-2026-12-15.md) · [formation law](mechanics/world/movement-and-pathfinding.md) · [audio](mechanics/presentation/audio.md) · [movies](mechanics/presentation/movies.md) · the fixed rows live in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t2320z--party-formationfollow-script-triggers-music-movies-animation-modal-states).
 
 Six first sweeps. Three P2s, and two of them are **shape** bugs rather than arithmetic:
 
@@ -607,7 +607,7 @@ settled.
 
 ## 2026-12-15T21:40Z · Stores and trade, world time, info points, keyboard focus, PST/IWD2 saves, scripted actions
 
-[Audit](archive/audits/audit-stores-time-input-saves-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · [integer law](mechanics/runtime/integer-law.md) · eight rows were fixed in the round that found them and live in the [verification history](found-issues-archive.md#2026-12-15t2140z--stores-and-trade-world-time-info-points-keyboard-focus-pstiwd2-saves-scripted-actions).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-stores-time-input-saves-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · [integer law](mechanics/runtime/integer-law.md) · eight rows were fixed in the round that found them and live in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t2140z--stores-and-trade-world-time-info-points-keyboard-focus-pstiwd2-saves-scripted-actions).
 
 Six readers, the fifth sweep. Two findings change what the player sees without any integer
 involved: the shopping pane quoted the **payout** side of the markup while the till charged
@@ -634,7 +634,7 @@ window) or latent behind malformed data.
 
 ## 2026-12-15T19:18Z · GUI dispatch and flow, host adapters, pathfinding, save round trip, dialog, chargen
 
-[Audit](archive/audits/audit-gui-flow-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1918z--gui-dispatch-and-flow-host-adapters-pathfinding-save-round-trip-dialog-chargen-guidlgcghost).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-gui-flow-2026-12-15.md) · [Event-space law](mechanics/interface/window-drawing.md#event-space-law--convert-exactly-once-inside-window) · fixed in the round that found it, so the rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t1918z--gui-dispatch-and-flow-host-adapters-pathfinding-save-round-trip-dialog-chargen-guidlgcghost).
 
 Six readers opened areas the four integer audits had left untouched. Two rows
 were reachable in ordinary play and both are interaction bugs, not maths:
@@ -659,7 +659,7 @@ oracle-explained save-field diffs. No row is open.
 
 ## 2026-12-16T00:00Z · Rendering, audio, game state, magic, animation, text
 
-[Audit](archive/audits/audit-render-audio-text-2026-12-16.md) · [Lighting law](mechanics/presentation/lighting.md#0-the-tint-is-a-copy) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-16t0000z--rendering-audio-game-state-magic-animation-text--six-more-sweeps-rndtxtmagaud).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-render-audio-text-2026-12-16.md) · [Lighting law](mechanics/presentation/lighting.md#0-the-tint-is-a-copy) · fixed in the round that found it, so the rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t0000z--rendering-audio-game-state-magic-animation-text--six-more-sweeps-rndtxtmagaud).
 
 Six areas the earlier sweeps had not opened. One P1, one P2, one P3, two P4s:
 
@@ -684,7 +684,7 @@ No row is open.
 
 ## 2026-12-15T17:18Z · Gameplay mechanics and the UI — six more sweeps
 
-[Audit](archive/audits/audit-mechanics-ui-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1718z--gameplay-mechanics-and-the-ui--six-more-sweeps-ui-int-111).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-mechanics-ui-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t1718z--gameplay-mechanics-and-the-ui--six-more-sweeps-ui-int-111).
 
 The owner asked for the same sweep applied to gameplay mechanics and the UI. Six
 read-only readers found two reachable defects and nine latent ones; one candidate
@@ -703,7 +703,7 @@ No row is open.
 
 ## 2026-12-15T18:20Z · The integer law — six sweeps, and one rule instead of per-site casts
 
-[Audit](archive/audits/audit-integer-law-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1820z--the-integer-law--six-sweeps-and-one-rule).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-integer-law-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t1820z--the-integer-law--six-sweeps-and-one-rule).
 
 After the first signedness round the owner asked for a _comprehensive_ answer rather than another patch list, so six read-only readers swept disjoint areas (importers + writers, stat storage, scripting, combat maths, GUI formatting, persistence). Eight further defects were filed and fixed — **ATTR-1 is P1**: opcode 54 and opcode 0's generic arm fed an `ieDword` effect parameter into C++'s `HandleFxBonus(int mod, …)`, so the shipped "THAC0 −4" / "AC −4" penalties (`0xFFFFFFFC` in `BLUN20.ITM` and 36 other files) became ±4.29e9: a weapon that could never miss, an armour nothing could hit. The rest: an unsigned `int bonus` in `HandleMainStatBonus`, the classic-BG1 gold arm, two maximum-HP percent products, two party-rank selectors (`WeakestOf`/`MostDamagedOf`), the PST record sheet's non-narrowing stat helper (`AC vs. Slashing` printed `-4294967294`), two dropped base-stat arguments in the same file, and an unsigned division in `ParseGameDate`.
 
@@ -713,7 +713,7 @@ The reported "strength 18 + 4 = 67" does **not** reproduce through the effect pa
 
 ## 2026-12-15T15:58Z · Signed/unsigned reads and comparisons (a reported "reversed armor class")
 
-[Audit](archive/audits/audit-signed-unsigned-2026-12-15.md) · [Equipment effects](mechanics/items/equipment-effects.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1558z--signedunsigned-reads-and-comparisons-a-reported-reversed-armor-class).
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md) · [Equipment effects](mechanics/items/equipment-effects.md) · fixed in the round that found it, so the rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t1558z--signedunsigned-reads-and-comparisons-a-reported-reversed-armor-class).
 
 **The report is disproven**: the item window prints the ITM's stored description, and BG2:EE's own `dialog.tlk` carries "Armor Class: 8 …" for _Leather Armor_ and "Armor Class: 3 …" for _Mail of the Dead +2_. AD&D armor class descends, so the mail (3) is the better armor and nothing is reversed — the whole effect-driven AC pipeline was re-verified against the oracle and real data (plate 3, chain 5, leather 8, ring +1 → 9).
 
@@ -721,7 +721,7 @@ The signedness sweep the report asked for found five real defects, all fixed and
 
 ## 2026-12-15T11:58Z · Green edges on ordinary Battle Axe icons
 
-[ICON-SCALE-1](found-issues-archive.md#2026-12-15t1158z--green-edges-on-ordinary-battle-axe-icons) was fixed in the [shared sprite scaler](mechanics/interface/control-drawing.md#green-edges-on-scaled-icons).
+[ICON-SCALE-1](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-15t1158z--green-edges-on-ordinary-battle-axe-icons) was fixed in the [shared sprite scaler](mechanics/interface/control-drawing.md#green-edges-on-scaled-icons).
 
 ## 2026-12-15T08:05Z · Agannazar's Scorcher and the casting glows drew their travel sprite unblended
 
@@ -739,7 +739,7 @@ Reported from a live BG2:EE boot: wheel-scrolling the message pane — during a 
 
 ## 2026-12-14T17:03Z · Six-area audit wave: load pipeline, parsers, mechanics, CHU, input, save/profiles
 
-[Load](archive/audits/audit-load-pipeline-2026-12-14.md) · [parsers](archive/audits/audit-binary-parsers-writers-2026-12-14.md) · [mechanics](archive/audits/audit-gameplay-mechanics-2026-12-14.md) · [CHU](archive/audits/audit-chu-gui-rendering-2026-12-14.md) · [input](archive/audits/audit-event-input-handlers-2026-12-14.md) · [save/profiles](archive/audits/audit-save-load-profiles-2026-12-14.md)
+[Load](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-load-pipeline-2026-12-14.md) · [parsers](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-binary-parsers-writers-2026-12-14.md) · [mechanics](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-gameplay-mechanics-2026-12-14.md) · [CHU](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-chu-gui-rendering-2026-12-14.md) · [input](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-event-input-handlers-2026-12-14.md) · [save/profiles](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-save-load-profiles-2026-12-14.md)
 
 Six readers each took one area over all four installs (BG2:EE, BG:EE, IWD:EE, PST:EE) and compared the port against
 the oracle line by line plus real corpora. Twelve rows were filed and all twelve are fixed in the round that found
@@ -776,7 +776,7 @@ whether the shipped CHUs intend global BAM frame indices (GemRB says cycle-relat
 
 ## 2026-12-14T15:54Z · CHU window census over the four EE installs
 
-[Audit](archive/audits/audit-ee-chu-census-2026-12-14.md) · `tools/chu-gallery.mjs` and `tools/chu-interact.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-chu-census-2026-12-14.md) · `tools/chu-gallery.mjs` and `tools/chu-interact.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
 
 EE-CHU-1 (PST:EE's default scrollbar) and EE-CHU-2 (an out-of-page MOS V2 block) are fixed and in
 the [verification history](found-issues-archive.md). Verified clean, do not re-audit: every window
@@ -787,7 +787,7 @@ row is open.
 
 ## 2026-12-14T15:16Z · Resource-parser census over the four EE installs
 
-[Audit](archive/audits/audit-ee-resource-census-2026-12-14.md) · `scripts/ee-census.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-resource-census-2026-12-14.md) · `scripts/ee-census.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
 
 EE-RES-2 (a short standalone `.EFF`), EE-RES-1 (PST:EE's `CRE V1.1`) and EE-RES-3 (an out-of-page
 PVR tile) are fixed and in the [verification history](found-issues-archive.md). Also verified clean:
@@ -800,7 +800,7 @@ IWD:EE's 77 out-of-page MOS blocks are EE-CHU-2's data, and page `0xFFFFFFFF` is
 
 ## 2026-12-14T10:46Z · PST:EE first boot — the classic pst profile meets EE-format data
 
-[Game profiles](mechanics/runtime/game-profiles.md) · [audit](archive/audits/audit-pstee-boot-2026-12-14.md).
+[Game profiles](mechanics/runtime/game-profiles.md) · [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-boot-2026-12-14.md).
 
 The owner added a PST:EE install and chose to start a `pstee` profile. Its formats are the EE
 engine's (CRE V1.0, ITM V1, GAM V2.0, PVRZ, `UI.MENU`) and its CHU packs are classic PST's.
@@ -949,7 +949,7 @@ cross-cutting universality pass. One P1 (the GAM writer refuses the IWD/IWD2/Gem
 upstream writes, so IWD2:EE cannot save), ten P2s (per-game identity for `iwd2ee`/`pstee`, an
 inert `GameType=auto`, a bypassed `gemrb.ini` mod path, the gamepad pointer, double modal
 dimming, `.bio` vs `.res`, and the two architectural risks) and no P0. Evidence, oracle spans
-and pinning-test ideas: [universal-engine review](archive/audits/audit-universal-engine-2026-12-14.md).
+and pinning-test ideas: [universal-engine review](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-universal-engine-2026-12-14.md).
 
 Fixed and disproven rows from this review moved to the [verification history](found-issues-archive.md) (UE wave, 2026-12-14): UE-RES-1, UE-PI-1, UE-PI-3, UE-RES-2, UE-WR-4, UE-PI-7, UE-HOST-1, UE-RES-6, UE-PI-5, UE-WR-1, UE-CB-1, the three reader gaps UE-RES-9–11 found while fixing UE-RES-1, and UE-SCR-3 (disproven).
 
@@ -966,7 +966,7 @@ Fixed and disproven rows from this review moved to the [verification history](fo
 | UE-CB-4   | P4       | saves · `core/Scriptable/Actor.js:3342–3346`                                                                   | `Actor.cpp:3314–3319`                                                       | The 3ed save path substitutes a DC-10 save for a missing effect where `Actor.cpp:3319` asserts; the deviation is unmarked.                                                                                                                                                                                                                                                                                                                            | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | UE-SCR-4  | P4       | actions · `core/GameScript/ActionLinks.js:869`, `ScriptTables.js:76`                                           | `GameScript.cpp:487–1120`                                                   | Two port-only dispatch keys (`playsoundthroughvoice`, `playdeadinterruptible`) drift an otherwise exact action table.                                                                                                                                                                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | UE-SCR-5  | P4       | ledger · —                                                                                                     | n/a (port addition)                                                         | The 150-file, 47.8k-LOC JS GUI-script layer has zero rows in any manifest, so `port-status.md` cannot state whether a GUI module is ported or verified.                                                                                                                                                                                                                                                                                               | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| UE-PI-4   | P3       | movies · `platform-web/src/video.js:96–131`, `apps/game/main.js:636`                                           | `core/MoviePlayer.cpp:41–94`, `plugins/VLCPlayer/VLCPlayer.cpp:28`          | The only host replaces `MoviePlayer::Play` with an `HTMLVideoElement` player and only ever requests `.wbm`; the ported VLC/MVE/BIK path is unreachable and classic cutscenes cannot play.                                                                                                                                                                                                                                                             | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| UE-PI-4   | P3       | movies · `platform-web/src/video.js:96–131`, `apps/game/main.js:637`                                           | `core/MoviePlayer.cpp:41–94`, `plugins/VLCPlayer/VLCPlayer.cpp:28`          | The only host replaces `MoviePlayer::Play` with an `HTMLVideoElement` player and only ever requests `.wbm`; the ported VLC/MVE/BIK path is unreachable and classic cutscenes cannot play.                                                                                                                                                                                                                                                             | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | UE-PI-6   | P4       | SDL proxy · `packages/sdl/src/SDL_render.js:433–436`                                                           | n/a (port addition)                                                         | Two SDL laws are not emulated: a NULL `dstrect` must centre the unscaled texture (the proxy stretches), and a zero-area clip rect must disable clipping.                                                                                                                                                                                                                                                                                              | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | UE-RES-5  | P3       | caches · `core/Streams/FileCache.js:30-36`                                                                     | `core/Streams/FileCache.cpp:20-43`                                          | The in-memory `CachePath` budget is 1 GiB — the same figure as the rule-19 heap cap — and an entry larger than the budget is deliberately kept.                                                                                                                                                                                                                                                                                                       | disproven 2026-12-19 — two premises fail. (1) The figure does not compete with the rule-19 cap: the cache holds `Uint8Array` bytes, which live outside the V8 old-space that `--max-old-space-size=1024` bounds and count only against the 4 GB tree ceiling of `mem-guard.mjs` (rule 22), so heap plus a full cache stays under it. (2) On the four target installs the budget is never approached: a scan of every `.bif` under `_blobs_/` (BG:EE 115, BG2:EE 216, IWD:EE 173, PST:EE 253) found 0 not starting `BIFFV1`, so no archive is inflated into CachePath and it holds only save-game extracts (areas and stores, kilobytes each). The budget only bites for classic BIFC data (the demo's 304 MB BIF), where keeping the oversized newest entry is required: `decompressBIFC` closes then reopens it (`BIFImporter.cpp:49–61`). |
 | UE-RES-7  | P3       | ledger · `plugins/CREImporter/CREImporter.js:7`, `plugins/GAMImporter/GAMImporter.js:7`                        | `plugins/CREImporter/CREImporter.cpp:452-471`                               | Generated `Readiness: 100% (verified)` headers and `filesystem-audit.md` claim blanket coverage for plugins that read 1 of 5 CRE versions and write 4 of 6 GAM versions.                                                                                                                                                                                                                                                                              | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -1032,13 +1032,13 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-13T16:05Z · Ranked object selection
 
-[Audit](archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
 
 _Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T15:50Z · Party banter and boredom
 
-[Audit and reproduction cases](archive/audits/audit-banter-2026-12-13.md).
+[Audit and reproduction cases](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-banter-2026-12-13.md).
 
 | id     | severity       | subsystem · port location                  | oracle cite                    | finding                                                                                                                                                                                                                                                                                           | status |
 | ------ | -------------- | ------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -1046,13 +1046,13 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-13T09:35Z · Script variable comparisons
 
-[Audit and reproduction cases](archive/audits/audit-script-variables-2026-12-13.md).
+[Audit and reproduction cases](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-script-variables-2026-12-13.md).
 
 _Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T04:29Z · Clock boundaries
 
-[Audit and reproduction cases](archive/audits/audit-clocks-2026-12-13.md).
+[Audit and reproduction cases](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-clocks-2026-12-13.md).
 
 | id    | severity | subsystem | port location       | oracle cite                     | finding                                                                                                                                                                                                                                                                                                                                                            | status     |
 | ----- | -------- | --------- | ------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
@@ -1060,7 +1060,7 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-13T04:20Z · Random stream portability
 
-[Native and port comparison](archive/audits/audit-random-stream-2026-12-13.md).
+[Native and port comparison](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-random-stream-2026-12-13.md).
 
 | id    | severity | subsystem | port location         | oracle cite   | finding                                                                                                                                                                                                                                                                                                                                                                                            | status     |
 | ----- | -------- | --------- | --------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
@@ -1068,7 +1068,7 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-13T04:16Z · Profiles and resting
 
-[Audit and probes](archive/audits/audit-profiles-and-rest-2026-12-13.md). The guarded cases need review before any parity change.
+[Audit and probes](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-profiles-and-rest-2026-12-13.md). The guarded cases need review before any parity change.
 
 | id     | severity | subsystem | port location                                | oracle cite                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | status     |
 | ------ | -------- | --------- | -------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
@@ -1079,7 +1079,7 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-12T22:16Z · Table reader boundaries
 
-[Audit and reproduction cases](archive/audits/audit-table-readers-2026-12-13.md). The IDS result revisits W17-S4-03 with the full stream path.
+[Audit and reproduction cases](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-table-readers-2026-12-13.md). The IDS result revisits W17-S4-03 with the full stream path.
 
 | id     | severity | port location                                            | oracle cite                                                     | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | status |
 | ------ | -------- | -------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -1088,7 +1088,7 @@ _Every row from this round is fixed and archived — see the [verification histo
 
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 
-See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
+See the [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
 (hidden Shaman class button, r2302) are fixed and [archived](found-issues-archive.md). IWE-5 is disproven (archived).
 
 | id    | severity | subsystem | port location               | oracle cite                                          | finding                                                                                                                                                                                                                                                                                                                                                                                                     | status                |
@@ -1097,7 +1097,7 @@ See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (charge
 
 ## 2026-12-11T14:30Z · boot order audit (r2281 review)
 
-See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md) and [mechanics/runtime/boot-order.md](mechanics/runtime/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
+See the [boot order audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-boot-order-2026-12-11.md) and [mechanics/runtime/boot-order.md](mechanics/runtime/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
 
 | id   | severity | subsystem | port location             | oracle cite                                                      | finding                                                                                                                                                                                                                                                                                                                                                   | status |
 | ---- | -------- | --------- | ------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -1105,7 +1105,7 @@ See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md) and [m
 
 ## 2026-12-11T10:25Z · BG:EE profile and area boot audit
 
-See the [BG:EE boot audit](archive/audits/audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
+See the [BG:EE boot audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
 
 | id    | severity | subsystem | port location                    | oracle cite                                           | finding                                                                                                                                                                                      | status |
 | ----- | -------- | --------- | -------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -1113,7 +1113,7 @@ See the [BG:EE boot audit](archive/audits/audit-bgee-boot-2026-12-11.md). Verifi
 
 ## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
 
-See the [IWD:EE UI and area audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
+See the [IWD:EE UI and area audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
 | id    | severity | subsystem | port location         | oracle cite                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                      | status |
 | ----- | -------- | --------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -1123,7 +1123,7 @@ See the [IWD:EE UI and area audit](archive/audits/audit-iwdee-ui-areas-2026-12-1
 
 Round 20 (`audit-review-2026-12-08.md`) ran the gates, every permanent soak against a retail BG2:EE
 install, the real host in a browser, and seven slice audits. Its fixed rows are in
-[the archive](found-issues-archive.md#2026-12-08--r2208--review-round-20-four-seams-a-player-could-feel-and-the-records-own-numbers).
+[the archive](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-08--r2208--review-round-20-four-seams-a-player-could-feel-and-the-records-own-numbers).
 What stays open is **documentation and pins**, not behaviour: the pages that describe the port are
 written against a tree that no longer exists, and several tests pin a shape rather than the law.
 
@@ -1152,7 +1152,7 @@ different offsets, and the third reference is silent.
 
 ## 2026-12-06 · r1821 — GameControl.cpp closes: one unwired seam, four stale spans (fixed)
 
-Phase-1 item 1.7 ([audit](archive/audits/audit-gamecontrol-2026-12-06.md) §5). 96 rows, **0 flags, 0 unresolved, 1
+Phase-1 item 1.7 ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-gamecontrol-2026-12-06.md) §5). 96 rows, **0 flags, 0 unresolved, 1
 folded**; depth 65.8 % of the file's 66.5 % ceiling (1950 body LOC of 2931), i.e. 98.9 % of reachable.
 GC-1/GC-2 moved to the archive; CIT-1 is the new open class.
 
@@ -1162,7 +1162,7 @@ GC-1/GC-2 moved to the archive; CIT-1 is the new open class.
 
 ## 2026-12-16T08:40Z · Round 11 — the journal a load orphaned (JRNL-STALE-1)
 
-Report: [`audit-round11-journal-dialog-2026-12-16.md`](archive/audits/audit-round11-journal-dialog-2026-12-16.md).
+Report: [`audit-round11-journal-dialog-2026-12-16.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round11-journal-dialog-2026-12-16.md).
 The journal/quest/dialog-state sweep (59 transcribed checks; mutation core 27/27, bindings + GAM
 round trip 32/32) found one P1: after any load, quest text went into an orphaned `Journal`, because
 `Game#reset()` builds a new one while the script runtime and the dialog handler captured the old
@@ -1176,7 +1176,7 @@ sort-caption hide stays as a recorded deviation.
 
 ## 2026-12-16T07:10Z · Round 10 — progression, rest, healing and fatigue
 
-Reports: [`audit-round10-progression-rest-2026-12-16.md`](archive/audits/audit-round10-progression-rest-2026-12-16.md).
+Reports: [`audit-round10-progression-rest-2026-12-16.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round10-progression-rest-2026-12-16.md).
 Two read-only sweeps; the counts that came back clean are listed there (117 progression vectors,
 118 rest assertions). One P4 was real and is fixed (R-02, moved to the archive). The reported
 "rest skips living members when anyone but the last is dead" was filed as R-01 and is **folded into
@@ -1193,7 +1193,7 @@ one home, not two.
 
 ## 2026-12-16T06:10Z · Round 9 — the melee round: swing → HP loss
 
-Report: [`audit-round9-combat-rounds-2026-12-16.md`](archive/audits/audit-round9-combat-rounds-2026-12-16.md).
+Report: [`audit-round9-combat-rounds-2026-12-16.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round9-combat-rounds-2026-12-16.md).
 The whole path from `PerformAttack` to `Die()` read against the oracle, with seven probes; the clean
 areas carry counts there (5213 tick comparisons, 1404 resistance vectors, 256/256 `maximum_values`,
 15/15 hit-law arms). **One P1 was found and fixed** (M-12, a signed damage bonus — moved to the
@@ -1206,7 +1206,7 @@ clean, 2 were M-12.
 
 ## 2026-12-16T05:05Z · Round 9 — doors, area transitions and travel
 
-Report: [`audit-round9-doors-travel-2026-12-16.md`](archive/audits/audit-round9-doors-travel-2026-12-16.md).
+Report: [`audit-round9-doors-travel-2026-12-16.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round9-doors-travel-2026-12-16.md).
 261 probe comparisons (each against a transcription of the C++ body, never against the port's own
 constants), 6 oracle bodies per law plus 19 read line by line; **1 mismatch** (WALK-1), fixed in r2098
 and moved to [`found-issues-archive.md`](found-issues-archive.md) with its pin.
@@ -1222,7 +1222,7 @@ Two read-only audits, both run against the oracle with probes: `core/Projectile*
 same-named port method; 900 `.pro` records over four installs, 0 parse failures), and
 `core/Spellbook.js` + the spell-selection UI (44 probe assertions, 0 mismatches; the
 real `GUICG.chu` parsed and window 7 instantiated read-only on BG2:EE). Report:
-[`audit-round8-spellbook-projectiles-2026-12-16.md`](archive/audits/audit-round8-spellbook-projectiles-2026-12-16.md).
+[`audit-round8-spellbook-projectiles-2026-12-16.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round8-spellbook-projectiles-2026-12-16.md).
 
 | id  | Sev | Port location | Oracle cite | Finding | Status |
 | --- | --- | ------------- | ----------- | ------- | ------ |

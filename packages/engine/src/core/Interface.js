@@ -1795,7 +1795,7 @@ function configText(whitelist, dictionary) {
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6478/7296 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6482/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;

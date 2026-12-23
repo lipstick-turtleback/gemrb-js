@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Archive-index gate (AGENTS.md rule 7: "docs ride the code").
 //
-// `docs/engine/archive/` keeps 280 pages of history, and its README is the only way in: a
+// `docs/engine/archive/` keeps the pages of history, and its README is the only way in: a
 // report nobody indexes is a report nobody cites. In wave 14 that index drifted **twice in
 // one wave** — six root pages and thirteen `audit-*` reports that predate the date-naming
 // convention were sitting in the tree with no row at all, cited by decisions.md and by the
@@ -29,7 +29,7 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** The one tree the gate owns. */
 export const ARCHIVE = "docs/engine/archive";
 /** A run this small means the walk broke, not that the archive emptied. */
-export const FLOOR = 200;
+export const FLOOR = 30;
 
 /** Every markdown page under the archive, archive-relative, `/`-separated. */
 export function archivePages(root = ROOT) {

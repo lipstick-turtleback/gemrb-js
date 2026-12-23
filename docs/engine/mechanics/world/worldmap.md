@@ -250,5 +250,5 @@ distances, 2560/2560 link-status cells and 512/512 destination dictionaries from
 actor-field delta of an area change (`GSUtils.cpp:1386–1418` + `Map.cpp:1742/2588` +
 `Actor.cpp:5080–5093`). The old area is _not_ dropped at the moment of the change: it takes one
 final no-PC script pass and is `DelMap`'d once `GameControl::ChangeMap` retargets.
-[Audit](../../archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
+[Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../../packages/engine/test/r2114-round24-pins.test.js)

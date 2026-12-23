@@ -1,8 +1,0 @@
-# Random stream comparison, 2026-12-13
-
-The source baseline was 288a9e63. GemRB uses thread-local mt19937_64 with standard-library bounded draws. The port selects one particular interval mapping. Compare raw words first and reseed before each bounded comparison. No engine changes.
-
-- **RNG-1.** With seed 5489, the first eight selected checkpoints through word 10000 agree between the port and a standalone C++17 probe using libc++ 220106. Five uniform draws on [1,20] after reseeding give 7, 19, 13, 2, 7 in this library and 16, 6, 15, 19, 1 in the port. The C++ probe instantiated the library types used by GemRB. No GemRB or retail binary was run. This is a portability difference, with no change to the chosen reference platform implied.
-- A synthetic source returning only unsigned 64-bit maximum caused both libc++ bernoulli_distribution(1.0) and the port's randPct(1) to return false. Rounding the word to binary64 before division matters. An independent finite input of maximum then zero tested the port's integer rejection path.
-- The [executable comparison](../../mechanics/runtime/random-draws.md) reproduced the two d20 sequences and the eight raw checkpoints. A read-only scan of the four installed TRIGGER.IDS tables agreed on numeric IDs 0x4047 through 0x4049. No evidence of the original retail generator follows from those IDs.
-- The tick chapter still routed readers to retired simulation files. Current owners are GlobalTimer.js, Game.js, Map.js and Scriptable.js. The historical note about missing clock and music work predates the current Game.updateScripts and GlobalTimer implementations.

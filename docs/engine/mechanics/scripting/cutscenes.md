@@ -108,7 +108,7 @@ The [installed-data test](../../../tests/scripting/cutscenes.bg2ee.test.js) load
 
 ### Archive cross-check
 
-Physical BCS record counts from the [audit](../../archive/audits/audit-cutscenes-2026-12-13.md). Start columns partition opcode 120 by integer zero. Counts are static occurrences across all indexed scripts, including mutually exclusive paths.
+Physical BCS record counts from the [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-cutscenes-2026-12-13.md). Start columns partition opcode 120 by integer zero. Counts are static occurrences across all indexed scripts, including mutually exclusive paths.
 
 | Installation | Start 0 | Start 1 | Enter 121 | Exit 122 | ID 127 | Breakable 387 | Broken 235 |
 | ------------ | ------: | ------: | --------: | -------: | -----: | ------------: | ---------: |

@@ -294,7 +294,7 @@ both), `CHAN03` equips `p2=16 p1=3` plus `p1=2` on slashing (⇒ 1) and `p1=-2` 
 because `ReverseToHit=1` for BG2 makes a positive per-type payload an improvement. Real-data totals
 through the ported handler chain: plate **3**, chain **5**, leather **8**, ring of protection +1
 **9**, `SPWI114` shield **4** (**2** vs missile). Audit:
-[`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
+[`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
@@ -422,7 +422,7 @@ Port answers:
   The HP paths that already folded (`Actor.js:4494–4596`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
-  [`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
+  [`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 9. Host-side presentation (deviations)
 
@@ -574,7 +574,7 @@ census of opcode 173 is **exactly three records** — one in each of
 `[featuresOffset, extHeadersOffset)` for rings), all
 `p1=100 p2=0 timing=INSTANT_WHILE_EQUIPPED(2) duration=0` → poison-immune
 rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by the
-sim-era fixture recorded in [the item archive](../../archive/item-sim-and-host-views.md).
+sim-era fixture recorded in [the item archive](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/item-sim-and-host-views.md).
 The live `itm-decode.test.js` covers the equipping-block decode and
 `boot-equipping.test.js:87–100` the real-disc equip → unequip queue. Opcode 25 and 11
 have zero users in the demo. `fxopcodes.test.js` covers the live port with

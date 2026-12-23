@@ -2773,7 +2773,7 @@ an AR1512 quest item moved into its target container.
 
 ## 2026-11-10 — round 79: player body and normal campaign start
 
-The [feature audit](../audits/feature-audit.md) sets the playability order.
+The [feature audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md) sets the playability order.
 Chromium showed the synthetic PC as a green dot at the AR0602 travel exit
 even though the resolver could decode both human bodies. The player now
 uses the shared feet-Y sorted body pass, stance, facing and BAM hotspot

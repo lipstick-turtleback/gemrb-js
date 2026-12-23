@@ -145,7 +145,7 @@ window state. A missing behaviour is fixed in the proxy, never in the driver.
 
 The canvas-2D and Pixi drivers that once implemented this native half directly, with a
 host-written input path of their own, were retired in r2324
-([audit](archive/audits/audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
+([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
 
 ### audio
 

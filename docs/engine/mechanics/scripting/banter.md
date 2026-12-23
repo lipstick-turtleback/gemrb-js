@@ -159,7 +159,7 @@ The shared GemRB tables are unhardcoded/shared/banttimg.2da and comment.2da. The
 | BG2:EE    | 600 / 10 / 150 / 25                                                   | 24 × 24  | 21, FILE and 25FILE             |
 | IWD:EE    | 600 / 0 / 150 / 0                                                     | 24 × 24  | 21, FILE and 25FILE             |
 
-In each indexed matrix there are 358 zeros, 105 insults, 67 compliments and 46 specials. These are counts of raw fields, independent of whether any party can reach them. IWD:EE's indexed zero probability rejects every [1,100] draw **when that table wins resource resolution**. The BG2 demo contains INTERACT and INTERDIA even though it lacks its own timing table. None of these four KEYs supplied COMMENT or VCREMAP. Consult [resource search](../resources/resource-search.md) before inferring the effective tables. See the [audit](../../archive/audits/audit-banter-2026-12-13.md) for reproduction.
+In each indexed matrix there are 358 zeros, 105 insults, 67 compliments and 46 specials. These are counts of raw fields, independent of whether any party can reach them. IWD:EE's indexed zero probability rejects every [1,100] draw **when that table wins resource resolution**. The BG2 demo contains INTERACT and INTERDIA even though it lacks its own timing table. None of these four KEYs supplied COMMENT or VCREMAP. Consult [resource search](../resources/resource-search.md) before inferring the effective tables. See the [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-banter-2026-12-13.md) for reproduction.
 
 ## Deterministic trace
 

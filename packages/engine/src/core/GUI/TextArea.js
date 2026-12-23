@@ -624,16 +624,23 @@ export class TextArea extends Control {
 				// TextArea.cpp:470–502 — the first non-space glyph becomes a cap
 				// span with the glyph's own dimensions. Tall initials reserve
 				// three extra pixels so wrapped text clears the glyph.
+				// Port deviation (rule 25; CAPLINE-1): upstream calls every glyph above the line height
+				// tall. An outline font's G can be one pixel over it, and then the first letters of
+				// the next lines were laid out beside it. Up to half a line over counts as a normal one.
 				const textpos = text.search(/[^\n\t\r ]/u);
 				if (textpos !== -1) {
 					this.textContainer.appendText(text.slice(0, textpos));
 					const glyph = this.capsFont.getGlyph(text.charCodeAt(textpos));
-					const gutter = glyph.size.h > this.lineHeight() ? 3 : 0;
+					const line = this.lineHeight();
+					const tall = glyph.size.h > line * 1.5;
 					this.textContainer.appendTextStyled(
 						text.slice(textpos, textpos + 1),
 						this.capsFont,
 						{ fg: this.colors.initials, bg: this.colors.background },
-						new Size(glyph.size.w + gutter, glyph.size.h),
+						new Size(
+							glyph.size.w + (tall ? 3 : 0),
+							tall ? glyph.size.h : Math.min(glyph.size.h, line),
+						),
 					);
 					this.textContainer.appendText(text.slice(textpos + 1));
 				} else {

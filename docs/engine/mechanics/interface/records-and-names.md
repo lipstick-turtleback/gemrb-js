@@ -76,7 +76,7 @@ on purpose and stay.
 `ClearBiographyPress` and the Clear/Revert captions are a **recorded deviation** (CGR14-4, `r2141`):
 BG:EE moved those strrefs, and the port maps them per install while the oracle hard-codes 33347 /
 `34881|18622` / 2240 for every game. Do not "restore" the oracle's numbers — see
-[the strref audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
+[the strref audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round47-biography-strrefs-2026-12-16.md).
 
 ## The four statistics boxes of the Inventory and Record windows
 
@@ -159,7 +159,7 @@ of the source tree: the eight repaired sites by exact expression, then no GUI sc
 `getName()` into a short-name label again. `packages/engine/test/r1720-python-bindings-gui.test.js`
 already pins the four arms of `GemRB.GetPlayerName` itself; the real-data evidence for the label
 (the short/long pair on window 2 of the shipped `GUIREC.chu`) is in
-[the records audit](../../archive/audits/audit-round53-records-2026-12-16.md).
+[the records audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round53-records-2026-12-16.md).
 
 ## The appearance page starts at the character's own portrait
 

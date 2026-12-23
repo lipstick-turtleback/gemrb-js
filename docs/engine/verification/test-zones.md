@@ -35,7 +35,7 @@ script. Serve the install with `GRB_DEV_GAME=<IWD:EE root> npm run dev -- 8095` 
 the port as its first argument (`scripts/server.mjs:22`) and there is no launch entry in the tree —
 then open `http://127.0.0.1:8095/?game=/game&debug=1&area=<AREA>`. Since r2275 the install boots
 as `iwdee` (page title "Icewind Dale EE"); the list below was first checked as `bg2ee`. Details:
-[IWD:EE UI and area audit](../archive/audits/audit-iwdee-ui-areas-2026-12-11.md).
+[IWD:EE UI and area audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-iwdee-ui-areas-2026-12-11.md).
 
 | area   | actors / doors / containers / regions | use it for                                                    |
 | ------ | ------------------------------------- | ------------------------------------------------------------- |
@@ -83,7 +83,7 @@ Siege of Dragonspear ships unextracted as `dlc/sod-dlc.zip` and is not mounted
 
 Serve with `GRB_DEV_GAME=<BG:EE root> npm run dev -- 8096` and open
 `http://127.0.0.1:8096/?game=/game&debug=1&area=<AREA>`. Details:
-[BG:EE boot audit](../archive/audits/audit-bgee-boot-2026-12-11.md).
+[BG:EE boot audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-bgee-boot-2026-12-11.md).
 
 | Area   | Actors / doors / containers / regions | Use it for                                                 |
 | ------ | ------------------------------------- | ---------------------------------------------------------- |

@@ -76,7 +76,7 @@ opaque terrain reads half blue. Pinned by the pixel results of
 `packages/engine/test/r2334-ee-water-grey.test.js`, by `rendering.water.test.js` (every
 cell of the table above, the branch predicate — `format.Bpp > 1`, a slot-1 animation,
 `LAYERED_WATER_TILES` — and the three blits with their flags), and checked live in AR0300. Records: WATER-1,
-[audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
+[audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
 
 ## Grey and sepia (pause, Time Stop, dreams)
 
@@ -153,7 +153,7 @@ with the same formula while the effect is on, and drops the twin as soon as the 
 ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
 `packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
-[audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
+[audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
 
 ## Creature shadows
 
@@ -340,4 +340,4 @@ rays and palette copies no longer allocate per cell, vertex or sample (r2190), a
 The blit path keeps upstream's stack values as reused driver-owned rects (r2187). A frozen world frame
 allocates about 0.39 MB, down from 3.0 MB, and live churn fell from about 100 to 36 MB/s; the p95 frame time
 did not change. Measurements are in the
-[render performance audit](../../archive/audits/audit-render-perf-2026-12-19.md).
+[render performance audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-render-perf-2026-12-19.md).

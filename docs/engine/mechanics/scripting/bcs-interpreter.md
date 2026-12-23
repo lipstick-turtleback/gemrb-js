@@ -277,7 +277,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were re-pointed at engine code on 2026-12-13 and again in wave 10, which still found five of the sim's module names in them (`movable.js`, `pathfinder.js`, `script-triggers.js`, `script-actions.js`, plus `thieving.js` for the disarm verb); the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
+Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were re-pointed at engine code on 2026-12-13 and again in wave 10, which still found five of the sim's module names in them (`movable.js`, `pathfinder.js`, `script-triggers.js`, `script-actions.js`, plus `thieving.js` for the disarm verb); the replaced sim remarks are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
 
 - [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
@@ -599,7 +599,7 @@ of their hold windows, which is why the engine's `attackCore` (`core/GameScript/
 the AC_NO_SOUND war cry (`playWarCry`). Tests:
 `r1392-attackcore-rule12-logs.test.js`, `r1427-attackcore-guard-log.test.js`. The
 round-65 sim deviation list and its disc pins are
-[archived](../../archive/bcs-interpreter-sim-remarks.md).
+[archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/bcs-interpreter-sim-remarks.md).
 
 ## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (rounds 69–71, landed)
 
@@ -1454,7 +1454,7 @@ See `setMarkedSpell` in `GSUtils.js` and `packages/engine/test/action-links-bit-
 The [IDS symbol table contract](../resources/ids-symbols.md) defines parsing,
 duplicates, prototype keys, ordered access and missing values. Use GetValue for a
 first exact symbol or numeric match. FindString instead returns the last matching
-prefix position. Check the [reader audit](../../archive/audits/audit-table-readers-2026-12-13.md)
+prefix position. Check the [reader audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-table-readers-2026-12-13.md)
 before assuming that a tab-separated registration is unavailable.
 
 **Consequence for name comparisons.** A resref taken from a table is a

@@ -1,7 +1,7 @@
 // r2066 pins: every `svc.<name>` a GUI script reads must exist on the facade a boot hands it —
 // including the `svcInner.`/`svc2.` aliases of the same bag (r2210, R20-TEST-02).
 //
-// The facade is two layers (boot.js:5916 + installPythonBindings, GUIScript.js:4529): the camelCase
+// The facade is two layers (boot.js:5920 + installPythonBindings, GUIScript.js:4529): the camelCase
 // seams, then the upstream Python binding names of GemRBMethods[] (GUIScript.cpp:12810-13136). GUI
 // scripts must call the *upstream* name; a camelCase name the facade does not define is a TypeError
 // on the window path that uses it, and the unit suite cannot see it because each GUI-script test

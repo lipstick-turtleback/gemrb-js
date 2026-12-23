@@ -164,6 +164,31 @@ test("TextArea reserves the authored drop cap height and gutter when lines wrap"
 	assert.deepEqual(draws, [[7, 22]], "draws the full glyph while keeping the gutter empty");
 });
 
+test("a first letter one pixel above the line height leaves the lines below it alone (CAPLINE-1)", () => {
+	const font = new Font(null, 13, 10);
+	for (const chr of ": abcdefghijklmnopqrstuvwxyzMEF")
+		font.createGlyphForCharSprite(chr.charCodeAt(0), { Frame: { w: 5, h: 11, y: 10 } });
+	const initials = new Font(null, 14, 11);
+	for (const [chr, h] of [
+		["G", 14], // BG2:EE's NORMAL beside TOOLFONT, as measured in the browser
+		["R", 12],
+		["C", 12],
+	])
+		initials.createGlyphForCharSprite(chr.charCodeAt(0), { Frame: { w: 10, h, y: 11 } });
+	const area = new TextArea(new Region(0, 0, 200, 90), font, initials);
+	for (const line of ["Gender: Male\n", "Race: Elf\n", "Class: Fighter\n"]) area.appendText(line);
+	const caps = area.textContainer.layout.filter(({ content }) => content.layoutFont() === initials);
+	assert.deepEqual(
+		caps.map(({ regions: [{ region }] }) => [region.x, region.y, region.w]),
+		[
+			[0, 0, 10],
+			[0, 13, 10],
+			[0, 26, 10],
+		],
+		"every first letter starts its own line",
+	);
+});
+
 test("markup keeps the text background and swaps font and color inside cap tags", () => {
 	const font = new Font(null, 10, 8);
 	const initials = new Font(null, 14, 10);

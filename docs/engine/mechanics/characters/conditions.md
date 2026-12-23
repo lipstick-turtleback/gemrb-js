@@ -39,7 +39,7 @@ pins the two laws that decide what a condition _does_: the
 `Map::UpdateScripts` HELPLESS skip (and the state-override and 3ed-race-190
 exemptions) and the Sleep/Awaken asymmetry — op 39 writes both bits, Awaken
 clears only the sleep bit. The retired
-sim's port notes for this page are [archived](../../archive/conditions-sim-port.md).
+sim's port notes for this page are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/conditions-sim-port.md).
 
 ## State:Stun, op 45 (`0x2d`, effects.ids:47; FXOpcodes.cpp:2397)
 

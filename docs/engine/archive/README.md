@@ -1,90 +1,25 @@
 # Historical engine documents
 
-These snapshots preserve the context and evidence behind earlier porting
-rounds. Current work lives in [port status](../port-status.md); the living
-decision log is [decisions.md](../decisions.md).
+Older decisions, and the few old plans that current pages still use. Current work lives in
+[port status](../port-status.md); the living decision log is [decisions.md](../decisions.md).
 
-## Specification history
+## Cleared on 2026-12-23
 
-- [BG2:EE research draft and assessment](bg2ee/README.md) including the original candidate vectors
-- [Verification history](../found-issues-archive.md) and [open findings](../found-issues.md)
+The audit reports, the notes on the retired simulation and web host, and the first research draft were removed:
+their findings are fixed or recorded in the [mechanics pages](../mechanics/index.md) and in
+[open findings](../found-issues.md). Git keeps them all. Browse the [last full version](https://github.com/lipstick-turtleback/gemrb-js/tree/eb7337ec3/docs/engine/archive),
+or read one with `git show eb7337ec3:docs/engine/archive/audits/<name>.md`. A comment that names a file under
+`audits/` means that version.
 
-### Review bundles
+A new audit still starts as a file, `audits/audit-<topic>-<date>.md` (rule 20). Remove it once its findings are
+fixed or have a row in [open findings](../found-issues.md).
 
-Each summary sits beside its folder of supporting reports.
+## Plans still in use
 
-- [audit-universal-engine-2026-12-14](audits/audit-universal-engine-2026-12-14.md) · [supporting reports](audits/audit-universal-engine-2026-12-14/)
-- [audit-code-review-wave15-2026-12-06](audits/audit-code-review-wave15-2026-12-06.md) · [supporting reports](audits/audit-code-review-wave15-2026-12-06/)
-- [audit-parity-2026-12-05](audits/audit-parity-2026-12-05.md) · [supporting reports](audits/audit-parity-2026-12-05/)
-- [audit-parity-wave14-2026-12-05](audits/audit-parity-wave14-2026-12-05.md) · [supporting reports](audits/audit-parity-wave14-2026-12-05/)
-- [audit-parity-wave16-2026-12-06](audits/audit-parity-wave16-2026-12-06.md) · [supporting reports](audits/audit-parity-wave16-2026-12-06/)
-- [audit-parity-wave17-2026-12-08](audits/audit-parity-wave17-2026-12-08.md) · [supporting reports](audits/audit-parity-wave17-2026-12-08/)
-- [audit-parity-wave18-2026-12-08](audits/audit-parity-wave18-2026-12-08.md) · [supporting reports](audits/audit-parity-wave18-2026-12-08/)
-- [audit-parity-wave19-2026-12-08](audits/audit-parity-wave19-2026-12-08.md) · [supporting reports](audits/audit-parity-wave19-2026-12-08/)
-- [audit-review-2026-12-08](audits/audit-review-2026-12-08.md) · [supporting reports](audits/audit-review-2026-12-08/)
-
-## Plans and audits
-
-- [Early implementation plan](implementation-plan.md)
-- [Full-port roadmap: waves and the per-file loop](full-port-roadmap.md) — superseded as the active priority by the [boot plan](../plans/boot-plan.md) (owner pivot, 2026-11-16); kept for the completeness contract
-- [Finish the port one dependency slice at a time](remaining-port-plan.md) — the per-round slice procedure the [remaining-parts plan](../remaining-parts-plan.md) still cites
-- [Early web UI logic and hints](archive-web-ui-hints.md) (round 936; the Preact host was retired in round 913)
-- [Core → engine absorption audit](core-absorption-audit.md) (2026-11-17 status snapshot)
-- [Constant-table correctness audit](correctness-audit.md) (2026-11-12, round 230)
-- [Test memory report](test-memory-report.md) — superseded by r1623; these peak-RSS figures predate the GUIDict/inflate/BIFC fixes
+- [Full-port roadmap](full-port-roadmap.md): the per-file loop and what counts as complete
+- [Finish the port one slice at a time](remaining-port-plan.md): the procedure the [remaining-parts plan](../remaining-parts-plan.md) follows
 - [Desktop gameplay gap review](gameplay-gap-review.md)
-- [Format and fixture coverage audit](format-coverage.md)
-- [BG2 renderer migration to PixiJS v8](pixi-renderer-plan.md) (2026-11-28; the separate drivers were retired in r2324)
-- [Earlier gameplay coverage table](mechanics-coverage.md)
-- [Original demo-route and subsystem audit](audits/feature-audit.md)
-- [Pending CHU and performance parity review](audits/audit-pending-gemrb-parity-2026-12-02.md) (2026-12-02; the gameplay differences left open beside the CHU census and the memory follow-up)
-- [Ability-roll audit](audits/audit-ability-rolls-2026-12-12.md) (2026-12-12; the two synchronous freezes `GUICG4.js` inherited)
-- [Thieving host seam in the retired sim](thieving-sim-host-seam.md)
-- [Modal states in the retired sim](modal-states-sim-port.md) (rounds 279–290)
-- [Avatar resolution in the retired web host](avatar-web-host-integration.md) (2026-11-08)
-- [Door art in the retired web host](doors-web-host-art.md) (round 73)
-- [Click interaction in the retired sim](interaction-sim-menus.md) (to round 74)
-- [Item handling in the retired sim and web host](item-sim-and-host-views.md) (to round 77)
-- [Stat modifiers: sim-era deviation list and RefreshEffects port notes](stat-modifiers-sim-notes.md) (rounds 16–303, retired `@grb/sim`)
-- [BCS script execution: retired-sim port remarks](bcs-interpreter-sim-remarks.md) (BCS §8–21, retired `@grb/sim`)
-- [Condition states: retired-sim port notes](conditions-sim-port.md) (rounds 239–269, retired `@grb/sim`)
-- [Spell:Cast (op 146): retired-sim action-queue bridge](spell-cast-opcode-sim-bridge.md) (rounds 256–257, retired `@grb/sim`)
-- [Spell-level absorption: retired-sim notes](spell-protection-sim-notes.md) (rounds 244–245, retired `@grb/sim`)
-- [Ground containers: retired-sim notes](containers-sim-notes.md) (retired `@grb/sim`)
-- [Spellbook casting window, option B design record](casting-window-option-b.md) (rounds 260–261, retired `@grb/sim`)
-
-### Audits outside the date-naming convention
-
-Fourteen reports in [audits/](audits) sit outside the `audit-<topic>-<date>.md` convention and keep
-their original names; thirteen are listed here, with the date in the row, and the fourteenth —
-[the original demo-route and subsystem audit](audits/feature-audit.md) — keeps its name under
-[Plans and audits](#plans-and-audits). The eight wave reports are one series: wave 4 opens it, and
-waves 1–3 are summarised in the [archive](../found-issues-archive.md).
-
-- [BG2 new-game setup audit](audits/bg2-new-game-audit.md) (2026-11-17)
-- [GemRB's own test suite: coverage and its limits](audits/gemrb-test-suite-audit.md) (2026-12-08, r2175)
-- [Area load and draw referee, GemRB.js vs GemRB](audits/map-load-referee.md) (2026-11-18, §A/§E refreshed r1717)
-- [r1625 audio parity re-audit](audits/audit-r1625-audio-report.md) (2026-12-01; fixed in r1626)
-- [`svc.*` census: GUI scripts call names the facade does not define](audits/audit-svc-names-r2066.md) (r2066)
-- [Wave-4 audit: game-logic truthfulness sweep](audits/audit-wave4-report.md) (2026-11-30)
-- [Wave-5 audit: CRE, save-load, world map, audio and missing-parts sweeps](audits/audit-wave5-report.md) (2026-11-30)
-- [Wave-6 audit: stores, GUIOPT and Start menus, GUIMG, fonts, core-2, GameScript sample](audits/audit-wave6-report.md) (2026-11-30)
-- [Wave-7 audit: full-engine code quality and parity sanity](audits/audit-wave7-report.md) (2026-11-30)
-- [Wave-8 audit: CHU UI logic, sanity and missed functionality](audits/audit-wave8-report.md) (2026-11-30)
-- [Wave-9 audit: full-coverage gameplay parity and code quality](audits/audit-wave9-report.md) (2026-12-01)
-- [Wave-10 audit: line-by-line code quality and 1:1 port parity](audits/audit-wave10-report.md) (2026-12-01/02)
-- [Wave-11 audit: six-verifier whole-project parity and quality](audits/audit-wave11-report.md) (2026-12-02/03)
-
-## Audit reports
-
-Rule 20 says the report is a file before any fix lands; by convention that file is
-`audits/audit-<topic>-<date>.md`, and new reports are written there directly. The date suffix is
-the part [the index gate](../../../scripts/check-archive-index.mjs) keys on: a flat
-`audits/*-YYYY-MM-DD.md` is listed by convention and needs no row here, while a report whose name
-starts with `audit-` and carries no date is **not** covered and needs one — which is what the
-[section above](#audits-outside-the-date-naming-convention) is for. Reports are evidence for the
-rounds that fixed them; the maintained rules are in the
-[mechanics pages](../mechanics/index.md) (rule 25).
+- [Format and fixture coverage](format-coverage.md)
 
 ## Decision logs
 

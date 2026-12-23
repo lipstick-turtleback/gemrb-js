@@ -9,7 +9,7 @@ Cites are GemRB master (`_refs_/gemrb-master/gemrb/`). Container
 _blocking/trap/lock_ law lives in [containers.md](../world/containers.md) and thieving
 verbs in [thieving.md](../characters/thieving.md); this file covers item data, stacks, icons,
 and the view. The retired sim and Preact host notes are
-[archived](../../archive/item-sim-and-host-views.md); progress status lives in [port-status.md](../../port-status.md).
+[archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/item-sim-and-host-views.md); progress status lives in [port-status.md](../../port-status.md).
 
 ## ITM V1 header layout (what the parser reads)
 
@@ -127,7 +127,7 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2744`) — the 2DA row name, not
   `IE_ITEM_NOT_OFFHAND` `Item.h:45`), and `core/Inventory.js` does the same.
 
 The retired sim's inventory model, its trade and backpack views and its
-`WhyCantEquip` gaps are [archived](../../archive/item-sim-and-host-views.md);
+`WhyCantEquip` gaps are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/item-sim-and-host-views.md);
 the engine ports `IsSlotBlocked`, `MagicSlotEquipped` and
 `WhyCantEquip` in `core/Inventory.js`.
 

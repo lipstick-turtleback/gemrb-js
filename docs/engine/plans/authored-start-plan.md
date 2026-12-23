@@ -6,13 +6,13 @@ is GemRB; the archived web host and `packages/sim` are evidence and test ideas,
 not replacements for the engine port. Movies and sound are no longer no-op seams:
 `MoviePlayer` (`packages/engine/src/core/MoviePlayer.js`) carries
 `Interface::PlayMovie` (`Interface.cpp:2107–2248`), the web host supplies a real
-player (`apps/game/main.js:540` → `packages/platform-web/src/video.js:134`, an HTML
+player (`apps/game/main.js:541` → `packages/platform-web/src/video.js:134`, an HTML
 `<video>` fed from the resource bytes), the ported start script schedules the EE logo
 through it (`GUIScripts/Start.js:98–105`), and audio runs through
-`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:550`).
+`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:551`).
 `AGENTS.md:431–433` carries the surviving "deferred" wording, now scoped to rare high-level
 spells: movies and sound are explicitly **not** deferred there, with the same
-`Interface.cpp:2107–2248` and `apps/game/main.js:540` cites this page uses.
+`Interface.cpp:2107–2248` and `apps/game/main.js:541` cites this page uses.
 
 ## Goal and current boundary
 
@@ -24,7 +24,7 @@ opening dungeon using the same world state for rendering, scripts, combat,
 inventory, and area transitions. The browser must not silently substitute a
 pre-made party or an area preview for that flow.
 
-The [new-game setup audit](../archive/audits/bg2-new-game-audit.md) compares the active
+The [new-game setup audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/bg2-new-game-audit.md) compares the active
 browser path with GemRB's BG2 entry sequence and identifies the remaining
 startup and save-loading gaps. Direct scripted travel defers while the browser
 prepares an uncached destination, including when an area-local actor falls back
@@ -46,7 +46,7 @@ its loading hint reaches the message log (r1316). See the
 
 The current `apps/game` default is the game's own start flow: the engine arms
 `Start` (Interface.cpp:408) and the pre-game loop runs the logo movie, the campaign
-chooser / main menu and chargen (r2281, [audit](../archive/audits/audit-start-entry-2026-12-11.md)).
+chooser / main menu and chargen (r2281, [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-start-entry-2026-12-11.md)).
 A dev URL picks the shortcuts instead: `?debug=1` creates the debug party and permits
 area previews, `?hero=random` rolls a hero, `?chargen=0` keeps the labelled provisional
 level-7 fighter, and `?save=` restores a save. A demo-data headless test (`packages/engine/test/boot-scripts.test.js:430–495`) reaches the
@@ -85,7 +85,7 @@ that the active host already satisfies them.
   flow — `_archive_/web-ui/main.js`, `campaignStart` at `:597` and the start
   block at `:1660–1847` — as a clue; the `_archive_/` tree was deleted after
   commit `26dbfabf`, so recover the file with `git show 26dbfabf:_archive_/web-ui/main.js`
-  before reading it (see [the archive's hint sheet](../archive/archive-web-ui-hints.md)).
+  before reading it (see [the archive's hint sheet](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/archive-web-ui-hints.md)).
 - Load the install's `BALDUR.GAM` campaign template, its globals, party and
   nonparty roster, current area, time, journal and other required state. The
   demo template contains persistent NPCs, including Imoen, Minsc and Jaheira;

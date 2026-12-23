@@ -237,5 +237,5 @@ test("a directory link reaches the page that directory's README or index names",
 test("the real docs tree has no orphan page", () => {
 	const report = checkDocLinks();
 	assert.deepEqual(report.orphans, [], "every scanned page is linked from another one");
-	assert.ok(report.files > 350, `the scan sees ${report.files} pages`);
+	assert.ok(report.files > 150, `the scan sees ${report.files} pages`);
 });

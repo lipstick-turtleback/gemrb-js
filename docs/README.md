@@ -27,6 +27,6 @@
 - **Port architecture** belongs in the [overview](engine/overview.md) and [platform interface](engine/platform-interface.md). Keep generated reports and live ledgers at their established paths.
 - **Implementation plans** belong in [plans](engine/plans/). Keep implementation sequencing separate from behavior. The [remaining work queue](engine/remaining-parts-plan.md) is linked by the report generator.
 - **Verification tools and observations** belong in [verification](engine/verification/). Portable examples and acceptance cases belong with the [specification checks](engine/mechanics/index.md#examples-and-verification).
-- **Historical material** belongs in [archive](engine/archive/README.md). Place audit evidence under [audits](engine/archive/audits/) and rotated decision logs under [decisions](engine/archive/decisions/).
+- **Historical material** belongs in [archive](engine/archive/README.md). Audit reports go under `docs/engine/archive/audits/` while they have open findings and rotated decision logs under [decisions](engine/archive/decisions/).
 
 Use lowercase names separated by hyphens. Name a chapter for the subject a reader will search for, such as [attack resolution](engine/mechanics/combat/attack-resolution.md). Reserve dates and round numbers for historical records. Link to the exact section when it answers a narrower question.

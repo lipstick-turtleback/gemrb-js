@@ -374,7 +374,7 @@ export class Scriptable {
 				if (time === undefined) {
 					// Rule 12: a silent 0 makes `TimerActive` true forever and `TimerExpired` never
 					// fire, so a hand-built Scriptable would look like a broken script (round-48
-					// GT48-2). The live boot always supplies one of the two (boot.js:5462,
+					// GT48-2). The live boot always supplies one of the two (boot.js:5466,
 					// AREImporter.js:241), so this line is the diagnostic for a missing seam.
 					if (!gameTimeFallbackWarned) {
 						gameTimeFallbackWarned = true;

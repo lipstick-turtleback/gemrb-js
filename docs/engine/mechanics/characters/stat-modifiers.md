@@ -956,11 +956,11 @@ queue has rebuilt `Modified`. The engine ports them in order in `Actor.refreshEf
 
 Tests: `actor-refresh.test.js`, `actor-pcfs.test.js`, `r1566-actor-refreshhp.test.js`
 and `batch215-morale.test.js`. The sim-era deviation list and per-round port notes
-for these limbs are [archived](../../archive/stat-modifiers-sim-notes.md).
+for these limbs are [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/stat-modifiers-sim-notes.md).
 
 ## Second-edition combat checks for the BG2:EE draft
 
-The [chapter review](../../archive/bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
+The [chapter review](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
 
 - At Strength 18, add the exceptional adjustment to the ordinary row. Other scores skip the extension (`core/Interface.cpp:3955–3971`).
 - Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7018–7023`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7428–7438`).

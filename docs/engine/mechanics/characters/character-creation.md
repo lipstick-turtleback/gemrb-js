@@ -46,7 +46,7 @@ guard's speech, while 24415 / 24412 / 24193 are the biography, `clear` and `reve
 The port therefore answers the install's numbers (`isBGEE` → 24415/24412/24193;
 everything else → the oracle's), a recorded rule-25 deviation proven by reading both
 retail TLKs (CGR14-4, r2141; pin `r2141-round47-biography-strrefs.test.js`,
-[audit](../../archive/audits/audit-round47-biography-strrefs-2026-12-16.md)). IWD2 is
+[audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round47-biography-strrefs-2026-12-16.md)). IWD2 is
 the one game whose stock text is a table row (`bios.2da`, `GUIRECCommon.py:312–316`,
 `revertBiographyRef`).
 `GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–147`.
@@ -312,4 +312,4 @@ the exit's destination placement. Loading a save uses the saved area,
 coordinates, and party. The normal-start test is independent of travel
 and preview placement. [Placement law and vectors](../world/area-placement.md) ·
 [Travel tests](../../../../packages/engine/test/boot-scripts.test.js) ·
-[Opening route](../../archive/audits/feature-audit.md#integrated-dungeon-encounter)
+[Opening route](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)

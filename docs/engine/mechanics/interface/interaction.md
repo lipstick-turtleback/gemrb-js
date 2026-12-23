@@ -6,7 +6,7 @@ Law source: `_refs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
 `GameControlDefs.js`), a port of `GameControl.cpp`. The retired sim's own
 interaction layer (a right-click action menu, its range gate and its door
-menu) is [archived](../../archive/interaction-sim-menus.md).
+menu) is [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/interaction-sim-menus.md).
 
 ## 1. Hover determines the cursor (`GameControl.cpp:1349–1490`)
 
