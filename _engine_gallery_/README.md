@@ -6,7 +6,7 @@ Pictures of [GemRB.js](../README.md) itself, running the player's own copy of Ba
 Edition in a browser. Nothing is retouched.
 
 [Places](#places) · [Combat](#combat) · [Windows](#windows) · [Dialogue](#dialogue) ·
-[Then and now](#then-and-now) · [How they are taken](#taking-the-pictures-again)
+[Edges and light](#edges-and-light) · [Then and now](#then-and-now) · [How they are taken](#taking-the-pictures-again)
 
 <!-- pictures -->
 
@@ -142,31 +142,58 @@ Edition in a browser. Nothing is retouched.
 
 ![General Sovalidaas greets the party in the elven war camp, in the rain](elven-war-camp.webp)
 
+### Edges and light
+
+**The party at 200% zoom with doors highlighted, without sharp lines**
+
+![The party at 200% zoom with doors highlighted, without sharp lines](lines-stepped.webp)
+
+**The same with sharp text and lines**
+
+![The same with sharp text and lines](lines-sharp.webp)
+
+**The party at 200% zoom, without soft edges**
+
+![The party at 200% zoom, without soft edges](edges-hard.webp)
+
+**The same moment with soft edges**
+
+![The same moment with soft edges](edges-soft.webp)
+
+**Saradush at 200% zoom, with the game's own foot circles**
+
+![Saradush at 200% zoom, with the game's own foot circles](glow-off.webp)
+
+**The same moment with the creature glow, and without foot circles**
+
+![The same moment with the creature glow, and without foot circles](glow-on.webp)
+
 ### Then and now
 
 **A conversation at 1024×768, no filter**
 
 ![A conversation at 1024×768, no filter](dragon-then.webp)
 
-**A conversation at 4K, with sharp text and FSR**
+**A conversation at 4K, with sharp text and lines, soft edges and FSR**
 
-![A conversation at 4K, with sharp text and FSR](dragon-now.webp)
+![A conversation at 4K, with sharp text and lines, soft edges and FSR](dragon-now.webp)
 
 **The character record at 1024×768, no filter**
 
 ![The character record at 1024×768, no filter](record-then.webp)
 
-**The character record at 4K, with sharp text and FSR**
+**The character record at 4K, with sharp text and lines, soft edges and FSR**
 
-![The character record at 4K, with sharp text and FSR](record-now.webp)
+![The character record at 4K, with sharp text and lines, soft edges and FSR](record-now.webp)
 
 <!-- /pictures -->
 
 ## How it looks this way
 
-The game lays its picture out at 1366×768, with **Sharp text** on: letters are drawn at twice the size.
-The page fits that to a Full HD window and sharpens it with AMD FSR 1.0. Both are in the Settings menu.
-The page's own top bar is hidden for the picture.
+The game lays its picture out at 1366×768, with **Sharp text and lines** on: four pixels are drawn for each one, and
+letters at that size. **Soft edges** smooths the outlines of people and monsters. The page fits the result to a
+4K window and sharpens it with AMD FSR 1.0. All three are in the Settings menu. The pictures are saved 2560
+pixels wide, those under "Edges and light" and "Then and now" at full size. The page's own top bar is hidden.
 
 ## Taking the pictures again
 
@@ -178,13 +205,14 @@ npm run gallery                      # every scene, one after another
 npm run gallery -- docks-at-night    # only this one
 npm run gallery -- --list            # what there is
 npm run gallery -- --out grb-tmp/new # somewhere else, to compare first
+npm run gallery -- --url http://localhost:8080 # with a running `npm run dev`; several runs can share it
 ```
 
 It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `cwebp`. A creature that
 walks or a fight that rolls dice looks a little different each time.
 
 A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
-(`shader`), the browser window (`window`), address options
+(`shader`), the browser window (`window`), the greatest `width` to save, address options
 (`params`) and its `steps`, each with one entry:
 
 | Step                              | Does                                                         |
@@ -199,6 +227,9 @@ A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`sc
 | `{ "explore": true }`             | uncovers the area's map                                      |
 | `{ "act": { "by": 0, "do": … } }` | has a member run a script action                             |
 | `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
+| `{ "hold": true }`                | stops the game as it is, in colour                           |
+| `{ "set": { "zoom": "200" } }`    | uses a switch or a list of the page, by its id               |
+| `{ "shoot": "edges-hard" }`       | takes one of the scene's `shots` on the way                  |
 | `{ "close": true }`               | closes the window in front                                   |
 
 `"opensWithText": true` marks a place that greets the party with a chapter's text.

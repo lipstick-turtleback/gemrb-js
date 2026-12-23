@@ -18,18 +18,29 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 - **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
 - **Buy once, keep playing.** No account, launcher or online check. Point it at your own copy and it runs on your machine.
 - **Portable by design.** The engine knows nothing about the browser. Drawing, sound, input, files and time sit behind five small doors, so it can move to the next platform.
-- **Better on today's screens.** Text at twice the detail, AMD FSR 1.0 sharpening, and a picture that fills a 4K display.
+- **Better on today's screens.** Text at twice the detail, smooth outlines, AMD FSR 1.0 sharpening, and a picture that fills a 4K display.
 - **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
 
 > **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
 ## The same files, then and now
 
-![The same moments twice: at 1024×768 without filters, and at 4K with sharp text and FSR](docs/media/gallery-then-and-now.webp)
+![The same moments twice: at 1024×768 without filters, and at 4K with sharp text, soft edges and FSR](docs/media/gallery-then-and-now.webp)
 
-_Left: drawn at 1024×768 without filters and enlarged to the same size. Right: drawn for a 4K screen with **Sharp text** and **FSR** on. The artwork is the same file on both sides; only the drawing is new._
+_Left: drawn at 1024×768 without filters and enlarged to the same size. Right: drawn for a 4K screen with **Sharp text and lines**, **Soft edges** and **FSR** on. The artwork is the same file on both sides; only the drawing is new._
 
-Both are switches in **Settings**, next to other filters such as 5xBRZ and CRT screens. **Sharp text** starts with the next launch. **Soft edges** smooths the outlines of people and monsters.
+### Smooth lines and outlines, and a light around friend and foe
+
+![Three pairs of pictures, a switch off and on. Top: stepped foot circles and a stepped door outline, then smooth ones. Middle: a fighter with stepped outlines, then with smooth ones. Bottom: a siege with foot circles, then with a green light around the party and a red one around enemies](docs/media/gallery-creatures.webp)
+
+_All at 200% zoom with **FSR** on. In the lower two pairs the game is held still between the pictures, so only the switch differs. The top pair is two starts of the same save, since **Sharp text and lines** works from the next start._
+
+- **Sharp text and lines** draws four real pixels for each pixel of the game, from the next start. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
+- **Soft edges** follows the outline of people and monsters between the pixels, so a staircase becomes a slope. Together with **Sharp text and lines** it also redraws each of their frames at twice the size with a small neural network (NNEDI3): once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away. Without **Sharp text and lines** the difference is slight.
+- **FSR** (AMD FSR 1.0) then enlarges the finished picture to your screen and sharpens it. 5xBRZ, CRT screens and other filters are there too.
+- **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. With it on, you can switch the **Foot circles** off.
+
+The first three are in **Settings**, the last two in the **Debug** drawer (the beetle) under **World**. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
 
 ## Fights, talk and everything between
 

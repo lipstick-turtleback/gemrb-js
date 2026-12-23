@@ -379,6 +379,9 @@ async function photograph(chromium, url, scene, out) {
 }
 
 async function main(argv) {
+	const options = ["--films", "--list", "--out", "--url"];
+	const odd = argv.find((arg) => arg.startsWith("--") && !options.includes(arg));
+	if (odd) throw new Error(`gallery: no option ${odd}, only ${options.join(", ")}`);
 	const films = argv.includes("--films");
 	const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
 	const scenes = all.filter((scene) => Boolean(scene.film) === films);

@@ -1,9 +1,11 @@
 {
 	"defaults": {
-		"window": [1920, 1080],
+		"window": [3840, 2160],
+		"width": 2560,
 		"shader": "fsr",
 		"params": {
-			"density": "2"
+			"density": "2",
+			"softedges": "1"
 		}
 	},
 	"scenes": [
@@ -614,6 +616,129 @@
 			]
 		},
 		{
+			"id": "lines-stepped",
+			"width": 3840,
+			"group": "Edges and light",
+			"title": "The party at 200% zoom with doors highlighted, without sharp lines",
+			"scenario": "promenade-day",
+			"params": { "density": "1", "softedges": "1" },
+			"steps": [
+				{ "explore": true },
+				{ "set": { "zoom": "200" } },
+				{ "click": [1329, 647] },
+				{ "center": [0, 0] },
+				{ "mouse": [1272, 745] },
+				{ "wait": 2500 },
+				{ "hold": true }
+			]
+		},
+		{
+			"id": "lines-sharp",
+			"width": 3840,
+			"group": "Edges and light",
+			"title": "The same with sharp text and lines",
+			"scenario": "promenade-day",
+			"params": { "density": "2", "softedges": "1" },
+			"steps": [
+				{ "explore": true },
+				{ "set": { "zoom": "200" } },
+				{ "click": [1329, 647] },
+				{ "center": [0, 0] },
+				{ "mouse": [1272, 745] },
+				{ "wait": 2500 },
+				{ "hold": true }
+			]
+		},
+		{
+			"id": "edges-soft",
+			"width": 3840,
+			"group": "Edges and light",
+			"title": "The same moment with soft edges",
+			"scenario": "promenade-day",
+			"shots": [
+				{
+					"id": "edges-hard",
+					"title": "The party at 200% zoom, without soft edges"
+				}
+			],
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "200"
+					}
+				},
+				{
+					"center": [0, 0]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"hold": true
+				},
+				{
+					"set": {
+						"soft-edges": false
+					}
+				},
+				{
+					"shoot": "edges-hard"
+				},
+				{
+					"set": {
+						"soft-edges": true
+					}
+				}
+			]
+		},
+		{
+			"id": "glow-on",
+			"width": 3840,
+			"group": "Edges and light",
+			"title": "The same moment with the creature glow, and without foot circles",
+			"scenario": "tob-saradush",
+			"shots": [
+				{
+					"id": "glow-off",
+					"title": "Saradush at 200% zoom, with the game's own foot circles"
+				}
+			],
+			"steps": [
+				{
+					"set": {
+						"zoom": "200"
+					}
+				},
+				{
+					"center": [0, 0]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				},
+				{
+					"hold": true
+				},
+				{
+					"shoot": "glow-off"
+				},
+				{
+					"set": {
+						"creature-glow": true,
+						"creature-circles": false
+					}
+				}
+			]
+		},
+		{
 			"id": "dragon-then",
 			"group": "Then and now",
 			"title": "A conversation at 1024×768, no filter",
@@ -642,7 +767,7 @@
 		{
 			"id": "dragon-now",
 			"group": "Then and now",
-			"title": "A conversation at 4K, with sharp text and FSR",
+			"title": "A conversation at 4K, with sharp text and lines, soft edges and FSR",
 			"scenario": "red-dragon",
 			"steps": [
 				{
@@ -661,8 +786,10 @@
 			"window": [3840, 2160],
 			"shader": "fsr",
 			"params": {
-				"density": "2"
-			}
+				"density": "2",
+				"softedges": "1"
+			},
+			"width": 3840
 		},
 		{
 			"id": "record-then",
@@ -690,7 +817,7 @@
 		{
 			"id": "record-now",
 			"group": "Then and now",
-			"title": "The character record at 4K, with sharp text and FSR",
+			"title": "The character record at 4K, with sharp text and lines, soft edges and FSR",
 			"scenario": "companions",
 			"steps": [
 				{
@@ -706,8 +833,10 @@
 			"window": [3840, 2160],
 			"shader": "fsr",
 			"params": {
-				"density": "2"
-			}
+				"density": "2",
+				"softedges": "1"
+			},
+			"width": 3840
 		}
 	],
 	"films": [
@@ -724,7 +853,8 @@
 			"film": {
 				"seconds": 10,
 				"steps": []
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "firkraag-talk",
@@ -752,7 +882,8 @@
 						"key": "2"
 					}
 				]
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "beholder-fight",
@@ -773,7 +904,8 @@
 			"film": {
 				"seconds": 10,
 				"steps": []
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "sewer-fight",
@@ -794,7 +926,8 @@
 			"film": {
 				"seconds": 10,
 				"steps": []
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "docks-night-walk",
@@ -825,7 +958,8 @@
 						"mouse": [1060, 725]
 					}
 				]
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "promenade-walk",
@@ -856,7 +990,8 @@
 						"mouse": [1060, 725]
 					}
 				]
-			}
+			},
+			"window": [1920, 1080]
 		},
 		{
 			"id": "adalon-talk",
@@ -892,7 +1027,8 @@
 						"key": "1"
 					}
 				]
-			}
+			},
+			"window": [1920, 1080]
 		}
 	]
 }

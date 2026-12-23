@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Build the README's collages from the pictures of the engine gallery (`npm run gallery:collage`).
 //
-// A panel names a gallery picture and the point of it that must stay in view, in pixels of the
-// 1920×1080 picture. Pictures are cropped and placed side by side; nothing in them is changed.
+// A panel names a gallery picture and the point of it that must stay in view, in pixels of a
+// 1920×1080 picture, whatever size it was saved at. Pictures are cropped and placed side by side; nothing in them is changed.
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -35,6 +35,32 @@ const WINDOWS = [
 const TWICE = [
 	{ old: "dragon-then", now: "dragon-now", box: [-90, -370, 340, 250] },
 	{ old: "dragon-then", now: "dragon-now", box: [-418, 20, 340, 150] },
+];
+
+/** Pictures with a name in the corner. */
+const TAGGED = `i{position:absolute}
+	b{position:absolute;padding:8px 18px;border-radius:6px;background:#000b;font:26px/1.2 Georgia,serif;color:#f3e6c4}`;
+
+/** The same moment, a switch off and on: the same part of both, in pixels of a 1920-wide picture. */
+const PAIRS = [
+	{
+		off: "lines-stepped",
+		on: "lines-sharp",
+		box: [630, 270, 330, 250],
+		tags: ["Sharp text and lines off", "On"],
+	},
+	{
+		off: "edges-hard",
+		on: "edges-soft",
+		box: [890, 425, 200, 150],
+		tags: ["Soft edges off", "On"],
+	},
+	{
+		off: "glow-off",
+		on: "glow-on",
+		box: [560, 200, 760, 500],
+		tags: ["Foot circles", "Creature glow"],
+	},
 ];
 
 /** Slanted strips, each a part of one place. */
@@ -73,10 +99,24 @@ function thenAndNow() {
 		top += height + gap;
 		return row;
 	}).join("");
-	const css = `i{position:absolute}
-		b{position:absolute;top:18px;padding:8px 18px;border-radius:6px;background:#000b;font:26px/1.2 Georgia,serif;color:#f3e6c4}`;
-	const tags = `<b style="left:18px">1024×768, no filter</b><b style="left:${half + gap + 18}px">4K, sharp text, FSR</b>`;
-	return { width: 2 * half + gap, height: top - gap, css, body: rows + tags };
+	const tags = `<b style="left:18px;top:18px">1024×768, no filter</b><b style="left:${half + gap + 18}px;top:18px">4K, sharp text and lines, soft edges, FSR</b>`;
+	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
+}
+
+/** What the switches do to people and monsters. */
+function creatures() {
+	const [half, gap] = [952, 16];
+	let top = 0;
+	const rows = PAIRS.map(({ off, on, box: [x, y, w, h], tags }) => {
+		const zoom = half / w;
+		const height = Math.round(h * zoom);
+		const side = (id, tag, left) =>
+			`<i style="left:${left}px;top:${top}px;width:${half}px;height:${height}px;background:url(${picture(id)}) ${-x * zoom}px ${-y * zoom}px / ${1920 * zoom}px auto"></i><b style="left:${left + 18}px;top:${top + 18}px">${tag}</b>`;
+		const row = side(off, tags[0], 0) + side(on, tags[1], half + gap);
+		top += height + gap;
+		return row;
+	}).join("");
+	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows };
 }
 
 /** The windows without the world around them, three a row. */
@@ -99,6 +139,7 @@ try {
 		places: places(),
 		windows: windows(),
 		"then-and-now": thenAndNow(),
+		creatures: creatures(),
 	})) {
 		const page = await browser.newPage({ viewport: { width, height } });
 		await page.setContent(
@@ -108,7 +149,7 @@ try {
 		const png = join(temp, `${name}.png`);
 		await page.screenshot({ path: png });
 		const out = join(repo, "docs/media", `gallery-${name}.webp`);
-		execFileSync("cwebp", ["-quiet", "-q", "86", png, "-o", out]);
+		execFileSync("cwebp", ["-quiet", "-q", "88", "-m", "6", "-sharp_yuv", png, "-o", out]);
 		console.log(`gallery collage: ${out} ${width}×${height}`);
 	}
 } finally {
