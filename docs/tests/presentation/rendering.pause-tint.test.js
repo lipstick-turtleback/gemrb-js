@@ -16,7 +16,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_FREEZE_SCRIPTS } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
+import {
+	DF_FREEZE_SCRIPTS,
+	DF_IN_DIALOG,
+} from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
 import { GFFlags } from "../../../packages/engine/src/core/globals.js";
 import { AreaMap } from "../../../packages/engine/src/core/Map.js";
 import { Point, Region } from "../../../packages/engine/src/core/Region.js";
@@ -139,6 +142,12 @@ test("a pause greys the world only in an EE game (Map.cpp:929–932, :977)", () 
 	const classic = new TintArea(services({ ee: false, dialogueFlags: DF_FREEZE_SCRIPTS }));
 	classic.drawMap(VIEW, fog, 0);
 	assert.deepEqual(classic.overlayFlags, [BlitFlags.NONE]);
+});
+
+test("a conversation freezes the scripts but keeps its colours (TALKGREY-1)", () => {
+	const talking = new TintArea(services({ dialogueFlags: DF_FREEZE_SCRIPTS | DF_IN_DIALOG }));
+	talking.drawMap(VIEW, fog, 0);
+	assert.deepEqual(talking.overlayFlags, [BlitFlags.NONE]);
 });
 
 test("GREY wins over SEPIA: a Time Stop in a dream area is grey, not sepia (Map.cpp:966–970)", () => {

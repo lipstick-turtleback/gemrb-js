@@ -14,7 +14,7 @@ import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 
 /** A driver at the given screen size, over the headless software SDL. `setFullscreen` is the
  * host capability hook the proxy needs: without it SDL_SetWindowFullscreen is SDL_Unsupported
- * (packages/sdl/src/index.js:344–350), which the driver reports as `false`. */
+ * (packages/sdl/src/index.js:348–354), which the driver reports as `false`. */
 function driver(w, h, { setFullscreen = () => true } = {}) {
 	const SDL = createSDL({ now: () => 0, log: () => {}, setFullscreen });
 	const video = new SDL20VideoDriver(SDL);

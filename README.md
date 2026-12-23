@@ -1,16 +1,43 @@
-# GemRB.js
+<h1 align="center">GemRB.js</h1>
 
-**An open-source JavaScript runtime for Infinity Engine games.** Open a local installation in your browser and run the game from its original maps, scripts, artwork and dialogue. The same engine runs under Node.js for testing and resource inspection.
+<p align="center"><strong>The golden age of RPGs, kept playable.</strong><br>
+A free, portable engine that runs the original Infinity Engine games in a browser, from the files you already own.</p>
 
-[Run locally](#usage) · [Game compatibility](#game-compatibility) · [Engine reference](docs/engine/mechanics/index.md) · [Contribute](CONTRIBUTING.md) · [GPL-2.0-or-later](LICENSE)
+<p align="center">
+<a href="#play-it">Play it</a> ·
+<a href="_engine_gallery_/README.md">Gallery</a> ·
+<a href="#what-works-today">What works today</a> ·
+<a href="docs/engine/mechanics/index.md">How the games work</a> ·
+<a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-**Developer preview.** Baldur’s Gate II: Enhanced Edition is the primary target. Expect gaps in gameplay and interface behavior. Keep independent backups of saves you care about. Commercial games are not included.
+![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: a market by day, the docks at night, a red dragon, a siege and the Tree of Life](docs/media/gallery-places.webp)
 
-![Baldur’s Gate II: Enhanced Edition running in GemRB.js, with the party in combat and the message window open](docs/media/screenshots/bg2ee-combat-loot.webp)
+Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a new engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
-_The browser host running an original BG2:EE installation. The engine draws the game world, interface and combat log._
+- **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
+- **Buy once, keep playing.** No account, launcher or online check. Point it at your own copy and it runs on your machine.
+- **Portable by design.** The engine knows nothing about the browser. Drawing, sound, input, files and time sit behind five small doors, so it can move to the next platform.
+- **Better on today's screens.** Text at twice the detail, AMD FSR 1.0 sharpening, and a picture that fills a 4K display.
+- **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
 
-## Usage
+> **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
+
+## The same files, then and now
+
+![The same moments twice: at 1024×768 without filters, and at 4K with sharp text and FSR](docs/media/gallery-then-and-now.webp)
+
+_Left: drawn at 1024×768 without filters and enlarged to the same size. Right: drawn for a 4K screen with **Sharp text** and **FSR** on. The artwork is the same file on both sides; only the drawing is new._
+
+Both are switches in **Settings**, next to other filters such as 5xBRZ and CRT screens. **Sharp text** starts with the next launch.
+
+## Fights, talk and everything between
+
+![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
+
+Every picture here is the engine running the original game. The [engine gallery](_engine_gallery_/README.md) has all of them, and one command takes them again as the engine improves.
+
+## Play it
 
 Use **Node.js 26** with npm and a desktop Chromium browser such as Chrome or Edge. Run these commands from the repository root in a POSIX shell. On Windows, use WSL for the commands and your desktop browser for the game.
 
@@ -36,7 +63,11 @@ npm run test:public
 
 Look for `Resource pipeline OK.` after the resource counts. Warnings about missing optional directories are expected for this fixture. It contains enough data to exercise the readers, not a playable campaign. The public tests cover the browser host, platform adapters, SDL layer and selected engine behavior without a commercial installation.
 
-## Game compatibility
+## What works today
+
+Work is on Baldur’s Gate II: Enhanced Edition alone until it is complete. The other Enhanced Editions wait for that.
+
+Play it in desktop Chrome or Edge. Phones and tablets are part of the goal but have not been tested.
 
 | Installation                          | What to expect                                                                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,20 +79,11 @@ Look for `Resource pipeline OK.` after the resource counts. Warnings about missi
 
 A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
 
-## The real game, running
-
-| Paused combat                                                                                                                                      | Character record                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [![A party facing an otyugh with the game paused](docs/media/screenshots/bg2ee-paused-melee.webp)](docs/media/screenshots/bg2ee-paused-melee.webp) | [![Imoen’s character record showing abilities and combat statistics](docs/media/screenshots/bg2ee-record-sheet.webp)](docs/media/screenshots/bg2ee-record-sheet.webp) |
-| [How an attack resolves](docs/engine/mechanics/combat/attack-resolution.md)                                                                        | [How characters progress](docs/engine/mechanics/characters/progression.md)                                                                                            |
-
-[View an item description](docs/media/screenshots/bg2ee-item-description.webp) · [Explore the message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)
-
 ## Why this exists — preservation
 
-A game installation contains years of creative work in formats that can outlast the executable that reads them. GemRB.js aims to keep those files usable and to document how they work. A contributor can trace a rule from a resource on disk through a JavaScript implementation to a test that demonstrates the outcome.
+A game installation holds years of creative work in formats that outlast the executable that reads them. Operating systems change, stores close, and a game that will not start is a game that is lost. GemRB.js keeps those files usable and writes down how they work, so that the knowledge survives as well as the game.
 
-For an example, follow the [resource archive reader](docs/engine/mechanics/resources/resource-archives.md), then see how the engine [resolves a spell](docs/engine/mechanics/magic/spellcasting.md). The [documentation guide](docs/README.md) connects the specification, worked examples and evidence behind individual rules.
+You can follow any rule from a file on disk to the code and to a test that shows the outcome. Start with the [resource archives](docs/engine/mechanics/resources/resource-archives.md), then see how a [spell is resolved](docs/engine/mechanics/magic/spellcasting.md) or how an [attack hits](docs/engine/mechanics/combat/attack-resolution.md). The [documentation guide](docs/README.md) links the rest.
 
 ## Development
 

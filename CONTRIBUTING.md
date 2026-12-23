@@ -1,6 +1,6 @@
 # Contributing to GemRB.js
 
-You can check the browser host, inspect a resource or improve the reference without owning a game. Start with the [local setup](README.md#usage) and [documentation guide](docs/README.md).
+You can check the browser host, inspect a resource or improve the reference without owning a game. Start with the [local setup](README.md#play-it) and [documentation guide](docs/README.md).
 
 ## Report a problem
 

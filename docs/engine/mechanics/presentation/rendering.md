@@ -88,6 +88,10 @@ area carries `AF_DREAM` (`Map.cpp:966–970`, the `GREY`/`SEPIA` selection itsel
 piles (`:1082–1084`) and the scripted animations (`:1112–1114`) — the four places the fold
 reaches.
 
+Port deviation (rule 25; TALKGREY-1): a conversation keeps its colours. A dialogue that stops the game sets
+the same `DF_FREEZE_SCRIPTS`, so upstream greys the place where it is held. The game's option speaks of a
+"grayscale effect on pause" (string 103190). No picture of a dialogue in the original has been checked yet.
+
 Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop
 everyone but the caster and the immune turns grey, while a pause leaves the party in
 colour: the pause greys those four layers but never an actor, because a pause names no
@@ -191,6 +195,7 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   comes from how the finished frame is reconstructed at display resolution, which is
   what the edge-aware and CRT passes do. Temporal upscalers (FSR 2+/DLSS/XeSS) need
   motion vectors and depth from the renderer, which a 2D post pass does not have.
+  Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
 
 The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
 menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and

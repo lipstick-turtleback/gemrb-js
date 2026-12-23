@@ -69,6 +69,22 @@ import { scriptDebugLog } from "./ScriptDebugLog.js";
 
 export { scriptDebugLog };
 
+const nameAlias = (size, enumerable) => ({
+	get() {
+		return this.objectName.slice(0, size);
+	},
+	set(value) {
+		this.objectName = value;
+	},
+	enumerable,
+	configurable: true,
+});
+/** The two names of an object's string; one set for all objects (SCRIPTMEM-1). */
+const NAME_UNION = {
+	objectNameVar: nameAlias(IE_VARIABLE_SIZE, true),
+	objectNameRef: nameAlias(RESREF_SIZE, false),
+};
+
 /** Object (GameScript.h:121–139) — verified, unit-tested (game-script.test.js). */
 export function makeObject() {
 	const object = {
@@ -77,19 +93,7 @@ export function makeObject() {
 		objectRect: new Region(),
 		objectName: "",
 	};
-	for (const alias of ["objectNameVar", "objectNameRef"]) {
-		Object.defineProperty(object, alias, {
-			get() {
-				return this.objectName.slice(0, alias === "objectNameVar" ? IE_VARIABLE_SIZE : RESREF_SIZE);
-			},
-			set(value) {
-				this.objectName = value;
-			},
-			enumerable: alias === "objectNameVar",
-			configurable: true,
-		});
-	}
-	return object;
+	return Object.defineProperties(object, NAME_UNION);
 }
 
 /** Trigger (GameScript.h:143–170) — verified, unit-tested (game-script.test.js). */

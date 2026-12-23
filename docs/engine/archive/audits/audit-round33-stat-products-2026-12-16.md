@@ -13,7 +13,7 @@ lines still write such a product in float, and can a gate see them?**
 
 ## Method
 
-Three steps, all reproducible from [`grb-tmp/round33/stat-products/`](../../../../grb-tmp/round33/stat-products)
+Three steps, all reproducible from `grb-tmp/round33/stat-products/` (local scratch, since deleted)
 (gitignored, rule 16):
 
 1. **Surface scan** — `p00a-surface.mjs`: every non-comment line under `packages/engine/src` whose

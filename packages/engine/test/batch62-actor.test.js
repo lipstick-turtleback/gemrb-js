@@ -265,6 +265,9 @@ test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () =
 	const target = { weaponInfo: [{ wflags: 2 }], usedLeftHand: 0, meleePenalty: () => 0 };
 	a.meleePenalty = () => 0;
 	assert.equal(a.getToHit(1, target), 4, "melee vs ranged +4");
+	// BOWTARGET-1: the off hand gets it as well; upstream asked for the target's other hand.
+	a.usedLeftHand = true;
+	assert.equal(a.getToHit(1, target), 4, "off hand vs ranged +4");
 });
 
 // ── melee penalty / racial enemy (round 508) ────────────────────────────────

@@ -1,0 +1,713 @@
+{
+	"defaults": {
+		"window": [1920, 1080],
+		"shader": "fsr",
+		"params": {
+			"density": "2"
+		}
+	},
+	"scenes": [
+		{
+			"id": "promenade-by-day",
+			"group": "Places",
+			"title": "Waukeen's Promenade by day: the party, the townsfolk, a caged animal behind its bars",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "promenade-at-night",
+			"group": "Places",
+			"title": "The same place at night, with its night artwork and lamps",
+			"scenario": "promenade-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "docks-at-night",
+			"group": "Places",
+			"title": "The Docks at night: animated water, torchlight on the walls and the party",
+			"scenario": "docks-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "copper-coronet-tavern",
+			"group": "Places",
+			"title": "Inside the Copper Coronet: firelight on everyone near it",
+			"scenario": "tavern",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [0, -60]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "trademeet-town-square",
+			"group": "Places",
+			"title": "Trademeet",
+			"scenario": "trademeet",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [-60, 60]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "umar-hills-forest",
+			"group": "Places",
+			"title": "The Umar Hills: trees and roofs cover whoever walks behind them",
+			"scenario": "umar-hills",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "ust-natha-drow-city",
+			"group": "Places",
+			"title": "Ust Natha, the drow city",
+			"scenario": "ust-natha",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "chapter-seven-opens",
+			"group": "Places",
+			"title": "A chapter opens: Suldanessellar",
+			"scenario": "suldanessellar",
+			"steps": [
+				{
+					"wait": 28000
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 500
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "saradush-siege-battle",
+			"group": "Combat",
+			"title": "The siege of Saradush: spells, giants and soldiers, each on their own script",
+			"scenario": "tob-saradush",
+			"steps": [
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				}
+			]
+		},
+		{
+			"id": "character-record",
+			"group": "Windows",
+			"title": "Character record",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "inventory",
+			"group": "Windows",
+			"title": "Inventory, with a loaded pack",
+			"scenario": "full-packs",
+			"steps": [
+				{
+					"key": "i"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "mage-spell-book",
+			"group": "Windows",
+			"title": "Mage book",
+			"scenario": "companions",
+			"steps": [
+				{
+					"select": 5
+				},
+				{
+					"key": "w"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "priest-spell-book",
+			"group": "Windows",
+			"title": "Priest scroll",
+			"scenario": "companions",
+			"steps": [
+				{
+					"select": 2
+				},
+				{
+					"key": "p"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "level-up",
+			"group": "Windows",
+			"title": "Level up: weapon training points to spend and what the level brings",
+			"scenario": "level-up",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"press": "Level Up"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "area-map",
+			"group": "Windows",
+			"title": "Area map with its notes",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"key": "m"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "world-map",
+			"group": "Windows",
+			"title": "World map",
+			"scenario": "umar-hills",
+			"steps": [
+				{
+					"key": "m"
+				},
+				{
+					"click": [1043, 88]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "journal",
+			"group": "Windows",
+			"title": "Journal",
+			"scenario": "journal-and-time",
+			"steps": [
+				{
+					"key": "j"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "shop-buying-and-selling",
+			"group": "Windows",
+			"title": "Buying and selling at the Adventurer's Mart",
+			"scenario": "shop-rich",
+			"steps": [
+				{
+					"act": {
+						"do": "StartStore(\"RIBALD\",Myself)"
+					}
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "temple-healing",
+			"group": "Windows",
+			"title": "Healing at the Temple of Helm",
+			"scenario": "temple-wounded",
+			"steps": [
+				{
+					"act": {
+						"do": "StartStore(\"BHELM\",Myself)"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "gameplay-options",
+			"group": "Windows",
+			"title": "Gameplay options",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"key": "o"
+				},
+				{
+					"press": "Gameplay"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "assign-keys",
+			"group": "Windows",
+			"title": "Key bindings",
+			"scenario": "promenade-day",
+			"steps": [
+				{
+					"key": "o"
+				},
+				{
+					"press": "Gameplay"
+				},
+				{
+					"press": "Assign Keys"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1000
+				}
+			]
+		},
+		{
+			"id": "firkraag-the-red-dragon",
+			"group": "Dialogue",
+			"title": "Firkraag, the red dragon, has been expecting the party",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [60, -70]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			]
+		},
+		{
+			"id": "adalon-the-silver-dragon",
+			"group": "Dialogue",
+			"title": "Adalon, the silver dragon, speaks to the party",
+			"scenario": "silver-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [90, -60]
+				},
+				{
+					"act": {
+						"do": "StartDialogNoSet(\"udsilver\")"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 4000
+				}
+			]
+		},
+		{
+			"id": "beholder-den",
+			"group": "Combat",
+			"title": "A beholder and its young answer with rays and fire",
+			"scenario": "beholders",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [-60, -140]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				}
+			]
+		},
+		{
+			"id": "planar-sphere-ice-room",
+			"group": "Combat",
+			"title": "Salamanders and ice mephits in the Planar Sphere's cold room",
+			"scenario": "ice-and-fire",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [0, -120]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				}
+			]
+		},
+		{
+			"id": "sewer-ambush",
+			"group": "Combat",
+			"title": "Kobolds hold the sewers under Athkatla",
+			"scenario": "sewer-ambush",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [20, -160]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 4500
+				}
+			]
+		},
+		{
+			"id": "keep-trolls",
+			"group": "Combat",
+			"title": "Trolls in the cellars of the de'Arnise Keep",
+			"scenario": "keep-trolls",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [40, -60]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 4500
+				}
+			]
+		},
+		{
+			"id": "graveyard-at-night",
+			"group": "Places",
+			"title": "The Graveyard District at night",
+			"scenario": "graveyard-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "elven-war-camp",
+			"group": "Dialogue",
+			"title": "General Sovalidaas greets the party in the elven war camp, in the rain",
+			"scenario": "elven-camp",
+			"steps": [
+				{
+					"wait": 4000
+				},
+				{
+					"press": "Done"
+				},
+				{
+					"wait": 3000
+				},
+				{
+					"explore": true
+				},
+				{
+					"act": {
+						"do": "StartDialogNoSet(\"c6elhan2\")"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 5000
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "tree-of-life",
+			"group": "Places",
+			"title": "The Tree of Life, under Suldanessellar",
+			"scenario": "tree-of-life",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "nine-hells",
+			"group": "Places",
+			"title": "The Nine Hells",
+			"scenario": "hell",
+			"steps": [
+				{
+					"wait": 3000
+				},
+				{
+					"explore": true
+				},
+				{
+					"center": [0, 60]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 1500
+				}
+			]
+		},
+		{
+			"id": "dragon-then",
+			"group": "Then and now",
+			"title": "A conversation at 1024×768, no filter",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [60, -70]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			],
+			"window": [1024, 811],
+			"shader": "off",
+			"params": {
+				"density": "1",
+				"frame": "1024x768"
+			}
+		},
+		{
+			"id": "dragon-now",
+			"group": "Then and now",
+			"title": "A conversation at 4K, with sharp text and FSR",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [60, -70]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			],
+			"window": [3840, 2160],
+			"shader": "fsr",
+			"params": {
+				"density": "2"
+			}
+		},
+		{
+			"id": "record-then",
+			"group": "Then and now",
+			"title": "The character record at 1024×768, no filter",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			],
+			"window": [1024, 811],
+			"shader": "off",
+			"params": {
+				"density": "1",
+				"frame": "1024x768"
+			}
+		},
+		{
+			"id": "record-now",
+			"group": "Then and now",
+			"title": "The character record at 4K, with sharp text and FSR",
+			"scenario": "companions",
+			"steps": [
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			],
+			"window": [3840, 2160],
+			"shader": "fsr",
+			"params": {
+				"density": "2"
+			}
+		}
+	]
+}

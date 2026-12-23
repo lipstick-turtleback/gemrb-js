@@ -101,13 +101,42 @@ export function glBlendEquation(gl, o) {
 	}
 }
 
+/** Every pixel of a `w`×`h` picture as a `d`×`d` block. */
+export function repeatPixels(rgba, w, h, d) {
+	const src = new Uint32Array(rgba.slice().buffer);
+	const out = new Uint32Array(w * d * h * d);
+	for (let y = 0; y < h * d; y++) {
+		const row = Math.floor(y / d) * w;
+		for (let x = 0; x < w * d; x++) out[y * w * d + x] = src[row + Math.floor(x / d)];
+	}
+	return new Uint8Array(out.buffer);
+}
+
+/** The `w`×`h` picture whose pixels are the averages of `d`×`d` blocks. */
+export function averagePixels(rgba, w, h, d) {
+	if (d === 1) return rgba;
+	const out = new Uint8Array(w * h * 4);
+	const row = w * d * 4;
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++)
+			for (let c = 0; c < 4; c++) {
+				let sum = 0;
+				for (let v = 0; v < d; v++)
+					for (let u = 0; u < d; u++) sum += rgba[(y * d + v) * row + (x * d + u) * 4 + c];
+				out[(y * w + x) * 4 + c] = Math.round(sum / (d * d));
+			}
+	return out;
+}
+
 /**
  * Create the WebGL2 backend drawing to `canvas` (or an existing `gl`).
  * @param {{canvas?: HTMLCanvasElement|OffscreenCanvas, gl?: WebGL2RenderingContext,
- *   log?: (msg:string) => void}} opts
+ *   log?: (msg:string) => void, density?: number}} opts density: real pixels per window pixel, each
+ *   way, as in SDL's high-DPI windows. Sizes and coordinates stay window pixels at every caller.
  */
 export function createWebGLBackend(opts) {
 	const canvas = opts.canvas ?? opts.gl?.canvas;
+	const density = opts.density ?? 1;
 	const gl =
 		opts.gl ??
 		canvas.getContext("webgl2", {
@@ -175,9 +204,9 @@ export function createWebGLBackend(opts) {
 
 	/** @type {{tex: WebGLTexture, fbo: WebGLFramebuffer|null, w:number, h:number}|null} */
 	let target = null;
-	const outputSize = () => ({ w: canvas.width, h: canvas.height });
-	const targetW = () => (target ? target.w : canvas.width);
-	const targetH = () => (target ? target.h : canvas.height);
+	const outputSize = () => ({ w: canvas.width / density, h: canvas.height / density });
+	const targetW = () => (target ? target.w : canvas.width / density);
+	const targetH = () => (target ? target.h : canvas.height / density);
 
 	// GL state as last sent (SDL's GLES2 renderer keeps `data->drawstate` across commands
 	// and flushes; PERF-4). Only this backend draws on its own context, so the cache stays
@@ -232,7 +261,7 @@ export function createWebGLBackend(opts) {
 		if (st.vw !== w || st.vh !== h) {
 			st.vw = w;
 			st.vh = h;
-			gl.viewport(0, 0, w, h);
+			gl.viewport(0, 0, w * density, h * density);
 		}
 	};
 	const scissor = (clip) => {
@@ -249,7 +278,7 @@ export function createWebGLBackend(opts) {
 		st.sy = y;
 		st.sw = w;
 		st.sh = h;
-		gl.scissor(x, y, w, h);
+		gl.scissor(x * density, y * density, w * density, h * density);
 	};
 	const blend = (bf) => {
 		if (st.blendOn !== true) {
@@ -444,7 +473,8 @@ export function createWebGLBackend(opts) {
 		outputSize,
 		createTexture(w, h, isTarget, scaleMode = 0) {
 			enter();
-			const tex = newTexture(w, h, scaleMode);
+			const d = isTarget ? density : 1;
+			const tex = newTexture(w * d, h * d, scaleMode);
 			let fbo = null;
 			if (isTarget) {
 				fbo = gl.createFramebuffer();
@@ -455,7 +485,7 @@ export function createWebGLBackend(opts) {
 				gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
 				st.fbo = target?.fbo ?? null;
 			}
-			return { tex, fbo, w, h };
+			return { tex, fbo, w, h, density: d };
 		},
 		setScaleMode(h, scaleMode) {
 			runQueue(); // queued copies sampled with the old filter
@@ -477,7 +507,24 @@ export function createWebGLBackend(opts) {
 			runQueue(); // SDL_UpdateTexture: FlushRenderCommandsIfTextureNeeded
 			enter();
 			bindTex(h.tex);
-			gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+			const d = h.density;
+			const pixels = d === 1 ? rgba : repeatPixels(rgba, r.w, r.h, d);
+			const [x, y, w, height] = [r.x * d, r.y * d, r.w * d, r.h * d];
+			gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+		},
+		/** The whole texture from a denser picture of the same thing. */
+		updateDense(h, d, rgba) {
+			runQueue();
+			enter();
+			bindTex(h.tex);
+			h.density = d;
+			const [w, height] = [h.w * d, h.h * d];
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+		},
+		/** SDL_SetWindowSize: `w`×`h` window pixels. */
+		resize(w, h) {
+			canvas.width = w * density;
+			canvas.height = h * density;
 		},
 		uploadImage(h, image) {
 			runQueue();
@@ -554,19 +601,20 @@ export function createWebGLBackend(opts) {
 			runQueue();
 			enter();
 			bindTarget();
-			const out = new Uint8Array(r.w * r.h * 4);
+			const [w, h] = [r.w * density, r.h * density];
+			const [x, y] = [r.x * density, r.y * density];
+			const out = new Uint8Array(w * h * 4);
 			if (target) {
-				gl.readPixels(r.x, r.y, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, out);
-				return out;
+				gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+				return averagePixels(out, r.w, r.h, density);
 			}
 			// the default framebuffer is bottom-up: read, then flip rows
-			const s = outputSize();
-			const raw = new Uint8Array(r.w * r.h * 4);
-			gl.readPixels(r.x, s.h - (r.y + r.h), r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-			const row = r.w * 4;
-			for (let y = 0; y < r.h; y++)
-				out.set(raw.subarray((r.h - 1 - y) * row, (r.h - y) * row), y * row);
-			return out;
+			const raw = new Uint8Array(w * h * 4);
+			gl.readPixels(x, canvas.height - (y + h), w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+			const row = w * 4;
+			for (let line = 0; line < h; line++)
+				out.set(raw.subarray((h - 1 - line) * row, (h - line) * row), line * row);
+			return averagePixels(out, r.w, r.h, density);
 		},
 		flush() {
 			runQueue();

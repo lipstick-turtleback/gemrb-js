@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ISCLASS, loadClassSkills } from "../src/core/CharGen.js";
+import { correctPaladinTurning, ISCLASS, loadClassSkills } from "../src/core/CharGen.js";
 import { Table } from "../src/index.js";
 
 const CLSKILLS = `2DA V1.0
@@ -40,6 +40,16 @@ test("loadClassSkills builds isclass, TURNLEVEL and the non-proficiency penalty"
 	assert.deepEqual(t.turnLevelOffset, [0, 0, 1, 3, 0, 0]);
 	assert.deepEqual(t.noProfPenalty, [-5, -2, -3, -2, -2, -5]);
 	assert.deepEqual(t.iwd2SPLTypes, [], "SPLTYPE is read only under 3ed");
+});
+
+test("a paladin turns undead as a cleric two levels lower, from level 3 (PALTURN-1)", () => {
+	const offsets = [0, 0, 0, 1, 0, 0, 5];
+	correctPaladinTurning(offsets);
+	const turnsAs = (level) => Math.max(0, level + 1 - offsets[6]); // Actor.cpp:10486–10492
+	assert.deepEqual([2, 3, 7].map(turnsAs), [0, 1, 5]);
+	const own = [0, 0, 0, 1, 0, 0, 4];
+	correctPaladinTurning(own);
+	assert.equal(own[6], 4, "a table with a value of its own stays");
 });
 
 test("ReadModalStates fills Modal::count entries from modal.2da (Actor.cpp:1634–1652)", async () => {

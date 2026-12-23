@@ -304,7 +304,7 @@ test("WT-27-1: an info point keeps a control-byte dialog and drops a high-byte o
 
 test("GO-27-1: quitting clears the roster and restores protagonistMode", async () => {
 	// Interface.cpp:2476–2496 — `game.reset()` is followed by `worldmap.reset()`, so upstream has no
-	// Game object at all after a quit. The port's seam (Interface.js:1476) had no caller, so the
+	// Game object at all after a quit. The port's seam (Interface.js:1477) had no caller, so the
 	// quitting session's roster and a `No` protagonistMode survived into the main menu.
 	const eng = await bootEngine({ filesystem: idsFixture(), logger: quietLogger });
 	const game = eng.game;

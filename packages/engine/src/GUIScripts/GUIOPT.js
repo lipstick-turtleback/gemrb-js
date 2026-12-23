@@ -4,12 +4,13 @@
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { IE_FONT_ALIGN_MIDDLE, IE_FONT_ALIGN_RIGHT } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
+import { GEMRB_VERSION } from "../core/InterfaceConfig.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { VERSION_GEMRB } from "../core/versions.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,
@@ -96,7 +97,7 @@ export function bindOptionsWindow(window, svc) {
 	// GUIOPT.py:35 — `Container.CloseContainerWindow()` is the **first** statement, so a
 	// loot window that is still up closes (chest window, MSGWIN/ACTWIN hidden, close
 	// sound) before the options frame appears. The port skipped it, leaving the chest open
-	// underneath the new page (GUIOPT-1). pst/GUIOPT.js:103 already had it.
+	// underneath the new page (GUIOPT-1). pst/GUIOPT.js:104 already had it.
 	closeContainerWindow(svc);
 	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
 	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
@@ -125,9 +126,8 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
-	// GUIOPT.py:73–74 — the version label carries `GemRB.Version`
-	// (GUIScript.cpp:13212 writes `GemRB.Version = '<VERSION_GEMRB>'`).
-	window.getControl(0x1000000b)?.setText(VERSION_GEMRB);
+	// GUIOPT.py:73–74 — the version label; `GemRB.Version` upstream (FA-45, VERNAME-1).
+	window.getControl(0x1000000b)?.setText(GEMRB_VERSION);
 	// GUIOPT.py:76–86 — IWD2's in-game options add the keyboard and movies buttons. The port
 	// skipped this branch, so both stayed authored but unbound (CHU-70).
 	if (isIWD2(svc)) {
@@ -314,6 +314,11 @@ export function openGameplayOptions(svc) {
 			enabled: id !== 12 || svc.getVar?.("Nightmare Mode") !== 1,
 			onChange: sliderActions[variable] ?? null,
 		});
+	}
+	if (svc.isEE) {
+		// Port addition (HEADLINE-1): GUIOPT.CHU hangs these four captions under their sliders.
+		for (const id of [0x10000007, 0x10000008, 0x10000009, 0x1000000c])
+			window.getControl(id)?.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
 	}
 	optCheckbox(window, controls, {
 		id: 14,

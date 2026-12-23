@@ -240,7 +240,7 @@ test("the host bags shadow no binding of the booted facade outside the allowlist
 /**
  * The other half of the same trap (FA-81, FA-83): a *harness* that binds the raw hook bag as if it
  * were a script bag. Production hands the scripts `{ ...eng.guiScriptSvc(), ...host }`
- * (`apps/game/gui-window.js:594`, `:602`); `guiHooks.windowServices` is only what the host injects.
+ * (`apps/game/gui-window.js:603`, `:611`); `guiHooks.windowServices` is only what the host injects.
  * The audit tools are exactly the place where the two got confused, so they are scanned too.
  */
 test("no tool binds the host hook bag as if it were a script bag", () => {

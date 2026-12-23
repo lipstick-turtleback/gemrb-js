@@ -67,7 +67,7 @@ function actorOf({ third = false, ac = null, svc = {} } = {}) {
 		isReverseToHit: () => true,
 		stateInvisible: IE.STATE_INVISIBLE,
 		resolveEffect: () => -1,
-		// the real seam shape (Actor.js:3148): the SUBJECT answers for itself
+		// the real seam shape (Actor.js:3151): the SUBJECT answers for itself
 		isInvisibleTo: (subject, checker, flags) => !!subject?.isInvisibleTo?.(checker, flags),
 		...svc,
 	});
@@ -234,7 +234,7 @@ test("the backstab gate reads its multiplier unsigned, so a drained -2 passes (:
 	// And a multiplier of 1 is not a backstab, whatever the invisibility.
 	attacker.setStat(IE.IE_BACKSTABDAMAGEMULTIPLIER, 1);
 	assert.equal(victim.getDefense(0, WEAPON.MELEE, attacker), 5);
-	// The victim's own invisibility is the separate +4 limb: easier to hit.
+	// The victim's own invisibility makes it 4 harder to hit (INVISAC-1): 5 - 4.
 	victim.Modified[IE.IE_STATE_ID] = IE.STATE_INVISIBLE;
-	assert.equal(victim.getDefense(0, WEAPON.MELEE, attacker), 9);
+	assert.equal(victim.getDefense(0, WEAPON.MELEE, attacker), 1);
 });

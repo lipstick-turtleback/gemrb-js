@@ -1,6 +1,6 @@
 {
 	"name": "@grb/platform-web",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"description": "Browser host adapters for GemRB.js (File System Access filesystem, DecompressionStream compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",

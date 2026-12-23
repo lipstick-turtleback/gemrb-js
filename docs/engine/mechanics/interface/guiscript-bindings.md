@@ -66,7 +66,7 @@ facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see bel
 | string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5021–5034`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
-builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7266`) and the host
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7268`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
@@ -137,7 +137,7 @@ a known gap changing shape. Seven call sites are counted but not judged (`Delete
 `KNOWN_OVERFLOWS` is empty, and the run fails if the measurement and that table ever disagree, so
 neither a new overflow nor a silent fix can pass. It is empty because the two seams it used to
 name now honour their second argument — `loadTable: (name, silent = true)` and
-`getSpell: (ref, silent = true)` in `boot.js:6890` — and because the third "overflow" was
+`getSpell: (ref, silent = true)` in `boot.js:6892` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
 The test pins the split (174 / 39 / 65, 275 with an arity, the three host-overridable names) so a
@@ -145,7 +145,7 @@ number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to th
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
 A module may also lift a binding out of the facade (`const { getString } = svc;`,
-`GUIScripts/GUISTORE.js:507`, `:685`) and call it unqualified, where a scanner reading only
+`GUIScripts/GUISTORE.js:521`, `:685`) and call it unqualified, where a scanner reading only
 `svc.<Name>(…)` sees nothing. Those sites are **judged now**, under a deliberately narrow rule: a
 name counts only when this file destructures it from `svc`, the facade or the binding table answers
 its member, and the file declares no `function`/`const`/`let`/`var` of that spelling — a local

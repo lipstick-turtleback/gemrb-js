@@ -7,7 +7,7 @@ Use this grammar for GemRB's INIImporter. The engine's [startup CFG](../runtime/
 The one key a boot cares about is not in a game INI at all. `GameType` is the startup CFG string
 that selects the [profile](../runtime/game-profiles.md) (`core/InterfaceConfig.cpp:249`, with the
 `demo` fallbacks at `:276–284`). `GameName` is **not** a CFG key: it is a `CoreSettings` field
-defaulting to `GEMRB_STRING` (`core/InterfaceConfig.h:65`) that `Interface.cpp:1546–1553`
+defaulting to `GEMRB_STRING` (here "GemRB.js", VERNAME-1) (`core/InterfaceConfig.h:65`) that `Interface.cpp:1546–1553`
 composes into the window title from the `[resources] WindowTitle` line — which is this reader,
 since `LoadGemRBINI` mounts `gemrb` through the INI class and reads `[resources]` from it
 (`Interface.cpp:1497–1604`, the whole of `LoadGemRBINI`). `GameType`'s own law belongs to the CFG page, not here (rule 25).

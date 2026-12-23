@@ -456,22 +456,24 @@ export class TextArea extends Control {
 			this.selectOptions.setFrame(textFrame);
 
 			const nodeBounds = this.textContainer.boundingBoxForContent(this.dialogBeginNode);
+			// Port deviation (rule 25; TALKTOP-1): the restyled log starts at the speaker's line. A blank
+			// line above it is lower than a line of its text, so the tails of the last message showed.
+			const above = this.style ? 0 : this.lineHeight();
 			let optH = this.optionsHeight();
 			let anim = 0;
 			let y = 0;
 			if (this.dialogueScrolls) {
 				anim = 500;
-				y =
-					this.dialogScrollTarget >= 0 ? this.dialogScrollTarget : nodeBounds.y - this.lineHeight();
+				y = this.dialogScrollTarget >= 0 ? this.dialogScrollTarget : nodeBounds.y - above;
 			} else {
-				const blankH = this.frame.h - this.lineHeight() - nodeBounds.h - optH;
+				const blankH = this.frame.h - above - nodeBounds.h - optH;
 				if (blankH > 0) {
 					// the option stack absorbs the blank space (:331–336)
 					optH += blankH;
 					this.selectOptions.setFrameSize(new Size(this.selectOptions.frame.w, optH));
 				}
 				// now scroll dialogBeginNode to the top less a blank line (:341–342)
-				y = nodeBounds.y - this.lineHeight();
+				y = nodeBounds.y - above;
 			}
 			this.scrollview.update();
 			this.scrollview.scrollTo(new Point(0, -y), anim);
@@ -645,7 +647,9 @@ export class TextArea extends Control {
 		if (this.flags & TextAreaFlags.AutoScroll && !this.selectOptions) {
 			// scroll to the bottom (TextArea.cpp:507–511)
 			const bottom = this.contentHeight() - this.frame.h;
-			if (bottom > 0) this.scrollToY(-bottom, 500);
+			// Port deviation (rule 25; LOGSLIDE-1): the restyled message log shows a new line at once.
+			// Upstream slides it in, so in a fight its lines are cut in half most of the time.
+			if (bottom > 0) this.scrollToY(-bottom, this.style ? 0 : 500);
 		}
 		this.markDirty();
 	}

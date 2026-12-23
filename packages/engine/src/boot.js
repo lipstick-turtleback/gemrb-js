@@ -33,6 +33,7 @@ import { avatarTablesFromUnhardcoded, findAvatarRow } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
+	correctPaladinTurning,
 	finishChargen,
 	getClabForKitRow,
 	getClassProgress,
@@ -3625,7 +3626,7 @@ export async function bootEngine({
 			interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) }),
 		loadTable: (name) => gameData.loadTable(name, true),
 		turnSec: () => timeStruct.turn_sec,
-		// core->config.UseAsLibrary is a bool member (InterfaceConfig.js:172 reads it from
+		// core->config.UseAsLibrary is a bool member (InterfaceConfig.js:175 reads it from
 		// the INI); one shape for every reader — handlers and Importers test the value,
 		// IWDOpcodes.cpp:1074 included (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
@@ -3887,7 +3888,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3698), so the seam resolves through the same
+		// is built after this factory (boot.js:3699), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -3935,9 +3936,9 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
-		// core->config.UseAsLibrary (InterfaceConfig.js:172) is a bool every reader tests
+		// core->config.UseAsLibrary (InterfaceConfig.js:175) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
-		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11309),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11315),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4780,6 +4781,7 @@ export async function bootEngine({
 	const classSkills = loadClassSkills(gameData, hf(GFFlags.RULES_3ED));
 	actorServices.isclass = classSkills.isclass;
 	actorServices.turnLevelOffset = classSkills.turnLevelOffset;
+	if (isAnyEE({ gameType })) correctPaladinTurning(actorServices.turnLevelOffset);
 	actorServices.bookTypes = classSkills.bookTypes;
 	actorServices.castingStat = classSkills.castingStat;
 	actorServices.iwd2SPLTypes = classSkills.iwd2SPLTypes;
@@ -6916,7 +6918,7 @@ export async function bootEngine({
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			// Wave 18 W18-S5-03 — the names the binding bodies read and no bag carried.
 			// Button/ScrollView construction (GUIScript.cpp:1984–2116) needs a BAM factory;
-			// LoadSymbol (GUIScript.cpp:923–935) wraps an ids table (PST GUIREC.js:352);
+			// LoadSymbol (GUIScript.cpp:923–935) wraps an ids table (PST GUIREC.js:362);
 			// GetWorldMap/UpdateWorldMap are `core->` reads (Interface.cpp:1292–1296, :2624–2652).
 			getAnimationFactory: cache.peekBamFactory,
 			loadSymbol: (name) => idsAdapter(cache.peekIds(name)),
@@ -6934,7 +6936,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4420). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4421). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
@@ -8056,7 +8058,7 @@ export async function bootEngine({
 		b[IE.IE_SEX] = sex;
 		b[IE.IE_LEVEL] = level;
 		// A multiclass member carries one level stat per class (LUCommon.py:_SetupLevels reads
-		// IE_LEVEL/IE_LEVEL2/IE_LEVEL3 by class-name order, CharGen.js:520–543). The CHARBASE
+		// IE_LEVEL/IE_LEVEL2/IE_LEVEL3 by class-name order, CharGen.js:534–557). The CHARBASE
 		// template ships IE_LEVEL2/IE_LEVEL3 at 1, so a "level 5" fighter/thief used to answer
 		// 5/1 and every per-class law (SetupHP/saves/thaco/lore, CanLevelUp) read a character
 		// nobody could have — found r2216 while comparing the two Setup* families.
@@ -8620,6 +8622,7 @@ export async function bootEngine({
 		// GAMImporter.cpp:172–192 — a base GAM may contain an authored party.
 		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
 		else importCampaignTemplate(game, gam, actors, options);
+		if (isAnyEE({ gameType })) MessageWindowGui.openLogOfNewGame(game);
 		++auxLoad;
 		tlkImporter.closeAux();
 		logger.message(
@@ -8885,7 +8888,7 @@ export async function bootEngine({
 			ambientManager: getAmbientManager(),
 			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
-			// :2491 `game.reset()` — the seam exists in Interface.js:1476 but no caller supplied it,
+			// :2491 `game.reset()` — the seam exists in Interface.js:1477 but no caller supplied it,
 			// so quitting to the main menu kept the dead session's Game alive: the roster,
 			// `protagonistMode` (a No from a game over disables the next session's
 			// EveryoneDead check, Game.cpp:1543–1573) and the area graph. Upstream has no Game
@@ -8977,7 +8980,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2847`, `boot.js:3056`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2848`, `boot.js:3057`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

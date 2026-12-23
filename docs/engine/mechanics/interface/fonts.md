@@ -163,16 +163,16 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2697` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2698` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2665`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2666`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3413–3419`) is pinned by
+  TTF; `Interface.js:3414–3420`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
-- the host's `getFont` resolver in `apps/game/gui-window.js:258` asks the engine
+- the host's `getFont` resolver in `apps/game/gui-window.js:267` asks the engine
   map first and only then falls back to `cache.peekBamFont` — a **resolver**
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
@@ -343,6 +343,17 @@ video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
   overloads are the caller's business.
+
+## Letters at twice the size (RETINA-TEXT-1)
+
+With **Sharp text** on, the platform's font face also draws each TrueType letter at 2×. The letter
+keeps its place, its advance and its kerning, so every line breaks where it did. `Font` keeps a second
+sheet beside each atlas page and offers it once through `video.setDensePixels`; the
+[SDL proxy](../runtime/sdl-compatibility.md#pixel-density) draws from it. Classic BAM fonts are
+bitmaps and have no such letters.
+
+A word gap is never narrower than the font's own space. Port deviation (rule 25; WORDGAP-1): upstream
+takes a quarter of the font's height (`TTFFont.cpp:187`), which ran words together in some faces.
 
 ## Effect icons that are files (STATEICON-1)
 

@@ -1180,7 +1180,7 @@
 				"packages/engine/test/ttf-font.test.js",
 				"packages/engine/test/r1824-ttf-font-round.test.js"
 			],
-			"depthPercent": 22.5,
+			"depthPercent": 25.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},

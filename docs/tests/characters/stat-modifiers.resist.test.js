@@ -168,10 +168,10 @@ test("GetDefense adds the armor total, the bypass quirk and the invisibility arm
 	assert.equal(backstab.getDefense(0, WEAPON.MELEE, weak), 7);
 	// A ranged attack does not take the Dexterity AC (the WEAPON_MELEE gate).
 	assert.equal(backstab.getDefense(0, WEAPON.RANGED, attacker), 7);
-	// An invisible target is 4 easier to hit (the signed-AC quirk): 5 + 4.
+	// An invisible target is 4 harder to hit (INVISAC-1): 5 - 4.
 	const target = actorOf();
 	target.invisible = true;
-	assert.equal(target.getDefense(0, 0, { invisible: false, getStat: () => 0 }), 9);
+	assert.equal(target.getDefense(0, 0, { invisible: false, getStat: () => 0 }), 1);
 });
 
 test("GetStrengthBonus reads strmod, adds strmodex at 18 and clamps to MaximumAbility", () => {

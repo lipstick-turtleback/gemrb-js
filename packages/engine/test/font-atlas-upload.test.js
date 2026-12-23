@@ -179,3 +179,26 @@ test("a driver that refuses the sheet is named and the page still draws (rule 12
 	assert.equal(page.Sheet.pixels, page.pageData);
 	assert.equal(blits.length, 1, "the glyph still draws");
 });
+
+test("letters with a denser picture fill a denser page, offered once to the driver", () => {
+	const font = new Font(null, 13, 11, false);
+	const add = (chr, value) =>
+		font.createGlyphForCharSprite(chr, {
+			...spriteFor(2, 3),
+			dense: { density: 2, pixels: new Uint8Array(4 * 6 * BPP).fill(value) },
+		});
+	add(97, 50);
+	add(98, 60);
+	const offers = [];
+	const video = { ...makeVideo(), setDensePixels: (...args) => offers.push(args) };
+	const page = font.Atlas[0];
+	page.ensureSheets(video);
+	page.ensureSheets(video);
+	assert.equal(offers.length, 1);
+	const [pixels, density, dense] = offers[0];
+	assert.equal(pixels, page.pageData, "known by the memory of the normal page");
+	assert.equal(density, 2);
+	assert.equal(dense.length, page.pageData.length * 4);
+	const { x, y } = page.segments?.get(98) ?? font.findGlyph(98);
+	assert.equal(dense[(y * 2 * page.SheetRegion.w * 2 + x * 2) * BPP], 60, "at twice the place");
+});

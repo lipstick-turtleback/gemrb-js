@@ -21,7 +21,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region, Size } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
+import { Color, ColorBlack } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	buttonSetPicture,
@@ -286,7 +286,8 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
  * portrait (the BG2:EE pane in the owner's reference capture). EE's fonts.2da
  * carries no `NUMFONT` row (that font is IWD's), so the game's standard UI font
  * draws it in a Label one font line tall instead of the authored 10 px, which a
- * 14 px TTF would clip. SetupDamageInfo's SetColor gives it UseColor, as for any Label.
+ * 14 px TTF would clip. It is centred inside the green selection frame, over a black copy
+ * one pixel off that keeps it readable on a bright portrait (HPTEXT-1). SetupDamageInfo's SetColor gives it UseColor, as for any Label.
  * Recorded in docs/engine/decisions.md.
  */
 function addHPLabel(button, pcID, svc) {
@@ -301,8 +302,15 @@ function addHPLabel(button, pcID, svc) {
 		return area;
 	}
 	const font = svc.getFont("NORMAL");
-	const label = createButtonLabel(button, 99 + pcID, font, "", 0);
-	label.frame = new Region(f.x, f.y, f.w, font?.LineHeight ?? 10);
+	const align = IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_TOP | IE_FONT_SINGLE_LINE;
+	const line = (id, offset) => {
+		const label = createButtonLabel(button, id, font, "", align);
+		label.frame = new Region(f.x + offset, f.y + 2 + offset, f.w, font?.LineHeight ?? 10);
+		return label;
+	};
+	const label = line(99 + pcID, 0); // a view added later lies behind (View.cpp AddSubviewInFrontOfView)
+	label.shadow = line(-1, 1);
+	controlSetColor(svc.gs ?? svc, label.shadow, ColorBlack, TA_COLOR_NORMAL);
 	registerScriptableControl(label, 99 + pcID);
 	return label;
 }
@@ -418,6 +426,7 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 		// :79 SetColor(color, TA_COLOR_NORMAL) is Control_SetColor (GUIScript.cpp:1227–1252):
 		// a TextArea palette slot on IWD, the EE Label's colours plus UseColor.
 		controlSetColor(svc.gs ?? svc, hpLabel, color, TA_COLOR_NORMAL);
+		hpLabel.shadow?.setText(`${hp}/${maxHP}`);
 		hpLabel.setText(`${hp}/${maxHP}`); // SetText(ratio_str) — hp is numeric here
 	}
 

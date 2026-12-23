@@ -27,8 +27,8 @@ import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
-test("there are 20 to 30 prepared moments, each with its own id and a purpose", () => {
-	assert.ok(SAVE_RECIPES.length >= 20 && SAVE_RECIPES.length <= 30, `${SAVE_RECIPES.length}`);
+test("there are 30 to 40 prepared moments, each with its own id and a purpose", () => {
+	assert.ok(SAVE_RECIPES.length >= 30 && SAVE_RECIPES.length <= 40, `${SAVE_RECIPES.length}`);
 	assert.equal(new Set(SAVE_RECIPES.map((r) => r.id)).size, SAVE_RECIPES.length);
 	for (const { id, about, area, party } of SAVE_RECIPES) {
 		assert.match(id, /^[a-z-]+$/);
@@ -45,10 +45,15 @@ test("an unknown moment is refused by name", () => {
 test("BG2:EE: every prepared moment survives save and load unchanged", { skip }, async (t) => {
 	const root = mkdtempSync(join(tmpdir(), "grb-debug-saves-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
-	const eng = await bootOnSaves(root, { logger: quiet });
+	let eng = await bootOnSaves(root, { logger: quiet });
 	t.after(() => eng.close?.());
 
-	for (const recipe of SAVE_RECIPES) {
+	for (const [at, recipe] of SAVE_RECIPES.entries()) {
+		// An engine keeps what it decoded, and 36 places reach the memory ceiling (rule 22).
+		if (at && at % 12 === 0) {
+			eng.close?.();
+			eng = await bootOnSaves(root, { logger: quiet });
+		}
 		await buildMoment(eng, recipe);
 		const before = snapshotGame(eng, recipe);
 		captureSave(eng, recipe.id);

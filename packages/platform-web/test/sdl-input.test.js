@@ -15,10 +15,12 @@ test("wheel deltas scale like SDL's web backend: 100 px / 3 lines a step, page =
 
 function host(opts = {}) {
 	const SDL = createSDL({ backend: "software" });
+	const density = opts.density ?? 1;
+	Object.defineProperty(SDL, "pixelDensity", { value: density });
 	const win = new EventTarget();
 	const canvas = new EventTarget();
-	canvas.width = 1024;
-	canvas.height = 768;
+	canvas.width = 1024 * density;
+	canvas.height = 768 * density;
 	canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1024, height: 768 });
 	canvas.focus = () => {};
 	const prevWindow = globalThis.window;
@@ -26,6 +28,7 @@ function host(opts = {}) {
 	const input = createSDLInput(SDL, canvas, opts);
 	return {
 		SDL,
+		canvas,
 		win,
 		input,
 		restore: () => {
@@ -148,6 +151,19 @@ test("off macOS, Cmd+V stays a plain GUI-modified key", () => {
 		const e = h.poll();
 		assert.equal(e.type, h.SDL.SDL_KEYDOWN, "not held");
 		assert.equal(e.key.keysym.mod & h.SDL.KMOD_CTRL, 0);
+	} finally {
+		h.restore();
+	}
+});
+
+test("on a canvas of double density the pointer still counts the window's own pixels", () => {
+	const h = host({ density: 2 });
+	try {
+		const enter = new Event("mouseenter");
+		h.canvas.dispatchEvent(Object.assign(enter, { clientX: 512, clientY: 384 }));
+		const at = { x: 0, y: 0 };
+		h.SDL.SDL_GetMouseState(at);
+		assert.deepEqual(at, { x: 512, y: 384 });
 	} finally {
 		h.restore();
 	}

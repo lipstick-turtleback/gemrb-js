@@ -114,6 +114,20 @@ export function loadClassSkills(gameData, third = false) {
 	}
 	return out;
 }
+/** Class id of the paladin (classes.2da; CLASS.IDS). */
+const CLASS_PALADIN = 6;
+
+/**
+ * Port deviation (rule 25; PALTURN-1): a paladin turns undead "as a Cleric two levels lower, starting
+ * at level 3" (class description, string 9558, and the game's manual). The TURNLEVEL of the vendored
+ * clskills.2da is 5, which makes it four levels lower from level 5. The level turned at is
+ * `level + 1 - offset` (Actor.cpp:10486–10492), so the described rule is an offset of 3.
+ * Any other value is somebody's own table and stays.
+ */
+export function correctPaladinTurning(turnLevelOffset) {
+	if (turnLevelOffset[CLASS_PALADIN] === 5) turnLevelOffset[CLASS_PALADIN] = 3;
+}
+
 /** isclassnames (Actor.cpp:131–134). */
 export const ISCLASS_NAMES = Object.freeze([
 	"FIGHTER",
@@ -884,7 +898,7 @@ export function getKitRow(actor, gameData) {
  * The hpclass arithmetic of SetupHP (LUCommon.py:378–452) — ONE implementation, called by both
  * `core/CharGen.js setupHP` (below — the path `core/LevelUp.js` and the host facade use) and
  * `GUIScripts/LUCommon.js setupHP` (the authored chargen and level-up pages: CharGenEnd.js:78,
- * iwd2/GUIREC.js:661, iwd2/CharGen9.js:253). R21-HP-01 recorded that these were two copies of
+ * iwd2/GUIREC.js:673, iwd2/CharGen9.js:253). R21-HP-01 recorded that these were two copies of
  * the dice/clamp/minimum-roll/division code and could drift; the numbers now come from here.
  *
  * Each caller still resolves its own class rows, levels and level diffs the way its upstream

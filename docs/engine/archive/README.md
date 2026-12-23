@@ -128,3 +128,4 @@ first:
 - [2026-12-13: documentation navigation, resource lookup and the mechanics handover](decisions/2026-12-13.md) — the entries the living log opened with before the 2026-12-14 waves
 - [2026-12-14, waves two to seventeen](decisions/2026-12-14-waves-two-to-seventeen.md) — the entries those sixteen doc-truthfulness waves wrote, moved out verbatim to keep the living log under its length budget
 - [2026-12-15, waves thirty-one to thirty-eight](decisions/2026-12-15-waves-thirty-one-to-thirty-eight.md) — documentation and gate truthfulness waves, moved out on 2026-12-22
+- [2026-12-14 to 2026-12-16](decisions/2026-12-14-to-2026-12-16.md) — PST:EE, the integer law, saves and shops, moved out on 2026-12-23

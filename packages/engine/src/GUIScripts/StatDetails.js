@@ -6,7 +6,9 @@
  * (bg2/GUIINV.py, GUIREC.py) never fill them. The game's own UI.MENU names their contents, in this
  * order: `AC`, `HP`, `THAC0` and `damage`, each with a value and its `details`
  * (`INVENTORY` screen, "stat details begin"). It also lays the picture INVSTATS over that part of
- * the inventory. How the executable words the details is not recorded in any file. The lines here
+ * the inventory. The CHU's areas begin right under the painted frames; `insets` puts every first
+ * line 7 px below its frame and 10 px from its side (RECBOX-2).
+ * How the executable words the details is not recorded in any file. The lines here
  * are the parts GemRB.GetCombatDetails reports, under captions of the game's own TLK.
  */
 
@@ -16,21 +18,34 @@ import { View, ViewFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { getPlayerStat, spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { getACStyleBonus } from "./GUICommon.js";
 
 /** Control ids in the order AC, HP, THAC0, damage; the first two values are upstream's labels. */
-export const INVENTORY_DETAILS = { areas: [77, 78, 79, 80], thac0: 0x10000055, damage: 0x10000056 };
-export const RECORD_DETAILS = { areas: [53, 54, 55, 56], thac0: 0x10000040, damage: 0x10000041 };
+export const INVENTORY_DETAILS = {
+	areas: [77, 78, 79, 80],
+	thac0: 0x10000055,
+	damage: 0x10000056,
+	insets: { left: 3, tops: [5, 5, 8, 8] },
+};
+export const RECORD_DETAILS = {
+	areas: [53, 54, 55, 56],
+	thac0: 0x10000040,
+	damage: 0x10000041,
+	insets: { left: 7, tops: [5, 5, 5, 5] },
+};
 
 const INVSTATS = { name: "INVSTATS", x: 512, y: 44, w: 349, h: 376 };
+/** AC, both hit points, THAC0, damage: the CHU centres them 4 px right of their emblems. */
+const EMBLEM_LABELS = [0x10000038, 0x10000039, 0x1000003a, 0x10000055, 0x10000056];
+const EMBLEM_SHIFT = -4;
 const DETAILS_COLOR = new Color(215, 215, 215, 255);
 const IE_INV_ITEM_IDENTIFIED = 1;
 
-/** Put INVSTATS over the window's background and under all of its controls. */
+/** Put INVSTATS over the window's background, under all controls, and line the texts up with it. */
 export function addInventoryStatsPicture(window, svc) {
 	if (!svc.isEE || !window.getControl(INVENTORY_DETAILS.areas[0])) return;
 	const sprite = spriteFromPy(svc, INVSTATS.name);
@@ -42,6 +57,10 @@ export function addInventoryStatsPicture(window, svc) {
 	view.setBackground(sprite);
 	view.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
 	window.addSubviewInFrontOfView(view, null);
+	for (const id of EMBLEM_LABELS) {
+		const label = window.getControl(id);
+		if (label) label.setFrameOrigin(new Point(label.frame.x + EMBLEM_SHIFT, label.frame.y));
+	}
 }
 
 const signed = (value) => (value > 0 ? `+${value}` : String(value));
@@ -77,11 +96,12 @@ export function statDetails(pc, svc) {
 
 	const { AC } = main;
 	const ac = lines([
-		[caption(12031), String(AC.Natural + AC.Armor)], // Armor
+		// Worn armour is kept as a "deflection" from the natural 10 (FXOpcodes.cpp:1012–1015).
+		[caption(12031), String(AC.Natural + AC.Armor + AC.Deflection)], // Armor (ARMORLINE-1)
 		[caption(6347), AC.Shield],
 		[caption(1151), AC.Dexterity],
 		[caption(9466), getACStyleBonus(pc, svc.gameData, svc.GetCombatDetails)], // Weapon Proficiencies
-		[caption(77517), AC.Deflection + AC.Generic + AC.Wisdom],
+		[caption(77517), AC.Generic + AC.Wisdom],
 		[caption(11770), stat(IE.IE_ACCRUSHINGMOD)],
 		[caption(11767), stat(IE.IE_ACMISSILEMOD)],
 		[caption(11769), stat(IE.IE_ACPIERCINGMOD)],
@@ -144,6 +164,25 @@ export function updateStatDetails(window, pc, svc, ids) {
 		const area = window.getControl(id);
 		if (font) for (const which of [0, 1]) area?.setFont?.(font, which);
 		area?.setColor?.(DETAILS_COLOR, COLOR_TYPE.NORMAL);
+		const { left, tops } = ids.insets;
+		area?.setMargins?.({ ...area.getMargins(), left, top: tops[i] });
 		area?.setText(details.boxes[i]);
 	});
+}
+
+/**
+ * Port deviation (rule 25; TEXTTOP-1): the Enhanced Editions author some text areas flush with
+ * their painted frame, so the first line touched it. It starts 6 px lower.
+ */
+export function clearOfTop(area) {
+	area?.setMargins?.({ ...area.getMargins(), top: 6 });
+}
+
+/** Centre the label `id` on the line of its neighbour `neighbour`; the CHUs miss by some pixels. */
+export function levelLabels(window, id, neighbour) {
+	const label = window.getControl(id);
+	const to = window.getControl(neighbour);
+	if (!label || !to) return;
+	const y = to.frame.y + Math.trunc((to.frame.h - label.frame.h) / 2);
+	label.setFrameOrigin(new Point(label.frame.x, y));
 }

@@ -63,7 +63,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | Upstream file | Measured depth | Hand portPercent | LOC |
 | --- | --- | --- | --- |
 | `core/GameScript/GameScript.cpp` | **17.9%** | 99% | 2,404 |
-| `plugins/TTFImporter/TTFFont.cpp` | **22.5%** | 99% | 198 |
+| `plugins/TTFImporter/TTFFont.cpp` | **25.9%** | 99% | 198 |
 | `core/System/VFS.cpp` | **26.7%** | 55% | 777 |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **33%** | 99% | 165 |
 | `core/PathFinder.cpp` | **47.1%** | 99% | 1,034 |
@@ -402,7 +402,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-440 source→target mappings: 315 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+444 source→target mappings: 319 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

@@ -76,6 +76,7 @@ const VIDEO_HOST_KEYS = Object.freeze([
 	"backend",
 	"canvas",
 	"createWebGLBackend",
+	"density",
 	"refreshRate",
 	"setFullscreen",
 	"captureMouse",
@@ -185,6 +186,7 @@ export function splitTextInput(text) {
  *   backend?: "software"|"webgl"|((window: SDL_Window) => object),
  *   canvas?: HTMLCanvasElement|OffscreenCanvas,
  *   createWebGLBackend?: (opts: object) => object,
+ *   density?: number,
  *   now?: () => number,
  *   refreshRate?: () => number,
  *   setFullscreen?: (on: boolean) => boolean,
@@ -254,14 +256,16 @@ export function createSDL(opts = {}) {
 				error.SDL_SetError("webgl backend requested without createWebGLBackend");
 				return null;
 			}
+			const density = host.density ?? 1;
 			if (host.canvas) {
-				host.canvas.width = window.w;
-				host.canvas.height = window.h;
+				host.canvas.width = window.w * density;
+				host.canvas.height = window.h * density;
 			}
 			// The webgl backend throws on an unavailable context; SDL_CreateRenderer
 			// must see a null + error string instead, like SDL2 with no matching driver.
 			try {
-				return host.createWebGLBackend({ canvas: host.canvas, log: opts.log ?? defaultErrorLog });
+				const log = opts.log ?? defaultErrorLog;
+				return host.createWebGLBackend({ canvas: host.canvas, density, log });
 			} catch (e) {
 				error.SDL_SetError(`webgl backend init failed: ${e?.message ?? e}`);
 				return null;
@@ -512,6 +516,10 @@ export function createSDL(opts = {}) {
 		 * SDL_PumpEvents device pump. One SDL instance per page (rule 23, audit SWA-13).
 		 * @param {Record<string, any>} hooks
 		 */
+		/** Host seam: real pixels behind one window pixel, each way. */
+		get pixelDensity() {
+			return host.density ?? 1;
+		},
 		setVideoHost(hooks) {
 			for (const [k, v] of Object.entries(hooks ?? {})) {
 				if (!VIDEO_HOST_KEYS.includes(k)) {

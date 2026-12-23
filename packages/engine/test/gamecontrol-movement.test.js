@@ -45,7 +45,7 @@ test("CreateMovement: append -> AddWayPoint command", () => {
 // 2026-12-07: CommandSelectedMovement's travel limb is upstream's string overload
 // (`party[0]->AddAction("NIDSpecial2()")`, GameControl.cpp:2450), i.e. Scriptable.cpp:371–375
 // compiles the text first. Calling the record limb queued the bare string, and the next
-// ProcessActions died on `action.objects[0]` (GameScript.js:551).
+// ProcessActions died on `action.objects[0]` (GameScript.js:555).
 test("CommandSelectedMovement over a travel region queues a compiled NIDSpecial2", () => {
 	const seen = [];
 	const actor = {

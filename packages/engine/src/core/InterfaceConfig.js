@@ -40,26 +40,29 @@ export class CoreInitializationException extends Error {
 
 /** GEMRB_STRING (InterfaceConfig.h:20) — the window-title prefix `LoadGemRBINI` compares
  * against and appends " running <WindowTitle>" to (Interface.cpp:1546–1553). GemRB's own
- * define carries the version (`"GemRB v" VERSION_GEMRB`); the port keeps the bare name and
- * lets the host append its version. */
-export const GEMRB_STRING = "GemRB";
+ * define carries the version (`"GemRB v" VERSION_GEMRB`). Port addition (VERNAME-1): this is
+ * the port's name, so nobody takes it for the C++ program, and it stays bare: only the
+ * version labels need the number. */
+export const GEMRB_STRING = "GemRB.js";
 
 /**
  * VERSION_GEMRB (InterfaceConfig.h:18) — the stamp of the pinned upstream checkout the port
- * mirrors (`_refs_/gemrb-master`, the committed oracle backup). `GEMRB_STRING` is
- * `"GemRB v" VERSION_GEMRB` upstream (:20); the port keeps the two apart because its own
- * `GEMRB_STRING` is the bare name (see above) and only the version label needs the stamp.
+ * mirrors (`_refs_/gemrb-master`, the committed oracle backup).
  */
 export const VERSION_GEMRB = "0.9.5-git";
 
+/** The port's own version, the one a player reads and every package.json carries. It says
+ * nothing about upstream's: that is `VERSION_GEMRB`. The one home of the number (VERNAME-1). */
+export const VERSION = "1.0.0";
+
 /**
- * GEMRB_VERSION — the module constant `GemRB_v` publishes for the GUI scripts
+ * GEMRB_VERSION — the module constant the GUI scripts get
  * (GUIScript.cpp:13204 `PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`).
- * Note the upstream mismatch this round records (FA-45): every script that shows the engine
- * version reads `GemRB.Version`, a name the module does not define, so upstream raises
- * AttributeError and its version labels stay empty. The port reads this constant instead.
+ * Note the upstream mismatch (FA-45): every script that shows the engine version reads
+ * `GemRB.Version`, a name the module does not define, so upstream raises AttributeError and
+ * its version labels stay empty. The port reads this constant instead.
  */
-export const GEMRB_VERSION = `GemRB v${VERSION_GEMRB}`;
+export const GEMRB_VERSION = `${GEMRB_STRING} v${VERSION}`;
 
 /** CoreSettings (InterfaceConfig.h:37–117) — the struct opens after `variables_t` (:35) and closes at :117; the old `26–104` began at `namespace GemRB {` and stopped inside the field list (W19-S1-03). */
 export class CoreSettings {

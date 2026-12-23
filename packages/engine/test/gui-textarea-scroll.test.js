@@ -46,6 +46,10 @@ test("UpdateScrollview seats options below the dialog node and scrolls it to the
 	// the blank space between text+options and the pane is absorbed by the
 	// option stack (:331–336)
 	assert.ok(ta.optionsHeight() >= ta.textContainer.frame.h, "blank height folded into optH");
+	// the restyled log starts at the speaker's line, so no tail of the last message shows (TALKTOP-1)
+	ta.style = {};
+	ta.updateScrollview();
+	assert.deepEqual(calls.at(-1), [-nodeBounds.y, 0]);
 });
 
 test("dialogueScrolls uses the dialog target and animates instead of growing the options (:326–330)", () => {
@@ -77,4 +81,18 @@ test("ClearSelectOptions re-seats scroll state with no dialog node (:637–650)"
 	assert.equal(ta.optionsHeight(), 0);
 	// plain update path (:345) — no dialog scroll offset
 	assert.equal(ta.scrollview.scrollOffset().y, 0);
+});
+
+test("the restyled log shows a new line at once, any other area slides it in (LOGSLIDE-1)", () => {
+	for (const [style, duration] of [
+		[{}, 0],
+		[null, 500],
+	]) {
+		const ta = area();
+		ta.style = style;
+		const durations = [];
+		ta.scrollview.scrollTo = (_p, ms) => durations.push(ms);
+		ta.appendText("a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
+		assert.deepEqual(durations.slice(-1), [duration]);
+	}
 });

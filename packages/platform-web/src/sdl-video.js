@@ -20,7 +20,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { SDL20VideoDriver } from "@grb/engine";
-import { createSDL } from "@grb/sdl";
+import { createSDL, setDensePixels } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
 import { loadFontFace } from "./font-face.js";
@@ -101,10 +101,12 @@ export async function measureRefreshRate(
 
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
+ * `density` is how many real pixels stand behind one pixel of the video mode, each way. Only
+ * TrueType letters have more detail to show there (docs/engine/plans/retina-plan.md).
  * @param {HTMLCanvasElement} canvas
  * @param {{
  *   backend?: "webgl"|"pixi"|"software",
- *   width?: number, height?: number,
+ *   width?: number, height?: number, density?: number,
  *   config?: Record<string, any>,
  *   SDL?: Record<string, any>,
  * }} [opts] width/height: the video mode (default 1024×768); config: core->config;
@@ -113,6 +115,7 @@ export async function measureRefreshRate(
  */
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
+	const density = kind === "webgl" ? (opts.density ?? 1) : 1; // the other renderers draw 1:1
 	const log = defaultLog;
 	let backend = kind;
 	if (kind === "pixi") {
@@ -136,6 +139,7 @@ export async function createSDLVideo(canvas, opts = {}) {
 		backend,
 		canvas,
 		createWebGLBackend,
+		density,
 		refreshRate: () => refreshRate,
 		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
 		captureMouse: canvasMouseCapture(canvas), // SDL_CaptureMouse → pointer capture
@@ -164,12 +168,18 @@ export async function createSDLVideo(canvas, opts = {}) {
 	});
 	video.SDL = SDL;
 	video.loadFontFace = (bytes, pxSize) =>
-		loadFontFace(bytes, pxSize, (cw, ch) => {
-			const c = document.createElement("canvas");
-			c.width = cw;
-			c.height = ch;
-			return c;
-		});
+		loadFontFace(
+			bytes,
+			pxSize,
+			(cw, ch) => {
+				const c = document.createElement("canvas");
+				c.width = cw;
+				c.height = ch;
+				return c;
+			},
+			density,
+		);
+	video.setDensePixels = setDensePixels;
 	video.getStats = () => ({
 		backend: video.backend,
 		screenSize: { ...video.screenSize },

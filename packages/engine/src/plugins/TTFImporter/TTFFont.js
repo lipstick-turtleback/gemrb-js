@@ -29,7 +29,10 @@ export class TTFFont extends Font {
 	) {
 		super(palette, lineHeight, baseline, false);
 		this.face = face;
-		const space = zeroSpace ? 1 : Math.trunc(lineHeight / 4);
+		// Port deviation (rule 25; WORDGAP-1): upstream guesses a quarter of the line, which is less than
+		// BG2:EE's faces ask for: "REFORM PARTY" read as one word. The face's own space comes first.
+		const quarter = Math.trunc(lineHeight / 4);
+		const space = zeroSpace ? 1 : Math.max(quarter, face.spaceWidth ?? 0);
 		// TTFFont.cpp:181–192 — whitespace uses a blank sprite. Give it a
 		// transparent row so the per-glyph renderer still advances the pen.
 		for (const [chr, w] of [
@@ -77,6 +80,11 @@ export class TTFFont extends Font {
 			// together. The font says where a letter sits and how far the pen moves.
 			left: raster.left,
 			advance: raster.advance,
+			// Port addition (retina plan): the same letter with more pixels, when the face has it.
+			dense: raster.dense && {
+				density: raster.dense.density,
+				pixels: applyPalette(raster.dense.coverage, this.palette, 0),
+			},
 		});
 	}
 

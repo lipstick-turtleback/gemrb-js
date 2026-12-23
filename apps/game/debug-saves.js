@@ -11,7 +11,7 @@ import { applyEffect } from "@grb/engine/core/Interface.js";
 import { SLOT } from "@grb/engine/core/Inventory.js";
 import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
-import { createDebugMember, DEBUG_PARTY } from "./dev-entry.js";
+import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
 
 const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
 const EFFECT_SECONDS = 24 * 300; // one day of game time
@@ -129,8 +129,7 @@ export async function buildMoment(eng, recipe) {
 		// (Actor.cpp:1277–1287), which would change the recipe's amount after the save.
 		pc.setBase(IE.IE_GOLD, 0);
 		map.addActor(pc, true);
-		const spread = [(index % 3) * 30, Math.floor(index / 3) * 30];
-		pc.setPosition({ x: at[0] + spread[0], y: at[1] + spread[1] }, true, 0);
+		standApart(pc, { x: at[0], y: at[1] }, index);
 		if (companion) {
 			// The action their own dialogue runs (Actions.cpp:3097–3140): it also replaces the
 			// scripts and the dialogue of the place where the campaign first shows them.

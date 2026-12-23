@@ -11,7 +11,7 @@
 	<body>
 		<header id="topbar">
 			<div class="brand">
-				<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+				<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
 					<path d="M16 1 29 9 25 22 16 31 7 22 3 9Z M3 9l13 5 13-5M16 1l-6 10 6 20 6-20Z"/>
 				</svg>
 				<h1>GemRB<span>.js</span></h1>
@@ -19,39 +19,36 @@
 			<fieldset class="toolbar" aria-label="Game files">
 				<button id="pick" type="button" class="primary" title="Open your game folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="lbl">Open folder</span></button>
 				<button id="play-imported" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span class="lbl">Play copy</span></button>
-				<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy to browser</span></button>
+				<button id="import-game" type="button" hidden title="Keep a copy of the game in this browser, without movies and music, and start without the folder next time"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">Copy to browser</span></button>
 				<button id="load-game" type="button" disabled title="Load game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load</span></button>
 				<button id="save-game" type="button" disabled title="Save game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbl">Save</span></button>
 			</fieldset>
 			<div id="status" role="status" aria-live="polite">No game open</div>
 			<fieldset class="toolbar tools" aria-label="Game tools">
-				<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span class="lbl">Random hero</span></button>
-				<label class="field" title="Area — reloads with a debug party in the chosen area">
-					<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
-					<span class="field-label">Area</span>
-					<select id="areas" aria-label="Debug party area" disabled><option>—</option></select>
-				</label>
 				<div class="menu">
 					<button id="settings-toggle" type="button" class="icon-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="View &amp; sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
 					<div id="settings-menu" class="popover" role="dialog" aria-label="View and sound settings" hidden>
 						<h3>View</h3>
-						<label class="row" title="Map zoom (GameControl::SetScalePercent; GemRB clamps the view scale to 25–160%)"><span>Zoom</span><select id="zoom" disabled>
+						<label class="row" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
 							<option value="100">100%</option>
 							<option value="150">150%</option>
 							<option value="200">200%</option>
 						</select></label>
-						<label class="row" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
+						<label class="row" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader"><option value="off">Off</option></select></label>
+						<label class="dd-check" title="Draws the game's letters with twice the detail. Takes effect when the game is next opened"><input type="checkbox" id="sharp-text"> Sharp text <small>from the next start</small></label>
 						<h3>Sound</h3>
-						<label class="row" title="Music volume — GUIOPT 'Volume Music' dictionary entry (GUIOPT.py:286–338); the engine re-applies it live on every MusicLoop tick (MusicLoop.cpp:96)"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
-						<label class="row" title="Sound-effects volume — GUIOPT 'Volume SFX' dictionary entry (GUIOPT.py:286–338); AudioSettings applies it to each newly played sound (AudioSettings.cpp:181–198)"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
+						<label class="row" title="Music volume, the same as in the game's own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
+						<label class="row" title="Effects volume, the same as in the game's own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>
 					</div>
 				</div>
+				<button id="fullscreen" type="button" class="icon-btn" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="lbl">Full screen</span></button>
 				<button id="debug-toggle" type="button" class="icon-btn" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg><span class="lbl">Debug</span><kbd>`</kbd></button>
 			</fieldset>
 		</header>
 		<main id="stage" aria-label="Game viewport">
 			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
 
+			<button id="fullscreen-exit" type="button" title="Leave full screen (Esc)">Leave full screen</button>
 			<div id="empty">
 				<div class="welcome">
 					<div class="ornament" aria-hidden="true">✦</div>
@@ -73,11 +70,16 @@
 				</div>
 				<section class="dd-pane" data-dpane="world" role="tabpanel">
 					<div class="dd-card">
-						<h3>Party</h3>
+						<h3>Start a game <small>without the menus</small></h3>
 						<div class="dd-row">
-							<button id="debug-party" type="button" disabled>Create debug party</button>
-							<button id="campaign" type="button" hidden>Start new campaign</button>
+							<button id="random-hero" type="button" hidden title="A new campaign with a hero already made (?hero=random)">Random hero</button>
+							<button id="debug-party" type="button" disabled title="The current area with a prepared party">Test party</button>
+							<button id="campaign" type="button" hidden>New campaign</button>
 						</div>
+						<label class="dd-field" title="Reloads with the test party in the chosen area">
+							<span>Test party in area</span>
+							<select id="areas" disabled><option>—</option></select>
+						</label>
 					</div>
 					<div class="dd-card">
 						<h3>Save file <small>current game state, to disk</small></h3>
@@ -87,9 +89,9 @@
 						</div>
 					</div>
 					<div class="dd-card">
-						<h3>Test saves <small>built from your own game files</small></h3>
+						<h3>Test scenes <small>each opens in a new tab</small></h3>
+						<nav id="debug-scenes" aria-label="Test scenes">Open a game first.</nav>
 						<div class="dd-row">
-							<select id="debug-scenario" disabled aria-label="Prepared moment" title="Build a prepared party and place as a real save, then load it"></select>
 							<button id="debug-capture-save" type="button" disabled title="Save right now, even in combat, dialogue or a cutscene">Save now</button>
 						</div>
 					</div>
@@ -98,6 +100,7 @@
 						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight"> Highlight objects</label>
 						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
 						<label class="dd-check"><input type="checkbox" id="debug-geometry"> GUI debug geometry</label>
+						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><input type="checkbox" id="frame-rate"> Frame rate counter</label>
 					</div>
 				</section>
 				<section class="dd-pane" data-dpane="lab" role="tabpanel" hidden>

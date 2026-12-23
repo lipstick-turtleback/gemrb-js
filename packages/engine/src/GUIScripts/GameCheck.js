@@ -19,7 +19,7 @@ const SV_GAMEPATH = 3;
 
 /** GameCheck.py:13 `GemRB.GetVar("MaxPartySize")`. The value lives in the GUI
  * dictionary at runtime; InterfaceConfig keeps the same authored default (6,
- * clamped to 1–10 in InterfaceConfig.js:88/158). */
+ * clamped to 1–10 in InterfaceConfig.js:91/158). */
 export const MAX_PARTY_SIZE = 6;
 
 /** GameCheck.MAX_PARTY_SIZE resolved through the dictionary, with the authored

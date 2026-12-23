@@ -147,7 +147,7 @@ for (const [edition, install, env, packs] of [
 		const svc = {
 			gs: eng.guiScript,
 			game: eng.game,
-			// GameCheck reads svc.gameType, as the live host passes it (gui-window.js:488).
+			// GameCheck reads svc.gameType, as the live host passes it (gui-window.js:497).
 			gameType: eng.gameType,
 			isBG2OrEE: true,
 			isEE: eng.isEE,
@@ -602,7 +602,7 @@ for (const [edition, install, env, packs] of [
 		const binding = bindActionsWindow(win, {
 			gs: eng.guiScript,
 			game: eng.game,
-			gameType: eng.gameType, // as the live host passes it (gui-window.js:701)
+			gameType: eng.gameType, // as the live host passes it (gui-window.js:710)
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,

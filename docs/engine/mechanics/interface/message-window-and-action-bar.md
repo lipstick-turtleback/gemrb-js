@@ -83,12 +83,12 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:905`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:961`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
 `GUIW10`. Upstream picks it above 1200 px, and its message window is 1170 px wide. The original
-game's is only a little wider than the action bar (`_expected_look_/bg2-ee`), which is `GUIW10`'s.
+game's is only a little wider than the action bar (`_original_game_screenshots_/bg2-ee`), which is `GUIW10`'s.
 
 ## Message-window background (MWinBG)
 
@@ -139,7 +139,7 @@ Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was 
 
 ## The Enhanced Editions' log style (port deviation)
 
-Owner directive 2026-12-23, measured on `_expected_look_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
+Owner directive 2026-12-23, measured on `_original_game_screenshots_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
 14 px against the frame and takes a speaker's name colour from the clothing palette, which is often
 almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
 the look only, never what is said:
@@ -152,7 +152,15 @@ the look only, never what is said:
   closed window shows one whole line and nothing of the line above;
 - the line break goes between messages, so the closed window shows the last line, not an empty row;
 - the empty line a dialogue ends with (`DialogHandler.cpp:267,298,428`) waits for the next message
-  for the same reason (MSGLOG-GAP-1).
+  for the same reason (MSGLOG-GAP-1);
+- a message that ends in `[p]` has taken its line to the end, so no break follows it: with one, every
+  message had an empty row under it (LOGROWS-1);
+- a new line appears at once. Upstream slides it in for half a second (`TextArea.cpp:505–507`), and in a
+  fight the lines were cut in half most of the time (LOGSLIDE-1);
+- a conversation starts at the speaker's line. Upstream leaves one line above it (`TextArea.cpp:341–342`),
+  and the tails of the message before showed there (TALKTOP-1);
+- a new game starts with the log open, five lines high (LOGOPEN-1, owner request). A save keeps the size it
+  was saved with.
 
 The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
 the window keeps upstream's look.
@@ -186,8 +194,8 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:564–651`,
-`GUIScripts/MessageWindow.js:257`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:566–655`,
+`GUIScripts/MessageWindow.js:268`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
@@ -353,8 +361,8 @@ install without it logs and still gets six defaulted modal states.
   `video.resize(w, h)` whenever `SetMWSize` grew it or the pre-growth clip would drop every
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
-  (`platform-web/src/sdl-video.js:177` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:482` asks `if (video.resize)` before calling one. So a grown pane cannot
+  (`platform-web/src/sdl-video.js:187` sets `screenSize`; nothing resizes it), which is why
+  `apps/game/main.js:538` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.

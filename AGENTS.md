@@ -22,7 +22,9 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/archive/core-absorption-audit.md).
-- **BG2:EE first, then IWD2:EE, then PST:EE.** The stock BG2:EE game files with
+- **BG2:EE only, until it is right.** (owner directive, 2026-12-23) BG1:EE, IWD:EE, IWD2
+  and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
+  them, and what is ported for them stays working. The stock BG2:EE game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
   demo are compatibility references. The engine stays generic (rule 15).
@@ -71,9 +73,10 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`). One owner-approved exception (2026-12-23): the reference
-   screenshots in [`_expected_look_/`](_expected_look_/README.md), under
-   descriptive names.
+   `decisions.md`). Two owner-approved exceptions (2026-12-23), both under
+   descriptive names: the reference screenshots in
+   [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
+   engine in [`_engine_gallery_/`](_engine_gallery_/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -209,7 +212,8 @@ Rules are numbered for citation and the numbers never change. By theme:
 16. **Temp files live under `./grb-tmp` only — never committed.** (owner
     directive, 2026-11-25) Every throwaway artifact — probe scripts,
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
-    `grb-tmp/` (gitignored). `scripts/` and `tools/` hold only permanent
+    `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
+    (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
     tooling; promote a probe deliberately or leave it in `grb-tmp/`, and
     delete stale items when they stop mattering.
 
@@ -410,7 +414,8 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
-_expected_look_          screenshots of the original games, the visual target (rule 2)
+_engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
+_original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
@@ -437,8 +442,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:571`,
-`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:578`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:627`,
+`platform-web/src/video.js:134`, `Start.js:98–105`, `main.js:634`).
 
 ## Doc map
 
@@ -458,7 +463,8 @@ look for X". The ones to know by heart:
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
-| [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 26 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
+| [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 36 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
+| [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |

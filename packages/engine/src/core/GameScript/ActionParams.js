@@ -14,22 +14,28 @@
 // text-compiled actions (which fill string0Parameter) satisfy handlers that
 // read resref0Parameter (UseItem, Spell, ...) exactly as upstream does.
 
+/** The accessor pair of one string field, reached through its other names. */
+const alias = (own) => ({
+	get() {
+		return this[own];
+	},
+	set(v) {
+		this[own] = v;
+	},
+	enumerable: false,
+	configurable: true,
+});
+const STRING0 = alias("string0Parameter");
+const STRING1 = alias("string1Parameter");
+/** One set for all records: a place's scripts hold tens of thousands of them (SCRIPTMEM-1). */
+const STRING_UNION = {
+	resref0Parameter: STRING0,
+	variable0Parameter: STRING0,
+	resref1Parameter: STRING1,
+	variable1Parameter: STRING1,
+};
+
 /** Install the union aliases on an action/trigger record. */
 export function defineStringUnion(record) {
-	for (const n of [0, 1]) {
-		const own = `string${n}Parameter`;
-		for (const alias of [`resref${n}Parameter`, `variable${n}Parameter`]) {
-			Object.defineProperty(record, alias, {
-				get() {
-					return this[own];
-				},
-				set(v) {
-					this[own] = v;
-				},
-				enumerable: false,
-				configurable: true,
-			});
-		}
-	}
-	return record;
+	return Object.defineProperties(record, STRING_UNION);
 }

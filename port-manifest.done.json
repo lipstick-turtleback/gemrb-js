@@ -5200,6 +5200,50 @@
 	},
 	"entries": [
 		{
+			"id": "r2219-script-records",
+			"source": "core/GameScript/GameScript.h",
+			"target": "packages/engine/src/core/GameScript/ActionParams.js",
+			"status": "verified",
+			"round": 2219,
+			"notes": "SCRIPTMEM-1",
+			"tests": [
+				"packages/engine/test/r2219-script-records.test.js"
+			]
+		},
+		{
+			"id": "r2218-message-log",
+			"source": "core/DisplayMessage.cpp",
+			"target": "packages/engine/src/GUIScripts/MessageWindow.js",
+			"status": "verified",
+			"round": 2218,
+			"notes": "SAVETEXT-1, NAMECOLOR-1, LOGROWS-1, LOGSLIDE-1, LOGOPEN-1, TALKGREY-1, TALKTOP-1, PALTURN-1",
+			"tests": [
+				"packages/engine/test/r2218-message-log.test.js"
+			]
+		},
+		{
+			"id": "r2217-hit-rule",
+			"source": "core/Scriptable/Actor.cpp",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2217,
+			"notes": "TIEHITS-1, INVISAC-1, BOWTARGET-1",
+			"tests": [
+				"packages/engine/test/r2210-attack-hit-law.test.js"
+			]
+		},
+		{
+			"id": "r2216-text-placement",
+			"source": "GUIScripts/GUIREC.py + GUIScripts/GUIMG.py",
+			"target": "packages/engine/src/GUIScripts/StatDetails.js",
+			"status": "verified",
+			"round": 2216,
+			"notes": "RECPORTRAIT-1, SLOTHOVER-1, HPTEXT-1, RECBOX-2, HEADLINE-1, TEXTTOP-1, STOREROW-1, SPELLTITLE-1, WORDGAP-1, ARMORLINE-1, VERNAME-1",
+			"tests": [
+				"packages/engine/test/chu-text-placement.test.js"
+			]
+		},
+		{
 			"id": "r2215-shops-and-cancel",
 			"source": "GUIScripts/GUISTORE.py + GUIScripts/GUIRECCommon.py",
 			"target": "packages/engine/src/GUIScripts/GUISTORE.js",

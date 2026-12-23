@@ -1,6 +1,6 @@
 # Playing locally
 
-[Quick start](../README.md#usage) · [Compatibility](../README.md#game-compatibility) · [Report a problem](../CONTRIBUTING.md#report-a-problem)
+[Quick start](../README.md#play-it) · [Compatibility](../README.md#what-works-today) · [Report a problem](../CONTRIBUTING.md#report-a-problem)
 
 ## Open an installation
 
@@ -60,6 +60,7 @@ These examples assume a mounted game. Save first because changing areas or start
 | `?game=/game&scenario=slums`             | Start from a prepared party and place, as a real save. See [debug saves](engine/verification/debug-saves.md). |
 | `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).                   |
 | `?game=/game&hero=random`                | Start a new BG2 campaign with a random hero.                                                                  |
+| `?game=/game&frame=1024x768`             | Draw the game at another size, 1024×768 or more. The usual one is 1366×768.                                   |
 | `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                             |
 | `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name.       |
 | `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                                     |

@@ -29,7 +29,7 @@ import {
 	SDL_PIXELFORMAT_YV12,
 	SDL_PixelFormat,
 } from "./SDL_pixels.js";
-import { surfaceToRGBA } from "./SDL_surface.js";
+import { densePixelsOf, surfaceToRGBA } from "./SDL_surface.js";
 
 export const SDL_RENDERER_SOFTWARE = 0x1;
 export const SDL_RENDERER_ACCELERATED = 0x2;
@@ -303,6 +303,14 @@ export function SDL_CreateTexture(renderer, format, access, w, h) {
 	return t;
 }
 
+/** Fill the whole texture from the denser twin of `pixels` (setDensePixels). */
+function uploadDense(texture, pixels) {
+	const { backend } = texture.renderer;
+	const twin = backend.updateDense ? densePixelsOf(pixels) : null;
+	if (twin) backend.updateDense(texture.handle, twin.density, twin.pixels);
+	return twin !== null;
+}
+
 /**
  * SDL_CreateTextureFromSurface — like SDL: an alpha format when the surface has alpha
  * or a colour key (the key becomes transparent), else RGB888; the texture inherits
@@ -324,7 +332,7 @@ export function SDL_CreateTextureFromSurface(renderer, surface) {
 			return t;
 		}
 		renderer.backend.uploadImage(t.handle, surface.image);
-	} else {
+	} else if (!uploadDense(t, surface.pixels)) {
 		renderer.backend.updateTexture(
 			t.handle,
 			{ x: 0, y: 0, w: surface.w, h: surface.h },
@@ -359,6 +367,7 @@ export function SDL_UpdateTexture(texture, rect, pixels, pitch) {
 	if (!texture) return SDL_SetError("Invalid texture");
 	const r = rect ?? { x: 0, y: 0, w: texture.w, h: texture.h };
 	if (r.w <= 0 || r.h <= 0) return 0;
+	if (!rect && uploadDense(texture, pixels)) return 0;
 	const rgba = decodeToRGBA(pixels, pitch, new SDL_PixelFormat(texture.format), r.w, r.h);
 	texture.renderer.backend.updateTexture(texture.handle, r, rgba);
 	return 0;

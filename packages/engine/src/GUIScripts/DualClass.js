@@ -36,7 +36,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2EE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
-import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
+import { framedPortrait, getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
 import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
@@ -258,7 +258,10 @@ export function openDualClassWindow(pc, svc) {
 	const portrait = getPlayerPortrait(svc.gs, pc.InParty, 0);
 	// :101 — `SetPicture (sprite, "NOPORTMD")` is Button_SetPicture: the fallback goes through
 	// SpriteFromPy's ImageMgr lookup, never a BAM, and a miss is logged there (CHU-49).
-	if (picture) buttonSetPicture(svc, picture, portrait?.Sprite ?? null, "NOPORTMD");
+	if (picture) {
+		const sprite = portrait ? framedPortrait(svc, portrait, picture) : null;
+		buttonSetPicture(svc, picture, sprite, "NOPORTMD");
+	}
 
 	window.getControl(7)?.setText(getString(10811));
 	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109

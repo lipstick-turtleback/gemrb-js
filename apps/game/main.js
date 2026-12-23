@@ -70,12 +70,12 @@ const logControl = createLogControl(mainLogger, {
 });
 /** Debug drawer › Test saves, and the same calls on the console as `__grbSaves`. */
 function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
-	const open = (id) => {
+	const address = (id) => {
 		const url = new URL(location.href);
 		for (const key of ["save", "saveWorldMap", "area", "debug", "hero", "campaign"])
 			url.searchParams.delete(key);
 		url.searchParams.set("scenario", findRecipe(id).id);
-		location.assign(url.toString());
+		return url.toString();
 	};
 	const capture = async (name = `Debug ${eng.game.currentArea} ${eng.game.gameTime}`) => {
 		if (!saves) throw new Error(saveUnavailable);
@@ -85,20 +85,30 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 	};
 	window.__grbSaves = {
 		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
-		open,
+		open: (id) => location.assign(address(id)),
 		capture,
 		snapshot: () => snapshotGame(eng),
 	};
-	const picker = document.getElementById("debug-scenario");
 	const button = document.getElementById("debug-capture-save");
-	picker.replaceChildren(
-		new Option("Open a prepared moment…", ""),
-		...SAVE_RECIPES.map(({ id, about }) => new Option(`${id} — ${about}`, id)),
-	);
-	picker.disabled = !saves;
 	button.disabled = !saves;
-	if (!saves) picker.title = saveUnavailable;
-	picker.onchange = () => picker.value && open(picker.value);
+	const list = document.getElementById("debug-scenes");
+	const make = (tag, props, ...inside) => {
+		const node = Object.assign(document.createElement(tag), props);
+		node.append(...inside);
+		return node;
+	};
+	if (!saves) list.replaceChildren(saveUnavailable);
+	else
+		list.replaceChildren(
+			...Object.entries(SAVE_RECIPE_GROUPS).flatMap(([group, recipes]) => [
+				make("h4", {}, group),
+				...recipes.map(({ id, about }) => {
+					const name = id[0].toUpperCase() + id.slice(1).replaceAll("-", " ");
+					const link = { href: address(id), target: "_blank", rel: "noopener", title: about };
+					return make("a", link, name, make("small", {}, about));
+				}),
+			]),
+		);
 	button.onclick = () =>
 		capture().catch((error) => {
 			mainLogger.error("SaveGame", "Debug save failed: {}", error.message);
@@ -233,11 +243,15 @@ import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
-import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
+import {
+	createWebMovieFactory,
+	fitCanvasToStage,
+	setCanvasFullscreen,
+} from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { SAVE_RECIPES } from "./debug-save-recipes.js";
+import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
 	buildDebugSave,
@@ -246,10 +260,10 @@ import {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
-import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
+import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
-	GAME_FRAME,
+	gameFrame,
 	loadHudWindows,
 	openHudCanvas,
 	prepareHudWindowManager,
@@ -280,6 +294,45 @@ let video = null;
 // A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
 // libretro-style shaders over it. The SDL renderers preserve their drawing buffer, so the
 // presented frame is readable; the overlay never takes a context on the game canvas itself.
+for (const [id, on] of [
+	["fullscreen", true],
+	["fullscreen-exit", false],
+])
+	document.getElementById(id).addEventListener("click", () => {
+		setCanvasFullscreen(canvas, on);
+		canvas.focus();
+	});
+const frameRateEl = document.getElementById("frame-rate");
+const FRAME_RATE_KEY = "grb.frameRate";
+const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
+try {
+	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) === "1";
+} catch (error) {
+	mainLogger.warning("Config", "Could not read the frame rate choice: {}", error.message);
+}
+showFrameRate();
+frameRateEl.addEventListener("change", () => {
+	showFrameRate();
+	try {
+		localStorage.setItem(FRAME_RATE_KEY, frameRateEl.checked ? "1" : "0");
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save the frame rate choice: {}", error.message);
+	}
+});
+const sharpTextEl = document.getElementById("sharp-text");
+const SHARP_TEXT_KEY = "grb.sharpText";
+try {
+	sharpTextEl.checked = localStorage.getItem(SHARP_TEXT_KEY) === "1";
+} catch (error) {
+	mainLogger.warning("Config", "Could not read the sharp text choice: {}", error.message);
+}
+sharpTextEl.addEventListener("change", () => {
+	try {
+		localStorage.setItem(SHARP_TEXT_KEY, sharpTextEl.checked ? "1" : "0");
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save the sharp text choice: {}", error.message);
+	}
+});
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
 const SHADER_STORAGE_KEY = "grb.shader";
@@ -457,18 +510,21 @@ async function boot(gameFilesystem, label, source = {}) {
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
+	const videoMode = gameFrame(params.get("frame"));
 	// The SDL driver must exist before anything grabs a 2d context on `canvas`. GemRB stops
 	// when its video driver cannot start (Interface::Init returns GEM_ERROR); so does boot,
 	// through reportBootFailure (rule 12).
 	if (!video) {
 		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-		// GAME_FRAME is the video mode; CoreSettings defaults stand in for
+		// The frame is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
 			backend: params.get("sdl") ?? "webgl",
 			SDL: sdl,
-			width: GAME_FRAME.w,
-			height: GAME_FRAME.h,
+			width: videoMode.w,
+			height: videoMode.h,
+			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
+			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
 		});
 		console.info("SDL video driver active", video.getStats());
@@ -476,7 +532,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
 	// Viewport changes only affect the host letterbox.
 	const stage = document.getElementById("stage");
-	const { w: frameWidth, h: frameHeight } = GAME_FRAME;
+	const { w: frameWidth, h: frameHeight } = videoMode;
 	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight) {
 		if (video.resize) video.resize(frameWidth, frameHeight);
 		else
@@ -492,7 +548,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	}
 	canvas.style.imageRendering = "pixelated";
 	// Fit the video mode, not the canvas: boot resizes the canvas only when it creates the display.
-	const fitCanvas = () => fitCanvasToStage(canvas, stage, GAME_FRAME);
+	const fitCanvas = () => fitCanvasToStage(canvas, stage, videoMode);
 	fitCanvas();
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon
@@ -895,7 +951,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const preparedHud = prepareHudWindowManager(eng, {
 		gameControl: gc,
 		deferGameWindow: true,
-		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+		getScreenSize: () => ({ w: frameWidth, h: frameHeight }),
 	});
 	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
 	// GUICommon.GetWindowPack (GUICommon.py:21–53) is the engine's law: the same pack the GUIScripts
@@ -1022,7 +1078,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"
 		: debugMode
-			? "Debug party"
+			? "Test party"
 			: randomHero
 				? "New campaign · random hero"
 				: pregame
@@ -1032,7 +1088,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	setStatus(`loading ${areaName}…`);
 
 	const vp = gc.viewport;
-	gc.setFrameSize(canvas.width, canvas.height);
+	gc.setFrameSize(frameWidth, frameHeight);
 
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
@@ -1228,8 +1284,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// Actor::SetPosition(point, jump=true) (Actor.cpp:5139–5156): clear own searchmap
 			// block, AdjustPosition to the nearest free passable cell, then MoveTo. (`setPos` is
 			// the raw setter and ignores `jump` — it dropped members inside walls.)
-			pc.setPosition(startPos, true);
-			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
+			standApart(pc, startPos, i);
 		});
 	}
 	if (!loadedCampaign) {
@@ -1368,8 +1423,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 		return result === ASI.SUCCESS;
 	};
-
-	const sprites = map.actors.length; // engine CharAnimations load on first draw
 
 	const selected = eng.game.selected;
 	const setSelection = (actors) => {
@@ -1595,7 +1648,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				gameControl: gc,
 				// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 				// Window::SetPosition (Window.cpp:262–280).
-				getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+				getScreenSize: () => ({ w: frameWidth, h: frameHeight }),
 				// MessageWindow.py:25–47 — the authored bottom pane (12) and action bar
 				// (3) are part of the same window stack; NOT_DLG gates the bar.
 				bottom: {
@@ -1761,8 +1814,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		const _t0 = performance.now();
 		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
 		if (eng.game.getCurrentArea() === map) gc.willDraw();
-		const sw = canvas.width / view.zoom;
-		const sh = canvas.height / view.zoom;
+		const sw = frameWidth / view.zoom;
+		const sh = frameHeight / view.zoom;
 		const vx = Math.floor(view.x);
 		const vy = Math.floor(view.y);
 		const vw = Math.ceil(sw) + 1;
@@ -1775,10 +1828,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
-		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
+		if (!sceneBuf || sceneBuf.size().w !== frameWidth || sceneBuf.size().h !== frameHeight) {
 			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
 			sceneBuf = gameVideo.createBuffer(
-				new Region(0, 0, canvas.width, canvas.height),
+				new Region(0, 0, frameWidth, frameHeight),
 				BufferFormat.DISPLAY,
 			);
 		}
@@ -1845,7 +1898,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
 		// SDL20Video.cpp:443–452 scales the world raster into the presentation target.
-		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
+		gameVideo.drawRect(new Region(0, 0, frameWidth, frameHeight), BLACK, true);
 		gameVideo.blitVideoBufferScaled(
 			worldBuf,
 			new Region(0, 0, vw, vh),
@@ -1889,9 +1942,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	drawWorld();
 
 	emptyEl.hidden = true;
-	setStatus(
-		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
-	);
+	setStatus(`${campaignLabel} · ${areaName}`);
 	mountLab({
 		signal: keyboard.signal,
 		eng,
@@ -1967,9 +2018,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
-			setStatus(
-				`${campaignLabel} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
-			);
+			setStatus(`${campaignLabel} · ${areaName}`);
 		} finally {
 			swapping = false;
 		}
@@ -2081,7 +2130,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (perf.since)
 				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps${
 					perfDetail
-						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${canvas.width}x${canvas.height}`
+						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${frameWidth}x${frameHeight}`
 						: ""
 				}`;
 			perf.since = now;
@@ -2137,7 +2186,7 @@ async function boot(gameFilesystem, label, source = {}) {
 // Persist a picked game-folder handle across reloads (the zone dropdown reloads the
 // page with ?area=). File System Access handles are structured-cloneable into IDB;
 // read permission is re-requested on recovery (a user gesture may be needed).
-const IDB_NAME = "grb-js";
+const IDB_NAME = "grb-js"; // the old project name: renaming it would lose the players' saves
 const IDB_STORE = "handles";
 function openHandleDb() {
 	return new Promise((resolve, reject) => {

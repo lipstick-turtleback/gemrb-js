@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The engine gallery: its scene list, its page and its pictures say the same thing.
+
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { SAVE_RECIPES } from "../../../apps/game/debug-save-recipes.js";
+import { GALLERY, readScenes, writePictures } from "../../../tools/engine-gallery.mjs";
+
+const scenes = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+
+test("every scene starts from a prepared save and has its picture", () => {
+	const saves = new Set(SAVE_RECIPES.map(({ id }) => id));
+	for (const { id, scenario } of scenes) {
+		assert.ok(saves.has(scenario), `${id}: no prepared save ${scenario}`);
+		assert.ok(existsSync(join(GALLERY, `${id}.webp`)), `${id}: no picture`);
+	}
+});
+
+test("no picture is left without its scene", () => {
+	const ids = new Set(scenes.map(({ id }) => id));
+	const pictures = readdirSync(GALLERY).filter((name) => name.endsWith(".webp"));
+	assert.deepEqual(
+		pictures.filter((name) => !ids.has(name.slice(0, -5))),
+		[],
+	);
+});
+
+test("the page lists the scenes as they are now", () => {
+	const readme = readFileSync(join(GALLERY, "README.md"), "utf8");
+	assert.equal(writePictures(readme, scenes), readme);
+});
+
+test("a scene the runner cannot take is refused with its reason", () => {
+	const scene = { id: "a", group: "g", title: "t", scenario: "s", shader: "fsr", window: [1, 1] };
+	const read = (...list) => readScenes(JSON.stringify({ scenes: list }));
+	assert.equal(read(scene).length, 1);
+	assert.throws(() => read(scene, scene), /listed twice/);
+	assert.throws(() => read({ ...scene, steps: [{ dance: 1 }] }), /unknown step/);
+	assert.throws(() => read({ ...scene, steps: [{ wait: 1, key: "i" }] }), /unknown step/);
+	assert.throws(() => read({ ...scene, window: undefined }), /no window/);
+	assert.throws(() => read({ ...scene, id: "../a" }), /bad scene id/);
+});

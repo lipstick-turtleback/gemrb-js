@@ -149,7 +149,7 @@ test("SetLastTrigger refuses an id at the MAX_TRIGGERS bound, logs, and keeps th
 });
 
 test("a negated predicate evaluates the handler once and inverts its boolean — the page's four rows", () => {
-	// ScriptRuntime is the object that owns the trigger table (GameScript.js:439–466).
+	// ScriptRuntime is the object that owns the trigger table (GameScript.js:443–470).
 	const triggers = [];
 	triggers[TRIGGER.oncreation] = (sender) => (sender.pending.includes(0x36) ? 1 : 0);
 	triggers[0x20] = (sender) => (sender.pending.includes(0x20) ? 1 : 0);

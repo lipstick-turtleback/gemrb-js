@@ -1,6 +1,6 @@
 {
 	"name": "@grb/platform-node",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"description": "Node.js host adapters for GemRB.js (filesystem, compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",

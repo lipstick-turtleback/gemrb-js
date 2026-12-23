@@ -133,9 +133,9 @@ test("one cached d20 set saves spells then death, in the order the 0x05 mask rea
 	assert.equal(actor.getSavingThrow(2, -1), false);
 });
 
-test("an attack roll must beat the defense: a tie misses, and a sleeping target is hit anyway", () => {
+test("an attack roll that meets the number needed hits, and a sleeping target is hit anyway", () => {
 	// Worked example: base THAC0 20, weapon bonus +2, Strength bonus +1 → 17.
-	// BG2 uses REVERSE_TO_HIT, so success is `roll + defense > toHit` (Actor.cpp:7561–7575).
+	// BG2 uses REVERSE_TO_HIT, so success is `roll + defense >= toHit` (manual pp. 15–16; TIEHITS-1).
 	const attack = (roll, extra) =>
 		resolveNonCriticalAttack({
 			roll,
@@ -146,13 +146,13 @@ test("an attack roll must beat the defense: a tie misses, and a sleeping target 
 			immobile: false,
 			...extra,
 		});
-	assert.equal(attack(12), false, "12 + 5 = 17 does not exceed 17: a tie misses");
-	assert.equal(attack(13), true, "13 + 5 = 18 exceeds 17: it hits");
+	assert.equal(attack(11), false, "11 + 5 = 16 is short of 17");
+	assert.equal(attack(12), true, "12 + 5 = 17 is exactly enough");
 	// A sleeping or immobile target is hit before the dice are read, natural 1 included.
 	assert.equal(attack(1), false, "a natural 1 is still a miss");
 	assert.equal(attack(1, { immobile: true }), true, "unless the target cannot defend");
-	// The tie law is the reverse on a roll-over game (no REVERSE_TO_HIT): toHit is the
-	// modifier and the defense is the number to beat.
+	// A roll-over game (no REVERSE_TO_HIT) keeps upstream's strict comparison: toHit is
+	// the modifier and the defense is the number to beat.
 	assert.equal(
 		resolveNonCriticalAttack({
 			roll: 11,

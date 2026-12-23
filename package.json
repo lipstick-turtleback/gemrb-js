@@ -1,10 +1,14 @@
 {
 	"name": "gemrb.js",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"description": "GemRB.js — a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
 	"private": true,
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/lipstick-turtleback/gemrb-js.git"
+	},
 	"workspaces": [
 		"packages/*",
 		"apps/*"
@@ -53,6 +57,8 @@
 		"port:depth": "node --max-old-space-size=1024 scripts/port-depth.mjs",
 		"test:data": "GRB_TEST_DATA=1 npm test",
 		"test:demo": "GRB_MEM_GUARD_MAX_MS=2700000 node --max-old-space-size=1024 scripts/mem-guard.mjs --label test:demo --limit 4G -- node --max-old-space-size=1024 scripts/test-demo.mjs",
+		"gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label gallery --limit 4G -- node --max-old-space-size=1024 tools/engine-gallery.mjs",
+		"gallery:collage": "node --max-old-space-size=64 scripts/mem-guard.mjs --label collage --limit 2G -- node --max-old-space-size=1024 tools/gallery-collage.mjs",
 		"chu:gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
 		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
 		"chu:live": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:live --limit 4G -- node --max-old-space-size=1024 tools/chu-live.mjs",

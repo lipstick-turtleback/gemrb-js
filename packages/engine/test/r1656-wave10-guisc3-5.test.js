@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // W10-GUISC3-5 — the shared window scripts' selection/portrait seams and their
-// boolean game flags lived only in the host table (`apps/game/gui-window.js:455–483`),
+// boolean game flags lived only in the host table (`apps/game/gui-window.js:464–492`),
 // so a headless boot ran GUICommonWindows/Clock/MenuWindow with every `svc.x?.()` a
 // silent no-op and every `svc.isIWD2`/`isPST`/`isBG2OrEE`/`isAnyEE` undefined.
 // The engine's own facade now supplies them, derived from the same GemRB laws:

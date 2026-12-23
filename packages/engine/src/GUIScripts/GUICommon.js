@@ -14,7 +14,13 @@ import { ColorWhite } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, getPlayerStat, SV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import {
+	GTV,
+	getPlayerStat,
+	SV,
+	spriteFromPy,
+	tableGetValue,
+} from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import {
 	hasWideScreenMod,
@@ -102,7 +108,7 @@ export function getWindowPack({
 		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
 		// Port deviation (owner directive 2026-12-23): GUICommon.py:56–57 takes GUIW13 whenever it is
 		// installed. Its log is 1161 px wide; the original game keeps the log little wider than the
-		// action bar (_expected_look_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
+		// action bar (_original_game_screenshots_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
 		// used only without GUIW10.
 		if (height >= 768 && width > 1200 && !hasChu("GUIW10") && hasChu("GUIW13")) return "GUIW13";
 		// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118). Upstream returns
@@ -850,4 +856,18 @@ export function setButtonAnchor(svc, button, x = 4, y = 4) {
  */
 export function gameControlView() {
 	return getScriptingView("GC", 0);
+}
+
+/**
+ * Port deviation (rule 25; RECPORTRAIT-1). `Button::SetPicture` shrinks by whole numbers only
+ * (Button.cpp:604–606), so the Enhanced Editions' 210×330 `…L` portrait, which every companion's
+ * creature file names, is halved in the 171×268 frame. Their `…M` portrait (169×266) is made for
+ * that frame. A portrait without one keeps upstream's way.
+ */
+export function framedPortrait(svc, { Sprite, ResRef }, button) {
+	if (!Sprite || Sprite.Frame.w <= button.frame.w || !/L$/i.test(ResRef)) return Sprite;
+	const medium = ResRef.replace(/L$/i, "M");
+	return svc.gameData?.exists?.(medium, SClassID.IE_BMP_CLASS_ID, true)
+		? (spriteFromPy(svc, medium) ?? Sprite)
+		: Sprite;
 }

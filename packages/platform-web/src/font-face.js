@@ -11,8 +11,10 @@ let nextFontFace = 0;
  * @param {Uint8Array} bytes the TTF/OTF file
  * @param {number} pxSize
  * @param {(w: number, h: number) => HTMLCanvasElement|OffscreenCanvas} makeCanvas scratch surface
+ * @param {number} [density] above 1, a glyph also brings `dense`: the same letter in the same box,
+ *   drawn with that many pixels for each one, each way
  */
-export async function loadFontFace(bytes, pxSize, makeCanvas) {
+export async function loadFontFace(bytes, pxSize, makeCanvas, density = 1) {
 	const face = await new FontFace(`grb-font-${++nextFontFace}`, bytes).load();
 	document.fonts.add(face);
 	const font = `${pxSize}px "${face.family}"`;
@@ -29,12 +31,31 @@ export async function loadFontFace(bytes, pxSize, makeCanvas) {
 		ctx.textBaseline = "alphabetic";
 	};
 	configure();
+	/** The letter's coverage in a box of `width`×`height` pixels, drawn at `scale`. */
+	const cover = (text, left, top, width, height, scale) => {
+		const w = width * scale;
+		const h = height * scale;
+		if (scratch.width < w || scratch.height < h) {
+			scratch.width = Math.max(scratch.width, w);
+			scratch.height = Math.max(scratch.height, h);
+			configure();
+		}
+		ctx.clearRect(0, 0, w, h);
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+		ctx.fillText(text, left, top);
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		const pixels = ctx.getImageData(0, 0, w, h).data;
+		const coverage = new Uint8Array(w * h);
+		for (let i = 0; i < coverage.length; i++) coverage[i] = pixels[i * 4 + 3];
+		return coverage;
+	};
 	const metrics = ctx.measureText("M");
 	const baseline = Math.ceil(metrics.fontBoundingBoxAscent);
 	const lineHeight = baseline + Math.floor(metrics.fontBoundingBoxDescent);
 	return {
 		baseline,
 		lineHeight,
+		spaceWidth: Math.ceil(ctx.measureText(" ").width),
 		getGlyph(chr) {
 			const text = String.fromCharCode(chr);
 			const m = ctx.measureText(text);
@@ -43,17 +64,11 @@ export async function loadFontFace(bytes, pxSize, makeCanvas) {
 			const width = left + Math.ceil(m.actualBoundingBoxRight);
 			const height = top + Math.ceil(m.actualBoundingBoxDescent);
 			if (width <= 0 || height <= 0) return null;
-			if (scratch.width < width || scratch.height < height) {
-				scratch.width = Math.max(scratch.width, width);
-				scratch.height = Math.max(scratch.height, height);
-				configure();
-			}
-			ctx.clearRect(0, 0, width, height);
-			ctx.fillText(text, left, top);
-			const pixels = ctx.getImageData(0, 0, width, height).data;
-			const coverage = new Uint8Array(width * height);
-			for (let i = 0; i < coverage.length; i++) coverage[i] = pixels[i * 4 + 3];
-			return { width, height, top, left: -left, advance: Math.round(m.width), coverage };
+			const coverage = cover(text, left, top, width, height, 1);
+			const glyph = { width, height, top, left: -left, advance: Math.round(m.width), coverage };
+			if (density > 1)
+				glyph.dense = { density, coverage: cover(text, left, top, width, height, density) };
+			return glyph;
 		},
 		getKerningOffset(prev, cur) {
 			const a = String.fromCharCode(prev);
