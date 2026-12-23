@@ -206,6 +206,15 @@ A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`sc
 The lists above are written by the same command from `scenes.json`. The collages here and in the main
 README are cut from these pictures by `npm run gallery:collage`.
 
+## Videos with sound
+
+`npm run gallery -- --films` records the scenes under `films` in the same file: Full HD, sharp text, FSR and
+the game's own sound, as MP4. They go to
+[`_gameplay_videos_/`](../_gameplay_videos_/README.md). Git keeps every version of a video for good, so commit
+a new take only when it is clearly better. Each has a length in
+`seconds` and `steps` that run while it records. It needs Google Chrome, for its hardware video encoder, and
+`ffmpeg`. It prints how many frames a second were drawn; a busy computer lowers that number.
+
 Pictures of the original games are kept apart, in
 [`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
 

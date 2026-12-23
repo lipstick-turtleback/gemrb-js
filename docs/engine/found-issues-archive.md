@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-23T15:50Z · Round 130 — a 20-second stop after loading (HTTPLOCK-1)
+
+[decisions](decisions.md) 2026-12-23
+
+| ID         | Sev | Subsystem · port location                              | Oracle              | Finding                                                                                                                                    | Status                                                               |
+| ---------- | --- | ------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| HTTPLOCK-1 | P2  | files · `packages/platform-web/src/http-filesystem.js` | n/a (platform code) | Over the development server a synchronous read waited 20 s for Chromium's cache while a background copy of the same archive was under way. | fixed round 130; `filesystem.test.js`, live check (20.0 s to 0.09 s) |
+
 ## 2026-12-23T15:10Z · Round 129 — the loot button (LOOTBTN-1)
 
 [decisions](decisions.md) 2026-12-23

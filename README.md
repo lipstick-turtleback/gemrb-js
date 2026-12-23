@@ -35,7 +35,7 @@ Both are switches in **Settings**, next to other filters such as 5xBRZ and CRT s
 
 ![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
 
-Every picture here is the engine running the original game. The [engine gallery](_engine_gallery_/README.md) has all of them, and one command takes them again as the engine improves.
+Every picture here is the engine running the original game. The [engine gallery](_engine_gallery_/README.md) has all of them, and one command takes them again as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
 
 ## Play it
 

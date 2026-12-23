@@ -8,12 +8,13 @@ import { test } from "node:test";
 import { SAVE_RECIPES } from "../../../apps/game/debug-save-recipes.js";
 import { GALLERY, readScenes, writePictures } from "../../../tools/engine-gallery.mjs";
 
-const scenes = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+const scenes = all.filter((scene) => !scene.film);
 
 test("every scene starts from a prepared save and has its picture", () => {
 	const saves = new Set(SAVE_RECIPES.map(({ id }) => id));
-	for (const { id, scenario } of scenes) {
-		assert.ok(saves.has(scenario), `${id}: no prepared save ${scenario}`);
+	for (const { id, scenario } of all) assert.ok(saves.has(scenario), `${id}: no save ${scenario}`);
+	for (const { id } of scenes) {
 		assert.ok(existsSync(join(GALLERY, `${id}.webp`)), `${id}: no picture`);
 	}
 });
@@ -41,4 +42,7 @@ test("a scene the runner cannot take is refused with its reason", () => {
 	assert.throws(() => read({ ...scene, steps: [{ wait: 1, key: "i" }] }), /unknown step/);
 	assert.throws(() => read({ ...scene, window: undefined }), /no window/);
 	assert.throws(() => read({ ...scene, id: "../a" }), /bad scene id/);
+	assert.throws(() => read({ ...scene, film: { seconds: 600 } }), /not 1 to 30/);
+	const film = { seconds: 5, steps: [{ dance: 1 }] };
+	assert.throws(() => read({ ...scene, film }), /unknown step/);
 });

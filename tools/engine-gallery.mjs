@@ -11,13 +11,17 @@
 // pages, saves and settings of a running browser are not touched.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 export const GALLERY = join(repo, "_engine_gallery_");
+/** Git keeps every version of a film for good: commit a new take only when it is clearly better. */
+const FILMS = join(repo, "_gameplay_videos_");
 export const STEPS = new Set(
 	"act center click close explore key mouse pause press select wait".split(" "),
 );
@@ -28,14 +32,17 @@ const LAUNCH_ARGS = [
 	// Now and then a new window was taken for a hidden one and never drew a frame.
 	"--disable-backgrounding-occluded-windows",
 	"--disable-renderer-backgrounding",
+	"--autoplay-policy=no-user-gesture-required", // a film needs the sound from its first second
 ];
 
 /** The scenes with the file's defaults filled in. Throws on anything the runner cannot do. */
 export function readScenes(text) {
-	const { defaults = {}, scenes } = JSON.parse(text);
+	const { defaults = {}, scenes, films = [] } = JSON.parse(text);
 	const ids = new Set();
-	return scenes.map((raw) => {
+	return [...scenes, ...films].map((raw) => {
 		const scene = { steps: [], ...defaults, ...raw };
+		if (scene.film && !(scene.film.seconds > 0 && scene.film.seconds <= 30))
+			throw new Error(`gallery: ${scene.id} films for ${scene.film.seconds} seconds, not 1 to 30`);
 		if (!/^[a-z0-9-]+$/.test(scene.id ?? ""))
 			throw new Error(`gallery: bad scene id '${scene.id}'`);
 		if (ids.has(scene.id)) throw new Error(`gallery: scene '${scene.id}' is listed twice`);
@@ -43,7 +50,7 @@ export function readScenes(text) {
 		for (const key of ["group", "title", "scenario", "shader"])
 			if (typeof scene[key] !== "string") throw new Error(`gallery: ${scene.id} has no ${key}`);
 		if (scene.window?.length !== 2) throw new Error(`gallery: ${scene.id} has no window`);
-		for (const step of scene.steps) {
+		for (const step of [...scene.steps, ...(scene.film?.steps ?? [])]) {
 			const [verb, ...more] = Object.keys(step);
 			if (more.length || !STEPS.has(verb))
 				throw new Error(`gallery: ${scene.id} has an unknown step ${JSON.stringify(step)}`);
@@ -137,6 +144,77 @@ const late = (ms, what) =>
 		setTimeout(() => fail(new Error(what)), ms).unref();
 	});
 
+/** Lets the recorder hear the game: whatever goes to the speakers also goes to `__grbSound`. */
+function listen() {
+	const connect = AudioNode.prototype.connect;
+	AudioNode.prototype.connect = function (to, ...rest) {
+		if (to instanceof AudioDestinationNode) {
+			window.__grbSound ??= to.context.createMediaStreamDestination();
+			connect.call(this, window.__grbSound);
+		}
+		return connect.call(this, to, ...rest);
+	};
+}
+
+/** Record the scene's picture and sound while its film steps run, and save them as an MP4. */
+async function film(page, scene, out) {
+	await page.evaluate(() => {
+		// The filter draws on a canvas of its own above the game's.
+		const canvas = document.querySelector("canvas.shader-post") ?? document.getElementById("view");
+		const stream = canvas.captureStream(60);
+		if (!window.__grbSound) throw new Error("the game has opened no sound output");
+		stream.addTrack(window.__grbSound.stream.getAudioTracks()[0]);
+		// Chrome can leave the compression to the graphics chip; plain Chromium has only its own.
+		const mimeType = ["video/mp4;codecs=avc1.640033,opus", "video/webm;codecs=vp8,opus"].find(
+			(type) => MediaRecorder.isTypeSupported(type),
+		);
+		const recorder = new MediaRecorder(stream, {
+			mimeType,
+			videoBitsPerSecond: 40_000_000,
+			audioBitsPerSecond: 256_000,
+		});
+		const parts = [];
+		recorder.ondataavailable = (event) => parts.push(event.data);
+		window.__grbFilm = {
+			recorder,
+			parts,
+			stopped: new Promise((done) => (recorder.onstop = done)),
+		};
+		recorder.start(1000);
+	});
+	const end = Date.now() + scene.film.seconds * 1000;
+	for (const step of scene.film.steps) await runStep(page, step);
+	await page.waitForTimeout(Math.max(0, end - Date.now()));
+	const saved = page.waitForEvent("download");
+	await page.evaluate(async () => {
+		const { recorder, parts, stopped } = window.__grbFilm;
+		recorder.stop();
+		await stopped;
+		const link = document.createElement("a");
+		link.href = URL.createObjectURL(new Blob(parts));
+		link.download = "film.webm";
+		link.click();
+	});
+	const raw = join(out, `${scene.id}.webm`);
+	await (await saved).saveAs(raw);
+	const count =
+		"-v error -select_streams v -count_packets -show_entries stream=nb_read_packets -of csv=p=0";
+	const frames = parseInt(execFileSync("ffprobe", [...count.split(" "), raw]).toString(), 10);
+	console.log(
+		`gallery: ${scene.id} drew ${Math.round(frames / scene.film.seconds)} frames a second`,
+	);
+	const video =
+		"-vf scale=1920:1080:flags=lanczos,fps=60 -c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p";
+	const sound = "-c:a aac -b:a 224k -movflags +faststart";
+	execFileSync("ffmpeg", [
+		...["-v", "error", "-y", "-i", raw],
+		...video.split(" "),
+		...sound.split(" "),
+		join(out, `${scene.id}.mp4`),
+	]);
+	rmSync(raw);
+}
+
 /** A new window now and then draws no frame at all until it changes size. */
 async function startDrawing(page, [width, height]) {
 	const draws = () =>
@@ -160,7 +238,11 @@ async function photograph(chromium, url, scene, out) {
 	// A profile on disk: a private window would keep the game's saves in memory.
 	const profile = mkdtempSync(join(tmpdir(), "grb-gallery-"));
 	const open = () =>
-		chromium.launchPersistentContext(profile, { viewport: { width, height }, args: LAUNCH_ARGS });
+		chromium.launchPersistentContext(profile, {
+			viewport: { width, height },
+			args: LAUNCH_ARGS,
+			...(scene.film ? { channel: "chrome" } : {}), // it has the hardware video encoder
+		});
 	let context = await open();
 	try {
 		let page = context.pages()[0];
@@ -189,6 +271,7 @@ async function photograph(chromium, url, scene, out) {
 		context = await open();
 		page = context.pages()[0];
 		await dropCache(page);
+		if (scene.film) await page.addInitScript(listen);
 		const opened = new URL(save);
 		opened.searchParams.set("shader", scene.shader);
 		await page.goto(opened.href, { waitUntil: "domcontentloaded" });
@@ -213,6 +296,7 @@ async function photograph(chromium, url, scene, out) {
 		await page.waitForTimeout(1500);
 		for (const step of scene.steps) await runStep(page, step);
 		await page.waitForTimeout(400);
+		if (scene.film) return await film(page, scene, out);
 		const clip = await page.locator("#view").boundingBox();
 		const png = join(out, `${scene.id}.png`);
 		writeFileSync(png, await page.screenshot({ clip }));
@@ -234,13 +318,15 @@ async function photograph(chromium, url, scene, out) {
 }
 
 async function main(argv) {
-	const scenes = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+	const films = argv.includes("--films");
+	const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+	const scenes = all.filter((scene) => Boolean(scene.film) === films);
 	if (argv.includes("--list")) {
 		for (const { id, title } of scenes) console.log(`${id.padEnd(44)} ${title}`);
 		return;
 	}
 	const at = argv.indexOf("--out");
-	const out = at < 0 ? GALLERY : resolve(argv[at + 1]);
+	const out = at < 0 ? (films ? FILMS : GALLERY) : resolve(argv[at + 1]);
 	const wanted = argv.filter((arg, i) => !arg.startsWith("--") && (at < 0 || i !== at + 1));
 	const unknown = wanted.filter((id) => !scenes.some((scene) => scene.id === id));
 	if (unknown.length) throw new Error(`gallery: no scene ${unknown.join(", ")} (try --list)`);
@@ -257,7 +343,14 @@ async function main(argv) {
 	for (const scene of chosen) {
 		const run = spawnSync(
 			process.execPath,
-			["--max-old-space-size=1024", fileURLToPath(import.meta.url), scene.id, "--out", out],
+			[
+				"--max-old-space-size=1024",
+				fileURLToPath(import.meta.url),
+				scene.id,
+				"--out",
+				out,
+				...(films ? ["--films"] : []),
+			],
 			{ cwd: repo, stdio: "inherit" },
 		);
 		if (run.status !== 0) failed++;
@@ -266,8 +359,18 @@ async function main(argv) {
 }
 
 /** Serve the game, photograph one scene and stop. */
+/** A port nobody uses, so that two runs, or a developer's own server, do not meet. */
+async function freePort() {
+	const probe = createServer().listen(0, "127.0.0.1");
+	await once(probe, "listening");
+	const { port } = probe.address();
+	probe.close();
+	await once(probe, "close");
+	return port;
+}
+
 async function takeOne(scene, out) {
-	const port = 8097;
+	const port = await freePort();
 	const game = process.env.GRB_DEV_GAME ?? join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
 	const server = spawn(process.execPath, ["scripts/server.mjs", String(port)], {
 		cwd: repo,
@@ -294,7 +397,8 @@ async function takeOne(scene, out) {
 	} finally {
 		const stopped = new Promise((done) => server.once("exit", done));
 		server.kill();
-		await stopped; // a server left behind counts as a failed run
+		await stopped; // a server left behind counts as a failed run,
+		await new Promise((done) => setTimeout(done, 1000)); // and so does its bundler, a moment longer
 	}
 }
 

@@ -619,3 +619,9 @@ The rest of 2026-12-14 through 2026-12-16 is in [its own archive](archive/decisi
   - A place without `chitin.key` is refused before the running game is closed, and is not remembered. Before, it closed the game and reported a missing font.
   - Chromium refuses `Program Files`, `/Applications` and `~/Library` to every page (`chrome_file_system_access_permission_context.cc`, `kBlockPaths`). The page cannot tell that from a cancelled picker, so the welcome screen explains it.
   - `dusk.svg` is a new drawing made for this project. The letterbox stays black.
+- **2026-12-23 · The gallery also records videos (owner request).** [Gallery](../../_engine_gallery_/README.md) · [Videos](../../_gameplay_videos_/README.md)
+  - Seven clips, 28 MB, are committed with the owner's approval (rule 2).
+  - The recorder takes the filtered canvas and a copy of what goes to the speakers, so the page itself is unchanged. Chrome compresses on the graphics chip: 42 drawn frames a second in the Saradush fight, against about 8 with Chromium's own encoder on a busy machine.
+- **2026-12-23 · Round 130 · The game no longer stops for 20 seconds after it opens (HTTPLOCK-1).** [Platform](platform-interface.md)
+  - After loading, the page copies the archives into the browser in the background. Chromium lets one request at a time use a cache entry and makes the next wait up to 20 seconds. A synchronous read of the archive being copied blocked the page that the copy needed to finish. Seen in the beholder den, with the server's request log: 20.0 s without a request, then `SFXSound.bif`.
+  - Asynchronous reads now use `cache: "no-store"`. Nothing is lost: the server sends no validators, so Chromium fetched the files anew each time anyway. A folder opened with the picker does not use HTTP and was not affected.

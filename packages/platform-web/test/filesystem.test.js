@@ -263,3 +263,42 @@ test("r1698 F2: a failed sync directory listing is not cached as an empty direct
 		globalThis.XMLHttpRequest = prev;
 	}
 });
+
+test("HttpFilesystem's asynchronous reads stay out of the browser's cache (HTTPLOCK-1)", async (t) => {
+	const previous = globalThis.fetch;
+	t.after(() => {
+		globalThis.fetch = previous;
+	});
+	const asked = [];
+	const size = 5 * 1024 * 1024;
+	globalThis.fetch = async (url, init = {}) => {
+		asked.push([init.method ?? "GET", url, init.headers?.Range ?? null, init.cache]);
+		const [, from, to] = /bytes=(\d+)-(\d+)/.exec(init.headers?.Range ?? "") ?? [];
+		const large = url.endsWith(".bif");
+		return {
+			ok: true,
+			status: from ? 206 : 200,
+			headers: new Headers({ "content-length": large ? size : 3, "accept-ranges": "bytes" }),
+			arrayBuffer: async () => new ArrayBuffer(from ? to - from + 1 : 3),
+			json: async () => [],
+		};
+	};
+	const fs = new HttpFilesystem("/game");
+	const archive = await fs.open("data/sfxsound.bif");
+	assert.equal((await archive.read(1024, 16)).length, 16);
+	await fs.open("chitin.key");
+	await fs.exists("chitin.key");
+	await fs.list("data");
+	assert.deepEqual(
+		asked.map(([method, url, range]) => [method, url, range]),
+		[
+			["HEAD", "/game/data/sfxsound.bif", null],
+			["GET", "/game/data/sfxsound.bif", "bytes=1024-1039"],
+			["HEAD", "/game/chitin.key", null],
+			["GET", "/game/chitin.key", null],
+			["HEAD", "/game/chitin.key", null],
+			["GET", "/game/-/ls?dir=data", null],
+		],
+	);
+	for (const [, url, , cache] of asked) assert.equal(cache, "no-store", url);
+});
