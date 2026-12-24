@@ -316,6 +316,39 @@ const GAMEPLAY = [
 	]),
 	g("saradush-siege", "The siege of Saradush", "tob-saradush", settle(5000)),
 	g("beholders", "Beholders", "beholders", [explore, look(-60, -140), ...settle(5000)]),
+	g("creature-art", "Creatures whose art the game's own files name", "umar-hills", [
+		explore,
+		play(500),
+		{
+			run: [
+				(g, rows) => {
+					for (const pc of g.pcs) pc.clearActions(0);
+					const { x, y } = g.pcs[0].Pos;
+					for (const [r, names] of rows.entries())
+						for (const [i, name] of names.entries()) {
+							const at = `${x + 95 * i - 320}.${y + 70 + 110 * r}`;
+							g.act(g.pcs[i % g.pcs.length], `CreateCreature("${name}",[${at}],S)`);
+						}
+				},
+				[
+					// a deva, a fallen planetar, an efreeti, a specter and two golems
+					["devagood", "ohbcel01", "sumefree", "ohbdenna", "ohbgol03", "golbur01"],
+					// a skeleton, women among the dwarves (cleric, thief and mage), two thieves
+					["endske01", "bdprst01", "e31", "dopmag01", "c6alyra", "genth02"],
+				],
+			],
+		},
+		look(0, 100),
+		play(100),
+		// they are here to be looked at: nobody talks or fights
+		{
+			run: (g) => {
+				for (const a of g.area.actors)
+					if (!a.InParty) for (let i = 0; i < 8; i++) a.setScript("", i, false);
+			},
+		},
+		...settle(1500),
+	]),
 	g("ice-and-fire", "Salamanders and ice mephits", "ice-and-fire", [
 		explore,
 		look(0, -120),

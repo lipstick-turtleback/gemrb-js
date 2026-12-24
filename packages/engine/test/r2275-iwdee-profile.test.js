@@ -10,11 +10,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
 import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
-import {
-	UNHARDCODED_BG2EE,
-	UNHARDCODED_IWD,
-	UNHARDCODED_IWDEE,
-} from "../src/data/unhardcoded/index.js";
+// upstream's own files: the port's corrections for BG2:EE are not IWD:EE's (CREATUREART-1)
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_IWD, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
 import { UNHARDCODED_IWDEE_PATCH } from "../src/data/unhardcoded/iwdee-patch.js";
 import {
 	isAnyEE,

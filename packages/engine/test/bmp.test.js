@@ -125,3 +125,26 @@ test("GameData::GetPalette fills a 256-colour palette from the image (GameData.c
 	assert.equal(gd.getPalette("NOPE"), null);
 	assert.equal(opened, 2);
 });
+
+test("SHORTPALETTE-1: a BMP that states fewer colors is read whole, the rest stay black", () => {
+	const bytes = new Uint8Array(54 + 3 * 4 + 4);
+	const dv = new DataView(bytes.buffer);
+	bytes.set([0x42, 0x4d]);
+	dv.setUint32(10, 54 + 3 * 4, true); // data offset
+	dv.setUint32(14, 40, true);
+	dv.setInt32(18, 1, true);
+	dv.setInt32(22, 1, true);
+	dv.setUint16(26, 1, true);
+	dv.setUint16(28, 8, true);
+	dv.setUint32(46, 3, true); // biClrUsed
+	bytes.set([10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0], 54);
+	bytes[54 + 12] = 2; // the only pixel
+	const image = decodeBmp({ name: "short.bmp", bytes });
+	assert.deepEqual([...image.rgba.subarray(0, 3)], [90, 80, 70]);
+	const { r, g, b } = image.palette.colors[1];
+	assert.deepEqual([r, g, b], [60, 50, 40]);
+	const rest = image.palette.colors[3];
+	assert.deepEqual([rest.r, rest.g, rest.b], [0, 0, 0]);
+	dv.setUint32(46, 0, true); // 256 colors, and the file has three
+	assert.throws(() => decodeBmp({ name: "cut.bmp", bytes }), /palette of 256 colors/);
+});

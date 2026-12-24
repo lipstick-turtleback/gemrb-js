@@ -100,6 +100,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The elven camp: a general speaks](dialog-elven-camp.webp) · [setup](dialog-elven-camp.json)
 - [The siege of Saradush](saradush-siege.webp) · [setup](saradush-siege.json)
 - [Beholders](beholders.webp) · [setup](beholders.json)
+- [Creatures whose art the game's own files name](creature-art.webp) · [setup](creature-art.json)
 - [Salamanders and ice mephits](ice-and-fire.webp) · [setup](ice-and-fire.json)
 - [Kobolds in the sewers](sewer-ambush.webp) · [setup](sewer-ambush.json)
 - [Trolls in the keep](keep-trolls.webp) · [setup](keep-trolls.json)
@@ -129,7 +130,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Mordenkainens sword, and holy word](spell-mordenkainens-sword.webp) · [setup](spell-mordenkainens-sword.json)
 - [Comet, and symbol stun](spell-comet.webp) · [setup](spell-comet.json)
 - [Agannazar scorcher, and draw upon holy might](spell-agannazar-scorcher.webp) · [setup](spell-agannazar-scorcher.json)
-- [Grease, and silence 15 foot](spell-grease.webp) · [setup](spell-grease.json)
+- [Grease, and bless](spell-grease.webp) · [setup](spell-grease.json)
 - [Skull trap, and summon insects](spell-skull-trap.webp) · [setup](spell-skull-trap.json)
 
 <!-- /pictures -->

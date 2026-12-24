@@ -10,9 +10,15 @@
 
 export { UNHARDCODED_BG1 } from "./bg1.js";
 export { UNHARDCODED_BG2 } from "./bg2.js";
-export { UNHARDCODED_BG2EE } from "./bg2ee.js";
 
+import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";
+import { correctCreatures } from "./bg2ee-creatures.js";
 import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
+
+export const UNHARDCODED_BG2EE = Object.freeze({
+	...bg2ee,
+	"avatars.2da": correctCreatures(bg2ee["avatars.2da"]),
+});
 
 // Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK
 // uses different references for the four split stealth and trap rows.

@@ -55,6 +55,13 @@ for the other tables). The engine boot (`boot.js`) reads `AVATARS`, `STANCES`,
 resource scheduler and passes the text as overrides, with `resdata.ini` or
 `sounds.ini` when the game has one (`CharAnimations.cpp:84–95`).
 
+**Corrected rows (CREATUREART-1).** BG2:EE tells the art of each creature itself, in one INI file per
+animation number (IESDP, `ini_anim`). `data/unhardcoded/bg2ee-creatures.js` holds the rows of upstream's table that
+contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (`CDF…`), thieves and bards (`…T1` to
+`…T4`), the numbers above `0x7F3E`, and a few more. `resref`, `resref_armor_base` and `resref_armor_specific` decide the art.
+`false_color` does not decide the coloring, because it is wrong for gnolls, hobgoblins and kobolds: art in the marker colors
+(yellow, magenta, cyan) is colored, other art is not.
+
 ## Table layout + load law (`CharAnimations.cpp:55–217`)
 
 Columns (`AV_*`, `CharAnimations.h:20–27`): `AT_1..AT_4` = 0–3 (prefixes;
@@ -331,6 +338,10 @@ chosen (`SetupColors(type)`, `CharAnimations.cpp:496–583` — the branch ends 
   `MDOG`, `MBER`, `MSLI`, `MWLF`, `MGHL`, `MSPI`, `MBAS`, `MDOP` — and the six
   dragon palettes ship as `MDR1_GR1.BMP` … `MDR1_PU1.BMP` (r2091 audit; the
   earlier "not ported / unreachable" note here was wrong on both counts).
+  **Two halves (HALFPALETTE-1).** The files in G1 and in G2 of a type 4 creature order their colors differently, so the INI
+  names `palette1` and `palette2`: `MFIEG1B`/`MFIEG2B`, `MFISG1B`/`MFISG2B`, `MFIEG31`/`MFIEG3B`, `MDJL_E1`/`MDJL_E2`. Upstream
+  takes the first for both. The port's `halfPalette` takes the one of the stance; `MaybeUpdateMainPalette` already asks again
+  at each change of stance (`CharAnimations.cpp:281–293`).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
   palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
 (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars

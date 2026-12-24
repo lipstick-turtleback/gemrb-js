@@ -698,7 +698,7 @@ file, as upstream does). The load screen reads both back through
 `SaveGame.getPortrait`/`getPreview` (`SaveGameIterator.cpp:131–150`).
 
 **Harness rule:** the image importers build their sprites through the video driver
-(`BMPImporter.js:245–267` asks `services.videoDriver ?? VideoDriver`), and `VideoDriver`
+(`BMPImporter.js:260–282` asks `services.videoDriver ?? VideoDriver`), and `VideoDriver`
 is installed only by `Interface::InitVideo` (`Interface.cpp:1086`). A headless boot has
 none, so `CopyPortrait`/`GetPreview` answer null there — an engine test that expects
 portrait or preview bytes must install a `Video` stub with `createSprite` (what the

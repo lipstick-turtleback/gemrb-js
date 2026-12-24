@@ -197,7 +197,11 @@ test("a glow is made once, and only so many are kept", () => {
 	const { video, log } = creature(2);
 	const one = (32 + 2 * REACH) * (1 + 2 * REACH);
 	// a budget with a still clock always has time: this is about what is kept, not about a slow machine
-	const glows = createGlows(video, 2 * one, createFrameBudget(() => 0));
+	const glows = createGlows(
+		video,
+		2 * one,
+		createFrameBudget(() => 0),
+	);
 	const [a, b, c] = ["#", "s", "."].map((edge) => [part(picture([edge + "#".repeat(31)]))]);
 	const draw = (parts) => {
 		log.length = 0;
