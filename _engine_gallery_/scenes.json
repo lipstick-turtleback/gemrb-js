@@ -779,7 +779,7 @@
 		{
 			"id": "dragon-now",
 			"group": "Then and now",
-			"title": "A conversation at 4K, with the settings the page starts with",
+			"title": "A conversation at 4K, with everything switched on",
 			"scenario": "red-dragon",
 			"steps": [
 				{
@@ -832,7 +832,7 @@
 		{
 			"id": "record-now",
 			"group": "Then and now",
-			"title": "The character record at 4K, with the settings the page starts with",
+			"title": "The character record at 4K, with everything switched on",
 			"scenario": "companions",
 			"steps": [
 				{

@@ -9,6 +9,7 @@ import {
 	BlitFlags,
 	Color,
 	decodeRLEData,
+	getGameControl,
 	IE,
 	mainLogger,
 	PixelFormat,
@@ -293,9 +294,10 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined)
  * @param {{setCopyStyle: (style: number) => boolean}} video
  * @param {{soft: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
+ * @param {() => boolean} [revealed] true while the glow shows whatever its switch says
  * @returns {() => void} puts the engine's own method back
  */
-export function installCreatureEdges(video, choice, ActorClass = Actor) {
+export function installCreatureEdges(video, choice, ActorClass = Actor, revealed = () => false) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
 	const budget = createFrameBudget();
@@ -335,15 +337,12 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
+		const glow = choice.glow || revealed();
 		// a shadow has no edge to soften and nothing to glow
-		if (
-			refused ||
-			!(choice.soft || choice.glow || choice.outline) ||
-			parts === this.currentStance?.shadow
-		)
+		if (refused || !(choice.soft || glow || choice.outline) || parts === this.currentStance?.shadow)
 			return plain.call(this, p, flags, parts, tint);
 		try {
-			const color = choice.glow && tint?.a !== 0 ? glowFor(this) : null;
+			const color = glow && tint?.a !== 0 ? glowFor(this) : null;
 			if (color && setStyle(COPY_STYLE.SMOOTH)) {
 				const faded = tint.a < 255 ? BlitFlags.ALPHA_MOD : 0;
 				glows.draw(p, flags | faded, parts, tint, color);
@@ -406,6 +405,9 @@ function bindSwitch(id, key, forced, apply) {
 	});
 }
 
+/** Tab is held: the engine outlines doors and containers and names people (GameControl.dispatchEvent). */
+const detailsRevealed = () => getGameControl()?.tabReveal === true;
+
 /** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit. */
 export function bindCreatureEdges(video, params) {
 	const choice = { soft: false, glow: false, outline: false, circles: true };
@@ -422,5 +424,5 @@ export function bindCreatureEdges(video, params) {
 		choice.circles = on;
 	};
 	bindSwitch("creature-circles", "grb.creatureCircles", params.get("circles"), showCircles);
-	return installCreatureEdges(video, choice);
+	return installCreatureEdges(video, choice, Actor, detailsRevealed);
 }

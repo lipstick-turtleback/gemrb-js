@@ -425,3 +425,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Upstream's default of 64 pixels a frame lies outside the range of its own options slider. The port takes 20, the slider step closest to the original's 36 pixels at 30 frames, and the slider still reaches 50.
   - The owner asked for a speed by real time that grows while the key is held. Upstream's vector stays; only the distance taken from it in a frame depends on the clock (KEYSCROLL-3). Edge scrolling and the world map keep upstream's steps.
   - The port had seeded 64 into the settings before any file was read, which overrode every stored choice. The seed is gone.
+- **2026-12-24 · New first settings, and the glow on Tab (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - A visitor who chose nothing starts with FSR and the creature outline. Sharp text and lines, soft edges, glow and foot circles are off, music and effects are at 50%. This replaces the choice of 2026-12-23. Choices made earlier stay.
+  - Holding Tab shows the glow with its switch off. The page reads the engine's own held state (`GameControl.tabReveal`), so the key, the outlines of doors and containers and the names over heads begin and end together.

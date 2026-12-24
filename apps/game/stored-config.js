@@ -10,10 +10,10 @@ const CONFIG_KEY = "grb.config.ini";
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
 
 /**
- * What the page starts with when nothing was saved yet (owner, 2026-12-23): GemRB's defaults, with
- * music and effects quieter than its 100. The engine takes every other value from `defaults.ini`.
+ * What the page starts with when nothing was saved yet (owner, 2026-12-24): GemRB's defaults, with
+ * music and effects at half its 100. The engine takes every other value from `defaults.ini`.
  */
-export const FIRST_CONFIG = "[Program Options]\nVolume Music = 50\nVolume SFX = 65\n";
+export const FIRST_CONFIG = "[Program Options]\nVolume Music = 50\nVolume SFX = 50\n";
 
 /** First line of every text stored since KEYSCROLL-1; a text without it is older. INI comment. */
 const STAMP = "; stored settings, version 2\n";
