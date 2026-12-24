@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindDetail } from "./detail.js";
 
-/** The page with both switches, and what the browser has kept. */
+/** The page with the three switches, and what the browser has kept. */
 function open(t, stored = {}, search = "") {
 	const real = ["document", "localStorage"].map((name) => [
 		name,
@@ -16,6 +16,7 @@ function open(t, stored = {}, search = "") {
 	});
 	const page = {
 		"sharp-text": Object.assign(new EventTarget(), { checked: false }),
+		"fine-windows": Object.assign(new EventTarget(), { checked: false }),
 		"fine-frames": Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.document = { getElementById: (id) => page[id] ?? null };
@@ -59,4 +60,15 @@ test("who had enlarged frames from the two old switches keeps them; the address 
 	assert.deepEqual(state(open(t, { ...both }, "density=1").detail), [false, false, 1]);
 	assert.deepEqual(state(open(t, {}, "density=2").detail), [true, false, 2]);
 	assert.deepEqual(state(open(t, {}, "density=1&fineframes=1").detail), [false, true, 2]);
+});
+
+test("the window art has a switch of its own", (t) => {
+	const { detail, click, stored } = open(t);
+	click("fine-windows");
+	assert.deepEqual([detail.windows, ...state(detail)], [true, false, false, 2]);
+	click("fine-windows");
+	assert.deepEqual([detail.windows, detail.density], [false, 1]);
+	assert.deepEqual(stored, { "grb.fineWindows": "0" });
+	assert.equal(open(t, { "grb.fineWindows": "1" }, "density=1").detail.windows, false);
+	assert.equal(open(t, {}, "density=1&finewindows=1").detail.density, 2);
 });

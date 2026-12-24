@@ -310,6 +310,7 @@ test("the page starts with the owner's choice of switches", () => {
 	const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 	const ids = [
 		"sharp-text",
+		"fine-windows",
 		"fine-frames",
 		"soft-edges",
 		"highlight",
@@ -324,7 +325,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["sharp-text", "creature-outline"], // and the film grain, see page-chrome.test.js
+		["sharp-text", "fine-windows", "creature-outline"], // and the film grain, see page-chrome.test.js
 	);
 });
 

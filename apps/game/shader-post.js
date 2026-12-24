@@ -74,7 +74,7 @@ export const QUAD = new Float32Array([
 ]);
 
 /** @param {WebGL2RenderingContext} gl @param {number} type @param {string} src @param {string} name */
-function compileShader(gl, type, src, name, log) {
+export function compileShader(gl, type, src, name, log) {
 	const sh = gl.createShader(type);
 	gl.shaderSource(sh, src);
 	gl.compileShader(sh);

@@ -469,3 +469,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - The openings are constants measured in the art. The controls' own sizes could not serve: one is as large as the ornament around its frame.
   - One pixel stays dark between picture and frame (owner request): filled to the very edge, portraits looked as if they ran over their frames.
   - The picture is cut rather than stretched, so faces keep their proportions. This replaces the first way of RECPORTRAIT-1, which only chose the better of the two files.
+- **2026-12-24 · Window art at twice its size, by a network, once (owner request).** [How, and what was compared](mechanics/presentation/rendering.md#window-art).
+  - It has its own switch, on at first: it costs no time once a window is open, and the game can be played while it works.
+  - The networks trained on photos lost to those trained on drawings, against expectation: they stay soft, and a whole window needs over a gigabyte of graphics memory.
+  - Twins are found by their content, not by the sprite, because each opening of a window decodes its art again.

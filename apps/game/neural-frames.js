@@ -9,23 +9,23 @@ import { STILL_NNEDI3 } from "./shaders/index.js";
 const REACH = 4;
 
 /**
- * A frame's colours on an opaque ground with `REACH` more pixels around, the colours of its rim
+ * A frame's colours on an opaque ground with `border` more pixels around, the colours of its rim
  * carried outwards, so that the shader never mixes in the black behind clear pixels.
  */
-export function spread(rgba, w, h) {
-	const W = w + 2 * REACH;
-	const H = h + 2 * REACH;
+export function spread(rgba, w, h, border = REACH, rounds = REACH) {
+	const W = w + 2 * border;
+	const H = h + 2 * border;
 	const out = new Uint8Array(W * H * 4);
 	const ring = new Uint8Array(W * H); // 1 in the figure, then the round that filled the pixel
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++) {
 			const i = (y * w + x) * 4;
 			if (!rgba[i + 3]) continue;
-			const o = (y + REACH) * W + x + REACH;
+			const o = (y + border) * W + x + border;
 			ring[o] = 1;
 			for (let c = 0; c < 3; c++) out[o * 4 + c] = rgba[i + c];
 		}
-	for (let round = 1; round <= REACH; round++)
+	for (let round = 1; round <= rounds; round++)
 		for (let y = 0; y < H; y++)
 			for (let x = 0; x < W; x++) {
 				const o = y * W + x;

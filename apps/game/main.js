@@ -213,6 +213,7 @@ import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { installWindowArt } from "./window-art.js";
 
 // The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
 // measures the parts of windows.
@@ -457,6 +458,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		bindCreatureEdges(video, params, detail);
 		installFineShapes(video);
+		installWindowArt(video, detail, () => windowManager?.markAllDirty());
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.

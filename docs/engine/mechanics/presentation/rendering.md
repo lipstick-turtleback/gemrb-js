@@ -262,6 +262,38 @@ with every combination, at both densities, enlarged frames included. The outline
 59, with and without it). Only the WebGL renderer has the styles; the others log that once and
 draw as usual.
 
+## Window art
+
+With **Finer windows** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?finewindows=0`) the art of the
+windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
+
+- `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
+  the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
+  engine's. Letters go another way and have a switch of their own.
+- The original is drawn at once. Its twin follows, and the windows are then drawn again. A window's art arrives 0.2 to 0.4
+  seconds after it is first opened. Opened again, it is there at once: twins are found by what the picture shows, since a
+  window reads its art anew each time.
+- The network is `Anime4K_Upscale_CNN_x2_L`, four layers of eight and twelve values (`apps/game/shaders/cnn-x2-l.js`). It runs
+  on a canvas of its own, one layer of a whole window for each drawn picture (`window-art-network.js`), so the game does not
+  stop. Its results match the original program's to 1 of 255.
+- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
+- Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
+  used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
+- Without a graphics card for it the art stays as it is, and the log says so once.
+
+The networks were compared on four real windows, halved and enlarged again. Higher is closer to the original; an edge error is
+better when lower:
+
+| Network                      | Closeness (dB) | Edge error | Verdict                                                 |
+| ---------------------------- | -------------- | ---------- | ------------------------------------------------------- |
+| plain smoothing              | 27.51          | 11.89      |                                                         |
+| ESRGAN medium (photos)       | 28.01          | 11.70      | soft, and runs out of graphics memory on a whole window |
+| Anime4K GAN M                | 28.06          | 13.46      | sharp, but adds colored specks                          |
+| Anime4K 3D (the live filter) | 28.67          | 11.29      | good                                                    |
+| Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
+| **Anime4K CNN L**            | **29.25**      | **10.79**  | smooth curves, the grain of the stone stays             |
+| Anime4K CNN UL               | 29.44          | 10.48      | looks the same at nearly four times the size            |
+
 ## Fine circles and outlines
 
 With **Sharp text and lines** on (owner request; not in GemRB), `apps/game/fine-shapes.js` draws these as smooth
