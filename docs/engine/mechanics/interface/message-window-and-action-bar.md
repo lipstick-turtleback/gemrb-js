@@ -83,7 +83,7 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:878`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:877`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no

@@ -111,11 +111,11 @@ entries, in this precedence: `?save=` → save, `?debug=1` → debug party, `?he
 BG2 chargen shortcut (BG2-family games only), `?chargen=0` → the provisional fighter,
 everything else → `pregame` (the game's own start flow). `apps/game/boot-entry.test.js` pins
 the precedence. `pregame` is the only branch the host can refuse: `if (pregame && !eng.hasStartFlow())`
-throws by name (`main.js:933–939`, D6). Every other branch arms the dev recipe
-(`eng.armDevStart`, `main.js:940–954`), and all five then run the **one** pre-game loop,
-`runCharGenScreen` (`main.js:959–962`), which resolves when `QF_ENTERGAME` has been handled. Only
+throws by name (`main.js:932–938`, D6). Every other branch arms the dev recipe
+(`eng.armDevStart`, `main.js:939–953`), and all five then run the **one** pre-game loop,
+`runCharGenScreen` (`main.js:958–961`), which resolves when `QF_ENTERGAME` has been handled. Only
 after it resolves does the host compose and prefetch the entered area, call `changeMap`/`getMap`
-and start the game frame loop (`main.js:2016–2054`). The party is built inside the DevSetup
+and start the game frame loop (`main.js:2015–2053`). The party is built inside the DevSetup
 recipe (`apps/game/dev-entry.js:296–297`), not by the host boot.
 
 Every way into `boot()` goes through `openGame` in `main.js`: a picked folder, the folder used
@@ -131,11 +131,11 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                              |
 | --- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2914`); `r2282-dev-start.test.js`                                 |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:941`, `boot.js:9024–9027`), and `clearNextScript` survives only for headless drivers (D5) |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:940`, `boot.js:9024–9027`), and `clearNextScript` survives only for headless drivers (D5) |
 | D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8742`)              |
-| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:2016–2054`                                                                         |
+| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:2015–2053`                                                                         |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9018` (`clearNextScript`, "hosts use armDevStart")                                                                          |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:933–939`, `boot.js:9030`)                                                       |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:932–938`, `boot.js:9030`)                                                       |
 
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
 (`boot.js:8458`) refuses a session that already holds a game — "Save loading requires a fresh game"

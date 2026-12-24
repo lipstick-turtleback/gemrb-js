@@ -230,6 +230,7 @@ for (const [phase, keys] of [
 test("the debug drawer never keeps the game's keys after a mouse click", (t) => {
 	const { focus, get, send } = chromePage(t, "playing");
 	mountDebugDrawer();
+	send(Object.assign(get("debug-tools"), { checked: true }), "change");
 	for (const id of ["debug-toggle", "debug-close"]) {
 		focus.on = null;
 		send(get(id), "click");
@@ -260,4 +261,36 @@ test("the status line names the place, and gives a tester the area's code too", 
 	assert.equal(page("status").title, "Saved campaign · AR0900");
 	setStatus("Saved");
 	assert.equal(page("status").title, "Saved");
+});
+
+test("the debug tools are hidden until Settings turns them on, and that choice is kept", (t) => {
+	const { get, send } = chromePage(t, "playing");
+	assert.match(html, /<button id="debug-toggle"[^>]* hidden /, "no button before the script runs");
+	// a drawer left open by the page before this switch existed must not come back by itself
+	const kept = new Map([["grb.ui.debugDrawer", '{"open":true,"tab":"lab"}']]);
+	localStorage.getItem = (key) => kept.get(key) ?? null;
+	localStorage.setItem = (key, value) => kept.set(key, value);
+	const [tools, toggle, drawer] = ["debug-tools", "debug-toggle", "debug-drawer"].map(get);
+	const shown = () => [tools.checked, !toggle.hidden, !drawer.hidden];
+	const backtick = () => {
+		const key = Object.assign(new Event("keydown", { cancelable: true }), { code: "Backquote" });
+		window.dispatchEvent(key);
+		return key.defaultPrevented;
+	};
+	const turn = (on) => send(Object.assign(tools, { checked: on }), "change");
+	mountDebugDrawer();
+	assert.deepEqual(shown(), [false, false, false]);
+	assert.equal(backtick(), false, "the key is the game's");
+	assert.deepEqual(shown(), [false, false, false]);
+	turn(true);
+	assert.deepEqual(shown(), [true, true, false], "the button first, the drawer on request");
+	assert.equal(backtick(), true);
+	assert.deepEqual(shown(), [true, true, true]);
+	assert.deepEqual(JSON.parse(kept.get("grb.ui.debugDrawer")), {
+		tools: true,
+		open: true,
+		tab: "lab",
+	});
+	turn(false);
+	assert.deepEqual(shown(), [false, false, false], "off takes the open drawer along");
 });

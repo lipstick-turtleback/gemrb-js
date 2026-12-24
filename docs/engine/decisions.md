@@ -437,3 +437,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - No page can forbid leaving the full screen, and it should not. The browser's own key lock gives the game the press and keeps the long press as the way out. Where it is missing, nothing changes.
 - **2026-12-24 · A thinner bar, and small things in the menus (owner request, OPTTITLE-1, VERSPOT-1).** [Main menu options](mechanics/interface/options-window.md#the-options-page-of-the-main-menu-opttitle-1)
   - The bar went from 46 to 36 pixels, and stays taller for fingers. Its groups are divided by lines, each menu opens under its button, and the status line names the place instead of its code. Soft edges moved to the other creature switches in the debug drawer.
+- **2026-12-24 · The debug tools are out of sight until Settings turns them on (owner request).** [Player guide](../playing.md)
+  - The switch hides the Debug button, its key and the drawer together, so the backtick is the game's again. Browsers that had the drawer open start with it hidden too: the old state says nothing about wanting it.
+  - What was chosen in the drawer keeps working while it is hidden. The switch is about the tools' place on the page, not about the picture.

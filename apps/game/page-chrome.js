@@ -198,18 +198,20 @@ export function mountRangeReadouts() {
 	}
 }
 
-/** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
- * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
+/** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs. The button, the key and the
+ * drawer are there only while "Debug tools" is on in Settings. All of it is kept per browser.
+ * Host chrome only — every control inside keeps its own id binding. */
 export function mountDebugDrawer() {
 	const drawer = byId("debug-drawer");
 	const toggle = byId("debug-toggle");
-	if (!drawer || !toggle) {
-		mainLogger.warning("Host", "debug drawer markup missing (#debug-drawer / #debug-toggle)");
+	const tools = byId("debug-tools");
+	if (!drawer || !toggle || !tools) {
+		mainLogger.warning("Host", "debug markup missing (#debug-drawer, #debug-toggle, #debug-tools)");
 		return;
 	}
 	const KEY = "grb.ui.debugDrawer";
 	const tabs = [...drawer.querySelectorAll("[data-dtab]")];
-	let st = { open: false, tab: "world" };
+	let st = { tools: false, open: false, tab: "world" };
 	try {
 		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
 	} catch (err) {
@@ -222,6 +224,9 @@ export function mountDebugDrawer() {
 		);
 	}
 	const apply = () => {
+		if (!st.tools) st.open = false;
+		tools.checked = st.tools;
+		toggle.hidden = !st.tools;
 		drawer.hidden = !st.open;
 		toggle.setAttribute("aria-expanded", String(st.open));
 		for (const b of tabs) {
@@ -247,13 +252,11 @@ export function mountDebugDrawer() {
 		st = { ...st, ...patch };
 		apply();
 	};
+	tools.addEventListener("change", () => set({ tools: tools.checked }));
 	toggle.addEventListener("click", () => {
 		set({ open: !st.open });
 		backToGame(toggle);
 	});
-	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
-	// so the choice persists like a manual one.
-	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
 	byId("debug-close")?.addEventListener("click", () => {
 		set({ open: false });
 		backToGame(toggle);
@@ -274,7 +277,7 @@ export function mountDebugDrawer() {
 		});
 	}
 	window.addEventListener("keydown", (e) => {
-		if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (!st.tools || e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (e.target.closest?.("input, select, textarea, [contenteditable]")) return;
 		e.preventDefault();
 		set({ open: !st.open });

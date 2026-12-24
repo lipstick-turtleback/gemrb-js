@@ -663,8 +663,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		].map((s) => prefetchOrEmpty(s)),
 	);
 	// No DOM in the game view (owner directive): game log lines go to the dev-console
-	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
-	// grb-toggle-log listener (once per page, through its persisted state).
+	// logger, shown in the debug drawer's Log tab.
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
