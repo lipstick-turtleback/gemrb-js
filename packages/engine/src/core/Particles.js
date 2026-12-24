@@ -414,7 +414,9 @@ export class Particles {
 						// out-params; the port returns `{ tint, flags }`, so the result must be
 						// read back or the day/night tint never reaches spark fragments
 						// (r1686 W10-FXA-6).
-						let flags = BlitFlags.NONE;
+						// Port deviation (rule 25; FRAGMENTBLACK-1): :169 draws them without blending, which paints the empty part
+						// of every picture, so that the bones of a skull trap were a black square.
+						let flags = BlitFlags.BLENDED;
 						const applied = this.game?.applyGlobalTint?.(clr, flags);
 						if (applied) {
 							clr = applied.tint;

@@ -135,6 +135,21 @@ and `SPSCORIC`, as in the game's `SCORCHER.PRO` with the same picture, and 0x80 
 GemRB's own `SPHOLYMT`. A record that chooses its blending keeps it. Test:
 [`stand-in-projectiles.test.js`](../../../../packages/engine/test/stand-in-projectiles.test.js).
 
+### Smoke
+
+The smoke of burning missiles is the animation 0x0300, `SPSMPUFF`, dropped every `SmokeSpeed` steps. Port deviation (rule 25;
+SMOKEPUFF-1): upstream (`Projectile.cpp:650–679,708–710`) lays the seven color ramps of 12 shades 32 places apart, so the
+puff was never colored, colors it whether the record says so or not, and adds its light to the ground. Here the ramps lie
+12 places apart, only with travel flag bit 2 (IESDP), and the puff is half transparent (NearInfinity marks that
+animation as see-through and without light). Green, blue and grey smoke follow the record: `ARROWFLG`, `ARROWFLI`, `ARROWFLM`.
+
+### Effects with a direction
+
+A VVC record can have 16 directions with nine pictures (south to north by the west) or five (south to west). Its transparency
+bits 4 and 5 say that the eastern and the northern ones are reflections (IESDP, `vvc_v1`). Port deviation (rule 25;
+VVCDIRECTION-1): upstream (`ScriptedAnimation.cpp:54–76`) takes the picture of the south wherever the file has no cycle of that
+number, so every bolt of Chain Lightning flying east stood upright. The port folds the direction as creatures do.
+
 ### What a hit shows
 
 `Actor::PlayDamageAnimation` (`Actor.cpp:2432–2502`) shows a flash on whoever is hurt. Upstream takes the pictures and a color

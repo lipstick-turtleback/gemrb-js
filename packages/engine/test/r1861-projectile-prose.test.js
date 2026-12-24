@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PAF, PEF, Projectile, PTF } from "../src/core/Projectile.js";
+import { IE_VVC } from "../src/core/ScriptedAnimation.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // ── AddTrail (:650–680) ─────────────────────────────────────────────────────
@@ -105,6 +106,29 @@ test("AddTrail: orientation/playOnce/blend/pos, the VVC cell, and the duration a
 	// no pal → no palette calls at all
 	assert.equal(calls.filter((c) => c[0] === "setPalette").length, 0);
 	assert.equal(calls.at(-1)[1], 30, "core->Time.defaultTicksPerSec is forwarded");
+});
+
+test("SMOKEPUFF-1: smoke is see-through, and colored in steps of 12 only where the record says so", () => {
+	const smoke = (flags) => {
+		const { ctx, sca, calls } = vefCtx({
+			ctx: { smokebam: "PUFF", SmokeGrad: [65, 65, 65, 65, 65, 65, 65], travelData: { flags } },
+		});
+		Projectile.prototype.addSmoke.call(ctx);
+		return { sca, calls };
+	};
+	const colored = smoke(PTF.SMOKE | PTF.SMOKE_COLOUR);
+	assert.deepEqual(
+		colored.calls.filter((c) => c[0] === "setPalette").map((c) => c[2]),
+		[4, 16, 28, 40, 52, 64, 76],
+	);
+	assert.equal(colored.sca.Transparency & IE_VVC.TRANSPARENT, IE_VVC.TRANSPARENT);
+	assert.ok(
+		!colored.calls.some((c) => c[0] === "setBlend"),
+		"its light is not added to the ground",
+	);
+	assert.ok(colored.calls.some((c) => c[0] === "addVVCell"));
+	const plain = smoke(PTF.SMOKE);
+	assert.ok(!plain.calls.some((c) => c[0] === "setPalette"), "the grey of the picture stays");
 });
 
 test("AddTrail: a host with no default tick rate falls back to 15", () => {

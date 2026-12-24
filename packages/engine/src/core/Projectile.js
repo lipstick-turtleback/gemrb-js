@@ -54,7 +54,7 @@ import { GemPolygon } from "./Polygon.js";
 import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
-import { P_HOLD } from "./ScriptedAnimation.js";
+import { IE_VVC, P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
@@ -271,6 +271,7 @@ export const PEF = Object.freeze({
 export const PTF = Object.freeze({
 	COLOUR: 1,
 	SMOKE: 2,
+	SMOKE_COLOUR: 4, // unnamed upstream; IESDP pro_v1, travel flags bit 2
 	TINT: 8,
 	SHADOW: 32,
 	LIGHT: 64,
@@ -1373,7 +1374,7 @@ export class Projectile {
 			this.SmokeSpeed &&
 			!(this.pathcounter % this.SmokeSpeed)
 		) {
-			this.addTrail(this.smokebam, this.SmokeGrad);
+			this.addSmoke();
 		}
 		for (let i = 0; i < this.travelData.trailSpeed.length; i++) {
 			if (this.travelData.trailSpeed[i] && !(this.pathcounter % this.travelData.trailSpeed[i])) {
@@ -1702,6 +1703,29 @@ export class Projectile {
 		sca.setPos?.(this.Pos);
 		this.area?.addVVCell?.(vef);
 		return sca.getSequenceDuration?.(this.services.defaultTicksPerSec ?? 15) ?? 0;
+	}
+
+	/**
+	 * One puff of smoke behind the missile.
+	 *
+	 * Port deviation (rule 25; SMOKEPUFF-1): upstream drops it as any other trail (Projectile.cpp:708–710), where
+	 * the color ramps of 12 shades are laid 32 places apart (:29, :667), so the greys of the puff were never
+	 * colored and its light was added to the ground: a hard white blob. The record's ramps go where every creature
+	 * has them, only if the record colors its smoke (IESDP, pro_v1, travel flags bit 2), and the puff is half
+	 * transparent, as NearInfinity's tables have animation 0x0300, the one that all records use.
+	 */
+	addSmoke() {
+		const vef = this.services.getVEFObject?.(this.smokebam, false);
+		const puff = vef?.getSingleObject?.();
+		if (!puff) return;
+		if (this.travelData.flags & PTF.SMOKE_COLOUR) {
+			for (const [i, gradient] of this.SmokeGrad.entries()) puff.setPalette(gradient, 4 + i * 12);
+		}
+		puff.setOrientation(this.Orientation);
+		puff.playOnce();
+		puff.Transparency |= IE_VVC.TRANSPARENT;
+		puff.setPos(this.Pos);
+		this.area.addVVCell(vef);
 	}
 
 	/** BendPosition (Projectile.cpp:1872–1900) — the arc offset of curving projectiles (magic
