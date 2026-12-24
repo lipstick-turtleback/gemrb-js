@@ -3,7 +3,7 @@
 Owner request (2026-12-23): draw at twice the pixel density, starting with text, without breaking the engine.
 
 Text, drawn shapes, creatures and the filters are done. **Sharp text and lines** and **Finer creatures** are separate
-switches in Settings, off at first, and both work at once (2026-12-24). What is left: windows and the map (step 4).
+switches in Settings, the first on and the second off at first, and both work at once (2026-12-24). What is left: windows and the map (step 4).
 
 ## What can get sharper, and what cannot
 
@@ -53,7 +53,7 @@ Each step lands alone, behind one setting that is **off by default**, and is com
    which must stay exact.
 5. **Drawn shapes.** Circles and lines at the real density. Done for foot circles, target marks and the outlines
    of doors, chests and items ([how](../mechanics/presentation/rendering.md#fine-circles-and-outlines)).
-6. **On by default** is the owner's choice: off since 2026-12-24. It pays once a displayed game pixel covers more than one device pixel and the frame time holds.
+6. **On by default** is the owner's choice: on since 2026-12-24. It pays once a displayed game pixel covers more than one device pixel and the frame time holds.
 
 ## Cost and risk
 

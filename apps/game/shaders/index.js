@@ -97,14 +97,14 @@ const moving = (source, axis) =>
 export const shaderRegistry = [
 	{
 		name: "sharp-bilinear-simple",
-		label: "Sharp bilinear (even pixels)",
+		label: "Sharp bilinear",
 		url: `${GH}/interpolation/shaders/sharp-bilinear-simple.glsl`,
 		cost: 1,
 		passes: [linear(sharpBilinearSimple)],
 	},
 	{
 		name: "crt-aperture",
-		label: "CRT · Aperture grille (flat, glow)",
+		label: "CRT · Aperture grille",
 		url: `${GH}/crt/shaders/crt-aperture.glsl`,
 		cost: 2,
 		passes: [nearest(crtAperture)],
@@ -112,7 +112,7 @@ export const shaderRegistry = [
 	},
 	{
 		name: "crt-lottes",
-		label: "CRT · Lottes (flat, shadow mask)",
+		label: "CRT · Lottes",
 		url: `${GH}/crt/shaders/crt-lottes.glsl`,
 		cost: 2,
 		// in two passes: across at the width of the display, two rows for each of the game's, then down
@@ -121,7 +121,7 @@ export const shaderRegistry = [
 	},
 	{
 		name: "fsr",
-		label: "AMD FSR 1.0 (EASU+RCAS)",
+		label: "AMD FSR 1.0",
 		url: `${GH}/fsr/shaders/fsr-pass0.glsl`,
 		cost: 3,
 		passes: [linear(fsrEasu), linear(fsrRcas)], // fsr.glslp: pass0 viewport, pass1 source(=viewport)
@@ -129,7 +129,7 @@ export const shaderRegistry = [
 	},
 	{
 		name: "5xbrz",
-		label: "5xBRZ (smooth pixel edges)",
+		label: "5xBRZ",
 		url: `${GH}/xbrz/shaders/5xbrz.glsl`,
 		cost: 4,
 		passes: [nearest(xbrz5)],
@@ -139,7 +139,7 @@ export const shaderRegistry = [
 		// after nnedi3/nnedi3-nns16-2x-rgb.glslp: two neural edge-directed doubling passes
 		// (1×2 then 2×1 of the source), then to the display, with their half pixel put right.
 		name: "nnedi3",
-		label: "NNEDI3 2× (neural, for fast computers)",
+		label: "NNEDI3 2× (slowest)",
 		url: "https://github.com/libretro/glsl-shaders/tree/master/nnedi3",
 		cost: 6,
 		passes: [

@@ -37,9 +37,9 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 - **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. 5xBRZ, NNEDI3 and two CRT screens are there too.
 - **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. It is off at first and shows while you hold **Tab**, together with the outlines of doors and chests. The **Foot circles** are off at first too.
 - **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
-- **Film grain** lays fine moving noise over the picture. It is off at first.
+- **Film grain** lays fine moving noise over the picture.
 
-All of them are in **Settings**: **Sharp text and lines**, **Finer creatures** and the filters directly, the others under **GUI tweaks**. Each works at once, in the middle of a game. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
+All of them are in **Settings**: **Sharp text and lines**, **Finer creatures** and the filters directly, the others under **GUI tweaks**. Each works at once, in the middle of a game. A first visit starts with the CRT Aperture filter, **Sharp text and lines**, **Creature outline** and **Film grain** on, and the rest off. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
 
 ## Fights, talk and everything between
 

@@ -460,3 +460,4 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - The stored text carries a version. A lock that was really wanted has to be set once more, which is the smaller harm.
 - **2026-12-24 · Film grain is a layer of the page, not a filter pass (owner request).** [How](mechanics/presentation/rendering.md#film-grain)
   - A pass would need a chain even with the filter off, and would redraw pictures that have not changed.
+- **2026-12-24 · First settings: the CRT aperture grille, sharp text and film grain (owner).** They replace FSR, plain text and no grain. Whoever has chosen something keeps it; the volumes stay at 50%.

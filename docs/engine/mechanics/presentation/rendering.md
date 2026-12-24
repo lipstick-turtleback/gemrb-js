@@ -286,7 +286,7 @@ pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-
 
 ## Film grain
 
-A host switch, off at first (Settings › GUI tweaks; `?grain=1`; `apps/game/film-grain.js`; owner request 2026-12-24).
+A host switch, on at first (Settings › GUI tweaks; `?grain=0`; `apps/game/film-grain.js`; owner request 2026-12-24).
 The browser lays a 256×256 tile of noise over the finished picture and moves it to another place thirty times a
 second.
 
@@ -365,7 +365,8 @@ the six pixels around hardly differ it does not run at all. Creature frames keep
 
 Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
 too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
-because it gave no visible gain. A stored choice of a dropped filter becomes FSR.
+because it gave no visible gain. A stored choice of a dropped filter becomes the first
+one, the CRT aperture grille (owner, 2026-12-24).
 NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
 (2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
 credits). Pinned by `apps/game/shader-post.test.js` and

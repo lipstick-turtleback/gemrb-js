@@ -288,22 +288,22 @@ function persistedShaderChoice() {
 }
 
 /**
- * The filter to start with: `?shader=`, the player's last choice, or FSR (owner, 2026-12-23).
- * The frame rarely fits the screen by a whole factor, and with no filter letter strokes then come
- * out at uneven widths.
+ * The filter to start with: `?shader=`, the player's last choice, or the CRT aperture grille (owner,
+ * 2026-12-24).
  */
+const FIRST_SHADER = "crt-aperture";
 const firstShader = () => {
 	const asked = new URLSearchParams(location.search).get("shader");
 	if (asked !== null) return asked;
 	const kept = persistedShaderChoice();
-	if (!kept) return "fsr";
+	if (!kept) return FIRST_SHADER;
 	if (kept === "off" || shaderRegistry.some(({ name }) => name === kept)) return kept;
-	mainLogger.warning("Config", "The filter {} is no longer there; using FSR", kept);
-	return "fsr";
+	mainLogger.warning("Config", "The filter {} is no longer there; using {}", kept, FIRST_SHADER);
+	return FIRST_SHADER;
 };
 
 /**
- * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-aperture") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
  * @param {string} value

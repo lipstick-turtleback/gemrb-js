@@ -324,7 +324,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["creature-outline"],
+		["sharp-text", "creature-outline"], // and the film grain, see page-chrome.test.js
 	);
 });
 
