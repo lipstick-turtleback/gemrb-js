@@ -16,7 +16,8 @@ import { getFont } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
-import { isBG1, isBG2OrEE, isIWDEE } from "./GameCheck.js";
+import { SClassID } from "../includes/SClassID.js";
+import { isBG1, isBG2EE, isBG2OrEE, isIWDEE } from "./GameCheck.js";
 
 /** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */
 export const ViewType = Object.freeze({
@@ -222,6 +223,39 @@ export function createScrollBar(window, control, frame, bam, svc) {
 	window.addSubview(view);
 	registerScriptableControl(view, control);
 	return view;
+}
+
+/**
+ * The scroll bar a spell or ability page adds for its grid of icons (LUSpellSelection.py:111,145,
+ * LUHLASelection.py:79), as control 1000. Port deviation (rule 25; GRIDBAR-1): upstream's place for
+ * it is that of the classic window, which in the Enhanced Editions' lies across the third column.
+ * There it stands right of the last column. Their control 40 is the bar of the description.
+ */
+export function addGridScrollBar(window, buttons, classicFrame, svc) {
+	const bar = createScrollbarTemplate(
+		(ref) => svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+		svc,
+	);
+	if (!bar) {
+		Log(LogLevel.WARNING, "GUIClasses", "AddGridScrollBar: scrollbar sprites unavailable");
+		return null;
+	}
+	const frames = buttons.filter(Boolean).map(({ frame }) => frame);
+	bar.setFrame(
+		isBG2EE(svc) && frames.length ? besideGrid(frames, classicFrame.w) : new Region(classicFrame),
+	);
+	bar.controlId = 1000;
+	window.addSubview(bar);
+	registerScriptableControl(bar, 1000);
+	return bar;
+}
+
+/** The strip right of the last column, as high as the grid. */
+export function besideGrid(frames, width) {
+	const top = Math.min(...frames.map(({ y }) => y));
+	const right = Math.max(...frames.map(({ x, w }) => x + w));
+	const bottom = Math.max(...frames.map(({ y, h }) => y + h));
+	return new Region(right + 6, top, width, bottom - top);
 }
 
 /** GView.CreateButton (GUIClasses.py:175–177) — `(id, x, y, w, h)`. */

@@ -490,6 +490,9 @@ Nothing else can drop a portrait: the leave path — sheet → Reform Party → 
 75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
 `portrait.2da` swap) cannot fire from the party bar.
 
+The reform window hides every place without a companion and leaves the number of those who must go blank when it
+is 0 (REFORMSLOT-1). Upstream stops after the first empty place (`PartyReform.py:41–43`) and prints a bare 0.
+
 Two kept deviations guard the Remove step. `UpdateReformWindow` clears the Remove action for an
 exportable selection, where `PartyReform.py:31–35` leaves an earlier callback bound (party20-F4).
 The confirm handler refuses when its slot no longer holds the companion the prompt named.

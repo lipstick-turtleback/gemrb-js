@@ -23,7 +23,7 @@ import {
 	setPlt,
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
-import { positionCharGenWin } from "./CharGenCommon.js";
+import { positionStepWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD1 } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
@@ -447,7 +447,7 @@ function openColorPicker(svc, row, pc, pickedColor, requestedPack) {
 	svc.gs.setVar("PickedColor", picked);
 	if (selectedButton) selectedButton.setState(ButtonState.SELECTED);
 
-	if (pack === "GUICG" && svc.isBG2) positionCharGenWin(window, undefined, -2); // :318–320
+	if (pack === "GUICG") positionStepWin(window, svc, -2); // :318–320
 
 	if (svc.isIWD2) {
 		const cancelButton = window.getControl(35);

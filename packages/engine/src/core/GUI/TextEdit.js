@@ -56,6 +56,7 @@ export class TextEdit extends Control {
 		// TextEdit.cpp:28–30 — the CHU caret offsets become the content margin
 		// (SetMargin(top, right) also sets bottom=top, left=right), then the
 		// accept classes default to alpha+numeric.
+		this.caret = p;
 		this.textContainer.setMargin(p.y, p.x);
 		this.setFlags(TextEditFlags.Alpha | TextEditFlags.Numeric, BitOp.OR);
 		// TextEdit.cpp:32 — events on the container interpose the control.
@@ -66,6 +67,26 @@ export class TextEdit extends Control {
 	setFont(font) {
 		this.font = font ?? null;
 		this.textContainer.setFont(this.font);
+		this.centreLine();
+	}
+
+	/**
+	 * Port deviation (rule 25; EDITMID-1): the constructor asks for the middle of the field
+	 * (TextEdit.cpp:21), but a text container always starts at the top, so in a field higher than
+	 * its letters the name stood at the upper edge. A field authored with a top margin (the notes
+	 * and the biography, which hold several lines) keeps it.
+	 */
+	centreLine() {
+		const line = this.font?.LineHeight ?? 0;
+		if (!line || this.caret.y || this.frame.h >= 3 * line) return;
+		const top = Math.max(0, Math.floor((this.frame.h - line) / 2));
+		this.textContainer.setMargin(top, this.caret.x, 0, this.caret.x);
+	}
+
+	/** View::ResizeSubviews has moved the container; the line keeps the middle. */
+	sizeChanged(oldSize) {
+		super.sizeChanged(oldSize);
+		if (this.textContainer) this.centreLine();
 	}
 
 	/** SetText (TextEdit.cpp:91–102) — wipe the contents, clamp to max, caret

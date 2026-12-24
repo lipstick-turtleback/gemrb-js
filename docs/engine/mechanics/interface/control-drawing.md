@@ -294,6 +294,9 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   (`SetMargin(top = p.y, right = p.x)`, mirrored to bottom/left). Its background
   MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
   the view's background blit and the text is the container's own draw.
+  **Port deviation (rule 25; EDITMID-1):** `MIDDLE` has no effect on a container, so upstream's text stands at the
+  top edge of the field. `centreLine` sets the top margin to half of what the line leaves free, when the font or
+  the height changes. A field with a caret point of its own, or with room for three lines, keeps upstream's way.
 
 ## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 

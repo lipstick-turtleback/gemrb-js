@@ -284,8 +284,8 @@ The `GUICG7` arcane step opens the shared picker with its own 24-slot grid
 and applies each page to the wizard book on Done. Recommended choices
 use `splautop` (or `splautos` for a divine spontaneous book). On
 completion it advances to `GUICG6`. Cancel removes the wizard picks and
-slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
-the scrollbar at 40 in its CHU pack
+slots and returns to `CharGen6`. BG2:EE authors that button as 42, and its icons have
+[a scroll bar of their own](../magic/spellbook-and-learning.md#the-icons-of-a-picker-scroll-gridbar-1)
 (`GUIScripts/bg2/GUICG7.py:16–60`,
 `GUIScripts/LUSpellSelection.py:47–223,246–329,567–635`).
 [Skills engine law](../../../../packages/engine/src/GUIScripts/GUICG6.js) ·
@@ -294,6 +294,27 @@ the scrollbar at 40 in its CHU pack
 [Proficiency allocator](../../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
 [Proficiency tests](../../../../packages/engine/test/gui-chargen-profs.test.js) ·
 [Character creation tests](../../../../packages/engine/test/boot-chargen.test.js)
+
+## How the pages open
+
+Deviations (rule 25) found by the [window audit of 2026-12-24](../../archive/audits/audit-chu-windows-2026-12-24.md):
+
+- **Nothing is chosen before the player chooses (LASTPICK-1).** Binding a radio button writes its own value into
+  the dictionary (`Control.cpp:190–192`), and the pages bind one button after another. So upstream opens with the
+  last entry lit; the class page even had Shaman chosen and Done ready. Scrolling a list bound the buttons again
+  and replaced the choice with the last row in view, which was then stored as the racial enemy. `showChoice`
+  (`CharGenCommon.js`) puts back what was chosen after each round of binding: gender, race, class, multiclass,
+  alignment and racial enemy.
+- **Every page stands on the bottom of its frame (CGPOS-1).** `GUICG.CHU` authors its pages at `768 − height`.
+  Upstream moves five of them for the classic game only, or by a few pixels (`-6`, `-2`), so in BG2:EE abilities,
+  skin, colors, portrait and export stood too high. `positionStepWin` keeps the classic offsets and puts the EE
+  pages where they are authored.
+- **Shaman is in capitals like the other classes (SHAMAN-1).** The twelfth button is made by the script and lacked
+  the flag the window file gives the others.
+- **The skill page names the number of points (SKILLNUM-1).** Its text has a `<number>` token nobody set.
+
+Pinned by `gui-chargen-steps.test.js`, `gui-chargen-race.test.js`, `gui-chargen-racial-enemy.test.js` and
+`chu-window-audit.test.js`.
 
 ## Starting area, position, and facing
 

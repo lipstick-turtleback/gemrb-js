@@ -186,10 +186,9 @@ for (const gameType of ["bg2", "bg2ee"]) {
 		assert.ok(opened);
 		assert.deepEqual(h.loads, [[8, "GUICG"]]);
 		assert.deepEqual([h.window.frame.x, h.window.frame.y], [80, 140]);
-		// BindDictVariable mirrors the value at BIND time (Control.cpp:179–199), so the
-		// SetVarAssoc loop leaves the last race written and its radio selected before
-		// any click; Done and the description stay untouched (GUICG8.py:44–47).
-		assert.equal(h.vars.get("Race"), 2);
+		// BindDictVariable mirrors the value at BIND time (Control.cpp:179–199), so upstream opens
+		// with the last race lit though Done is grey. Here nothing is chosen yet (LASTPICK-1).
+		assert.equal(h.vars.get("Race"), -1);
 		assert.equal(h.window.getControl(12).text, "String 17237");
 		assert.equal(opened.selection.raceCount, 3);
 		assert.equal(getCommonTables().Races.getRowName(1), "ELF");
@@ -197,7 +196,7 @@ for (const gameType of ["bg2", "bg2ee"]) {
 			const button = h.window.getControl(i + 2);
 			assert.equal(button.text, `String ${1001 + i}`);
 			assert.equal(button.flags & ButtonFlags.RADIOBUTTON, ButtonFlags.RADIOBUTTON);
-			assert.equal(button.state, i === 2 ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+			assert.equal(button.state, ButtonState.UNPRESSED);
 		}
 		const done = h.window.getControl(0);
 		const back = h.window.getControl(6);

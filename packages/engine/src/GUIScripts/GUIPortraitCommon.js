@@ -31,7 +31,16 @@ import {
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
-import { isAnyEE, isBG1, isBG1OrEE, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
+import {
+	isAnyEE,
+	isBG1,
+	isBG1OrEE,
+	isBG2EE,
+	isBG2OrEE,
+	isIWD1,
+	isIWD2,
+	usesBG2GUI,
+} from "./GameCheck.js";
 // :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
 import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 
@@ -131,7 +140,7 @@ function load(svc, portraitModification) {
 	if (!InGUIRECMode) {
 		// Optional extra setup
 		if (usesBG2GUI(svc)) {
-			positionCharGenWin(AppearanceWindow, undefined, -6);
+			positionCharGenWin(AppearanceWindow, undefined, isBG2EE(svc) ? 0 : -6); // CGPOS-1
 			AppearanceWindow.getControl(7)?.setText("");
 		} else if (isIWD2(svc)) {
 			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
@@ -421,6 +430,10 @@ function portraitCustomPress() {
 		return null;
 	}
 	CustomWindow = window;
+	// Port deviation (rule 25; PORTTITLE-1): the Enhanced Edition's title here reads "gender" in
+	// character creation and is empty in the game; it takes the name of the page that opened it.
+	if (isBG2EE(svc))
+		window.getControl(InGUIRECMode ? 0x10000009 : 0x1000000a)?.setText(svc.getString(11961));
 	const buttonDone = window.getControl(WindowButtonPosition.CustomDone);
 	buttonDone?.setText(svc.getString(11973));
 	buttonDone?.makeDefault(); // MakeDefault

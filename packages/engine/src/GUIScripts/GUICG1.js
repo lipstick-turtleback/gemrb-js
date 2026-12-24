@@ -16,7 +16,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 
 /** OnLoad (GUICG1.py:17–53). Gender is bound to the shared GUI dictionary
  * (SetVarAssoc, Control.cpp:179–199), the same store GemRB.GetVar reads. */
@@ -54,6 +54,7 @@ export function onLoad(svc) {
 	femaleButton.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 	maleButton.bindDictVariable("Gender", 1);
 	femaleButton.bindDictVariable("Gender", 2);
+	showChoice(genderWindow, "Gender", 0);
 
 	// ClickedMale / ClickedFemale (GUICG1.py:54–62).
 	maleButton.setAction(ControlAction.Click, () => {

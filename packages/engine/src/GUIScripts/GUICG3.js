@@ -15,7 +15,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { getKitRowName } from "./GUICommon.js";
 
@@ -72,6 +72,7 @@ export function onLoad(svc) {
 			button.bindDictVariable("Alignment", i);
 		}
 	}
+	showChoice(alignmentWindow, "Alignment", -1);
 
 	backButton.setText(svc.getString(15416));
 	backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape

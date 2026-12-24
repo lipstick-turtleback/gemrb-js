@@ -109,6 +109,8 @@ readable name, and pointing at it shows what it does. Keys with a page of their 
 nobody described goes to "Other settings in the file", so none is lost. **Better left alone** comes last,
 across both columns: what can spoil a game or make it hard to follow, and, in grey, what does nothing here.
 
+Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
+
 Two more deviations (rule 25):
 
 - **HIDDENOPT-2.** While a number field was empty, upstream stored 0, and a frame rate of 0 stops the game

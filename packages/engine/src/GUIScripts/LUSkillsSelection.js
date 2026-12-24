@@ -368,6 +368,12 @@ export function setupSkillsWindow(
 		if (pointsLeft > totalAssignable) pointsLeft = totalAssignable;
 		// :296 — publish the capped budget.
 		services.setVar?.("SkillPointsLeft", pointsLeft);
+		// Port deviation (rule 25; SKILLNUM-1): the text of :116/:128 says "<NUMBER> extra percentage
+		// points", and nothing upstream sets that token.
+		if (skilltype !== LUSKILLS_TYPE_LEVELUP) {
+			services.SetToken?.("number", String(pointsLeft));
+			offsets.textarea?.setText(services.getString(17248));
+		}
 	} else {
 		for (const [index, value] of automaticSkills(
 			classes,

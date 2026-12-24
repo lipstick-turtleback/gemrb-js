@@ -949,8 +949,14 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 		},
 	);
 	const scrollbar = scrolled.getControl(1000);
-	assert.ok(scrollbar, "the real BG2:EE multiclass HLA list needs a scrollbar");
-	const bottom = scrollbar.value;
+	assert.ok(scrollbar?.isVisible(), "the real BG2:EE multiclass HLA list needs a scrollbar");
+	const bottom = scrollbar.getValueRange()[1];
+	assert.ok(bottom > 0);
+	assert.equal(scrollbar.value, 0, "the list opens at its top (LISTTOP-1)");
+	// GRIDBAR-1: upstream's classic place for the bar is across the third column of icons.
+	for (let id = 0; id < 25; id++)
+		assert.ok(!scrolled.getControl(id).frame.intersectsRegion(scrollbar.frame), `icon ${id}`);
+	assert.ok(scrollbar.frame.x + scrollbar.frame.w <= 484, "inside the panel of the icons");
 	const click = (control, y = Math.floor(control.frame.h / 2)) => {
 		now += events.DCDelay + 1;
 		const point = control.convertPointToScreen(new Point(Math.floor(control.frame.w / 2), y));
@@ -959,9 +965,6 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 		events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
 	};
 	const tail = scrolled.getControl(24);
-	assert.equal(tail.isDisabled(), true);
-	for (let i = 0; i < bottom; i++) click(scrollbar, 0);
-	assert.equal(scrollbar.value, 0);
 	assert.ok(tail.tooltipText(), "an earlier page uses the last slot");
 	assert.equal(tail.supportsAction(ControlAction.Click), true);
 	for (let i = 0; i < bottom; i++) click(scrollbar, scrollbar.frame.h - 1);

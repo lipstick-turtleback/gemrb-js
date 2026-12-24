@@ -70,6 +70,11 @@ function control(id, log) {
 		setPicture() {
 			return c;
 		},
+		frame: { x: 0, y: 0, w: 16, h: 16 },
+		setFrame(frame) {
+			c.frame = frame;
+			return c;
+		},
 		setVisible(v) {
 			c.visible = Boolean(v);
 			return c;

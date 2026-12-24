@@ -2,7 +2,6 @@
 // r2110 — round 20 pins (audit: docs/engine/archive/audits/audit-round20-party-movement-effects-2026-12-16.md).
 //
 //   party20-F1  `BARTER_PC` holds the party slot int, not the Actor (Interface.cpp:3534).
-//   party20-F2  only the FIRST empty reform slot is hidden (PartyReform.py:41–43).
 //   LANEB-F1    the path time guard's counter advances without a clock seam.
 //   LANEB-F2    the "can't fit" log precedes the off-map return (PathFinder.cpp:326–335).
 
@@ -24,13 +23,7 @@ test("party20-F1: BARTER_PC is the selected party slot, not the actor object", (
 	assert.equal(getDictionary().get("BARTER_PC"), 0, "cleared on close (:3513)");
 });
 
-test("party20-F2/F1/F2-source: the reform loop breaks, the path guard counts", () => {
-	const reform = readFileSync(new URL("../src/GUIScripts/PartyReform.js", import.meta.url), "utf8");
-	assert.match(
-		reform,
-		/button\.setVisible\(false\);\n\t\t\tbreak;/,
-		"PartyReform.py:41–43 hides the first empty slot and breaks",
-	);
+test("LANEB-F1/F2-source: the path guard counts", () => {
 	const path = readFileSync(new URL("../src/core/PathFinder.js", import.meta.url), "utf8");
 	// LANEB-F1: the counter advances before any clock test.
 	assert.match(path, /iterations\+\+;\n\t\tlet elapsed = -1;/);

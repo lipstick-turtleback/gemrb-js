@@ -188,7 +188,7 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 	openReformPartyWindow(svc); // sets the portrait flags/borders like upstream
 	updateReformWindow(reform, 1, svc);
 
-	assert.equal(reform.getControl(0x1000000f).text, "0"); // needToDrop
+	assert.equal(reform.getControl(0x1000000f).text, "", "nobody has to leave (REFORMSLOT-1)");
 	assert.equal(reform.getControl(8).state, ButtonState.UNPRESSED); // enabled
 	assert.equal(reform.getControl(15).text, "str17507");
 	assert.equal(reform.getControl(15).supportsAction(ControlAction.Click), true);
@@ -202,8 +202,8 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 	assert.equal(b2.state, ButtonState.LOCKED);
 	assert.ok(b2.flags & ButtonFlags.NO_IMAGE);
 
-	// slots past the party size hide and stop the loop.
-	assert.equal(reform.getControl(2).isVisible(), false);
+	// every slot past the party size hides; upstream stops after the first (REFORMSLOT-1).
+	for (const id of [2, 3, 4, 5]) assert.equal(reform.getControl(id).isVisible(), false);
 
 	// selecting the exportable pc 2 re-enables buttons (upstream keeps ENABLED for
 	// a truthy select) but drops the selection border from the others.

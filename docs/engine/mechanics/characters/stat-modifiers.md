@@ -196,7 +196,7 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
   `SetFxBonus(±mod, 0)` stacks into the fx line; permanent
   `SetBase(base ± mod)` rewrites the base, the sign chosen by
   `Actor::IsReverseToHit` (`:279–286`). The port calls the real
-  `target.ToHit.HandleFxBonus` (`CombatInfo.js:375–388`), same negation
+  `target.ToHit.HandleFxBonus` (`CombatInfo.js:380–393`), same negation
   (`:372–377`).
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
@@ -215,7 +215,7 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
 _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 (`CombatInfo.cpp:228–235`) and `RefreshTotal` mirrors the sum back into
 `Modified[IE_TOHIT]` from (`:207–213`). The port keeps exactly that object —
-`ToHitStats` (`CombatInfo.js:239–256`), `SetBase` (`:283–287`),
+`ToHitStats` (`CombatInfo.js:240–257`), `SetBase` (`:283–287`),
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
@@ -223,7 +223,7 @@ record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7070`, fold at `Actor.cpp:7138–7140`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
-`SetGenericBonus` (`CombatInfo.cpp:262–265`, `CombatInfo.js:309–311`).
+`SetGenericBonus` (`CombatInfo.cpp:262–265`, `CombatInfo.js:314–316`).
 
 ## ReverseToHit and the THAC0/APR import (round 45)
 

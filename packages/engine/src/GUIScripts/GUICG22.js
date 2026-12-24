@@ -111,7 +111,8 @@ export function onLoad(svc) {
 			svc,
 		);
 		if (scrollBar) {
-			scrollBar.bindDictVariable("TopIndex", tmpRowCount - 10, [0, tmpRowCount - 10]);
+			// LISTTOP-1: GUICG22.py:84 opens at the end, though the first kit is the one chosen
+			scrollBar.bindDictVariable("TopIndex", 0, [0, tmpRowCount - RowCount]);
 			scrollBar.setAction(ControlAction.ValueChange, redrawKits);
 			KitWindow.setEventProxy(scrollBar);
 		}

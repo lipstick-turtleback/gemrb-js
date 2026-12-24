@@ -273,7 +273,7 @@ test("r1460 BG2:EE reparents the extras button into control 12 with the wide cap
 	assert.equal(extra.superView, anchor);
 	assert.equal(extra.frame.x, returnFrame.x - anchor.frame.x);
 	assert.equal(extra.frame.y, returnFrame.y - 50 - anchor.frame.y);
-	assert.equal(extra.text, "GEMRB   OPTIONS");
+	assert.equal(extra.text, "GEMRB OPTIONS"); // OPTBTN-1: upstream has three spaces
 	assert.ok(extra.flags & 0x8, "CAPS (Button.h:33)");
 });
 
@@ -508,6 +508,9 @@ test("HIDDENOPT-1: two columns with headings, values before names, nothing on to
 	const { label, value } = row("Lock the zoom");
 	assert.ok(value.frame.x + value.frame.w < label.frame.x);
 	assert.ok(Math.abs(value.frame.y - label.frame.y) <= 5);
+	// HIDDENOPT-4: a gem is 28 pixels high, and the next row may not cover its tip
+	assert.equal(value.frame.h, 28);
+	assert.equal(row("Infravision colors").value.frame.y - value.frame.y, value.frame.h);
 	const places = labels.map(({ control: { frame } }) => `${frame.x > 512},${frame.y}`);
 	assert.equal(new Set(places).size, places.length);
 	const alone = at("Better left alone").y;

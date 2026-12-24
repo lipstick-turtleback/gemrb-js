@@ -178,7 +178,7 @@ function subWindow(svc) {
  * AddGemRBOptionsButton (GUIOPTExtra.py:53–75) — the extras entry the main
  * options window gains. The BG2:EE case reparents the new button into the
  * window's control 12 (GUIOSTCL's own placement, "can't do this in the caller")
- * and carries the wider "GemRB   options" caption.
+ * and shows its caption in capitals.
  * @param {object} window the GUIOPT window 2 currently being initialised
  * @param {{x:number,y:number,w:number,h:number}} frame the source button's frame
  * @param {number} xOff  @param {number} yOff
@@ -205,7 +205,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 			extraOpts = anchor ? reparentSubview(window, extraOpts, anchor) : extraOpts;
 		}
 		extraOpts.setFlags(ButtonFlags.CAPS, BitOp.OR);
-		extraOpts.setText("GemRB   options");
+		extraOpts.setText("GemRB options"); // OPTBTN-1: upstream has three spaces
 	} else if (isBG2(svc)) {
 		extraOpts.setFlags(ButtonFlags.CAPS, BitOp.OR);
 		extraOpts.setText("GemRB options");
@@ -718,13 +718,13 @@ export function guessControlType(keyData) {
 /** The size of a row: the value control, then the name (HIDDENOPT-1). */
 // The checkbox picture stands low in its frame, and a text area starts at the top of its own.
 const ROW = Object.freeze({
-	H: 25,
+	H: 28,
 	VALUE_W: 46,
 	GAP: 4,
 	LABEL_W: 250,
-	CHECK_Y: -3,
+	CHECK_Y: -2,
 	TEXT_X: 6,
-	TEXT_Y: 5,
+	TEXT_Y: 7,
 });
 const ROW_W = ROW.VALUE_W + ROW.GAP + ROW.LABEL_W;
 const HEADING = new Color(255, 200, 80, 255);
@@ -873,7 +873,7 @@ export function openINIConfigWindow(svc = {}) {
 	const helpTA = svc.getView?.("OPTHELP") ?? window.getControl(ids.help);
 	if (helpTA) {
 		const left = columns.length > 1 ? columns[0] : 10;
-		helpTA.setFrame(new Region(left, 50, screenW - 2 * left, 80));
+		helpTA.setFrame(new Region(left, 50, screenW - 2 * left, 58));
 		helpTA.scrollTo(new Point(0, 0));
 	}
 	const rowsUsed = columns.map(() => 0); // names the controls of a column
@@ -887,7 +887,7 @@ export function openINIConfigWindow(svc = {}) {
 		const offset = { c: column + 1, r: rowsUsed[column]++ };
 		addKeyControls(window, row, { x: columns[column], y }, offset, HIDDEN_INTRO, svc);
 	};
-	let y = 140; // title + help + gaps
+	let y = 112; // title + help + gaps
 	const last = groups.at(-1);
 	for (let i = 0; i < groups.length - 1; i += columns.length) {
 		const band = groups.slice(i, Math.min(i + columns.length, groups.length - 1));
@@ -895,7 +895,7 @@ export function openINIConfigWindow(svc = {}) {
 			addHeading(column, y, title);
 			for (const [index, row] of rows.entries()) addRow(column, y + (index + 1) * ROW.H, row);
 		}
-		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1.6) * ROW.H;
+		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1.35) * ROW.H;
 	}
 	if (last) {
 		addHeading(0, y, last.title);
@@ -907,13 +907,13 @@ export function openINIConfigWindow(svc = {}) {
 
 	// GUIOPTExtra.py:258–269 — the buttons rejoin at the bottom centre; a throwaway
 	// control below them forces the scrollview to resize (a move alone does not).
-	const yDone = y + 20;
+	const yDone = y + 14;
 	const done = window.getControl(isPST(svc) ? 16 : 11);
 	const btnFrame = done?.frame ?? { w: 0, h: 0 };
 	if (done) setPos(done, middle + 10, yDone);
 	const cancel = window.getControl(isPST(svc) ? 17 : 14);
 	if (cancel) setPos(cancel, middle - btnFrame.w - 10, yDone);
-	createButton(window, 123, 0, yDone + btnFrame.h + 30, 5, 5, svc);
+	createButton(window, 123, 0, yDone + btnFrame.h + 5, 5, 5, svc);
 
 	window.displayModal(ModalShadow.Gray);
 	return window;

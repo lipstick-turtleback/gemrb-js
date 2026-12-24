@@ -29,7 +29,7 @@ import {
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isBG2OrEE, isIWD2 } from "./GameCheck.js";
-import { createScrollbarTemplate } from "./GUIClasses.js";
+import { addGridScrollBar } from "./GUIClasses.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
 	getMageSpells,
@@ -193,42 +193,21 @@ export function openSpellsWindow(
 	// :63–65 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
 	const enhance = !ee && !iwd2;
-	// :45/:136 — 1000 everywhere except BG2:EE's *level-up* limb, which reassigns 40. A
-	// chargen therefore finds no scrollbar at all: upstream's `GetControl(1000)` is null and
-	// `UpdateScrollBar` returns at :226–227, while the port used to take the authored GUICG:7
-	// control 40 (a ScrollBar with range [0,279]) and scroll a grid upstream cannot (SPB-4).
-	let scrollbar = window.getControl(ee && !chargen ? 40 : 1000);
-	if (enhance) {
-		// LUSpellSelection.py:143–149 adds the last icon and scrollbar in classic.
-		const template = createScrollbarTemplate(
-			(ref) => svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
-			svc,
-		);
-		if (template) {
-			scrollbar = template;
-			scrollbar.controlId = 1000;
-			scrollbar.setFrame(chargen ? new Region(325, 42, 16, 252) : new Region(290, 142, 16, 252));
-			window.addSubview(scrollbar);
-			registerScriptableControl(scrollbar, 1000);
-		} else {
-			Log(
-				LogLevel.WARNING,
-				"LUSpellSelection",
-				"{} window {} scrollbar sprites unavailable",
-				pack,
-				id,
-			);
-		}
-		if (!chargen) {
-			const button = new Button(new Region(231, 345, 42, 42));
-			button.controlId = 24;
-			window.addSubview(button);
-			registerScriptableControl(button, 24);
-		}
+	if (enhance && !chargen) {
+		// LUSpellSelection.py:143–149 adds the last icon in classic.
+		const button = new Button(new Region(231, 345, 42, 42));
+		button.controlId = 24;
+		window.addSubview(button);
+		registerScriptableControl(button, 24);
 	}
 	const buttons = Array.from({ length: chargen ? 24 : buttonCount }, (_, i) =>
 		window.getControl(i + (chargen ? 2 : 0)),
 	);
+	// :45/:111/:136–145. Port deviation (rule 25; GRIDBAR-1): in the Enhanced Editions upstream adds
+	// no bar. A level-up scrolls the icons with the description's own bar (40), and character
+	// creation with none, so there the spells after the 24th were out of reach.
+	const classicBar = chargen ? new Region(325, 42, 16, 252) : new Region(290, 142, 16, 252);
+	const scrollbar = iwd2 ? null : addGridScrollBar(window, buttons, classicBar, svc);
 	// LUSpellSelection.py:153 — the picker owns the GUI variable RowIndex (:665)
 	// reads for the scroll offset; the port tracked it locally, leaving the shared
 	// dictionary stale for every other script that looks at it (r1489).
@@ -409,22 +388,13 @@ export function openSpellsWindow(
 		const count = pages[pageIndex].spells.length;
 		if (scrollbar) {
 			scrollbar.setAction(ControlAction.ValueChange, null);
-			// UpdateScrollBar (:225–244): `ButtonCount` is 24 in every game and
-			// `ExtraSpellButtons()` (:683–689) adds one only outside chargen, so a chargen page
-			// scrolls at 25 spells. The old code compared against the *drawn* count (25, IWD2's
-			// 30), which left a 25-spell chargen page with `max == 0`: its last spell was
-			// unreachable (SPB-1). `extraCount` is measured from `ButtonCount` (never from the
-			// threshold), and the level-up step is the five-wide row even on IWD2's six-wide grid.
-			const extra = count - 24;
-			let max = 0;
-			if (count > 24 + ((enhance || ee) && !chargen ? 1 : 0)) {
-				max = chargen ? Math.ceil(extra / 6) + 1 : Math.ceil((extra - 1) / 5) + 1;
-			}
+			// UpdateScrollBar (:225–244). Port deviation (rule 25; LISTTOP-1): upstream passes the
+			// upper end as the first value, so the page opens at its last spells, and it counts one
+			// row more than there is. The page opens at the top and ends with the last spell.
+			const max = Math.max(0, Math.ceil((count - buttons.length) / columnCount));
 			scrollbar.setVisible(max > 0);
 			scrollbar.setValueRange(0, max);
-			// UpdateScrollBar (:225–244) associates the initial value with the upper range.
-			scrollbar.setValue(max);
-			offset = max * columnCount;
+			scrollbar.setValue(0);
 			scrollbar.setAction(ControlAction.ValueChange, (bar) => {
 				offset = bar.getValue() * columnCount;
 				showSpells();
@@ -545,14 +515,12 @@ export function openSpellsWindow(
 		closeAndContinue();
 	});
 	if (chargen) {
-		// :116–121 — the oracle reads classic Cancel **29** and has no game branch; a null
-		// control is falsy, so on a BG2:EE chargen (which authors no 29) upstream enables no
-		// cancel button and no Escape at all. The port's `ee ? 42` was an invention presented
-		// as upstream's, and control 42 is a real authored button: pressing it wiped every
-		// known spell and jumped to CharGen6 (SPB-5). Retired to the oracle's id.
-		const cancel = window.getControl(29);
+		// :116–121 reads the classic Cancel, 29. Port deviation (rule 25; CGSPELL-1): the Enhanced
+		// Edition authors that button as 42, where every other page has Back. Upstream leaves it
+		// blank and dead, and Escape with it.
+		const cancel = window.getControl(ee ? 42 : 29);
 		cancel?.setDisabled(false);
-		cancel?.setText(svc.getString(13727));
+		cancel?.setText(svc.getString(ee ? 15416 : 13727));
 		cancel?.setHotKey(GEM_KEY.ESCAPE);
 		// SpellsCancelPress (:567–591): forget every spell of *this* book, then go back the
 		// way the game's chargen goes back — BG2/EE "CharGen6", BG1 CharGenCommon.back(),

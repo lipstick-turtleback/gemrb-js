@@ -220,7 +220,8 @@ each class's `lunumab` threshold. Every component of a multiclass must meet
 its threshold. The sum is divided by the class rate. Done is gated by
 the pending high-level ability picks as well as skills and proficiencies.
 The picker uses the authored `GUIREC:8` grid. With fewer than 25 abilities
-the 25th slot is hidden instead of standing empty (HLA-SPARE-1)
+the 25th slot is hidden instead of standing empty (HLA-SPARE-1). A longer list
+has [a scroll bar beside its icons](#the-icons-of-a-picker-scroll-gridbar-1)
 (`LevelUp.py:201–241,294–317,501–513`, `LUHLASelection.py:29–88`).
 
 `luabbr` resolves the class or kit's ability table. Level ranges, alignment,
@@ -398,11 +399,11 @@ measured against real data and all P3/P4, none caught by the 24 pins as they sto
   nothing (`HasSpell(...) == -1`, :412).
 - **SPB-3 (P4).** The memorisation page's hint is `17253` (:373); the port showed
   the learn page's `17250` (:473) on both.
-- **SPB-4 (P3).** `NewScrollBarID` is 1000 everywhere except BG2:EE's _level-up_
+- **SPB-4 (P3; replaced by GRIDBAR-1 below).** `NewScrollBarID` is 1000 everywhere except BG2:EE's _level-up_
   limb, which reassigns 40 (:136). On a BG2:EE chargen upstream's `GetControl(1000)`
   is null and `UpdateScrollBar` returns (:226–227); the port read control 40 — a
   real authored ScrollBar, range `[0,279]` — and scrolled a grid upstream cannot.
-- **SPB-5 (P3).** Classic Cancel is **29** with no game branch (:116–121). BG2:EE
+- **SPB-5 (P3; replaced by CGSPELL-1 below).** Classic Cancel is **29** with no game branch (:116–121). BG2:EE
   authors no 29, so upstream enables no cancel button and no Escape on that page;
   the port's `ee ? 42` was an invention presented as upstream's, and control 42 is a
   real button that wiped every known spell and jumped to `CharGen6`.
@@ -415,11 +416,33 @@ missing. Three of its four cases fail against the pre-r2096 code (`SPB-1` scroll
 spells, `SPB-4` control 40 resolved, `SPB-2/3` the never-learned entry pressable and the wrong
 hint), so the law is exercised rather than asserted.
 
+## The icons of a picker scroll (GRIDBAR-1)
+
+Four deviations (rule 25) in the pages where spells and high-level abilities are picked. The first three count
+for the Enhanced Editions only; their windows are laid out differently and upstream has no branch for it.
+
+- **GRIDBAR-1.** `GUICG:7` and `GUIREC:8` author one scroll bar, 40, and it belongs to the description. Upstream
+  scrolls the spells of a level-up with it (`LUSpellSelection.py:136`), puts the bar of the high-level abilities
+  where the classic window has room, which is across the third column of icons (`LUHLASelection.py:79`), and has
+  none in character creation (`LUSpellSelection.py:45`), so spells after the 24th were out of reach.
+  `addGridScrollBar` (`GUIClasses.js`) adds one bar to all three, six pixels right of the last column and as high
+  as the icons. The classic game keeps upstream's places.
+- **CGSPELL-1.** The Back button of the spell page is control 42. Upstream asks for the classic 29
+  (`LUSpellSelection.py:116–121`), so the button stood there blank and dead, and Escape did nothing. It now says
+  Back and does what upstream's Cancel does: it forgets the picks and returns to `CharGen6`.
+- **LISTTOP-1.** Upstream gives the upper end of the range as the first value (`LUSpellSelection.py:225–244`,
+  `LUHLASelection.py:83`), so the page opened at its last row, and the range had one empty row too many. The lists
+  open at the top and end with the last entry, in every edition. The same holds for the racial enemies
+  (`GUICG15.py`) and the kits (`GUICG22.py`).
+
+Pinned by `r2096-spellbook-chargen.test.js`, `gui-chargen-spells.test.js`, `gui-levelup.test.js`,
+`gui-chargen-racial-enemy.test.js` and `chu-window-audit.test.js`.
+
 ## The memorisation refusal (r2114)
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:610`, `GUIPR.js:350`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:610`, `GUIPR.js:351`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest

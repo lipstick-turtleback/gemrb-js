@@ -2833,6 +2833,16 @@ test("ToHitModifier additive/absolute/percent (FXOpcodes.cpp:2551)", () => {
 		fx({ Parameter1: 5, Parameter2: MOD_TYPE.ABSOLUTE, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
 	);
 	assert.equal(a.ToHit.GetBase(), 5, "absolute sets base");
+	// The parameter is a bit pattern and the setters take `int`: THAC0 -20 is not 4294967276
+	// (THAC0-ABS-1; the record sheet read 25769803591).
+	const parameter = { Parameter1: 0xffffffec, Parameter2: MOD_TYPE.ABSOLUTE };
+	desc.fn(a, a, fx({ ...parameter, TimingMode: FX_DURATION.INSTANT_PERMANENT }));
+	assert.equal(a.ToHit.GetBase(), -20);
+	const timed = wiredActor(reg);
+	timed.ToHit.SetBase(12);
+	desc.fn(timed, timed, fx({ ...parameter, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED }));
+	assert.equal(timed.ToHit.GetFxBonus(), -32);
+	assert.equal(timed.ToHit.GetTotal(), -20);
 	// percent permanent → base * p1 / 100
 	const b = wiredActor(reg);
 	b.ToHit.SetBase(20);

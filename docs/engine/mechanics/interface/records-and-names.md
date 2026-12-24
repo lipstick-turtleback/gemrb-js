@@ -123,7 +123,9 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **The two weights on a shop's backpack** are centred in its painted panel, which is smaller than the button (STOREPACK-1).
 - **Item and cure descriptions in a shop** keep 10 px from the parchment's border at the sides and 12 px at the top (STOREPARCH-1).
 - **A spell's title** is centred on the whole plate. The file has two labels there and only the left
-  one is ever filled (SPELLTITLE-1).
+  one is ever filled (SPELLTITLE-1 for the mage's page, SPELLTITLE-2 for the priest's).
+- **The custom portrait page** is titled "appearance". Upstream writes "gender" in character creation and
+  nothing in the game (PORTTITLE-1).
 - **The portrait** on the Record and Dual-class pages (RECPORTRAIT-1). `Button::SetPicture` shrinks by
   whole numbers only (`Button.cpp:604–606`), so the 210×330 `…L` picture that every companion's file
   names was halved in a 171×268 frame. The `…M` picture (169×266) made for that frame is used. A
