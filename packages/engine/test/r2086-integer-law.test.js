@@ -135,3 +135,26 @@ test("law 3: a display read narrows above INT32_MAX like GemRB.GetPlayerStat", (
 });
 
 void FX_RESULT;
+
+test("law 2: every bonus setter of ArmorClass and ToHitStats takes C++'s signed `int`", () => {
+	const services = { hasFeature: () => false };
+	const names = (stats) =>
+		Object.getOwnPropertyNames(Object.getPrototypeOf(stats)).filter((n) => /^Set.*Bonus$/.test(n));
+	for (const [Stats, count] of [
+		[ArmorClass, 6],
+		[ToHitStats, 7],
+	]) {
+		assert.equal(names(new Stats(services)).length, count);
+		for (const name of names(new Stats(services))) {
+			const stats = new Stats(services);
+			stats[name](0xfffffffc);
+			assert.equal(stats.GetTotal(), -4, `${Stats.name}.${name}`);
+		}
+	}
+	const ac = new ArmorClass(services);
+	ac.SetNatural(0xfffffffb);
+	assert.equal(ac.GetNatural(), -5);
+	const toHit = new ToHitStats(services);
+	toHit.SetBase(0xfffffffb);
+	assert.equal(toHit.GetBase(), -5);
+});

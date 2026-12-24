@@ -109,10 +109,18 @@ const BGEE_CORRECTION = [
 // Port correction to unhardcoded/shared/defaults.ini:42 (DIFFSTART-2). The options slider counts from
 // 0 (Actor.cpp:1600–1601 adds the 1), so upstream's 3 starts every new game on Hard: enemies do half
 // as much damage again. Core Rules, which the 3 meant, is 2.
+// And to defaults.ini:54 (KEYSCROLL-1): 64 pixels a frame is 3840 a second at 60 frames, and past the
+// end of the options slider, which then stores 0. GemRB's own demo ships 16 (demo/gem-demo.ini:13).
 const CORRECTIONS = {
 	"shared/defaults.ini": [
-		"Difficulty Level = 3",
-		"Difficulty Level = 2         ; port correction: Core Rules, counted from 0 (was 3, Hard)",
+		[
+			"Difficulty Level = 3",
+			"Difficulty Level = 2         ; port correction: Core Rules, counted from 0 (was 3, Hard)",
+		],
+		[
+			"Keyboard Scroll Speed = 64",
+			"Keyboard Scroll Speed = 20   ; port correction: inside the slider's 0-50 (was 64)",
+		],
 	],
 };
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
@@ -161,8 +169,7 @@ for (const [dir, name, allowlist] of DIRS) {
 		let value;
 		if (TEXT_EXT.has(ext)) {
 			let text = bytes.toString("latin1");
-			const correction = CORRECTIONS[`${dir}/${file}`];
-			if (correction) {
+			for (const correction of CORRECTIONS[`${dir}/${file}`] ?? []) {
 				if (!text.includes(correction[0]))
 					throw new Error(`${dir}/${file}: nothing to correct ("${correction[0]}")`);
 				text = text.replace(...correction);

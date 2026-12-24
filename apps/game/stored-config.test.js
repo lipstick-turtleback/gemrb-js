@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { AUTOPAUSE, bootEngine, SK } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
@@ -37,12 +37,28 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(readStoredConfig(storage), null);
 	const first = await boot(readStoredConfig(storage) ?? FIRST_CONFIG);
 	assert.equal(first.dictionary.get("Volume Music"), 50);
-	assert.equal(first.dictionary.get("Volume SFX"), 65);
+	assert.equal(first.dictionary.get("Volume SFX"), 50);
 	assert.equal(first.dictionary.get("Volume Voices"), 100, "the rest is GemRB's");
+	const firstSettings = {
+		"Display Movie Subtitles": 1,
+		"Display Subtitles": 1,
+		Subtitles: 1,
+		Tooltips: 20,
+		"Bored Timeout": 3000,
+		"Zoom Lock": 0,
+	};
+	for (const [key, value] of Object.entries(firstSettings))
+		assert.equal(first.dictionary.get(key), value, key);
+	const paused = first.dictionary.get("Auto Pause State");
+	const reasons = Object.keys(AUTOPAUSE).filter((name) => paused & (1 << AUTOPAUSE[name]));
+	assert.deepEqual(reasons, ["DEAD", "ENEMY", "TRAP"]);
 	assert.equal(first.dictionary.get("Maximum HP"), 0);
 	// DIFFSTART-1: a game nobody has configured starts at Core Rules, not at the easiest level.
 	assert.equal(first.game.difficulty, 2);
+	// KEYSCROLL-1: a value the options slider can hold (0 to 50 in steps of 5).
+	assert.equal(first.dictionary.get("Keyboard Scroll Speed"), 20);
 	first.dictionary.set("Maximum HP", 1);
+	first.setGameplayOption("Keyboard Scroll Speed", 35);
 	first.setGameplayOption("Difficulty Level", 4);
 	assert.equal(writeStoredConfig(first.getConfigText(), storage), true);
 
@@ -52,6 +68,11 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(second.dictionary.get("Maximum HP"), 1);
 	assert.equal(second.dictionary.get("Difficulty Level"), 4);
 	assert.equal(second.game.difficulty, 4);
+	const gc = second.control;
+	gc.scrollKeysActive = SK.RIGHT;
+	assert.equal(gc.services.getDictionary("Zoom Lock", 1), 0, "the wheel zooms");
+	gc.applyKeyScrolling();
+	assert.equal(gc.vpVector.x, 35, "the arrow keys move by the stored speed (KEYSCROLL-1)");
 	assert.equal(second.dictionary.get("HP Over Head"), 0, "an untouched setting keeps its default");
 });
 
@@ -63,6 +84,27 @@ test("settings stored by an older version are taken over", () => {
 	assert.match(text, /^Weather = 1$/mu, "a value the old reader refused stays at the default");
 	assert.match(text, /^\[Game Options\]$/mu);
 	assert.match(text, /^Difficulty Level = 2\b/mu, "the unset 0 of the old store is no choice");
+});
+
+test("KEYSCROLL-1: a scroll speed nobody chose is dropped once, a chosen one stays", () => {
+	const text = (speed) => `[Program Options]\nKeyboard Scroll Speed = ${speed}\nVolume SFX = 65\n`;
+	const before = (speed) => readStoredConfig(memoryStorage([["grb.config.ini", text(speed)]]));
+	for (const speed of [0, 64])
+		assert.equal(
+			before(speed),
+			"[Program Options]\nVolume SFX = 65\n",
+			`${speed} was never chosen`,
+		);
+	assert.equal(before(30), text(30));
+
+	const storage = memoryStorage();
+	writeStoredConfig(text(0), storage);
+	assert.match(readStoredConfig(storage), /^Keyboard Scroll Speed = 0$/mu, "0 is a choice now");
+
+	const old = memoryStorage([
+		["grb.gameplayOptions", JSON.stringify({ "Keyboard Scroll Speed": 64 })],
+	]);
+	assert.match(readStoredConfig(old), /^Keyboard Scroll Speed = 20\b/mu);
 });
 
 test("a storage that refuses is reported, not thrown", () => {

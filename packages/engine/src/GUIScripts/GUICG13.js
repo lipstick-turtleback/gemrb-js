@@ -13,7 +13,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 
-import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
+import { positionStepWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
 import { colorStatsFromPortrait, openPaperDollWindow, saveStats } from "./PaperDoll.js";
 
@@ -29,7 +29,7 @@ export function onLoad(svc) {
 	const paperSvc = { ...svc, isBG2: isBG2(svc), isIWD2: isIWD2(svc) };
 	const colorWindow = openPaperDollWindow(paperSvc, pc, "GUICG", stats);
 	if (!colorWindow) return null;
-	if (isBG2(svc)) positionCharGenWin(colorWindow, undefined, -6);
+	positionStepWin(colorWindow, svc, -6);
 
 	// BackPress (GUICG13.py:22–28)
 	const backButton = colorWindow.getControl(13);

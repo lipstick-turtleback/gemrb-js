@@ -17,7 +17,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { hasCA, isAnyEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import { createButton } from "./GUIClasses.js";
@@ -87,7 +87,9 @@ export function onLoad(svc) {
 					: [22, 416, 340, 32];
 				button = createButton(classWindow, j + 7, x, y, w, h, svc);
 				setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
-				button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+				// Port deviation (rule 25; SHAMAN-1): the window file gives its buttons capitals
+				// (CHUImporter.cpp:76); upstream forgets them on the button it adds.
+				button.setFlags(ButtonFlags.PICTURE | ButtonFlags.CAPS, BitOp.OR);
 				button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			}
 		}
@@ -110,6 +112,7 @@ export function onLoad(svc) {
 	vars.set("MAGESCHOOL", 0);
 	let hasMulti = 0;
 	const raceName = getRaceRowName(pc, -1, tables);
+	const chosen = vars.get("Class") || 0;
 	for (let i = 1; i < classCount; i++) {
 		if (j === lastControl) break; // reached the last control
 		const className = Classes.getRowName(i - 1);
@@ -128,6 +131,7 @@ export function onLoad(svc) {
 		button.setAction(ControlAction.Click, classPress);
 		button.bindDictVariable("Class", i);
 	}
+	showChoice(classWindow, "Class", chosen);
 
 	const multiClassButton = classWindow.getControl(10);
 	const backButton = classWindow.getControl(14);

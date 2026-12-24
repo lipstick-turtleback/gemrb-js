@@ -1,7 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { BlitFlags, Color, IE, Palette, PixelFormat, Point, Region, Sprite2D } from "@grb/engine";
+import {
+	Actor,
+	BlitFlags,
+	Color,
+	getGameControl,
+	IE,
+	Palette,
+	PixelFormat,
+	Point,
+	Region,
+	Sprite2D,
+	setGameControl,
+} from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
 import {
 	bindCreatureEdges,
@@ -252,6 +265,66 @@ test("with both switches off the engine draws as it always did", () => {
 		["part", "engine", 10, 20],
 		["part", "engine", 10, 20],
 	]);
+});
+
+test("the glow shows while Tab is held, with its switch off", (t) => {
+	const { Creature, video, actor, log, anim } = creature(255);
+	const engine = Object.getOwnPropertyDescriptor(Actor.prototype, "drawActorSprite");
+	const gc = getGameControl();
+	const page = Object.getOwnPropertyDescriptor(globalThis, "document");
+	const store = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+	t.after(() => {
+		setGameControl(gc);
+		Object.defineProperty(Actor.prototype, "drawActorSprite", engine);
+		for (const [name, old] of [
+			["document", page],
+			["localStorage", store],
+		])
+			if (old) Object.defineProperty(globalThis, name, old);
+			else delete globalThis[name];
+	});
+	Actor.prototype.drawActorSprite = Creature.prototype.drawActorSprite;
+	globalThis.document = {
+		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
+	};
+	globalThis.localStorage = { getItem: () => null };
+	const restore = bindCreatureEdges(video, new URLSearchParams());
+	const glows = () => {
+		log.length = 0;
+		Actor.prototype.drawActorSprite.call(actor, at, 0, anim, LIT);
+		return log.filter(([what]) => what === "glow").length;
+	};
+	const control = { tabReveal: false }; // GameControl.dispatchEvent and onKeyRelease write it
+	setGameControl(null);
+	assert.equal(glows(), 0, "no game yet");
+	setGameControl(control);
+	assert.equal(glows(), 0);
+	control.tabReveal = true;
+	assert.equal(glows(), 1);
+	control.tabReveal = false;
+	assert.equal(glows(), 0, "gone with the key");
+	restore();
+});
+
+test("the page starts with the owner's choice of switches", () => {
+	const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+	const ids = [
+		"sharp-text",
+		"soft-edges",
+		"highlight",
+		"highlight-creatures",
+		"creature-glow",
+		"creature-outline",
+		"creature-circles",
+		"debug-geometry",
+		"frame-rate",
+	];
+	const inputs = ids.map((id) => html.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))?.[0]);
+	assert.ok(inputs.every(Boolean), "every switch is on the page");
+	assert.deepEqual(
+		ids.filter((_, i) => / checked\b/.test(inputs[i])),
+		["creature-outline"],
+	);
 });
 
 test("one glow lies under the whole creature", () => {

@@ -22,6 +22,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -30,7 +31,7 @@ import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js
 import { IE } from "../includes/ie_stats.js";
 import { buttonSetPicture, setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2Demo } from "./GameCheck.js";
+import { isBG2, isBG2Demo, isBG2EE } from "./GameCheck.js";
 import { getActorClassTitle, getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
 import { getKnownSpellsDescription } from "./Spellbook.js";
@@ -63,6 +64,26 @@ export function positionCharGenWin(
 	window.setFrameOrigin(
 		new Point(cgFrame.x + xOffset, yOffset + cgFrame.y + (cgFrame.h - frame.h)),
 	);
+}
+
+/**
+ * Port deviation (rule 25; CGPOS-1): upstream positions five of the pages for the classic game only
+ * (`IsBG2 ()`), or a few pixels higher (−6, −2). GUICG.CHU of the Enhanced Edition places all of
+ * them flush with the bottom of the frame, so there they go the way of every other page.
+ */
+export function positionStepWin(window, svc, classicOffset = 0, overview = undefined) {
+	if (isBG2(svc)) positionCharGenWin(window, overview, classicOffset);
+	else if (isBG2EE(svc)) positionCharGenWin(window, overview);
+}
+
+/**
+ * Port deviation (rule 25; LASTPICK-1): binding a radio button writes its own value into the
+ * dictionary (Control.cpp:190–192), so upstream's pages open with their last entry lit though nobody
+ * chose it, and scrolling a list changes the choice. This puts back what was chosen before.
+ */
+export function showChoice(window, name, choice) {
+	getGuiDictionary().set(name, choice);
+	window.redrawControls(name);
 }
 
 /** Port seam: the actor that GemRB.GetVar("Slot") + GetPlayerStat address

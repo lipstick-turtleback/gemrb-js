@@ -123,6 +123,7 @@ import {
 	getCursorSprite,
 	getDictionary,
 	getDraggedItem,
+	getEdgeScrollSpeed,
 	getFogRenderer,
 	getFont,
 	getGlobalScript,
@@ -138,6 +139,7 @@ import {
 	getQuitFlag,
 	getResourceDirectory,
 	getScrollCursorSprite,
+	getScrollFrameMs,
 	getTextFont,
 	getTLKEncoding,
 	getTokenDictionary,
@@ -5057,7 +5059,12 @@ export async function bootEngine({
 				closeCurrentContainer: () => closeCurrentContainer(),
 				getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
 				getDictionary: (name, def) => dictionary.get(name) ?? def,
-				getMouseScrollSpeed,
+				getMouseScrollSpeed: () => {
+					getMouseScrollSpeed(); // derives the step on first use
+					return getEdgeScrollSpeed();
+				},
+				getScrollFrameMs,
+				getMilliseconds,
 				setEventFlag: (flag) => {
 					setEventFlag(flag);
 				},
@@ -5095,7 +5102,6 @@ export async function bootEngine({
 	// Interface::gamectrl canonical store (core->GetGameControl) — set by runEnterGame's
 	// startGameControl (:701–710, :867), as upstream.
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
-	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	// Interface::vars canonical store (Interface.h; GetDictionary (Interface.cpp:2010–2013))
 	const dictionary = getDictionary();
 	// InitializeVarsWithINI (Interface.cpp:2308–2378) seeds GemRB's defaults.ini;

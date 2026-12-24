@@ -21,7 +21,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionStepWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2, isIWD1 } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
@@ -198,7 +198,7 @@ export function onLoad(svc) {
 		Log(LogLevel.ERROR, "GUICG4", "OnLoad: GUICG window 4 is unavailable");
 		return null;
 	}
-	if (isBG2(svc)) positionCharGenWin(AbilityWindow);
+	positionStepWin(AbilityWindow, svc);
 
 	const cheat = createButton(AbilityWindow, 2000, 0, 0, 0, 0, svc);
 	cheat.setAction(ControlAction.Click, giveAll18);

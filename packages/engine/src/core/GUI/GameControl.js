@@ -263,6 +263,14 @@ export function pulsatePortraitBorder(actor, enable, button) {
 	button.enablePulsating(enable);
 }
 
+/** The arrow keys' scrolling in real time (KEYSCROLL-3). */
+const VIEW_SCROLL = {
+	FRAME_MS: 1000 / 60, // the keyboard setting is the distance for one frame at 60 a second
+	START: 0.25, // the share of full speed a key press starts with
+	RAMP_MS: 800, // how long a key is held before full speed
+	MAX_FRAME_MS: 100, // a frame that hung must not throw the view across the area
+};
+
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
 	/** Where onMouseOver looked last (HOVER-TAP-1). */
@@ -316,6 +324,7 @@ export class GameControl extends View {
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
 		this.scrollKeysActive = 0;
 		this.scrollKeysDown = 0;
+		this.viewScroll = null; // what `scrollStep` carries from frame to frame while the view scrolls
 		this.DialogueFlags = DF.FREEZE_SCRIPTS;
 		this.DisplayText = "";
 		this.DisplayTextTime = 0;
@@ -605,6 +614,36 @@ export class GameControl extends View {
 		else if (this.scrollKeysActive & SK.RIGHT) this.vpVector.x = keyScrollSpd;
 		if (this.scrollKeysActive & SK.UP) this.vpVector.y = -1 * keyScrollSpd;
 		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
+		if (!this.scrollKeysActive) this.viewScroll = null;
+	}
+
+	/**
+	 * How far the view moves in this frame. Port deviation (owner directive 2026-12-24, KEYSCROLL-3
+	 * and EDGESPEED-3): upstream moves by the whole vector on every drawn frame (GameControl.cpp:435).
+	 * Here the vector is the distance for one frame of the rate it was made for, so the speed does not
+	 * depend on the frames drawn. A held key also speeds up from a quarter of it. Without a clock the
+	 * step is upstream's.
+	 */
+	scrollStep() {
+		const now = this.services.getMilliseconds?.();
+		if (now === undefined) return this.vpVector;
+		const keys = this.scrollKeysActive !== 0;
+		const frameMs = (keys ? null : this.services.getScrollFrameMs?.()) ?? VIEW_SCROLL.FRAME_MS;
+		if (this.viewScroll?.keys !== keys)
+			this.viewScroll = { keys, last: now - frameMs, held: 0, restX: 0, restY: 0, moved: false };
+		const state = this.viewScroll;
+		const elapsed = Math.min(Math.max(now - state.last, 0), VIEW_SCROLL.MAX_FRAME_MS);
+		state.last = now;
+		const ramp = keys ? Math.min((state.held + elapsed / 2) / VIEW_SCROLL.RAMP_MS, 1) : 1; // mid-frame
+		state.held += elapsed;
+		const share = (elapsed / frameMs) * (VIEW_SCROLL.START + (1 - VIEW_SCROLL.START) * ramp);
+		// the view stands on whole pixels; the rest is carried to the next frame
+		const x = this.vpVector.x * share + state.restX;
+		const y = this.vpVector.y * share + state.restY;
+		const step = new Point(Math.trunc(x), Math.trunc(y));
+		state.restX = x - step.x;
+		state.restY = y - step.y;
+		return step;
 	}
 
 	/** CanRun (GameControl.cpp:288–294) — verified (2026-11-20 sweep). */
@@ -3025,10 +3064,12 @@ export class GameControl extends View {
 		// host that ever set it (wave-14 S5-07).
 		this.updateCursor();
 		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
+		let centering = false;
 		// keep the actor in the spotlight, but only when unpaused
 		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {
 			const star = this.services.game?.selected?.[0];
 			if (star) {
+				centering = true;
 				this.vpVector = new Point(
 					star.Pos.x - this.viewport.x - Math.trunc(this.frame.w / 2),
 					star.Pos.y - this.viewport.y - Math.trunc(this.frame.h / 2),
@@ -3053,12 +3094,15 @@ export class GameControl extends View {
 			!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))
 		)
 			this.vpVector = new Point(0, 0);
+		const held = this.vpVector.x !== 0 || this.vpVector.y !== 0;
+		if (!held) this.viewScroll = null;
+		const step = held && !centering ? this.scrollStep() : this.vpVector;
+		// a frame too short for a whole pixel neither moves the view nor drops the scroll cursor
 		const moving =
-			(this.vpVector.x || this.vpVector.y) &&
-			this.moveViewportTo(
-				new Point(this.viewport.x + this.vpVector.x, this.viewport.y + this.vpVector.y),
-				false,
-			);
+			step.x || step.y
+				? this.moveViewportTo(new Point(this.viewport.x + step.x, this.viewport.y + step.y), false)
+				: held && this.viewScroll?.moved;
+		if (this.viewScroll) this.viewScroll.moved = Boolean(moving);
 		if (moving) {
 			if (
 				(this.flags & ViewFlags.IgnoreEvents) === 0 &&

@@ -52,6 +52,9 @@ function makeControl(id) {
 		superView: null,
 		window: null,
 		frame: { x: 10, y: 20, w: 32, h: 32 },
+		setAlignment(alignment) {
+			this.alignment = alignment;
+		},
 		value: null,
 		flags: 0,
 		state: 0,
@@ -144,6 +147,7 @@ function makeWindow(id) {
 	return {
 		id,
 		controls,
+		frame: { x: 0, y: 0, w: 864, h: 710 },
 		disabledState: null,
 		eventProxy: null,
 		setDisabled(disable) {
@@ -666,7 +670,13 @@ test("the priest spell-info window is modal and proxies events to its text (:199
 
 	assert.equal(info.id, "GUIPR:3");
 	assert.equal(info.modal, ModalShadow.Gray);
-	assert.equal(info.getControl(0x0fffffff).text, "S21200");
+	const title = info.getControl(0x0fffffff);
+	assert.equal(title.text, "S21200");
+	assert.equal(
+		title.frame.x + title.frame.w / 2,
+		432,
+		"in the middle, as the mage's (SPELLTITLE-2)",
+	);
 	assert.equal(info.getControl(3).text, "S21201");
 	assert.equal(info.eventProxy, info.getControl(3));
 	assert.equal(info.getControl(2).eventProxy, undefined);

@@ -57,7 +57,8 @@ export function updateReformWindow(window, select, svc) {
 	const needToDrop = Math.max(0, partySize - maxPartySize(svc));
 
 	// excess player number
-	window.getControl(0x1000000f)?.setText(String(needToDrop));
+	// REFORMSLOT-1: the number has no caption, so a 0 says nothing (upstream shows it)
+	window.getControl(0x1000000f)?.setText(needToDrop ? String(needToDrop) : "");
 
 	// done
 	const done = window.getControl(8);
@@ -80,11 +81,10 @@ export function updateReformWindow(window, select, svc) {
 	for (const button of portraitButtons) {
 		const pc = button.getValue();
 		if (pc > partySize) {
-			// PartyReform.py:41–43 — `Button.SetVisible (False)` then **break**: only the first
-			// empty slot is hidden and the rest keep whatever state the window had. The port
-			// hid every remaining slot (party20-F2, r2110).
+			// Port deviation (owner request 2026-12-24, rule 25; REFORMSLOT-1): PartyReform.py:41–43
+			// hides the first empty slot and stops, and the later ones stay as empty frames.
 			button.setVisible(false);
-			break;
+			continue;
 		}
 
 		if (!canDismiss(svc.game.findPC(pc))) {

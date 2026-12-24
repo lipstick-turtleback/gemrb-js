@@ -437,7 +437,7 @@ path (r1058). **Two links are still missing on the host side**: `GameControl` is
 `View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
 `Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
 default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
-the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:784`,
+the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:766`,
 `bottomPane = hudCanvas` at `:1606`, refreshed as `updateActionBar` at `:1513`) but the host
 routes no pointer events into the window manager, while the
 interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
@@ -555,7 +555,7 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4734`, read at
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4736`, read at
 `Actor.js:7316`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by

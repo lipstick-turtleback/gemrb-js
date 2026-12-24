@@ -2,7 +2,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mouseScrollSpeed } from "../src/core/Interface.js";
+import {
+	changeMouseScrollSpeed,
+	getEdgeScrollSpeed,
+	getMouseScrollSpeed,
+	getScrollFrameMs,
+	mouseScrollSpeed,
+} from "../src/core/Interface.js";
 import { Video } from "../src/core/Video/Video.js";
 import { EventType, Point, Region, ScrollBar, View, WindowManager } from "../src/index.js";
 
@@ -18,6 +24,39 @@ test("Interface::Main derives the edge-scroll step from refresh rate or FPS cap"
 	assert.equal(mouseScrollSpeed(15, 20, 60), 32);
 	// The step never drops below one pixel before doubling.
 	assert.equal(mouseScrollSpeed(1, 0, 240), 2);
+});
+
+test("EDGESPEED-1: the slider at the value it had leaves the speed as it was", () => {
+	for (const [cap, refresh] of [
+		[60, 0],
+		[0, 120],
+		[0, 0],
+		[20, 60],
+	]) {
+		const started = mouseScrollSpeed(15, cap, refresh);
+		assert.equal(changeMouseScrollSpeed(15), started, `cap ${cap}, display ${refresh}`);
+		assert.ok(changeMouseScrollSpeed(30) > started, "a higher setting is faster");
+	}
+});
+
+test("EDGESPEED-2: 0 stops the edges, at the start and from the slider, and the wheel still works", () => {
+	mouseScrollSpeed(0, 60);
+	assert.equal(getEdgeScrollSpeed(), 0);
+	assert.ok(getMouseScrollSpeed() > 0, "the driver multiplies the wheel by this");
+	changeMouseScrollSpeed(15);
+	assert.equal(getEdgeScrollSpeed(), 14);
+	changeMouseScrollSpeed(0);
+	assert.equal(getEdgeScrollSpeed(), 0);
+	assert.ok(getMouseScrollSpeed() > 0);
+});
+
+test("EDGESPEED-3: the step belongs to a frame of the rate it was derived from", () => {
+	mouseScrollSpeed(15, 60);
+	assert.equal(getScrollFrameMs(), 1000 / 60);
+	mouseScrollSpeed(15, 0, 120);
+	assert.equal(getScrollFrameMs(), 1000 / 120);
+	mouseScrollSpeed(15);
+	assert.equal(getScrollFrameMs(), 1000 / 30);
 });
 
 test("Video reports the host display refresh rate, 0 when unknown", () => {

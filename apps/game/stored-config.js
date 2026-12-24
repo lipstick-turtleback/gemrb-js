@@ -3,23 +3,48 @@
 // the next start (Interface.cpp:432–447, 2384–2425); a page may not write into the game folder, so
 // the same text is kept in browser storage and handed to bootEngine as `config.iniText`.
 
-import { mainLogger, UNHARDCODED_SHARED } from "@grb/engine";
+import { AUTOPAUSE, mainLogger, UNHARDCODED_SHARED } from "@grb/engine";
 
 const CONFIG_KEY = "grb.config.ini";
 /** The key used before the whole file was kept: a JSON object with about 30 of the settings. */
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
 
 /**
- * What the page starts with when nothing was saved yet (owner, 2026-12-23): GemRB's defaults, with
- * music and effects quieter than its 100. The engine takes every other value from `defaults.ini`.
+ * What the page starts with when nothing was saved yet (owner, 2026-12-24). The engine takes every
+ * other value from GemRB's `defaults.ini`.
  */
-export const FIRST_CONFIG = "[Program Options]\nVolume Music = 50\nVolume SFX = 65\n";
+export const FIRST_CONFIG = `[Program Options]
+Display Movie Subtitles = 1
+Display Subtitles = 1
+Tooltips = 20 ; half a second
+Volume Music = 50
+Volume SFX = 50
+[Game Options]
+Auto Pause State = ${(1 << AUTOPAUSE.DEAD) | (1 << AUTOPAUSE.ENEMY) | (1 << AUTOPAUSE.TRAP)}
+Bored Timeout = 3000 ; GemRB's own value when the key is missing
+Subtitles = 1
+[Graphics]
+Zoom Lock = 0
+`;
+
+/** First line of every text stored since KEYSCROLL-1; a text without it is older. INI comment. */
+const STAMP = "; stored settings, version 2\n";
+
+/**
+ * A text stored before KEYSCROLL-1 holds 64, the old default, or 0, which opening Gameplay Options
+ * wrote by itself. Nobody chose either: the engine ignored the stored value. Dropping the line gives
+ * the default. A text with the stamp keeps its 0.
+ */
+function dropUnchosenScrollSpeed(text) {
+	return text.replace(/^Keyboard Scroll Speed\s*=\s*(?:0|64)\s*$\n?/mu, "");
+}
 
 /** The old settings written into GemRB's defaults, which hold the section of each key. */
 function oldConfigText(json) {
 	const saved = JSON.parse(json);
 	// The old code could store the unset difficulty 0 without anybody choosing it (DIFFSTART-1).
 	if (saved?.["Difficulty Level"] === 0) delete saved["Difficulty Level"];
+	if ([0, 64].includes(saved?.["Keyboard Scroll Speed"])) delete saved["Keyboard Scroll Speed"];
 	return UNHARDCODED_SHARED["defaults.ini"].replace(/^([^=;[\n]+?)\s*=\s*-?\d+/gmu, (line, key) =>
 		Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? `${key} = ${saved[key]}` : line,
 	);
@@ -30,7 +55,7 @@ export function readStoredConfig(storage = () => globalThis.localStorage) {
 	try {
 		const store = storage(); // reading the property itself can throw in a private window
 		const text = store.getItem(CONFIG_KEY);
-		if (text !== null) return text;
+		if (text !== null) return text.startsWith(STAMP) ? text : dropUnchosenScrollSpeed(text);
 		const old = store.getItem(OLD_CONFIG_KEY);
 		return old === null ? null : oldConfigText(old);
 	} catch (error) {
@@ -46,7 +71,7 @@ export function writeStoredConfig(text, storage = () => globalThis.localStorage)
 		return false;
 	}
 	try {
-		storage().setItem(CONFIG_KEY, text);
+		storage().setItem(CONFIG_KEY, STAMP + text);
 		return true;
 	} catch (error) {
 		mainLogger.warning("Config", "Could not save the settings: {}", error.message);

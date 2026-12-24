@@ -67,7 +67,7 @@ a custom handler shows help on entry. Other families show help on a press.
 The depth buddy uses 17205 for its explanation and 18038 for the default.
 Extra options pass literal titles and descriptions directly to the control
 (`GUIOPTExtra.py:195–209,327–333`). Only numeric references go through the string table.
-The hidden-option label keeps its right alignment because the adjacent checkbox has no buddy.
+The [hidden options](#hidden-options-hiddenopt-1) have rows of their own.
 
 ## The sliders' actions
 
@@ -82,6 +82,56 @@ A slider's `OnChange` is an action, and it is the only writer of anything live:
   `Interface::Main` derives the startup step once (`Interface.cpp:996–1013`); after that the store is
   the law, read by `GetMouseScrollSpeed` (`:3546–3549`). The port's row had no action at all and the
   effect came from a name-keyed branch in `setGameplayOption` writing a boot-private shadow (r2147).
+
+**Port deviations (rule 25, EDGESPEED-1, EDGESPEED-2).** The startup step takes the frame rate into
+account and the slider's does not, so touching the slider changed the speed for good: at 60 frames the
+default 15 gave 14 pixels a frame, and 30 once the slider had been moved and put back. The port uses the
+startup rule for both (`changeMouseScrollSpeed`). And at 0 the startup rule still left a step, so the
+edge could not be switched off. Now 0 means no scrolling at the edge (`getEdgeScrollSpeed`), while the
+wheel keeps its speed. The step also counts for a span of time rather than a drawn frame, see
+[edge scrolling](interaction.md). Pinned by `mouse-scroll-speed.test.js`.
+
+## The first settings of the page
+
+The engine's defaults are upstream's `defaults.ini`. The browser page lays its own choice over them for a
+visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request): subtitles
+in movies and for spoken lines, a pause when an enemy appears, a trap is found or somebody dies, an idle
+remark after 100 seconds, tooltips after half a second, zoom with the wheel, music and effects at 50%.
+Whoever has stored settings keeps them. Remarks about a place do not depend on `Bored Timeout`; only the
+idle ones do.
+
+## Hidden options (HIDDENOPT-1)
+
+Upstream lists the rows of `inimeta.2da` and then every other key of the settings file under its bare
+name, 40 and more in one column (`GUIOPTExtra.py:107–284`). **Port deviation (owner request):** the same
+list stands in groups (`groupINIKeys`, `GUIOPTExtra.js`): Game rules, View, Text, Sound. A row has a
+readable name, and pointing at it shows what it does. Keys with a page of their own are left out. A key
+nobody described goes to "Other settings in the file", so none is lost. **Better left alone** comes last,
+across both columns: what can spoil a game or make it hard to follow, and, in grey, what does nothing here.
+
+Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
+
+Two more deviations (rule 25):
+
+- **HIDDENOPT-2.** While a number field was empty, upstream stored 0, and a frame rate of 0 stops the game
+  at the next start. An empty text, a word or a number below the smallest useful one now changes nothing.
+- **HIDDENOPT-3.** Every click counts at once, as on the other pages, and upstream's Cancel only closes the
+  window (`GUIOPTExtra.py:90`). Cancel now puts back the values the window opened with.
+
+Pinned by `r1460-guioptextra.test.js`.
+
+## The options page of the main menu (OPTTITLE-1)
+
+`GUIOPT` window 13 holds two titles: 13, the campaign's, and 15, the game's. Upstream always drops 15 and
+leaves the first picture of 13, "Shadows of Amn", in every campaign. It also puts the picture `STARTOLD`
+behind the page (`bg2/StartOpt.py:14–15`). `bg2/Start2.py:13` leaves that out on BG2:EE, for a reason: there
+the picture has both logos painted in, and the page's title landed on top of them. **Port deviation
+(rule 25):** no `STARTOLD` on BG2:EE; title and emblem follow the campaign's menu behind the page, and
+without one, from the campaign chooser, the game's title stays.
+
+**Port deviation (owner request, VERSPOT-1).** The version text on BG2:EE's three start pages is written in
+`NORMAL`, not in the letters of a window title, and is centred on the window. Upstream measures from the
+screen, so on a wide one the text stood off to the right. Both are pinned by `gui-start.test.js`.
 
 ## The difficulty clamp and the pages that read it
 
@@ -108,6 +158,31 @@ the effects in the table. The default is 2 and both gates use `CORE_RULES` (`cor
 vendored `defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. A browser that already stored
 the old default keeps it: the stored 3 cannot be told from a choice.
 
+## Keyboard scroll speed (KEYSCROLL-1)
+
+Upstream's `GameControl::ApplyKeyScrolling` (`GameControl.cpp:2506–2523`) sets a vector of this many
+pixels, and the view moves by it on every drawn frame. The options slider covers 0 to 50 in steps of 5.
+
+**Port deviation (owner directive 2026-12-24, KEYSCROLL-3).** The view moves by real time instead. The
+setting is the distance for 1/60 of a second, so 20 means 1200 pixels a second at any frame rate. A
+pressed key starts at a quarter of that speed and reaches all of it after 0.8 seconds; letting go of
+the arrow keys starts the ramp anew. Parts of a pixel are carried to the next frame, and a frame that
+hung counts as 0.1 seconds at most (`GameControl.scrollStep`). Pinned by
+[`r1613-gamecontrol-keyscroll.test.js`](../../../../packages/engine/test/r1613-gamecontrol-keyscroll.test.js).
+
+**Port deviation (rule 25, KEYSCROLL-1).** Upstream's `defaults.ini:54` says 64. At 60 frames a second
+that is 3840 pixels a second, while the edge of the screen scrolls at 840. It is also past the end of
+the slider, so opening Gameplay Options stored 0 and the arrow keys stopped working. The default is
+now 20, 1200 pixels a second. That is the slider step closest to the original's 36 pixels at 30 frames
+(the comment at `Interface.cpp:1001`); GemRB's own demo ships 16 (`demo/gem-demo.ini:13`). The vendored
+`defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. The world map moves by the same
+setting once per key press, so its steps are shorter too.
+
+The dictionary used to be created with 64 already in it, and `InitializeVarsWithINI` skips a key that
+is there. So a stored choice was never read back. It starts empty now, as upstream's does. A browser
+text stored before this fix holds a 64 or a 0 that nobody chose: `apps/game/stored-config.js` drops
+that line once, and marks the texts it writes from now on so that a chosen 0 stays.
+
 ## Feedback level, autopause and the option rows
 
 The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:243–252`) and the
@@ -117,8 +192,8 @@ inside the current level. Both are measured against the shipped CHU in `gui-opti
 ## Persistence
 
 `GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2401–2418`),
-which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is byte
-identical to the oracle's `unhardcoded/shared/defaults.ini` (155 keys); a key the control wrote and
+which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is the
+oracle's `unhardcoded/shared/defaults.ini` (155 keys) with two corrected values (DIFFSTART-2, KEYSCROLL-1); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
 Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden

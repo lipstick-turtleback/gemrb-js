@@ -112,6 +112,8 @@ for (const [edition, install, env] of [
 		const done = gender.getControl(0);
 		assert.equal(done.isDisabled(), true);
 		assert.equal(gender.getControl(5).queryText(), eng.getString(17236));
+		assert.equal(vars.get("Gender"), 0, "nothing is chosen yet (LASTPICK-1)");
+		for (const id of [2, 3]) assert.notEqual(gender.getControl(id).state, ButtonState.SELECTED);
 		click(gender.getControl(3));
 		assert.equal(vars.get("Gender"), 2);
 		assert.equal(gender.getControl(3).state, ButtonState.SELECTED);
@@ -128,8 +130,9 @@ for (const [edition, install, env] of [
 		assert.equal(vars.get("Gender"), 0);
 		assert.deepEqual(scripts.splice(0), ["CharGen"]);
 
-		// GUICG2.py:22–193 — clsrcreq gates the human's classes; the last allowed
-		// binding leaves its index in "Class" (Control.cpp:189–192).
+		// GUICG2.py:22–193 — clsrcreq gates the human's classes. Upstream's last allowed binding
+		// leaves its index in "Class" (Control.cpp:189–192), so it opens on the Shaman, chosen;
+		// here nothing is chosen until the player does (LASTPICK-1).
 		pc.setBase(IE.IE_RACE, 1);
 		const raceName = tables.Races.getRowName(tables.Races.findTableValue("ID", 1));
 		const clsrcreq = eng.gameData.loadTable("clsrcreq");
@@ -142,20 +145,22 @@ for (const [edition, install, env] of [
 		const shown = singles.slice(0, 11 + (isEE ? 1 : 0));
 		const cls = openClass(svc);
 		assert.ok(cls);
-		let lastAllowed = 0;
-		for (const [j, [i, name]] of shown.entries()) {
+		for (const [j, [, name]] of shown.entries()) {
 			const button = cls.getControl(j > 7 ? j + 7 : j + 2);
 			assert.ok(button, `class button ${j}`);
 			assert.equal(
 				button.buttonText(),
-				eng.getString(tables.ClassText.queryFieldAsStrRef(name, "LOWER")),
+				j === 11 // the added button has the capitals the window file gives the others (SHAMAN-1)
+					? eng.getString(tables.ClassText.queryFieldAsStrRef(name, "LOWER")).toUpperCase()
+					: eng.getString(tables.ClassText.queryFieldAsStrRef(name, "LOWER")),
 			);
+			assert.notEqual(button.state, ButtonState.SELECTED, name);
 			const allowed = clsrcreq.queryFieldSigned(name, raceName) !== 0;
 			assert.equal(button.state === ButtonState.DISABLED, !allowed, name);
-			if (allowed) lastAllowed = i;
 		}
-		assert.equal(vars.get("Class"), lastAllowed);
-		assert.equal(cls.getControl(0).isDisabled(), false);
+		assert.equal(vars.get("Class"), 0);
+		assert.equal(cls.getControl(0).isDisabled(), true);
+		assert.equal(cls.getControl(13).queryText(), eng.getString(17242));
 		assert.equal(cls.getControl(10).state, ButtonState.DISABLED); // no multiclass for humans
 		const [fighterIndex] = singles.find(([, name]) => name === "FIGHTER");
 		const fighterButton = cls.getControl(singles.findIndex(([, n]) => n === "FIGHTER") + 2);
@@ -203,6 +208,7 @@ for (const [edition, install, env] of [
 			if (ok) enabled.push(i);
 		}
 		assert.deepEqual(enabled, [0]);
+		assert.notEqual(align.getControl(2).state, ButtonState.SELECTED);
 		assert.equal(align.getControl(0).isDisabled(), true);
 		click(align.getControl(2));
 		const ids = tables.Aligns.queryFieldSigned(0, 3);

@@ -4,11 +4,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+	bindSwitch,
 	explainFailure,
 	explainSaveRefusal,
 	gameName,
+	mountDebugDrawer,
+	mountPopover,
 	openRefusal,
 	PHASES,
+	placeStatus,
 	reportBootFailure,
 	setPhase,
 	setStatus,
@@ -161,4 +165,175 @@ test("a moved folder and a missing permission have their own words", () => {
 		explainFailure(new Error("other"), "BG2"),
 	].map(({ title }) => title);
 	assert.equal(new Set(titles).size, 3);
+});
+
+/** A page element that takes listeners and remembers who has the focus. */
+function chromePage(t, phase) {
+	const focus = { on: null };
+	const element = (id) =>
+		Object.assign(new EventTarget(), {
+			id,
+			hidden: true,
+			dataset: {},
+			attributes: {},
+			parentElement: new EventTarget(),
+			setAttribute() {},
+			contains: () => false,
+			querySelectorAll: () => [],
+			focus: () => {
+				focus.on = id;
+			},
+		});
+	const elements = new Map(ids.map((id) => [id, element(id)]));
+	const before = ["document", "window", "localStorage"].map((name) => [
+		name,
+		Object.getOwnPropertyDescriptor(globalThis, name),
+	]);
+	const set = (name, value) =>
+		Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+	set(
+		"document",
+		Object.assign(new EventTarget(), {
+			body: { dataset: { phase } },
+			getElementById: (id) => elements.get(id) ?? null,
+		}),
+	);
+	set("window", new EventTarget());
+	set("localStorage", { getItem: () => null, setItem() {} });
+	t.after(() => {
+		for (const [name, own] of before)
+			if (own) Object.defineProperty(globalThis, name, own);
+			else delete globalThis[name];
+	});
+	const send = (target, type, fields = {}) =>
+		target.dispatchEvent(Object.assign(new Event(type), fields));
+	return { focus, get: (id) => elements.get(id), send };
+}
+
+for (const [phase, keys] of [
+	["playing", "view"],
+	["welcome", "settings-toggle"],
+])
+	test(`closing the settings hands the keys to #${keys} (${phase})`, (t) => {
+		const { focus, get, send } = chromePage(t, phase);
+		mountPopover("settings-toggle", "settings-menu");
+		const [toggle, menu] = [get("settings-toggle"), get("settings-menu")];
+		send(toggle, "click");
+		assert.deepEqual([menu.hidden, focus.on], [false, null], "open: the keys stay with it");
+		send(toggle, "click");
+		assert.deepEqual([menu.hidden, focus.on], [true, keys]);
+		focus.on = null;
+		send(toggle, "click");
+		send(toggle.parentElement, "keydown", { key: "Escape" });
+		assert.deepEqual([menu.hidden, focus.on], [true, keys]);
+	});
+
+test("the debug drawer never keeps the game's keys after a mouse click", (t) => {
+	const { focus, get, send } = chromePage(t, "playing");
+	mountDebugDrawer();
+	send(Object.assign(get("debug-tools"), { checked: true }), "change");
+	for (const id of ["debug-toggle", "debug-close"]) {
+		focus.on = null;
+		send(get(id), "click");
+		assert.equal(focus.on, "view", id);
+	}
+	const box = { type: "checkbox", focus: () => assert.fail("the switch keeps the keys") };
+	const tick = (detail) => {
+		focus.on = null;
+		const click = Object.assign(new Event("click"), { detail });
+		Object.defineProperty(click, "target", { value: box });
+		get("debug-drawer").dispatchEvent(click);
+		return focus.on;
+	};
+	assert.equal(tick(1), "view", "ticked with the mouse");
+	assert.equal(tick(0), null, "ticked with the keyboard: Tab goes on from there");
+});
+
+test("the status line names the place, and gives a tester the area's code too", (t) => {
+	const at = { place: "Temple District", area: "AR0900", label: "Saved campaign" };
+	assert.equal(placeStatus(at), "Temple District");
+	assert.equal(placeStatus({ ...at, place: "" }), "Saved campaign", "an interior has no name");
+	assert.equal(
+		placeStatus({ ...at, label: "Test party", debug: true }),
+		"Test party · Temple District · AR0900",
+	);
+	const page = fakePage(t, "playing");
+	setStatus("Temple District", { title: "Saved campaign · AR0900" });
+	assert.equal(page("status").title, "Saved campaign · AR0900");
+	setStatus("Saved");
+	assert.equal(page("status").title, "Saved");
+});
+
+test("the debug tools are hidden until Settings turns them on, and that choice is kept", (t) => {
+	const { get, send } = chromePage(t, "playing");
+	assert.match(html, /<button id="debug-toggle"[^>]* hidden /, "no button before the script runs");
+	// a drawer left open by the page before this switch existed must not come back by itself
+	const kept = new Map([["grb.ui.debugDrawer", '{"open":true,"tab":"lab"}']]);
+	localStorage.getItem = (key) => kept.get(key) ?? null;
+	localStorage.setItem = (key, value) => kept.set(key, value);
+	const [tools, toggle, drawer] = ["debug-tools", "debug-toggle", "debug-drawer"].map(get);
+	const shown = () => [tools.checked, !toggle.hidden, !drawer.hidden];
+	const backtick = () => {
+		const key = Object.assign(new Event("keydown", { cancelable: true }), { code: "Backquote" });
+		window.dispatchEvent(key);
+		return key.defaultPrevented;
+	};
+	const turn = (on) => send(Object.assign(tools, { checked: on }), "change");
+	mountDebugDrawer();
+	assert.deepEqual(shown(), [false, false, false]);
+	assert.equal(backtick(), false, "the key is the game's");
+	assert.deepEqual(shown(), [false, false, false]);
+	turn(true);
+	assert.deepEqual(shown(), [true, true, false], "the button first, the drawer on request");
+	assert.equal(backtick(), true);
+	assert.deepEqual(shown(), [true, true, true]);
+	assert.deepEqual(JSON.parse(kept.get("grb.ui.debugDrawer")), {
+		tools: true,
+		open: true,
+		tab: "lab",
+	});
+	turn(false);
+	assert.deepEqual(shown(), [false, false, false], "off takes the open drawer along");
+});
+
+test("a switch starts as the page has it, keeps what is chosen, and works without storage", (t) => {
+	const { get, send } = chromePage(t, "playing");
+	const kept = new Map();
+	localStorage.getItem = (key) => kept.get(key) ?? null;
+	localStorage.setItem = (key, value) => kept.set(key, value);
+	const bind = (id, checked, forced) => {
+		const [el, seen] = [Object.assign(get(id), { checked }), []];
+		bindSwitch(id, `grb.${id}`, (on) => seen.push(on), forced);
+		return { el, seen, turn: (on) => send(Object.assign(el, { checked: on }), "change") };
+	};
+	const fresh = bind("frame-rate", true);
+	assert.deepEqual(fresh.seen, [true], "nothing kept yet");
+	assert.equal(kept.size, 0, "looking is not choosing");
+	fresh.turn(false);
+	assert.deepEqual(fresh.seen, [true, false]);
+	assert.equal(kept.get("grb.frame-rate"), "0");
+
+	kept.set("grb.sharp-text", "1");
+	assert.deepEqual(bind("sharp-text", false).seen, [true], "the kept choice");
+	kept.set("grb.soft-edges", "1");
+	assert.deepEqual(bind("soft-edges", true, "0").seen, [false], "the address wins");
+	assert.equal(kept.get("grb.soft-edges"), "1", "for this visit only");
+
+	const refuse = () => {
+		throw new Error("storage is off");
+	};
+	Object.assign(localStorage, { getItem: refuse, setItem: refuse });
+	const alone = bind("creature-glow", false);
+	alone.turn(true);
+	assert.deepEqual(alone.seen, [false, true]);
+});
+
+test("how creatures look is a setting, in a section closed at first, not a debug tool", () => {
+	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
+	const [, tweaks] = menu.match(/<details>([\s\S]*?)<\/details>/);
+	assert.match(tweaks, /<summary>GUI tweaks<\/summary>/);
+	assert.deepEqual(
+		[...tweaks.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]),
+		["creature-glow", "creature-outline", "soft-edges", "creature-circles"],
+	);
 });

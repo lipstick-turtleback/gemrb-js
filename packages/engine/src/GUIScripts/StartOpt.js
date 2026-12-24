@@ -17,7 +17,7 @@ import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
-import { addVersionLabel } from "./Start2.js";
+import { addBG2EEVersionLabel, addVersionLabel, showCampaignTitle } from "./Start2.js";
 
 /**
  * OnLoad (StartOpt.py:12–56).
@@ -29,7 +29,9 @@ export function onLoad(svc) {
 		Log(LogLevel.ERROR, "StartOpt", "GUIOPT window 13 is unavailable");
 		return null;
 	}
-	if (hasTOB(svc) && svc.getVar("oldgame") === 1)
+	// Port deviation (rule 25, OPTTITLE-1): not on BG2:EE, where Start2.py:13 leaves it out as well.
+	// There STARTOLD has both logos painted in, and the page's own title landed on top of them.
+	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !isBG2EE(svc))
 		// StartOpt.py:15 — the same night-time MOS background as Start2.py:14, resolved
 		// by the binding (SFB-1, r1968).
 		viewSetBackground(optionsWindow, "STARTOLD", svc.gs ?? svc);
@@ -37,16 +39,17 @@ export function onLoad(svc) {
 	// StartOpt.py:19–26 — the version label sits at the screen bottom on the EEs.
 	let y = 450;
 	let w = 640;
-	if (isBG2EE(svc)) {
-		const screen = svc.getScreenSize?.() ?? { w, h: y };
-		y = screen.h - 100;
-		w = screen.w;
-	} else if (isBGEE(svc)) {
+	if (isBGEE(svc)) {
 		const screen = svc.getScreenSize?.() ?? { w, h: y };
 		y = screen.h - 55;
 		w = screen.w;
 	}
-	addVersionLabel(optionsWindow, svc, y, w);
+	if (isBG2EE(svc)) {
+		addBG2EEVersionLabel(optionsWindow, svc);
+		// OPTTITLE-1: upstream always drops the page's general title (15) and leaves the first frame of
+		// the other (13), "Shadows of Amn". Here the campaign's menu behind the page decides.
+		if (svc.GetView?.("START2")) showCampaignTitle(optionsWindow, svc, 13, 14);
+	} else addVersionLabel(optionsWindow, svc, y, w);
 
 	const soundButton = optionsWindow.getControl(8);
 	const gameButton = optionsWindow.getControl(9);
@@ -59,7 +62,7 @@ export function onLoad(svc) {
 			moviesButton.setText(svc.getString(15415));
 			moviesButton.setAction(ControlAction.Click, () => svc.setNextScript("GUIMOVIE"));
 		}
-		if (isBG2EE(svc)) deleteControl(optionsWindow, 15, "StartOpt");
+		if (isBG2EE(svc)) deleteControl(optionsWindow, svc.GetView?.("START2") ? 15 : 13, "StartOpt");
 		const frame = soundButton?.frame ?? null;
 		if (frame) addGemRBOptionsButton(optionsWindow, frame, 0, 80, "STARTMBT", 1, svc);
 	} else if (isBG2(svc)) {

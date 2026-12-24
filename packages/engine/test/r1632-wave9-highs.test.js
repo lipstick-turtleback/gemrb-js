@@ -152,6 +152,7 @@ test("r1632 w9-SCRIPTABLE-1: getDefense adds +4 AC while the target itself is in
 function mkWindow(controls, pack = "") {
 	const win = {
 		windowId: 0,
+		frame: { x: 0, y: 0, w: 1024, h: 768 },
 		pack,
 		controls: new Map(Object.entries(controls)),
 		closed: false,
@@ -213,10 +214,10 @@ function mkControl() {
 test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option screens (StartOpt.py:12–56)", async () => {
 	const { onLoad } = await import("../src/GUIScripts/StartOpt.js");
 	const controls = {};
-	for (const id of [7, 8, 9, 11, 12, 15]) controls[id] = mkControl();
+	for (const id of [7, 8, 9, 11, 12, 13, 15]) controls[id] = mkControl();
 	for (const id of [7, 8, 9, 11]) controls[id].state = ButtonState.DISABLED;
 	const win = mkWindow(controls, "GUIOPT");
-	controls[15].removeFromSuperview = () => win.controls.delete("15");
+	controls[13].removeFromSuperview = () => win.controls.delete("13");
 	const scripts = [];
 	const services = [];
 	const svc = {
@@ -235,8 +236,9 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 	};
 	const page = onLoad(svc);
 	assert.equal(page, win);
-	// StartOpt.py:33 — BG2:EE drops control 15 and fills the Movies button (:28–31)
-	assert.equal(win.getControl(15), null, "control 15 deleted");
+	// StartOpt.py:33 — BG2:EE drops one of its two titles (which: OPTTITLE-1, gui-start.test.js)
+	// and fills the Movies button (:28–31)
+	assert.equal(win.getControl(13), null, "control 13 deleted");
 	assert.equal(controls[12].text, "str15415");
 	controls[12].actions.get(ControlAction.Click)();
 	assert.deepEqual(scripts, ["GUIMOVIE"]);

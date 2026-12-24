@@ -9,7 +9,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { getClassRowName } from "./GUICommon.js";
 
@@ -72,7 +72,8 @@ export function openRacialEnemyWindow(pc, svc) {
 	// GScrollBar.SetVarAssoc (GUIClasses.py:320–322) also uses the value as
 	// the upper bound. Control::BindDictVariable (Control.cpp:179–199) writes it.
 	vars.set("TopIndex", 0);
-	scrollbar.bindDictVariable("TopIndex", raceCount, [0, raceCount]);
+	// Port deviation (rule 25; LISTTOP-1): GUICG15.py:60 opens the list at its end
+	scrollbar.bindDictVariable("TopIndex", 0, [0, raceCount]);
 	scrollbar.setAction(ControlAction.ValueChange, displayRaces);
 	window.setEventProxy(scrollbar);
 	for (const button of buttons) button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
@@ -103,6 +104,7 @@ export function openRacialEnemyWindow(pc, svc) {
 	// DisplayRaces (GUICG15.py:23–39).
 	function displayRaces() {
 		const topIndex = vars.get("TopIndex");
+		const chosen = vars.get("HatedRace");
 		for (const [i, button] of buttons.entries()) {
 			const row = topIndex + i;
 			const name = row < rowCount ? races.queryFieldAsStrRef(row, 0) : 0;
@@ -112,6 +114,7 @@ export function openRacialEnemyWindow(pc, svc) {
 			button.setAction(ControlAction.Click, racePress);
 			button.bindDictVariable("HatedRace", races.queryFieldSigned(row, 1));
 		}
+		showChoice(window, "HatedRace", chosen);
 	}
 
 	// RacePress (GUICG15.py:87–93).

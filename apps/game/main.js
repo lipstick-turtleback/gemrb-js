@@ -143,6 +143,7 @@ import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import {
+	canHoldEscape,
 	createWebMovieFactory,
 	fitCanvasToStage,
 	setCanvasFullscreen,
@@ -177,12 +178,14 @@ import {
 	redrawDebugGeometry,
 } from "./log-console.js";
 import {
+	bindSwitch,
 	explainSaveRefusal,
 	gameName,
 	mountDebugDrawer,
 	mountPopover,
 	mountRangeReadouts,
 	openRefusal,
+	placeStatus,
 	reportBootFailure,
 	setPhase,
 	setStatus,
@@ -214,37 +217,17 @@ for (const [id, on] of [
 		setCanvasFullscreen(canvas, on);
 		canvas.focus();
 	});
-const frameRateEl = document.getElementById("frame-rate");
-const FRAME_RATE_KEY = "grb.frameRate";
-const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
-try {
-	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) === "1";
-} catch (error) {
-	mainLogger.warning("Config", "Could not read the frame rate choice: {}", error.message);
+if (canHoldEscape()) {
+	document.getElementById("fullscreen").title =
+		"Fill the whole screen with the game (hold Esc to leave)";
+	document.getElementById("fullscreen-exit").title = "Leave full screen (hold Esc)";
 }
-showFrameRate();
-frameRateEl.addEventListener("change", () => {
-	showFrameRate();
-	try {
-		localStorage.setItem(FRAME_RATE_KEY, frameRateEl.checked ? "1" : "0");
-	} catch (error) {
-		mainLogger.warning("Config", "Could not save the frame rate choice: {}", error.message);
-	}
+bindSwitch("frame-rate", "grb.frameRate", (on) => {
+	document.body.classList.toggle("no-frame-rate", !on);
 });
-const sharpTextEl = document.getElementById("sharp-text");
-const SHARP_TEXT_KEY = "grb.sharpText";
-try {
-	const choice = localStorage.getItem(SHARP_TEXT_KEY);
-	if (choice !== null) sharpTextEl.checked = choice === "1"; // else as the page has it
-} catch (error) {
-	mainLogger.warning("Config", "Could not read the sharp text choice: {}", error.message);
-}
-sharpTextEl.addEventListener("change", () => {
-	try {
-		localStorage.setItem(SHARP_TEXT_KEY, sharpTextEl.checked ? "1" : "0");
-	} catch (error) {
-		mainLogger.warning("Config", "Could not save the sharp text choice: {}", error.message);
-	}
+let sharpText = false;
+bindSwitch("sharp-text", "grb.sharpText", (on) => {
+	sharpText = on; // read when a game starts
 });
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
@@ -433,7 +416,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			width: videoMode.w,
 			height: videoMode.h,
 			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
-			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
+			density: (params.get("density") ?? (sharpText ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
 		});
 		bindCreatureEdges(video, params);
@@ -656,8 +639,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		].map((s) => prefetchOrEmpty(s)),
 	);
 	// No DOM in the game view (owner directive): game log lines go to the dev-console
-	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
-	// grb-toggle-log listener (once per page, through its persisted state).
+	// logger, shown in the debug drawer's Log tab.
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
@@ -995,6 +977,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				: pregame
 					? "New campaign"
 					: "New campaign · provisional fighter (?chargen=0)";
+	/** The status line names the place as the world map does; most interiors have no name there. */
+	async function showPlace() {
+		const caption = eng.getWorldMap(areaName)?.getAreaIndex(areaName).entry?.LocCaptionName;
+		const place = caption === undefined ? "" : await prefetchOrEmpty(caption);
+		setStatus(placeStatus({ place, area: areaName, label: campaignLabel, debug: debugMode }), {
+			title: `${campaignLabel} · ${areaName}`,
+		});
+	}
 	const party = eng.game.pcs;
 	setStatus(`Loading ${areaName}…`);
 
@@ -1056,8 +1046,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (Math.abs(actual - Number(option.value)) > 5)
 			option.textContent = `${option.value}% (${actual}%)`;
 	}
+	let shownScale = 0;
 	const syncZoom = () => {
 		const scale = gc.getScalePercent();
+		if (scale === shownScale) return;
+		shownScale = scale;
 		const preset = [...zoomEl.options].find(
 			(o) => o.dataset.preset !== "0" && engineScale(Number(o.value)) === scale,
 		);
@@ -1082,14 +1075,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		const magnification = Number(zoomEl.value);
 		if (!Number.isFinite(magnification)) return;
 		gc.setScalePercent(Math.round(10000 / magnification), true); // keep the view centre
-		syncZoom();
+		shownScale = 0; // a choice past the engine's limit must show what came of it
 		canvas.focus();
 	};
-	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), {
-		passive: true,
-		signal: keyboard.signal,
-	});
-	syncZoom();
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
 	debugButton.onclick = () => {
@@ -1864,7 +1852,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	drawWorld();
 
 	setPhase("playing");
-	setStatus(`${campaignLabel} · ${areaName}`);
+	await showPlace();
 	mountLab({
 		signal: keyboard.signal,
 		eng,
@@ -1940,7 +1928,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
-			setStatus(`${campaignLabel} · ${areaName}`);
+			await showPlace();
 		} finally {
 			swapping = false;
 		}
@@ -2047,6 +2035,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
 		perf.last = now;
 		perf.frames++;
+		syncZoom(); // the wheel and the middle button zoom too
 		if (now - perf.since >= 1000) {
 			const secs = (now - perf.since) / 1000;
 			if (perf.since)

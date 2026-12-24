@@ -16,7 +16,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { setClass } from "./GUICG2.js";
 import { createButton, createScrollBar } from "./GUIClasses.js";
@@ -109,6 +109,7 @@ export function onLoad(svc) {
 		svc.setNextScript("GUICG2");
 	});
 	doneButton.setDisabled(true);
+	vars.set("Class", 0); // LASTPICK-1
 	redrawMCs();
 	classWindow.focus();
 	return classWindow;
@@ -123,6 +124,7 @@ export function onLoad(svc) {
 
 	// RedrawMCs (GUICG10.py:100–118).
 	function redrawMCs() {
+		const chosen = vars.get("Class");
 		for (let i = 2; i < 2 + buttonCount; i++) {
 			// loop over the available buttons; 12 is the extra button
 			const button = classWindow.getControl(i === 12 ? 15 : i);
@@ -149,5 +151,6 @@ export function onLoad(svc) {
 			button.setAction(ControlAction.Click, classPress);
 			button.bindDictVariable("Class", row[0] + 1); // multiclass, actually; just a weird system
 		}
+		showChoice(classWindow, "Class", chosen);
 	}
 }

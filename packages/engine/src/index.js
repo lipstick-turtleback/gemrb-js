@@ -1246,6 +1246,7 @@ export {
 	addGemRBOptionsButton,
 	addKeyControls,
 	closeConfigWindow,
+	groupINIKeys,
 	guessControlType,
 	openGemRBOptionsWindow,
 	openGUIEnhancementsWindow,

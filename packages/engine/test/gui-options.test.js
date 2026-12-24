@@ -408,13 +408,9 @@ for (const [edition, install, env] of [
 		assert.equal(eng.getMouseScrollSpeed(), 30);
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18018));
 		stepSlider(gameplay.getControl(3), -1);
-		// The oracle's own wart, kept (rule 11): this slider has 11 steps and factor 5, so the
-		// install's default 64 is past `steps*factor` — `Slider::UpdateState`'s `Sum <=
-		// KnobStepsCount` guard (Slider.cpp:84–90) leaves the knob at 0 and
-		// `Control_SetVarAssoc` persists `5 * 0`, i.e. **opening Gameplay Options writes
-		// Keyboard Scroll Speed = 0**. The old port clamped 64 into range and restored it
-		// (OPT-27-1, r2117); a save-file diff that shows 0 is upstream-identical.
-		assert.equal(ref("Keyboard Scroll Speed"), 0);
+		// KEYSCROLL-1: upstream's default of 64 is past this slider's end, so opening the page
+		// stored 0 and the arrow keys went dead. From 20, one step left is 15.
+		assert.equal(ref("Keyboard Scroll Speed"), 15);
 		stepSlider(gameplay.getControl(12));
 		// The slider starts from the store the engine reads: `Difficulty Level` is 2, Core
 		// Rules, at boot (DIFFSTART-2), so one step lands on 3 (`Actor.cpp:1600–1601`; the field

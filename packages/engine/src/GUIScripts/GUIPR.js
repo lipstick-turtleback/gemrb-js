@@ -58,7 +58,7 @@ import {
 	getPlayerName,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
-import { layoutPreparedRow, placePreparedLabel, preparedSlot } from "./GUIMG.js";
+import { centreSpellTitle, layoutPreparedRow, placePreparedLabel, preparedSlot } from "./GUIMG.js";
 import { hasSorcererBook } from "./Spellbook.js";
 import { levelLabels } from "./StatDetails.js";
 
@@ -309,6 +309,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	// the name label: 0x0fffffff on BG2/EE, 0x10000000 elsewhere (:207–211)
 	const label = win.getControl(isBG2OrEE(svc) ? 0x0fffffff : 0x10000000);
 	setTextRef(label, spell?.SpellName, svc);
+	centreSpellTitle(win, svc); // SPELLTITLE-2
 
 	const icon = win.getControl(2);
 	// GetSpell supplies SpellResRef from Spell::Name (Spell.h:95); the binding reads it at

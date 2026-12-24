@@ -14,13 +14,13 @@ second each.
 
 ## Use
 
-| Where               | How                                                                                                                   |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                  |
-| Browser, by hand    | **Debug → World → Test scenes**: a link for each moment, in a new tab; **Save now**                                   |
-| Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                               |
-| Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                         |
-| Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../tools/debug-saves.mjs) |
+| Where               | How                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                    |
+| Browser, by hand    | **Settings → Debug tools** on, then **Debug → World → Test scenes**: a link for each moment, in a new tab; **Save now** |
+| Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                                 |
+| Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                           |
+| Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../tools/debug-saves.mjs)   |
 
 The command line reads BG2:EE, or the folder in `GRB_DEV_GAME`, and writes under
 `grb-tmp/debug-saves/`. The install is only linked there. The player's own `save` folder is neither

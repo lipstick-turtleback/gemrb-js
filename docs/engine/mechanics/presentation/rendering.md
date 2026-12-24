@@ -170,11 +170,13 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 Four switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › View, on at first) smooths the outline of people and monsters. With **Sharp text and lines**
+- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
   on it also draws their frames at twice the size.
-- **Creature glow** (Debug › World › Overlays, on at first) puts a soft light around the living: green for
+- **Creature glow** (same place, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
-  dims that circle (`Selectable.cpp:48`).
+  dims that circle (`Selectable.cpp:48`). While Tab is held the glow shows with the switch off too, together with
+  the outlines of doors and containers and the names over heads that the engine shows for that key
+  (`GameControl.tabReveal`, [Tab](../interface/interaction.md)).
 - **Creature outline** (same place, on at first) draws a thin dark line along the edge of every creature, the dead
   included, over the seam between the drawn frame and the ground.
 - **Foot circles** (same place, off at first) shows or hides the circles on the ground. The mark on whoever is

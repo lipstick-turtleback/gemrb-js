@@ -9,6 +9,7 @@ import {
 	BlitFlags,
 	Color,
 	decodeRLEData,
+	getGameControl,
 	IE,
 	mainLogger,
 	PixelFormat,
@@ -18,6 +19,7 @@ import { COPY_STYLE } from "@grb/sdl/webgl";
 import { createFineFrames, enlarge } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
+import { bindSwitch } from "./page-chrome.js";
 
 export const GLOW = Object.freeze({
 	friend: Object.freeze([70, 255, 90]),
@@ -293,9 +295,10 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined)
  * @param {{setCopyStyle: (style: number) => boolean}} video
  * @param {{soft: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
+ * @param {() => boolean} [revealed] true while the glow shows whatever its switch says
  * @returns {() => void} puts the engine's own method back
  */
-export function installCreatureEdges(video, choice, ActorClass = Actor) {
+export function installCreatureEdges(video, choice, ActorClass = Actor, revealed = () => false) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
 	const budget = createFrameBudget();
@@ -335,15 +338,12 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
+		const glow = choice.glow || revealed();
 		// a shadow has no edge to soften and nothing to glow
-		if (
-			refused ||
-			!(choice.soft || choice.glow || choice.outline) ||
-			parts === this.currentStance?.shadow
-		)
+		if (refused || !(choice.soft || glow || choice.outline) || parts === this.currentStance?.shadow)
 			return plain.call(this, p, flags, parts, tint);
 		try {
-			const color = choice.glow && tint?.a !== 0 ? glowFor(this) : null;
+			const color = glow && tint?.a !== 0 ? glowFor(this) : null;
 			if (color && setStyle(COPY_STYLE.SMOOTH)) {
 				const faded = tint.a < 255 ? BlitFlags.ALPHA_MOD : 0;
 				glows.draw(p, flags | faded, parts, tint, color);
@@ -382,45 +382,22 @@ export function installCreatureEdges(video, choice, ActorClass = Actor) {
 	};
 }
 
-/** A checkbox whose choice is remembered; `forced` ("1" or "0" from the address) wins. The page says how it starts. */
-function bindSwitch(id, key, forced, apply) {
-	const el = document.getElementById(id);
-	if (!el) {
-		mainLogger.error("CreatureEdges", "The page has no #{} switch", id);
-		return;
-	}
-	try {
-		const choice = forced ?? localStorage.getItem(key);
-		if (choice !== null) el.checked = choice === "1";
-	} catch (error) {
-		mainLogger.warning("CreatureEdges", "Could not read {}: {}", key, error.message);
-	}
-	apply(el.checked);
-	el.addEventListener("change", () => {
-		apply(el.checked);
-		try {
-			localStorage.setItem(key, el.checked ? "1" : "0");
-		} catch (error) {
-			mainLogger.warning("CreatureEdges", "Could not save {}: {}", key, error.message);
-		}
-	});
-}
+/** Tab is held: the engine outlines doors and containers and names people (GameControl.dispatchEvent). */
+const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit. */
 export function bindCreatureEdges(video, params) {
-	const choice = { soft: false, glow: false, outline: false, circles: true };
-	bindSwitch("soft-edges", "grb.softEdges", params.get("softedges"), (on) => {
-		choice.soft = on;
-	});
-	bindSwitch("creature-glow", "grb.creatureGlow", params.get("glow"), (on) => {
-		choice.glow = on;
-	});
-	bindSwitch("creature-outline", "grb.creatureOutline", params.get("outline"), (on) => {
-		choice.outline = on;
-	});
-	const showCircles = (on) => {
-		choice.circles = on;
-	};
-	bindSwitch("creature-circles", "grb.creatureCircles", params.get("circles"), showCircles);
-	return installCreatureEdges(video, choice);
+	const choice = {};
+	for (const [what, id, key, query] of [
+		["soft", "soft-edges", "grb.softEdges", "softedges"],
+		["glow", "creature-glow", "grb.creatureGlow", "glow"],
+		["outline", "creature-outline", "grb.creatureOutline", "outline"],
+		["circles", "creature-circles", "grb.creatureCircles", "circles"],
+	]) {
+		const apply = (on) => {
+			choice[what] = on;
+		};
+		bindSwitch(id, key, apply, params.get(query));
+	}
+	return installCreatureEdges(video, choice, Actor, detailsRevealed);
 }

@@ -59,8 +59,8 @@
 			<div id="status" role="status" aria-live="polite">No game open</div>
 			<fieldset class="toolbar tools" aria-label="View and tools">
 				<div class="menu">
-					<button id="settings-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="View and sound"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Settings</span></button>
-					<div id="settings-menu" class="popover" role="dialog" aria-label="View and sound settings" hidden>
+					<button id="settings-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Settings</span></button>
+					<div id="settings-menu" class="popover" role="dialog" aria-label="Settings" hidden>
 						<h3>View</h3>
 						<label class="row in-game" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
 							<option value="100">100%</option>
@@ -68,17 +68,25 @@
 							<option value="200">200%</option>
 						</select></label>
 						<label class="row" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader"><option value="off">Off</option></select></label>
-						<label class="dd-check"><span>Sharp text and lines<small>Letters, circles and outlines at twice the detail, from the next start</small></span><input type="checkbox" id="sharp-text" checked></label>
-						<label class="dd-check"><span>Soft edges<small>Smoother people and monsters, best with Sharp text and lines</small></span><input type="checkbox" id="soft-edges" checked></label>
 						<div class="in-game">
 							<h3>Sound</h3>
 							<label class="row" title="The same as in the game’s own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="50"><output for="vol-music">50%</output></label>
 							<label class="row" title="The same as in the game’s own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="65"><output for="vol-sfx">65%</output></label>
 						</div>
+						<details>
+							<summary>GUI tweaks</summary>
+							<label class="dd-check" title="A soft light around every living creature: friends green, neutrals grey, enemies red. Hold Tab to see it for a moment"><span>Creature glow</span><input type="checkbox" id="creature-glow"></label>
+							<label class="dd-check" title="A thin dark line around every creature, soft on both sides"><span>Creature outline</span><input type="checkbox" id="creature-outline" checked></label>
+							<label class="dd-check" title="Smoother edges on people and monsters, best with Sharp text and lines. Asks for a faster computer"><span>Soft edges</span><input type="checkbox" id="soft-edges"></label>
+							<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
+						</details>
+						<h3>Advanced</h3>
+						<label class="dd-check"><span>Sharp text and lines<small>Crisper on Retina, from the next start</small></span><input type="checkbox" id="sharp-text"></label>
+						<label class="dd-check"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
 					</div>
 				</div>
 				<button id="fullscreen" class="in-game" type="button" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span class="lbl">Full screen</span></button>
-				<button id="debug-toggle" type="button" aria-expanded="false" aria-controls="debug-drawer" aria-label="Debug tools" title="Debug tools (`)"><svg class="ico" aria-hidden="true"><use href="#i-debug"/></svg></button>
+				<button id="debug-toggle" type="button" hidden aria-expanded="false" aria-controls="debug-drawer" aria-label="Debug tools" title="Debug tools (`)"><svg class="ico" aria-hidden="true"><use href="#i-debug"/></svg><span class="lbl">Debug</span></button>
 			</fieldset>
 			<progress id="task-progress" max="1" value="0" aria-label="Copying the game" hidden></progress>
 		</header>
@@ -168,9 +176,6 @@
 						<h3>Overlays</h3>
 						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><span>Highlight objects</span><input type="checkbox" id="highlight"></label>
 						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><span>Highlight creatures</span><input type="checkbox" id="highlight-creatures"></label>
-						<label class="dd-check" title="A soft light around every living creature: friends green, neutrals grey, enemies red"><span>Creature glow</span><input type="checkbox" id="creature-glow" checked></label>
-						<label class="dd-check" title="A thin dark line around every creature, soft on both sides"><span>Creature outline</span><input type="checkbox" id="creature-outline" checked></label>
-						<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
 						<label class="dd-check"><span>GUI debug geometry</span><input type="checkbox" id="debug-geometry"></label>
 						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><span>Frame rate counter</span><input type="checkbox" id="frame-rate"></label>
 					</div>

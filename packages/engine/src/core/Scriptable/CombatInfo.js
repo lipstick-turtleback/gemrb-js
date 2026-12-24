@@ -138,13 +138,14 @@ export class ArmorClass {
 
 	/** SetNatural (CombatInfo.cpp:108–115) — writes BaseStats[IE_ARMORCLASS]. */
 	SetNatural(AC) {
-		this.natural = AC;
+		this.natural = signedStat(AC); // `int AC` (CombatInfo.h:34)
 		if (this.Owner) this.Owner.BaseStats[IE.IE_ARMORCLASS] = AC;
 		this.RefreshTotal();
 	}
 
+	/** Every setter takes `int bonus` (CombatInfo.h:35–40), so an effect's -4 arrives as -4. */
 	#set(key, bonus, mod, cumulative = false) {
-		setBonusInternal(this.boni, key, bonus, mod, this.third, cumulative);
+		setBonusInternal(this.boni, key, signedStat(bonus), mod, this.third, cumulative);
 		this.RefreshTotal();
 	}
 
@@ -287,13 +288,17 @@ export class ToHitStats {
 
 	/** SetBase (CombatInfo.cpp:228–235) — writes BaseStats[IE_TOHIT]. */
 	SetBase(tohit) {
-		this.base = tohit;
+		this.base = signedStat(tohit); // `int tohit` (CombatInfo.h:85)
 		if (this.Owner) this.Owner.BaseStats[IE.IE_TOHIT] = tohit;
 		this.RefreshTotal();
 	}
 
+	/**
+	 * Every setter takes `int bonus` (CombatInfo.h:86–92). An effect that sets THAC0 to -20 holds
+	 * 0xFFFFFFEC: without the cast the record sheet read 25769803591 (integer law, THAC0-ABS-1).
+	 */
 	#set(key, bonus, mod) {
-		setBonusInternal(this.boni, key, bonus, mod, this.third, false);
+		setBonusInternal(this.boni, key, signedStat(bonus), mod, this.third, false);
 		this.RefreshTotal();
 	}
 

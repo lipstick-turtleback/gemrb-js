@@ -95,7 +95,11 @@ function control(id, log) {
 		getValue() {
 			return c.value ?? 0;
 		},
-		setFrame: () => c,
+		frame: new Region(0, 0, 16, 16),
+		setFrame(region) {
+			c.frame = region;
+			return c;
+		},
 	};
 	return c;
 }
@@ -249,7 +253,12 @@ test("SPB-1: a 25-spell chargen page scrolls at ButtonCount 24 (LUSpellSelection
 	const full = scene({ gameType: "bg2", spells: 25 });
 	openSpellsWindow(full.pc, "MXSPLWIZ", 1, 1, 0, full.svc, { chargen: true });
 	assert.deepEqual(full.log.visible.at(-1), [1000, true], "25 spells exceed 24 + 0");
-	assert.deepEqual(full.log.ranges.at(-1), [1000, 0, 2], "ceildiv(25 − 24, 6) + 1");
+	assert.deepEqual(
+		full.log.ranges.at(-1),
+		[1000, 0, 1],
+		"one row more, and no empty one (LISTTOP-1)",
+	);
+	assert.equal(full.get(1000).value, 0, "the page opens at the top");
 
 	const fits = scene({ gameType: "bg2", spells: 24 });
 	openSpellsWindow(fits.pc, "MXSPLWIZ", 1, 1, 0, fits.svc, { chargen: true });
@@ -260,18 +269,18 @@ test("SPB-1b: a level-up measures from 24 and gates at 24 + ExtraSpellButtons (:
 	const authored = [0, 40, 41, 42, 43, 0x10000018, ...Array.from({ length: 25 }, (_, i) => i)];
 	const at25 = scene({ gameType: "bg2ee", spells: 25, authored });
 	openSpellsWindow(at25.pc, "MXSPLWIZ", 2, 1, 0, at25.svc);
-	assert.deepEqual(at25.log.visible.at(-1), [40, false], "24 + 1 = 25, so 25 spells fit");
+	assert.deepEqual(at25.log.visible.at(-1), [1000, false], "24 + 1 = 25, so 25 spells fit");
 
 	const at26 = scene({ gameType: "bg2ee", spells: 26, authored });
 	openSpellsWindow(at26.pc, "MXSPLWIZ", 2, 1, 0, at26.svc);
-	assert.deepEqual(at26.log.visible.at(-1), [40, true], "26 exceeds 25");
-	assert.deepEqual(at26.log.ranges.at(-1), [40, 0, 2], "ceildiv(26 − 24 − 1, 5) + 1");
+	assert.deepEqual(at26.log.visible.at(-1), [1000, true], "26 exceeds 25");
+	assert.deepEqual(at26.log.ranges.at(-1), [1000, 0, 1], "one row more (LISTTOP-1)");
 });
 
-test("SPB-4/5: BG2:EE chargen reads neither scrollbar 40 nor cancel 42 (:45/:136, :116–121)", () => {
-	// BG2:EE's GUICG:7 really authors both: a ScrollBar at 40 (range [0,279]) and a Button at
-	// 42. They must be present for the test to see whether the port touches them at all.
-	const { svc, pc, log } = scene({
+test("BG2:EE chargen has a scroll bar for its icons and the Back button its window authors (GRIDBAR-1, CGSPELL-1)", () => {
+	// GUICG:7 authors the description's bar at 40 and Back at 42. Upstream looks for 1000 and 29
+	// (:45, :116–121) and finds neither, so the spells after the 24th and the way back were out of reach.
+	const { svc, pc, log, get } = scene({
 		gameType: "bg2ee",
 		spells: 30,
 		authored: [
@@ -287,14 +296,10 @@ test("SPB-4/5: BG2:EE chargen reads neither scrollbar 40 nor cancel 42 (:45/:136
 	});
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 1, 1, 0, svc, { chargen: true });
 	assert.ok(win, "the picker opened");
-	assert.ok(
-		!log.visible.some(([id]) => id === 40),
-		"control 40 is never resolved: upstream's GetControl(1000) is null in chargen",
-	);
-	assert.ok(
-		!log.actions.some(([id]) => id === 42),
-		"control 42 is never wired: upstream has no EE branch and its 29 is absent",
-	);
+	assert.deepEqual(log.visible.filter(([id]) => id === 1000).at(-1), [1000, true]);
+	assert.deepEqual(log.ranges.at(-1), [1000, 0, 1], "30 spells, 24 icons, six in a row");
+	assert.equal(typeof get(42).handler, "function");
+	assert.equal(get(42).text, "#15416", "Back, as on every other page");
 });
 
 test("SPB-2/3: only the learned picks are offered, and the page carries 17253 (:331–413)", () => {

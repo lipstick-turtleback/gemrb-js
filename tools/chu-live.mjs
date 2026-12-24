@@ -69,6 +69,7 @@ import {
 } from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
+import { measureWindow } from "./chu-measure.mjs";
 import { checkOutcomes, checkStore } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
@@ -138,10 +139,18 @@ if (args.outcomes) {
 		engine.game.joinParty(engine.createPartyMember({ classId: 2, level: 6, name: "Fighter" + i }));
 }
 let sorcerer;
+let thief;
+let ranger;
 if (args.extended) {
 	sorcerer = engine.createPartyMember({ classId: 19, level: 9, name: "SORCERER" });
 	sorcerer.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
 	engine.game.joinParty(sorcerer);
+	// A thief for the skills pages and a human ranger of high scores for dual-class.
+	const abilities = { str: 18, dex: 18, con: 18, int: 18, wis: 18, chr: 18 };
+	thief = engine.createPartyMember({ classId: 4, level: 9, name: "THIEF", abilities });
+	engine.game.joinParty(thief);
+	ranger = engine.createPartyMember({ classId: 12, level: 9, name: "RANGER", abilities });
+	engine.game.joinParty(ranger);
 }
 // Game::MovePCs uses the regular area transfer path and sets each actor's map.
 // Merely loading the map and joining the party leaves GetContainer without an area.
@@ -240,11 +249,15 @@ const crop = args.crop
 		})()
 	: null;
 
-function render(file) {
+function drawFrame() {
 	screenBuffer.clear();
 	video.pushDrawingBuffer(screenBuffer);
 	manager.drawWindows(video);
 	video.swapBuffers();
+}
+
+function render(file) {
+	drawFrame();
 	const area = crop ?? { x: 0, y: 0, w: screen.w, h: screen.h };
 	const shot = video.getScreenshot(new Region(area.x, area.y, area.w, area.h));
 	const surface = shot.getSurface();
@@ -349,6 +362,7 @@ function verifyInventoryGroundSlot(win) {
 async function clickSweep(firstWin, panel, reopen = null) {
 	let win = firstWin;
 	const rows = [];
+	const shown = new Set();
 	// Window.controls is a Set<Control> (Window.h); keep the authored order. The sweep walks
 	// positions in that order so that, when a click closes the panel (Done, Return), the
 	// panel can be reopened and the sweep resumes at the same position in the new copy.
@@ -409,6 +423,14 @@ async function clickSweep(firstWin, panel, reopen = null) {
 				h: w.frame.h,
 				offCentre: offCentre(w),
 			}));
+		// Each sub-window is pictured and measured once, the first time a click opens it.
+		for (const w of opened) {
+			const name = `${panel}-opens-${w.windowId}`;
+			if (shown.has(name) || !w.isVisible?.()) continue;
+			shown.add(name);
+			row.issues = measureWindow(w, drawFrame).map((issue) => ({ ...issue, in: name }));
+			await render(`${name}.png`);
+		}
 		for (const w of opened) w.close?.();
 		manager.destroyClosedWindows?.();
 		if (manager.windows.some((w) => !openBefore.has(w))) {
@@ -452,7 +474,8 @@ const panels = [
 	{ name: "map", open: (s) => openMapWindow(s) },
 	{ name: "options", open: (s) => openOptionsWindow(s) },
 ];
-if (args.extended) panels.push(...extendedPanels(pc, mage, cleric, sorcerer, selectPartyMember));
+if (args.extended)
+	panels.push(...extendedPanels({ pc, mage, cleric, sorcerer, thief, ranger }, selectPartyMember));
 /** One store page: `ref` is opened as the game does, then its footer tab is pressed. */
 const storePage = (name, ref, tab, before) => ({
 	name,
@@ -532,6 +555,7 @@ for (const panel of args.layouts || args.outcomes ? [] : panels) {
 			offCentre: offCentre(win),
 			controls: win.controls?.size ?? 0,
 		};
+		entry.issues = measureWindow(win, drawFrame);
 		await render(`${panel.name}-before.png`);
 		if (doClicks) {
 			if (panel.name === "inventory") entry.groundPickupAndDrop = verifyInventoryGroundSlot(win);
@@ -566,6 +590,15 @@ for (const entry of report) {
 				`off centre: ${entry.panel} ${win.pack ?? "?"}:${win.id} ${win.w}x${win.h} by ${win.offCentre.dx},${win.offCentre.dy}`,
 			);
 }
+
+for (const { panel, issues = [], clicks } of report)
+	for (const { kind, id, type, in: where = panel, frame, ...rest } of [
+		...issues,
+		...(clicks?.rows ?? []).flatMap((row) => row.issues ?? []),
+	])
+		summary.push(
+			`${kind}: ${where} ${type} ${id} at ${Object.values(frame)} ${JSON.stringify(rest)}`,
+		);
 
 await writeOut(resolve(outDir, "report.json"), JSON.stringify(report, null, 2));
 await writeOut(resolve(outDir, "summary.txt"), `${summary.join("\n")}\n`);

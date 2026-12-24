@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { Label } from "../src/core/GUI/Label.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
 import { findPortraitRow, openPortraitWindow } from "../src/GUIScripts/GUIPortraitCommon.js";
@@ -82,4 +83,42 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 		["buttons", 0, true],
 	]);
 	assert.equal(manager.windows.length, 0, "the appearance window closes on Done");
+});
+
+test("the custom portrait page has the title of the page that opened it (PORTTITLE-1)", () => {
+	const manager = new WindowManager();
+	const page = manager.createWindow(18, new Region(0, 0, 320, 240));
+	for (let id = 0; id < 8; id++) {
+		const button = new Button(new Region(10, id * 30, 60, 24));
+		button.controlId = id;
+		page.addSubview(button);
+	}
+	const custom = manager.createWindow(19, new Region(0, 0, 320, 240));
+	const title = new Label(new Region(0, 0, 100, 20));
+	title.controlId = 0x10000009;
+	custom.addSubview(title);
+	const pc = {
+		InParty: 1,
+		LargePortrait: "p0m",
+		SmallPortrait: "p0s",
+		getStat: () => 0,
+		copyPortrait: () => null,
+	};
+	const table = { getRowCount: () => 1, getRowName: () => "p0", queryFieldSigned: () => 0 };
+	openPortraitWindow({
+		GameGetSelectedPCSingle: () => pc,
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id) => (id === 19 ? custom : page),
+		gameType: "bg2ee",
+		getImage: () => ({ Frame: { w: 10 } }),
+		gs: {
+			gameData: { loadTable: () => table },
+			getGame: () => ({ findPC: () => pc }),
+			hasFeature: () => false,
+		},
+	});
+	page.getControl(5).performAction(ControlAction.Click);
+	assert.equal(title.text, "[11961]");
+	custom.close();
+	page.close();
 });

@@ -130,7 +130,9 @@ export function runStartEE(svc) {
 		Log(LogLevel.ERROR, "Start", "RunStartEE: START window 11 is unavailable");
 		return null;
 	}
-	addVersionLabel(window, svc, 0, 1024);
+	// Port deviation (owner request 2026-12-24, VERSPOT-1): upstream puts title letters at the very
+	// top (Start.py:45), against the edge of the frame. Small ones stand between it and the logo.
+	addVersionLabel(window, svc, 21, 1024, 0, "NORMAL");
 	const bind = (id, action, strref = 0) => {
 		const button = window.getControl(id);
 		if (!button) {

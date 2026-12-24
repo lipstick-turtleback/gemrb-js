@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	canHoldEscape,
 	canvasMouseCapture,
 	createWebMovieFactory,
 	fitCanvasToStage,
@@ -21,6 +22,37 @@ test("fullscreen requests use the canvas parent and its document", async () => {
 	ownerDocument.fullscreenElement = parent;
 	assert.equal(setCanvasFullscreen(canvas, false), true);
 	assert.deepEqual(calls, ["enter", "exit"]);
+});
+
+test("the full screen keeps Esc for the game where the browser allows it", async () => {
+	const calls = [];
+	const keyboard = {
+		lock: async (keys) => calls.push(["lock", ...keys]),
+		unlock: () => calls.push(["unlock"]),
+	};
+	const enter = async (view, requestFullscreen = async () => calls.push(["enter"])) => {
+		const parentElement = { requestFullscreen };
+		const ownerDocument = {
+			defaultView: view,
+			fullscreenElement: null,
+			exitFullscreen: async () => calls.push(["exit"]),
+		};
+		const canvas = { parentElement, ownerDocument };
+		setCanvasFullscreen(canvas, true);
+		await new Promise(setImmediate);
+		ownerDocument.fullscreenElement = parentElement;
+		setCanvasFullscreen(canvas, false);
+		await new Promise(setImmediate);
+		return calls.splice(0);
+	};
+	const view = { navigator: { keyboard } };
+	assert.ok(canHoldEscape(view));
+	assert.deepEqual(await enter(view), [["enter"], ["lock", "Escape"], ["exit"], ["unlock"]]);
+	// Safari and Firefox have no such call, and a refused full screen must not take the key
+	assert.ok(!canHoldEscape({ navigator: {} }));
+	assert.deepEqual(await enter({ navigator: {} }), [["enter"], ["exit"]]);
+	const refused = await enter(view, () => Promise.reject(new Error("denied")));
+	assert.ok(!refused.some(([name]) => name === "lock"));
 });
 
 test("WebM playback streams the source and releases the video on end or teardown", async () => {

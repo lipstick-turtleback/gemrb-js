@@ -12,6 +12,8 @@ control answer to input?_
   state: art, geometry, fonts, z-order).
 - `tools/chu-interact.mjs` — drive the input path over every control of every
   authored record (structural: does each control answer input at all).
+- `tools/chu-panels.mjs`, `tools/chu-measure.mjs`, `tools/chu-fonts.mjs` — the pages, the measuring and the letters
+  of the pass below.
 - `tools/chu-live.mjs` — the **real-data** pass: boot a party on the real
   install, run the ported GUI scripts (`openInventoryWindow`, `openRecordsWindow`,
   `openMageWindow`, …) through the host's own HUD facade, render the panel _after_
@@ -121,8 +123,23 @@ answered.
 
 The tool sizes the game viewport to its screen, as a host must: an unsized one keeps boot's
 32767×32767, and the Save page's preview draw then asks for two 4 GB buffers (CHU-LIVE-MEM-1).
-It has no TTF rasteriser, so labels in the EE `NORMAL` font (the ability names on the record
-sheet, the inventory's numbers) come out as BAM outlines. Judge those in the browser.
+
+**Letters.** `tools/chu-fonts.mjs` draws the EE's TrueType faces in a headless Chromium with the page's own code and
+hands the glyphs to the tool, so words are as wide and high as in the game. Its list of letters is `CHARS`: a letter
+that is missing in a picture may only be missing there (it once hid the ō of "Ninjatō").
+
+**More pages.** `--extended` adds the pages of [tools/chu-panels.mjs](../../../tools/chu-panels.mjs): every step of
+character creation, level-up, dual-class, high-level abilities, stores, options and book pages. A window that a click
+opens is drawn too, as `<page>-opens-<control>.png`.
+
+**Measuring.** `tools/chu-measure.mjs` checks every visible control as it is drawn, and the summary lists what it finds:
+
+- `text cut`: the font placed fewer letters than the text has;
+- `picture and frame differ`: the art is smaller or larger than the button;
+- elements that leave the window, and buttons that cover each other by more than three pixels.
+
+A line is a question, not a fault: many frames are authored larger than their art. The
+[audit of 2026-12-24](../archive/audits/audit-chu-windows-2026-12-24.md) lists what was judged and why.
 
 ## Reading the results
 

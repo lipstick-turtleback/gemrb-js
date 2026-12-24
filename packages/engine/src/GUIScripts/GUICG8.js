@@ -15,7 +15,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 
 /** OnLoad (GUICG8.py:18–59) — populate the authored race choices and wire navigation. */
@@ -79,12 +79,12 @@ export function openRaceWindow(pc, services) {
 		// SetVarAssoc("Race", i-2) (:41–43) → Control::BindDictVariable
 		// (Control.cpp:179–199). The SET op mirrors the control value into the
 		// dictionary *at bind time*, so the last bind leaves Race = raceCount-1 and
-		// Window::RedrawControls marks that radio SELECTED before any click — the
-		// port used to hand-roll this and opened the page with no race highlighted
-		// (found-issues CG-1).
+		// Window::RedrawControls marks that radio SELECTED before any click (CG-1). The page
+		// says "no race chosen" (:31), so showChoice below takes that back (LASTPICK-1).
 		button.bindDictVariable("Race", i);
 		buttons.push(button);
 	}
+	showChoice(window, "Race", -1);
 
 	const back = window.getControl(raceCount + 3); // GUICG8.py:37–46 — last race button plus two.
 	const done = window.getControl(0);

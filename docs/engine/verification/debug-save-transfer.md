@@ -1,6 +1,6 @@
 # Debug save transfer (export / load a save file)
 
-Two buttons in the host's Debug drawer (`apps/game`, World tab) move a **running game** off the
+Two buttons in the host's Debug drawer (`apps/game`, World tab; the drawer needs **Settings → Debug tools**) move a **running game** off the
 machine and back:
 
 | Button         | What it does                                                                                                                                                                                                                                         |

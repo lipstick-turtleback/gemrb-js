@@ -294,6 +294,9 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   (`SetMargin(top = p.y, right = p.x)`, mirrored to bottom/left). Its background
   MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
   the view's background blit and the text is the container's own draw.
+  **Port deviation (rule 25; EDITMID-1):** `MIDDLE` has no effect on a container, so upstream's text stands at the
+  top edge of the field. `centreLine` sets the top margin to half of what the line leaves free, when the font or
+  the height changes. A field with a caret point of its own, or with room for three lines, keeps upstream's way.
 
 ## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 
@@ -333,8 +336,8 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
-| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6924`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4917` ≡ Interface.cpp:1061)                                      |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6930`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4945` ≡ Interface.cpp:1061)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 

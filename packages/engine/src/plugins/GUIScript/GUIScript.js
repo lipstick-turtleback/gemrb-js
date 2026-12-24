@@ -53,6 +53,7 @@ import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
 	applyTooltipDelay,
 	canMoveItem,
+	changeMouseScrollSpeed,
 	closeCurrentStore,
 	dragItem as coreDragItem,
 	EventFlags,
@@ -70,7 +71,6 @@ import {
 	resetEventFlag,
 	setCurrentStore,
 	setEventFlag,
-	setMouseScrollSpeed,
 	setTimer,
 } from "../../core/Interface.js";
 import {
@@ -3792,10 +3792,10 @@ export const PY_BINDINGS = Object.freeze({
 		applyTooltipDelay();
 		return null;
 	},
-	/** SetMouseScrollSpeed (GUIScript.cpp:11475–11481) — Interface::SetMouseScrollSpeed
-	 * stores half the value (Interface.cpp:2356). */
+	/** SetMouseScrollSpeed (GUIScript.cpp:11475–11481); the step is derived as at the start
+	 * (EDGESPEED-1). */
 	SetMouseScrollSpeed: (_gs, speed) => {
-		setMouseScrollSpeed(speed);
+		changeMouseScrollSpeed(speed);
 		return null;
 	},
 	/** SetGamma (GUIScript.cpp:11444–11459) — brightness 0–40, contrast 0–5. */

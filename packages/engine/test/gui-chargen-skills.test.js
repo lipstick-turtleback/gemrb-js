@@ -361,6 +361,7 @@ for (const [edition, install, env] of [
 			getString: eng.getString,
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? null, // GUICG6 reads SkillPointsLeft (r1909)
+			SetToken: eng.guiScriptSvc().SetToken,
 			setNextScript: (name) => scripts.push(name),
 			loadWindow: (id, pack) => {
 				assert.equal(pack, "GUICG");
@@ -382,6 +383,9 @@ for (const [edition, install, env] of [
 		const sum = skills.getControl(0x10000000 + (eng.isEE ? 7 : 5));
 		const plus = skills.getControl(11);
 		const done = skills.getControl(0);
+		// SKILLNUM-1: upstream never sets the token of this text, and the number is missing
+		const help = skills.getControl(19).queryText();
+		assert.ok(help.includes(` ${first.selection.pointsLeft} `), JSON.stringify(help));
 		const skillID = eng.gameData.loadTable("skills").queryFieldUnsigned("PICK_POCKETS", "ID");
 		const before = pc.getBase(skillID);
 		assert.ok(

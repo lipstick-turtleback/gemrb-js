@@ -37,6 +37,7 @@ import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { createSDL } from "@grb/sdl";
 import { zlibSync } from "fflate";
+import { openFontFaces } from "./chu-fonts.mjs";
 
 /** Default install: the BG2:EE folder the real-data suite targets. */
 export const DEFAULT_GAME_ROOT = "_blobs_/Baldur's Gate II Enhanced Edition";
@@ -260,6 +261,8 @@ export async function openHarness(opts = {}) {
 	// screen buffer made on the first one failed every swap with "Texture was not created
 	// with this renderer" (CHU-1). The host only states the canvas size.
 	video.screenSize = { w: width, h: height };
+	const faces = await openFontFaces();
+	video.loadFontFace = faces.loadFontFace;
 	const diagnostics = [];
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -280,6 +283,7 @@ export async function openHarness(opts = {}) {
 		getTtfBytes: (name) => engine.scheduler.getBytesSync(name, extToType("ttf")),
 		video,
 	});
+	await faces.close();
 	return { engine, video, screenBuffer, root, diagnostics, screen: { w: width, h: height } };
 }
 

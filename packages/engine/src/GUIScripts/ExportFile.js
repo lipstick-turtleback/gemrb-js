@@ -9,8 +9,8 @@ import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
-import { slotActor } from "./CharGenCommon.js";
-import { isBG1 } from "./GameCheck.js";
+import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
+import { isBG1, isBG2EE } from "./GameCheck.js";
 
 /** OnLoad (ExportFile.py:16–44). */
 export function onLoad(svc) {
@@ -24,6 +24,7 @@ export function onLoad(svc) {
 		Log(LogLevel.ERROR, "ExportFile", "GUICG window 21 is unavailable");
 		return null;
 	}
+	if (isBG2EE(svc)) positionCharGenWin(window); // CGPOS-1; upstream leaves it where it opens
 	const description = window.getControl(4);
 	const list = window.getControl(2);
 	const filename = window.getControl(7);

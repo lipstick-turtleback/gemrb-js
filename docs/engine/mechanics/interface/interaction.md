@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2413`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2452`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -122,21 +122,21 @@ conversion (`GameControl.cpp:1682–1704`). Touch and controller clicks retain t
 screen position in the synthesized mouse event, and touch keeps its modifiers
 (`View.cpp:773–809,814–833,846–851,875–880`).
 
-| Input                           | Behaviour (GameControl.cpp)                                                                                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hover                           | `OnMouseOver` (:1298–1347) makes the actor under the mouse the last actor (hover circle); `UpdateCursor` (:1349–1490) picks the cursor and `overMe` door/region/container.        |
-| Left click on an actor          | The cursor decides (:2282–2294): attack → every selected member attacks (`NIDSpecial3`); talk → the talk initiator talks (`NIDSpecial1`); a party member → select it, Shift adds. |
-| Left click on door/container    | The main selected actor walks there, then `HandleDoor`/`HandleContainer` queue the toggle or `UseContainer` (:2036–2065, 1993–2033).                                              |
-| Left click on an exit           | Every selected member flags `UseExit` and walks there (:2378–2392).                                                                                                               |
-| Left click on ground            | `CommandSelectedMovement` (:2402–2452): the party walks to integer formation points (`GetFormationPoint`, :137–229). Shift appends a waypoint; double click runs and centres.     |
-| Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
-| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                 |
-| Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                            |
-| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1553,2139–2152`). A stationary wheel click resets zoom to 100%.               |
-| Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
-| Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
-| Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
-| Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
+| Input                           | Behaviour (GameControl.cpp)                                                                                                                                                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hover                           | `OnMouseOver` (:1298–1347) makes the actor under the mouse the last actor (hover circle); `UpdateCursor` (:1349–1490) picks the cursor and `overMe` door/region/container.                                                                            |
+| Left click on an actor          | The cursor decides (:2282–2294): attack → every selected member attacks (`NIDSpecial3`); talk → the talk initiator talks (`NIDSpecial1`); a party member → select it, Shift adds.                                                                     |
+| Left click on door/container    | The main selected actor walks there, then `HandleDoor`/`HandleContainer` queue the toggle or `UseContainer` (:2036–2065, 1993–2033).                                                                                                                  |
+| Left click on an exit           | Every selected member flags `UseExit` and walks there (:2378–2392).                                                                                                                                                                                   |
+| Left click on ground            | `CommandSelectedMovement` (:2402–2452): the party walks to integer formation points (`GetFormationPoint`, :137–229). Shift appends a waypoint; double click runs and centres.                                                                         |
+| Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                                                                                            |
+| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                                                                                     |
+| Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                                                                                                |
+| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1553,2139–2152`). A stationary wheel click resets zoom to 100%.                                                                                   |
+| Wheel                           | Zoom in 27 steps of 5%, unless `Zoom Lock` is on (the page starts with it off) (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).                       |
+| Arrow keys                      | Scroll while held, at "Keyboard Scroll Speed" × 60 px a second after a short ramp (upstream: that many px per frame, [KEYSCROLL-1](options-window.md#keyboard-scroll-speed-keyscroll-1)); the newest of two opposite keys wins (:704–809, 1153–1189). |
+| Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                                                                                     |
+| Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                                                                                        |
 
 Action bar (the GUIScripts' part): a spell button calls `GemRB.SpellCast` and an item button
 `GemRB.UseItem` (GUIScript.cpp:11194–11426, ported in `plugins/GUIScript/GUIScript.js`).
@@ -184,9 +184,12 @@ The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
 (`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
+The browser page adds the [creature glow](../presentation/rendering.md#creature-edges) while Tab is held.
 Edge scrolling works at 5 pixels from the edge (`InterfaceConfig.h:79`, `GameControl.cpp:1667–1714`).
 The step per frame comes from the frame cap, which the host states as `CapFPS`
-(`Interface.cpp:996–1013`): 5 pixels at 60 frames and the default speed.
+(`Interface.cpp:996–1013`): 14 pixels at 60 frames and the default speed.
+Port deviation (rule 25, EDGESPEED-3): the step counts for that span of time, not for a drawn frame. A
+144 Hz display draws 48 frames of the 60 and scrolled a fifth slower (`GameControl.scrollStep`).
 Port deviation: the view stops as soon as the pointer leaves the canvas. Upstream has this as an
 option (`GUIEnhancements & 8`, `SDL20Video.cpp:962–967`), which also turns input back on during a
 dialogue when the pointer returns. Input is ignored in
@@ -218,7 +221,7 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/platform-web/src/sdl-video.js:166–167`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2335`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2374`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -487,6 +490,9 @@ Nothing else can drop a portrait: the leave path — sheet → Reform Party → 
 75/76 bar), and the three other member-drop paths (`BCS LeaveParty()`, `DelPC`, `JoinParty`'s
 `portrait.2da` swap) cannot fire from the party bar.
 
+The reform window hides every place without a companion and leaves the number of those who must go blank when it
+is 0 (REFORMSLOT-1). Upstream stops after the first empty place (`PartyReform.py:41–43`) and prints a bare 0.
+
 Two kept deviations guard the Remove step. `UpdateReformWindow` clears the Remove action for an
 exportable selection, where `PartyReform.py:31–35` leaves an earlier callback bound (party20-F4).
 The confirm handler refuses when its slot no longer holds the companion the prompt named.
@@ -516,9 +522,9 @@ Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both 
   (`GUIScript.cpp:1863–1880`) binds, then for a slider runs `UpdateState(value)` and stores
   `factor · GetPosition()` (`Slider.cpp:84–90`). `UpdateState` divides by the factor and **keeps the
   knob where it is when the step exceeds `KnobStepsCount`** — so a config value past `steps·factor`
-  persists a value derived from the current knob, not the config value. Opening Gameplay Options on
-  BG2:EE therefore writes `Keyboard Scroll Speed = 0` (64 with 11 steps and factor 5); that is upstream's
-  own wart and the port keeps it. The page used to clamp into range before the bind and restore the raw
+  persists a value derived from the current knob, not the config value. Upstream's
+  `Keyboard Scroll Speed = 64` (11 steps, factor 5) therefore becomes 0 when Gameplay Options opens; the
+  port's default is inside the range ([KEYSCROLL-1](options-window.md#keyboard-scroll-speed-keyscroll-1)). The page used to clamp into range before the bind and restore the raw
   value after it, which is a different law twice. 17 slider sites share `optSlider`, and
   `gameplayOptionDefaults` now agrees with the vendored `unhardcoded/shared/defaults.ini`
   (OPT-27-1/2). The Hotkeys stub is one function (`GUIOPT.py:528–531`), not two (OPT-27-4).

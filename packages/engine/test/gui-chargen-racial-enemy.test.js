@@ -163,14 +163,19 @@ for (const [edition, install, env] of [
 
 		assert.equal(window.getEventProxy(), scrollbar);
 		assert.deepEqual(scrollbar.getValueRange(), [0, initialOffset]);
-		assert.equal(vars.get("TopIndex"), initialOffset);
-		assert.equal(vars.get("HatedRace"), races.queryFieldSigned(races.getRowCount() - 1, 1));
-		assert.equal(first.buttonText(), eng.getString(races.queryFieldAsStrRef(initialOffset, 0)));
+		// The list opens at its top (LISTTOP-1) and nothing is chosen (LASTPICK-1).
+		assert.equal(vars.get("TopIndex"), 0);
+		assert.equal(vars.get("HatedRace"), 0);
+		for (let id = 6; id < 17; id++)
+			assert.notEqual(window.getControl(id).state, ButtonState.SELECTED);
+		assert.equal(first.buttonText(), eng.getString(races.queryFieldAsStrRef(0, 0)));
 		assert.equal(description.queryText(), eng.getString(17256));
 		assert.equal(done.isDisabled(), true);
 		key(window, GEM_KEY.RETURN);
 		assert.deepEqual(scripts, []);
 
+		scrollbar.setValue(initialOffset);
+		assert.equal(first.buttonText(), eng.getString(races.queryFieldAsStrRef(initialOffset, 0)));
 		scrollbar.setValue(0);
 		assert.equal(vars.get("TopIndex"), 0);
 		assert.equal(first.buttonText(), eng.getString(races.queryFieldAsStrRef(0, 0)));
@@ -181,6 +186,11 @@ for (const [edition, install, env] of [
 		first.onMouseDown(point, click);
 		first.onMouseUp(point, click);
 		assert.equal(vars.get("HatedRace"), raceId);
+		assert.equal(first.state, ButtonState.SELECTED);
+		// Scrolling away and back keeps the choice (LASTPICK-1; upstream takes the last row shown).
+		scrollbar.setValue(initialOffset);
+		assert.equal(vars.get("HatedRace"), raceId);
+		scrollbar.setValue(0);
 		assert.equal(first.state, ButtonState.SELECTED);
 		assert.equal(description.queryText(), eng.getString(races.queryFieldAsStrRef(0, 2)));
 		assert.equal(done.isDisabled(), false);

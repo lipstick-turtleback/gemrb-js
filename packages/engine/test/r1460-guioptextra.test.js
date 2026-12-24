@@ -17,6 +17,7 @@ import {
 	createTextArea,
 	deleteControl,
 	GUI_ENHANCEMENTS,
+	groupINIKeys,
 	guessControlType,
 	Label,
 	openGemRBOptionsWindow,
@@ -28,8 +29,10 @@ import {
 	Region,
 	registerScriptableWindow,
 	reparentSubview,
+	setGuiDictionary,
 	setPos,
 	Table,
+	UNHARDCODED_SHARED,
 	Window,
 } from "@grb/engine";
 
@@ -270,7 +273,7 @@ test("r1460 BG2:EE reparents the extras button into control 12 with the wide cap
 	assert.equal(extra.superView, anchor);
 	assert.equal(extra.frame.x, returnFrame.x - anchor.frame.x);
 	assert.equal(extra.frame.y, returnFrame.y - 50 - anchor.frame.y);
-	assert.equal(extra.text, "GEMRB   OPTIONS");
+	assert.equal(extra.text, "GEMRB OPTIONS"); // OPTBTN-1: upstream has three spaces
 	assert.ok(extra.flags & 0x8, "CAPS (Button.h:33)");
 });
 
@@ -415,29 +418,136 @@ test("r1460 prepareBlankWindow keeps only the named controls and retitles the wi
 	);
 });
 
-test("r1460 the hidden-options window builds one row per ini key at the authored positions (GUIOPTExtra.py:207–273)", () => {
-	const pack = guioptPack();
-	const svc = optionsSvc(pack, "bg2ee", { iniText });
-	svc.loadTable = (name) => (name === "inimeta" ? inimeta : null);
-	const made = openINIConfigWindow(svc);
-	const window = pack(10);
-	assert.equal(made, window);
-	const labels = [1000, 1001, 1002, 1003].map((id) => window.getControl(id));
-	assert.ok(labels.every(Boolean), "one label row per key");
+/** What BG2:EE's settings file holds: the vendored defaults without comments. */
+const defaultsIni = UNHARDCODED_SHARED["defaults.ini"];
+const realMeta = new Table(UNHARDCODED_SHARED["inimeta.2da"]);
+
+function hiddenGroups(gameType, text = defaultsIni) {
+	const svc = iniSvc({ gameType, getIniText: () => text, loadTable: () => realMeta });
+	return groupINIKeys(prepareINIKeyList(svc), svc);
+}
+
+test("HIDDENOPT-1: the hidden options stand in groups, and what is better left alone comes last", () => {
+	const groups = hiddenGroups("bg2ee");
 	assert.deepEqual(
-		labels.map((l) => l.text),
-		// the "Spacer" row is a plain gap (GUIOPTExtra.py:181–184 clears its text)
-		["Maximum Frame Rate", "Cheats", "", "Zoom Lock"],
+		groups.map(({ title }) => title),
+		["Game rules", "View", "Text", "Sound", "Better left alone"],
 	);
-	// rows start at 150 and step 25
-	assert.equal(labels[0].frame.y, 150);
-	assert.equal(labels[1].frame.y, 175);
-	assert.equal(labels[3].frame.y, 225);
-	// the value controls come from GuessControlType: textedit, checkbox, textedit
-	assert.ok(window.getControl(10000));
-	assert.ok(window.getControl(10001));
-	// the throwaway control below the buttons forces the scrollview resize
-	assert.ok(window.getControl(123));
+	const keys = groups.flatMap(({ rows }) => rows.map(({ key }) => key));
+	assert.equal(new Set(keys).size, keys.length, "no key twice");
+	// a page of its own, or another name for a key that is listed, or another game's setting
+	for (const key of ["Volume Music", "Auto Pause State", "Display Subtitles", "EnableRollFeedback"])
+		assert.ok(!keys.includes(key), key);
+	const last = groups.at(-1).rows;
+	assert.deepEqual(
+		last.slice(0, 2).map(({ key }) => key),
+		["Maximum Frame Rate", "Cheats"],
+	);
+	for (const key of ["Always Run", "3D Acceleration", "Gamma Correction"])
+		assert.match(last.find((row) => row.key === key)?.help ?? "", /does nothing/u, key);
+	assert.ok(
+		groups.flatMap(({ rows }) => rows).every(({ help }) => help),
+		"every row says what it does",
+	);
+});
+
+test("HIDDENOPT-1: a key nobody knows is still listed, and other games keep their own", () => {
+	const groups = hiddenGroups("bg2ee", `${defaultsIni}\n[Game Options]\nBrand New Option = 7\n`);
+	const other = groups.at(-2);
+	assert.equal(other.title, "Other settings in the file");
+	assert.deepEqual(
+		other.rows.map(({ key, value, control }) => [key, value, control]),
+		[["Brand New Option", "7", "textedit"]],
+	);
+	const iwd2 = hiddenGroups("iwd2").flatMap(({ rows }) => rows);
+	for (const key of ["EnableRollFeedback", "DefaultCharGenPointsPool", "Always Run", "Darkvision"])
+		assert.ok(
+			!/does nothing/u.test(iwd2.find((row) => row.key === key)?.help ?? "does nothing"),
+			key,
+		);
+	assert.ok(!iwd2.some(({ key }) => key === "Gamma Correction"), "on the graphics page there");
+});
+
+/** The window over the real settings, 1024 pixels wide. */
+function openHidden(t, vars = new Map()) {
+	setGuiDictionary(vars);
+	const pack = guioptPack();
+	const svc = optionsSvc(pack, "bg2ee", { iniText: defaultsIni, vars });
+	svc.loadTable = () => realMeta;
+	svc.getSystemVariable = (id) => (id === 1 ? 1024 : id === 2 ? 768 : id === 6 ? "bg2ee.ini" : "");
+	svc.GetView = svc.getView;
+	svc.EnableCheatKeys = (flag) => vars.set("cheat keys", flag);
+	const window = openINIConfigWindow(svc);
+	t.after(() => {
+		// the names of controls are global; the next window needs its own
+		for (const control of [...window.controls]) control.clearScriptingRefs();
+		window.clearScriptingRefs();
+	});
+	const labels = [];
+	for (const base of [1000, 2000])
+		for (let i = 0; window.getControl(base + i); i++)
+			labels.push({ id: base + i, control: window.getControl(base + i) });
+	const row = (text) => {
+		const { id, control: label } = labels.find(({ control }) => control.text === text);
+		return { label, value: window.getControl((id - (id % 1000)) * 10 + (id % 1000)) };
+	};
+	return { window, vars, labels, row };
+}
+
+const click = (box) => {
+	box.doToggle(); // Button.cpp:501–505, before the click callback
+	box.performAction(ControlAction.Click);
+};
+
+test("HIDDENOPT-1: two columns with headings, values before names, nothing on top of each other", (t) => {
+	const { window, labels, row } = openHidden(t);
+	const at = (text) => row(text).label.frame;
+	assert.equal(at("Game rules").y, at("View").y, "two groups side by side");
+	assert.ok(at("Game rules").x < at("View").x);
+	assert.equal(row("Game rules").value, null, "a heading has no value");
+	const { label, value } = row("Lock the zoom");
+	assert.ok(value.frame.x + value.frame.w < label.frame.x);
+	assert.ok(Math.abs(value.frame.y - label.frame.y) <= 5);
+	// HIDDENOPT-4: a gem is 28 pixels high, and the next row may not cover its tip
+	assert.equal(value.frame.h, 28);
+	assert.equal(row("Infravision colors").value.frame.y - value.frame.y, value.frame.h);
+	const places = labels.map(({ control: { frame } }) => `${frame.x > 512},${frame.y}`);
+	assert.equal(new Set(places).size, places.length);
+	const alone = at("Better left alone").y;
+	for (const text of ["Rest until healed", "Hotkeys on tooltips", "Echo of the place"])
+		assert.ok(at(text).y < alone, text);
+	const lowest = Math.max(...labels.map(({ control }) => control.frame.y + control.frame.h));
+	assert.ok(window.getControl(11).frame.y >= lowest, "the buttons are below the last row");
+	assert.ok(window.getControl(123), "the control that makes the window scroll");
+});
+
+test("HIDDENOPT-1: pointing at a row explains it, and a row moves everything it stands for", (t) => {
+	const { window, vars, row } = openHidden(t, new Map([["Display Subtitles", 1]]));
+	const movie = row("Movie subtitles");
+	movie.label.performAction(ControlAction.HoverBegin);
+	assert.match(window.getControl(15).queryText(), /subtitles in movies/u);
+	assert.equal(movie.value.state, ButtonState.SELECTED, "on when either key is on");
+	click(movie.value);
+	assert.deepEqual([vars.get("Display Movie Subtitles"), vars.get("Display Subtitles")], [0, 0]);
+	click(movie.value);
+	assert.deepEqual([vars.get("Display Movie Subtitles"), vars.get("Display Subtitles")], [1, 1]);
+	click(row("Cheat keys and console").value);
+	assert.equal(vars.get("cheat keys"), 1, "the switch acts at once");
+});
+
+test("HIDDENOPT-2: a number field that is empty or holds nonsense leaves the setting alone", (t) => {
+	const { vars, row } = openHidden(t, new Map([["Maximum Frame Rate", 30]]));
+	const type = (text, into) => {
+		into.setText(text);
+		into.performAction(ControlAction.ValueChange);
+	};
+	const speed = row("Game speed").value;
+	for (const text of ["", "0", "1", "-5", "fast", "2.5"]) type(text, speed);
+	assert.equal(vars.get("Maximum Frame Rate"), 30, "a game speed of 0 would stop the clock");
+	type("40", speed);
+	assert.equal(vars.get("Maximum Frame Rate"), 40);
+	type("0", row("Idle remarks after").value);
+	assert.equal(vars.get("Bored Timeout"), 0, "0 means never here");
 });
 
 test("r1460 deleteControl clears the scripting refs and detaches the view (GUIClasses.py:197–200)", () => {
@@ -447,3 +557,29 @@ test("r1460 deleteControl clears the scripting refs and detaches the view (GUICl
 	assert.equal(window.getControl(1), null);
 	assert.equal(button.superView, null);
 });
+
+for (const [button, keeps] of [
+	["Cancel", false],
+	["Done", true],
+])
+	test(`HIDDENOPT-3: a name ticks its box, and ${button} ${keeps ? "keeps" : "undoes"} the changes`, (t) => {
+		const start = [
+			["Display Subtitles", 1],
+			["HP Over Head", 0],
+			["Maximum Frame Rate", 30],
+		];
+		const { window, vars, row } = openHidden(t, new Map(start));
+		click(row("Movie subtitles").value);
+		row("Hit points over heads").label.performAction(ControlAction.Click);
+		row("Cheat keys and console").label.performAction(ControlAction.Click);
+		const speed = row("Game speed").value;
+		speed.setText("40");
+		speed.performAction(ControlAction.ValueChange);
+		const changed = [0, 1, 40];
+		const now = () => start.map(([key]) => vars.get(key));
+		assert.deepEqual(now(), changed);
+		assert.equal(vars.get("cheat keys"), 1);
+		window.getControl(keeps ? 11 : 14).performAction(ControlAction.Click);
+		assert.deepEqual(now(), keeps ? changed : start.map(([, value]) => value));
+		assert.equal(vars.get("cheat keys"), keeps ? 1 : 0, "and in the engine too");
+	});

@@ -25,7 +25,7 @@ import {
 	setViewFlags,
 } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2EE } from "./GameCheck.js";
-import { createScrollbarTemplate } from "./GUIClasses.js";
+import { addGridScrollBar } from "./GUIClasses.js";
 import { getClassRowName, getKitRowName, isDualClassed } from "./GUICommon.js";
 import { learnSpellCopies } from "./Spellbook.js";
 
@@ -159,17 +159,10 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	// a previous long list cannot offset the next character's short list.
 	vars.set("HLATopIndex", 0);
 	if (list.length > 25) {
-		const scrollbar = createScrollbarTemplate(
-			(ref) => svc.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
-			svc,
-		);
+		const scrollbar = addGridScrollBar(window, buttons, new Region(290, 142, 16, 252), svc);
 		if (scrollbar) {
-			scrollbar.controlId = 1000;
-			scrollbar.setFrame(new Region(290, 142, 16, 252));
-			window.addSubview(scrollbar);
-			registerScriptableControl(scrollbar, 1000);
-			const max = Math.ceil((list.length - 25) / 5) + 1;
-			scrollbar.bindDictVariable("HLATopIndex", max, [0, max]); // :83
+			// LISTTOP-1: upstream (:83) opens at the end of the list, one empty row too far
+			scrollbar.bindDictVariable("HLATopIndex", 0, [0, Math.ceil((list.length - 25) / 5)]);
 			scrollbar.setAction(ControlAction.ValueChange, draw);
 			window.setEventProxy(scrollbar);
 		} else {
