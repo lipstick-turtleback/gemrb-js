@@ -52,6 +52,7 @@
 		"port:files": "node --max-old-space-size=1024 scripts/port-files.mjs",
 		"port:audit": "node --max-old-space-size=1024 scripts/port-filesystem-audit.mjs",
 		"verify:status": "node --max-old-space-size=1024 scripts/verify-status.mjs",
+		"preview": "node --max-old-space-size=64 scripts/mem-guard.mjs --label preview -- node --max-old-space-size=1024 scripts/server.mjs --site",
 		"dev": "node --max-old-space-size=64 scripts/mem-guard.mjs --label dev -- node --max-old-space-size=1024 scripts/server.mjs",
 		"build:site": "node --max-old-space-size=1024 scripts/build-web.mjs --site",
 		"watch:web": "node --max-old-space-size=64 scripts/mem-guard.mjs --label watch:web -- node --max-old-space-size=1024 scripts/build-web.mjs --watch",

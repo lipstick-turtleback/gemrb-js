@@ -5200,6 +5200,17 @@
 	},
 	"entries": [
 		{
+			"id": "host-installable-site",
+			"source": "Browser host installation and offline launch",
+			"target": "apps/game/pwa.js + apps/game/service-worker.js + scripts/build-web.mjs",
+			"status": "verified",
+			"notes": "Installable launcher, scoped offline cache and deferred updates. The engine boot path is unchanged.",
+			"tests": [
+				"apps/game/pwa.test.js",
+				"scripts/build-site.test.js"
+			]
+		},
+		{
 			"id": "r2220-loot-button",
 			"source": "GUIScripts/PortraitWindow.py",
 			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",

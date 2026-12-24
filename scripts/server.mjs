@@ -14,33 +14,38 @@ import { readdir, stat } from "node:fs/promises";
 import http from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import esbuild from "esbuild";
-import { gameOptions } from "./build-web.mjs";
+import { buildSite, gameOptions, SITE_FILES } from "./build-web.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const HOST = join(ROOT, "apps", "game");
 const GAME = process.env.GRB_DEV_GAME ? resolve(process.env.GRB_DEV_GAME) : null;
-const port = Number(process.argv[2] ?? 8080);
+// Keep the installed site's worker on a separate origin from live reload and game mounts.
+const preview = process.argv[2] === "--site";
+const port = Number(preview ? (process.argv[3] ?? 4173) : (process.argv[2] ?? 8080));
+const site = preview ? await buildSite() : null;
 
 /** @type {Set<import("node:http").ServerResponse>} */
 const sseClients = new Set();
 
 // Watch the host bundle; notify connected pages to reload after each successful rebuild.
 const base = gameOptions({ dev: true });
-const ctx = await esbuild.context({
-	...base,
-	plugins: [
-		{
-			name: "live-reload",
-			setup(build) {
-				build.onEnd((result) => {
-					if (result.errors.length) return;
-					for (const res of sseClients) res.write("event: change\ndata: change\n\n");
-				});
-			},
-		},
-	],
-});
-await ctx.watch();
+const ctx = preview
+	? null
+	: await esbuild.context({
+			...base,
+			plugins: [
+				{
+					name: "live-reload",
+					setup(build) {
+						build.onEnd((result) => {
+							if (result.errors.length) return;
+							for (const res of sseClients) res.write("event: change\ndata: change\n\n");
+						});
+					},
+				},
+			],
+		});
+await ctx?.watch();
 
 const MIME = {
 	".html": "text/html; charset=utf-8",
@@ -53,6 +58,7 @@ const MIME = {
 	".gif": "image/gif",
 	".svg": "image/svg+xml",
 	".json": "application/json; charset=utf-8",
+	".webmanifest": "application/manifest+json; charset=utf-8",
 	".2da": "text/plain; charset=utf-8",
 	".ids": "text/plain; charset=utf-8",
 	".tlk": "application/octet-stream",
@@ -134,6 +140,16 @@ async function sendFile(res, abs, method, range = null) {
 const server = http.createServer((req, res) => {
 	const run = async () => {
 		const url = new URL(req.url, `http://127.0.0.1:${port}`);
+
+		if (site) {
+			const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+			if (file !== "dist/main.js" && file !== "sw.js" && !SITE_FILES.includes(file)) {
+				res.writeHead(404).end();
+				return;
+			}
+			await sendFile(res, join(site, file), req.method);
+			return;
+		}
 
 		// Live-reload SSE stream (the host page listens on /esbuild).
 		if (url.pathname === "/esbuild") {
@@ -220,7 +236,7 @@ const server = http.createServer((req, res) => {
 
 await new Promise((done) => server.listen(port, "127.0.0.1", done));
 console.log(`GemRB.js — http://127.0.0.1:${port}/`);
-if (GAME) {
+if (GAME && !preview) {
 	console.log(`Open the mounted game at http://127.0.0.1:${port}/?game=/game`);
 } else {
 	console.log("Choose the folder containing chitin.key in the browser.");
@@ -229,6 +245,6 @@ console.log("Press Ctrl+C to stop the local server.");
 
 process.on("SIGINT", () => {
 	server.close();
-	ctx.dispose();
+	ctx?.dispose();
 	process.exit(0);
 });

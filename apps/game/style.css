@@ -229,6 +229,27 @@ h1 span {
 .tools {
 	margin-left: auto;
 }
+#install-app {
+	color: var(--accent);
+}
+#install-help:popover-open {
+	position: fixed;
+	inset: calc(var(--bar-h) + 6px) 10px auto auto;
+	margin: 0;
+}
+#install-help p {
+	margin: 8px 0 0;
+	font-size: 13px;
+}
+#offline-status {
+	margin-right: 10px;
+	color: var(--muted);
+	font-size: 12px;
+}
+body:not([data-phase="welcome"]) #offline-status,
+#offline-status:empty {
+	display: none;
+}
 .toolbar > button,
 .menu > button {
 	display: inline-flex;
@@ -928,6 +949,9 @@ h1 span {
 	}
 }
 @media (max-width: 640px) {
+	#offline-status {
+		margin-right: 0;
+	}
 	/* too narrow to hang under a button: the menus take the window's edges */
 	.menu {
 		position: static;
@@ -973,6 +997,9 @@ h1 span {
 	}
 	.toolbar.in-game {
 		border-right: 0;
+	}
+	#offline-status {
+		display: none;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

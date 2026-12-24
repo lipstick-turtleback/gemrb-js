@@ -2439,3 +2439,10 @@ if (typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__) {
 	const es = new EventSource("/esbuild");
 	es.addEventListener("change", () => location.reload());
 }
+
+import { offerInstall, prepareOffline } from "./pwa.js";
+
+if (import.meta.GRB_SITE) {
+	offerInstall(window, document.getElementById("install-app"));
+	void prepareOffline(navigator, document.getElementById("offline-status"));
+}

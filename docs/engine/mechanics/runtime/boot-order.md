@@ -233,6 +233,12 @@ Rules for every entry:
 
 ## In the browser, one page holds one engine (ONEENGINE-1)
 
+The installed app starts at the site root. Its service worker serves the same cached page for the root and
+`index.html`, preserving launch parameters in the address so the normal restart path runs offline. The site
+build pins each launcher file by digest. An update waits for the last page to close before retiring the old
+cache for that scope. Folder handles, copied games and saves keep their existing storage. The worker leaves
+game requests and range reads alone. [Installation](../../../playing.md#install-the-app-and-play-offline)
+
 Upstream ends the process when a player quits, and goes back to the Start script in the same process for the main menu.
 The browser page does neither (host rule, owner request 2026-12-24): whatever ends a game replaces the page, and the next
 one starts with a new engine, as on a first visit. Listeners, timers, the frame loop, sound and graphics memory go with

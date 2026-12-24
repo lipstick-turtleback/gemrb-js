@@ -8,6 +8,16 @@ Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Ed
 
 Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. When you return, the welcome screen offers **Continue** with the same folder; your browser may ask for permission again.
 
+### Install the app and play offline
+
+1. In desktop Chrome or Edge, open the hosted launcher. For a local installation, run `npm run preview` and open [127.0.0.1:4173](http://127.0.0.1:4173/).
+2. Click **Install app** and confirm in the browser. If the launcher shows instructions, use the install icon in the address bar or the install option in the browser menu.
+3. Wait for **Ready offline** on the welcome screen before disconnecting or stopping the local server. Launch GemRB.js from your apps and choose your game folder or **Play the browser copy**. Folder access may need permission again.
+
+The offline download contains the engine and launcher. Keep your game folder available for movies and music. A game served from an HTTP address still needs its server. The installed app shares saves with the same site in the same browser profile. [Export a backup](#keep-a-save) before clearing site data or removing the app.
+
+When **Update ready** appears, save your game and close every GemRB.js tab and window. The next launch uses the update. For a local installation, run `npm run preview` again to make a new build available.
+
 ### The browser refuses the folder
 
 Chrome and Edge do not let any web page read `Program Files` on Windows, or `/Applications` and `~/Library` on a Mac. Steam installs into them by default. Copy the whole game folder to another place, such as a `Games` folder in your home folder, and choose the copy.

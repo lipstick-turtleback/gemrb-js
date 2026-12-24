@@ -7,7 +7,8 @@
 //   node scripts/build-web.mjs --site    the page for a web host, in dist/site (vercel.json)
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { cpSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import esbuild from "esbuild";
 
@@ -38,7 +39,7 @@ export function gameOptions({ dev = false } = {}) {
 		target: "es2022",
 		jsx: "automatic",
 		jsxImportSource: "preact",
-		define: { __GRB_DEV__: dev ? "true" : "false" },
+		define: { __GRB_DEV__: dev ? "true" : "false", "import.meta.GRB_SITE": "false" },
 	};
 }
 
@@ -46,6 +47,7 @@ export function gameOptions({ dev = false } = {}) {
 export function siteOptions(outdir) {
 	return {
 		...gameOptions(),
+		define: { __GRB_DEV__: "false", "import.meta.GRB_SITE": "true" },
 		entryPoints: [join(GAME, "main.js")],
 		sourcemap: false,
 		minifyWhitespace: true,
@@ -55,17 +57,49 @@ export function siteOptions(outdir) {
 	};
 }
 /** What the page needs besides its script. Everything else in the repository stays off the web. */
-export const SITE_FILES = ["index.html", "style.css", "gem.svg", "dusk.svg", "social.jpg"];
+const manifest = "manifest.webmanifest";
+const { icons } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
+export const SITE_FILES = [
+	"index.html",
+	"style.css",
+	"gem.svg",
+	"dusk.svg",
+	"social.jpg",
+	manifest,
+	"apple-touch-icon.png",
+	...icons.map((icon) => icon.src.slice(2)),
+];
+
+/** A new worker and cache for any change to the page, its bundle or the worker itself. */
+export function siteWorker(read) {
+	const source = readFileSync(join(GAME, "service-worker.js"), "utf8");
+	const assets = {};
+	for (const file of [...SITE_FILES, "dist/main.js"]) {
+		if (file === "social.jpg") continue; // link previews only
+		assets[file] = `sha256-${createHash("sha256").update(read(file)).digest("base64")}`;
+	}
+	const version = createHash("sha256").update(source).update(JSON.stringify(assets)).digest("hex");
+	return `self.shell = ${JSON.stringify({ version, assets })};\n${source}`;
+}
+
+export async function buildSite() {
+	const out = join(ROOT, "dist", "site");
+	rmSync(out, { recursive: true, force: true });
+	await esbuild.build(siteOptions(out));
+	for (const file of SITE_FILES) cpSync(join(GAME, file), join(out, file));
+	writeFileSync(
+		join(out, "sw.js"),
+		siteWorker((file) => readFileSync(join(out, file))),
+	);
+	return out;
+}
 
 // CLI mode only when executed directly (server.mjs imports this module).
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
 	const watch = process.argv.includes("--watch");
 	const dev = process.argv.includes("--dev");
 	if (process.argv.includes("--site")) {
-		const out = join(ROOT, "dist", "site");
-		rmSync(out, { recursive: true, force: true });
-		await esbuild.build(siteOptions(out));
-		for (const file of SITE_FILES) cpSync(join(GAME, file), join(out, file));
+		const out = await buildSite();
 		console.log(`GemRB.js site: ${out}`);
 	} else if (watch) {
 		const ctx = await esbuild.context(gameOptions({ dev }));
