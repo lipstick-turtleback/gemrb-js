@@ -23,8 +23,8 @@
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { GUIFactory } from "../../core/GUI/GUIFactory.js";
-import { registerScriptableControl } from "../../core/GUI/GUIScriptInterface.js";
-import { Label, LabelFlags } from "../../core/GUI/Label.js";
+import { labelFeature, registerScriptableControl } from "../../core/GUI/GUIScriptInterface.js";
+import { Label, LabelFlags, labelCase } from "../../core/GUI/Label.js";
 import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
@@ -604,7 +604,11 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			ctrl = getButton(c, frame, !w.width, services, location);
 		} else if (c.type === CHU_CONTROL.LABEL) {
 			const font = services.getFont?.(c.font) ?? null;
-			const text = services.getString?.(c.textStrRef) ?? "";
+			const authored = services.getString?.(c.textStrRef) ?? "";
+			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
+			// in both cases, often on one page.
+			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
+			const text = mixed ? labelCase(authored) : authored;
 			ctrl = new Label(frame, font, text);
 			ctrl.fontResRef = c.font.toUpperCase();
 			const j = c.justification ?? 0;

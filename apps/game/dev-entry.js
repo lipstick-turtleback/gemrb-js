@@ -4,7 +4,15 @@
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
 
-import { BitOp, GS, IE, LOG_LEVEL, mainLogger } from "@grb/engine";
+import {
+	BitOp,
+	colorStatsFromPortrait,
+	GS,
+	IE,
+	LOG_LEVEL,
+	mainLogger,
+	saveStats,
+} from "@grb/engine";
 import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
@@ -272,6 +280,9 @@ export function devEntryRecipe(eng, opts) {
 export function createDebugMember(eng, { portrait, ...spec }, level = 7) {
 	const pc = eng.createPartyMember({ ...spec, level });
 	pc.setPortrait(portrait);
+	// GUICG13.py:16–38: the colours of the race and the class, which character creation starts from
+	const colors = colorStatsFromPortrait(eng, pc, portrait);
+	if (colors) saveStats(colors, pc);
 	trainMember(eng, pc, spec, level);
 	return pc;
 }

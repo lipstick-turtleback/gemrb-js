@@ -160,6 +160,25 @@ function importerStub(opts = {}) {
 	return { importer, played, loop };
 }
 
+test("music cut off by a film goes on after it, and only then (FILMMUSIC-1)", () => {
+	const { importer, played } = importerStub({
+		openPlaylist: () => playlistText("THEME\n2\nA\nB"),
+	});
+	importer.switchPlayList("THEME.mus", true);
+	importer.hardEnd(); // Interface.cpp:2129–2131
+	importer.start(); // Interface.cpp:2239–2241
+	assert.deepEqual(played, ["THEME/THEMEA", "THEME/THEMEA"], "not '/A'");
+	assert.equal(importer.isCurrentPlayList("THEME.mus"), true);
+	// a second film, in a place whose music had been stopped before
+	importer.hardEnd();
+	importer.hardEnd();
+	importer.start();
+	assert.equal(played.length, 2);
+	assert.equal(importer.isPlaying(), false);
+	importer.switchPlayList("THEME.mus", true);
+	assert.equal(played.length, 3, "and the playlist opens again when it is asked for");
+});
+
 test("OpenPlaylist parses fields per the cpp token walk (cpp:78–137)", () => {
 	const { importer } = importerStub({
 		openPlaylist: () =>

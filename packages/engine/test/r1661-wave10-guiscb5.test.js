@@ -125,11 +125,11 @@ test("W10-GUISB-9: GetSaveTime dispatches on the game family", () => {
 	// BG2/EE: the chapter name from the str_chapter table (GUISAVE.py:26, 90–93)
 	assert.equal(
 		saveTime({ gameType: "bg2ee" }, save, { getString: (r) => `[${r}]`, getGameVar: () => 1 }),
-		"[48007] Day 3",
+		"[48007], Day 3",
 	);
 	assert.equal(
 		saveTime({ gameType: "bg2" }, save, { getString: (r) => `[${r}]`, getGameVar: () => 3 }),
-		"[16205] Day 3",
+		"[16205], Day 3",
 		"chapter 3 → the third table entry",
 	);
 	// BG1: the chapter title strref is 16202 + the CHAPTER0 token (GUISAVE.py:94–97)

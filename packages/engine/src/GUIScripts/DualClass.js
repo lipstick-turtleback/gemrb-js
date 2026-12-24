@@ -36,7 +36,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2EE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
-import { asTitle, getActorClassTitle, getKitRowName } from "./GUICommon.js";
+import { getActorClassTitle, getKitRowName, shareFont } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
 import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
@@ -54,17 +54,13 @@ const TITLE_SKILLS = 11983;
 const TITLE_ALIGN = IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE;
 
 /**
- * Port deviation (rule 25; DUALNAMES-1, TITLECASE-1): in GUIREC:5 of BG2:EE the class stands 3 pixels
- * lower than the name, in another font, and the title begins with a small letter. The Record page, which
- * shows the same pair, has one font on one line.
+ * Port deviation (rule 25; DUALNAMES-1): in GUIREC:5 of BG2:EE the class stands 3 pixels lower than the
+ * name, in another font. The Record page, which shows the same pair, has one font on one line.
  */
 function alignNames(window) {
-	const [title, name, klass] = [0x0fffffff, 0x10000008, 0x10000009].map((id) =>
-		window.getControl(id),
-	);
-	title?.setText(asTitle(title.text));
+	const [name, klass] = [0x10000008, 0x10000009].map((id) => window.getControl(id));
 	if (!name || !klass) return;
-	if (klass.font) name.setFont(klass.font);
+	shareFont(name, klass);
 	const { x, y } = klass.frame;
 	klass.setFrame(new Region(x, Math.min(y, name.frame.y), klass.frame.w, klass.frame.h));
 }

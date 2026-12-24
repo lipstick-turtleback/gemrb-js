@@ -23,6 +23,7 @@ import {
 	isBG1,
 	isBG2,
 	isBG2Demo,
+	isBG2EE,
 	isBG2OrEE,
 	isBGEE,
 	isIWD1,
@@ -42,6 +43,7 @@ import {
 	isDualSwap,
 	isMultiClassed,
 	setCurrentDateTokens,
+	shareFont,
 	updateMageSchool,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
@@ -140,6 +142,8 @@ function openInformationWindow(actor, services) {
 
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
+	if (isBG2EE(services))
+		shareFont(information.getControl(0x10000000), information.getControl(0x10000018));
 	set(0x10000005, text(stats.BestKilledName));
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);

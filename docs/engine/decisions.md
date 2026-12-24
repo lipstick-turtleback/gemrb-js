@@ -481,3 +481,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - The front keeps upstream's pace. IESDP describes the EE's as "speed" ticks for the whole way; the classic spells already look right here, and both kinds should move alike.
 - **2026-12-24 · A black tile is black, not a hole (BLACKTILE-1).** [Where](mechanics/presentation/map-rendering.md).
   - Clearing the world to an opaque black would have hidden the defect as well, but also every tileset whose page is really missing. The tile itself carries the meaning, so it is answered there.
+- **2026-12-24 · Lower-case labels get their capitals where window files are read (LABELCASE-1).** [Rule](mechanics/interface/records-and-names.md)
+  - One rule instead of a patch per page. Texts with any capital stay as they are written, so sentences and the pages of other games do not change.
+- **2026-12-24 · A save is labelled with its own chapter (SAVECHAPTER-1).** The label is read from the save's variables, once per save, when its row is first shown.
+- **2026-12-24 · Music goes on after a film (FILMMUSIC-1).** The playlist starts from its first piece, as upstream means it to. Going on from the very second would need the sound card's position and a second way to start.

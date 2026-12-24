@@ -125,7 +125,7 @@ test("GUISAVE scrolls existing slots and reuses the selected slot on overwrite",
 	// GUISAVE.py:89 — SetVarAssoc puts the position in the shared TopIndex (CHU-81).
 	assert.equal(getGuiDictionary().get("TopIndex"), 3);
 	assert.equal(window.getControl(0x10000008).text, "Slot 3");
-	assert.equal(window.getControl(0x10000010).text, "48007 Day 3");
+	assert.equal(window.getControl(0x10000010).text, "48007, Day 3");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
 
 	scrollbar.setValue(1);

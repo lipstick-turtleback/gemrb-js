@@ -57,6 +57,7 @@ export class MUSImporter extends MusicMgr {
 		this.playing = false; // Playing (:29)
 		this.plName = ""; // PLName (:30)
 		this.plNameNew = ""; // PLNameNew (:31)
+		this.plInterrupted = ""; // port addition (FILMMUSIC-1)
 		this.plPos = 0; // PLpos (:32)
 		this.plNext = -1; // PLnext (:33)
 		/** @type {PLString[]} */
@@ -197,6 +198,13 @@ export class MUSImporter extends MusicMgr {
 	start() {
 		if (this.playing) return; // :143
 		if (this.playlist.length === 0) return; // :144
+		if (!this.plName) {
+			if (!this.plInterrupted) {
+				Log(LogLevel.MESSAGE, "MUSImporter", "Start: no music was interrupted, so none goes on");
+				return;
+			}
+			this.plName = this.plInterrupted; // FILMMUSIC-1
+		}
 		this.plPos = 0; // :145
 		if (this.playlist[this.plPos].PLLoop) {
 			// :146–151 — loop target: first entry whose file matches the loop tag
@@ -232,6 +240,9 @@ export class MUSImporter extends MusicMgr {
 
 	/** HardEnd (MUSImporter.cpp:175–181). */
 	hardEnd() {
+		// Port deviation (rule 25; FILMMUSIC-1): keep the name of a playlist cut off in the middle, so that
+		// start() can go on with it. Upstream clears it, looks for "/A" after every film and stays silent.
+		this.plInterrupted = this.playing && this.plNext !== -1 ? this.plName : "";
 		this.#musicLoop()?.stop?.(); // :175
 		this.playing = false; // :176
 		this.plName = ""; // :177

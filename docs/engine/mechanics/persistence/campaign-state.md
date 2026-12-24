@@ -19,7 +19,7 @@ and finally a dialog action about to start near the leader `8`. `-1` means a
 seam was missing: no GameControl (`:471`), no Game (`:481`) or no current
 area (`:491`). A party with no leader is _not_ such a seam upstream —
 `game->GetPC(0, true)->Pos` at `:537` is an unchecked dereference, so the
-port's fourth `-1` (`SaveGameIterator.js:173–175`, GEM_ERROR on a null
+port's fourth `-1` (`SaveGameIterator.js:200–202`, GEM_ERROR on a null
 leader) is its own rule-12 addition, not an oracle branch.
 The party loop walks the roster **backwards** (`while (i--)`), so the last
 member decides first when two conditions collide.
@@ -66,7 +66,7 @@ Two things about the ordering are easy to get wrong. `PruneQuickSave` runs
 aged and deleted the previous one — the party can lose a quicksave to a save
 that never happened. And with the switch on, a slot whose `savegame.2da`
 column 1 is `0` trips upstream's `assert(qsave)` (`:585`), which the port turns
-into a logged refusal (`SaveGameIterator.js:281–290`, rule 12). Upstream's shift
+into a logged refusal (`SaveGameIterator.js:308–317`, rule 12). Upstream's shift
 loop also reads `myslots[i]` with `i == size` — an out-of-bounds read on its own
 vector at `:377` — which the port does not reproduce (it shifts the entries it
 has); the deviation is recorded in the method's own comment.

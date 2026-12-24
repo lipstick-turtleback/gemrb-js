@@ -17,7 +17,9 @@ have seven race buttons at controls 2–8 and Back at control 10
 race, class and kit, alignment, abilities, skills, appearance, and name.
 Import and biography are separate options. The class screen filters options
 through `clsrcreq.2da` by race and records the class and kit before deriving
-levels. Alignment uses the class or kit's permitted choices from
+levels. The kit screen asks the same table for the row of the kit, so only a dwarf
+may be a dwarven defender (KITRACE-1; upstream asks for the shown name and never
+finds a row, `GUICG22.py:114–120,155`). Alignment uses the class or kit's permitted choices from
 `ALIGNMNT.2DA`. The protagonist's alignment row in `repstart.2da`
 supplies starting reputation in whole points, which `SetReputation` stores as
 tenths of a point (`value × 10`). Imported characters take the early finalize path,

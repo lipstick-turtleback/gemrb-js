@@ -61,6 +61,14 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 		await loadDebugSave(eng, root, recipe.id);
 		const after = snapshotGame(eng, recipe);
 
+		// Colours as character creation gives them: by race and class, not one set for everybody.
+		if (recipe.party.includes("Brogan") && recipe.party.includes("Aelis")) {
+			const skin = (name) =>
+				eng.game.pcs.find((pc) => pc.getName() === name).getBase(IE.IE_SKIN_COLOR) & 0xff;
+			const row = eng.gameData.loadTable("racecolr");
+			assert.equal(skin("Brogan"), Number(row.queryField("SKIN", "DWARF")), recipe.id);
+			assert.equal(skin("Aelis"), Number(row.queryField("SKIN", "HUMAN")), recipe.id);
+		}
 		// The moment is the one asked for, not merely one that came back.
 		assert.equal(before.area, recipe.area, recipe.id);
 		assert.equal(before.gold, recipe.gold ?? 1000, recipe.id);

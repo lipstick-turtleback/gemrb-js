@@ -858,5 +858,10 @@ export function gameControlView() {
 	return getScriptingView("GC", 0);
 }
 
-/** A page title that begins with a capital, as those of the other pages do (port addition, TITLECASE-1). */
-export const asTitle = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/**
+ * Port deviation (rule 25; NAMEFONT-1): on several pages of BG2:EE a character's name is in another font than
+ * the class beside it. The Record page has both in the small-caps one, and so do these.
+ */
+export function shareFont(name, klass) {
+	if (name && klass?.font) name.setFont(klass.font);
+}

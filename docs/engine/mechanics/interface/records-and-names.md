@@ -138,7 +138,12 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   - `Video.spriteCover` resizes it with a Catmull-Rom filter until the opening is covered and cuts what is over, half on each
     side: 1 to 15 pixels.
 - **The Dual-class page** has the name and the class on one line and in one font, as on the Record page (DUALNAMES-1).
-- **Page titles** begin with a capital. The files write "dual-class" and "appearance" (TITLECASE-1).
+- **Information and Level Up** have the name in the font of the class below it, as the Record page (NAMEFONT-1).
+- **Labels written in lower case** ("information", "level up", "ambient volume") are drawn as the others, with
+  capitals: some 90 labels of the text file have none, often beside others that do. The rule is one function,
+  `labelCase` in `Label.js`, used where the window files are read. The first word, the last and all of four letters
+  or more get a capital (LABELCASE-1, which replaces TITLECASE-1).
+- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1).
 
 ## Two colours of BG2:EE pages
 

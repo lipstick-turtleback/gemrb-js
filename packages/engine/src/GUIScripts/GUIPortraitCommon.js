@@ -16,6 +16,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
+import { labelCase } from "../core/GUI/Label.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { RESOURCE_DIRECTORY, roll } from "../core/Interface.js";
@@ -40,7 +41,6 @@ import {
 	isIWD2,
 	usesBG2GUI,
 } from "./GameCheck.js";
-import { asTitle } from "./GUICommon.js";
 // :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
 import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 import { setPortrait } from "./PortraitFrames.js";
@@ -146,6 +146,9 @@ function load(svc, portraitModification) {
 		if (usesBG2GUI(svc)) {
 			positionCharGenWin(AppearanceWindow, undefined, isBG2EE(svc) ? 0 : -6); // CGPOS-1
 			AppearanceWindow.getControl(7)?.setText("");
+			// Port deviation (rule 25; CGTITLE-1): in capitals, as RACE, CLASS and the other pages
+			const title = AppearanceWindow.getControl(0x10000003);
+			if (isBG2EE(svc)) title?.setText(title.text.toUpperCase());
 		} else if (isIWD2(svc)) {
 			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
 			positionCharGenWinIwd2(AppearanceWindow);
@@ -440,7 +443,7 @@ function portraitCustomPress() {
 	if (isBG2EE(svc))
 		window
 			.getControl(InGUIRECMode ? 0x10000009 : 0x1000000a)
-			?.setText(asTitle(svc.getString(11961)));
+			?.setText(labelCase(svc.getString(11961)));
 	const buttonDone = window.getControl(WindowButtonPosition.CustomDone);
 	buttonDone?.setText(svc.getString(11973));
 	buttonDone?.makeDefault(); // MakeDefault

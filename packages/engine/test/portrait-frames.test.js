@@ -2,10 +2,10 @@
 // The big portraits of BG2:EE fill their painted frames (PORTFILL-1, RECPORTRAIT-1, CGPORTRAIT-1).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { labelCase } from "../src/core/GUI/Label.js";
 import { Region } from "../src/core/Region.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
-import { asTitle } from "../src/GUIScripts/GUICommon.js";
 import {
 	PORTRAIT_BORDER,
 	PORTRAIT_OPENINGS,
@@ -128,6 +128,6 @@ test("SpriteCover keeps what is clear and mixes no colour from it", () => {
 });
 
 test("a page title begins with a capital (TITLECASE-1)", () => {
-	assert.equal(asTitle("dual-class"), "Dual-class");
-	assert.equal(asTitle(""), "");
+	assert.equal(labelCase("dual-class"), "Dual-Class");
+	assert.equal(labelCase(""), "");
 });
