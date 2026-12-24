@@ -4,15 +4,7 @@
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
 
-import {
-	BitOp,
-	colorStatsFromPortrait,
-	GS,
-	IE,
-	LOG_LEVEL,
-	mainLogger,
-	saveStats,
-} from "@grb/engine";
+import { colorStatsFromPortrait, IE, LOG_LEVEL, mainLogger, saveStats } from "@grb/engine";
 import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
@@ -302,7 +294,6 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 		);
 		return false;
 	}
-	eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 	const party = debugMode
 		? DEBUG_PARTY.map((member) => createDebugMember(eng, member))
 		: [eng.createPartyMember({ ...PROVISIONAL_FIGHTER })];

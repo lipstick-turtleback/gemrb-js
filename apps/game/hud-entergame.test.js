@@ -15,6 +15,7 @@ import {
 	GEM_KEY,
 	GEM_MB,
 	GEM_MOD,
+	GS,
 	getAudioPlayback,
 	getDraggedItem,
 	getSaveGameIterator,
@@ -259,6 +260,9 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		},
 	});
 	assert.ok(hud);
+	// LOGOPEN-2: check the actual text area after MessageWindow.py:218–225 applies the size.
+	assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+	assert.ok(hud.msgWin.getControl(1).frame.h >= 5 * 22, "room for five lines of log text");
 	// Interface::StartGameControl (Interface.cpp:707) — this fixture enters no game through QF_ENTERGAME
 	viewAddAlias(eng.control, "GC", 0, true);
 	video.setEventMgr(hud.events);

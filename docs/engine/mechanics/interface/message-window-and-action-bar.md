@@ -21,7 +21,10 @@ resize law below, not the CHU/geometry code.
   dialog-size bits are self-maintaining. The script never touches the text
   area: whatever re-clipping happens is the authored `ResizeAll`/`ResizeVertical`
   autoresize flags doing it (see below).
-- A new campaign opens SMALL; saved games restore the flag; a dialogue expands
+- Upstream starts at SMALL. In the port, `loadCampaignTemplate` calls `openLogOfNewGame`
+  for the Enhanced Editions, raising SMALL to MEDIUM for five lines (LOGOPEN-1).
+  Both character creation and the development party keep this choice (LOGOPEN-2).
+  Saved games restore their own size, including SMALL. A dialogue expands
   to LARGE and the pre-dialogue size is restored afterwards (`MTARestoreSize` is
   set at `MessageWindow.py:238` and consumed at `:231–233`). **The restore needs
   the LARGE bits to survive the dialogue's end**: `GUIWORLD.OnDialogueChange`
@@ -54,7 +57,7 @@ resize law below, not the CHU/geometry code.
   (`Button.cpp:690–724`), so a press just runs the OnPress handler.
 
 - `GameState.ControlStatus` defaults to 0 (`Game.h:262`) — no dialog flag at
-  boot, so the pane starts SMALL. `GUIWORLD.OnDialogueChange` sets
+  boot, before the campaign or save supplies its flags. `GUIWORLD.OnDialogueChange` sets
   `GS_DIALOG` (`GUIWORLD.py:52–53`); `MessageWindow.py:237` maps
   `(GSFlags & GS_DIALOG) != 0` to `GS_LARGEDIALOG` (6) and `SetMWSize` grows
   the window (BG2 demo: 1024×110 → 1024×237, text area 642×223). GS flag
@@ -83,7 +86,7 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:922`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:920`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (rule 25; HUDPACK-1).** Where `GUIW10` is installed, the port takes it at every size

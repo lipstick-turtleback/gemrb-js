@@ -5250,8 +5250,11 @@
 			"target": "packages/engine/src/GUIScripts/MessageWindow.js",
 			"status": "verified",
 			"round": 2218,
-			"notes": "SAVETEXT-1, NAMECOLOR-1, LOGROWS-1, LOGSLIDE-1, LOGOPEN-1, TALKGREY-1, TALKTOP-1, PALTURN-1",
+			"notes": "SAVETEXT-1, NAMECOLOR-1, LOGROWS-1, LOGSLIDE-1, LOGOPEN-1, LOGOPEN-2, TALKGREY-1, TALKTOP-1, PALTURN-1",
 			"tests": [
+				"apps/game/dev-entry.test.js",
+				"apps/game/hud-entergame.test.js",
+				"packages/engine/test/gui-message-window.test.js",
 				"packages/engine/test/r2218-message-log.test.js"
 			]
 		},
