@@ -4,12 +4,12 @@
 // box.y −= elevation; SetBBox(box); each IE_MIRRORIMAGES entry expands by the BBox copy
 // offset 3·Orientd[MirrorImageLocation[i]]; STATE_BLUR expands by BBox offset
 // −3·trunc(Orientd[face]·movementRate/20); each vfxQueue entry expands by its drawingRegion,
-// with r.y −= BBox.h when IE_VVC_HEIGHT; the result becomes drawingRegion.
+// raised by the middle of the body when IE_VVC_HEIGHT (upstream: BBox.h; BODYMIDDLE-1); the result becomes drawingRegion.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE_VVC } from "../src/core/ScriptedAnimation.js";
-import { Actor, IE } from "../src/index.js";
+import { Actor, Color, IE, Region } from "../src/index.js";
 
 const OrientdX = [0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9, 10, 9, 7, 4];
 const OrientdY = [10, 9, 7, 4, 0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9];
@@ -114,20 +114,48 @@ test("r1576: STATE_BLUR — trunc division by 20, offset −3·blur (:8638–864
 	);
 });
 
-test("r1576: vfxQueue — HEIGHT flag subtracts BBox.h from the overlay region (:8650–8658)", () => {
+test("r1576: vfxQueue — the HEIGHT flag raises the overlay region by half the body, not all of it (:8650–8658, BODYMIDDLE-1)", () => {
 	const vvcNoH = { SequenceFlags: 0, drawingRegion: () => ({ x: 90, y: 190, w: 50, h: 50 }) };
 	const vvcH = {
 		SequenceFlags: IE_VVC.HEIGHT,
-		drawingRegion: () => ({ x: 95, y: 195, w: 20, h: 20 }),
+		drawingRegion: () => ({ x: 95, y: 185, w: 20, h: 20 }),
 	};
 	const a = mkActor({ anim: [part(0, 0, 10, 10)], vfx: [vvcNoH, vvcH] });
 	a.updateDrawingRegion();
-	// BBox: 100,200,10,10. vvcNoH 90,190,50,50 → union x 90..140, y 190..240. vvcH: y 195−10 = 185, 20×20 → y 185..205.
-	// Final: x 90, y 185, w 50, h 55.
+	// BBox: 100,200,10,10. vvcNoH 90,190,50,50 → union x 90..140, y 190..240. vvcH: y 185−5 = 180, 20×20 → y 180..200
+	// (the box is 10 high and there is no standing frame, so the middle is 5; upstream: 175).
+	// Final: x 90, y 180, w 50, h 60.
 	const dr = a.drawingRegion();
 	assert.deepEqual(
 		{ x: dr.x, y: dr.y, w: dr.w, h: dr.h },
-		{ x: 90, y: 185, w: 50, h: 55 },
-		"HEIGHT → r.y −= BBox.h (:8656)",
+		{ x: 90, y: 180, w: 50, h: 60 },
+		"HEIGHT → r.y −= the middle of the body",
 	);
+});
+
+test("Blur: the figure stays readable and its copies fade away behind it (BLURTRAIL-1)", () => {
+	for (const [face, order] of [
+		[14, [3, 2, 1, 0]], // the copies are behind: the farthest first
+		[5, [0, 1, 2, 3]],
+	]) {
+		const a = mkActor({ anim: [part(10, 20, 30, 40)], blur: true, face });
+		a.updateDrawingRegion();
+		const drawn = [];
+		a.drawActorSprite = (at, _flags, _parts, tint) => drawn.push([at.x, tint.a]);
+		const draw = () =>
+			a.draw(new Region(0, 0, 800, 600), new Color(255, 255, 255, 255), new Color(255, 255, 255, 255), 0);
+		draw();
+		const step = Math.trunc((OrientdX[face] * 9) / 20);
+		const alpha = [175, 105, 70, 35];
+		assert.deepEqual(
+			drawn,
+			order.map((k) => [100 - k * step, alpha[k]]),
+			`face ${face}`,
+		);
+		// somebody who fades from sight does so under Blur as well
+		drawn.length = 0;
+		a.Modified[IE.IE_TRANSLUCENT] = 192;
+		draw();
+		assert.equal(Math.max(...drawn.map(([, alpha]) => alpha)), 63);
+	}
 });

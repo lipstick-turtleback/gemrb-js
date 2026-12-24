@@ -313,6 +313,14 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   top edge of the field. `centreLine` sets the top margin to half of what the line leaves free, when the font or
   the height changes. A field with a caret point of its own, or with room for three lines, keeps upstream's way.
 
+- **The steps of a slider in BG2:EE** are spread over the painted bar. The files give the steps of older, narrower art: full volume
+  stood at 57% of the bar, and the highest feedback level lay beyond its end. Port deviation (rule 25; SLIDERSPAN-1),
+  `sliderStep` in `ChuMeasures.js`.
+- **A click on a slider** moves the middle of the knob to the nearest step. Port deviation (rule 25; SLIDERNEAR-1): `Slider.cpp:75`
+  adds the width of a step to an index and so never takes the step on the right.
+- **The Sound page of BG2:EE** has the button "Character Sounds" below its sliders. The file puts it on the first line of the
+  description (SOUNDPAGE-1, `arrangeSoundPage` in `GUIOPT.js`).
+
 ## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 
 The minimap window's control is a `MapControl` (`IE_GUI_MAP`, created in code, never from a

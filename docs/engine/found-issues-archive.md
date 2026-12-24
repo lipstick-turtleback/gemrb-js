@@ -8,7 +8,53 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
-## 2026-12-24T22:00Z · What the first release pictures showed
+## 2026-12-24T19:20Z · What the spell strips showed
+
+Fifty spell fights drawn as twelve moments each and looked at one by one.
+
+| ID | Sev | Subsystem · port location | Oracle | Finding |
+| --- | --- | --- | --- | --- |
+| TINTALPHA-1 | P2 | drawing · `SDLSurfaceSprite2D.js` `shadePalette` | `SDLSurfaceSprite2D.cpp:176–178` | Port deviation (rule 25): the alpha of a tint replaced the alpha of the palette, so art with soft edges that takes the light of the area had a solid black ground (Writhing Fog, `WRITHING.BAM`). The two are multiplied now, as for sprites without a palette. Test: `r2186-palette-block.test.js`. **fixed** |
+| BLURTRAIL-1 | P3 | creatures · `Actor.js` `draw` | `Actor.cpp:8696–8700` | Port deviation (rule 25): a blurred creature and its three copies were equally faint, so nobody could tell who stood there. The figure stays readable and each copy is fainter than the one before. Test: `r1576-actor-drawingregion.test.js`. **fixed** |
+
+## 2026-12-24T18:40Z · Quitting, then playing on
+
+| ID | Sev | Subsystem · port location | Oracle | Finding |
+| --- | --- | --- | --- | --- |
+| ONEENGINE-1 | P1 | host · `apps/game/restart.js`, `main.js` `startOver` | `Interface.cpp:821–843, 2476–2496` | Quit in a running game, then Quit in the main menu, left a black page: the frame loop never looked at the end of the engine. "Continue" and a second game started a new engine beside what was left of the old one. A page now holds one engine and is replaced when a game ends (owner request). Test: `restart.test.js` |
+| LOADFREEZE-1 | P1 | host · `apps/game/main.js` frame loop, `gui-window.js` `holdWorld` | `GUILOAD.py:107–151`, `Interface.cpp:832–843` | Loading a save from a running game did nothing: the confirmed load waits for a timer of the frame loop, and the page stopped that loop while the list was open. Without the stop, the list in Options loaded into the old engine beside the page's old world, and after a death the loop threw until it gave up. A load now opens a new page, only the windows are drawn after a game has ended, and the lists of the bar hold the game still by the engine's own pause. After a death nobody is asked about a game that will be lost: the page answered for the game control the engine had put away. Test: `hud-entergame.test.js`, `restart.test.js` |
+| LIGHTROUND-1 | P3 | projectiles · `Light.js` `createLight` | `Light.cpp:39–60` | Port deviation (rule 25): the glow of a projectile whose light is as high as wide (`BGLRY`, `LIGHTCHA`) was an hourglass with an edge cut straight, because the points of a circle come in another order than those of an ellipse. Test: `batch12-light.test.js` |
+
+## 2026-12-24T17:00Z · Margins, the Sound page and one's own portraits
+
+Owner requests and what the pictures showed. Measured in the window art. Tests: `chu-text-placement.test.js`, `gui-controls.test.js`.
+
+| ID           | Sev | Subsystem · port location                                | Oracle                         | Finding                                                                                                                                                                                         |
+| ------------ | --- | -------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TEXTMARGIN-1 | P3  | windows · `ChuMeasures.js`, `CHUImporter.js`             | `CHUImporter.cpp:259–285`      | Port deviation (rule 25): 40 text areas of BG2:EE begin 1 to 20 pixels from their painted frame, each page differently. All keep 10 pixels on the left and 8 at the top now. Replaces TEXTTOP-1 |
+| SOUNDPAGE-1  | P3  | options · `GUIOPT.js` `arrangeSoundPage`                 | `GUIOPT.py:208–282`            | Port deviation (rule 25): the button "Character Sounds" stood on the first line of the description                                                                                              |
+| PORTTEXT-1   | P3  | portraits · `GUIPortraitCommon.js` `arrangeCustomPage`   | `GUIPortraitCommon.py:339–406` | Port deviation (rule 25): the page for portraits of one's own squeezed its explanation into small letters beside an empty list                                                                  |
+| PORTNOW-1    | P4  | portraits · `GUIPortraitCommon.js` `portraitCustomPress` | `GUIPortraitCommon.py:372–377` | Port deviation (rule 25): the page for one's own portraits in the game had two empty frames; it shows the portrait in use now, as character creation does. Test: `gui-portrait-window.test.js`  |
+| SLIDERSPAN-1 | P3  | options · `ChuMeasures.js` `sliderStep`                  | `CHUImporter.cpp:170–202`      | Port deviation (rule 25): full volume stood at 57% of its bar, and the highest feedback level would have been beyond the end                                                                    |
+| SLIDERNEAR-1 | P3  | controls · `Slider.js` `setPositionFromPoint`            | `Slider.cpp:56–81`             | Port deviation (rule 25): upstream adds the width of a step to an index, so the knob never went to the nearer step on the right                                                                 |
+
+## 2026-12-24T15:58Z · Fire with black edges, and effects in the wrong place
+
+Owner reports on the release pictures `fight-3` and `spell-fireball`. Audits: [unblended pictures](archive/audits/audit-unblended-projectiles-2026-12-24.md) and
+[where effects stand](archive/audits/audit-effect-placement-2026-12-24.md).
+
+| ID             | Sev | Subsystem · port location                                                             | Oracle                                                                                      | Finding                                                                                                                                                                                                                                                                                                                                |
+| -------------- | --- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STANDINBLEND-1 | P2  | projectiles · `ProjectileServer.js` `STAND_INS_OF_LIGHT`                              | `ProjectileServer.cpp:127–194`, `unhardcoded/bg2ee/*.pro`                                   | Port deviation (rule 25): five of GemRB's stand-in records show light painted on black and do not ask for blending, so the black was drawn. Monsters' scorchers were dark patches. Test: `stand-in-projectiles.test.js`                                                                                                                |
+| DMGTYPES-1     | P2  | damage · `Actor.js` `applyDamageTable`                                                | `Actor.cpp:1785–1803`, `:2432–2502`                                                         | Port deviation (rule 25): the Enhanced Edition's `dmgtypes.2da` names the flash of a hit, and upstream does not read it. Its own fire turned grey with black edges and ended in white blobs; cold was a recolored flame. Test: `r1334-actor-statics.test.js`                                                                           |
+| BODYMIDDLE-1   | P2  | effects · `Actor.js` `bodyMiddle`, `addAnimation`; `handlers.js` `fxPlayVisualEffect` | `Actor.cpp:2325`, `:8656`, `:8723`, `:8848`, `Map.cpp:1113`                                 | Port deviation (rule 25): effects that follow the height of their bearer were lifted by the box around body and weapon (62 to 138 pixels for people of one size), where the art is painted around the middle of the body. Those left on the map stood at the feet. Tests: `effect-height.test.js`, `r1576-actor-drawingregion.test.js` |
+| SPELLHIT-1     | P3  | effects · `handlers.js` `fxVisualSpellHit`                                            | `FXOpcodes.cpp:4632`                                                                        | Port deviation (rule 25): 45 pixels were added to spell hits that have a height of their own or stand on the ground. Test: `fxopcodes.test.js`                                                                                                                                                                                         |
+| SPARKTRAIL-1   | P2  | particles · `Particles.js`, `Projectile.js`, `Map.js` `sparkle`                       | `Projectile.cpp:1820`, `:2019`, `Particles.cpp:46`, `:140–157`, `:212`, `Map.cpp:3330–3380` | Port deviation (rule 25): the sparks of projectiles hung away from the flight, beside their column, as rows of white dots for seven seconds; orange ones were black. Tests: `batch19-particles.test.js`, `r1861-projectile-prose.test.js`                                                                                              |
+| LIGHTSPOT-1    | P3  | projectiles · `Projectile.js` `drawTravel`                                            | `Projectile.cpp:1968`, `:2098`                                                              | Port deviation (rule 25): the glow below a projectile was drawn through the palette of its sparks, as a small green or yellow ring. Test: `projectile-draw.test.js`                                                                                                                                                                    |
+| SHADOWBLEND-1  | P3  | projectiles · `Projectile.js` `drawTravel`                                            | `Projectile.cpp:1981–1984`                                                                  | Port deviation (rule 25): a projectile's shadow was drawn before the record's blending was applied, so the glow under a chromatic orb was a black disk. Test: `projectile-draw.test.js`                                                                                                                                                |
+| MASKALPHA-1    | P1  | drawing · `SDL20Video.js` `blitSpriteNativeClipped`                                   | `SDL20Video.cpp:418–428`                                                                    | Port deviation (rule 25): after one half-transparent sprite behind a wall mask, all others behind a mask were as transparent. With one creature in a Resilient Sphere, both parties faded from sight. Test: `sdl20-video.test.js`                                                                                                      |
+
+## 2026-12-24T15:18Z · What the first release pictures showed
 
 Audit: [the first full set](archive/audits/audit-release-pictures-2026-12-24.md). The tests are in `release-picture-fixes.test.js`, except where another is named.
 
@@ -21,7 +67,7 @@ Audit: [the first full set](archive/audits/audit-release-pictures-2026-12-24.md)
 | NAMEFONT-1    | P4  | records · `GUICommon.js` `shareFont`                                                               | n/a (window files)                                             | Port deviation (rule 25): on Information and Level Up the name had another font than the class                                                                                                                                                |
 | CGTITLE-1     | P4  | character creation · `GUIPortraitCommon.js`                                                        | n/a (text file)                                                | Port deviation (rule 25): "appearance" was the only page title without capitals. Picture: `create-portrait`                                                                                                                                   |
 
-## 2026-12-24T19:30Z · Fire and clouds that were not seen
+## 2026-12-24T15:10Z · Fire and clouds that were not seen
 
 Found while preparing the release check's spell scenes. Audit: [custom explosions](archive/audits/audit-custom-explosions-2026-12-24.md).
 
@@ -30,7 +76,7 @@ Found while preparing the release check's spell scenes. Audit: [custom explosion
 | EXPLCUSTOM-1 | P2  | projectiles · `ProjectileServer.js` `readCustomExplosion`, `Projectile.js` `spawnChild`, `createJoinedAnimation` | `PROImporter.cpp:124–132`, `ProjectileServer.cpp:147–190` | Port deviation (rule 25): 42 projectiles of BG2:EE bring their explosion's pictures themselves (type 254), and upstream misreads the fields. Fireballs had no flames, and Cloudkill, Death Fog, Horrid Wilting and others showed nothing. Test: `custom-explosions.test.js` |
 | BLACKTILE-1  | P2  | tilesets · `TISImporter.js` `#isBlack`                                                                           | `TISImporter.cpp:88–135`                                  | Port deviation (rule 25): page -1 means a black tile, and it was drawn as nothing. Flames, clouds and glows were cut off along its edges. 90,260 cells in 281 of the 400 area maps have such a tile. Test: `tis.test.js`                                                    |
 
-## 2026-12-24T16:05Z · Portraits in their frames
+## 2026-12-24T14:25Z · Portraits in their frames
 
 Found by the owner on pictures of character creation and of the Appearance page. All nine frames were measured then.
 
@@ -41,7 +87,7 @@ Found by the owner on pictures of character creation and of the Appearance page.
 | DUALNAMES-1  | P4  | dual-class · `DualClass.js` `alignNames`                  | `DualClass.py:107–109`   | Port deviation (rule 25): the class stood 3 pixels lower than the name and in another font. Test: `gui-dualclass.test.js`                                                                                                                                                                    |
 | TITLECASE-1  | P4  | dual-class, custom portraits · `GUICommon.js` `asTitle`   | n/a (window files)       | Port deviation (rule 25): the titles "dual-class" and "appearance" began with a small letter. Test: `portrait-frames.test.js`                                                                                                                                                                |
 
-## 2026-12-24T15:40Z · A blurred world with sharp text on
+## 2026-12-24T13:20Z · A blurred world with sharp text on
 
 Found by the owner playing; the second one by the release check, which plays without sound.
 

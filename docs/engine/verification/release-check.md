@@ -1,23 +1,26 @@
-# Release check — a hundred pictures, looked at once per release
+# Release check — pictures looked at once per release
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 99 named moments of BG2:EE and draws each one into
+`npm run release:check` sets up 149 named moments of BG2:EE and draws each one into
 [`_release_pictures_/`](../../../_release_pictures_/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
 
-There are two sets:
+There are three sets:
 
 - **windows**: every window of the game in the states a player meets, from the menu and character creation to
   shops, options and the dead member's inventory.
 - **gameplay**: places by day and night, talk, spells, and fights with random foes and gear.
+- **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
+  kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
+  fight, 0.3 to 7.5 seconds after the order.
 
 ## Use
 
 | What                            | Command                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------- |
-| Everything, about 27 minutes    | `npm run release:check`                                                      |
+| Everything, about 50 minutes    | `npm run release:check`                                                      |
 | One set                         | `npm run release:check -- windows`                                           |
 | Some scenes                     | `npm run release:check -- temple "cast-*"`                                   |
 | What there is                   | `npm run release:check -- --list`                                            |
@@ -50,8 +53,8 @@ then stays, so git shows only real changes.
 ## Add or change a scene
 
 Scenes are in [`release-scenes.mjs`](../../../tools/release-scenes.mjs): a name, a title, a save and steps. A step is
-one of `key`, `click`, `right`, `mouse`, `wheel`, `drag`, `type`, `hold`, `play` (milliseconds of game time) and `run`
-(a function in the page). Take the picture, look at it, and commit both files the tool writes: the picture
+one of `key`, `click`, `right`, `mouse`, `wheel`, `drag`, `type`, `hold`, `play` (milliseconds of game time), `talk`
+(answers whoever speaks to the party, because a conversation stops the fight behind it) and `run` (a function in the page). Take the picture, look at it, and commit both files the tool writes: the picture
 and the setup beside it. [`release-check.test.js`](../../../scripts/release-check.test.js) runs with
 `npm test` and fails when a scene and its committed setup are no longer the same.
 

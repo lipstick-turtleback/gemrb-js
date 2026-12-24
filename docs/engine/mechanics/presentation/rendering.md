@@ -120,7 +120,7 @@ The shade is per pixel (`core/Video/Pixels.h` `ShaderGreyscale` `:127–134`, `S
 **8-bit sprites** take those two shaders through their _palette_
 (`SDLSurfaceSprite2D::ShadePalette`, `.cpp:163–188`), once per entry, and the three
 modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
-(`buffer[i].a = tint.a`), then `GREY` else `SEPIA`. So a greyed, tinted sprite is
+(`buffer[i].a = tint.a` upstream; the port multiplies, see TINTALPHA-1 below), then `GREY` else `SEPIA`. So a greyed, tinted sprite is
 `grey((tint·c)>>8)`, not `tint·grey(c)` — the two differ where the shifts truncate (entry 7
 with a 200 tint: 1 versus 0). Entry 0 has its own law (`:166–168`): `buffer[0]` is copied
 verbatim, and then `startIndex = HasColorKey ? 1 : 0` decides whether the loop runs over it.
@@ -131,6 +131,9 @@ key pixels before the palette is consulted, so the two facts are independent. A 
 so an opaque entry 0 does get tinted and greyed there. The shaded palette is a
 _twin_ (`shadedPalette`), and `NeedToReshade` (`:195–198`) re-shades when the flags, the
 tint or the palette version change — so the next plain blit is in colour again.
+Port deviation (rule 25; TINTALPHA-1): upstream writes the tint's alpha over the entry's own (`:176–178`), which gave
+art with soft edges a solid black ground as soon as the light of the area tinted it (`WRITHING.BAM`). The port multiplies
+the two, as SDL does for sprites without a palette. Test: `r2186-palette-block.test.js`.
 [`rendering.grey-palette.test.js`](../../../tests/presentation/rendering.grey-palette.test.js)
 pins all of that as pixels: 85/70 for GREY, (106,85,53)/(91,70,38) for SEPIA, the (1)
 versus (0) order probe, the key, and the colours returning.
@@ -260,6 +263,10 @@ The outline is a picture too, made at twice the size:
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
 empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
 into a cleared area replaces instead of blending.
+
+That scratch picture is one texture for everything drawn behind a mask, and its transparency is set for every sprite. Port
+deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:418–428` sets it for half-transparent sprites only and never takes it
+back, so after one of them all creatures behind walls were as transparent.
 
 Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
 with every combination, at both densities, enlarged frames included. The outline changes nothing measurable (54 to

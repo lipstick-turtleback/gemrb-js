@@ -22,7 +22,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { isStar, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
-import { APF, PAF } from "./Projectile.js";
+import { APF, PAF, PTF } from "./Projectile.js";
 
 // AP_RESCNT (ProjectileServer.h:19), MAX_PROJ_IDX (ProjectileServer.cpp:21).
 export const AP_RESCNT = 5;
@@ -51,6 +51,20 @@ export function readCustomExplosion(extension) {
 	if (area) extension.APFlags |= APF.FILL | APF.MORE | (flags & APF.SCATTER);
 	else if (ring) extension.APFlags |= APF.SPREAD;
 }
+
+/**
+ * Port deviation (owner directive 2026-12-12, rule 25; STANDINBLEND-1). GemRB's own records for projectiles
+ * that the original drew from its executable do not say that their pictures are light on black, so the
+ * black was drawn too: a scorcher was a string of dark patches. The game's own record with the same
+ * picture (SCORCHER.PRO) has the first pair of flags, GemRB's SPHOLYMT the second.
+ */
+const STAND_INS_OF_LIGHT = new Map([
+	["SPSCORCH", PTF.TRANS_BLEND],
+	["SPFIREWL", PTF.TRANS_BLEND],
+	["SPSCORIC", PTF.TRANS_BLEND],
+	["SPFDEATH", PTF.TRANS],
+	["HLYMITE", PTF.TRANS],
+]);
 
 /** ProjectileServer (ProjectileServer.h:23–…) — the singleton serving projectile objects. */
 export class ProjectileServer {
@@ -186,6 +200,9 @@ export class ProjectileServer {
 		const pro = this.services.makeProjectile();
 		pro.setIdentifiers(this.projectiles[idx].resname, idx);
 		sm.getProjectile(pro);
+		const light = STAND_INS_OF_LIGHT.get(this.projectiles[idx].resname.toUpperCase());
+		// a record that says how it blends, such as one from a mod, is left alone
+		if (light && !(pro.travelData.flags & PTF.TRANS_BLEND)) pro.travelData.flags |= light;
 		let Type = 0xff;
 		if (pro.Extension) Type = pro.Extension.ExplType;
 		if (Type < 0xff) {

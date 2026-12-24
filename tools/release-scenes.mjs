@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The scenes of the release check (tools/release-check.mjs), in two sets: `windows` has the game's own
-// windows in the states a player meets, `gameplay` has places, talk, spells and fights.
+// The scenes of the release check (tools/release-check.mjs), in three sets: `windows` has the game's own
+// windows in the states a player meets, `gameplay` has places, talk and fights, and `spells` has fights with
+// two spells each, as strips of twelve moments.
 //
 // A scene starts from a prepared save (apps/game/debug-save-recipes.js; `fight-<number>` is a random fight
 // with that number) or, without one, from the main menu. A function in a `run` step works inside the page
 // and gets the helpers `g` of release-stage.mjs; it sees nothing else of this file.
-export const SETS = ["windows", "gameplay"];
+export const SETS = ["windows", "gameplay", "spells"];
 const FRAME = [1366, 768];
 const scene = (set) => (id, title, save, steps, more) => ({
 	set,
@@ -221,7 +222,14 @@ const WINDOWS = [
 	w("shop-poor", "A shop without money", "shop-poor", [...store("ROGER"), ...settle()]),
 	w("temple", "Healing at a temple", "temple-wounded", [...store("BHELM"), ...settle()]),
 	w("inn", "Rooms at an inn", "tavern", [...store("BINNKEEP"), ...settle()]),
-	w("bag", "A bag of holding", "full-packs", [...store("BAG02"), ...settle()]),
+	w("bag", "A bag, opened from the pack", "full-packs", [
+		select(2),
+		key("i"),
+		play(300),
+		{ right: { win: 2, id: 35 } },
+		play(2500),
+		...settle(),
+	]),
 	w("dead-member", "The inventory of someone dead", "dead-member", [key("i"), ...settle()]),
 	w(
 		"record-fine",
@@ -237,7 +245,11 @@ const place = (id, title, save, steps = []) =>
 /** A place whose chapter opens with a film, or with text, when the party comes in: skip it. */
 const arrive = [play(4000), key("Escape"), play(2000)];
 const fight = (number, title, ms = 5000) =>
-	g(`fight-${number}`, title, `fight-${number}`, [explore, ...settle(ms)]);
+	g(`fight-${number}`, title, `fight-${number}`, [
+		explore,
+		...settle(ms),
+		{ talk: ms }, // somebody has a word first in some of them
+	]);
 /** The member casts at the nearest enemy, or at themself. */
 const cast = (id, title, save, member, text, ms) =>
 	g(id, title, save, [
@@ -369,4 +381,107 @@ const GAMEPLAY = [
 	),
 ];
 
-export const SCENES = [...WINDOWS, ...GAMEPLAY];
+/**
+ * Fights with two spells each: the number of the fight, then who casts what at whom. The mage throws the first
+ * and the priest, a second later, the next. "foe" is the nearest enemy, "me" the caster.
+ */
+const SPELL_FIGHTS = [
+	[1, "WIZARD_FIREBALL", "foe", "CLERIC_CALL_LIGHTNING", "foe"],
+	[1, "WIZARD_CHROMATIC_ORB", "foe", "CLERIC_HOLD_PERSON", "foe"],
+	[1, "WIZARD_SLEEP", "foe", "CLERIC_DISPEL_MAGIC", "foe"],
+	[1, "WIZARD_OTILUKES_RESILIENT_SPHERE", "foe", "CLERIC_INSECT_PLAGUE", "foe"],
+	[1, "WIZARD_DISINTEGRATE", "foe", "CLERIC_BOLT_OF_GLORY", "foe"],
+	[1, "WIZARD_MORDENKAINENS_SWORD", "me", "CLERIC_HOLY_WORD", "me"],
+	[1, "WIZARD_COMET", "foe", "CLERIC_SYMBOL_STUN", "foe"],
+	[2, "WIZARD_AGANNAZAR_SCORCHER", "foe", "CLERIC_DRAW_UPON_HOLY_MIGHT", "me"],
+	[2, "WIZARD_GREASE", "foe", "CLERIC_BLESS", "me"],
+	[2, "WIZARD_SKULL_TRAP", "foe", "CLERIC_SUMMON_INSECTS", "foe"],
+	[2, "WIZARD_CONFUSION", "foe", "CLERIC_IRONSKIN", "me"],
+	[2, "WIZARD_FLESH_TO_STONE", "foe", "CLERIC_HEAL", "me"],
+	[2, "WIZARD_PROJECT_IMAGE", "me", "CLERIC_NATURE_BEAUTY", "me"],
+	[2, "WIZARD_TIME_STOP", "me", "CLERIC_SUMMON_DEVA", "foe"],
+	[3, "WIZARD_LIGHTNING_BOLT", "foe", "CLERIC_FLAME_STRIKE", "foe"],
+	[3, "WIZARD_MELF_ACID_ARROW", "foe", "CLERIC_CURE_LIGHT_WOUNDS", "me"],
+	[3, "WIZARD_SLOW", "foe", "CLERIC_RIGID_THINKING", "foe"],
+	[3, "WIZARD_TELEPORT_FIELD", "foe", "CLERIC_CHAMPIONS_STRENGTH", "me"],
+	[3, "WIZARD_TENSERS_TRANSFORMATION", "me", "CLERIC_PHYSICAL_MIRROR", "me"],
+	[3, "WIZARD_INCENDIARY_CLOUD", "foe", "CLERIC_STORM_OF_VENGEANCE", "foe"],
+	[4, "WIZARD_ICE_STORM", "foe", "CLERIC_ENTANGLE", "foe"],
+	[4, "WIZARD_FLAME_ARROW", "foe", "CLERIC_CHARM_PERSON", "foe"],
+	[4, "WIZARD_HASTE", "me", "CLERIC_DEFENSIVE_HARMONY", "me"],
+	[4, "WIZARD_BREACH", "foe", "CLERIC_MAGIC_RESISTANCE", "me"],
+	[4, "WIZARD_CONJURE_FIRE_ELEMENTAL", "foe", "CLERIC_PIXIE_DUST", "me"],
+	[4, "WIZARD_ABI_DALZIMS_HORRID_WILTING", "foe", "CLERIC_GLOBE_OF_BLADES", "me"],
+	[5, "WIZARD_CONE_OF_COLD", "foe", "CLERIC_SILENCE_15_FOOT", "foe"],
+	[5, "WIZARD_WEB", "foe", "CLERIC_WRITHING_FOG", "foe"],
+	[5, "WIZARD_MIRROR_IMAGE", "me", "CLERIC_SPIRIT_FIRE", "foe"],
+	[5, "WIZARD_HOLD_MONSTER", "foe", "CLERIC_GREATER_COMMAND", "foe"],
+	[5, "WIZARD_DELAYED_BLAST_FIREBALL", "foe", "CLERIC_FIRE_STORM", "foe"],
+	[5, "WIZARD_MAZE", "foe", "CLERIC_IMPLOSION", "foe"],
+	[7, "WIZARD_BURNING_HANDS", "foe", "CLERIC_COMMAND", "foe"],
+	[7, "WIZARD_STINKING_CLOUD", "foe", "CLERIC_GLYPH_OF_WARDING", "foe"],
+	[7, "WIZARD_FIRE_SHIELD_BLUE", "me", "CLERIC_POISON", "foe"],
+	[7, "WIZARD_SUN_FIRE", "me", "CLERIC_RIGHTEOUS_MAGIC", "me"],
+	[7, "WIZARD_PRISMATIC_SPRAY", "foe", "CLERIC_SUNRAY", "me"],
+	[7, "WIZARD_BIGBYS_CLENCHED_FIST", "foe", "CLERIC_AURA_OF_FLAMING_DEATH", "me"],
+	[11, "WIZARD_COLOR_SPRAY", "foe", "CLERIC_DOOM", "foe"],
+	[11, "WIZARD_GLITTERDUST", "foe", "CLERIC_HOLY_SMITE", "foe"],
+	[11, "WIZARD_FIRE_SHIELD_RED", "me", "CLERIC_HOLY_POWER", "me"],
+	[11, "WIZARD_DEATH_FOG", "foe", "CLERIC_BLADE_BARRIER", "me"],
+	[11, "WIZARD_FINGER_OF_DEATH", "foe", "CLERIC_CREEPING_DOOM", "foe"],
+	[11, "WIZARD_METEOR_SWARM", "foe", "CLERIC_ETHEREAL_RETRIBUTION", "foe"],
+	[23, "WIZARD_MAGIC_MISSILE", "foe", "CLERIC_SPIRITUAL_HAMMER", "me"],
+	[23, "WIZARD_HORROR", "foe", "CLERIC_UNHOLY_BLIGHT", "foe"],
+	[23, "WIZARD_MINOR_GLOBE_OF_INVULNERABILITY", "me", "CLERIC_CLOAK_OF_FEAR", "me"],
+	[23, "WIZARD_CHAIN_LIGHTNING", "foe", "CLERIC_FALSE_DAWN", "me"],
+	[23, "WIZARD_SPHERE_OF_CHAOS", "foe", "CLERIC_EARTHQUAKE", "foe"],
+	[23, "WIZARD_DRAGONS_BREATH", "foe", "CLERIC_SHIELD_OF_THE_ARCHONS", "me"],
+];
+/** Close together for casting, flight and impact, then what stays; the last one shows what has gone away again. */
+const MOMENTS = [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500];
+const plainName = (spell) => {
+	const words = spell
+		.replace(/^(WIZARD|CLERIC)_/, "")
+		.replaceAll("_", " ")
+		.toLowerCase();
+	return words[0].toUpperCase() + words.slice(1);
+};
+const spellFight = ([number, first, firstAt, second, secondAt]) => ({
+	...scene("spells")(
+		`spell-${first
+			.replace(/^WIZARD_/, "")
+			.replaceAll("_", "-")
+			.toLowerCase()}`,
+		`${plainName(first)}, and ${plainName(second).toLowerCase()}`,
+		`fight-${number}`,
+		[
+			explore,
+			...settle(500),
+			{ talk: 100 },
+			{
+				run: [
+					(g, spells) => {
+						const foe = g.nearestFoe(g.pcs[2]);
+						const [mage, priest] = [g.pcs[2], g.pcs[1]];
+						foe.setScriptName("ReleaseFoe"); // the one in view, not the one the script language would pick
+						g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 });
+						const cast = (actor, [spell, at]) => {
+							actor.clearActions(0);
+							const target = at === "me" ? "Myself" : '"ReleaseFoe"';
+							g.act(actor, `ForceSpell(${target},${spell})`);
+						};
+						cast(mage, spells[0]);
+						cast(priest, spells[1]);
+					},
+					[
+						[first, firstAt],
+						[second, secondAt],
+					],
+				],
+			},
+		],
+	),
+	moments: MOMENTS,
+});
+
+export const SCENES = [...WINDOWS, ...GAMEPLAY, ...SPELL_FIGHTS.map(spellFight)];

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The release check: about a hundred named game states, opened and photographed the same way every
+// The release check: a hundred and fifty named game states, opened and photographed the same way every
 // time, measured, and set beside the pictures approved last time.
 //
-//   npm run release:check                    both sets
-//   npm run release:check -- windows         one set: windows or gameplay
+//   npm run release:check                    all three sets
+//   npm run release:check -- windows         one set: windows, gameplay or spells
 //   npm run release:check -- <id>…           only these (a trailing * takes every id that starts so)
 //   npm run release:check -- --list          what there is
 //   npm run release:check -- --report        compare again, without new pictures
@@ -88,7 +88,7 @@ export function chooseScenes(wanted, scenes = SCENES) {
 }
 
 /** How a scene is made, in words and values that a file can hold: what `_release_pictures_/<id>.json` says. */
-export function describeSetup({ set, id, title, save, steps, frame, query }) {
+export function describeSetup({ set, id, title, save, steps, moments, frame, query }) {
 	const recipe = SAVE_RECIPES.find((known) => known.id === save);
 	const plain = (step) => {
 		if (!("run" in step)) return step;
@@ -97,13 +97,23 @@ export function describeSetup({ set, id, title, save, steps, frame, query }) {
 		return { run: text, ...(arg === undefined ? {} : { with: arg }) };
 	};
 	return JSON.parse(
-		JSON.stringify({ id, set, title, save, recipe, frame, query, steps: steps.map(plain) }),
+		JSON.stringify({
+			id,
+			set,
+			title,
+			save,
+			recipe,
+			frame,
+			query,
+			steps: steps.map(plain),
+			moments,
+		}),
 	);
 }
 
 /** The folder's README with the list of its pictures. */
 export function writeList(readme, scenes) {
-	const names = { windows: "Windows", gameplay: "Gameplay" };
+	const names = { windows: "Windows", gameplay: "Gameplay", spells: "Spells" };
 	const lists = SETS.map((set) => {
 		const rows = scenes
 			.filter((scene) => scene.set === set)
@@ -170,12 +180,28 @@ async function buildSave(chromium, profile, url, id) {
 	}
 }
 
+/** Somebody speaks: answer with the first line, and press Enter for Continue, until they are done. */
+async function hearOut(page) {
+	const speaks = () => page.evaluate(() => (window.__grbControl.getDialogueFlags() & 1) !== 0);
+	let presses = 0;
+	while (await speaks()) {
+		if (++presses > 40) throw new Error("release check: the conversation does not end");
+		await page.keyboard.press(presses % 2 ? "Enter" : "1");
+		await page.evaluate(() => window.__stage.play(100));
+	}
+	return presses > 0;
+}
+
 /** Run one step of a scene: the player's hands, the clock, or a function inside the page. */
 async function runStep(page, step) {
 	const [verb, value] = Object.entries(step)[0];
 	const point = async (at) =>
 		Array.isArray(at) ? at : page.evaluate((wanted) => window.__stage.find(wanted), at);
 	if (verb === "play") return page.evaluate((ms) => window.__stage.play(ms), value);
+	if (verb === "talk") {
+		if (await hearOut(page)) await page.evaluate((ms) => window.__stage.play(ms), value);
+		return hearOut(page);
+	}
 	if (verb === "key") await page.keyboard.press(value);
 	else if (verb === "hold") await page.keyboard.down(value);
 	else if (verb === "type") await page.keyboard.type(value);
@@ -199,6 +225,39 @@ async function runStep(page, step) {
 		);
 	} else throw new Error(`release check: unknown step ${JSON.stringify(step)}`);
 	return page.evaluate(() => window.__stage.play(300));
+}
+
+/** Twelve moments of one fight, in reading order: the middle of the view after so many milliseconds each. */
+async function strip(context, page, { frame: [width, height], moments }, note) {
+	const view = await page.locator("#view").boundingBox();
+	const [w, h, columns, gap] = [400, 300, 4, 2];
+	const clip = {
+		x: view.x + (width - w) / 2,
+		y: view.y + (height - 180 - h) / 2,
+		width: w,
+		height: h,
+	};
+	const shots = [];
+	let now = 0;
+	for (const at of moments) {
+		await page.evaluate((ms) => window.__stage.play(ms), at - now);
+		now = at;
+		await hearOut(page); // the game stands still while somebody speaks
+		shots.push((await page.screenshot({ clip })).toString("base64"));
+	}
+	if (new Set(shots).size < shots.length / 2) note("the strip hardly moves; is the game paused?");
+	const rows = Math.ceil(shots.length / columns);
+	const sheet = await context.newPage();
+	await sheet.setViewportSize({
+		width: columns * (w + gap) - gap,
+		height: rows * (h + gap) - gap,
+	});
+	await sheet.setContent(
+		`<body style="margin:0;background:#000;display:grid;grid:auto-flow ${h}px/repeat(${columns},${w}px);gap:${gap}px">${shots
+			.map((png) => `<img src="data:image/png;base64,${png}">`)
+			.join("")}`,
+	);
+	return sheet.screenshot();
 }
 
 /** Photograph one scene and write what the engine logged and what does not fit. */
@@ -233,11 +292,12 @@ async function take(chromium, profile, url, save, scene) {
 		await page.mouse.move(scene.frame[0] - 94, scene.frame[1] - 23); // off the map, on no button
 		await page.evaluate(() => window.__stage.play(500));
 		for (const step of scene.steps) await runStep(page, step);
-		const clip = await page.locator("#view").boundingBox();
-		const png = await page.screenshot({ clip });
+		const png = scene.moments
+			? await strip(context, page, scene, note)
+			: await page.screenshot({ clip: await page.locator("#view").boundingBox() });
 		const seen = await page.evaluate(() => window.__stage.report());
 		writeFileSync(join(PICTURES, `${scene.id}.png`), png);
-		encodeWebp(join(PICTURES, `${scene.id}.png`), [], 95);
+		encodeWebp(join(PICTURES, `${scene.id}.png`));
 		const lines = [...log].map(([line, times]) => (times > 1 ? `${line} (×${times})` : line));
 		writeFileSync(
 			join(PICTURES, `${scene.id}.json`),
@@ -376,7 +436,7 @@ label{margin-right:16px}header{margin-bottom:18px}
 </style>
 <header><h1>Release check</h1>
 <p>${results.length} pictures: ${count("failed")} failed, ${count("changed")} changed, ${count("new")} new, ${count("same")} the same. Hold the pointer over a changed picture to see the committed one.</p>
-${["windows", "gameplay"].map((s) => `<label><input type="checkbox" checked data-show="${s}"> ${s}</label>`).join("")}
+${SETS.map((s) => `<label><input type="checkbox" checked data-show="${s}"> ${s}</label>`).join("")}
 <label><input type="checkbox" checked data-same> the same as before</label></header>
 <main>${sorted.map(card).join("\n")}</main>
 <script>

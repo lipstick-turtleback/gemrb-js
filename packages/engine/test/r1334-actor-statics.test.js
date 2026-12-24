@@ -97,6 +97,40 @@ test("applyDamageTable overwrites the damage statics; '*' resets a ResRef (Actor
 	}
 });
 
+test("the game's own dmgtypes.2da decides what a hit shows (DMGTYPES-1)", () => {
+	const tables = [damageMainResources, damageSparks, damageGradients, damageBlendFlags];
+	const snapshot = tables.map((table) => [...table]);
+	try {
+		const own = {
+			FIRE: { ANIMATION1: "FIREH", ANIMATION2: "*" },
+			COLD: { ANIMATION1: "COLDH", ANIMATION2: "COLDL" },
+		};
+		applyDamageTable(
+			{
+				getRowName: (i) => `ROW${i}`,
+				queryField: (_row, col) => (col === "MAIN" ? "SPFIRIMP" : "SPBURN"),
+				queryFieldSigned: () => 19,
+				queryFieldUnsigned: () => 1,
+			},
+			{ queryField: (row, col) => own[row]?.[col] ?? "*" },
+		);
+		assert.deepEqual(damageMainResources.slice(3, 11), [
+			...["SPFIRIMP", "FIREH", "FIREH", "FIREH"],
+			...["", "", "", "COLDH"],
+		]);
+		assert.deepEqual(
+			damageSparks.slice(4, 7),
+			["", "", ""],
+			"no small flames on top of each other",
+		);
+		assert.deepEqual(damageSparks.slice(10, 13), ["COLDL", "", ""], "what lingers is shown once");
+		assert.deepEqual(damageGradients.slice(4, 13), Array(9).fill(-1), "in its own colors");
+		assert.equal(damageGradients[3], 19, "blood is not in that table");
+	} finally {
+		for (const [i, table] of tables.entries()) table.splice(0, table.length, ...snapshot[i]);
+	}
+});
+
 test("damage statics carry the upstream defaults (Actor.cpp:175–207)", () => {
 	assert.equal(damageMainResources[0], "BLOODCR");
 	assert.equal(damageMainResources[4], "SPFIRIMP", "fire main");

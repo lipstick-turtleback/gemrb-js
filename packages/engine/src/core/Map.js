@@ -3559,7 +3559,7 @@ export class AreaMap extends Scriptable {
 				break;
 			case SPARKLE_EXPLOSION: // this isn't in the original engine, but it is a nice effect to have
 				path = SP_PATH.EXPL;
-				grow = SP_SPAWN.SOME;
+				grow = SP_SPAWN.FULL; // all at once (SPARKTRAIL-1): the next ones come from the next place
 				size = 10;
 				width = 40;
 				ttl = (this.services.game.gameTime + Zpos) >>> 0; // Map.cpp:3362 — timetolive is ieDword

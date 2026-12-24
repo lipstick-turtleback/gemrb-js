@@ -203,6 +203,16 @@ export function holdTheClock({ start, seed }) {
 				(a) => !a.InParty && a.getStat(234 /* IE_EA */) >= 200 /* EA_EVILCUTOFF */,
 			);
 		},
+		/** The living enemy closest to `actor`. */
+		nearestFoe(actor) {
+			const away = ({ Pos: { x, y } }) => Math.hypot(x - actor.Pos.x, y - actor.Pos.y);
+			const [foe] = g
+				.foes()
+				.filter((a) => !(a.getStat(206 /* IE_STATE_ID */) & 0x800) /* STATE_DEAD */)
+				.sort((a, b) => away(a) - away(b));
+			if (!foe) throw new Error("the area has no enemy");
+			return foe;
+		},
 		pause(on = true) {
 			window.__grbBoot.setPause(on, { forced: true, quiet: true });
 		},

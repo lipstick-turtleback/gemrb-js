@@ -62,7 +62,7 @@ import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
 import { setPortrait } from "./PortraitFrames.js";
 import { hasSpell } from "./Spellbook.js";
-import { clearOfTop, levelLabels, RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
+import { levelLabels, RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -468,7 +468,6 @@ function initRecordsWindow(window, svc) {
 	}
 	bindRecordsWindow(window, pc, svc);
 	window.getControl(45)?.setColor?.(new Color(215, 215, 215, 255), COLOR_TYPE.INITIALS); // GUIREC.py:69–70
-	if (isAnyEE(svc)) clearOfTop(window.getControl(45));
 	updateActorDescription(window, pc, svc);
 	recordsLastPC = pc;
 }

@@ -22,7 +22,15 @@
 	<body data-phase="welcome">
 		<script>
 			// A page that opens a game by itself starts on the loading screen, not the welcome one.
-			if (/[?&](game|imported|save)=/.test(location.search)) document.body.dataset.phase = "loading";
+			// After a quit it waits for "Continue" (restart.js).
+			let left = null;
+			try {
+				left = sessionStorage.getItem("grb.restart");
+			} catch (error) {
+				console.warn("No session storage:", error.message);
+			}
+			if (/[?&](game|imported|save)=/.test(location.search) && !left?.includes('"welcome"'))
+				document.body.dataset.phase = "loading";
 		</script>
 		<svg width="0" height="0" class="symbols" aria-hidden="true">
 			<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>

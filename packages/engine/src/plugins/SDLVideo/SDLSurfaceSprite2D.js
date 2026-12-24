@@ -233,7 +233,10 @@ export class SDLSurfaceSprite2D extends Sprite2D {
 			}
 
 			if (renderflags & BlitFlags.ALPHA_MOD && tint) {
-				c.a = tint.a;
+				// Port deviation (rule 25; TINTALPHA-1): .cpp:176–178 writes the tint's alpha over the palette's own,
+				// so art with soft edges (WRITHING.BAM) got a solid black ground. It is multiplied here, as
+				// SDL_SetTextureAlphaMod does for sprites without a palette (SDL20Video.cpp:466–470).
+				c.a = Math.trunc((c.a * tint.a) / 255);
 			}
 
 			if (renderflags & BlitFlags.GREY) {

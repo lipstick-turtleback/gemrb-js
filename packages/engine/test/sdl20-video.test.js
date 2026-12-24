@@ -265,3 +265,15 @@ test("BlitSpriteClipped restores the colorkey entry it hid (SDLVideo.cpp:460–4
 		"index 0 must be exactly what it was before the blit",
 	);
 });
+
+test("MASKALPHA-1: one half-transparent sprite behind a mask leaves the next one opaque (:418–428)", () => {
+	const { video, pixel } = driver();
+	const stencil = video.createBuffer(new Region(0, 0, 16, 8), BufferFormat.DISPLAY_ALPHA);
+	video.setStencilBuffer(stencil);
+	const white = rgbaSprite(1, 1, [255, 255, 255, 255]);
+	const masked = F.BLENDED | F.STENCIL_ALPHA;
+	video.blitGameSprite(white, new Point(0, 0), masked | F.ALPHA_MOD, new Color(255, 255, 255, 51));
+	assert.deepEqual(pixel(0, 0), [51, 51, 255]);
+	video.blitGameSprite(white, new Point(1, 0), masked);
+	assert.deepEqual(pixel(1, 0), [255, 255, 255], "upstream: as transparent as the one before");
+});

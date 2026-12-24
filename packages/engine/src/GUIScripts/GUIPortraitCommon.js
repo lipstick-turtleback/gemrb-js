@@ -22,6 +22,7 @@ import { BitOp } from "../core/globals.js";
 import { RESOURCE_DIRECTORY, roll } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	fillPlayerInfo,
@@ -429,6 +430,35 @@ function portraitCommonCustom(size = "small") {
 	setPicture(window.getControl(previewControl), frame, portrait, emptyPortraitData);
 }
 
+/** The two explanations of the page for portraits of one's own: alone in their box, or beside a list. */
+const CUSTOM_TEXTS = {
+	GUICG: [
+		{ label: 0x1000000b, alone: [299, 206, 667, 272], beside: [540, 200, 430, 280] },
+		{ label: 0x10000009, alone: [50, 540, 831, 112], beside: [50, 540, 575, 112] },
+	],
+	GUIREC: [
+		{ label: 0x1000000b, alone: [298, 155, 513, 290], beside: [462, 156, 350, 290] },
+		{ label: 0x10000008, alone: [50, 492, 667, 110], beside: [54, 494, 500, 105] },
+	],
+};
+
+/**
+ * Port deviation (owner request, rule 25; PORTTEXT-1): the Enhanced Edition's file leaves room for the lists of portraits
+ * and squeezes its explanations beside them in small letters. Where a list is empty, as it is for
+ * most players, the text takes the whole box, in the size of the message log.
+ */
+export function arrangeCustomPage(window, svc, page, counts) {
+	const font = svc.getFont?.("LOGTEXT");
+	CUSTOM_TEXTS[page].forEach(({ label, alone, beside }, i) => {
+		const text = window.getControl(label);
+		if (!text) return;
+		const [x, y, w, h] = counts[i] ? beside : alone;
+		text.setFrame(new Region(x, y, w, h));
+		if (font && !counts[i]) text.setFont(font);
+		text.markDirty();
+	});
+}
+
 /** PortraitCustomPress (:339–406). */
 function portraitCustomPress() {
 	const svc = services;
@@ -462,7 +492,22 @@ function portraitCustomPress() {
 	buttonCancel?.makeEscape(); // MakeEscape
 	buttonCancel?.setAction(ControlAction.Click, portraitCustomAbort);
 
-	if (InGUIRECMode) {
+	if (InGUIRECMode && isBG2EE(svc)) {
+		// Port deviation (rule 25; PORTNOW-1): the portrait in use until another is picked, as in
+		// character creation. Upstream leaves both frames empty here (:372–377).
+		const name = PortraitsTable.getRowName(LastPortrait);
+		const suffix = portraitSuffix(svc);
+		const empty = emptyPortrait(svc);
+		for (const [id, frame, pic, fallback] of [
+			[0, "custom", name + suffix.large, empty.medium],
+			[1, "customSmall", name + suffix.small, empty.small],
+		]) {
+			const button = window.getControl(id);
+			button?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
+			setPicture(button, frame, pic, fallback);
+			button?.setState(ButtonState.LOCKED);
+		}
+	} else if (InGUIRECMode) {
 		if (!isIWD1(svc)) {
 			window.getControl(1)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 			window.getControl(0)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
@@ -503,6 +548,10 @@ function portraitCustomPress() {
 	PortraitList2?.setAction(ControlAction.CustomAction, () => portraitCommonCustom("small"));
 	PortraitList2?.bindDictVariable("Row2", RowCount2);
 
+	if (isBG2EE(svc)) {
+		const page = InGUIRECMode ? "GUIREC" : "GUICG";
+		arrangeCustomPage(window, svc, page, [RowCount1, RowCount2]);
+	}
 	window.displayModal(InGUIRECMode || isBG1OrEE(svc) ? ModalShadow.Gray : ModalShadow.None);
 	return window;
 }

@@ -213,8 +213,7 @@ Rules for every entry:
    into one host frame driver calling `updateGameLoop`/`drawWindows` from the first
    frame. The host's `enterGame` hook only prepares area resources (compose +
    prefetch, async) and then lets `ChangeMap` run; it no longer decides which area
-   or party. Re-boot (Open another folder) tears the loop down and starts again from
-   `bootEngine`, as r2281 verified.
+   or party. Opening another folder starts again on a new page (ONEENGINE-1, below).
 
 ## 4. Migration slices (one round each, each with headless pins)
 
@@ -231,6 +230,25 @@ Rules for every entry:
    becomes the async area-readiness seam only. Pin: frame 1 runs `Start.OnLoad`,
    and the area loads only after `QF_ENTERGAME`.
 5. **Retire `hasStartFlow`** per pack as classic iwd `Start` lands.
+
+## In the browser, one page holds one engine (ONEENGINE-1)
+
+Upstream ends the process when a player quits, and goes back to the Start script in the same process for the main menu.
+The browser page does neither (host rule, owner request 2026-12-24): whatever ends a game replaces the page, and the next
+one starts with a new engine, as on a first visit. Listeners, timers, the frame loop, sound and graphics memory go with
+the old page, so nothing of an old game can act twice.
+
+- `startOver` in `apps/game/main.js` is the only way out: Quit in the main menu, Quit in a running game, "Try again" and
+  opening another game. A save that is being written is finished first.
+- In a running game `Interface::QuitGame` still runs in full. The host hears of it through `guiHooks.gameEnded` and
+  replaces the page when the script `Start` is due. Other scripts after it, such as the list of saves after a death or the
+  demo's last pictures, run as upstream.
+- A save chosen in a running game or after a death opens on a new page as well (`guiHooks.loadGame`). The start menu loads
+  into its own engine, which has held no game yet. The frame loop must run while the list is open, because the confirmed
+  load waits for its next timer (`GUILOAD.py:113`; LOADFREEZE-1).
+- `restart.js` keeps the settings in the address and drops what leads into the old moment (`save`, `area` and others). A note
+  in the session's storage, read once, tells the new page to wait on the welcome screen for "Continue", and which films
+  were seen: the studio's logo is not shown again after a quit.
 
 ## A re-boot returns every `Interface` member to its member initialiser (r2115)
 

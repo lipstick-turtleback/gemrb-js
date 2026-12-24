@@ -572,17 +572,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			stencilRect.y -= this.stencilBuffer.origin().y;
 			SDL.SDL_RenderCopy(this.renderer, stencilTex, stencilRect, drect);
 
-			if (flags & (BlitFlags.ALPHA_MOD | BlitFlags.HALFTRANS)) {
-				let alpha = SDL.SDL_ALPHA_OPAQUE;
-				if (flags & BlitFlags.ALPHA_MOD) {
-					alpha = tint.a;
-				}
-
-				if (flags & BlitFlags.HALFTRANS) {
-					alpha = Math.trunc(alpha / 2);
-				}
-				SDL.SDL_SetTextureAlphaMod(this.ScratchBuffer(), alpha);
-			}
+			// Port deviation (rule 25; MASKALPHA-1): SDL20Video.cpp:418–428 sets the scratchpad's alpha only for a
+			// transparent sprite and never sets it back, so after one half-transparent creature behind a wall
+			// every creature behind a wall was as transparent.
+			let alpha = flags & BlitFlags.ALPHA_MOD ? tint.a : SDL.SDL_ALPHA_OPAQUE;
+			if (flags & BlitFlags.HALFTRANS) alpha = Math.trunc(alpha / 2);
+			SDL.SDL_SetTextureAlphaMod(this.ScratchBuffer(), alpha);
 			SDL.SDL_SetRenderTarget(this.renderer, this.CurrentRenderBuffer());
 			this.setTextureBlendMode(this.ScratchBuffer(), flags);
 			ret = SDL.SDL_RenderCopy(this.renderer, this.ScratchBuffer(), drect, drect);

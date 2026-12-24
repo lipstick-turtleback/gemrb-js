@@ -488,6 +488,9 @@ function getSlider(c, frame, services) {
 		c.knobJumpWidth,
 		c.knobJumpCount,
 	);
+	// Port deviation (rule 25; SLIDERSPAN-1): a game can say how far apart the steps of its art are
+	const step = services.getSliderStep?.(c.background, slider.knobPos.x, slider.knobStepsCount);
+	if (step) slider.knobStep = step;
 	// CHUImporter.cpp:190 — the background MOS lookup is unconditional.
 	slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
 	// :194 — the knob BAM lookup is unconditional too (a miss just resets state).
@@ -676,6 +679,9 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			]) {
 				if (rgb != null) ctrl.setColor(new Color(rgb, rgb >>> 8, rgb >>> 16, 255), which);
 			}
+			// Port deviation (rule 25; TEXTMARGIN-1): a game can add space between a text and its painted frame
+			const inset = services.getTextInset?.(chu.name, w.windowId, c.controlId);
+			if (inset) ctrl.setMargins({ ...ctrl.getMargins(), ...inset });
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);

@@ -95,21 +95,12 @@ export class Slider extends Control {
 			return;
 		}
 		const previous = this.position;
-		const offset = point.x - this.knobPos.x;
-		if (offset < 0) {
-			this.setPosition(0);
-		} else {
-			const before = Math.trunc(offset / this.knobStep);
-			if (before >= this.knobStepsCount) {
-				this.setPosition(this.knobStepsCount - 1);
-			} else {
-				// GemRB adds KnobStep here, even though before is a step index.
-				const after = ((before + this.knobStep) << 16) >> 16;
-				const distanceBefore = offset - before * this.knobStep;
-				const distanceAfter = after * this.knobStep - offset;
-				this.setPosition(distanceBefore < distanceAfter ? before : after);
-			}
-		}
+		// Port deviation (rule 25; SLIDERNEAR-1): the knob's middle goes to the step nearest to the pointer. Upstream
+		// adds the step's width in pixels to an index (Slider.cpp:75), so the knob always stayed to the left.
+		const knob = this.knobImages[SliderImage.Knob]?.Frame;
+		const middle = knob ? knob.w / 2 - knob.x : 0;
+		const step = Math.round((point.x - this.knobPos.x - middle) / this.knobStep);
+		this.setPosition(Math.min(Math.max(step, 0), this.knobStepsCount - 1));
 		if (previous !== this.position) this.performAction(ControlAction.ValueChange);
 	}
 
@@ -166,7 +157,7 @@ export class Slider extends Control {
 		const sprite = this.knobImages[this.state];
 		if (!sprite) return;
 		const p = new Point(
-			drawFrame.x + this.knobPos.x + this.position * this.knobStep,
+			drawFrame.x + this.knobPos.x + Math.round(this.position * this.knobStep),
 			drawFrame.y + this.knobPos.y,
 		);
 		video.blitSprite(sprite, p, null); // Slider.cpp:29 — no clip

@@ -349,6 +349,7 @@ export {
 	canUseItemType,
 	checkItemType,
 	clearFeature,
+	clearNextScript,
 	closeCurrentContainer,
 	closeCurrentStore,
 	consumeControlFlag,
@@ -395,6 +396,7 @@ export {
 	getMoviePlayer,
 	getMusicLoop,
 	getMusicMgr,
+	getNextScript,
 	getPalette16,
 	getPalette32,
 	getPalette256,
@@ -402,6 +404,7 @@ export {
 	getPluginFlags,
 	getProjectileServer,
 	getQuestsIni,
+	getQuitFlag,
 	getRumour,
 	getSaveGameIterator,
 	getScrollCursorBam,
@@ -437,6 +440,7 @@ export {
 	playingMovie,
 	playMovie,
 	protectedExtension,
+	QuitFlags,
 	querySlot,
 	querySlotEffects,
 	querySlotFlags,
@@ -1059,6 +1063,7 @@ export {
 	nextPress as charGenNextPress,
 	positionCharGenWin,
 } from "./GUIScripts/CharGenCommon.js";
+export { sliderStep, textInset } from "./GUIScripts/ChuMeasures.js";
 export {
 	getCommonTables,
 	loadCommonTables,

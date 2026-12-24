@@ -125,6 +125,70 @@ spells, and the explosion code below draws them. The meaning of the fields is fr
 
 Tests: [`custom-explosions.test.js`](../../../../packages/engine/test/custom-explosions.test.js).
 
+### Light painted on black
+
+Pictures of fire and light are painted on black and are meant to be added to the scene. The travel flags 0x80 and 0x200 of
+the record say so. Port deviation (rule 25; STANDINBLEND-1): five of GemRB's own records for projectiles that the original
+drew from its executable leave the flags out, so the black was drawn as well and a monster's Agannazar's Scorcher was a
+string of dark patches. `ProjectileServer.js` adds them when such a record is loaded: 0x280 for `SPSCORCH`, `SPFIREWL`
+and `SPSCORIC`, as in the game's `SCORCHER.PRO` with the same picture, and 0x80 for `SPFDEATH` and `HLYMITE`, as in
+GemRB's own `SPHOLYMT`. A record that chooses its blending keeps it. Test:
+[`stand-in-projectiles.test.js`](../../../../packages/engine/test/stand-in-projectiles.test.js).
+
+### What a hit shows
+
+`Actor::PlayDamageAnimation` (`Actor.cpp:2432–2502`) shows a flash on whoever is hurt. Upstream takes the pictures and a color
+gradient from its own `damage.2da`. Port deviation (rule 25; DMGTYPES-1): where the game has `dmgtypes.2da`, as the Enhanced
+Edition does, that table decides (IESDP: `ANIMATION1` for the hit, `ANIMATION2` for what lingers). BG2:EE names `FIREH` for
+fire and `COLDH` for cold and nothing for the other kinds. Upstream's fire put a gradient over the hottest colors of the
+flame, which turned grey with black edges, and laid up to three equal flames on one spot, which added up to white. Blood
+is not in that table and stays as upstream has it.
+
+### The height of an effect
+
+An effect with sequence flag 4 ("modify for height", 69 of BG2:EE's 250 `VVC` records) gives its distance to the middle of
+its bearer's body. The art shows it: shields, flames, sparks and swirls are painted around that point (their own middle is within
+8 pixels of it), and the signs that belong above the head, such as confusion, ask for 32 more. Port deviation (rule 25;
+BODYMIDDLE-1): upstream adds the height of the whole bounding box (`Actor.cpp:8656`, `:8723`, `:8848`), which holds the weapon at
+its widest, so effects hang above the head and jump with every swing. The port adds half of the standing picture,
+`Actor.bodyMiddle()`: 26 for a human. IESDP (`vvc_v1`) calls the point the head, which the art does not bear out.
+
+- An effect without the flag is painted for a point at the feet and is left there.
+- Opcode 215 can also leave its effect on the map, which draws it with a height of 0 (`Map.cpp:1113`). The height is then added when
+  the effect is made.
+- The flash of a hit keeps the distance its record gives; only plain pictures get upstream's 22 (`Actor.cpp:2325`).
+- Opcode 141 shows a picture of `shtable.2da`. Port deviation (rule 25; SPELLHIT-1): upstream lifts all of them by 45
+  (`FXOpcodes.cpp:4632`). The port lifts only the plain pictures of the elements. A record brings its own height, and the later rows,
+  such as Flame Strike, stand on the ground.
+
+Tests: [`effect-height.test.js`](../../../../packages/engine/test/effect-height.test.js),
+[`r1334-actor-statics.test.js`](../../../../packages/engine/test/r1334-actor-statics.test.js),
+[`fxopcodes.test.js`](../../../../packages/engine/test/fxopcodes.test.js) ("VisualSpellHit").
+
+### The sparks of a projectile
+
+A record with sparking flag 1 leaves ten sparks at every step of its way (`Projectile.cpp:2019`), in one of the twelve colors of
+`sprklclr.2da`, five shades each. Port deviation (rule 25; SPARKTRAIL-1), against `Particles.cpp` and `Map.cpp:3330–3380`:
+
+- They start at the projectile. Upstream mixes up a place on the screen with one on the map, so the trail hung as far away as
+  the view was scrolled, and it stands beside the middle of its column.
+- They fall to the ground in one or two seconds and go through their five shades on the way (IESDP: they look like the shower of
+  opcode 41). Upstream lets them sink for some seven seconds in the first shade, which is nearly white for every color.
+- A shower lasts as long as its effect.
+- Orange, the last color of the table, is read. Upstream stops one row short.
+
+Tests: [`batch19-particles.test.js`](../../../../packages/engine/test/batch19-particles.test.js),
+[`r1861-projectile-prose.test.js`](../../../../packages/engine/test/r1861-projectile-prose.test.js).
+
+A record with travel flag 0x40 also throws a small glow on the ground below it. Port deviation (rule 25; LIGHTSPOT-1): upstream
+draws it with the palette of the projectile (`Projectile.cpp:1968`), which made a colored ring of it. The glow keeps its own white one, as
+in effects (`ScriptedAnimation.cpp`). Test: [`projectile-draw.test.js`](../../../../packages/engine/test/projectile-draw.test.js).
+Lights as high as wide are filled row by row (rule 25; LIGHTROUND-1): `Light.cpp:39–60` mirrors the points of an ellipse, and
+those of a circle come in another order, which made an hourglass of them.
+
+The blending of a record is for its shadow as well (IESDP, `pro_v1`, travel flags 7 to 9). Port deviation (rule 25; SHADOWBLEND-1):
+upstream draws the shadow before it looks at those flags, so the glow under a chromatic orb was a black disk.
+
 ### How a projectile is found
 
 Resolution: `GetProjectileByIndex(idx)` (`:108–118`) → `idx >=

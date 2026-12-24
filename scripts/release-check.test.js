@@ -16,10 +16,10 @@ import {
 } from "../tools/release-check.mjs";
 import { SCENES, SETS } from "../tools/release-scenes.mjs";
 
-const VERBS = ["click", "drag", "hold", "key", "mouse", "play", "right", "run", "type", "wheel"];
+const VERBS = ["click", "drag", "hold", "key", "mouse", "play", "right", "run", "talk", "type", "wheel"];
 
-test("the release check has 50 to 100 scenes in its two sets, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 50 && SCENES.length <= 100, String(SCENES.length));
+test("the release check has up to 150 scenes in its three sets, each from a save that can be made", () => {
+	assert.ok(SCENES.length >= 50 && SCENES.length <= 150, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
 	const recipes = new Set(SAVE_RECIPES.map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
@@ -31,6 +31,9 @@ test("the release check has 50 to 100 scenes in its two sets, each from a save t
 			assert.ok(VERBS.includes(Object.keys(step)[0]), `${id}: ${JSON.stringify(step)}`);
 		}
 	}
+	const strips = SCENES.filter(({ moments }) => moments);
+	assert.ok(strips.every(({ set, moments }) => set === "spells" && moments.length === 12));
+	assert.ok(strips.every(({ moments }) => moments.every((at, i) => at > (moments[i - 1] ?? 0))));
 	for (const set of SETS) assert.ok(SCENES.filter((scene) => scene.set === set).length > 30, set);
 });
 
