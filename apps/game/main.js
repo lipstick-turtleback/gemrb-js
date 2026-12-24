@@ -9,7 +9,6 @@ import {
 	ADIRF,
 	ASI,
 	avatarStance,
-	BitOp,
 	BufferFormat,
 	Button,
 	bootEngine,
@@ -21,7 +20,6 @@ import {
 	Font,
 	GEM_ERROR,
 	GEM_OK,
-	GS,
 	gameplayOptionDefaults,
 	getFogRenderer,
 	getMusicLoop,
@@ -1016,6 +1014,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	}
 	if (keyboard.signal.aborted) return;
 	if (!entry) return startOver("welcome", source, { label, quit: true });
+	// LOGOPEN-2: loadCampaignTemplate already opened the EE log. MessageWindow.py:218–225
+	// reads that size or the loaded slot's size when the HUD binds below.
 	const loadedCampaign = entry.saved;
 	let areaName;
 	let savedLeader = null;
@@ -1030,8 +1030,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!entry.pc) throw new Error("Character generation did not enter the game");
 		// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
 		areaName = entry.pc.AreaName.toUpperCase();
-		// New campaigns open with the compact log (the dev recipes did this before entry).
-		if (pregame) eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 	}
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"

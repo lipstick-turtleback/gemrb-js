@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T18:41Z · The log at game entry
+
+| ID        | Sev | Subsystem · port location                              | Oracle                     | Finding                                                                                                                                                                | Status                                                                             |
+| --------- | --- | ------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| LOGOPEN-2 | P3  | HUD · `apps/game/main.js` and `apps/game/dev-entry.js` | `MessageWindow.py:218–225` | Two host paths cleared the [new campaign size](mechanics/interface/message-window-and-action-bar.md#window-placement-and-sizing-messagewindowpy) before the HUD bound. | fixed LOGOPEN-2 · `apps/game/dev-entry.test.js`, `apps/game/hud-entergame.test.js` |
+
+In BG2:EE AR0700 the initial log measured 140 px. Page Down reduced it to 50 px and Page Up restored it with the same bottom edge.
+
 ## 2026-12-24T18:24Z · Initial filter
 
 Verified five launcher cases in Chromium. Fresh and retired choices used GSR, saved CRT Aperture and Off survived, and a URL override selected FSR without changing storage. [Filter selection](mechanics/presentation/rendering.md#host-post-processing-shader-chain)

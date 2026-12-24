@@ -4,8 +4,10 @@
 // pre-game loop's HandleFlags runs LoadGame(None) → DevSetup → EnterGame like a real start.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+	BitOp,
 	bootEngine,
 	extToType,
 	GS,
@@ -58,6 +60,13 @@ test("devEntryRecipe picks the save, random-hero or host-party recipe", () => {
 
 test("buildHostParty refuses without a START/STARTARE area", () => {
 	assert.equal(buildHostParty({}, { startArea: null }), false);
+});
+
+test("the browser leaves the campaign's message pane size to the engine (LOGOPEN-2)", () => {
+	for (const file of ["main.js", "dev-entry.js"]) {
+		const source = readFileSync(new URL(file, import.meta.url), "utf8");
+		assert.ok(!/\bGS\.(?:DIALOGMASK|SMALLDIALOG|MEDIUMDIALOG|LARGEDIALOG)\b/.test(source), file);
+	}
 });
 
 /** Pump the pre-game loop until EnterGame reaches the host seam (bounded: 400 frames). */
@@ -272,6 +281,7 @@ for (const [label, opts, check] of [
 		const entry = await enterThroughFlags(eng);
 		assert.ok(entry?.pc, "QF_ENTERGAME reached the host seam");
 		assert.equal(entry.saved, false);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG, "five-line log at entry");
 		assert.equal(eng.guiScriptSvc().getVar("SeenIntroVideos"), null, "Start.OnLoad never ran");
 		// Host-built parties get demo/SetupGame.py:18's party AI; the random hero leaves through
 		// the real CharGenEnd, so it keeps the GAM's ControlStatus like any chargen hero.
@@ -314,6 +324,9 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	first.armDevStart(devEntryRecipe(first, { startArea })); // ?chargen=0: InitActorPos places the hero
 	const firstEntry = await enterThroughFlags(first);
 	assert.ok(firstEntry?.pc);
+	assert.equal(first.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+	// Simulate contracting the log before saving (MessageWindow.py:154–174).
+	first.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 	// the host hook's ChangeMap (Interface.cpp:871–878); the test stub replaces it
 	first.game.getMap(firstEntry.pc.AreaName, true);
 	first.game.partyGold = 4242;
@@ -372,6 +385,7 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	assert.equal(queued?.getPath(), slot.getPath());
 	assert.ok(entry?.pc, "QF_ENTERGAME reached the host seam");
 	assert.equal(entry.saved, true, "entered from the save");
+	assert.equal(second.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG, "saved size survives");
 	assert.equal(second.game.pcs.length, 1, "the loaded party, not an empty game");
 	assert.equal(entry.pc.AreaName, firstEntry.pc.AreaName);
 	assert.equal(second.game.partyGold, total, "entry pools the saved gold");
