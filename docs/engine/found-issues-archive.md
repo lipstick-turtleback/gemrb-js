@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T15:40Z · A blurred world with sharp text on
+
+Found by the owner playing; the second one by the release check, which plays without sound.
+
+| ID           | Sev | Subsystem · port location                             | Oracle                                             | Finding                                                                                                                                                                                                                                                                       |
+| ------------ | --- | ----------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DENSEBLUR-1  | P2  | SDL proxy · `packages/sdl/src/render/webgl.js` `copy` | `SDL20Video.cpp` (`SDL_HINT_RENDER_SCALE_QUALITY`) | With sharp text on the whole picture was blurred: `ScaleQuality` "best" smooths every texture, and with four real pixels for one that mixed in the neighbours. Art at its own size is copied exactly now, and smoothed only when the world is zoomed. Test: `density.test.js` |
+| DUMMYAUDIO-1 | P3  | SDL proxy · `packages/platform-web/src/sdl-audio.js`  | n/a (`SDL_dummyaudio.c`)                           | In a browser without Web Audio no sound ever ended, so every channel stayed taken. Test: `sdl-audio.test.js`                                                                                                                                                                  |
+
 ## 2026-12-24T12:45Z · The wheel, the sharpness switches and the filters
 
 Found by the owner playing, and by timing and comparing every filter at both densities.

@@ -142,6 +142,7 @@ export function randomFight(seed) {
 		level,
 		hour: pick([1, 7, 10, 14, 20, 23]),
 		enemies,
-		globals: { CHAPTER: 3 },
+		// RandomEncounters: a road's own script would send bandits or slavers too
+		globals: { CHAPTER: 3, RandomEncounters: 1 },
 	};
 }

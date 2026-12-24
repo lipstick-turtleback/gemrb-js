@@ -214,6 +214,10 @@ import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
+// The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
+// measures the parts of windows.
+window.__grbParts = { Button, Font, Label, Point };
+globalThis.__grbTakeDice?.(seedInstance);
 const canvas = document.getElementById("view");
 // The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
 // (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
@@ -964,6 +968,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	setPhase("menu");
 	let entry;
 	try {
+		window.__grbMenu = preparedHud.manager; // debug handle: the windows before there is a game
 		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
 			signal: keyboard.signal,
@@ -1897,9 +1902,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	window.__grbDraw = drawWorld; // debug handle (rAF is paused on hidden pages)
 	window.__grbLayers = () => ({ worldBuf, sceneBuf }); // debug handle
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
-	// For the release check (tools/release-check.mjs): the dice, the parts it measures, and whether the
-	// game waits for files. `__grbControl` comes last: its arrival says that the game is ready.
-	window.__grbParts = { Button, Font, Label, Point, seedInstance };
+	// For the release check (tools/release-check.mjs): whether the game waits for files.
+	// `__grbControl` comes last: its arrival says that the game is ready.
 	window.__grbBusy = () => pendingLoads.size > 0 || swapping || manualSavePending;
 	window.__grbControl = gc; // debug handle
 

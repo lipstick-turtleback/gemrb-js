@@ -579,6 +579,16 @@ export function createWebGLBackend(opts) {
 	gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
 
 	const proven = { w: 0, h: 0 }; // the largest render target the card has accepted
+	/** How `h` is sampled from here on. */
+	const setFilter = (h, scaleMode) => {
+		if (filterFor(h.sampled) === filterFor(scaleMode)) return;
+		runQueue(); // queued copies were meant with the old filter
+		enter();
+		h.sampled = scaleMode;
+		bindTex(h.tex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
+	};
 	const targets = new Set(); // the render targets there are: a new density makes them anew
 	/** A `w`×`h` target's texture and framebuffer; the framebuffer stays bound. */
 	const newTarget = (w, h, scaleMode) => {
@@ -609,7 +619,7 @@ export function createWebGLBackend(opts) {
 		gl.blitFramebuffer(0, 0, w0, h0, 0, 0, w1, h1, gl.COLOR_BUFFER_BIT, filter);
 		gl.deleteFramebuffer(h.fbo);
 		gl.deleteTexture(h.tex);
-		Object.assign(h, { tex, fbo, density: to });
+		Object.assign(h, { tex, fbo, density: to, sampled: h.scaleMode });
 	};
 	return {
 		get density() {
@@ -621,9 +631,9 @@ export function createWebGLBackend(opts) {
 		outputSize,
 		createTexture(w, h, isTarget, scaleMode = 0) {
 			enter();
-			if (!isTarget)
-				return { tex: newTexture(w, h, scaleMode), fbo: null, w, h, density: 1, scaleMode };
-			const made = { ...newTarget(w, h, scaleMode), w, h, density, scaleMode };
+			const own = { w, h, scaleMode, sampled: scaleMode };
+			if (!isTarget) return { ...own, tex: newTexture(w, h, scaleMode), fbo: null, density: 1 };
+			const made = { ...own, ...newTarget(w, h, scaleMode), density };
 			targets.add(made);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
 			st.fbo = target?.fbo ?? null;
@@ -648,12 +658,8 @@ export function createWebGLBackend(opts) {
 			copyStyle = style;
 		},
 		setScaleMode(h, scaleMode) {
-			runQueue(); // queued copies sampled with the old filter
-			enter();
 			h.scaleMode = scaleMode;
-			bindTex(h.tex);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
+			setFilter(h, scaleMode);
 		},
 		destroyTexture(h) {
 			runQueue(); // SDL_DestroyTexture flushes commands that sample it (FlushRenderCommandsIfTextureNeeded)
@@ -726,6 +732,10 @@ export function createWebGLBackend(opts) {
 			setColor(first, n * 6, color);
 		},
 		copy(h, size, src, dst, flip, mod, bf, clip) {
+			// A picture drawn at its own size is copied as it is: smoothing would give each of its
+			// pixels' real ones a part of the neighbours, and the world a blur (DENSEBLUR-1).
+			const ownSize = src.w === dst.w && src.h === dst.h;
+			setFilter(h, density > 1 && ownSize ? 0 : h.scaleMode);
 			const style = h.fbo ? COPY_STYLE.PLAIN : copyStyle;
 			// Blending onto nothing would multiply a half transparent rim by its own alpha, and
 			// the caller's next blend would do it again: a dark line. There is nothing to blend.

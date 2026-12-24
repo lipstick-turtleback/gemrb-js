@@ -11,7 +11,7 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 > (`Interface.cpp:408`) whenever no dev URL parameter is present, and
 > `apps/game/boot-entry.js:21` sets `pregame` only when there is no `?save=`, `?debug=1`,
 > `?hero=random` or `?chargen=0`. The dev parameters still arm the `DevStart` chain in
-> its place (`apps/game/main.js:946–960`). The authoritative implementation checklist
+> its place (`apps/game/main.js:950–964`). The authoritative implementation checklist
 > for the original opening and the separate debug-party mode is
 > [authored-start-plan.md](authored-start-plan.md). The historical round-936
 > summary below describes the sandbox entry and does not establish current campaign
@@ -38,7 +38,7 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 > `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:160`, wired at
 > `:553–558`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
 > the ported `SDLAudio` plugin (`packages/engine/src/plugins/SDLAudio`) and the web device
-> (`createSDLAudio`, `apps/game/main.js:381`, `:542`), with the music loop pausing at
+> (`createSDLAudio`, `apps/game/main.js:385`, `:542`), with the music loop pausing at
 > `:907–908`. [Decisions](../decisions.md) already records the same correction for
 > [authored-start-plan](authored-start-plan.md), which carried the identical stale sentence.
 > The directive below stays as the reason the seams were kept — the audio seam is still the
@@ -172,7 +172,7 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
 > in `apps/game/gui-window.js:182` (`prepareHudWindowManager`, which attaches `GameControl`
 > as a `gameWin` subview) and `:385` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:853`) and container loot (`:1276–1278`, `:1288`) are engine-drawn windows, not DOM
+> (`apps/game/main.js:857`) and container loot (`:1276–1278`, `:1288`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.

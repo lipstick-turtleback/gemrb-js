@@ -179,6 +179,28 @@ test("the density changes while running: targets keep their picture, twins appea
 	assert.equal(last("blitFramebuffer"), undefined, "a target that is gone is not made again");
 });
 
+// DENSEBLUR-1: GemRB asks for smooth scaling of every texture (ScaleQuality "best"), and with four
+// real pixels for one that took a part of the neighbours into each.
+test("art at its own size is copied exactly on a dense window, and smoothed when it is scaled", () => {
+	const filters = (calls) => calls.filter((c) => c[2] === "TEXTURE_MAG_FILTER").map((c) => c[3]);
+	for (const density of [1, 2]) {
+		const { SDL, r, calls } = setup(density);
+		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, "best");
+		const surface = SDL.SDL_CreateRGBSurfaceWithFormat(0, 4, 4, 32, SDL.SDL_PIXELFORMAT_ABGR8888);
+		const art = SDL.SDL_CreateTextureFromSurface(r, surface);
+		SDL.SDL_SetTextureScaleMode(art, SDL.SDL_ScaleModeLinear);
+		calls.length = 0;
+		const draw = (w) => {
+			SDL.SDL_RenderCopy(r, art, null, { x: 0, y: 0, w, h: w });
+			SDL.SDL_RenderPresent(r);
+		};
+		draw(4);
+		draw(4);
+		draw(8);
+		assert.deepEqual(filters(calls), density === 1 ? [] : ["NEAREST", "LINEAR"]);
+	}
+});
+
 test("a renderer of one density says so", () => {
 	const SDL = createSDL({ log() {}, now: () => 0, backend: "software" });
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_VIDEO);

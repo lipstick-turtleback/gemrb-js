@@ -298,6 +298,9 @@ twin (`setDensePixels`), which is drawn instead of the plain pixels and survives
 `SDL_ConvertSurfaceFormat`. Reading pixels back averages them to the driver's size, so save pictures
 keep theirs. At density 1 nothing changes.
 
+A copy at its own size is exact at every density: the four real pixels of a game pixel are equal, whatever scale
+mode the texture has. Only a scaled copy, as in a zoomed world, is smoothed (DENSEBLUR-1).
+
 `setPixelDensity` changes it in the middle of a game. Render targets are made anew with the picture they
 held, and every texture that has a dense twin is filled again: with the twin when the density is above 1 and
 the twin's own `shown` agrees, else with the plain pixels. Letters follow **Sharp text and lines** that way,
