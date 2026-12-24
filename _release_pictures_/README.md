@@ -65,7 +65,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [A shop without money](shop-poor.webp) · [setup](shop-poor.json)
 - [Healing at a temple](temple.webp) · [setup](temple.json)
 - [Rooms at an inn](inn.webp) · [setup](inn.json)
-- [A bag of holding](bag.webp) · [setup](bag.json)
+- [A bag, opened from the pack](bag.webp) · [setup](bag.json)
 - [The inventory of someone dead](dead-member.webp) · [setup](dead-member.json)
 - [The record as on a first visit, sharp and filtered](record-fine.webp) · [setup](record-fine.json)
 
@@ -118,5 +118,18 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [A random fight, number 11](fight-11.webp) · [setup](fight-11.json)
 - [A random fight, number 23](fight-23.webp) · [setup](fight-23.json)
 - [A random fight as with everything switched on](fight-fine.webp) · [setup](fight-fine.json)
+
+## Spells
+
+- [Fireball, and call lightning](spell-fireball.webp) · [setup](spell-fireball.json)
+- [Chromatic orb, and hold person](spell-chromatic-orb.webp) · [setup](spell-chromatic-orb.json)
+- [Sleep, and dispel magic](spell-sleep.webp) · [setup](spell-sleep.json)
+- [Otilukes resilient sphere, and insect plague](spell-otilukes-resilient-sphere.webp) · [setup](spell-otilukes-resilient-sphere.json)
+- [Disintegrate, and bolt of glory](spell-disintegrate.webp) · [setup](spell-disintegrate.json)
+- [Mordenkainens sword, and holy word](spell-mordenkainens-sword.webp) · [setup](spell-mordenkainens-sword.json)
+- [Comet, and symbol stun](spell-comet.webp) · [setup](spell-comet.json)
+- [Agannazar scorcher, and draw upon holy might](spell-agannazar-scorcher.webp) · [setup](spell-agannazar-scorcher.json)
+- [Grease, and silence 15 foot](spell-grease.webp) · [setup](spell-grease.json)
+- [Skull trap, and summon insects](spell-skull-trap.webp) · [setup](spell-skull-trap.json)
 
 <!-- /pictures -->
