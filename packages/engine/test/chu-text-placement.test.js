@@ -12,7 +12,6 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../src/core/GUI/TextSystem/Font.js";
 import { Region } from "../src/core/Region.js";
-import { framedPortrait } from "../src/GUIScripts/GUICommon.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
 import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";
 import { rowName, setupStoreEncumbrance } from "../src/GUIScripts/GUISTORE.js";
@@ -28,21 +27,6 @@ const label = (x, y, w, h) => {
 const holds = (controls) => ({
 	frame: new Region(0, 0, 864, 710),
 	getControl: (id) => controls[id] ?? null,
-});
-
-test("a portrait wider than its frame gives way to the one made for it (RECPORTRAIT-1)", () => {
-	const picture = (w, h) => ({ Frame: new Region(0, 0, w, h) });
-	const files = { NIMOENM: picture(169, 266) };
-	const svc = { gameData: { exists: (ref) => ref in files }, getImage: (ref) => files[ref] };
-	const frame = { frame: new Region(0, 0, 171, 268) };
-	const large = picture(210, 330);
-	const shown = (ResRef, Sprite = large) => framedPortrait(svc, { ResRef, Sprite }, frame);
-	assert.equal(shown("NIMOENL"), files.NIMOENM, "every companion's file names the L portrait");
-	assert.equal(shown("CUSTOML"), large, "no M portrait: upstream's shrinking applies");
-	assert.equal(shown("PICTURE"), large);
-	const small = picture(110, 170);
-	assert.equal(shown("NIMOENL", small), small, "it fits already");
-	assert.equal(shown("NIMOENL", null), null);
 });
 
 test("a store row's name is level with its icon on the Enhanced Editions (STOREROW-1)", () => {

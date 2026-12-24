@@ -343,7 +343,7 @@ inverted sheet too, growth rebuilding the sheet).
 - **video is a method parameter** (`print(rgn, string, alignment, colors,
 video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   `BlitSpriteRegion` — keeps the engine platform-free (rule 4); the caller
-  passes its Video (`Video.blitSpriteRegion`, `core/Video/Video.js:482–485`, the
+  passes its Video (`Video.blitSpriteRegion`, `core/Video/Video.js:504–507`, the
   ported `BlitSprite` signature, which subtracts `spr.Frame.x/y` from dst —
   hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
@@ -351,10 +351,10 @@ video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
 
 ## Letters at twice the size (RETINA-TEXT-1)
 
-With **Sharp text and lines** on, the platform's font face also draws each TrueType letter at 2×. The letter
+The platform's font face also draws each TrueType letter at 2×, for **Sharp text and lines**. The letter
 keeps its place, its advance and its kerning, so every line breaks where it did. `Font` keeps a second
 sheet beside each atlas page and offers it once through `video.setDensePixels`; the
-[SDL proxy](../runtime/sdl-compatibility.md#pixel-density) draws from it. Classic BAM fonts are
+[SDL proxy](../runtime/sdl-compatibility.md#pixel-density) draws from it while the switch is on. Classic BAM fonts are
 bitmaps and have no such letters.
 
 A word gap is never narrower than the font's own space. Port deviation (rule 25; WORDGAP-1): upstream

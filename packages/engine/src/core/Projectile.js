@@ -25,7 +25,7 @@
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { AnimationFlags } from "./Animation.js";
+import { Animation, AnimationFlags } from "./Animation.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -430,6 +430,8 @@ export class ProjectileExtension {
 		this.APFlags = 0;
 		this.Spread = "";
 		this.Secondary = "";
+		this.EvenRing = false; // port addition (EXPLCUSTOM-1), see spawnChild
+		this.SpreadInOrder = false; // port addition (EXPLCUSTOM-1), see createJoinedAnimation
 		this.AreaSound = "";
 		this.DiceCount = 0;
 		this.DiceSize = 0;
@@ -515,6 +517,8 @@ export class Projectile {
 		this.light = null;
 		this.effects = new EffectQueue();
 		this.children = [];
+		this.ringSize = 1; // port addition (EXPLCUSTOM-1), how many children one explosion has
+		this.artInOrder = false; // port addition (EXPLCUSTOM-1), see createJoinedAnimation
 		this.childLocations = [];
 		this.pathcounter = 0x7fff;
 		this.bend = 0;
@@ -1488,6 +1492,7 @@ export class Projectile {
 			if (this.childLocations.length === childCount) firstExplosion = false;
 			else this.childLocations = [];
 		}
+		this.ringSize = childCount;
 		for (let i = 0; i < childCount; i++) this.spawnChild(i, firstExplosion, { x: 0, y: 0 });
 		// switch fill to scatter after the first application
 		if (apFlags & 2 /* FILL */) this.Extension.APFlags |= 4 /* SCATTER */;
@@ -1738,6 +1743,7 @@ export class Projectile {
 		if (!af) return new Array(MAX_ORIENT).fill(null);
 		const maxCycle = af.getCycleCount?.() ?? 0;
 		if (!maxCycle) return new Array(MAX_ORIENT).fill(null);
+		if (this.artInOrder) return this.createJoinedAnimation(af, maxCycle);
 		let s = seq;
 		if (this.ExtFlags & PEF.CYCLE && !s) s = RAND(0, maxCycle - 1);
 		// bioware .pro files sometimes report a bigger face count than the animation has
@@ -1747,6 +1753,22 @@ export class Projectile {
 			return this.createCompositeAnimation(af, s);
 		}
 		return this.createOrientedAnimations(af, s);
+	}
+
+	/**
+	 * Port addition (rule 25; EXPLCUSTOM-1): the clouds of an Enhanced Edition explosion grow, billow and
+	 * thin out in one cycle after the other (IESDP, pro_v1.htm 0x228: "all of its cycles in order"). In most
+	 * files the first holds a single frame, mostly an empty one, and upstream would show only that.
+	 */
+	createJoinedAnimation(af, cycles) {
+		const frames = [];
+		for (let c = 0; c < cycles; c++) {
+			const part = af.getCycle(c)?.frames ?? [];
+			if (c > 0 || cycles === 1 || part.length > 1) frames.push(...part);
+		}
+		const joined = new Animation(frames); // starts anywhere, so that no two look alike
+		joined.gameAnimation = true;
+		return new Array(MAX_ORIENT).fill(joined);
 	}
 
 	/** CreateCompositeAnimation (Projectile.cpp:75–95) — verified, unit-tested (projectile-composite.test.js). */
@@ -2344,8 +2366,12 @@ export class Projectile {
 		}
 		// not setting Caster, so we target the ground (ZPos 0)
 		pro.BAMRes1 = tmp;
+		pro.artInOrder = this.Extension.SpreadInOrder;
 		pro.setEffects?.(new EffectQueue());
 		if (this.ExtFlags & PEF.TRAIL) pro.Aim = this.Aim;
+		// Port addition (EXPLCUSTOM-1): upstream names this flag and never reads it. The pictures of a ring
+		// that looks where it goes have nine directions, the others mirrored (IESDP, pro_v1.htm 0x240 bit 9).
+		if (apFlags & APF.MULTIDIR) pro.Aim = 9;
 		// bg2 cone of cold has Aim set to "don't orient"
 		if (tmp === "SPCCOLDL") pro.Aim = 5;
 		// it spawned several children for the same direction slightly shifted
@@ -2365,7 +2391,10 @@ export class Projectile {
 			max = this.Extension.ConeWidth;
 			add = Math.trunc((this.Orientation * 45 - max) / 2); // C int division
 		}
-		max = RAND(1, max ? max : 90) + add;
+		max ||= 90;
+		// Port addition (EXPLCUSTOM-1): the flames of an Enhanced Edition ring stand at even distances
+		max =
+			add + (this.Extension.EvenRing ? 1 + Math.trunc((idx * max) / this.ringSize) : RAND(1, max));
 		const f = Math.fround;
 		const degree = f((max * Math.PI) / 180);
 		// int * float → float, then the (int) cast

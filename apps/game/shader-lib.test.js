@@ -111,18 +111,35 @@ describe("shader registry", () => {
 		}
 	});
 
-	it("NNEDI3 follows nnedi3-nns16-2x-rgb.glslp: 1×2, 2×1, source, then the display", async () => {
-		const { resolveShader } = await import("./shaders/index.js");
-		const { passes } = await resolveShader("nnedi3");
-		assert.deepEqual(
-			passes.map((p) => p.scale),
-			[{ x: 1, y: 2 }, { x: 2, y: 1 }, "source", "viewport"],
-		);
-		assert.ok(passes.every((p) => p.filter === "nearest"));
+	it("a pass arrives with everything its entry says", async () => {
+		const { resolveShader, shaderRegistry } = await import("./shaders/index.js");
+		for (const entry of shaderRegistry) {
+			const { passes } = await resolveShader(entry.name);
+			for (const [i, { name, ...pass }] of passes.entries())
+				assert.deepEqual(pass, entry.passes[i], name);
+		}
 	});
 
-	it("CRT-Lottes ships flat (its warp defaults off)", async () => {
+	it("the network's steps keep numbers below zero, and read the game's own pixels", async () => {
 		const { resolveShader } = await import("./shaders/index.js");
-		assert.deepEqual((await resolveShader("crt-lottes")).params, { warpX: 0, warpY: 0 });
+		const { passes, gamePixels } = await resolveShader("cnn-3d");
+		assert.equal(gamePixels, "detail");
+		assert.deepEqual(
+			passes.map((p) => Boolean(p.float)),
+			[true, true, true, false, false],
+		);
+		// 9 pixels of the picture; then both signs of 9; then 9 again
+		assert.deepEqual(
+			passes.slice(0, 3).map((p) => p.source.match(/mat4\(/g).length),
+			[9, 18, 9],
+		);
+		// the first step and DOUBLE read one texture, which has one filter
+		assert.equal(passes[0].filter, "linear");
+	});
+
+	it("both tube screens get the game's own pixels: their lines are its rows", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		for (const name of ["crt-aperture", "crt-lottes"])
+			assert.equal((await resolveShader(name)).gamePixels, "only");
 	});
 });

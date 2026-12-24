@@ -127,11 +127,23 @@ test("resume() wakes a suspended context after a gesture", async () => {
 	assert.equal(made.ctx.state, "running");
 });
 
-test("without Web Audio the SDL dummy driver still opens (silent), and says so", () => {
+// DUMMYAUDIO-1: nothing pulled the silent device, so after 16 sounds no channel was ever free again.
+test("without Web Audio sounds are silent, end on time, and the log says so", (t) => {
+	t.mock.timers.enable({ apis: ["setInterval"] });
 	const logs = [];
-	const { SDL, context } = createSDLAudio({ AudioContext: null, log: (l, m) => logs.push(m) });
-	assert.equal(context, null);
+	const audio = createSDLAudio({ AudioContext: null, log: (l, m) => logs.push(m) });
+	const { SDL } = audio;
+	assert.equal(audio.context, null);
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
 	assert.equal(SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024), 0);
 	assert.ok(logs.some((m) => /dummy driver/.test(m)));
+	const play = () => SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
+	play();
+	assert.equal(SDL.Mix_Playing(0), 1);
+	t.mock.timers.tick(200);
+	assert.equal(SDL.Mix_Playing(0), 0);
+	play();
+	audio.close();
+	t.mock.timers.tick(200);
+	assert.equal(SDL.Mix_Playing(0), 1, "nothing pulls a closed output");
 });

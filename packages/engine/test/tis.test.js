@@ -116,9 +116,17 @@ test("headerless EE tile entries are PVRZ {page,x,y} refs and decode from their 
 	const t0 = tis.decodeTile(0);
 	assert.equal(t0.size, 64);
 	assert.deepEqual([...t0.rgba.subarray(0, 4)], [248, 0, 0, 255]); // RGB565 red, opaque
+	const black = tis.decodeTile(1).rgba;
 	assert.ok(
-		tis.decodeTile(1).rgba.every((v) => v === 0),
-		"missing page ⇒ transparent tile",
+		black.every((v, i) => v === (i % 4 === 3 ? 255 : 0)),
+		"page -1 is a black tile, and an opaque one (BLACKTILE-1)",
+	);
+	assert.equal(tis.getTileSprite(1), tis.getTileSprite(1), "all of them share one picture");
+	assert.notEqual(tis.getTileSprite(0), tis.getTileSprite(0));
+	tis.pvrPages.clear();
+	assert.ok(
+		tis.decodeTile(0).rgba.every((v) => v === 0),
+		"a page that is missing leaves the tile see-through",
 	);
 });
 

@@ -53,14 +53,14 @@ test("the inside is filled once, holes and corners included", () => {
 	assert.ok(Math.abs(area(inside(notch)) - 75) < 0.5);
 });
 
-function stage(density) {
+function stage(sharp) {
 	const log = [];
 	const say =
 		(name) =>
 		(...args) =>
 			log.push([name, ...args]);
 	const video = {
-		density,
+		sharp,
 		updateRenderTarget: say("target"),
 		drawRawGeometry: (xy, colours, flags) => log.push(["shape", [...xy], [...colours], flags]),
 		drawEllipseImp: say("ellipse"),
@@ -73,16 +73,33 @@ function stage(density) {
 }
 const GREEN = new Color(0, 255, 0, 255);
 
-test("with one real pixel for each of the game's, nothing changes", () => {
-	const { video, Control } = stage(1);
-	const before = { ...video };
-	installFineShapes(video, Control)();
-	assert.deepEqual(video, before);
-	assert.ok(!Object.hasOwn(Control.prototype, "drawTargetReticle"));
+test("the switch works at once, both ways; without it the driver draws", () => {
+	const { video, log, Control } = stage(false);
+	installFineShapes(video, Control);
+	const control = Object.create(Control.prototype);
+	Object.defineProperty(control, "services", { value: { video } });
+	const square = new GemPolygon([
+		new Point(0, 0),
+		new Point(9, 0),
+		new Point(9, 9),
+		new Point(0, 9),
+	]);
+	const draw = () => {
+		video.drawEllipseImp(new Region(100, 50, 32, 24), GREEN, BlitFlags.NONE);
+		video.drawPolygonImp(square, new Point(5, 7), GREEN, false, BlitFlags.NONE);
+		control.drawTargetReticle(6, GREEN, new Point(200, 100));
+		return new Set(log.splice(0).map(([name]) => name));
+	};
+	const drivers = new Set(["ellipse", "polygon", "line", "point"]);
+	assert.deepEqual(draw(), drivers);
+	video.sharp = true;
+	assert.deepEqual(draw(), new Set(["target", "shape"]));
+	video.sharp = false;
+	assert.deepEqual(draw(), drivers);
 });
 
 test("circles and highlights keep their place, colour and blending", () => {
-	const { video, log, Control } = stage(2);
+	const { video, log, Control } = stage(true);
 	const own = video.drawEllipseImp;
 	const restore = installFineShapes(video, Control);
 	video.drawEllipseImp(new Region(100, 50, 32, 24), GREEN, BlitFlags.NONE);
@@ -122,7 +139,7 @@ test("circles and highlights keep their place, colour and blending", () => {
 });
 
 test("a target mark is four closed pieces around the same middle", () => {
-	const { video, log, Control } = stage(2);
+	const { video, log, Control } = stage(true);
 	installFineShapes(video, Control);
 	const control = Object.create(Control.prototype);
 	Object.defineProperty(control, "services", { value: { video } });

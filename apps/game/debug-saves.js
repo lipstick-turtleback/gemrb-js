@@ -4,7 +4,7 @@
 // The writer is the engine's own (SaveGameIterator.cpp:387–450) and a save made here is opened by
 // the ordinary load path, so a test that starts from one also tests saving and loading.
 
-import { BitOp, ControlStatus, GEM_OK, IE, IF, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { BitOp, ControlStatus, GEM_OK, IE, IF, LOG_LEVEL, mainLogger, Point } from "@grb/engine";
 import { createEffect } from "@grb/engine/core/Effect.js";
 import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
 import { applyEffect } from "@grb/engine/core/Interface.js";
@@ -12,6 +12,7 @@ import { SLOT } from "@grb/engine/core/Inventory.js";
 import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
+import { FIGHT_ID, randomFight } from "./random-fights.js";
 
 const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
 const EFFECT_SECONDS = 24 * 300; // one day of game time
@@ -25,6 +26,7 @@ const THIEF_SKILLS = [
 	IE.IE_DETECTILLUSIONS,
 	IE.IE_SETTRAPS,
 ];
+const AF_NOSAVE = 1; // Map.h:56
 const TICKS_PER_DAY = 24 * HOUR;
 
 /** Log the reason and stop (rule 12): a save that misses its point must not be written. */
@@ -35,8 +37,13 @@ function refuse(id, reason) {
 
 export function findRecipe(id) {
 	const wanted = String(id).toLowerCase();
+	const fight = FIGHT_ID.exec(wanted);
+	if (fight) return randomFight(Number(fight[1]));
 	const recipe = SAVE_RECIPES.find((candidate) => candidate.id === wanted);
-	return recipe ?? refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}`);
+	return (
+		recipe ??
+		refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
+	);
 }
 
 /** The template and world map a recipe's campaign starts from. */
@@ -45,6 +52,7 @@ export function recipeWorldMap(recipe) {
 }
 
 function createMember(eng, recipe, who) {
+	if (typeof who === "object") return createDebugMember(eng, who, recipe.level);
 	if (who.startsWith("npc:")) {
 		const name = who.slice(4).toLowerCase();
 		const npc = eng.game.npcs.find((actor) => actor.getScriptName().toLowerCase() === name);
@@ -113,6 +121,12 @@ export async function buildMoment(eng, recipe) {
 	await eng.cache.prefetchArea?.(recipe.area);
 	const map = game.getMap(recipe.area, true);
 	if (!map) refuse(id, `no area ${recipe.area}`);
+	if (recipe.enemies) {
+		// The small maps are made for ambushes: marked as never saved, with a script that sends
+		// bandits or slavers in. Here they are only the ground.
+		map.AreaFlags &= ~AF_NOSAVE;
+		map.setScript("", 0);
+	}
 	const at = recipe.at ?? [map.entrances[0]?.pos.x, map.entrances[0]?.pos.y];
 	if (!Number.isFinite(at[0]))
 		refuse(id, `${recipe.area} has no entrance; give the recipe a place`);
@@ -120,7 +134,7 @@ export async function buildMoment(eng, recipe) {
 	game.currentArea = recipe.area; // JoinParty refuses a companion of another area
 	recipe.party.forEach((who, index) => {
 		const pc = createMember(eng, recipe, who);
-		const companion = who.startsWith("npc:");
+		const companion = typeof who === "string" && who.startsWith("npc:");
 		if (!companion) {
 			game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
 			pc.updateAnimationID(false);
@@ -144,6 +158,13 @@ export async function buildMoment(eng, recipe) {
 		if (!pc) refuse(id, `${name} is not in the party`);
 		applyMember(id, pc, change);
 	}
+
+	for (const {
+		ref,
+		at: [dx, dy],
+	} of recipe.enemies ?? [])
+		if (!map.spawnCreature(new Point(at[0] + dx, at[1] + dy), ref))
+			refuse(id, `no creature ${ref}`);
 
 	// As demo/SetupGame.py:18 does for a prepared party: without it nobody hits back (SIEGESAVE-1).
 	game.setControlStatus(ControlStatus.PARTY_AI, BitOp.OR);

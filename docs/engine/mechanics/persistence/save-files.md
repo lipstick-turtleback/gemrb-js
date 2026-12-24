@@ -40,7 +40,7 @@ join sits at each of the five sites that touch a slot (`:323,345,553,674`). A wr
 directory is `{index:09d}-{slotname}`, the slotname read from column 0 of the `SAVEGAME` row
 `index` (`:345,573–590`), while the reader accepts any `%d - %[^\n\\/]` name (§7), so a
 folder the game itself wrote without padding still lists. The port makes the root a single
-seam, the `services.savePath` key (`packages/engine/src/core/SaveGameIterator.js:181–220`), so
+seam, the `services.savePath` key (`packages/engine/src/core/SaveGameIterator.js:208–247`), so
 the rescan, the prune and the writer cannot drift; a bag without that key falls back to the
 host root and says so once (rule 12). Pinned by
 `packages/engine/test/wave19-s2-save-path.test.js:83,108,133,161` and, for the directory name
@@ -531,7 +531,9 @@ day and time, and a full year padded to at least four digits, for example
 
 The browser's **Save game** button opens the mounted installation's GUISAVE
 window. It shows four rows, including a trailing empty slot. The date combines
-the live chapter title and saved game time. A name confirmation opens with
+the title of the save's own chapter and its game time, on the Load page as well
+(`parseChapter` in `SaveGameIterator.js`; upstream takes the running game's chapter
+and leaves it off the Load page, SAVECHAPTER-1). A name confirmation opens with
 the current preview for a new slot or the old preview and portraits for an
 overwrite. The iterator writes the new snapshot and reuses the selected slot's
 number. Delete has a separate confirmation and moves the scrollbar back one

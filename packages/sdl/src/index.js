@@ -516,9 +516,20 @@ export function createSDL(opts = {}) {
 		 * SDL_PumpEvents device pump. One SDL instance per page (rule 23, audit SWA-13).
 		 * @param {Record<string, any>} hooks
 		 */
+		/** Host seam: how many pictures the window has shown (SDL_RenderPresent). */
+		get presented() {
+			return mouseWindow?.renderer?.presented ?? 0;
+		},
 		/** Host seam: real pixels behind one window pixel, each way. */
 		get pixelDensity() {
 			return host.density ?? 1;
+		},
+		/** Host seam: change `pixelDensity` while running, and look again at which dense twins to show. */
+		setPixelDensity(density) {
+			const renderer = mouseWindow?.renderer;
+			if (renderer && render.SDL_RefreshDensity(renderer, density) !== 0) return false;
+			host.density = density; // without a renderer yet, it starts with it
+			return true;
 		},
 		setVideoHost(hooks) {
 			for (const [k, v] of Object.entries(hooks ?? {})) {

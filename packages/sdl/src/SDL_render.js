@@ -80,6 +80,7 @@ export class SDL_Renderer {
 		this.defaultView = null; // saved while a texture is the target
 		this.outputSeen = { w: 0, h: 0 };
 		this.textures = new Set();
+		this.presented = 0; // pictures shown so far (host seam)
 		// Per-call scratch rects (PERF-1, audit-render-perf-2026-12-19): SDL's C copy path
 		// allocates nothing per draw. These are rewritten on every call and handed to the
 		// backend, which reads them before returning and keeps no reference (the WebGL
@@ -303,12 +304,35 @@ export function SDL_CreateTexture(renderer, format, access, w, h) {
 	return t;
 }
 
-/** Fill the whole texture from the denser twin of `pixels` (setDensePixels). */
-function uploadDense(texture, pixels) {
-	const { backend } = texture.renderer;
-	const twin = backend.updateDense ? densePixelsOf(pixels) : null;
-	if (twin) backend.updateDense(texture.handle, twin.density, twin.pixels);
+/** Fill a texture that has a twin with the picture that is to be seen now. */
+function showTwin({ handle, renderer, twin, plain }) {
+	const { backend } = renderer;
+	if (backend.density > 1 && twin.shown()) backend.updateDense(handle, twin.density, twin.pixels);
+	else backend.updateDense(handle, 1, plain());
+}
+
+/**
+ * Fill the whole texture from `pixels` if they have a denser twin (setDensePixels).
+ * @param {() => Uint8Array} plain `pixels` themselves as RGBA, for when the twin is not to be seen
+ */
+function uploadDense(texture, pixels, plain) {
+	const twin = texture.renderer.backend.updateDense ? densePixelsOf(pixels) : null;
+	texture.twin = twin;
+	texture.plain = twin && plain;
+	if (twin) showTwin(texture);
 	return twin !== null;
+}
+
+/**
+ * Host seam (not SDL API): draw with `density` real pixels for each of the window's, each way, and
+ * show every picture that has a denser twin as is right now.
+ */
+export function SDL_RefreshDensity(renderer, density) {
+	const { backend } = renderer;
+	if (!backend.setDensity) return SDL_Unsupported(`${renderer.name}: pixel density`);
+	backend.setDensity(density);
+	for (const texture of renderer.textures) if (texture.twin) showTwin(texture);
+	return 0;
 }
 
 /**
@@ -332,7 +356,7 @@ export function SDL_CreateTextureFromSurface(renderer, surface) {
 			return t;
 		}
 		renderer.backend.uploadImage(t.handle, surface.image);
-	} else if (!uploadDense(t, surface.pixels)) {
+	} else if (!uploadDense(t, surface.pixels, () => surfaceToRGBA(surface))) {
 		renderer.backend.updateTexture(
 			t.handle,
 			{ x: 0, y: 0, w: surface.w, h: surface.h },
@@ -367,9 +391,9 @@ export function SDL_UpdateTexture(texture, rect, pixels, pitch) {
 	if (!texture) return SDL_SetError("Invalid texture");
 	const r = rect ?? { x: 0, y: 0, w: texture.w, h: texture.h };
 	if (r.w <= 0 || r.h <= 0) return 0;
-	if (!rect && uploadDense(texture, pixels)) return 0;
-	const rgba = decodeToRGBA(pixels, pitch, new SDL_PixelFormat(texture.format), r.w, r.h);
-	texture.renderer.backend.updateTexture(texture.handle, r, rgba);
+	const plain = () => decodeToRGBA(pixels, pitch, new SDL_PixelFormat(texture.format), r.w, r.h);
+	if (!rect && uploadDense(texture, pixels, plain)) return 0;
+	texture.renderer.backend.updateTexture(texture.handle, r, plain());
 	return 0;
 }
 
@@ -810,5 +834,7 @@ export function SDL_RenderFlush(renderer) {
 
 /** SDL_RenderPresent */
 export function SDL_RenderPresent(renderer) {
-	renderer?.backend.present();
+	if (!renderer) return;
+	renderer.backend.present();
+	renderer.presented++;
 }

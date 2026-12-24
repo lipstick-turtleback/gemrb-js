@@ -1061,7 +1061,7 @@ then fix and pin with mutation-checked tests. Order by player impact:
 
 1. **`LevelUp`/`DualClass` laws** — read and pinned across r1894–r1917 (`gui-levelup.test.js`,
    `gui-dualclass.test.js` and nineteen `r189x`/`r19xx` pin files, plus `r1641-levelup-hp`), with
-   `levelUpChrome(svc)` (GUIScripts/LevelUp.js:180) carrying the game-family branches.
+   `levelUpChrome(svc)` (GUIScripts/LevelUp.js:189) carrying the game-family branches.
 2. **`CREImporter` write path** — closed **by measurement** this round: BG2:EE's `Creature.bif` holds
    **3205 CRE entries and all 3205 are `CRE V1.0`** — re-measured 2026-12-14 by walking
    `chitin.key` type `0x03f1` through every BIFF (the whole install holds 4,735 CREs across 14
@@ -1171,9 +1171,9 @@ not host work.
    all present with the atlas drawing through the video seam.
 3. **Retire stand-ins** in rule 13's order (port → make visible → delete) — **verified done at
    r1925**. No host code assigns a `title` to an engine-drawn control: the remaining
-   `.title` writes in `apps/game` are host chrome only (`page-chrome.js` status line, `main.js:1478`
+   `.title` writes in `apps/game` are host chrome only (`page-chrome.js` status line, `main.js:1518`
    save, `:2186` imported copy, `:338` shader options, `log-console.js:224`). The cursor is
-   engine-drawn (`main.js:1782–1787`; the host only hides the native pointer,
+   engine-drawn (`main.js:1822–1827`; the host only hides the native pointer,
    `style.css` `#view`). Re-check this whenever `apps/game` gains a control.
 4. **Exit criteria:** every GUI file meets §2.1; `apps/game` draws CHU windows, tooltips and
    the cursor only through the video seam; and **no `title=` or other host hint sits on a
@@ -2180,7 +2180,7 @@ next wave what to skip.
     exactly like upstream's `CstrHashCI` (`ie_types.h:108`) — which is also what makes the pin
     (`r2068-svc-globals.test.js`: write then read under three spellings) meaningful.
     Two structural lessons: (a) a **module-internal option bag** keeps its camel keys (`GUISAVE`'s
-    `bindSaveWindow`/`saveTime` bags at `GUISAVE.js:113,136,272`) — renaming those broke `r1661`, which
+    `bindSaveWindow`/`saveTime` bags at `GUISAVE.js:114,136,272`) — renaming those broke `r1661`, which
     is how the boundary between "facade name" and "module contract" got drawn; and (b) the host's own
     facade bag (`apps/game/gui-window.js`) is a **second home** for the same interface — it answered
     `getGameVar` but not the upstream name, so the HUD journal broke until the bag supplied
@@ -2275,8 +2275,8 @@ next wave what to skip.
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
     camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
-    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:788`),
-    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:583`) and `GetACStyleBonus`
+    surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:792`),
+    the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:587`) and `GetACStyleBonus`
     (`GUICommon.py:783` → `GUICommon.js:218`, `Style % 1000` / `// 1000` against `stylbonu.2da`). On a
     real boot the offhand line silently fell back to the main-hand total and the weapon-style AC bonus
     was always `0` — upstream's dead-actor arm (FA-31). Renaming exposed the census's own drift too: the

@@ -15,11 +15,7 @@ import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
-import {
-	buttonSetPicture,
-	getPlayerPortrait,
-	getPlayerStat,
-} from "../plugins/GUIScript/GUIScript.js";
+import { getPlayerPortrait, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import {
@@ -27,6 +23,7 @@ import {
 	isBG1,
 	isBG2,
 	isBG2Demo,
+	isBG2EE,
 	isBG2OrEE,
 	isBGEE,
 	isIWD1,
@@ -37,7 +34,6 @@ import {
 import {
 	canDualClass,
 	displayAC,
-	framedPortrait,
 	getActorClassTitle,
 	getClassRowName,
 	getKitIndex,
@@ -47,6 +43,7 @@ import {
 	isDualSwap,
 	isMultiClassed,
 	setCurrentDateTokens,
+	shareFont,
 	updateMageSchool,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
@@ -63,6 +60,7 @@ import {
 import { openLevelUpWindow } from "./LevelUp.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
+import { setPortrait } from "./PortraitFrames.js";
 import { hasSpell } from "./Spellbook.js";
 import { clearOfTop, levelLabels, RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
@@ -144,6 +142,8 @@ function openInformationWindow(actor, services) {
 
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
+	if (isBG2EE(services))
+		shareFont(information.getControl(0x10000000), information.getControl(0x10000018));
 	set(0x10000005, text(stats.BestKilledName));
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
@@ -341,7 +341,7 @@ export function updateRecordsWindow(window, svc) {
 		const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
 		// :122 — `pic = portrait["Sprite"] if portrait else ""`: no PC → "" (the default is
 		// tried); a PC without a portrait → None (cleared, CHU-51).
-		buttonSetPicture(svc, portrait, info ? framedPortrait(svc, info, portrait) : "", defPic);
+		setPortrait(svc, portrait, "record", info ?? "", defPic);
 	}
 
 	displayAC(pc, window, 0x10000028, svc);

@@ -28,6 +28,24 @@ export const LabelFlags = Object.freeze({
 /** The brightest body tone of STONESML.BAM, over black. */
 const UNCOLORED = new PrintColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
 
+/**
+ * Port addition (rule 25; LABELCASE-1): a text written wholly in lower case, as a label of the other kind: a
+ * capital for the first word, the last and every one of four letters or more. In the small-caps font a
+ * lower-case text is one row of small capitals, and in the title font it begins with a small letter.
+ */
+export function labelCase(text) {
+	if (text !== text.toLowerCase() || text === text.toUpperCase()) return text;
+	const words = text.split(" ");
+	const capital = (part) => part.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+	return words
+		.map((word, i) =>
+			i === 0 || i === words.length - 1 || word.match(/\p{L}/gu)?.length > 3
+				? word.split("-").map(capital).join("-")
+				: word,
+		)
+		.join(" ");
+}
+
 /** Label (Label.cpp) — a Control rendering text with a font + alignment. */
 export class Label extends Control {
 	constructor(frame, font = null, text = "") {

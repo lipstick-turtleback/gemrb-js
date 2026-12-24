@@ -105,6 +105,33 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	return and ? `${dayText} ${and} ${hourText}` : dayText + hourText;
 }
 
+/**
+ * Port addition (SAVECHAPTER-1): the chapter a BG2 save was made in, from its own global variables (header
+ * 0x38 offset, 0x3c count; 84 bytes each: a name of 32, the value at 0x28). null when it does not say.
+ */
+export function parseChapter(stream) {
+	if (!stream) return null;
+	try {
+		if (stream.seek(0x38, GEM_STREAM_START) !== 0) return null;
+		const offset = stream.readDword();
+		const count = Math.min(stream.readDword(), Math.floor(stream.size / 84)); // no more than fit
+		for (let i = 0; i < count; i++) {
+			stream.seek(offset + i * 84, GEM_STREAM_START);
+			const name = stream.read(32);
+			if (name === StreamError) {
+				Log(LogLevel.WARNING, "SaveGameIterator", "the save ends inside its global variables");
+				return null;
+			}
+			if (String.fromCharCode(...name.subarray(0, 8)).toUpperCase() !== "CHAPTER\0") continue;
+			stream.seek(offset + i * 84 + 0x28, GEM_STREAM_START);
+			return stream.readDword();
+		}
+		return null;
+	} finally {
+		stream.close?.();
+	}
+}
+
 /** CanSave result codes (SaveGameIterator.cpp:453–549), named for the log only. */
 const CAN_SAVE_REASONS = Object.freeze({
 	1: "cutscene or store",
@@ -566,6 +593,7 @@ export class SaveGameIterator {
 				return time ? formatSaveDate(time) : "n/a";
 			},
 			parseGameDate: (stream) => parseGameDate(stream, this.services),
+			parseChapter,
 		});
 	}
 }

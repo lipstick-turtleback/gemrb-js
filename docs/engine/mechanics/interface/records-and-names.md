@@ -126,10 +126,24 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   one is ever filled (SPELLTITLE-1 for the mage's page, SPELLTITLE-2 for the priest's).
 - **The custom portrait page** is titled "appearance". Upstream writes "gender" in character creation and
   nothing in the game (PORTTITLE-1).
-- **The portrait** on the Record and Dual-class pages (RECPORTRAIT-1). `Button::SetPicture` shrinks by
-  whole numbers only (`Button.cpp:604–606`), so the 210×330 `…L` picture that every companion's file
-  names was halved in a 171×268 frame. The `…M` picture (169×266) made for that frame is used. A
-  portrait without one is [scaled to the frame](control-drawing.md#pictures-larger-than-their-button-iconhalf-1).
+- **The big portraits** fill the frames painted for them, up to a dark line of one pixel on every side (PORTFILL-1, RECPORTRAIT-1, CGPORTRAIT-1). The game's own
+  help on the custom portrait page says that pictures "larger or smaller will be resized to fit the frame". Upstream shows
+  the picture at its own size and only halves one that is too wide (`Button.cpp:604–606`), which left a black border, wider on
+  one side than on the other, or half a portrait.
+  - `PortraitFrames.js` holds the opening of each of the nine frames, measured in the window art: character creation, its
+    choice and custom pages, Record, Dual-class, Appearance and its custom page. The controls of the files are 2 to 9 pixels off.
+    The uneven inner edges of the painted frames stay in view: nothing is drawn over them.
+  - Of the two large pictures, `…M` (169×266) and `…L` (210×330), the smaller that covers the opening is taken, else the
+    larger. What the character stores does not change.
+  - `Video.spriteCover` resizes it with a Catmull-Rom filter until the opening is covered and cuts what is over, half on each
+    side: 1 to 15 pixels.
+- **The Dual-class page** has the name and the class on one line and in one font, as on the Record page (DUALNAMES-1).
+- **Information and Level Up** have the name in the font of the class below it, as the Record page (NAMEFONT-1).
+- **Labels written in lower case** ("information", "level up", "ambient volume") are drawn as the others, with
+  capitals: some 90 labels of the text file have none, often beside others that do. The rule is one function,
+  `labelCase` in `Label.js`, used where the window files are read. The first word, the last and all of four letters
+  or more get a capital (LABELCASE-1, which replaces TITLECASE-1).
+- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1).
 
 ## Two colours of BG2:EE pages
 

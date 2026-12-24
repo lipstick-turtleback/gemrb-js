@@ -19,7 +19,7 @@ import { IE } from "../src/includes/ie_stats.js";
 function control() {
 	return {
 		state: null,
-		text: null,
+		text: "",
 		hotKey: null,
 		picture: undefined,
 		flags: [],
@@ -44,6 +44,13 @@ function control() {
 		},
 		setPicture(p) {
 			this.picture = p;
+		},
+		frame: { x: 0, y: 0, w: 0, h: 0 },
+		setFrame(r) {
+			this.frame = r;
+		},
+		setFont(f) {
+			this.font = f;
 		},
 	};
 }
@@ -156,7 +163,7 @@ test("Back is enabled and wired in every game; only its text is BG2/EE-specific 
 	const other = fixture({ gameType: "bg1" });
 	openDualClassWindow(other.pc, other.svc);
 	const back = other.window.controls.get(5);
-	assert.equal(back.text, null, "no SetText outside BG2/EE");
+	assert.equal(back.text, "", "no SetText outside BG2/EE");
 	assert.equal(back.state, ButtonState.UNPRESSED, "but SetState (ENABLED) still runs");
 	assert.ok(back.actions.has(ControlAction.Click), "and OnPress is still wired");
 });

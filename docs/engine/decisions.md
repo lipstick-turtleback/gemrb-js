@@ -451,3 +451,37 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Three of the four are upstream's own. Its tables and packs were chosen for the classic art, and the Enhanced Edition reused the same frame numbers for other pictures. The numbers used here were measured on the original's screenshots, not chosen by eye.
   - One pack for every size replaces the ladder: a larger screen shows more of the world, the bars stay as they are.
   - The scaler sits in `Button.setPicture`, where upstream divides, so portraits and save pictures gain too. Only item icons get the extra margin.
+- **2026-12-24 · Filters work on the game's own pixels; letters and lines go over them (owner request; FILTERPIX-1).** [How](mechanics/presentation/rendering.md#host-post-processing-shader-chain)
+  - The other way round, shrinking sharp letters into the small picture, would throw their detail away. Which pixels are detail is read from the picture itself, so the engine need not say what it draws.
+  - CRT-Guest went at the owner's wish, adaptive sharpen because FSR does the same better in a tenth of the time. NNEDI3 stayed, since a twelfth of the time makes it playable.
+- **2026-12-24 · Sharp text and finer creatures are two switches, and both work at once (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [density](mechanics/runtime/sdl-compatibility.md#pixel-density)
+  - Letters are always drawn at both sizes now. That costs a few megabytes with the switch off, and saves the restart.
+- **2026-12-24 · A stored setting nobody chose may be put right once (ZOOMLOCK-1).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page)
+  - The stored text carries a version. A lock that was really wanted has to be set once more, which is the smaller harm.
+- **2026-12-24 · Film grain is a layer of the page, not a filter pass (owner request).** [How](mechanics/presentation/rendering.md#film-grain)
+  - A pass would need a chain even with the filter off, and would redraw pictures that have not changed.
+- **2026-12-24 · First settings: the CRT aperture grille, sharp text and film grain (owner).** They replace FSR, plain text and no grain. Whoever has chosen something keeps it; the volumes stay at 50%.
+- **2026-12-24 · Two better filters from outside libretro (owner request).** [How, and the measurements](mechanics/presentation/rendering.md#host-post-processing-shader-chain). Tried on the real picture: Snapdragon GSR 1 (BSD-3-Clause) and Anime4K's two smallest networks for 3D graphics (MIT). Read about and not tried: CuNNy (LGPL-3.0) and ArtCNN, both made for video.
+  - GSR came in as the quickest filter with clean edges. The plain network came in as the closest to the truth in all seven pictures measured; its anti-aliasing variant is softer than the original and stayed out.
+  - NNEDI3 left the menu, being slower and a little further from the truth. It still enlarges creature frames. Whoever had chosen it starts with the first filter again, and the log says so.
+  - The measurement runs beside the game and did not see that the menu's own path dropped a pass's `float`. A test now holds every pass to its registry entry.
+- **2026-12-24 · Portraits fill their frames (owner request; PORTFILL-1, CGPORTRAIT-1).** [How](mechanics/interface/records-and-names.md).
+  - The openings are constants measured in the art. The controls' own sizes could not serve: one is as large as the ornament around its frame.
+  - One pixel stays dark between picture and frame (owner request): filled to the very edge, portraits looked as if they ran over their frames.
+  - The picture is cut rather than stretched, so faces keep their proportions. This replaces the first way of RECPORTRAIT-1, which only chose the better of the two files.
+- **2026-12-24 · Window art at twice its size, by a network, once (owner request).** [How, and what was compared](mechanics/presentation/rendering.md#window-art).
+  - It has its own switch, on at first: it costs no time once a window is open, and the game can be played while it works.
+  - The networks trained on photos lost to those trained on drawings, against expectation: they stay soft, and a whole window needs over a gigabyte of graphics memory.
+  - Twins are found by their content, not by the sprite, because each opening of a window decodes its art again.
+- **2026-12-24 · Creature frames use the window art's network; NNEDI3 is gone (owner's idea).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - On 180 real frames both are equally close to the truth and equally fast. Anime4K CNN L keeps more of the detail: skin, claws and hems are crisper. The outline still comes from xBR.
+  - With NNEDI3 went its LGPL-3.0 passes, so a build is under GPL-2.0-or-later as a whole again, and 40 KB of numbers.
+- **2026-12-24 · Explosions that bring their own pictures (EXPLCUSTOM-1).** [How](mechanics/magic/projectiles.md#explosions-with-their-own-pictures).
+  - The EE's fields are translated once, where the record is loaded, and GemRB's own explosions draw them. A second explosion system beside it would have been closer to IESDP's text, and a second thing to keep right.
+  - The front keeps upstream's pace. IESDP describes the EE's as "speed" ticks for the whole way; the classic spells already look right here, and both kinds should move alike.
+- **2026-12-24 · A black tile is black, not a hole (BLACKTILE-1).** [Where](mechanics/presentation/map-rendering.md).
+  - Clearing the world to an opaque black would have hidden the defect as well, but also every tileset whose page is really missing. The tile itself carries the meaning, so it is answered there.
+- **2026-12-24 · Lower-case labels get their capitals where window files are read (LABELCASE-1).** [Rule](mechanics/interface/records-and-names.md)
+  - One rule instead of a patch per page. Texts with any capital stay as they are written, so sentences and the pages of other games do not change.
+- **2026-12-24 · A save is labelled with its own chapter (SAVECHAPTER-1).** The label is read from the save's variables, once per save, when its row is first shown.
+- **2026-12-24 · Music goes on after a film (FILMMUSIC-1).** The playlist starts from its first piece, as upstream means it to. Going on from the very second would need the sound card's position and a second way to start.

@@ -21,10 +21,10 @@ import { BitOp } from "../core/globals.js";
 import { SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import {
-	buttonSetPicture,
 	dragItem,
 	dropDraggedItem,
 	getPlayerPortrait,
@@ -36,11 +36,12 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2EE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
-import { framedPortrait, getActorClassTitle, getKitRowName } from "./GUICommon.js";
+import { getActorClassTitle, getKitRowName, shareFont } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
 import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
 import { openSpellsWindow } from "./LUSpellSelection.js";
+import { setPortrait } from "./PortraitFrames.js";
 import {
 	getClassFlag,
 	getPriestSpellTable,
@@ -51,6 +52,18 @@ import {
 /** The title GUIREC:7 authors ("SKILLS"), and how both sister pages align theirs (flags 0x46). */
 const TITLE_SKILLS = 11983;
 const TITLE_ALIGN = IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE;
+
+/**
+ * Port deviation (rule 25; DUALNAMES-1): in GUIREC:5 of BG2:EE the class stands 3 pixels lower than the
+ * name, in another font. The Record page, which shows the same pair, has one font on one line.
+ */
+function alignNames(window) {
+	const [name, klass] = [0x10000008, 0x10000009].map((id) => window.getControl(id));
+	if (!name || !klass) return;
+	shareFont(name, klass);
+	const { x, y } = klass.frame;
+	klass.setFrame(new Region(x, Math.min(y, name.frame.y), klass.frame.w, klass.frame.h));
+}
 
 /** DualClass.py module state (:26–38); one flow is live at a time (ShowModal
  * chain), so the module-level shape mirrors upstream's globals. */
@@ -258,14 +271,13 @@ export function openDualClassWindow(pc, svc) {
 	const portrait = getPlayerPortrait(svc.gs, pc.InParty, 0);
 	// :101 — `SetPicture (sprite, "NOPORTMD")` is Button_SetPicture: the fallback goes through
 	// SpriteFromPy's ImageMgr lookup, never a BAM, and a miss is logged there (CHU-49).
-	if (picture) {
-		const sprite = portrait ? framedPortrait(svc, portrait, picture) : null;
-		buttonSetPicture(svc, picture, sprite, "NOPORTMD");
-	}
+	if (picture)
+		setPortrait(svc, picture, "dualClass", portrait ?? { ResRef: "", Sprite: null }, "NOPORTMD");
 
 	window.getControl(7)?.setText(getString(10811));
 	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109
 	window.getControl(0x10000009)?.setText(getActorClassTitle(pc, gameData, getString));
+	if (isBG2EE(svc)) alignNames(window);
 
 	window.displayModal(ModalShadow.Gray);
 	return flow;

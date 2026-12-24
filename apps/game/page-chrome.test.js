@@ -19,6 +19,7 @@ import {
 	showRefusal,
 	statusTone,
 } from "./page-chrome.js";
+import { shaderRegistry } from "./shaders/index.js";
 
 const read = (file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
 const html = read("index.html");
@@ -334,6 +335,20 @@ test("how creatures look is a setting, in a section closed at first, not a debug
 	assert.match(tweaks, /<summary>GUI tweaks<\/summary>/);
 	assert.deepEqual(
 		[...tweaks.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]),
-		["creature-glow", "creature-outline", "soft-edges", "creature-circles"],
+		["creature-glow", "creature-outline", "soft-edges", "creature-circles", "film-grain"],
 	);
+});
+
+test("a first visit starts with the owner's settings", () => {
+	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
+	const on = [...menu.matchAll(/<input type="checkbox" id="([^"]+)" checked>/g)].map((m) => m[1]);
+	assert.deepEqual(on, ["creature-outline", "film-grain", "sharp-text", "fine-windows"]);
+	assert.deepEqual(
+		[...menu.matchAll(/type="range"[^>]* value="(\d+)"/g)].map((m) => m[1]),
+		["50", "50"],
+	);
+	const main = read("main.js");
+	const [, first] = main.match(/const FIRST_SHADER = "([^"]+)"/);
+	assert.ok(shaderRegistry.some(({ name }) => name === first));
+	assert.equal(first, "crt-aperture");
 });

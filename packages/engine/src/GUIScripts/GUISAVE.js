@@ -69,13 +69,14 @@ export function saveLayout(svc) {
 }
 
 /** GetSaveTime (GUISAVE.py:95–105) — BG2/EE prefix the chapter name, BG1 the chapter
- * title from the CHAPTER0 token, everyone else shows the plain game date. */
+ * title from the CHAPTER0 token, everyone else shows the plain game date. Port deviation (rule 25;
+ * SAVECHAPTER-1): the chapter is that of the save. Upstream names the running game's beside every save. */
 export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 	const date = save.getGameDate();
 	if (isBG2OrEE(svc)) {
-		const chapter = (getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
+		const chapter = (save.getChapter?.() ?? getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
 		const ref = CHAPTERS.at(chapter - 1);
-		return [ref && getString(ref), date].filter(Boolean).join(" ");
+		return [ref && getString(ref), date].filter(Boolean).join(", ");
 	}
 	if (isBG1(svc)) {
 		const title = getString(16202 + Math.trunc(getToken?.("CHAPTER0") ?? 0));

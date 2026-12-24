@@ -195,8 +195,8 @@ Edition in a browser. Nothing is retouched.
 ## How it looks this way
 
 The game lays its picture out at 1366×768, with **Sharp text and lines** on: four pixels are drawn for each one, and
-letters at that size. **Soft edges** smooths the outlines of people and monsters. The page fits the result to a
-4K window and sharpens it with AMD FSR 1.0. All three are in the Settings menu. The pictures are saved 2560
+letters at that size. **Finer creatures** and **Soft edges** smooth the shapes of people and monsters. The page fits
+the result to a 4K window and sharpens it with AMD FSR 1.0. All of them are in the Settings menu. The pictures are saved 2560
 pixels wide, those under "Edges and light" and "Then and now" at full size. The page's own top bar is hidden.
 
 ## Taking the pictures again

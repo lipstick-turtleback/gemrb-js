@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
+import { LAYERS } from "./shaders/cnn-x2-l.js";
+import { contentName, installWindowArt } from "./window-art.js";
+
+const paint = (w, h, color, format = PixelFormat.rgba32Bit()) => {
+	const pixels = new Uint8Array(w * h * 4);
+	for (let i = 0; i < pixels.length; i += 4) pixels.set(color, i);
+	return Object.assign(new Sprite2D(new Region(3, 4, w, h), pixels, format), { dispose() {} });
+};
+
+/** The driver and its switch; `card.ready` says whether the network is done. */
+function stage() {
+	const drawn = [];
+	const twins = [];
+	const video = {
+		density: 2,
+		blitSprite: (sprite, at) => drawn.push([sprite, at]),
+		swapBuffers: () => 7,
+		setDensePixels: () => {},
+		createSprite: (frame, pixels, format) => {
+			const twin = Object.assign(new Sprite2D(frame, pixels, format), {
+				dispose: () => {
+					twin.gone = true;
+				},
+			});
+			twins.push(twin);
+			return twin;
+		},
+	};
+	const card = { ready: false, begun: 0 };
+	const scale = (rgba) => {
+		card.begun++;
+		return () =>
+			card.ready ? new Uint8Array(rgba.length * 4) : card.ready === false ? null : undefined;
+	};
+	const choice = { windows: true };
+	let arrived = 0;
+	const restore = installWindowArt(video, choice, () => arrived++, { scale });
+	/** Draw `sprite` in the next picture; which one was it? Two pictures are told apart by time. */
+	const show = async (sprite) => {
+		await new Promise((done) => setTimeout(done, 14));
+		assert.equal(video.swapBuffers(), 7);
+		video.blitSprite(sprite, "here");
+		const [shown, at] = drawn.at(-1);
+		assert.equal(at, "here");
+		return shown === sprite ? "original" : "twin";
+	};
+	return { video, card, choice, twins, show, restore, arrived: () => arrived };
+}
+
+test("the original shows until its twin is there, which asks for the windows to be drawn again", async () => {
+	const { video, card, show, arrived, twins } = stage();
+	const art = paint(20, 10, [90, 80, 70, 255]);
+	assert.equal(await show(art), "original");
+	assert.equal(arrived(), 0);
+	card.ready = true;
+	await new Promise((done) => setTimeout(done, 14));
+	video.swapBuffers(); // a window that nothing changes in is not drawn, only the picture ends
+	assert.equal(arrived(), 1);
+	assert.equal(await show(art), "twin");
+	assert.deepEqual({ ...twins[0].Frame }, { ...art.Frame });
+	assert.equal(await show(paint(20, 10, [90, 80, 70, 255])), "twin", "the window is opened again");
+	assert.equal(card.begun, 1, "enlarged once");
+	await show(paint(20, 10, [90, 80, 71, 255]));
+	assert.equal(card.begun, 2, "other art");
+});
+
+test("the switch works at once, and gives the memory back", async () => {
+	const { video, card, choice, show, twins, restore } = stage();
+	card.ready = true;
+	const art = paint(20, 10, [90, 80, 70, 255]);
+	assert.equal(await show(art), "twin");
+	choice.windows = false;
+	assert.equal(await show(art), "original");
+	assert.equal(twins[0].gone, true);
+	choice.windows = true;
+	video.density = 1;
+	assert.equal(await show(art), "original", "no room for more detail");
+	video.density = 2;
+	assert.equal(await show(art), "twin");
+	assert.equal(await show(paint(1201, 1000, [1, 2, 3, 255])), "original", "too large");
+	card.ready = null;
+	assert.equal(await show(paint(5, 5, [9, 9, 9, 255])), "original");
+	assert.equal(await show(art), "original", "without a graphics card for it, never again");
+	restore();
+	assert.equal(await show(art), "original");
+});
+
+test("a picture's name follows what it shows, in any part of memory", () => {
+	const name = contentName(paint(5, 3, [1, 2, 3, 255]));
+	assert.equal(contentName(paint(5, 3, [1, 2, 3, 255])), name);
+	assert.notEqual(contentName(paint(3, 5, [1, 2, 3, 255])), name);
+	const odd = new Uint8Array(10).fill(3).subarray(1);
+	const last = odd.slice();
+	last[8] = 4;
+	const frame = new Region(0, 0, 3, 3);
+	assert.notEqual(
+		contentName({ pixels: odd, Frame: frame }),
+		contentName({ pixels: last, Frame: frame }),
+	);
+});
+
+test("the network has all its numbers, and its shaders are written from them", () => {
+	assert.deepEqual(
+		LAYERS.map((layer) => layer.map((numbers) => numbers.length)),
+		[
+			[112, 112],
+			[580, 580],
+			[580, 580],
+			[580, 580, 580],
+		],
+	);
+	assert.ok(LAYERS.flat(2).every(Number.isInteger));
+	const [first, second] = LAYERS.map(layerSource);
+	assert.equal(first.match(/mat3x4\(/g).length, 18);
+	assert.equal(second.match(/mat4\(/g).length, 72);
+	assert.match(first, /vec4 s0 = vec4\(-0\.00541,-0\.15644,0\.06612,0\.01473\);/);
+	assert.match(first, /a = at\(A, -1, -1\);[\s\S]*a = at\(A, -1, 0\);[\s\S]*a = at\(A, 1, 1\);/);
+	assert.match(second, /o1 = s1;/);
+});
+
+/** A runner that needs five steps for a picture and notes when each was done. */
+function doubler(fail) {
+	const clock = { picture: 0 };
+	const steps = [];
+	const begun = [];
+	const said = [];
+	const create = () => {
+		if (fail) throw new Error("no card");
+		return {
+			begin: (pixels, w, h) => {
+				begun.push(pixels);
+				let left = 5;
+				return {
+					pixels: w * h,
+					get drawn() {
+						return left === 0;
+					},
+					step: () => {
+						left--;
+						steps.push(clock.picture);
+					},
+					result: () => new Uint8Array(w * h * 16).fill(200),
+				};
+			},
+		};
+	};
+	return {
+		scale: createDoubler((msg) => said.push(msg), clock, create),
+		clock,
+		steps,
+		begun,
+		said,
+	};
+}
+
+test("a whole window is spread over five drawn pictures, small ones share one", () => {
+	const { scale, clock, steps } = doubler();
+	const large = scale(new Uint8Array(1000 * 600 * 4).fill(255), 1000, 600);
+	for (; clock.picture < 4; clock.picture++) assert.equal(large(), null);
+	assert.ok(large());
+	assert.deepEqual(steps, [0, 1, 2, 3, 4]);
+	clock.picture++;
+	steps.length = 0;
+	for (let i = 0; i < 6; i++) assert.ok(scale(new Uint8Array(30 * 30 * 4).fill(255), 30, 30)());
+	assert.deepEqual(new Set(steps), new Set([5]));
+});
+
+test("what shows through is enlarged as a picture of its own", () => {
+	const { scale, begun } = doubler();
+	const rgba = new Uint8Array(3 * 4);
+	rgba.set([200, 100, 0, 255], 4);
+	assert.equal(isOpaque(rgba), false);
+	assert.ok(scale(rgba, 3, 1)());
+	assert.deepEqual([...begun[0]], [200, 100, 0, 255, 200, 100, 0, 255, 200, 100, 0, 255]);
+	assert.deepEqual([...begun[1]], [0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255]);
+	assert.deepEqual(begun[1], opacity(rgba));
+	const joined = join(
+		new Uint8Array(12).fill(50),
+		Uint8Array.of(3, 3, 3, 1, 99, 0, 0, 1, 251, 0, 0, 1),
+	);
+	assert.deepEqual([...joined], [0, 0, 0, 0, 50, 50, 50, 99, 50, 50, 50, 255]);
+});
+
+test("without a graphics card for it the art stays as it is, and it is said once", () => {
+	const { scale, said } = doubler(true);
+	const art = new Uint8Array(16).fill(255);
+	assert.equal(scale(art, 2, 2)(), undefined);
+	assert.equal(scale(art, 2, 2)(), undefined);
+	assert.deepEqual(said, ["no card"]);
+});

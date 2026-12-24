@@ -120,7 +120,7 @@ test("a switch starts as the page has it, then as the player left it; the addres
 				stored[key] = value;
 			},
 		};
-		bindCreatureEdges(creature(2).video, new URLSearchParams(search))();
+		bindCreatureEdges(creature(2).video, new URLSearchParams(search), { frames: false })();
 		return page;
 	};
 	const real = ["document", "localStorage"].map((name) => [
@@ -288,7 +288,7 @@ test("the glow shows while Tab is held, with its switch off", (t) => {
 		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.localStorage = { getItem: () => null };
-	const restore = bindCreatureEdges(video, new URLSearchParams());
+	const restore = bindCreatureEdges(video, new URLSearchParams(), { frames: false });
 	const glows = () => {
 		log.length = 0;
 		Actor.prototype.drawActorSprite.call(actor, at, 0, anim, LIT);
@@ -310,6 +310,8 @@ test("the page starts with the owner's choice of switches", () => {
 	const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 	const ids = [
 		"sharp-text",
+		"fine-windows",
+		"fine-frames",
 		"soft-edges",
 		"highlight",
 		"highlight-creatures",
@@ -323,7 +325,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["creature-outline"],
+		["sharp-text", "fine-windows", "creature-outline"], // and the film grain, see page-chrome.test.js
 	);
 });
 
@@ -379,7 +381,7 @@ test("a failed draw does not leave its style behind", () => {
 	assert.equal(styleNow(), COPY_STYLE.PLAIN);
 });
 
-test("with more real pixels, soft edges draws the enlarged frames; shadows and others stay", () => {
+test("with more real pixels, the enlarged frames have a switch of their own; shadows stay", () => {
 	const { Creature, video, actor, anim, shadow } = creature(2);
 	const drawn = [];
 	Object.assign(video, {
@@ -395,15 +397,27 @@ test("with more real pixels, soft edges draws the enlarged frames; shadows and o
 			video.blitGameSpriteWithPalette(sprite, sprite.format.palette, p, flags, tint);
 		}
 	};
-	const choice = { soft: true, glow: false, circles: true };
+	const styles = [];
+	const { setCopyStyle } = video;
+	video.setCopyStyle = (style) => {
+		if (style !== COPY_STYLE.PLAIN) styles.push(style);
+		return setCopyStyle(style);
+	};
+	const choice = { soft: false, frames: true, glow: false, circles: true };
 	const restore = installCreatureEdges(video, choice, Creature);
-	actor.drawActorSprite(at, 0, anim, LIT);
-	assert.deepEqual(drawn.splice(0), [4, 4]);
-	actor.drawActorSprite(at, 0, shadow, LIT);
-	assert.deepEqual(drawn.splice(0), [1]);
-	choice.soft = false;
-	actor.drawActorSprite(at, 0, anim, LIT);
-	assert.deepEqual(drawn.splice(0), [1, 1]);
+	const draw = (parts) => {
+		actor.drawActorSprite(at, 0, parts, LIT);
+		return [drawn.splice(0), styles.splice(0)];
+	};
+	assert.deepEqual(draw(anim), [[4, 4], [COPY_STYLE.RIM]], "enlarged, with the rim they have");
+	assert.deepEqual(draw(shadow), [[1], []]);
+	choice.soft = true;
+	assert.deepEqual(draw(anim), [[4, 4], [COPY_STYLE.SOFT]], "both");
+	choice.frames = false;
+	assert.deepEqual(draw(anim), [[1, 1], [COPY_STYLE.SOFT]], "only the edges");
+	choice.frames = true;
+	video.density = 1;
+	assert.deepEqual(draw(anim), [[1, 1], [COPY_STYLE.SOFT]], "no real pixels to show them with");
 	restore();
 	assert.equal(video.blitGameSpriteWithPalette, engines);
 });

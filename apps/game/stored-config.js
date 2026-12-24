@@ -27,16 +27,20 @@ Subtitles = 1
 Zoom Lock = 0
 `;
 
-/** First line of every text stored since KEYSCROLL-1; a text without it is older. INI comment. */
-const STAMP = "; stored settings, version 2\n";
+/** First line of every stored text, an INI comment. A text without one is the oldest. */
+const stamp = (version) => `; stored settings, version ${version}\n`;
+const VERSION = 3;
 
-/**
- * A text stored before KEYSCROLL-1 holds 64, the old default, or 0, which opening Gameplay Options
- * wrote by itself. Nobody chose either: the engine ignored the stored value. Dropping the line gives
- * the default. A text with the stamp keeps its 0.
- */
-function dropUnchosenScrollSpeed(text) {
-	return text.replace(/^Keyboard Scroll Speed\s*=\s*(?:0|64)\s*$\n?/mu, "");
+/** Values an older version wrote without anybody choosing them, dropped or put right once. */
+function forgetUnchosen(text) {
+	if (text.startsWith(stamp(VERSION))) return text;
+	// ZOOMLOCK-1: until 2026-12-24 the page started with GemRB's own lock (defaults.ini:69) and
+	// stored it with every other setting, so the wheel went on moving the view instead of zooming.
+	const unlocked = text.replace(/^Zoom Lock\s*=\s*1\b/mu, "Zoom Lock = 0");
+	if (text.startsWith(stamp(2))) return unlocked;
+	// KEYSCROLL-1: the text holds 64, the old default, or 0, which opening Gameplay Options wrote by
+	// itself; the engine ignored both. Without the line it takes the default.
+	return unlocked.replace(/^Keyboard Scroll Speed\s*=\s*(?:0|64)\s*$\n?/mu, "");
 }
 
 /** The old settings written into GemRB's defaults, which hold the section of each key. */
@@ -55,9 +59,9 @@ export function readStoredConfig(storage = () => globalThis.localStorage) {
 	try {
 		const store = storage(); // reading the property itself can throw in a private window
 		const text = store.getItem(CONFIG_KEY);
-		if (text !== null) return text.startsWith(STAMP) ? text : dropUnchosenScrollSpeed(text);
+		if (text !== null) return forgetUnchosen(text);
 		const old = store.getItem(OLD_CONFIG_KEY);
-		return old === null ? null : oldConfigText(old);
+		return old === null ? null : forgetUnchosen(oldConfigText(old));
 	} catch (error) {
 		mainLogger.warning("Config", "Could not restore the settings: {}", error.message);
 		return null;
@@ -71,7 +75,7 @@ export function writeStoredConfig(text, storage = () => globalThis.localStorage)
 		return false;
 	}
 	try {
-		storage().setItem(CONFIG_KEY, STAMP + text);
+		storage().setItem(CONFIG_KEY, stamp(VERSION) + text);
 		return true;
 	} catch (error) {
 		mainLogger.warning("Config", "Could not save the settings: {}", error.message);

@@ -9,10 +9,24 @@ const KEPT_PIXELS = 2_000_000;
 /** Frames the graphics card may have to work on at once. */
 const UNDER_WAY = 24;
 
+/** The same for a sprite without a palette, as window art is; null when its colours lie in another order. */
+function wholeColours({ format, pixels, Frame: { w, h }, pitch }) {
+	const order = format.Rmask === 0xff && format.Gmask === 0xff00 && format.Bmask === 0xff0000;
+	if (!order || format.HasColorKey || (pitch || w * 4) !== w * 4 || !ArrayBuffer.isView(pixels))
+		return null;
+	const out = new Uint8Array(pixels.buffer, pixels.byteOffset, w * h * 4).slice();
+	const solid = !format.Amask;
+	for (let i = 0; i < out.length; i += 4)
+		if (solid) out[i + 3] = 255;
+		else if (!out[i + 3]) out[i] = out[i + 1] = out[i + 2] = 0;
+	return out;
+}
+
 /** The colours of a sprite as RGBA; null when the engine cannot read them. */
 function toRGBA(sprite, palette) {
 	const { format, pixels } = sprite;
 	const { w, h } = sprite.Frame;
+	if (format?.Bpp === 4 && !palette) return wholeColours(sprite);
 	const colors = palette?.colorData();
 	if (format?.Bpp !== 1 || !colors || !ArrayBuffer.isView(pixels)) return null;
 	const indices = format.RLE ? decodeRLEData(pixels, sprite.Frame.size, format.ColorKey) : pixels;
@@ -200,13 +214,19 @@ export function enlarge(rgba, w, h, piece = false) {
 	return out;
 }
 
-/** Enlarged frames in the colours of their owner, made when first shown or shortly before. */
+/**
+ * Enlarged frames in the colours of their owner, made when first shown or shortly before.
+ * @param {(sprite: object) => string|number} [nameOf] tells pictures apart; each decoded one is its own if omitted
+ * @param {() => void} [arrived] an enlarged frame can be drawn from now on
+ */
 export function createFineFrames(
 	video,
 	{
 		scale = (rgba, w, h, piece) => () => enlarge(rgba, w, h, piece),
 		keptPixels = KEPT_PIXELS,
 		budget = createFrameBudget(),
+		nameOf = null,
+		arrived = () => {},
 	} = {},
 ) {
 	const ids = new WeakMap();
@@ -216,6 +236,7 @@ export function createFineFrames(
 	let size = 0;
 	let nextId = 0;
 	let looked = -1;
+	let closed = false;
 	const lookOf = (palette) => {
 		const version = palette.getVersion?.()?.value ?? 0;
 		let look = looks.get(palette);
@@ -231,18 +252,22 @@ export function createFineFrames(
 		return look.key;
 	};
 	const keyOf = (sprite, palette, piece) => {
-		if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nextId++);
+		if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nameOf?.(sprite) ?? nextId++);
 		const { x, y } = sprite.Frame;
-		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${lookOf(palette)}${piece ? ",piece" : ""}`;
+		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${palette ? lookOf(palette) : ""}${piece ? ",piece" : ""}`;
 	};
 	/** Take in one frame if it is ready. */
 	const collect = (key) => {
 		const { sprite, pixels, finish } = begun.get(key);
 		const { x, y, w, h } = sprite.Frame;
 		const dense = finish();
-		if (!dense) return;
+		if (dense === null) return;
 		begun.delete(key);
-		video.setDensePixels(pixels, 2, dense);
+		if (!dense) {
+			closed = true; // `scale` cannot, and has logged why
+			return;
+		}
+		video.setDensePixels(pixels, 2, dense, () => true);
 		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
 		fine.renderFlags = sprite.renderFlags;
 		kept.set(key, fine);
@@ -253,6 +278,7 @@ export function createFineFrames(
 			size -= gone.Frame.w * gone.Frame.h;
 			gone.dispose();
 		}
+		arrived();
 	};
 	const begin = (key, sprite, palette, piece, ahead) => {
 		if (begun.size >= UNDER_WAY || !budget.allows(ahead)) return false;
@@ -282,7 +308,7 @@ export function createFineFrames(
 		},
 		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. `piece`: see `enlarge`. */
 		of(sprite, palette, piece = false) {
-			if (!sprite?.pixels || !palette) return null;
+			if (closed || !sprite?.pixels || !(palette || sprite.format?.Bpp === 4)) return null;
 			collectAll();
 			const key = keyOf(sprite, palette, piece);
 			// without the shader a frame is ready at once
@@ -293,6 +319,15 @@ export function createFineFrames(
 			kept.delete(key);
 			kept.set(key, fine);
 			return fine;
+		},
+		/** Once for each drawn picture, for work that goes on while none of the frames is drawn. */
+		collect: collectAll,
+		/** Forget all of them. */
+		clear() {
+			for (const fine of kept.values()) fine.dispose();
+			kept.clear();
+			begun.clear();
+			size = 0;
 		},
 		/** Make a frame that will be shown soon. @returns {boolean} false to ask again later */
 		prepare(sprite, palette, piece = false) {

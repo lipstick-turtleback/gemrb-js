@@ -296,7 +296,18 @@ driver asks for, as a high-DPI window does in SDL. Sizes, the viewport, the clip
 pointer stay in the driver's units; the WebGL backend multiplies them. A texture may have a dense
 twin (`setDensePixels`), which is drawn instead of the plain pixels and survives
 `SDL_ConvertSurfaceFormat`. Reading pixels back averages them to the driver's size, so save pictures
-keep theirs. At density 1 nothing changes. The software and Pixi backends have density 1 only. Pinned
+keep theirs. At density 1 nothing changes.
+
+A copy at its own size is exact at every density: the four real pixels of a game pixel are equal, whatever scale
+mode the texture has. Only a scaled copy, as in a zoomed world, is smoothed (DENSEBLUR-1).
+
+`setPixelDensity` changes it in the middle of a game. Render targets are made anew with the picture they
+held, and every texture that has a dense twin is filled again: with the twin when the density is above 1 and
+the twin's own `shown` agrees, else with the plain pixels. Letters follow **Sharp text and lines** that way,
+while enlarged creature frames follow the density alone. `presented` counts the pictures shown, so that a
+filter does not work on the same one twice.
+
+The software and Pixi backends have density 1 only. Pinned
 by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` and `sdl-input.test.js`.
 
 ## Audio (r1698)

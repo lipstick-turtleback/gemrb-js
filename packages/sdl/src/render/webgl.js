@@ -125,10 +125,11 @@ void main() {
 }`;
 
 /**
- * How a copy shows a picture: as it is, with a softened rim, without steps between its pixels, or as a
- * piece of a larger one: a softened rim, but not where it touches the picture's border.
+ * How a copy shows a picture: as it is, with a softened rim, without steps between its pixels, as a
+ * piece of a larger one (a softened rim, but not where it touches the picture's border), or as it is
+ * with the half clear rim it already has.
  */
-export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2, PIECE: 3 });
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2, PIECE: 3, RIM: 4 });
 
 /** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
 const REPLACE = Object.freeze({
@@ -218,10 +219,11 @@ export function averagePixels(rgba, w, h, d) {
  * @param {{canvas?: HTMLCanvasElement|OffscreenCanvas, gl?: WebGL2RenderingContext,
  *   log?: (msg:string) => void, density?: number}} opts density: real pixels per window pixel, each
  *   way, as in SDL's high-DPI windows. Sizes and coordinates stay window pixels at every caller.
+ *   `setDensity` changes it while running.
  */
 export function createWebGLBackend(opts) {
 	const canvas = opts.canvas ?? opts.gl?.canvas;
-	const density = opts.density ?? 1;
+	let density = opts.density ?? 1;
 	const gl =
 		opts.gl ??
 		canvas.getContext("webgl2", {
@@ -577,42 +579,87 @@ export function createWebGLBackend(opts) {
 	gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
 
 	const proven = { w: 0, h: 0 }; // the largest render target the card has accepted
+	/** How `h` is sampled from here on. */
+	const setFilter = (h, scaleMode) => {
+		if (filterFor(h.sampled) === filterFor(scaleMode)) return;
+		runQueue(); // queued copies were meant with the old filter
+		enter();
+		h.sampled = scaleMode;
+		bindTex(h.tex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
+	};
+	const targets = new Set(); // the render targets there are: a new density makes them anew
+	/** A `w`×`h` target's texture and framebuffer; the framebuffer stays bound. */
+	const newTarget = (w, h, scaleMode) => {
+		const tex = newTexture(w * density, h * density, scaleMode);
+		const fbo = gl.createFramebuffer();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+		// The answer waits for the graphics card, and walls ask for a new target every few
+		// drawn pictures. All targets are alike but for their size, so only a larger one can fail.
+		if (w * density > proven.w || h * density > proven.h) {
+			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+				log(`webgl2: incomplete framebuffer for a ${w}x${h} target texture`);
+			else {
+				proven.w = Math.max(proven.w, w * density);
+				proven.h = Math.max(proven.h, h * density);
+			}
+		}
+		return { tex, fbo };
+	};
+	/** Make `h` anew at the present density, with the picture it held. */
+	const remakeTarget = (h) => {
+		const { tex, fbo } = newTarget(h.w, h.h, h.scaleMode);
+		const [from, to] = [h.density, density];
+		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, h.fbo);
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo);
+		const filter = to < from ? gl.LINEAR : gl.NEAREST;
+		const [w0, h0, w1, h1] = [h.w * from, h.h * from, h.w * to, h.h * to];
+		gl.blitFramebuffer(0, 0, w0, h0, 0, 0, w1, h1, gl.COLOR_BUFFER_BIT, filter);
+		gl.deleteFramebuffer(h.fbo);
+		gl.deleteTexture(h.tex);
+		Object.assign(h, { tex, fbo, density: to, sampled: h.scaleMode });
+	};
 	return {
+		get density() {
+			return density;
+		},
 		name: "webgl2",
 		maxTextureSize,
 		gl,
 		outputSize,
 		createTexture(w, h, isTarget, scaleMode = 0) {
 			enter();
-			const d = isTarget ? density : 1;
-			const tex = newTexture(w * d, h * d, scaleMode);
-			let fbo = null;
-			if (isTarget) {
-				fbo = gl.createFramebuffer();
-				gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-				gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-				// The answer waits for the graphics card, and walls ask for a new target every few
-				// drawn pictures. All targets are alike but for their size, so only a larger one can fail.
-				if (w * d > proven.w || h * d > proven.h) {
-					if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-						log(`webgl2: incomplete framebuffer for a ${w}x${h} target texture`);
-					else [proven.w, proven.h] = [Math.max(proven.w, w * d), Math.max(proven.h, h * d)];
-				}
-				gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
-				st.fbo = target?.fbo ?? null;
-			}
-			return { tex, fbo, w, h, density: d };
+			const own = { w, h, scaleMode, sampled: scaleMode };
+			if (!isTarget) return { ...own, tex: newTexture(w, h, scaleMode), fbo: null, density: 1 };
+			const made = { ...own, ...newTarget(w, h, scaleMode), density };
+			targets.add(made);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
+			st.fbo = target?.fbo ?? null;
+			return made;
+		},
+		/** From now on `d` real pixels per window pixel. Targets keep their pictures; the window is drawn anew. */
+		setDensity(d) {
+			if (d === density) return;
+			runQueue();
+			enter();
+			const { width, height } = canvas;
+			const from = density;
+			density = d;
+			gl.disable(gl.SCISSOR_TEST); // it cuts what blitFramebuffer copies
+			for (const h of targets) remakeTarget(h);
+			canvas.width = (width / from) * d;
+			canvas.height = (height / from) * d;
+			invalidate();
 		},
 		/** COPY_STYLE for the copies that follow. */
 		setCopyStyle(style) {
 			copyStyle = style;
 		},
 		setScaleMode(h, scaleMode) {
-			runQueue(); // queued copies sampled with the old filter
-			enter();
-			bindTex(h.tex);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filterFor(scaleMode));
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filterFor(scaleMode));
+			h.scaleMode = scaleMode;
+			setFilter(h, scaleMode);
 		},
 		destroyTexture(h) {
 			runQueue(); // SDL_DestroyTexture flushes commands that sample it (FlushRenderCommandsIfTextureNeeded)
@@ -620,6 +667,7 @@ export function createWebGLBackend(opts) {
 			// a deleted name can be reissued by createTexture; never trust a cached binding to it
 			if (st.tex === h.tex) st.tex = undefined;
 			if (h.fbo && st.fbo === h.fbo) st.fbo = undefined;
+			targets.delete(h);
 			gl.deleteTexture(h.tex);
 			if (h.fbo) gl.deleteFramebuffer(h.fbo);
 		},
@@ -684,6 +732,10 @@ export function createWebGLBackend(opts) {
 			setColor(first, n * 6, color);
 		},
 		copy(h, size, src, dst, flip, mod, bf, clip) {
+			// A picture drawn at its own size is copied as it is: smoothing would give each of its
+			// pixels' real ones a part of the neighbours, and the world a blur (DENSEBLUR-1).
+			const ownSize = src.w === dst.w && src.h === dst.h;
+			setFilter(h, density > 1 && ownSize ? 0 : h.scaleMode);
 			const style = h.fbo ? COPY_STYLE.PLAIN : copyStyle;
 			// Blending onto nothing would multiply a half transparent rim by its own alpha, and
 			// the caller's next blend would do it again: a dark line. There is nothing to blend.

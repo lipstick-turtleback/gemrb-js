@@ -99,9 +99,8 @@ export function inside(points) {
 	return xy;
 }
 
-/** Draw shapes finely on `video` from now on, if it has the pixels for it; returns the way back. */
+/** Draw shapes finely on `video` whenever `video.sharp` says so; returns the way back. */
 export function installFineShapes(video, ControlClass = GameControl) {
-	if (!(video.density > 1)) return () => {};
 	/** Shapes of polygons relative to their first corner's box; gone with the polygon. */
 	const shapes = new WeakMap();
 	let xy = new Float32Array(4096);
@@ -134,11 +133,11 @@ export function installFineShapes(video, ControlClass = GameControl) {
 	video.drawEllipseImp = function (rect, color, flags) {
 		const { x, y, w, h } = rect;
 		// PlotEllipse keeps the pixels inside the rect (Geometry.cpp:202); lines run through their middle
-		if (w < 4 || h < 4) return own.drawEllipseImp.call(this, rect, color, flags);
+		if (!this.sharp || w < 4 || h < 4) return own.drawEllipseImp.call(this, rect, color, flags);
 		line(arc(x + w / 2, y + h / 2, (w - 1) / 2, (h - 1) / 2), color, flags);
 	};
 	video.drawPolygonImp = function (poly, origin, color, fill, flags) {
-		if (poly.vertices.length < 3 || (fill && !poly.rasterData?.length))
+		if (!this.sharp || poly.vertices.length < 3 || (fill && !poly.rasterData?.length))
 			return own.drawPolygonImp.call(this, poly, origin, color, fill, flags);
 		let shape = shapes.get(poly);
 		if (!shape) {
@@ -158,7 +157,7 @@ export function installFineShapes(video, ControlClass = GameControl) {
 	const reticle = proto.drawTargetReticle;
 	proto.drawTargetReticle = function (size, color, p, radialOffset = 0) {
 		const target = this.services.video;
-		if (target !== video) return reticle.call(this, size, color, p, radialOffset);
+		if (target !== video || !video.sharp) return reticle.call(this, size, color, p, radialOffset);
 		const calls = [];
 		const { drawPoint, drawLine } = video;
 		video.drawPoint = (...args) => calls.push([drawPoint, args]);

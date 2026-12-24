@@ -859,15 +859,9 @@ export function gameControlView() {
 }
 
 /**
- * Port deviation (rule 25; RECPORTRAIT-1). `Button::SetPicture` shrinks by whole numbers only
- * (Button.cpp:604–606), so the Enhanced Editions' 210×330 `…L` portrait, which every companion's
- * creature file names, is halved in the 171×268 frame. Their `…M` portrait (169×266) is made for
- * that frame. A portrait without one keeps upstream's way.
+ * Port deviation (rule 25; NAMEFONT-1): on several pages of BG2:EE a character's name is in another font than
+ * the class beside it. The Record page has both in the small-caps one, and so do these.
  */
-export function framedPortrait(svc, { Sprite, ResRef }, button) {
-	if (!Sprite || Sprite.Frame.w <= button.frame.w || !/L$/i.test(ResRef)) return Sprite;
-	const medium = ResRef.replace(/L$/i, "M");
-	return svc.gameData?.exists?.(medium, SClassID.IE_BMP_CLASS_ID, true)
-		? (spriteFromPy(svc, medium) ?? Sprite)
-		: Sprite;
+export function shareFont(name, klass) {
+	if (name && klass?.font) name.setFont(klass.font);
 }

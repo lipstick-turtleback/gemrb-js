@@ -107,6 +107,21 @@ test("KEYSCROLL-1: a scroll speed nobody chose is dropped once, a chosen one sta
 	assert.match(readStoredConfig(old), /^Keyboard Scroll Speed = 20\b/mu);
 });
 
+test("ZOOMLOCK-1: a zoom lock nobody chose is lifted once, a chosen one stays", () => {
+	const text = "[Graphics]\nZoom Lock = 1\nGore = 1\n";
+	const stored = (value) => readStoredConfig(memoryStorage([["grb.config.ini", value]]));
+	assert.equal(stored(text), "[Graphics]\nZoom Lock = 0\nGore = 1\n");
+	const second = `; stored settings, version 2\n${text}Keyboard Scroll Speed = 0\n`;
+	assert.match(stored(second), /^Zoom Lock = 0$/mu);
+	assert.match(stored(second), /^Keyboard Scroll Speed = 0$/mu, "version 2 stored it by choice");
+	const oldest = memoryStorage([["grb.gameplayOptions", JSON.stringify({ Gore: 1 })]]);
+	assert.match(readStoredConfig(oldest), /^Zoom Lock = 0\b/mu);
+
+	const storage = memoryStorage();
+	writeStoredConfig(text, storage);
+	assert.match(readStoredConfig(storage), /^Zoom Lock = 1$/mu, "locked by the player");
+});
+
 test("a storage that refuses is reported, not thrown", () => {
 	const refuse = () => {
 		throw new Error("denied");

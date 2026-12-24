@@ -23,7 +23,7 @@ void main() { FragColor = texture2D(decal, texCoord); }
 /** Every GL entry point `compilePass`/`buildPasses` touches, with a failing-compile switch. */
 function fakeGL() {
 	let nextId = 1;
-	const state = { failCompile: false, logs: [], calls: [], samplers: ["decal"] };
+	const state = { failCompile: false, logs: [], calls: [], samplers: ["decal"], missing: [] };
 	const rec =
 		(name) =>
 		(...args) =>
@@ -45,6 +45,9 @@ function fakeGL() {
 		ARRAY_BUFFER: 34962,
 		STATIC_DRAW: 35044,
 		FLOAT: 5126,
+		RGBA16F: 34842,
+		HALF_FLOAT: 5131,
+		getExtension: (name) => (state.missing.includes(name) ? null : {}),
 		TEXTURE0: 33984,
 		TRIANGLE_STRIP: 5,
 		VERTEX_SHADER: 35633,
@@ -181,6 +184,9 @@ function makeChain(shaders, extra = {}) {
 	}
 }
 
+/** The size of every pass drawn since the last look. */
+const sizes = (state) =>
+	state.calls.splice(0).flatMap(([n, , , w, h]) => (n === "viewport" ? [[w, h]] : []));
 const draws = (state) => state.calls.filter(([n]) => n === "drawArrays").length;
 
 test("HOST-3: setShader reports the new selection's failure, not the creation-time one", () => {
@@ -301,6 +307,23 @@ test("a per-axis source scale sizes each pass from its input (NNEDI3-style 1×2 
 	post.dispose();
 });
 
+test("a float pass gets a texture for numbers below zero, or the chain is refused", () => {
+	const network = [
+		{ name: "conv", source: SAMPLE, scale: "source", float: true },
+		{ name: "out", source: SAMPLE },
+	];
+	const { post, state } = makeChain(network);
+	post.render();
+	const kinds = () => state.calls.filter(([n]) => n === "texImage2D").map((c) => c[3]);
+	assert.equal(kinds().filter((k) => k === 34842).length, 1);
+	assert.equal(post.error, null);
+	state.missing.push("EXT_color_buffer_float");
+	post.setShader(network);
+	assert.match(post.error, /"conv" needs float render targets/);
+	assert.equal(post.canvas.style.display, "none", "the plain picture shows");
+	post.dispose();
+});
+
 test("the chain draws on its own tick, and skips a frame a host loop already rendered", () => {
 	const { post, state, runFrame } = makeChain([{ name: "good", source: SAMPLE }]);
 	state.calls.length = 0;
@@ -346,5 +369,100 @@ test("Hyllian-style s_p samplers are bound like decal/Texture", () => {
 	post.render();
 	assert.ok(!logged.some((m) => m.includes("has no")), "no missing-sampler warning");
 	assert.deepEqual(state.calls.find(([n]) => n === "uniform1i")?.slice(2), [0]);
+	post.dispose();
+});
+
+test("a filter for pixel art gets the game's own pixels, and letters go back over it", () => {
+	let density = 2;
+	const chain = [
+		{ name: "double", source: SAMPLE, scale: { x: 2, y: 2 } },
+		{ name: "out", source: SAMPLE },
+	];
+	const { post, layout, state } = makeChain(chain, {
+		gamePixels: "detail",
+		density: () => density,
+	});
+	layout.fire([
+		{ target: layout.source, devicePixelContentBoxSize: [{ inlineSize: 2048, blockSize: 1536 }] },
+	]);
+	const [game, dense, out] = [
+		[512, 384],
+		[1024, 768],
+		[2048, 1536],
+	];
+	const passes = () => {
+		state.calls.length = 0;
+		post.render();
+		return sizes(state);
+	};
+	assert.deepEqual(passes(), [game, dense, out, out], "gather, the two passes, detail on top");
+	post.setShader(chain, {}, "only");
+	assert.deepEqual(passes(), [game, dense, out], "a tube screen covers the letters too");
+	post.setShader(chain);
+	assert.deepEqual(passes(), [out, out], "a filter that takes any picture");
+	post.setShader(chain, {}, "detail");
+	density = 1;
+	assert.deepEqual(passes(), [out, out], "nothing to gather");
+	post.dispose();
+});
+
+test("one axis at the display's size, the other by the input's (CRT-Lottes)", () => {
+	const { post, layout, state } = makeChain([
+		{ name: "across", source: SAMPLE, scale: { x: "viewport", y: 2 } },
+		{ name: "down", source: SAMPLE },
+	]);
+	layout.fire([
+		{ target: layout.source, devicePixelContentBoxSize: [{ inlineSize: 3000, blockSize: 2250 }] },
+	]);
+	state.calls.length = 0;
+	post.render();
+	assert.deepEqual(sizes(state), [
+		[3000, 1536],
+		[3000, 2250],
+	]);
+	post.dispose();
+});
+
+test("a picture that is already shown is not filtered again", () => {
+	let pictures = 1;
+	const { post, state, layout, runFrame } = makeChain([{ name: "good", source: SAMPLE }], {
+		presented: () => pictures,
+	});
+	const drawn = (work = () => {}) => {
+		work();
+		state.calls.length = 0;
+		runFrame();
+		return draws(state);
+	};
+	assert.equal(drawn(), 1);
+	assert.equal(drawn(), 0, "the same picture");
+	assert.equal(
+		drawn(() => pictures++),
+		1,
+		"a new one",
+	);
+	assert.equal(
+		drawn(() => post.setParam("a", 1)),
+		1,
+		"another setting",
+	);
+	assert.equal(
+		drawn(() => post.setShader([{ name: "b", source: SAMPLE }])),
+		1,
+		"another filter",
+	);
+	const devicePixelContentBoxSize = [{ inlineSize: 2048, blockSize: 1536 }];
+	assert.equal(
+		drawn(() => layout.fire([{ target: layout.source, devicePixelContentBoxSize }])),
+		1,
+		"another size",
+	);
+	assert.equal(drawn(), 0);
+	post.setEnabled(false);
+	assert.equal(
+		drawn(() => post.setEnabled(true)),
+		1,
+		"shown again",
+	);
 	post.dispose();
 });

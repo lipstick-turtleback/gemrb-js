@@ -28,9 +28,18 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
+import {
+	isAnyEE,
+	isBG1,
+	isBG2,
+	isBG2EE,
+	isBGEE,
+	isIWD1,
+	isIWDEE,
+	usesBG2GUI,
+} from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
-import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
+import { getActorClassTitle, getKitIndex, shareFont } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
 import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "./LUProfsSelection.js";
@@ -273,6 +282,8 @@ export function openLevelUpWindow(pc, services) {
 	// (GUIScript.cpp:5452–5467).
 	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
+	if (isBG2EE(services))
+		shareFont(window.getControl(0x10000000 + 90), window.getControl(0x10000000 + 106));
 
 	// :185–199 — BG1/IWD1 only: the AC / current-HP / max-HP labels with their tooltips. BG2/EE
 	// ships those numbers inside the stat overview, so the controls do not exist there.

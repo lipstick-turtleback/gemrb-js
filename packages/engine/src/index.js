@@ -1320,6 +1320,7 @@ export { getNextLevelExp } from "./GUIScripts/LUCommon.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
+export { colorStatsFromPortrait, saveStats } from "./GUIScripts/PaperDoll.js";
 export {
 	openReformPartyWindow,
 	removePlayer as removePartyPlayer,

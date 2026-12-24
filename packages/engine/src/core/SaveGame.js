@@ -83,6 +83,13 @@ export class SaveGame {
 		return this.GameDate;
 	}
 
+	/** Port addition (SAVECHAPTER-1): the chapter of this save, null when unknown; read once. */
+	getChapter() {
+		if (this.chapter === undefined)
+			this.chapter = this.services.parseChapter?.(this.getGame()) ?? null;
+		return this.chapter;
+	}
+
 	/** GetPortrait (SaveGameIterator.cpp:131–141). */
 	getPortrait(index) {
 		if (index > this.PortraitCount) return null;

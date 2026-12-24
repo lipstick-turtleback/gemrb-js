@@ -165,9 +165,31 @@ function coveredPixels(from, to) {
 	});
 }
 
+/** For every new pixel along one side: the old pixels it is made of and their weights, which add up to one. */
+function cubicTaps(from, to, scale) {
+	const wide = Math.max(1, 1 / scale);
+	const start = (from - to / scale) / 2; // the middle of the picture is kept
+	const cubic = (t) =>
+		t < 1 ? 1 + t * t * (1.5 * t - 2.5) : t < 2 ? 2 + t * (-4 + t * (2.5 - 0.5 * t)) : 0;
+	return Array.from({ length: to }, (_, i) => {
+		const centre = start + (i + 0.5) / scale - 0.5;
+		const taps = [];
+		let sum = 0;
+		for (let p = Math.ceil(centre - 2 * wide); p <= centre + 2 * wide; p++) {
+			const weight = cubic(Math.abs(p - centre) / wide);
+			if (weight === 0) continue;
+			taps.push([Math.min(from - 1, Math.max(0, p)), weight]);
+			sum += weight;
+		}
+		return taps.map(([p, weight]) => [p, weight / sum]);
+	});
+}
+
 export class Video extends Plugin {
 	/** Sprite → its last SpriteFit result: one entry per sprite, dropped with the sprite. */
 	#fitted = new WeakMap();
+	/** Sprite → its last SpriteCover result. */
+	#covering = new WeakMap();
 
 	static ID = new TypeID("Video");
 
@@ -723,6 +745,59 @@ export class Video extends Plugin {
 		if (!small) return sprite; // createSprite logged the missing driver
 		this.#fitted.set(sprite, small);
 		return small;
+	}
+
+	/**
+	 * Resize a picture until it covers a room, and keep its middle: the way the original game
+	 * puts a portrait into its frame (port deviation, rule 25; PORTFILL-1). Catmull-Rom, widened when
+	 * the picture shrinks so that no pixel is left out. The last result is kept with its sprite.
+	 */
+	spriteCover(sprite, w, h) {
+		const { w: srcW, h: srcH } = sprite.Frame;
+		if (!(w > 0 && h > 0 && srcW > 0 && srcH > 0)) {
+			Log(LogLevel.ERROR, "Video", `SpriteCover: ${srcW}x${srcH} into ${w}x${h}`);
+			return sprite;
+		}
+		if (srcW === w && srcH === h) return sprite;
+		const kept = this.#covering.get(sprite);
+		if (kept?.Frame.w === w && kept.Frame.h === h) return kept;
+
+		const scale = Math.max(w / srcW, h / srcH);
+		const columns = cubicTaps(srcW, w, scale);
+		const rows = cubicTaps(srcH, h, scale);
+		const across = new Float32Array(w * srcH * 4);
+		for (let y = 0; y < srcH; y++) {
+			const line = Array.from({ length: srcW }, (_, x) => sprite.getPixel(new Point(x, y)));
+			for (let x = 0; x < w; x++) {
+				const at = (y * w + x) * 4;
+				for (const [p, weight] of columns[x]) {
+					const { r, g, b, a } = line[p];
+					const share = (weight * a) / 255; // clear pixels lend no colour
+					across[at] += r * share;
+					across[at + 1] += g * share;
+					across[at + 2] += b * share;
+					across[at + 3] += share;
+				}
+			}
+		}
+		const pixels = new Uint8ClampedArray(w * h * 4);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const at = (y * w + x) * 4;
+				const sum = [0, 0, 0, 0];
+				for (const [p, weight] of rows[y])
+					for (let c = 0; c < 4; c++) sum[c] += across[(p * w + x) * 4 + c] * weight;
+				for (let c = 0; c < 3; c++) pixels[at + c] = sum[3] > 0 ? sum[c] / sum[3] : 0;
+				pixels[at + 3] = sum[3] * 255;
+			}
+		const made = this.createSprite(
+			new Region(0, 0, w, h),
+			new Uint8Array(pixels.buffer),
+			PixelFormat.rgba32Bit(),
+		);
+		if (!made) return sprite; // createSprite logged the missing driver
+		this.#covering.set(sprite, made);
+		return made;
 	}
 
 	/** GetScreenshot (Video.h:169) — driver-implemented upstream (SDL20Video.cpp:732–754);

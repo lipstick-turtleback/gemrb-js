@@ -37,13 +37,14 @@ const densePixels = new WeakMap();
 /**
  * Host seam (not SDL API): `pixels`, a caller's RGBA picture, also exists at `density` pixels for
  * each of its own, each way. A texture made or refreshed from `pixels` shows the denser one when
- * the renderer can; every size stays the caller's.
+ * the renderer draws densely and `shown` agrees; every size stays the caller's.
  * @param {Uint8Array} pixels
  * @param {number} density
  * @param {Uint8Array} dense RGBA
+ * @param {() => boolean} [shown] asked at every upload, and again after SDL_RefreshDensity
  */
-export function setDensePixels(pixels, density, dense) {
-	densePixels.set(pixels.buffer, { density, pixels: dense });
+export function setDensePixels(pixels, density, dense, shown = () => true) {
+	densePixels.set(pixels.buffer, { density, pixels: dense, shown });
 }
 
 /** The denser twin of `pixels`, if it has one. */
@@ -268,7 +269,7 @@ export function SDL_ConvertSurfaceFormat(src, format, _flags) {
 	}
 	encodeFromRGBA(rgba, src.w, src.h, dst.format, dst.pixels, dst.pitch);
 	const twin = densePixelsOf(src.pixels);
-	if (twin) setDensePixels(dst.pixels, twin.density, twin.pixels); // still the same picture
+	if (twin) densePixels.set(dst.pixels.buffer, twin); // still the same picture
 	return dst;
 }
 

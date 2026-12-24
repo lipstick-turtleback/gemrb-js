@@ -18,6 +18,7 @@
 //   Until then a timer pulls the device and drops the bytes (SDL_emscriptenaudio.c, SDL 2.30:
 //   `silenceTimer`), so sounds end on time. Without it they held all channels until the first
 //   click: "No free channels available" for each new sound, then a burst of stale ones (AUTOPLAY-1).
+//   A browser without Web Audio plays silence in the same way (DUMMYAUDIO-1).
 
 import { createSDL } from "@grb/sdl";
 
@@ -78,6 +79,12 @@ export function createSDLAudio(opts = {}) {
 	}
 	let node = null;
 	let silenceTimer = null;
+	/** Pull the device as fast as it would play, and drop the bytes. */
+	const startSilence = (spec, pull, size) => {
+		stopSilence();
+		const period = (size / spec.freq) * 1000;
+		silenceTimer = setInterval(() => pull(size * spec.channels * 2), period);
+	};
 	const stopSilence = () => {
 		if (silenceTimer !== null) clearInterval(silenceTimer);
 		silenceTimer = null;
@@ -144,13 +151,21 @@ export function createSDLAudio(opts = {}) {
 					}
 				};
 				node.connect(gain);
-				if (context.state === "suspended") {
-					const period = (size / context.sampleRate) * 1000;
-					silenceTimer = setInterval(() => pull(size * channels * 2), period);
-				}
+				if (context.state === "suspended") startSilence(spec, pull, size);
 				return true;
 			},
 			close: closeNode,
+		});
+	} else {
+		// SDL_dummyaudio.c DUMMYAUDIO_WaitDevice: no sound, but each one ends on time
+		SDL.setAudioHost({
+			sampleRate: SDL_AUDIO_RATE,
+			channels: 2,
+			open(spec, pull) {
+				startSilence(spec, pull, spec.samples);
+				return true;
+			},
+			close: stopSilence,
 		});
 	}
 

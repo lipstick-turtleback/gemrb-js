@@ -11,11 +11,13 @@ import {
 	avatarStance,
 	BitOp,
 	BufferFormat,
+	Button,
 	bootEngine,
 	Color,
 	CoreSettings,
 	composeAreaView,
 	FogMapData,
+	Font,
 	GEM_ERROR,
 	GEM_OK,
 	GS,
@@ -27,6 +29,7 @@ import {
 	HCStrings,
 	IE,
 	isBG2OrEE,
+	Label,
 	LOG_LEVEL,
 	logTo,
 	MAX_ORIENT,
@@ -39,6 +42,7 @@ import {
 	SClassID,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
+	seedInstance,
 	setVideoDriver,
 	TargetMode,
 	TYPE_BY_EXT,
@@ -97,9 +101,20 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 		node.append(...inside);
 		return node;
 	};
+	// Another number for each opening: the address names the fight, so it can be opened again.
+	const fight = make("a", { href: "#", title: "random armour, weapons, spells and enemies" });
+	fight.append(
+		"Random fight",
+		make("small", {}, "a new one each time; its number is in the address"),
+	);
+	fight.onclick = (event) => {
+		event.preventDefault();
+		window.open(address(`fight-${Math.floor(Math.random() * 100_000)}`), "_blank", "noopener");
+	};
 	if (!saves) list.replaceChildren(saveUnavailable);
 	else
 		list.replaceChildren(
+			fight,
 			...Object.entries(SAVE_RECIPE_GROUPS).map(([group, recipes]) =>
 				make(
 					"details",
@@ -161,7 +176,9 @@ import {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
+import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
+import { bindFilmGrain } from "./film-grain.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
 	createCharacterExportServices,
@@ -196,7 +213,12 @@ import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { installWindowArt } from "./window-art.js";
 
+// The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
+// measures the parts of windows.
+window.__grbParts = { Button, Font, Label, Point };
+globalThis.__grbTakeDice?.(seedInstance);
 const canvas = document.getElementById("view");
 // The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
 // (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
@@ -225,9 +247,13 @@ if (canHoldEscape()) {
 bindSwitch("frame-rate", "grb.frameRate", (on) => {
 	document.body.classList.toggle("no-frame-rate", !on);
 });
-let sharpText = false;
-bindSwitch("sharp-text", "grb.sharpText", (on) => {
-	sharpText = on; // read when a game starts
+let windowManager = null; // the running game's
+const detail = bindDetail(new URLSearchParams(location.search), () => {
+	if (!video) return; // the next game starts with it
+	if (!video.setDetail(detail))
+		mainLogger.warning("Host", "The sharpness of the picture could not be changed");
+	// windows keep their picture until something in them changes
+	windowManager?.markAllDirty();
 });
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
@@ -263,15 +289,22 @@ function persistedShaderChoice() {
 }
 
 /**
- * The filter to start with: `?shader=`, the player's last choice, or FSR (owner, 2026-12-23).
- * The frame rarely fits the screen by a whole factor, and with no filter letter strokes then come
- * out at uneven widths.
+ * The filter to start with: `?shader=`, the player's last choice, or the CRT aperture grille (owner,
+ * 2026-12-24).
  */
-const firstShader = () =>
-	new URLSearchParams(location.search).get("shader") ?? (persistedShaderChoice() || "fsr");
+const FIRST_SHADER = "crt-aperture";
+const firstShader = () => {
+	const asked = new URLSearchParams(location.search).get("shader");
+	if (asked !== null) return asked;
+	const kept = persistedShaderChoice();
+	if (!kept) return FIRST_SHADER;
+	if (kept === "off" || shaderRegistry.some(({ name }) => name === kept)) return kept;
+	mainLogger.warning("Config", "The filter {} is no longer there; using {}", kept, FIRST_SHADER);
+	return FIRST_SHADER;
+};
 
 /**
- * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-guest-sm") or a raw
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-aperture") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
  * @param {string} value
@@ -287,7 +320,7 @@ async function applyShaderPost(value) {
 	// context with preserveDrawingBuffer: true (packages/sdl/src/render/{webgl,pixi}.js), so
 	// the presented frame stays readable after SDL_RenderPresent.
 	try {
-		const { passes, params: defaults } = await resolveShader(value);
+		const { passes, params: defaults, gamePixels } = await resolveShader(value);
 		// The registry's per-shader defaults (e.g. CRT-Lottes with its warp off), then
 		// any ?shaderParam= override on top.
 		const overrides = {
@@ -299,9 +332,12 @@ async function applyShaderPost(value) {
 				sourceCanvas: canvas,
 				shaders: passes,
 				paramOverrides: overrides,
+				gamePixels,
+				density: () => video?.density ?? 1,
+				presented: () => sdl.presented,
 				log,
 			});
-		else shaderPost.setShader(passes, overrides); // reuse the overlay/WebGL context
+		else shaderPost.setShader(passes, overrides, gamePixels); // reuse the overlay/WebGL context
 		shaderPost.setEnabled(true);
 		if (shaderPost.error) log(shaderPost.error);
 		else
@@ -333,6 +369,7 @@ if (shaderEl) {
 		applyShaderPost(shaderEl.value);
 	};
 }
+bindFilmGrain(document.getElementById("stage"), new URLSearchParams(location.search));
 /** Opaque black for the replace-fill bases (host paint constants). */
 const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
@@ -415,12 +452,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			SDL: sdl,
 			width: videoMode.w,
 			height: videoMode.h,
-			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
-			density: (params.get("density") ?? (sharpText ? "2" : "1")) === "2" ? 2 : 1,
+			density: detail.density,
+			sharp: detail.sharp,
 			config: new CoreSettings(),
 		});
-		bindCreatureEdges(video, params);
+		bindCreatureEdges(video, params, detail);
 		installFineShapes(video);
+		installWindowArt(video, detail, () => windowManager?.markAllDirty());
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
@@ -845,6 +883,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		deferGameWindow: true,
 		getScreenSize: () => ({ w: frameWidth, h: frameHeight }),
 	});
+	windowManager = preparedHud.manager;
 	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
 	// GUICommon.GetWindowPack (GUICommon.py:21–53) is the engine's law: the same pack the GUIScripts
 	// ask their facade for is the one this CHU loader opens, so the host computes no policy of its
@@ -931,6 +970,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	setPhase("menu");
 	let entry;
 	try {
+		window.__grbMenu = preparedHud.manager; // debug handle: the windows before there is a game
 		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
 			signal: keyboard.signal,
@@ -1864,6 +1904,9 @@ async function boot(gameFilesystem, label, source = {}) {
 	window.__grbDraw = drawWorld; // debug handle (rAF is paused on hidden pages)
 	window.__grbLayers = () => ({ worldBuf, sceneBuf }); // debug handle
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
+	// For the release check (tools/release-check.mjs): whether the game waits for files.
+	// `__grbControl` comes last: its arrival says that the game is ready.
+	window.__grbBusy = () => pendingLoads.size > 0 || swapping || manualSavePending;
 	window.__grbControl = gc; // debug handle
 
 	// Input is SDL's alone (audit-host-input-drivers HIN-2): sdl-input.js feeds @grb/sdl and

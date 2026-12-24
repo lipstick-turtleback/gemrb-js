@@ -262,6 +262,29 @@ for (const [edition, install, env] of [
 		);
 		loaded.splice(0);
 
+		// KITRACE-1: clsrcreq.2da keeps the dwarven defender for dwarves
+		const defender = [...Array(kittable.getRowCount()).keys()].findIndex((row) => {
+			const kit = tableGetValue(kittable, row, 0);
+			return tableGetValue(tables.KitList, kit, "ROWNAME") === "DWARVEN_DEFENDER";
+		});
+		if (isEE) assert.ok(defender > 0 && defender < 10, `the defender is kit ${defender}`);
+		for (const [raceId, allowed] of defender > 0
+			? [
+					[3, false], // half-elf
+					[4, true], // dwarf
+				]
+			: []) {
+			pc.setBase(IE.IE_RACE, raceId);
+			pc.setBase(IE.IE_HITPOINTS, classIndex("FIGHTER") - 1);
+			setNextScript("GUICG22");
+			eng.pumpFlags();
+			const page = latest();
+			const button = page.getControl(defender < 4 ? defender + 1 : defender + 5);
+			assert.equal(button.state !== ButtonState.DISABLED, allowed, `race ${raceId}`);
+			page.close();
+		}
+		loaded.splice(0);
+
 		// GUICG22 for a mage lists the schools with the generalist preselected.
 		pc.setBase(IE.IE_HITPOINTS, classIndex("MAGE") - 1);
 		setNextScript("GUICG22");

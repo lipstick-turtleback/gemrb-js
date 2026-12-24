@@ -151,8 +151,7 @@ export function onLoad(svc) {
 	return KitWindow;
 }
 
-/** RaceAllowsKit (GUICG22.py:116–122). The row lookup takes the displayed kit
- * name, as upstream does; a miss falls back to the class row. */
+/** RaceAllowsKit (GUICG22.py:114–120): the row of the kit, or that of the class if it has none. */
 function raceAllowsKit(kitName) {
 	const crkIndex = ClassRaceTable.getRowIndex(kitName);
 	const crKitName = crkIndex < 0 ? ClassName : kitName;
@@ -172,6 +171,7 @@ function redrawKits() {
 		button.setState(ButtonState.DISABLED);
 		let kitIndex;
 		let kitName;
+		let rowName;
 		if (!KitTable) {
 			kitIndex = 0;
 			kitName = ref(tables.ClassText, ClassName, "LOWER");
@@ -192,13 +192,16 @@ function redrawKits() {
 				if (kitIndex !== "*" && raceAllowsKit(kitName)) enabledButtons.push(kitIndex - 21);
 			} else if (kitIndex && kitIndex !== "*") {
 				kitName = ref(tables.KitList, kitIndex, 1);
+				// Port deviation (rule 25; KITRACE-1): GUICG22.py:155 looks for the shown name among the row
+				// names, finds none, and lets every race be a dwarven defender.
+				rowName = String(tableGetValue(tables.KitList, kitIndex, "ROWNAME"));
 			} else {
 				kitName = ref(tables.ClassText, ClassName, "LOWER");
 			}
 		}
 		button.setText(kitName);
 		if (
-			(!enabledButtons.length && raceAllowsKit(kitName)) ||
+			(!enabledButtons.length && raceAllowsKit(rowName ?? kitName)) ||
 			enabledButtons.includes(i + TopIndex)
 		) {
 			button.setState(ButtonState.UNPRESSED);

@@ -101,12 +101,13 @@ export async function measureRefreshRate(
 
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
- * `density` is how many real pixels stand behind one pixel of the video mode, each way. Only
- * TrueType letters have more detail to show there (docs/engine/plans/retina-plan.md).
+ * `density` is how many real pixels stand behind one pixel of the video mode, each way: 1, or 2 for
+ * more detail in what has it, as TrueType letters do (docs/engine/plans/retina-plan.md).
+ * `sharp` shows that detail in letters and lines. `video.setDetail` changes both while running.
  * @param {HTMLCanvasElement} canvas
  * @param {{
  *   backend?: "webgl"|"pixi"|"software",
- *   width?: number, height?: number, density?: number,
+ *   width?: number, height?: number, density?: number, sharp?: boolean,
  *   config?: Record<string, any>,
  *   SDL?: Record<string, any>,
  * }} [opts] width/height: the video mode (default 1024×768); config: core->config;
@@ -116,6 +117,7 @@ export async function measureRefreshRate(
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
 	const density = kind === "webgl" ? (opts.density ?? 1) : 1; // the other renderers draw 1:1
+	let sharp = opts.sharp ?? density > 1;
 	const log = defaultLog;
 	let backend = kind;
 	if (kind === "pixi") {
@@ -177,10 +179,23 @@ export async function createSDLVideo(canvas, opts = {}) {
 				c.height = ch;
 				return c;
 			},
-			density,
+			kind === "webgl" ? 2 : 1, // also while they are not shown: the switch works at once
 		);
-	video.density = density;
-	video.setDensePixels = setDensePixels;
+	Object.defineProperties(video, {
+		density: { configurable: true, get: () => SDL.pixelDensity },
+		sharp: { configurable: true, get: () => sharp && SDL.pixelDensity > 1 },
+	});
+	video.setDetail = (detail) => {
+		if (kind !== "webgl") {
+			log(`sdl-video: the ${kind} renderer draws one pixel for each of the game's`);
+			return false;
+		}
+		sharp = detail.sharp;
+		return SDL.setPixelDensity(detail.density);
+	};
+	// the engine offers its letters without a word on when; those follow the switch
+	video.setDensePixels = (pixels, d, dense, shown = () => sharp) =>
+		setDensePixels(pixels, d, dense, shown);
 	/** How the next pictures are drawn (COPY_STYLE); false where the renderer has no such styles. */
 	video.setCopyStyle = (style) => {
 		const { setCopyStyle } = video.renderer?.backend ?? {};

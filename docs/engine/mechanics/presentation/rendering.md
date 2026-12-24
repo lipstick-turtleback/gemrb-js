@@ -167,11 +167,11 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 ## Creature edges
 
-Four switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
+Five switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
-  on it also draws their frames at twice the size.
+- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters.
+- **Finer creatures** (Settings, off at first) draws their frames at twice the size, with or without soft edges.
 - **Creature glow** (same place, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
   dims that circle (`Selectable.cpp:48`). While Tab is held the glow shows with the switch off too, together with
@@ -197,21 +197,30 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
 - Dragons are drawn in several pieces that meet edge to edge, and a piece that fades at its border leaves a line
   across the body. So where the frames of a creature meet and none overlap (`inPieces`), each goes on past its border like its
   outermost texels (`COPY_STYLE.PIECE`). The xBR rules below do the same.
-- With **Sharp text and lines** on there are four real pixels for each texel and the outline becomes truly smooth.
-  Without it there is one, so the steps get softer but stay; the difference is slight.
+- With **Sharp text and lines** or **Finer creatures** on there are four real pixels for each texel and the outline
+  becomes truly smooth. Without them there is one, so the steps get softer but stay; the difference is slight.
 
-Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
 
-- Each frame is enlarged once, shortly before it is first shown. The colors come from NNEDI3, the small neural network the
-  page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
-- NNEDI3 knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried four
+- The switch is its own (`apps/game/detail.js`; owner request 2026-12-24). It asks for two real pixels each way as
+  **Sharp text and lines** does, and either one works without the other and at once. Whoever had the enlarged frames
+  before, through soft edges and sharp text together, keeps them.
+
+- Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
+  enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
+- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried five
   pixels outwards, which is as far as it looks.
+- 180 real frames from six places were halved and enlarged again, and only the figures' own pixels compared. Plain
+  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. Both
+  networks take about a millisecond of the game's time for a frame. So Anime4K, a little crisper, replaced NNEDI3
+  (owner's idea, 2026-12-24).
 - The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
   corner form a slope, the corner takes the color from across it. Transparency counts as a color.
 - Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
   alike it lets the shading flow on instead of breaking into bands.
 - The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
   and clicks stay the engine's. The soft rim above is then drawn from the twin.
+  Without soft edges the twin shows its own half clear rim (`COPY_STYLE.RIM`).
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
@@ -244,7 +253,7 @@ The outline is a picture too, made at twice the size:
   that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
-- Without **Sharp text and lines** the same line is averaged down to the game's pixels and looks softer.
+- With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
 - One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the
   graphics card.
 
@@ -256,6 +265,38 @@ Measured in the Saradush fight, 94 creatures in the area, on the development mac
 with every combination, at both densities, enlarged frames included. The outline changes nothing measurable (54 to
 59, with and without it). Only the WebGL renderer has the styles; the others log that once and
 draw as usual.
+
+## Window art
+
+With **Finer windows** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?finewindows=0`) the art of the
+windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
+
+- `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
+  the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
+  engine's. Letters go another way and have a switch of their own.
+- The original is drawn at once. Its twin follows, and the windows are then drawn again. A window's art arrives 0.2 to 0.4
+  seconds after it is first opened. Opened again, it is there at once: twins are found by what the picture shows, since a
+  window reads its art anew each time.
+- The network is `Anime4K_Upscale_CNN_x2_L`, four layers of eight and twelve values (`apps/game/shaders/cnn-x2-l.js`). It runs
+  on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does not
+  stop. Its results match the original program's to 1 of 255.
+- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
+- Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
+  used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
+- Without a graphics card for it the art stays as it is, and the log says so once.
+
+The networks were compared on four real windows, halved and enlarged again. Higher is closer to the original; an edge error is
+better when lower:
+
+| Network                      | Closeness (dB) | Edge error | Verdict                                                 |
+| ---------------------------- | -------------- | ---------- | ------------------------------------------------------- |
+| plain smoothing              | 27.51          | 11.89      |                                                         |
+| ESRGAN medium (photos)       | 28.01          | 11.70      | soft, and runs out of graphics memory on a whole window |
+| Anime4K GAN M                | 28.06          | 13.46      | sharp, but adds colored specks                          |
+| Anime4K 3D (the live filter) | 28.67          | 11.29      | good                                                    |
+| Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
+| **Anime4K CNN L**            | **29.25**      | **10.79**  | smooth curves, the grain of the stone stays             |
+| Anime4K CNN UL               | 29.44          | 10.48      | looks the same at nearly four times the size            |
 
 ## Fine circles and outlines
 
@@ -279,6 +320,19 @@ pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-
 - A polygon's triangles are made once and go with the polygon.
 - Ellipses under 4 pixels stay the driver's.
 
+## Film grain
+
+A host switch, on at first (Settings › GUI tweaks; `?grain=0`; `apps/game/film-grain.js`; owner request 2026-12-24).
+The browser lays a 256×256 tile of noise over the finished picture and moves it to another place thirty times a
+second.
+
+- Neither the engine nor the filters know of it, so it goes with every filter or none and takes no time from the
+  frame loop.
+- The blending is `overlay`: strongest in the middle tones, nothing on black and white. Letters stay clean and the
+  picture keeps its brightness.
+- One grain is one real pixel and shares some light with its neighbors. It strays from the middle gray by 9 of 255
+  on average; 13 was a little too much (owner, 2026-12-24).
+
 ## Host post-processing (shader chain)
 
 GemRB has no post-processing chain. This is host polish layered on top of the ported
@@ -292,18 +346,28 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   source's desktop `#version` for `#version 300 es`. A shader that compiles only as ES
   1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
   initializers. WebGL1 is not supported.
+- **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
+  With sharp text or finer creatures on, each game pixel is a block of four, and a filter that looks for edges
+  found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and a neural network took four
+  times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
+  differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
+  pixel wider than the detail, because a filter carries a letter's color that far. Letters and
+  lines are therefore never filtered. The two CRT screens cover everything, as a screen does. A zoomed world has
+  no such blocks and shows as before.
+- **Nothing is drawn twice.** A picture the overlay already shows is skipped (`presented`), which on a 120 Hz screen
+  is every second one.
 - **Each pass follows its libretro preset.** `filter` is the `.glslp`'s `filter_linearN`
   (sharp-bilinear and both FSR passes sample bilinearly; the CRT and edge shaders filter
   themselves). `scale` is its `scale_typeN`/`scale_xN`/`scale_yN`: `"source"` or
-  `{x, y}` renders at a multiple of the pass's input (adaptive sharpen runs at frame
-  size before the upscale), and the default renders at the output size. The last pass
+  `{x, y}` renders at a multiple of the pass's input (`x: "viewport"` is the output's width),
+  and the default renders at the output size. The last pass
   always draws the overlay.
 - **Output = the displayed size in device pixels**, read from the canvas's
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
   1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
   shrink it, which turned CRT scanlines into moiré.
-- **Default.** Until the player picks a filter the host uses `fsr` (owner, 2026-12-23; before that
-  `sharp-bilinear-simple`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
+- **Default.** Until the player picks a filter the host uses `crt-aperture` (owner, 2026-12-24; before that
+  `fsr`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
   and with no filter letters then get strokes of uneven width.
 - **Placement.** The overlay copies the canvas's rect inside the stage. The host
   letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
@@ -321,16 +385,46 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   motion vectors and depth from the renderer, which a 2D post pass does not have.
   Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
 
-The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
-menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and
-CRT-Lottes with its warp off (all flat, no curvature); 5xBRZ; adaptive sharpen followed by
-sharp bilinear; AMD FSR 1.0 (EASU+RCAS); NNEDI3 2× (two neural edge-directed doubling
-passes at 1×2 then 2×1 of the frame, the chroma-shift fix, then Jinc2 to the display, as
-`nnedi3-nns16-2x-rgb.glslp`). CRT-geom was dropped because its curvature bends the picture,
-Jinc2 because it puts dark halos round text, and SABR because it gave no visible gain.
-NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
-(2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
-credits). Pinned by `apps/game/shader-post.test.js` and
+The kept set, cheapest first. Times are for one picture of 2732×1536 on an Apple M4 with sharp text on,
+measured in one run with the copy of the frame and a wait for the graphics card (2026-12-24):
+
+| Filter             |   Time | What it does                                                                                 |
+| ------------------ | -----: | -------------------------------------------------------------------------------------------- |
+| Sharp bilinear     | 2.3 ms | even pixels                                                                                  |
+| Snapdragon GSR     | 3.5 ms | enlarges and sharpens in one step                                                            |
+| CRT · Aperture     | 4.0 ms | flat; each game row is a line of the screen                                                  |
+| CRT · Lottes       | 4.3 ms | flat; reworked in two passes, each game row spread sideways once instead of 42 reads a pixel |
+| AMD FSR 1.0        | 4.9 ms | EASU and RCAS                                                                                |
+| Neural 2× (3D art) | 5.6 ms | three small convolutions (`cnn-3d`), doubled, then to the display                            |
+| 5xBRZ              | 6.0 ms | smooth pixel edges                                                                           |
+
+**How close they come to the truth.** Seven game pictures (Trademeet, the Promenade, the Docks at night,
+Suldanessellar, the Umar Hills, Hell and a fight) were halved, enlarged by each filter and compared with the
+originals (brightness; more dB is closer):
+
+| Filter            | Closeness | Wrong edges |
+| ----------------- | --------: | ----------: |
+| Neural 2×         |  29.20 dB |       11.29 |
+| NNEDI3            |  28.95 dB |       11.23 |
+| Snapdragon GSR    |  28.52 dB |       12.14 |
+| Neural 2× with AA |  28.32 dB |       11.59 |
+| 5xBRZ             |  28.26 dB |       11.94 |
+| plain pixels      |  28.02 dB |       12.20 |
+| FSR               |  26.44 dB |       14.19 |
+
+FSR sharpens beyond the original, which costs it here and is what people like about it. The network was trained on
+3D game graphics, and this art is rendered 3D. It was the closest in every one of the seven, and it takes about a third
+less time than NNEDI3, so it took NNEDI3's place.
+
+The network's values go below zero, so its passes draw into half floats (`float`, which needs
+`EXT_color_buffer_float`). A browser without that shows the plain picture, and the log says why. The first step
+and the last read one texture, and a texture has one filter: all of them ask for the smooth one.
+
+Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
+too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
+because it gave no visible gain. A stored choice of a dropped filter becomes the first
+one, the CRT aperture grille (owner, 2026-12-24).
+Pinned by `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.
 
 **Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of
