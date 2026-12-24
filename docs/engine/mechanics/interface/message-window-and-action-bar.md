@@ -73,7 +73,7 @@ resize law below, not the CHU/geometry code.
 driver dimensions** — in the browser that is the SDL window's size, which
 `apps/game` states as a fixed 1366×768 video mode (`GAME_FRAME` in
 `apps/game/gui-window.js`), not the CSS size of the stage —
-and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
+and probes CHU existence (`GUICommon.py:21–71`). Upstream's EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
 `GUIW08`/`GUIW`. The port answers the same ladder in one place,
@@ -86,9 +86,22 @@ its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
 one function (`eng.getWindowPack()`, `apps/game/main.js:853`), so the CHU loader
 and the GUIScripts cannot disagree.
 
-**Port deviation (owner directive 2026-12-23).** `GUIW13` is taken only when the install has no
-`GUIW10`. Upstream picks it above 1200 px, and its message window is 1170 px wide. The original
-game's is only a little wider than the action bar (`_original_game_screenshots_/bg2-ee`), which is `GUIW10`'s.
+**Port deviation (rule 25; HUDPACK-1).** Where `GUIW10` is installed, the port takes it at every size
+of the screen; the rest of the ladder serves an install without it. The message window of `GUIW13` is 1170 px
+wide, while the original game's is only a little wider than the action bar
+(`_original_game_screenshots_/bg2-ee`), which is `GUIW10`'s (owner directive 2026-12-23). `GUIW19` and `GUIW20`
+were never finished by BG2:EE: the log stands away from its buttons, there are two clocks, and the Reform Party and
+death windows have buttons at x = 968 to 1238 in a window 1024 wide, out of the player's reach.
+
+## A disabled action button (ACTDIS-1)
+
+**Port deviation (rule 25).** Upstream shows the "disabled" frame of `guibtact.2da` under a brown shade
+(`ActionsWindow.py:423–424`, border 1, {50, 30, 10, alpha 120}). In the EE's `GUIBTACT` and `GUIBTBUT` those frames
+are the yellow and green highlight frames, so Cast shone yellow and a blocked spell wore the green frame of an equipped
+weapon. The original draws the normal picture at 60/255 of its brightness (0.234 to 0.239, measured on four buttons
+in three screenshots). `ActionsWindow.shadeDisabledButton` does the same for the EE games, in the main row, the spell row,
+the item row and the summoned creature's row: the normal picture under black at alpha 195. The classic game keeps
+upstream's look. The green frame still marks the equipped weapon, which uses the state `FAKEDISABLED`.
 
 ## Message-window background (MWinBG)
 

@@ -150,6 +150,7 @@ for (const [edition, install, env, packs] of [
 			// GameCheck reads svc.gameType, as the live host passes it (gui-window.js:497).
 			gameType: eng.gameType,
 			isBG2OrEE: true,
+			isIWD1: false,
 			isEE: eng.isEE,
 			// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own parameter; the
 			// ported script must not read a facade member of that name any more (r2099).
@@ -340,9 +341,25 @@ for (const [edition, install, env, packs] of [
 		portraitBinding.refresh();
 		assert.equal(
 			portraits.getControl(199 + p1.value)?.text,
-			String.fromCharCode(238, 238, 255),
-			"level-up icon after the two blanks (BG2/EE)",
+			svc.isEE ? String.fromCharCode(238, 238) : String.fromCharCode(238, 238, 255),
+			"level-up icon after the two blanks (BG2)",
 		);
+		if (svc.isEE) {
+			// PORTRAITFLAG-1: its own place at the top right edge, beside the hit points.
+			const points = portraits.getControl(99 + p1.value);
+			const { levelUp } = points;
+			assert.equal(levelUp.text, String.fromCharCode(255));
+			assert.ok(points.frame.x + points.frame.w <= levelUp.frame.x, "clear of the digits");
+			assert.ok(points.frame.w >= svc.getFont("NORMAL").stringSizeWidth("129/129"), "all fit");
+			assert.ok(p1.frame.w - (levelUp.frame.x + levelUp.frame.w) <= 3, "at the right edge");
+			assert.ok(levelUp.frame.y <= 4, "at the top");
+			svc.canLevelUp = () => false;
+			portraitBinding.refresh();
+			assert.equal(levelUp.text, "");
+			assert.equal(points.frame.w, 59, "the hit points are centred again");
+			svc.canLevelUp = () => true;
+			portraitBinding.refresh();
+		}
 
 		// SetupDamageInfo (PortraitWindow.py:25–81) — the blood overlay law:
 		// clipping = HP ratio, animated 0x70→0xf7 red band, and a full grey
@@ -384,6 +401,9 @@ for (const [edition, install, env, packs] of [
 			assert.equal(hpLabel.textColor.r, 255);
 			assert.equal(hpLabel.font, svc.getFont("NORMAL"), "EE has no NUMFONT row");
 			assert.ok(hpLabel.frame.h >= 10, "the frame is one font line tall");
+			const flags = portraits.getControl(199 + p1.value).frame;
+			assert.ok(flags.y >= hpLabel.frame.y + hpLabel.frame.h, "icons under it (PORTRAITFLAG-1)");
+			assert.ok(flags.y + flags.h <= p1.frame.h, "and still on the portrait");
 		} else {
 			assert.equal(hpLabel, null, "classic BG2 keeps the IWD-only label law");
 		}
@@ -619,6 +639,7 @@ for (const [edition, install, env, packs] of [
 			getView: (name) => (name === "ACTWIN" ? win : null),
 			gamePause: (mode, flags) => pauseRequests.push([mode, flags]),
 			isBG2OrEE: true,
+			isIWD1: false,
 		});
 		const clock = win.getControl(62);
 		if (clock) {

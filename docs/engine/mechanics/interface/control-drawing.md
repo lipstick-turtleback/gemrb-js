@@ -169,10 +169,25 @@ drives the redraw loop. `IsOpaque` (cpp:350–367): fully opaque picture
 (`hasTransparency() === false`) with an image, or an opaque current animation
 frame.
 
+### Pictures larger than their button (ICONHALF-1)
+
+`Button::SetPicture` divides the picture width by the button width and rounds up to a whole number
+(`Button.cpp:598–614`), so a picture one pixel too wide comes out at half size. That hit 382 of the 1,518 item icons of
+BG2:EE in the 52-pixel slots of bags, shops and loot, and 326 in the action bar: a fist of 58x51 was drawn 29x25.
+
+**Port deviation (rule 25).** The original scales by any ratio. In its screenshots icons 55, 58 and 62 pixels wide
+all come out 49 wide in the 54-pixel action button, and icons of 28 to 32 stay as they are.
+
+- `Video.spriteFit` shrinks a sprite until it fits, keeping its proportions. Each new pixel is the average of the area it
+  covers, in linear light and weighted by opacity. The last result is kept with its sprite.
+- `Button.setPicture` uses it to fit any picture to the button's width: portraits and save pictures too.
+- `GUIScript.fitItemIcon` leaves an item icon the original's room, 5 pixels less than the button on both sides. The height
+  counts as well, because 452 icons are taller than the slot. No screenshot shows the bags, so their slots take the margin
+  measured in the action bar.
+
 ### Green edges on scaled icons
 
-`Button::SetPicture` divides the picture width by the button width and rounds
-up to an integer scale factor (`Button.cpp:598–614`). A keyed palette entry
+Upstream's scaler works on whole blocks of pixels. A keyed palette entry
 keeps its RGB values when the iterator sets its alpha to zero
 (`Pixels.cpp:170–184`). GemRB averages each channel independently
 in the gamma conversion tables (`Video.cpp:217–268`). A block containing both

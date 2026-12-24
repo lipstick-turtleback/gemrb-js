@@ -848,11 +848,13 @@ export class Button extends Control {
 		}
 	}
 
-	/** SetPicture (Button.cpp:598–614) fits an oversized picture to the button width. */
+	/** SetPicture (Button.cpp:598–614) fits an oversized picture to the button width.
+	 * Port deviation (rule 25; ICONHALF-1): upstream divides by a whole number (:604–606); see
+	 * Video.spriteFit. */
 	setPicture(picture) {
 		this.pictureList.length = 0;
-		const ratio = picture && this.frame.w > 0 ? Math.ceil(picture.Frame.w / this.frame.w) : 1;
-		this.picture = ratio > 1 ? (VideoDriver?.spriteScaleDown(picture, ratio) ?? picture) : picture;
+		const tooWide = picture && this.frame.w > 0 && picture.Frame.w > this.frame.w;
+		this.picture = tooWide ? (VideoDriver?.spriteFit(picture, this.frame.w) ?? picture) : picture;
 		this.setFlags(ButtonFlags.PICTURE, this.picture ? BitOp.OR : BitOp.NAND);
 		this.markDirty();
 	}

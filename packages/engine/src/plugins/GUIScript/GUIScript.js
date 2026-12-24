@@ -1455,6 +1455,20 @@ export function leaveContainer(gs) {
 	gs.closeCurrentContainer?.();
 }
 
+/** Pixels an icon leaves free in its button: 49 wide in the original's 54-pixel action button. */
+const ICON_MARGIN = 5;
+
+/**
+ * An item icon with the original's room around it. Port deviation (rule 25; ICONHALF-1):
+ * the EE icons are up to 62 pixels wide and taller than the slot; the original scales those down
+ * smoothly, measured on _original_game_screenshots_/bg2-ee, and leaves smaller ones as they are.
+ */
+export function fitItemIcon(btn, icon) {
+	const { w, h } = btn.frame ?? {};
+	if (!icon?.Frame || !VideoDriver || !(w > ICON_MARGIN && h > ICON_MARGIN)) return icon;
+	return VideoDriver.spriteFit(icon, w - ICON_MARGIN, h - ICON_MARGIN);
+}
+
 /**
  * SetItemIcon (GUIScript.cpp:6513–6590), the Which 0/1 inventory-icon cases and the
  * extended-header use icons. Tooltip and F-key binding are left to the caller.
@@ -1510,11 +1524,11 @@ export function setItemIcon(
 			const item2 = gs.gameData.getItem(item2ResRef, true);
 			if (item2) {
 				const picture2 = gs.gameData.getAnySprite(item2.ItemIcon, -1, which - 4, true);
-				if (picture2) btn.stackPicture(picture2);
+				if (picture2) btn.stackPicture(fitItemIcon(btn, picture2));
 				// GUIScript.cpp:6563 — the second item's reference is released right here
 				gs.gameData.freeItem(item2, item2ResRef, false);
 			}
-			if (picture) btn.stackPicture(picture);
+			if (picture) btn.stackPicture(fitItemIcon(btn, picture));
 			setpicture = false;
 		}
 	} else if (which === 3) {
@@ -1529,7 +1543,7 @@ export function setItemIcon(
 	} else {
 		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: icon type {} not ported", which);
 	}
-	if (setpicture) btn.setPicture(picture);
+	if (setpicture) btn.setPicture(fitItemIcon(btn, picture));
 	if (tooltip) {
 		// GUIScript.cpp:6578 — resolve the item name strref before setting the tooltip.
 		setViewTooltip(gs, btn, item.getItemName(tooltip === 2));

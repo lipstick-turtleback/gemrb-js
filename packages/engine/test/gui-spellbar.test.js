@@ -91,6 +91,7 @@ for (const [edition, install, env, packs] of [
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
+			gameType: eng.gameType,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
 			vars: eng.dictionary,
@@ -148,6 +149,9 @@ for (const [edition, install, env, packs] of [
 		binding.refresh();
 		assert.equal(spellButtons[0].state, ButtonState.DISABLED, "wizard casting restriction");
 		assert.equal(spellButtons[0].isDisabled(), true, "the restricted spell icon absorbs input");
+		// ACTDIS-1: the EE darkens the normal picture; BG2 keeps the frame its table names.
+		const look = (b) => [b.buttonImages[3] === b.buttonImages[0], b.borders[1].enabled];
+		assert.deepEqual(look(spellButtons[0]), [edition === "EE", edition === "EE"]);
 		pc.setBase(IE.IE_CASTING, 2);
 		binding.refresh();
 		assert.equal(
@@ -323,6 +327,7 @@ for (const [edition, install, env, packs] of [
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
+			gameType: eng.gameType,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
@@ -476,6 +481,7 @@ for (const [edition, install, env, packs] of [
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
+			gameType: eng.gameType,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
 			spellCast: (a, t, s) => eng.spellCast(a, t, s),
@@ -586,6 +592,7 @@ for (const [edition, install, env, packs] of [
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
+			gameType: eng.gameType,
 			getFont: eng.cache.peekBamFont,
 			getString: eng.getString,
 			gc: eng.control,
@@ -700,6 +707,7 @@ for (const [edition, install, env, packs] of [
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
+			gameType: eng.gameType,
 			getFont: eng.cache.peekBamFont,
 			getString: eng.getString,
 			gc: eng.control,

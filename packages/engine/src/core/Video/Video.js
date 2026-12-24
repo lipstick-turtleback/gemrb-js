@@ -151,7 +151,24 @@ function setRegion(r, x, y, w, h) {
 	r.size.h = h;
 }
 
+/** For every new pixel along one side: the old pixels it covers, each with the covered part. */
+function coveredPixels(from, to) {
+	const step = from / to;
+	return Array.from({ length: to }, (_, i) => {
+		const covered = [];
+		const end = Math.min(from, (i + 1) * step);
+		for (let p = Math.floor(i * step); p < end; p++) {
+			const part = Math.min(end, p + 1) - Math.max(i * step, p);
+			if (part > 1e-9) covered.push([p, part]);
+		}
+		return covered;
+	});
+}
+
 export class Video extends Plugin {
+	/** Sprite → its last SpriteFit result: one entry per sprite, dropped with the sprite. */
+	#fitted = new WeakMap();
+
 	static ID = new TypeID("Video");
 
 	/** Video (Video.cpp:26–33) — verified, unit-tested (batch52-video.test.js). */
@@ -642,6 +659,69 @@ export class Video extends Plugin {
 			small.Frame.x = Math.trunc((sprite.Frame.x >>> 0) / ratio) | 0;
 			small.Frame.y = Math.trunc((sprite.Frame.y >>> 0) / ratio) | 0;
 		}
+		return small;
+	}
+
+	/**
+	 * Shrink a sprite until it fits, keeping its proportions; a sprite that fits is returned as it is.
+	 * Port deviation (rule 25; ICONHALF-1): SpriteScaleDown above divides by whole numbers only, so a
+	 * picture one pixel too wide came out at half size. The original game scales by any ratio. Each new
+	 * pixel is the average of the area it covers, in linear light and weighted by opacity, like
+	 * SpriteGetPixelSum. The last result is kept with its sprite, because the action bar asks again on
+	 * every refresh.
+	 */
+	spriteFit(sprite, maxW, maxH = Number.POSITIVE_INFINITY) {
+		const { w: srcW, h: srcH } = sprite.Frame;
+		if (!(maxW > 0 && maxH > 0)) {
+			Log(LogLevel.ERROR, "Video", `SpriteFit: no room in ${maxW}x${maxH}`);
+			return sprite;
+		}
+		const scale = Math.min(1, maxW / srcW, maxH / srcH);
+		if (!(scale < 1)) return sprite; // also a sprite without pixels (0/0)
+		const w = Math.max(1, Math.round(srcW * scale));
+		const h = Math.max(1, Math.round(srcH * scale));
+		const kept = this.#fitted.get(sprite);
+		if (kept?.Frame.w === w && kept.Frame.h === h) return kept;
+
+		const columns = coveredPixels(srcW, w);
+		const rows = coveredPixels(srcH, h);
+		const area = (srcW / w) * (srcH / h);
+		const pixels = new Uint8Array(w * h * 4);
+		let i = 0;
+		for (const row of rows) {
+			for (const column of columns) {
+				let r = 0;
+				let g = 0;
+				let b = 0;
+				let a = 0;
+				for (const [y, partY] of row) {
+					for (const [x, partX] of column) {
+						const c = sprite.getPixel(new Point(x, y));
+						const weight = c.a * partX * partY;
+						r += this.Gamma22toGamma10[c.r] * weight;
+						g += this.Gamma22toGamma10[c.g] * weight;
+						b += this.Gamma22toGamma10[c.b] * weight;
+						a += weight;
+					}
+				}
+				if (a > 0) {
+					pixels[i] = this.Gamma10toGamma22[Math.min(255, Math.round(r / a))];
+					pixels[i + 1] = this.Gamma10toGamma22[Math.min(255, Math.round(g / a))];
+					pixels[i + 2] = this.Gamma10toGamma22[Math.min(255, Math.round(b / a))];
+					pixels[i + 3] = Math.min(255, Math.round(a / area));
+				}
+				i += 4;
+			}
+		}
+		const frame = new Region(
+			Math.round(sprite.Frame.x * scale),
+			Math.round(sprite.Frame.y * scale),
+			w,
+			h,
+		);
+		const small = this.createSprite(frame, pixels, PixelFormat.rgba32Bit());
+		if (!small) return sprite; // createSprite logged the missing driver
+		this.#fitted.set(sprite, small);
 		return small;
 	}
 

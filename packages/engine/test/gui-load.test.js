@@ -124,12 +124,12 @@ test("SaveGameIterator lists native slots, reads game time and loads previews on
 	assert.equal(slot.getPortrait(2), null);
 	const preview = new Button(new Region(4, 6, 3, 5));
 	preview.setPicture(slot.getPreview());
-	assert.equal(preview.picture.Frame.w, 2);
-	assert.equal(preview.picture.pixels.byteLength, 8);
+	assert.equal(preview.picture.Frame.w, 3, "scaled to its frame, not halved (ICONHALF-1)");
+	assert.equal(preview.picture.pixels.byteLength, 3 * 2 * 4);
 	assert.equal(preview.picture.pixels[0], 64);
 	let position;
 	preview.drawImage({ blitSprite: (_picture, point) => (position = point) });
-	assert.deepEqual(position, new Point(4, 8));
+	assert.deepEqual(position, new Point(4, 7));
 	preview.setPicture(null);
 	assert.equal(preview.flags & ButtonFlags.PICTURE, 0);
 

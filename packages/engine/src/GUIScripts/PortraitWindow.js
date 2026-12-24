@@ -267,6 +267,13 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	// indices through the loaded BAM font (GUIScript.cpp CreateView label args).
 	const label = createButtonLabel(button, 199 + pcID, svc.getFont(statesFontRef), "", align);
 	label.frame = button.getInsetFrame(4); // :226 SetFrame(GetInsetFrame(4))
+	// Port addition (PORTRAITFLAG-1): the EE hit points (addHPLabel) stand in the top row, so the
+	// dialogue and shop icons go under them. The level-up cross has a place of its own there.
+	if (svc.isEE && !svc.isIWD1 && !svc.isIWD2) {
+		const top = 3 + (svc.getFont("NORMAL")?.LineHeight ?? 10); // the foot of addHPLabel's line
+		label.frame.h -= top - label.frame.y;
+		label.frame.y = top;
+	}
 	// GUIScript.cpp:2102–2105 RegisterScriptableControl — Window.GetControl(199+pcID)
 	// must find the created label (:349 FlagLabel.SetText).
 	registerScriptableControl(label, 199 + pcID);
@@ -312,8 +319,24 @@ function addHPLabel(button, pcID, svc) {
 	label.shadow = line(-1, 1);
 	controlSetColor(svc.gs ?? svc, label.shadow, ColorBlack, TA_COLOR_NORMAL);
 	registerScriptableControl(label, 99 + pcID);
+
+	// Port addition (owner directive 2026-12-24; PORTRAITFLAG-1): the level-up cross stands at the
+	// top right edge of the portrait. While it shows, the hit points keep to the room on its left.
+	const states = svc.getFont(statesFontRef(svc));
+	const size = states?.LineHeight ?? 13; // the icons are square
+	label.levelUp = createButtonLabel(button, -1, states, "", align);
+	label.levelUp.frame = new Region(f.x + f.w - size, f.y + 2, size, size);
+	label.showLevelUp = (shown) => {
+		label.levelUp.setText(shown ? LEVEL_UP_ICON : "");
+		for (const part of [label, label.shadow]) {
+			part.setFrameSize(new Size(shown ? f.w - size : f.w, part.frame.h));
+		}
+	};
 	return label;
 }
+
+/** The level-up cross in the States font (PortraitWindow.py:340). */
+const LEVEL_UP_ICON = String.fromCharCode(255);
 
 /**
  * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
@@ -695,7 +718,10 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			};
 			button.setText(portraitStateText(states, columns)); // Button.SetText (Button.cpp:549–557)
 			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
-			win.getControl(199 + pcID)?.setText(flag);
+			const hpLabel = win.getControl(99 + pcID);
+			const ownPlace = Boolean(hpLabel?.showLevelUp); // EE: see addHPLabel
+			hpLabel?.showLevelUp?.(flag.endsWith(LEVEL_UP_ICON));
+			win.getControl(199 + pcID)?.setText(ownPlace ? flag.replace(LEVEL_UP_ICON, "") : flag);
 			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
 			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
 			// :386–391 — EnablePortrait sets FRAME_PC_SELECTED and nothing else. Border 1

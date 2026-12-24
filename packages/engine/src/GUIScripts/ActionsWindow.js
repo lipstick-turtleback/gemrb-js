@@ -3,7 +3,7 @@
 // The single-PC and group rows, spell and equipment sub-rows, and quick slots.
 
 import { SpecialSpell } from "../core/GameData.js";
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
@@ -44,6 +44,7 @@ import {
 	dragItem,
 	dropDraggedItem,
 	EXTRASETTINGS,
+	fitItemIcon,
 	GTV,
 	getInventoryInfo,
 	getItemDict,
@@ -65,7 +66,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG1, isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -145,6 +146,22 @@ export function applyActionButtonState(gs, btn, state) {
 		btn.setState(state);
 		btn.setDisabled(false);
 	}
+}
+
+/** The shade over a disabled button: border 1, filled. ActionsWindow.py:423–424 tints it brown;
+ * the original EE leaves 60/255 of the picture's brightness, which is black at alpha 195. */
+const DISABLED_TINT = new Color(50, 30, 10, 120);
+const DISABLED_SHADE_EE = new Color(0, 0, 0, 195);
+
+/**
+ * Draw a disabled action button as the original EE does: its normal picture, darkened. Port deviation
+ * (rule 25; ACTDIS-1), measured on _original_game_screenshots_/bg2-ee. The "disabled" frames that
+ * guibtact.2da and Spellbook.py:331 name are the EE's yellow and green highlight frames.
+ */
+export function shadeDisabledButton(svc, btn) {
+	if (!isAnyEE(svc)) return;
+	btn.setImage(ButtonImage.Disabled, btn.buttonImages[ButtonImage.Unpressed]);
+	btn.enableBorder(1, true);
 }
 
 /** UnshiftBookType (ActionsWindow.py:1670–1671) — `bin(v)[::-1].index("1")`, i.e. the position
@@ -341,8 +358,7 @@ export function bindActionsWindow(win, svc) {
 		btn.font = numberFont;
 		btn.setText("");
 		btn.setTooltip("");
-		// BG2 disabled overlay (ActionsWindow.py:423–424): filled brown tint, border 1.
-		btn.setBorder(1, new Color(50, 30, 10, 120), false, true);
+		btn.setBorder(1, isAnyEE(svc) ? DISABLED_SHADE_EE : DISABLED_TINT, false, true);
 	}
 
 	const firstSelected = () => game.selected[0] ?? null;
@@ -1014,6 +1030,7 @@ export function bindActionsWindow(win, svc) {
 			// artwork) and never for the quick-spell slots (SetQSpellBtn owns those).
 			if (action < ACT.IWDQSPELL && !(action >= ACT.QSPELL1 && action <= ACT.QSPELL3))
 				btn.enableBorder(1, state === ButtonState.DISABLED);
+			if (state === ButtonState.DISABLED) shadeDisabledButton(svc, btn);
 		}
 		if (summons) {
 			// UAW_BG2SUMMONS (ActionsWindow.py:487–503): group attack, no second
@@ -1023,6 +1040,7 @@ export function bindActionsWindow(win, svc) {
 			for (let i = 0; i < 3; i++) {
 				setActionIcon(gs, buttons[3 + i], ACT.QSPELL1 + i, 4 + i, handlers);
 				buttons[3 + i].setState(ButtonState.DISABLED);
+				shadeDisabledButton(svc, buttons[3 + i]);
 			}
 		}
 	}
@@ -1896,6 +1914,7 @@ export function bindActionsWindow(win, svc) {
 			// (The enclosing `if Spell['SpellResRef']:` is the row's own resref, which every
 			// entry of getUsableMemorizedSpells/getKnownSpells carries.)
 			if (!isIWD2(svc)) setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+			if (disabled) shadeDisabledButton(svc, btn);
 			setSpellIcon(gs, btn, spell.resref, 1);
 			// Spellbook.py:332–336 keeps restricted spells disabled.
 			setViewFlags(btn, ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT);
@@ -1976,7 +1995,7 @@ export function bindActionsWindow(win, svc) {
 				foundAny = true;
 				btn.setAction(ControlAction.Click, () => equipmentPressed(pc, start + i));
 				setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
-				btn.setPicture(picture);
+				btn.setPicture(fitItemIcon(btn, picture));
 				btn.setState(ButtonState.UNPRESSED);
 				btn.setFlags(
 					ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
@@ -1987,6 +2006,7 @@ export function bindActionsWindow(win, svc) {
 				else if (!item.Charges && item.ChargeDepletion === CHG.NONE)
 					btn.setState(ButtonState.DISABLED);
 				btn.enableBorder(1, btn.state === ButtonState.DISABLED);
+				if (btn.state === ButtonState.DISABLED) shadeDisabledButton(svc, btn);
 			}
 		}
 		if (paged) {

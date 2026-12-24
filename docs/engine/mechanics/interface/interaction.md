@@ -463,6 +463,14 @@ a live area and an input device; `docs/tests/world/doors.md`'s test pins the
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
 
+## What stands on a portrait (PORTRAITFLAG-1)
+
+The EE games print `hit points/maximum` in the top row, a port addition (`PortraitWindow.js` `addHPLabel`). Upstream
+puts the dialogue, shop and level-up icons there (`PortraitWindow.py:220–227`), so the level-up cross covered the last
+digit. In the EE games the cross stands at the **top right edge** (owner directive 2026-12-24). While it shows, the hit
+points are centred in the room on its left, wide enough for "129/129". The dialogue and shop icons go under that row, the
+effect icons stay at the bottom.
+
 ## The portrait pane re-derives its slots every refresh (r2116)
 
 `GUIPortraitWindowUpdate` walks `GetPortraitButtons(Window)` **on every call**
@@ -534,8 +542,8 @@ Two laws the GUI reaches through `core->Time` and `core->GetDictionary()`, both 
 - **The pack is chosen by the script, from the screen and the install.** `GUICommon.GetWindowPack()`
   (`GUICommon.py:21–53`) reads `SV_WIDTH`/`SV_HEIGHT`, `GameCheck.IsPST/IsBG1/IsAnyEE`,
   `HasWideScreenMod()` and `HasResource(pack, RES_CHU, 1)`, and returns `GUIW20` (h≥1500) → `GUIW19`
-  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200; in the port only without `GUIW10`, see the
-  [message window](message-window-and-action-bar.md)) → `GUIW10`; the non-EE chain is `GUIW10` @768 →
+  (h≥768 ∧ w≥1920) → `GUIW13` (h≥768 ∧ w>1200) → `GUIW10` (the port takes `GUIW10` first, see the
+  [message window](message-window-and-action-bar.md#chu-pack-selection-getwindowpack)); the non-EE chain is `GUIW10` @768 →
   `GUIW08` @600 → the family default (`GUIWORLD` for PST, `GUIW` otherwise); a wide-screen-modded
   non-BG1/PST install always takes `GUIW10`. The port now answers this from both GUI facades
   (`GUICommon.windowPack(svc)`), so a host-less boot resolves the same pack a hosted one does, and the

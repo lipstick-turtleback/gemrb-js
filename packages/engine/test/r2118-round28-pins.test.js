@@ -82,10 +82,12 @@ test("WP28-1: windowPack reads the facade, and the EE fallback matches the shipp
 	assert.equal(windowPack(bg2), "GUIW10", "1024×768 lands on the 10-pack");
 	// 1920×1080 without GUIW19/GUIW13 present falls back to the 10-pack.
 	assert.equal(windowPack(packFacade({ width: 1920, height: 1080, packs: ["GUIW10"] })), "GUIW10");
-	const wide = packFacade({ width: 1920, height: 1080, packs: ["GUIW10", "GUIW19"] });
+	const wide = packFacade({ width: 1920, height: 1080, packs: ["GUIW19"] });
 	assert.equal(windowPack(wide), "GUIW19", "h≥768 && w≥1920 with GUIW19 present");
-	const big = packFacade({ width: 3840, height: 2160, packs: ["GUIW10", "GUIW19", "GUIW20"] });
+	const big = packFacade({ width: 3840, height: 2160, packs: ["GUIW19", "GUIW20"] });
 	assert.equal(windowPack(big), "GUIW20", "h≥1500 with GUIW20 present");
+	const whole = packFacade({ width: 3840, height: 2160, packs: ["GUIW10", "GUIW19", "GUIW20"] });
+	assert.equal(windowPack(whole), "GUIW10", "the finished pack wins at every size (HUDPACK-1)");
 	// The widescreen branch (GUICommon.py:42–46) keeps BG2 on GUIW10 and PST/BG1 on the default.
 	assert.equal(windowPack(packFacade({ wideScreen: true, packs: ["GUIW10"] })), "GUIW10");
 	assert.equal(windowPack(packFacade({ wideScreen: true, gameType: "pst" })), "GUIWORLD");
