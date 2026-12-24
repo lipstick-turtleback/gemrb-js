@@ -421,3 +421,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Three rule-25 deviations. In each, GemRB contradicts the game's own spell and item texts, the shipped data and IESDP, and those three agree with each other. Lightning Bolt missed the creature it was cast at in 69 of 133 throws, a level 10 Fireball rolled 20d6, and a drain did nothing in unhurt hands.
   - The field GemRB calls `IsVariable` is a yes/no in the older games and a set of flags in the Enhanced Editions. Upstream's whole-field test stays for the older games only.
   - Reading the code against upstream had passed all three, because the port was faithful. Casting every spell and asking of each silent one "what does its description promise?" found them.
+- **2026-12-24 · The arrow keys scroll at a third of the speed (owner report, KEYSCROLL-1).** [Keyboard scroll speed](mechanics/interface/options-window.md#keyboard-scroll-speed-keyscroll-1)
+  - Upstream's default of 64 pixels a frame lies outside the range of its own options slider. The port takes 20, the slider step closest to the original's 36 pixels at 30 frames, and the slider still reaches 50.
+  - The owner asked for a speed by real time that grows while the key is held. Upstream's vector stays; only the distance taken from it in a frame depends on the clock (KEYSCROLL-3). Edge scrolling and the world map keep upstream's steps.
+  - The port had seeded 64 into the settings before any file was read, which overrode every stored choice. The seed is gone.

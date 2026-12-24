@@ -24,7 +24,7 @@ test("vars and token stores are the canonical dictionaries (:2012–2019)", () =
 	tokens.set("NPCName", "Imoen");
 	assert.equal(getTokenDictionary().get("NPCName", ""), "Imoen");
 	resetDictionaries();
-	assert.equal(getDictionary().size, 1); // Keyboard Scroll Speed seed
+	assert.equal(getDictionary().size, 0);
 	assert.equal(getTokenDictionary().size, 0);
 });
 

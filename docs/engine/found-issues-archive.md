@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T08:40Z · The arrow keys scrolled too fast (KEYSCROLL-1, KEYSCROLL-2, KEYSCROLL-3)
+
+Method: owner report. The setting was followed from `defaults.ini` through the dictionary, the options slider and the
+browser's store to `applyKeyScrolling`, and every place that states 64 was listed.
+
+| ID          | Sev | Subsystem · port location                                                                | Oracle                                                                                | Finding                                                                                                                                                         | Status                                                                     |
+| ----------- | --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| KEYSCROLL-1 | P2  | view, options · `packages/engine/src/data/unhardcoded/shared.js`, `GUIScripts/GUIOPT.js` | `unhardcoded/shared/defaults.ini:54`, `GameControl.cpp:2506–2523`, `Slider.cpp:84–90` | 64 pixels a frame is 3840 a second, and past the end of the slider: opening Gameplay Options stored 0. Upstream does the same. The default is 20.               | fixed 2026-12-24; `gui-options.test.js`, `apps/game/stored-config.test.js` |
+| KEYSCROLL-2 | P2  | options · `packages/engine/src/core/Interface.js` `varsStore`                            | `Interface.cpp:2338–2343`                                                             | The settings were created with 64 in them, so the scroll speed a player chose was ignored after every reload. Upstream's dictionary starts empty.               | fixed 2026-12-24; `apps/game/stored-config.test.js`                        |
+| KEYSCROLL-3 | P3  | view · `packages/engine/src/core/GUI/GameControl.js` `keyScrollStep`                     | `GameControl.cpp:435`, `:2506–2523`                                                   | The distance was per drawn frame, so the speed followed the frame rate. Port deviation (owner directive): it follows the clock and grows while the key is held. | fixed 2026-12-24; `r1613-gamecontrol-keyscroll.test.js`                    |
+
 ## 2026-12-23T20:20Z · Round 136 — spells that did nothing, or twice as much (BOLT-1, DRAIN-CAP-1, DICE-SPECIAL-1)
 
 Method: the 243 spells that had left no trace in round 135 were cast again at a creature that never saves, with its own

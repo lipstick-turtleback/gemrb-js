@@ -108,6 +108,31 @@ the effects in the table. The default is 2 and both gates use `CORE_RULES` (`cor
 vendored `defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. A browser that already stored
 the old default keeps it: the stored 3 cannot be told from a choice.
 
+## Keyboard scroll speed (KEYSCROLL-1)
+
+Upstream's `GameControl::ApplyKeyScrolling` (`GameControl.cpp:2506–2523`) sets a vector of this many
+pixels, and the view moves by it on every drawn frame. The options slider covers 0 to 50 in steps of 5.
+
+**Port deviation (owner directive 2026-12-24, KEYSCROLL-3).** The view moves by real time instead. The
+setting is the distance for 1/60 of a second, so 20 means 1200 pixels a second at any frame rate. A
+pressed key starts at a quarter of that speed and reaches all of it after 0.8 seconds; letting go of
+the arrow keys starts the ramp anew. Parts of a pixel are carried to the next frame, and a frame that
+hung counts as 0.1 seconds at most (`GameControl.keyScrollStep`). Pinned by
+[`r1613-gamecontrol-keyscroll.test.js`](../../../../packages/engine/test/r1613-gamecontrol-keyscroll.test.js).
+
+**Port deviation (rule 25, KEYSCROLL-1).** Upstream's `defaults.ini:54` says 64. At 60 frames a second
+that is 3840 pixels a second, while the edge of the screen scrolls at 840. It is also past the end of
+the slider, so opening Gameplay Options stored 0 and the arrow keys stopped working. The default is
+now 20, 1200 pixels a second. That is the slider step closest to the original's 36 pixels at 30 frames
+(the comment at `Interface.cpp:1001`); GemRB's own demo ships 16 (`demo/gem-demo.ini:13`). The vendored
+`defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. The world map moves by the same
+setting once per key press, so its steps are shorter too.
+
+The dictionary used to be created with 64 already in it, and `InitializeVarsWithINI` skips a key that
+is there. So a stored choice was never read back. It starts empty now, as upstream's does. A browser
+text stored before this fix holds a 64 or a 0 that nobody chose: `apps/game/stored-config.js` drops
+that line once, and marks the texts it writes from now on so that a chosen 0 stays.
+
 ## Feedback level, autopause and the option rows
 
 The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:243–252`) and the
@@ -117,8 +142,8 @@ inside the current level. Both are measured against the shipped CHU in `gui-opti
 ## Persistence
 
 `GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2401–2418`),
-which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is byte
-identical to the oracle's `unhardcoded/shared/defaults.ini` (155 keys); a key the control wrote and
+which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is the
+oracle's `unhardcoded/shared/defaults.ini` (155 keys) with two corrected values (DIFFSTART-2, KEYSCROLL-1); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
 Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden

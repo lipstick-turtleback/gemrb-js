@@ -46,3 +46,71 @@ test("r1613 ApplyKeyScrolling: dictionary speed scales the vector, default 64", 
 	gc2.applyKeyScrolling();
 	assert.equal(gc2.vpVector.x, -64);
 });
+
+/** Hold RIGHT for `ms` of real time at `fps` frames a second; answers how far the view went. */
+function hold(fps, ms, speed = 20) {
+	let now = 1000;
+	const gc = new GameControl(new Region(0, 0, 200, 100), {
+		getDictionary: () => speed,
+		getMilliseconds: () => now,
+	});
+	const steps = [];
+	gc.updateCursor = () => {};
+	gc.isReceivingEvents = () => true;
+	gc.currentArea = () => null;
+	gc.moveViewportTo = (p) => {
+		steps.push(p.x - gc.viewport.x);
+		gc.viewport.x = p.x;
+		return true;
+	};
+	const frames = Math.round((ms * fps) / 1000);
+	const press = () => {
+		gc.scrollKeysActive = SK.RIGHT;
+		gc.applyKeyScrolling();
+	};
+	press();
+	for (let i = 0; i < frames; i++) {
+		gc.willDraw();
+		now += 1000 / fps;
+	}
+	return {
+		gc,
+		steps,
+		press,
+		distance: gc.viewport.x,
+		advance: (by) => {
+			now += by;
+		},
+	};
+}
+
+test("KEYSCROLL-3: the arrow keys scroll by real time, whatever the frame rate", () => {
+	const at60 = hold(60, 2000).distance;
+	// 0.8 s from a quarter to full speed (1200 px a second) is 600, then 1.2 s at full speed 1440
+	assert.ok(Math.abs(at60 - 2040) < 20, `${at60}`);
+	for (const fps of [20, 30, 144]) {
+		const { distance } = hold(fps, 2000);
+		// the last frame's way may not be drawn yet
+		assert.ok(
+			Math.abs(distance - at60) < 1200 / fps + 10,
+			`${fps} fps: ${distance}, 60 fps: ${at60}`,
+		);
+	}
+	// a slow setting moves less than a pixel a frame at first, and none of it is lost
+	assert.ok(Math.abs(hold(144, 2000, 5).distance - at60 / 4) < 15);
+});
+
+test("KEYSCROLL-3: a held key speeds up, a new press starts slowly, a hung frame does not leap", () => {
+	const run = hold(60, 2000);
+	assert.equal(run.steps[0], 5, "a quarter of the 20 pixels");
+	assert.ok(Math.abs(run.steps.at(-1) - 20) <= 1, "full speed");
+	const before = run.gc.viewport.x;
+	run.advance(5000);
+	run.gc.willDraw();
+	assert.ok(run.gc.viewport.x - before <= 121, "at most a tenth of a second's way");
+	run.gc.scrollKeysActive = 0;
+	run.gc.applyKeyScrolling();
+	run.press();
+	run.gc.willDraw();
+	assert.equal(run.steps.at(-1), 5, "slow again");
+});

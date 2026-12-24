@@ -1110,7 +1110,8 @@ export function querySlotResRef(idx) {
 // Interface::tokens / Interface::vars (Interface.h) — the two dictionaries every
 // GUI script, dialog and script action shares via GetDictionary (:2012–2015)
 // and GetTokenDictionary (:2016–2019). One process-wide store, like upstream.
-const varsStore = new Map([["Keyboard Scroll Speed", 64]]);
+// It starts empty (KEYSCROLL-1): InitializeVarsWithINI skips a key that is already there.
+const varsStore = new Map();
 const tokensStore = new Map();
 
 /** Interface::GetDictionary (Interface.cpp:2012–2015). */
@@ -1137,7 +1138,6 @@ export function roll(dice, size, add) {
  * process; a test creating a fresh engine clears the dictionaries to match. */
 export function resetDictionaries() {
 	varsStore.clear();
-	varsStore.set("Keyboard Scroll Speed", 64);
 	tokensStore.clear();
 }
 
@@ -5149,7 +5149,6 @@ export function destroyInterface() {
 	gameHolder = null;
 	itemTypeTableStore = null;
 	varsStore.clear();
-	varsStore.set("Keyboard Scroll Speed", 64);
 	tokensStore.clear();
 	currentContainer = null;
 	useContainer = false;

@@ -57,7 +57,7 @@ export function optSlider(
 	// `dict.Set(name, val * GetPosition())` (GUIScript.cpp:1876–1880, Slider.cpp:84–90). The port
 	// used to clamp the value into the authored range before the bind and restore the raw value
 	// after it, which is a different law twice:
-	//   (i) `Keyboard Scroll Speed` = 64 with factor 5 and 11 steps — the oracle lands on knob
+	//   (i) upstream's `Keyboard Scroll Speed` = 64 with factor 5 and 11 steps — the oracle lands on knob
 	//       position 0 and persists 0, the port pinned the knob at the top and persisted 64;
 	//   (ii) a value above `steps*factor` collapses the oracle's knob to 0 while the port pinned
 	//       it at the top; and a plain multiple of the factor kept the raw value where the oracle

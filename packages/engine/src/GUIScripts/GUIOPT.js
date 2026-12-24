@@ -43,7 +43,9 @@ export const gameplayOptionDefaults = Object.freeze({
 	// unhardcoded/shared/defaults.ini:367 — the shipped default is 15, not the 10 this
 	// table used to carry (OPT-27-2, r2117).
 	"Mouse Scroll Speed": 15,
-	"Keyboard Scroll Speed": 64,
+	// Upstream's defaults.ini:54 says 64, past the end of the slider (KEYSCROLL-1; the vendored
+	// table carries the same correction).
+	"Keyboard Scroll Speed": 20,
 	// Core Rules: the slider counts from 0. Upstream's defaults.ini:42 says 3, which is Hard
 	// (DIFFSTART-2; the vendored table carries the same correction).
 	"Difficulty Level": 2,

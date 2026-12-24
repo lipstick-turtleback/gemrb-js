@@ -483,7 +483,7 @@ test("r1708 row 114: destroyInterface releases every Interface member and destro
 	assert.equal(I.getQuitFlag(), I.QuitFlags.NORMAL);
 	assert.equal(I.getTokenDictionary().size, 0);
 	assert.equal(I.getDictionary().get("Detail Level"), undefined);
-	assert.equal(I.getDictionary().get("Keyboard Scroll Speed"), 64, "the constructed default stays");
+	assert.equal(I.getDictionary().size, 0, "no setting is there before the INI (KEYSCROLL-1)");
 });
 
 test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHITE, target, SOUND) (EffectQueue.cpp:1241–1245)", async () => {
