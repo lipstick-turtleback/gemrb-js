@@ -465,3 +465,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - GSR came in as the quickest filter with clean edges. The plain network came in as the closest to the truth in all seven pictures measured; its anti-aliasing variant is softer than the original and stayed out.
   - NNEDI3 left the menu, being slower and a little further from the truth. It still enlarges creature frames. Whoever had chosen it starts with the first filter again, and the log says so.
   - The measurement runs beside the game and did not see that the menu's own path dropped a pass's `float`. A test now holds every pass to its registry entry.
+- **2026-12-24 · Portraits fill their frames (owner request; PORTFILL-1, CGPORTRAIT-1).** [How](mechanics/interface/records-and-names.md).
+  - The openings are constants measured in the art. The controls' own sizes could not serve: one is as large as the ornament around its frame.
+  - One pixel stays dark between picture and frame (owner request): filled to the very edge, portraits looked as if they ran over their frames.
+  - The picture is cut rather than stretched, so faces keep their proportions. This replaces the first way of RECPORTRAIT-1, which only chose the better of the two files.

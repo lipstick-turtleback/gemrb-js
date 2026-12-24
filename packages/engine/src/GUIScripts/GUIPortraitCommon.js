@@ -23,7 +23,6 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import {
-	buttonSetPicture,
 	fillPlayerInfo,
 	GTV,
 	getPlayerPortrait,
@@ -41,8 +40,10 @@ import {
 	isIWD2,
 	usesBG2GUI,
 } from "./GameCheck.js";
+import { asTitle } from "./GUICommon.js";
 // :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
 import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
+import { setPortrait } from "./PortraitFrames.js";
 
 // GUIPortraitCommon.py:13–19 — the module globals.
 let CustomWindow = null;
@@ -104,7 +105,10 @@ const gameDataOf = (svc) => svc.gs?.gameData ?? svc.gameData ?? null;
 const getVar = (svc, name) => svc.gs?.getVar?.(name) ?? getGuiDictionary().get(name);
 
 /** Button.SetPicture(resref, default) — the shared binding (GUIScript.cpp:3371–3399). */
-const setPicture = (button, pic, defaultPic) => buttonSetPicture(services, button, pic, defaultPic);
+const setPicture = (button, frame, pic, defaultPic) => {
+	const inCreation = `creation${frame[0].toUpperCase()}${frame.slice(1)}`;
+	return setPortrait(services, button, InGUIRECMode ? frame : inCreation, pic, defaultPic);
+};
 
 /** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
 function currentPC(svc) {
@@ -418,7 +422,8 @@ function portraitCommonCustom(size = "small") {
 		else if (usesBG2GUI(services)) button?.setDisabled(false);
 		else button?.setState(ButtonState.UNPRESSED);
 	}
-	setPicture(window.getControl(previewControl), portrait, emptyPortraitData);
+	const frame = previewControl === 0 ? "custom" : "customSmall";
+	setPicture(window.getControl(previewControl), frame, portrait, emptyPortraitData);
 }
 
 /** PortraitCustomPress (:339–406). */
@@ -433,7 +438,9 @@ function portraitCustomPress() {
 	// Port deviation (rule 25; PORTTITLE-1): the Enhanced Edition's title here reads "gender" in
 	// character creation and is empty in the game; it takes the name of the page that opened it.
 	if (isBG2EE(svc))
-		window.getControl(InGUIRECMode ? 0x10000009 : 0x1000000a)?.setText(svc.getString(11961));
+		window
+			.getControl(InGUIRECMode ? 0x10000009 : 0x1000000a)
+			?.setText(asTitle(svc.getString(11961)));
 	const buttonDone = window.getControl(WindowButtonPosition.CustomDone);
 	buttonDone?.setText(svc.getString(11973));
 	buttonDone?.makeDefault(); // MakeDefault
@@ -461,10 +468,20 @@ function portraitCustomPress() {
 		const suffix = portraitSuffix(svc);
 		const empty = emptyPortrait(svc);
 		const large = window.getControl(0);
-		setPicture(large, PortraitsTable.getRowName(LastPortrait) + suffix.large, empty.medium);
+		setPicture(
+			large,
+			"custom",
+			PortraitsTable.getRowName(LastPortrait) + suffix.large,
+			empty.medium,
+		);
 		large?.setState(ButtonState.LOCKED);
 		const small = window.getControl(1);
-		setPicture(small, PortraitsTable.getRowName(LastPortrait) + suffix.small, empty.small);
+		setPicture(
+			small,
+			"customSmall",
+			PortraitsTable.getRowName(LastPortrait) + suffix.small,
+			empty.small,
+		);
 		small?.setState(ButtonState.LOCKED);
 	}
 
@@ -498,5 +515,5 @@ function portraitBackPress() {
 /** PortraitSetPicture (:420–424). */
 function portraitSetPicture() {
 	const portraitName = PortraitsTable.getRowName(LastPortrait) + portraitSuffix(services).set;
-	setPicture(PortraitButton, portraitName, emptyPortrait(services).big);
+	setPicture(PortraitButton, "choice", portraitName, emptyPortrait(services).big);
 }

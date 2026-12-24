@@ -8,8 +8,9 @@ import { bindSwitch } from "./page-chrome.js";
 
 /** One tile of noise, in real pixels. The stage is covered with it, and every step moves it. */
 export const TILE = 256;
-/** How far one grain goes from the middle grey, as a standard deviation of 255. */
-const STRENGTH = 13;
+/** How far one grain goes from the middle grey, as a standard deviation of 255. 13 was a little
+ * too much (owner, 2026-12-24). */
+const STRENGTH = 9;
 
 /**
  * Grey noise around 128 with a normal spread, opaque. Each grain shares some light with its right and

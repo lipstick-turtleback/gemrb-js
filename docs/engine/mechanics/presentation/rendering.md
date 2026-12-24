@@ -294,7 +294,8 @@ second.
   frame loop.
 - The blending is `overlay`: strongest in the middle tones, nothing on black and white. Letters stay clean and the
   picture keeps its brightness.
-- One grain is one real pixel and shares some light with its neighbors.
+- One grain is one real pixel and shares some light with its neighbors. It strays from the middle gray by 9 of 255
+  on average; 13 was a little too much (owner, 2026-12-24).
 
 ## Host post-processing (shader chain)
 

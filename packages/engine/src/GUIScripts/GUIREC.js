@@ -15,11 +15,7 @@ import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
-import {
-	buttonSetPicture,
-	getPlayerPortrait,
-	getPlayerStat,
-} from "../plugins/GUIScript/GUIScript.js";
+import { getPlayerPortrait, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import {
@@ -37,7 +33,6 @@ import {
 import {
 	canDualClass,
 	displayAC,
-	framedPortrait,
 	getActorClassTitle,
 	getClassRowName,
 	getKitIndex,
@@ -63,6 +58,7 @@ import {
 import { openLevelUpWindow } from "./LevelUp.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
+import { setPortrait } from "./PortraitFrames.js";
 import { hasSpell } from "./Spellbook.js";
 import { clearOfTop, levelLabels, RECORD_DETAILS, updateStatDetails } from "./StatDetails.js";
 
@@ -341,7 +337,7 @@ export function updateRecordsWindow(window, svc) {
 		const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
 		// :122 — `pic = portrait["Sprite"] if portrait else ""`: no PC → "" (the default is
 		// tried); a PC without a portrait → None (cleared, CHU-51).
-		buttonSetPicture(svc, portrait, info ? framedPortrait(svc, info, portrait) : "", defPic);
+		setPortrait(svc, portrait, "record", info ?? "", defPic);
 	}
 
 	displayAC(pc, window, 0x10000028, svc);

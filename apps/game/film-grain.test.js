@@ -20,7 +20,7 @@ test("the noise is grey, opaque, even all over and neither brightens nor darkens
 	const count = px.length / 4;
 	assert.ok(Math.abs(sum / count - 128) < 1, `mean ${sum / count}`);
 	const spread = Math.sqrt(square / count);
-	assert.ok(spread > 9 && spread < 17, `spread ${spread}`);
+	assert.ok(spread > 7.5 && spread < 10.5, `spread ${spread}`);
 });
 
 test("the switch is off at first, and the noise is made once and only when it is wanted", (t) => {

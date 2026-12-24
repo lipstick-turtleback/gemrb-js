@@ -29,11 +29,12 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { buttonSetPicture, setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
+import { setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG2, isBG2Demo, isBG2EE } from "./GameCheck.js";
 import { getActorClassTitle, getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
+import { setPortrait } from "./PortraitFrames.js";
 import { getKnownSpellsDescription } from "./Spellbook.js";
 
 // CharGenCommon.py:15–17 — the module globals.
@@ -146,7 +147,7 @@ export function displayOverview(step, svc) {
 			(svc.hasResource?.(PortraitName, RES.RES_BMP, true) ||
 				svc.hasResource?.("NOPORTMD", RES.RES_BMP, true))
 		) {
-			buttonSetPicture(svc, portraitButton, PortraitName, "NOPORTMD"); // :43 Button.SetPicture
+			setPortrait(svc, portraitButton, "creation", PortraitName, "NOPORTMD"); // :43 Button.SetPicture
 		}
 		portraitButton.setState(ButtonState.LOCKED);
 	}

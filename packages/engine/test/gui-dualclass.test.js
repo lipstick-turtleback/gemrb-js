@@ -115,6 +115,11 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	const main = manager.modalWindow();
 	assert.equal(main.windowId, 5, "main dual-class window opens modally");
 	assert.equal(main.getControl(0x10000008).queryText(), "Ari");
+	const [name, klass] = [0x10000008, 0x10000009].map((id) => main.getControl(id));
+	if (hud.guiScriptSvc?.()?.gameType === "bg2ee") {
+		assert.equal(name.frame.y, klass.frame.y, "one line (DUALNAMES-1)");
+		assert.equal(name.font, klass.font);
+	}
 	assert.ok(main.getControl(6).flags & ButtonFlags.NO_IMAGE, "the portrait hides its button frame");
 	assert.equal(main.getControl(2).state, ButtonState.DISABLED, "Done starts off");
 	assert.equal(main.getControl(4).state, ButtonState.DISABLED, "Skills starts off");

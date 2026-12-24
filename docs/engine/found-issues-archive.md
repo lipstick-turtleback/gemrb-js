@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T16:05Z · Portraits in their frames
+
+Found by the owner on pictures of character creation and of the Appearance page. All nine frames were measured then.
+
+| ID           | Sev | Subsystem · port location                                 | Oracle                   | Finding                                                                                                                                                                                                                                                                                      |
+| ------------ | --- | --------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CGPORTRAIT-1 | P3  | character creation · `CharGenCommon.js` `displayOverview` | `CharGenCommon.py:38–44` | Port deviation (rule 25): the 222×334 frame showed the 169×266 portrait of the classic game with a black border all round. The large picture is used now. Test: `portrait-frames.test.js`                                                                                                    |
+| PORTFILL-1   | P3  | portraits · `PortraitFrames.js`, `Video.spriteCover`      | `Button.cpp:598–614`     | Port deviation (rule 25): every big portrait stood 2 to 7 pixels away from its painted frame, more on one side than on the other. It is resized until it fills the frame, which the game's own help promises, less a dark line of one pixel (owner request). Test: `portrait-frames.test.js` |
+| DUALNAMES-1  | P4  | dual-class · `DualClass.js` `alignNames`                  | `DualClass.py:107–109`   | Port deviation (rule 25): the class stood 3 pixels lower than the name and in another font. Test: `gui-dualclass.test.js`                                                                                                                                                                    |
+| TITLECASE-1  | P4  | dual-class, custom portraits · `GUICommon.js` `asTitle`   | n/a (window files)       | Port deviation (rule 25): the titles "dual-class" and "appearance" began with a small letter. Test: `portrait-frames.test.js`                                                                                                                                                                |
+
 ## 2026-12-24T15:40Z · A blurred world with sharp text on
 
 Found by the owner playing; the second one by the release check, which plays without sound.

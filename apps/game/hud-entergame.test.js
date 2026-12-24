@@ -315,8 +315,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(eng.game.getSelectedPCSingle(), mage);
 	eng.updateGameLoop(); // The frame dispatches the queued portrait selection event.
 	const portrait = records.getControl(2).picture;
-	assert.equal(portrait?.Frame.w, 2, "the stock Record portrait can load a PNG");
-	assert.deepEqual(portrait.getPixel(new Point(1, 0)), new Color(78, 90, 123, 128));
+	const { w, h } = records.getControl(2).frame;
+	assert.deepEqual([portrait?.Frame.w, portrait?.Frame.h], [w, h], "the portrait fills its frame");
+	const corner = portrait.getPixel(new Point(w - 1, 0));
+	const pixel = new Color(78, 90, 123, 128); // the file's own, which the enlarging sharpens a little
+	for (const c of ["r", "g", "b", "a"])
+		assert.ok(
+			Math.abs(corner[c] - pixel[c]) < 20,
+			`the stock Record portrait can load a PNG: ${c}`,
+		);
 	click(records, 1);
 	const info = hud.manager.modalWindow();
 	assert.ok(info);
@@ -388,8 +395,18 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	custom = openCustomPortraits();
 	selectPortrait(custom, 2, "CUSTOMM");
 	selectPortrait(custom, 3, "CUSTOMS");
-	assert.equal(custom.getControl(0).picture?.Frame.w, 2, "the profile medium image is previewed");
-	assert.equal(custom.getControl(1).picture?.Frame.w, 1, "the profile small image is previewed");
+	const [medium, small] = [0, 1].map((id) => custom.getControl(id));
+	for (const { picture, frame } of [medium, small])
+		assert.deepEqual([picture?.Frame.w, picture?.Frame.h], [frame.w, frame.h], "a filled frame");
+	assert.ok(
+		medium.picture.getPixel(new Point(1, 1)).r < 40,
+		"the profile medium image is previewed",
+	);
+	assert.deepEqual(
+		small.picture.getPixel(new Point(1, 1)),
+		new Color(123, 90, 78, 255),
+		"the profile small image is previewed",
+	);
 	click(custom, 10);
 	assert.ok(hud.manager.modalWindow() === customize, "Done returns to Customize");
 	assert.equal(mage.LargePortrait, "CUSTOMM");
