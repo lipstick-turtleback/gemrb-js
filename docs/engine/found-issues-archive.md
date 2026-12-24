@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T18:24Z · Initial filter
+
+Verified five launcher cases in Chromium. Fresh and retired choices used GSR, saved CRT Aperture and Off survived, and a URL override selected FSR without changing storage. [Filter selection](mechanics/presentation/rendering.md#host-post-processing-shader-chain)
+
+## 2026-12-24T17:54Z · Installable launcher
+
+Verified clean in Chromium under a subdirectory. Zero installability errors, ten cached files, three offline launches and one update that waited for the open page to close. [Boot order](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)
+
 ## 2026-12-24T19:20Z · What the spell strips showed
 
 Fifty spell fights drawn as twelve moments each and looked at one by one.

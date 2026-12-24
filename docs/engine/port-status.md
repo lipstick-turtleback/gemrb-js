@@ -402,7 +402,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-445 source→target mappings: 320 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+447 source→target mappings: 322 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

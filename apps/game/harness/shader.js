@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { createShaderPost } from "../shader-post.js";
-import { resolveShader, shaderRegistry } from "../shaders/index.js";
+import { FIRST_SHADER, resolveShader, shaderRegistry } from "../shaders/index.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -79,7 +79,7 @@ for (const s of shaderRegistry) {
 }
 shaderEl.onchange = () => applyShader(shaderEl.value);
 
-const initial = new URLSearchParams(location.search).get("shader") ?? "crt-aperture";
+const initial = new URLSearchParams(location.search).get("shader") ?? FIRST_SHADER;
 shaderEl.value = initial;
 applyShader(initial);
 

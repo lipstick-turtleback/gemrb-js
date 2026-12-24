@@ -1,10 +1,11 @@
 <h1 align="center">GemRB.js</h1>
 
 <p align="center"><strong>The golden age of RPGs, kept playable.</strong><br>
-A free, portable engine that runs the original Infinity Engine games in a browser, from the files you already own.</p>
+Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as an installed web app, using the game files you already own.</p>
 
 <p align="center">
 <a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
+<a href="#install-for-offline-play"><strong>Install for offline play</strong></a> ·
 <a href="_engine_gallery_/README.md">Gallery</a> ·
 <a href="#what-works-today">What works today</a> ·
 <a href="docs/engine/mechanics/index.md">How the games work</a> ·
@@ -13,11 +14,11 @@ A free, portable engine that runs the original Infinity Engine games in a browse
 
 ![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: a market by day, the docks at night, a red dragon, a siege and the Tree of Life](docs/media/gallery-places.webp)
 
-Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a new engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
+Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
 - **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
-- **Buy once, keep playing.** No account, launcher or online check. Point it at your own copy and it runs on your machine.
-- **Portable by design.** The engine knows nothing about the browser. Drawing, sound, input, files and time sit behind five small doors, so it can move to the next platform.
+- **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
+- **You control folder access.** There’s no native installer to run. GemRB.js requests [read-only access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker#mode) to the folder you choose. It leaves the original files untouched and keeps saves in your browser.
 - **Better on today's screens.** Text at twice the detail, smooth outlines, AMD FSR 1.0 sharpening, and a picture that fills a 4K display.
 - **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
 
@@ -40,21 +41,35 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 - **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
 - **Film grain** lays fine moving noise over the picture.
 
-All of them are in **Settings**: **Sharp text and lines**, **Finer windows**, **Finer creatures** and the filters directly, the others under **GUI tweaks**. Each works at once, in the middle of a game. A first visit starts with the CRT Aperture filter, **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** on, and the rest off. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
+On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, glow, soft edges, foot circles and film grain.
 
 ## Fights, talk and everything between
 
 ![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
 
-Every picture here is the engine running the original game. The [engine gallery](_engine_gallery_/README.md) has all of them, and one command takes them again as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
+The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. One command retakes these pictures as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
 
 ## Play it
+
+### Play online in your browser
 
 1. Open **[gemrb-js.vercel.app](https://gemrb-js.vercel.app/)** in desktop Chrome or Edge.
 2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted. If the browser refuses the folder, [copy the game elsewhere first](docs/playing.md#the-browser-refuses-the-folder).
 3. Follow the game’s own menus. In BG2, choose **Single Player** to begin or load a campaign.
 
-There is nothing to install. The page holds the engine only: your game files are read on your own computer and are not uploaded.
+The site delivers the engine. Your computer runs the game locally, without an account or an upload.
+
+### Install for offline play
+
+1. While online, open [GemRB.js](https://gemrb-js.vercel.app/) in a regular desktop Chrome or Edge window and click **Install app**. Confirm the browser prompt or follow the instructions shown. Private browsing can block installation.
+2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
+3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
+
+![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](docs/media/gemrb-installed-pwa.webp)
+
+_The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
+
+The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
 Use **Settings** for zoom, filters and sound. **Game → Open another folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
 
@@ -67,7 +82,9 @@ npm ci
 npm run dev
 ```
 
-`npm run build:site` puts the same page into `dist/site`, ready for any web host. On Vercel, import the repository: [`vercel.json`](vercel.json) holds the settings.
+For the installable version, run `npm run preview` and open [the local app](http://127.0.0.1:4173/). The development server keeps live reload and skips offline caching.
+
+`npm run build:site` produces the static site in `dist/site`. Serve that directory over HTTPS without rewriting the files. [`vercel.json`](vercel.json) includes the Vercel build settings.
 
 ### Try it without a game
 

@@ -373,8 +373,9 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
   1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
   shrink it, which turned CRT scanlines into moiré.
-- **Default.** Until the player picks a filter the host uses `crt-aperture` (owner, 2026-12-24; before that
-  `fsr`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
+- **Default.** The game and shader preview start with Snapdragon GSR (`gsr`). In the game, a saved
+  selection including **Off** takes precedence. A `?shader=` override wins for that launch.
+  Only a dropdown choice is stored. The frame is rarely shown at a whole-number scale,
   and with no filter letters then get strokes of uneven width.
 - **Placement.** The overlay copies the canvas's rect inside the stage. The host
   letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
@@ -429,9 +430,8 @@ and the last read one texture, and a texture has one filter: all of them ask for
 
 Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
 too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
-because it gave no visible gain. A stored choice of a dropped filter becomes the first
-one, the CRT aperture grille (owner, 2026-12-24).
-Pinned by `apps/game/shader-post.test.js` and
+because it gave no visible gain. A stored choice of a dropped filter falls back to Snapdragon GSR.
+Pinned by `apps/game/page-chrome.test.js`, `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.
 
 **Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of

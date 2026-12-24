@@ -5200,6 +5200,29 @@
 	},
 	"entries": [
 		{
+			"id": "host-filter-default",
+			"source": "Browser host filter preference",
+			"target": "apps/game/shaders/index.js + apps/game/main.js + apps/game/harness/shader.js",
+			"status": "verified",
+			"notes": "Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
+			"tests": [
+				"apps/game/page-chrome.test.js",
+				"apps/game/shader-lib.test.js",
+				"apps/game/shader-post.test.js"
+			]
+		},
+		{
+			"id": "host-installable-site",
+			"source": "Browser host installation and offline launch",
+			"target": "apps/game/pwa.js + apps/game/service-worker.js + scripts/build-web.mjs",
+			"status": "verified",
+			"notes": "Installable launcher, scoped offline cache and deferred updates. The engine boot path is unchanged.",
+			"tests": [
+				"apps/game/pwa.test.js",
+				"scripts/build-site.test.js"
+			]
+		},
+		{
 			"id": "r2220-loot-button",
 			"source": "GUIScripts/PortraitWindow.py",
 			"target": "packages/engine/src/GUIScripts/PortraitWindow.js",
