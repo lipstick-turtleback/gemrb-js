@@ -20,6 +20,7 @@ test("a fireball: the center plays, and its flames travel outward in a ring", ()
 	assert.equal(ext.APFlags, APF.SPREAD | APF.MULTIDIR);
 	assert.equal(ext.EvenRing, true);
 	assert.equal(ext.SpreadInOrder, false);
+	assert.equal(ext.PlainArt, false, "bit 13: light on black");
 });
 
 test("a cloud: it fills the circle, and no flag of the EE is taken for one of GemRB's", () => {
@@ -31,6 +32,7 @@ test("a cloud: it fills the circle, and no flag of the EE is taken for one of Ge
 	assert.equal(ext.APFlags & (APF.BOTH | APF.TILED | APF.PLAYONCE), 0);
 	assert.equal(ext.SpreadInOrder, true);
 	assert.equal(ext.EvenRing, false);
+	assert.equal(ext.PlainArt, true, "CLOUDBLEND-1: no blend bit, so its own alpha counts");
 
 	const both = extension({ VVCRes: "A", Spread: "AREA", Secondary: "RING", APFlags: 0x6000 });
 	readCustomExplosion(both);

@@ -296,13 +296,18 @@ export const PTF = Object.freeze({
  * affected, and no other one declares a blender. Both shapes now get the flags their file asks
  * for, nothing is defaulted — a .pro with TravelFlags 0 still draws unblended, exactly as
  * upstream. Row LINEBLEND-1 in docs/engine/found-issues-archive.md.
+ *
+ * Port deviation (rule 25; SQUAREDLIGHT-1): the third blender is for records with both bits (Projectile.h:180,
+ * "PTF_TRANS | PTF_BLEND"), but Projectile.cpp:1994 asks for either, and the driver lets it win. So all light was
+ * multiplied by itself: faint parts were lost and the rest had hard edges. BG2:EE has 85 records with the
+ * first bit alone and 48 with both, and every piece of an explosion has the first alone.
  */
 function travelBlend(travelFlags, flags) {
-	let f = flags;
-	if (travelFlags & PTF.TRANS) f |= BlitFlags.ONE_MINUS_DST;
-	if (travelFlags & PTF.BLEND) f |= BlitFlags.DST;
-	if (travelFlags & PTF.TRANS_BLEND) f |= BlitFlags.SRC;
-	return f;
+	const bits = travelFlags & PTF.TRANS_BLEND;
+	if (bits === PTF.TRANS_BLEND) return flags | BlitFlags.SRC;
+	if (bits === PTF.TRANS) return flags | BlitFlags.ONE_MINUS_DST;
+	if (bits === PTF.BLEND) return flags | BlitFlags.DST;
+	return flags;
 }
 
 /** ConeShape (Projectile.h:147–152). */
@@ -432,6 +437,7 @@ export class ProjectileExtension {
 		this.Spread = "";
 		this.Secondary = "";
 		this.EvenRing = false; // port addition (EXPLCUSTOM-1), see spawnChild
+		this.PlainArt = false; // port addition (CLOUDBLEND-1), see readCustomExplosion
 		this.SpreadInOrder = false; // port addition (EXPLCUSTOM-1), see createJoinedAnimation
 		this.AreaSound = "";
 		this.DiceCount = 0;
@@ -2468,7 +2474,7 @@ export class Projectile {
 		if (apFlags & (APF.PALETTE | APF.TINT)) {
 			pro.setGradient?.(this.Extension.ExplColor, !(apFlags & APF.PALETTE));
 		}
-		pro.travelData.flags |= PTF.TRANS;
+		if (!this.Extension.PlainArt) pro.travelData.flags |= PTF.TRANS; // CLOUDBLEND-1, see readCustomExplosion
 		if (!(this.ExtFlags & PEF.CYCLE) || this.ExtFlags & PEF.RANDOM) pro.ExtFlags |= PEF.RANDOM;
 		pro.update?.();
 		if (pro.travelData.anim?.[0] && apFlags & APF.PLAYONCE) {

@@ -533,6 +533,22 @@ Area extensions are **ported** (r1219, verified r1468):
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
   `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`, plus both gates).
 
+### Travel blending — one blender for each pair of bits (SQUAREDLIGHT-1)
+
+| bits 7 and 9 | blender         | on the ground                           | records in BG2:EE                   |
+| ------------ | --------------- | --------------------------------------- | ----------------------------------- |
+| neither      | none            | the art as it is                        | 117                                 |
+| 7            | `ONE_MINUS_DST` | `dst + src·(1−dst)`, soft light         | 85, and every piece of an explosion |
+| 9            | `DST`           | `dst + src·dst`                         | 0                                   |
+| both         | `SRC`           | `dst + src·src`, light with a hard core | 48                                  |
+
+`Projectile.h:177–180` names the blenders so. `Projectile.cpp:1988–1996` tests the pair with one `&`, which is true for either
+bit, and the driver asks for `SRC` first (`SDL20Video.cpp:590–611`): upstream squares all of them. The port tests both bits.
+
+The pieces of an explosion get bit 7 from upstream, whatever they show (`Projectile.cpp:1655`). For an explosion with its own
+pictures (type 254) the port asks the record: only with "blend area/ring animation" (extended flags, bit 13) are they light.
+Clouds do not have it, because their art has an alpha channel (CLOUDBLEND-1).
+
 ### Travel blending — the `.pro` flags reach the pop and line shapes (LINEBLEND-1, owner directive 2026-12-15)
 
 The travel block's `flags` (`.pro` @0x100) are the author's own blenders
@@ -542,9 +558,7 @@ The travel block's `flags` (`.pro` @0x100) are the author's own blenders
 that code sits **after** the `PEF_POP` (`:1971–1974`) and `PEF_LINE`
 (`:1976–1987`) branches have returned. Both shapes are therefore drawn with the
 flags they were passed and the file's request is dropped; a `.pro` that asks for
-blending on a pop or a line gets none. (When the resolved flags carry both
-`TRANS` and `BLEND`, `setTextureBlendMode` keeps `SRC` —
-`SDL20Video.cpp:590–611`.)
+blending on a pop or a line gets none.
 
 Retail data depends on the mapping. A census over each install's `chitin.key`
 plus its `.pro` records finds only the records below with a travel blender on
@@ -565,8 +579,8 @@ omission visible: it is a lit sprite on a near-black smoke ring, authored to be
 blended, so unblended it stamps hard black rectangles — the owner's live report,
 and the reason this is a deviation rather than a curiosity.
 
-**The port deviates (rule 25).** `core/Projectile.js` keeps upstream's mapping
-verbatim and in one place (`travelBlend`), and gives it to the `PEF_POP` and
+**The port deviates (rule 25).** `core/Projectile.js` has the mapping in one
+place (`travelBlend`) and gives it to the `PEF_POP` and
 `PEF_LINE` shapes as well, so the sprite, the shadow and the line nodes all get
 the flags the file asks for. Nothing is defaulted: a `.pro` with `TravelFlags 0`
 still draws unblended, exactly as upstream, and every other shape's flag

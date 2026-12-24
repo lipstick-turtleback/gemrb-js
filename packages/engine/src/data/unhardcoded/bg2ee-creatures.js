@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: rows for unhardcoded/bg2ee/avatars.2da, from the animation INI files of BG2:EE
 /**
  * Port deviation (rule 25; CREATUREART-1): rows of unhardcoded/bg2ee/avatars.2da which do not fit the
  * art of BG2:EE. The game tells the art of every creature itself, in one INI file for each animation

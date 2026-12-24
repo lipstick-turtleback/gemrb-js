@@ -8,6 +8,16 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T23:10Z · Light multiplied by itself
+
+Found in the strip of Sphere of Chaos: hard-edged red and white where the art is soft. Method: the art blended by hand over the same
+dark ground, the flags of one drawn piece, and the blend bits of all 250 projectile records of BG2:EE.
+
+| ID             | Sev | Subsystem · port location                                                               | Oracle                     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------- | --- | --------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQUAREDLIGHT-1 | P2  | projectiles · `Projectile.js` `travelBlend`                                             | `Projectile.cpp:1988–1996` | Port deviation (rule 25): upstream's third blender is for records with bits 7 and 9 (`Projectile.h:180`) but the test is true for either, and the driver prefers it. So 85 records and every piece of an explosion were drawn squared: faint light was lost and the rest had hard edges. Now each combination has its one blender. Test `projectile-draw.test.js`. fixed 2026-12-24                                                     |
+| CLOUDBLEND-1   | P2  | projectiles · `ProjectileServer.js` `readCustomExplosion`, `Projectile.js` `spawnChild` | `Projectile.cpp:1655`      | Port deviation (rule 25): upstream draws every piece of an explosion as light. BG2:EE says which are, in bit 13 of the extended flags (IESDP, `pro_v1` 0x240). All 38 records with own pictures fit: without the bit the art has an alpha channel (stinking cloud, cloudkill, death fog) or is solid (insects). Hidden until SQUAREDLIGHT-1, then a stinking cloud was a white blot. Test `custom-explosions.test.js`. fixed 2026-12-24 |
+
 ## 2026-12-24T21:40Z · Creatures in the art of others
 
 Found through the black rim of a summoned deva in the Time Stop strip. Method: the art, palette and armor letters of all 468 animation

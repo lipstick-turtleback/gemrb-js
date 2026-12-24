@@ -125,6 +125,16 @@ const CORRECTIONS = {
 };
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
 // the plain shape the loop below emits.
+// CREATUREART-1: rows of bg2ee/avatars.2da that BG2:EE's own files contradict, in a hand-written module.
+const BG2EE_CORRECTION = [
+	`import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";`,
+	`import { correctCreatures } from "./bg2ee-creatures.js";`,
+	"",
+	"export const UNHARDCODED_BG2EE = Object.freeze({",
+	"\t...bg2ee,",
+	`\t"avatars.2da": correctCreatures(bg2ee["avatars.2da"]),`,
+	"});",
+].join("\n");
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
 const PSTEE_EXPORT = `export { PSTEE_GUI_ART_SCALE, PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
 
@@ -209,6 +219,7 @@ const INDEX_SLOTS = [
 const exportsList = INDEX_SLOTS.sort(([a], [b]) => a.localeCompare(b)).map(([dir, name]) => {
 	// The composition is separated from its neighbours by one blank line; the plain
 	// re-exports run together, which is what the checked-in file has always looked like.
+	if (dir === "bg2ee") return `\n${BG2EE_CORRECTION}`; // the next piece brings its own blank line
 	if (dir === "bgee") return `\n${BGEE_CORRECTION}\n`;
 	if (dir === "iwdee") return IWDEE_EXPORT;
 	if (dir === "pstee") return PSTEE_EXPORT;
