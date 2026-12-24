@@ -111,29 +111,36 @@ describe("shader registry", () => {
 		}
 	});
 
-	it("NNEDI3 looks at brightness only for the moving picture, at all colours for a frame that is kept", async () => {
-		const { resolveShader, STILL_NNEDI3 } = await import("./shaders/index.js");
-		const { passes, gamePixels } = await resolveShader("nnedi3");
-		assert.equal(gamePixels, "detail");
-		assert.deepEqual(
-			passes.map((p) => p.scale),
-			[{ x: 1, y: 2 }, { x: 2, y: 1 }, undefined],
-		);
-		const [first, second] = passes.map((p) => p.source);
-		for (const source of [first, second]) {
-			assert.ok(!source.includes("nnedi3(2)") && source.includes(": nnedi3();"));
-			assert.ok(!source.includes("[comp]"));
+	it("a pass arrives with everything its entry says", async () => {
+		const { resolveShader, shaderRegistry } = await import("./shaders/index.js");
+		for (const entry of shaderRegistry) {
+			const { passes } = await resolveShader(entry.name);
+			for (const [i, { name, ...pass }] of passes.entries())
+				assert.deepEqual(pass, entry.passes[i], name);
 		}
-		assert.ok(first.includes("along = vec2(0.0, SourceSize.w)"), "doubled downwards");
-		assert.ok(second.includes("along = vec2(SourceSize.z, 0.0)"), "then across");
-		assert.equal(STILL_NNEDI3.length, 3);
-		for (const { source } of STILL_NNEDI3.slice(0, 2)) assert.ok(source.includes("nnedi3(2)"));
 	});
 
-	it("a filter that no longer has what a change replaces is refused", async () => {
-		const { rework } = await import("./shaders/game-pixels.glsl.js");
-		assert.equal(rework("a b a", ["a", "$&"]), "$& b $&");
-		assert.throws(() => rework("a", ["b", "c"]), /without "b"/);
+	it("the network's steps keep numbers below zero, and read the game's own pixels", async () => {
+		const { resolveShader } = await import("./shaders/index.js");
+		const { passes, gamePixels } = await resolveShader("cnn-3d");
+		assert.equal(gamePixels, "detail");
+		assert.deepEqual(
+			passes.map((p) => Boolean(p.float)),
+			[true, true, true, false, false],
+		);
+		// 9 pixels of the picture; then both signs of 9; then 9 again
+		assert.deepEqual(
+			passes.slice(0, 3).map((p) => p.source.match(/mat4\(/g).length),
+			[9, 18, 9],
+		);
+		// the first step and DOUBLE read one texture, which has one filter
+		assert.equal(passes[0].filter, "linear");
+	});
+
+	it("a creature frame that is kept gets the whole NNEDI3", async () => {
+		const { STILL_NNEDI3 } = await import("./shaders/index.js");
+		assert.equal(STILL_NNEDI3.length, 3);
+		for (const { source } of STILL_NNEDI3.slice(0, 2)) assert.ok(source.includes("nnedi3(2)"));
 	});
 
 	it("both tube screens get the game's own pixels: their lines are its rows", async () => {

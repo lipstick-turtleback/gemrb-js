@@ -23,7 +23,7 @@ void main() { FragColor = texture2D(decal, texCoord); }
 /** Every GL entry point `compilePass`/`buildPasses` touches, with a failing-compile switch. */
 function fakeGL() {
 	let nextId = 1;
-	const state = { failCompile: false, logs: [], calls: [], samplers: ["decal"] };
+	const state = { failCompile: false, logs: [], calls: [], samplers: ["decal"], missing: [] };
 	const rec =
 		(name) =>
 		(...args) =>
@@ -45,6 +45,9 @@ function fakeGL() {
 		ARRAY_BUFFER: 34962,
 		STATIC_DRAW: 35044,
 		FLOAT: 5126,
+		RGBA16F: 34842,
+		HALF_FLOAT: 5131,
+		getExtension: (name) => (state.missing.includes(name) ? null : {}),
 		TEXTURE0: 33984,
 		TRIANGLE_STRIP: 5,
 		VERTEX_SHADER: 35633,
@@ -301,6 +304,23 @@ test("a per-axis source scale sizes each pass from its input (NNEDI3-style 1×2 
 		[2048, 1536],
 		[3000, 2250],
 	]);
+	post.dispose();
+});
+
+test("a float pass gets a texture for numbers below zero, or the chain is refused", () => {
+	const network = [
+		{ name: "conv", source: SAMPLE, scale: "source", float: true },
+		{ name: "out", source: SAMPLE },
+	];
+	const { post, state } = makeChain(network);
+	post.render();
+	const kinds = () => state.calls.filter(([n]) => n === "texImage2D").map((c) => c[3]);
+	assert.equal(kinds().filter((k) => k === 34842).length, 1);
+	assert.equal(post.error, null);
+	state.missing.push("EXT_color_buffer_float");
+	post.setShader(network);
+	assert.match(post.error, /"conv" needs float render targets/);
+	assert.equal(post.canvas.style.display, "none", "the plain picture shows");
 	post.dispose();
 });
 

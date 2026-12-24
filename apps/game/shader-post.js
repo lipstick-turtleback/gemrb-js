@@ -89,8 +89,8 @@ function compileShader(gl, type, src, name, log) {
 
 /** Sampler names the vendored libretro shaders read their input from. */
 const SAMPLER_NAMES = ["decal", "Texture", "s_p"];
-/** What LAY_DETAIL reads besides, by texture unit. */
-const MORE_INPUTS = { Fine: 1, Gathered: 2 };
+/** What some steps read besides, by texture unit: LAY_DETAIL the first two, DOUBLE what the chain began with. */
+const MORE_INPUTS = { Fine: 1, Gathered: 2, First: 3 };
 
 /**
  * Compile+link one libretro shader pass and collect its active attribute/uniform
@@ -158,7 +158,8 @@ export function compilePass(gl, spec, log) {
 			: spec.scale && typeof spec.scale === "object"
 				? { x: spec.scale.x, y: spec.scale.y }
 				: "viewport";
-	return { name, program, attribs, uniforms, sampler, filter, scale, params: parsed.params };
+	const { float = false } = spec;
+	return { name, program, attribs, uniforms, sampler, filter, scale, float, params: parsed.params };
 }
 
 /**
@@ -361,6 +362,12 @@ export function createShaderPost({
 		passes = [];
 		lastError = null;
 		for (const s of list) {
+			// a network's values are below zero and above one
+			if (s.float && !gl.getExtension("EXT_color_buffer_float")) {
+				passes = [];
+				lastError = `shader "${s.name}" needs float render targets, which this browser lacks`;
+				break;
+			}
 			const pass = compilePass(gl, s, log);
 			if (pass) passes.push(pass);
 			else lastError = `shader "${s.name}" failed to compile — dropped from chain`;
@@ -385,14 +392,14 @@ export function createShaderPost({
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		return { tex, fbo: gl.createFramebuffer(), w: 0, h: 0 };
 	};
-	const sizeTarget = (t, w, h) => {
-		if (t.w === w && t.h === h) return;
+	const sizeTarget = (t, w, h, float = false) => {
+		if (t.w === w && t.h === h && t.float === float) return;
 		gl.bindTexture(gl.TEXTURE_2D, t.tex);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+		else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
-		t.w = w;
-		t.h = h;
+		Object.assign(t, { w, h, float });
 	};
 	const gathered = newTarget(); // the game's own pixels
 	const filtered = newTarget(); // the chain's result, when detail still goes over it
@@ -419,7 +426,7 @@ export function createShaderPost({
 				h = Math.max(1, Math.round(h * pass.scale.y));
 			}
 			sizes.push({ w, h });
-			if (!isLast) sizeTarget(targets[i], w, h);
+			if (!isLast) sizeTarget(targets[i], w, h, pass.float);
 		});
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		return sizes;
@@ -487,6 +494,7 @@ export function createShaderPost({
 		const over = gather && lay && wants === "detail";
 		const sizes = ensureTargets(input.w, input.h, out.w, out.h);
 		if (over) sizeTarget(filtered, out.w, out.h);
+		if (passes.some((pass) => pass.uniforms.First)) smooth(MORE_INPUTS.First, tex);
 		passes.forEach((pass, i) => {
 			const target = i < passes.length - 1 ? targets[i] : over ? filtered : null;
 			run(pass, tex, input, target, sizes[i]);

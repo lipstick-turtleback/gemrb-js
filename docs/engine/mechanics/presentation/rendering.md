@@ -311,8 +311,8 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   initializers. WebGL1 is not supported.
 - **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
   With sharp text or finer creatures on, each game pixel is a block of four, and a filter that looks for edges
-  found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and NNEDI3 took four times
-  as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
+  found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and a neural network took four
+  times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
   differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
   pixel wider than the detail, because a filter carries a letter's color that far. Letters and
   lines are therefore never filtered. The two CRT screens cover everything, as a screen does. A zoomed world has
@@ -329,8 +329,8 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
   1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
   shrink it, which turned CRT scanlines into moiré.
-- **Default.** Until the player picks a filter the host uses `fsr` (owner, 2026-12-23; before that
-  `sharp-bilinear-simple`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
+- **Default.** Until the player picks a filter the host uses `crt-aperture` (owner, 2026-12-24; before that
+  `fsr`). Only a pick is stored. The frame is rarely shown at a whole-number scale,
   and with no filter letters then get strokes of uneven width.
 - **Placement.** The overlay copies the canvas's rect inside the stage. The host
   letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
@@ -349,19 +349,39 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
 
 The kept set, cheapest first. Times are for one picture of 2732×1536 on an Apple M4 with sharp text on,
-measured with the copy of the frame and a wait for the graphics card (2026-12-24), before and after that day's work:
+measured in one run with the copy of the frame and a wait for the graphics card (2026-12-24):
 
-| Filter         |  Before |   After | What it does                                                                                 |
-| -------------- | ------: | ------: | -------------------------------------------------------------------------------------------- |
-| Sharp bilinear |  3.7 ms |  3.4 ms | even pixels                                                                                  |
-| CRT · Aperture |  5.5 ms |  5.9 ms | flat, with its lines back                                                                    |
-| CRT · Lottes   | 11.1 ms |  6.6 ms | flat; reworked in two passes, each game row spread sideways once instead of 42 reads a pixel |
-| AMD FSR 1.0    |  6.0 ms |  7.8 ms | EASU and RCAS; the art is smooth now, the letters untouched                                  |
-| 5xBRZ          |  8.8 ms | 10.4 ms | smooth pixel edges                                                                           |
-| NNEDI3 2×      |  157 ms | 12.9 ms | two neural doubling passes, then to the display with their half pixel put right              |
+| Filter             |   Time | What it does                                                                                 |
+| ------------------ | -----: | -------------------------------------------------------------------------------------------- |
+| Sharp bilinear     | 2.3 ms | even pixels                                                                                  |
+| Snapdragon GSR     | 3.5 ms | enlarges and sharpens in one step                                                            |
+| CRT · Aperture     | 4.0 ms | flat; each game row is a line of the screen                                                  |
+| CRT · Lottes       | 4.3 ms | flat; reworked in two passes, each game row spread sideways once instead of 42 reads a pixel |
+| AMD FSR 1.0        | 4.9 ms | EASU and RCAS                                                                                |
+| Neural 2× (3D art) | 5.6 ms | three small convolutions (`cnn-3d`), doubled, then to the display                            |
+| 5xBRZ              | 6.0 ms | smooth pixel edges                                                                           |
 
-NNEDI3 for the moving picture runs its network on brightness only and takes the color from the pixels beside. Where
-the six pixels around hardly differ it does not run at all. Creature frames keep the full network (`STILL_NNEDI3`).
+**How close they come to the truth.** Seven game pictures (Trademeet, the Promenade, the Docks at night,
+Suldanessellar, the Umar Hills, Hell and a fight) were halved, enlarged by each filter and compared with the
+originals (brightness; more dB is closer):
+
+| Filter            | Closeness | Wrong edges |
+| ----------------- | --------: | ----------: |
+| Neural 2×         |  29.20 dB |       11.29 |
+| NNEDI3            |  28.95 dB |       11.23 |
+| Snapdragon GSR    |  28.52 dB |       12.14 |
+| Neural 2× with AA |  28.32 dB |       11.59 |
+| 5xBRZ             |  28.26 dB |       11.94 |
+| plain pixels      |  28.02 dB |       12.20 |
+| FSR               |  26.44 dB |       14.19 |
+
+FSR sharpens beyond the original, which costs it here and is what people like about it. The network was trained on
+3D game graphics, and this art is rendered 3D. It was the closest in every one of the seven, and it takes about a third
+less time than NNEDI3, so it took NNEDI3's place. Creature frames keep NNEDI3 (`STILL_NNEDI3`), once for each frame.
+
+The network's values go below zero, so its passes draw into half floats (`float`, which needs
+`EXT_color_buffer_float`). A browser without that shows the plain picture, and the log says why. The first step
+and the last read one texture, and a texture has one filter: all of them ask for the smooth one.
 
 Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
 too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR

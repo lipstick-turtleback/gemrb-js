@@ -96,22 +96,30 @@ void main() {
 #endif
 `;
 
-/** NNEDI3's doubled picture to the display. Doubling keeps every first row and column where it was, so
- * the picture stands half a pixel off; this puts it right in the same step. */
-export const CENTRED = `${VERTEX}
-${CUBIC}
+/** The beginning of a small network's step: `at` is a pixel of its input, y counted down as in training. */
+export const CONV = `${VERTEX}
+vec4 at(int x, int y) {
+	return texelFetch(Texture, clamp(ivec2(gl_FragCoord.xy) + ivec2(x, -y), ivec2(0), textureSize(Texture, 0) - 1), 0);
+}
+`;
+
+/** A network's last step: four values a pixel become the light of the four pixels in its place, on
+ * top of the smoothly enlarged `First` picture. */
+export const DOUBLE = `${VERTEX}
+uniform sampler2D First;
 void main() {
-	FragColor = vec4(cubic(Texture, uv - 0.5 / TextureSize, TextureSize), 1.0);
+	ivec2 p = ivec2(gl_FragCoord.xy);
+	vec4 light = texelFetch(Texture, p / 2, 0);
+	FragColor = vec4(texture(First, uv).rgb + light[(1 - (p.y & 1)) * 2 + (p.x & 1)], 1.0);
 }
 #endif
 `;
 
-/** `source` with each `[from, to]` replaced; a filter that has changed must not lose one unseen. */
-export function rework(source, ...changes) {
-	let out = source;
-	for (const [from, to] of changes) {
-		if (!out.includes(from)) throw new Error(`filter source without "${from.slice(0, 60)}"`);
-		out = out.replaceAll(from, () => to);
-	}
-	return out;
+/** A doubled picture to the display. */
+export const SHOWN = `${VERTEX}
+${CUBIC}
+void main() {
+	FragColor = vec4(cubic(Texture, uv, TextureSize), 1.0);
 }
+#endif
+`;
