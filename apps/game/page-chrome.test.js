@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+	bindSwitch,
 	explainFailure,
 	explainSaveRefusal,
 	gameName,
@@ -293,4 +294,36 @@ test("the debug tools are hidden until Settings turns them on, and that choice i
 	});
 	turn(false);
 	assert.deepEqual(shown(), [false, false, false], "off takes the open drawer along");
+});
+
+test("a switch starts as the page has it, keeps what is chosen, and works without storage", (t) => {
+	const { get, send } = chromePage(t, "playing");
+	const kept = new Map();
+	localStorage.getItem = (key) => kept.get(key) ?? null;
+	localStorage.setItem = (key, value) => kept.set(key, value);
+	const bind = (id, checked, forced) => {
+		const [el, seen] = [Object.assign(get(id), { checked }), []];
+		bindSwitch(id, `grb.${id}`, (on) => seen.push(on), forced);
+		return { el, seen, turn: (on) => send(Object.assign(el, { checked: on }), "change") };
+	};
+	const fresh = bind("frame-rate", true);
+	assert.deepEqual(fresh.seen, [true], "nothing kept yet");
+	assert.equal(kept.size, 0, "looking is not choosing");
+	fresh.turn(false);
+	assert.deepEqual(fresh.seen, [true, false]);
+	assert.equal(kept.get("grb.frame-rate"), "0");
+
+	kept.set("grb.sharp-text", "1");
+	assert.deepEqual(bind("sharp-text", false).seen, [true], "the kept choice");
+	kept.set("grb.soft-edges", "1");
+	assert.deepEqual(bind("soft-edges", true, "0").seen, [false], "the address wins");
+	assert.equal(kept.get("grb.soft-edges"), "1", "for this visit only");
+
+	const refuse = () => {
+		throw new Error("storage is off");
+	};
+	Object.assign(localStorage, { getItem: refuse, setItem: refuse });
+	const alone = bind("creature-glow", false);
+	alone.turn(true);
+	assert.deepEqual(alone.seen, [false, true]);
 });

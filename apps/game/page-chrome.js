@@ -198,6 +198,34 @@ export function mountRangeReadouts() {
 	}
 }
 
+/**
+ * A switch whose choice is kept in this browser. Until there is one, it stands as the page has it.
+ * @param {(on: boolean) => void} apply called now, and again after each click
+ * @param {string|null} [forced] "1" or "0" from the page's address: wins, and is not kept
+ */
+export function bindSwitch(id, key, apply, forced = null) {
+	const el = byId(id);
+	if (!el) {
+		mainLogger.error("Host", "The page has no #{} switch", id);
+		return;
+	}
+	try {
+		const choice = forced ?? localStorage.getItem(key);
+		if (choice !== null) el.checked = choice === "1";
+	} catch (error) {
+		mainLogger.warning("Host", "Could not read {}: {}", key, error.message);
+	}
+	apply(el.checked);
+	el.addEventListener("change", () => {
+		apply(el.checked);
+		try {
+			localStorage.setItem(key, el.checked ? "1" : "0");
+		} catch (error) {
+			mainLogger.warning("Host", "Could not save {}: {}", key, error.message);
+		}
+	});
+}
+
 /** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs. The button, the key and the
  * drawer are there only while "Debug tools" is on in Settings. All of it is kept per browser.
  * Host chrome only — every control inside keeps its own id binding. */

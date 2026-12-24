@@ -178,6 +178,7 @@ import {
 	redrawDebugGeometry,
 } from "./log-console.js";
 import {
+	bindSwitch,
 	explainSaveRefusal,
 	gameName,
 	mountDebugDrawer,
@@ -221,37 +222,12 @@ if (canHoldEscape()) {
 		"Fill the whole screen with the game (hold Esc to leave)";
 	document.getElementById("fullscreen-exit").title = "Leave full screen (hold Esc)";
 }
-const frameRateEl = document.getElementById("frame-rate");
-const FRAME_RATE_KEY = "grb.frameRate";
-const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
-try {
-	frameRateEl.checked = localStorage.getItem(FRAME_RATE_KEY) === "1";
-} catch (error) {
-	mainLogger.warning("Config", "Could not read the frame rate choice: {}", error.message);
-}
-showFrameRate();
-frameRateEl.addEventListener("change", () => {
-	showFrameRate();
-	try {
-		localStorage.setItem(FRAME_RATE_KEY, frameRateEl.checked ? "1" : "0");
-	} catch (error) {
-		mainLogger.warning("Config", "Could not save the frame rate choice: {}", error.message);
-	}
+bindSwitch("frame-rate", "grb.frameRate", (on) => {
+	document.body.classList.toggle("no-frame-rate", !on);
 });
-const sharpTextEl = document.getElementById("sharp-text");
-const SHARP_TEXT_KEY = "grb.sharpText";
-try {
-	const choice = localStorage.getItem(SHARP_TEXT_KEY);
-	if (choice !== null) sharpTextEl.checked = choice === "1"; // else as the page has it
-} catch (error) {
-	mainLogger.warning("Config", "Could not read the sharp text choice: {}", error.message);
-}
-sharpTextEl.addEventListener("change", () => {
-	try {
-		localStorage.setItem(SHARP_TEXT_KEY, sharpTextEl.checked ? "1" : "0");
-	} catch (error) {
-		mainLogger.warning("Config", "Could not save the sharp text choice: {}", error.message);
-	}
+let sharpText = false;
+bindSwitch("sharp-text", "grb.sharpText", (on) => {
+	sharpText = on; // read when a game starts
 });
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
@@ -440,7 +416,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			width: videoMode.w,
 			height: videoMode.h,
 			// docs/engine/plans/retina-plan.md; `?density=1|2` overrides the setting
-			density: (params.get("density") ?? (sharpTextEl.checked ? "2" : "1")) === "2" ? 2 : 1,
+			density: (params.get("density") ?? (sharpText ? "2" : "1")) === "2" ? 2 : 1,
 			config: new CoreSettings(),
 		});
 		bindCreatureEdges(video, params);
