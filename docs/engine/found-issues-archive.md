@@ -8,6 +8,19 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T12:04Z · The game screen in every state and size
+
+Method: the action bars of 21 classes, portraits in every state, the loot window, and all window packs at four sizes, compared
+with the original's screenshots by measurement. The [report](archive/audits/audit-hud-states-2026-12-24.md) lists what
+looked wrong and is right.
+
+| ID             | Sev | Subsystem · port location                                                                                             | Oracle                                         | Finding                                                                                                                                                                                                                                                                      |
+| -------------- | --- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HUDPACK-1      | P2  | game screen · `packages/engine/src/GUIScripts/GUICommon.js` `getWindowPack`                                           | `GUICommon.py:48–71`                           | From 1920 pixels width the unfinished packs GUIW19 and GUIW20 were used, with buttons of the Reform Party and death windows out of reach. Upstream does the same. GUIW10 is taken wherever it is installed. Test: `gui-message-window.test.js`, `r2118-round28-pins.test.js` |
+| ICONHALF-1     | P3  | icons · `packages/engine/src/core/Video/Video.js` `spriteFit`, `Button.js` `setPicture`, `GUIScript.js` `fitItemIcon` | `Button.cpp:598–614`                           | An icon wider than its slot was drawn at half size: 382 of 1,518. Upstream does the same. Scaled smoothly, as measured on the original. Test: `hud-states-audit.test.js`, `video-sprite-scale-down.test.js`                                                                  |
+| ACTDIS-1       | P3  | action bar · `packages/engine/src/GUIScripts/ActionsWindow.js` `shadeDisabledButton`                                  | `ActionsWindow.py:423–424`; `Spellbook.py:331` | Disabled buttons wore the yellow or green highlight frame under a brown shade. Upstream does the same. In the EE games the normal picture is darkened. Test: `gui-spellbar.test.js`                                                                                          |
+| PORTRAITFLAG-1 | P3  | portraits · `packages/engine/src/GUIScripts/PortraitWindow.js` `addHPLabel`                                           | n/a (port addition)                            | The level-up cross covered the last digit of the hit points. It stands at the top right edge now, clear of them. Test: `gui-hud.test.js`                                                                                                                                     |
+
 ## 2026-12-24T18:30Z · Every window, label and button (audit of the CHU windows)
 
 Method: all 476 authored windows were drawn and 4,449 controls pressed. Every page the scripts of BG2:EE open was

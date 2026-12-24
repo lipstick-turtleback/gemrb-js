@@ -107,3 +107,41 @@ test("SpriteScaleDown weights linear RGB by partial coverage and preserves GemRB
 		[gamma[191], 0, gamma[63], gamma[Math.floor((255 + video.Gamma22toGamma10[85]) / 2)]],
 	);
 });
+
+// ---- SpriteFit: the port's smooth scaler (ICONHALF-1) ------------------------------------
+
+test("SpriteFit shrinks by any ratio, both sides inside the room, proportions kept (ICONHALF-1)", () => {
+	const video = makeVideo();
+	const fist = makeSprite(58, 51, { r: 120, g: 60, b: 200, a: 255 });
+	const small = video.spriteFit(fist, 49, 49);
+	assert.deepEqual([small.Frame.w, small.Frame.h], [49, 43], "not the 29x25 of a whole ratio");
+	const { r, g, b, a } = small.getPixel(new Point(24, 20));
+	const same = (v) => video.Gamma10toGamma22[video.Gamma22toGamma10[v]];
+	assert.deepEqual([r, g, b, a], [same(120), same(60), same(200), 255], "one colour stays one");
+
+	const tall = video.spriteFit(makeSprite(20, 60, { r: 1, g: 2, b: 3, a: 255 }), 47, 47);
+	assert.deepEqual([tall.Frame.w, tall.Frame.h], [16, 47], "the height decides here");
+});
+
+test("SpriteFit leaves a sprite that fits alone and repeats no work (ICONHALF-1)", () => {
+	const video = makeVideo();
+	const potion = makeSprite(32, 32, { r: 9, g: 9, b: 9, a: 255 });
+	assert.equal(video.spriteFit(potion, 49, 49), potion);
+	assert.equal(video.spriteFit(potion, 0, 49), potion, "no room: refused with a log line");
+	const wide = makeSprite(60, 10, { r: 9, g: 9, b: 9, a: 255 });
+	assert.equal(video.spriteFit(wide, 49), video.spriteFit(wide, 49), "kept with the sprite");
+	assert.equal(video.spriteFit(wide, 30).Frame.w, 30, "another size is made anew");
+});
+
+test("SpriteFit weights colour by opacity and halves an edge that is half covered", () => {
+	const video = makeVideo();
+	// 3 pixels into 2: each new one is one old pixel and half of the middle one.
+	const sprite = makeSprite(3, 2, { r: 255, g: 0, b: 0, a: 255 });
+	for (const row of [0, 1]) sprite.pixels.set([0, 255, 0, 0], (row * 3 + 1) * 4);
+	const small = video.spriteFit(sprite, 2);
+	assert.deepEqual([small.Frame.w, small.Frame.h], [2, 1]);
+	for (const x of [0, 1]) {
+		const { r, g, b, a } = small.getPixel(new Point(x, 0));
+		assert.deepEqual([r, g, b, a], [255, 0, 0, 170], "clear green adds no colour, only air");
+	}
+});

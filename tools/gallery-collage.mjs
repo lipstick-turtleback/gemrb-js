@@ -41,34 +41,6 @@ const TWICE = [
 const TAGGED = `i{position:absolute}
 	b{position:absolute;padding:8px 18px;border-radius:6px;background:#000b;font:26px/1.2 Georgia,serif;color:#f3e6c4}`;
 
-/** The same moment, a switch off and on: the same part of both, in pixels of a 1920-wide picture. */
-const PAIRS = [
-	{
-		off: "lines-stepped",
-		on: "lines-sharp",
-		box: [630, 270, 330, 250],
-		tags: ["Sharp text and lines off", "On"],
-	},
-	{
-		off: "edges-hard",
-		on: "edges-soft",
-		box: [890, 425, 200, 150],
-		tags: ["Soft edges off", "On"],
-	},
-	{
-		off: "edges-soft",
-		on: "edges-outline",
-		box: [890, 425, 200, 150],
-		tags: ["Soft edges", "And creature outline"],
-	},
-	{
-		off: "glow-off",
-		on: "glow-on",
-		box: [560, 200, 760, 500],
-		tags: ["Foot circles", "Creature glow"],
-	},
-];
-
 /** Slanted strips, each a part of one place. */
 function places() {
 	const [width, height, slant, gap] = [1920, 760, 150, 8];
@@ -109,22 +81,6 @@ function thenAndNow() {
 	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
 }
 
-/** What the switches do to people and monsters. */
-function creatures() {
-	const [half, gap] = [952, 16];
-	let top = 0;
-	const rows = PAIRS.map(({ off, on, box: [x, y, w, h], tags }) => {
-		const zoom = half / w;
-		const height = Math.round(h * zoom);
-		const side = (id, tag, left) =>
-			`<i style="left:${left}px;top:${top}px;width:${half}px;height:${height}px;background:url(${picture(id)}) ${-x * zoom}px ${-y * zoom}px / ${1920 * zoom}px auto"></i><b style="left:${left + 18}px;top:${top + 18}px">${tag}</b>`;
-		const row = side(off, tags[0], 0) + side(on, tags[1], half + gap);
-		top += height + gap;
-		return row;
-	}).join("");
-	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows };
-}
-
 /** The windows without the world around them, three a row. */
 function windows() {
 	const [gap, w] = [16, 624];
@@ -145,7 +101,6 @@ try {
 		places: places(),
 		windows: windows(),
 		"then-and-now": thenAndNow(),
-		creatures: creatures(),
 	})) {
 		const page = await browser.newPage({ viewport: { width, height } });
 		await page.setContent(

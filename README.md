@@ -31,10 +31,6 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 
 ### Smooth lines and outlines, and a light around friend and foe
 
-![Four pairs of pictures, a switch off and on. Top: stepped foot circles and a stepped door outline, then smooth ones. Middle: a fighter with stepped outlines, then with smooth ones; the same fighter again without and with a thin dark line around the whole figure. Bottom: a siege with foot circles, then with a green light around the party and a red one around enemies](docs/media/gallery-creatures.webp)
-
-_All at 200% zoom with **FSR** on. In the lower three pairs the game is held still between the pictures, so only the switch differs. The top pair is two starts of the same save, since **Sharp text and lines** works from the next start._
-
 - **Sharp text and lines** draws four real pixels for each pixel of the game, from the next start. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
 - **Soft edges** follows the outline of people and monsters between the pixels, so a staircase becomes a slope. Together with **Sharp text and lines** it also redraws each of their frames at twice the size with a small neural network (NNEDI3): once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away. Without **Sharp text and lines** the difference is slight.
 - **FSR** (AMD FSR 1.0) then enlarges the finished picture to your screen and sharpens it. 5xBRZ, CRT screens and other filters are there too.

@@ -84,8 +84,8 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 	assert.equal(aimed.length, 1);
 });
 
-/** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated; no fallbacks
- * below GUIW10 because every EE distribution ships it. */
+/** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated. Port deviation (HUDPACK-1):
+ * GUIW10 comes first at every size, the rest serve an install without it. */
 test("GetWindowPack: EE screen-size ladder", () => {
 	const ee = (width, height, ...packs) =>
 		getWindowPack({ width, height, isAnyEE: true, hasChu: hasChu(...packs) });
@@ -99,9 +99,10 @@ test("GetWindowPack: EE screen-size ladder", () => {
 	assert.equal(ee(1920, 1080, "GUIW13"), "GUIW13");
 	// h≥768 && w>1200 → GUIW13; at w≤1200 the same GUIW13 is skipped.
 	assert.equal(ee(1366, 768, "GUIW13"), "GUIW13");
-	// Port deviation (owner directive 2026-12-23): GUIW10's narrower log is preferred.
+	// Port deviation (HUDPACK-1): GUIW10 is the original's look and the only finished pack.
 	assert.equal(ee(1366, 768, "GUIW13", "GUIW10"), "GUIW10");
-	assert.equal(ee(1920, 1080, "GUIW19", "GUIW13", "GUIW10"), "GUIW19");
+	assert.equal(ee(1920, 1080, "GUIW19", "GUIW13", "GUIW10"), "GUIW10");
+	assert.equal(ee(3840, 2160, "GUIW20", "GUIW19", "GUIW13", "GUIW10"), "GUIW10");
 	assert.equal(ee(1024, 768, "GUIW13", "GUIW10"), "GUIW10");
 	// Below the 13/19 gates (or without the art) EE lands on GUIW10.
 	assert.equal(ee(800, 600, "GUIW10"), "GUIW10");

@@ -101,23 +101,23 @@ export function getWindowPack({
 		return "GUIW10";
 	}
 	if (isAnyEE) {
-		// GUICommon.py:48–71. guiw12/16/20-variants aside, the EE chain is
-		// 20 → 19 → 13 → 10; the commented-out 09/08/12/16 bands are dead
-		// upstream code ("misaligned message window", "very incomplete").
+		// GUICommon.py:48–71 climbs 20 → 19 → 13 → 10 with the screen size.
+		// Port deviation (rule 25; HUDPACK-1, first for GUIW13 by owner directive 2026-12-23): GUIW10
+		// is taken at every size where it is installed. It is the look of the original game
+		// (_original_game_screenshots_/bg2-ee), and the only pack BG2:EE finished: in GUIW19 and
+		// GUIW20 the log stands away from its buttons, a second clock shows, and buttons of the
+		// Reform Party and death windows lie outside their window.
+		if (hasChu("GUIW10")) return "GUIW10";
 		if (height >= 1500 && hasChu("GUIW20")) return "GUIW20";
 		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
-		// Port deviation (owner directive 2026-12-23): GUICommon.py:56–57 takes GUIW13 whenever it is
-		// installed. Its log is 1161 px wide; the original game keeps the log little wider than the
-		// action bar (_original_game_screenshots_/bg2-ee), which is GUIW10's art (811 beside 770). So GUIW13 is
-		// used only without GUIW10.
-		if (height >= 768 && width > 1200 && !hasChu("GUIW10") && hasChu("GUIW13")) return "GUIW13";
+		if (height >= 768 && width > 1200 && hasChu("GUIW13")) return "GUIW13";
 		// Port deviation (owner directive 2026-12-12, rule 25; WP28-2, r2118). Upstream returns
 		// "GUIW10" unconditionally here (GUICommon.py:58–59), but PST:EE ships no GUIW10 — its packs
 		// are GUIWORLD and GUIW08 (chitin.key; GemRB's own unhardcoded/pst/guiw08.chu) — so
 		// `GameCheck.IsAnyEE()` sends PST:EE to a pack that does not exist and the HUD load fails
 		// outright. Guarding the fallback with the same HasResource probe the two branches above use
 		// answers GUIWORLD for PST:EE and is unchanged for every BG:EE/BG2:EE install.
-		return hasChu("GUIW10") ? "GUIW10" : defaultPack;
+		return defaultPack;
 	}
 	if (height >= 768 && hasChu("GUIW10")) return "GUIW10"; // GUICommon.py:62–63
 	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65

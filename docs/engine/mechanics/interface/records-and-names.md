@@ -129,7 +129,7 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **The portrait** on the Record and Dual-class pages (RECPORTRAIT-1). `Button::SetPicture` shrinks by
   whole numbers only (`Button.cpp:604–606`), so the 210×330 `…L` picture that every companion's file
   names was halved in a 171×268 frame. The `…M` picture (169×266) made for that frame is used. A
-  portrait without one keeps upstream's way.
+  portrait without one is [scaled to the frame](control-drawing.md#pictures-larger-than-their-button-iconhalf-1).
 
 ## Two colours of BG2:EE pages
 
