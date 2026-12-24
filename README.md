@@ -41,7 +41,7 @@ _All at 200% zoom with **FSR** on. In the lower three pairs the game is held sti
 - **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. It is off at first and shows while you hold **Tab**, together with the outlines of doors and chests. The **Foot circles** are off at first too.
 - **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
 
-The first three are in **Settings**, the others in the **Debug** drawer (shown once **Debug tools** is on in Settings) under **World**. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
+All of them are in **Settings**: **Sharp text and lines** and the filters directly, the others under **GUI tweaks**. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
 
 ## Fights, talk and everything between
 

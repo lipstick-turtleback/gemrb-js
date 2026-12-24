@@ -73,8 +73,15 @@
 							<label class="row" title="The same as in the game’s own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="50"><output for="vol-music">50%</output></label>
 							<label class="row" title="The same as in the game’s own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="65"><output for="vol-sfx">65%</output></label>
 						</div>
+						<details>
+							<summary>GUI tweaks</summary>
+							<label class="dd-check" title="A soft light around every living creature: friends green, neutrals grey, enemies red. Hold Tab to see it for a moment"><span>Creature glow</span><input type="checkbox" id="creature-glow"></label>
+							<label class="dd-check" title="A thin dark line around every creature, soft on both sides"><span>Creature outline</span><input type="checkbox" id="creature-outline" checked></label>
+							<label class="dd-check" title="Smoother edges on people and monsters, best with Sharp text and lines. Asks for a faster computer"><span>Soft edges</span><input type="checkbox" id="soft-edges"></label>
+							<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
+						</details>
 						<h3>Advanced</h3>
-						<label class="dd-check"><span>Sharp text and lines<small>Crisper on Retina screens, from the next start</small></span><input type="checkbox" id="sharp-text"></label>
+						<label class="dd-check"><span>Sharp text and lines<small>Crisper on Retina, from the next start</small></span><input type="checkbox" id="sharp-text"></label>
 						<label class="dd-check"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
 					</div>
 				</div>
@@ -169,10 +176,6 @@
 						<h3>Overlays</h3>
 						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><span>Highlight objects</span><input type="checkbox" id="highlight"></label>
 						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><span>Highlight creatures</span><input type="checkbox" id="highlight-creatures"></label>
-						<label class="dd-check" title="A soft light around every living creature: friends green, neutrals grey, enemies red. Hold Tab to see it for a moment"><span>Creature glow</span><input type="checkbox" id="creature-glow"></label>
-						<label class="dd-check" title="A thin dark line around every creature, soft on both sides"><span>Creature outline</span><input type="checkbox" id="creature-outline" checked></label>
-						<label class="dd-check" title="Smoother edges on people and monsters, best with Sharp text and lines. Asks for a faster computer"><span>Soft edges</span><input type="checkbox" id="soft-edges"></label>
-						<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
 						<label class="dd-check"><span>GUI debug geometry</span><input type="checkbox" id="debug-geometry"></label>
 						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><span>Frame rate counter</span><input type="checkbox" id="frame-rate"></label>
 					</div>

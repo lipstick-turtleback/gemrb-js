@@ -170,7 +170,7 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 Four switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Debug › World › Overlays, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
+- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
   on it also draws their frames at twice the size.
 - **Creature glow** (same place, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`

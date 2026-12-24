@@ -440,3 +440,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-24 · The debug tools are out of sight until Settings turns them on (owner request).** [Player guide](../playing.md)
   - The switch hides the Debug button, its key and the drawer together, so the backtick is the game's again. Browsers that had the drawer open start with it hidden too: the old state says nothing about wanting it.
   - What was chosen in the drawer keeps working while it is hidden. The switch is about the tools' place on the page, not about the picture.
+- **2026-12-24 · The switches for how creatures look are settings, not debug tools (owner request).** [Creature edges](mechanics/presentation/rendering.md)
+  - Glow, outline, soft edges and foot circles went to a closed section "GUI tweaks" in Settings. This replaces the place chosen for soft edges earlier the same day. The debug drawer keeps what is there for testing.

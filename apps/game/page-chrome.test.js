@@ -327,3 +327,13 @@ test("a switch starts as the page has it, keeps what is chosen, and works withou
 	alone.turn(true);
 	assert.deepEqual(alone.seen, [false, true]);
 });
+
+test("how creatures look is a setting, in a section closed at first, not a debug tool", () => {
+	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
+	const [, tweaks] = menu.match(/<details>([\s\S]*?)<\/details>/);
+	assert.match(tweaks, /<summary>GUI tweaks<\/summary>/);
+	assert.deepEqual(
+		[...tweaks.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]),
+		["creature-glow", "creature-outline", "soft-edges", "creature-circles"],
+	);
+});

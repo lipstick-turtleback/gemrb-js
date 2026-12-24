@@ -366,6 +366,18 @@ h1 span {
 	font-weight: 600;
 	color: var(--cream);
 }
+.popover summary {
+	margin: 12px -6px 0;
+	padding: 4px 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--cream);
+	cursor: pointer;
+	border-radius: 6px;
+}
+.popover summary:hover {
+	background: var(--raised);
+}
 .popover .row {
 	display: grid;
 	grid-template-columns: 58px minmax(0, 1fr) auto;
