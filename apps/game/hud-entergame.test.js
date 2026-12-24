@@ -27,9 +27,12 @@ import {
 	ScriptEngine,
 	SLOT,
 	Sprite2D,
+	viewAddAlias,
 } from "@grb/engine";
 import {
 	getNextScript,
+	getQuitFlag,
+	QuitFlags,
 	setTimerClock,
 	updateTimers,
 } from "../../packages/engine/src/core/Interface.js";
@@ -256,6 +259,8 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		},
 	});
 	assert.ok(hud);
+	// Interface::StartGameControl (Interface.cpp:707) — this fixture enters no game through QF_ENTERGAME
+	viewAddAlias(eng.control, "GC", 0, true);
 	video.setEventMgr(hud.events);
 	t.after(() => hud.manager.dispose());
 
@@ -1273,7 +1278,11 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	// GUIScript.cpp binding), so the fixture feeds the iterator itself — the load window the
 	// engine opens (GUILOAD.OnLoad) fills its rows from that same list.
 	getSaveGameIterator().getSaveGames = () => loadSlots;
+	const still = () => eng.guiScriptSvc().gamePause(3, 1);
+	assert.equal(still(), 0);
 	const loadList = hud.openLoadWindow();
+	hud.holdWorld();
+	assert.equal(still(), 1, "the list of the bar holds the game still by itself (LOADFREEZE-1)");
 	click(loadList, 27);
 	const loadPrompt = hud.manager.modalWindow();
 	assert.equal(loadPrompt?.windowId, 4);
@@ -1284,7 +1293,9 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.deepEqual(loadRequests, []);
 	assert.equal(hud.getTopPage(), "load");
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.getTopPage(), null, "Cancel on the list releases the suspended game loop");
+	assert.equal(hud.getTopPage(), null, "Cancel closes the list");
+	hud.holdWorld();
+	assert.equal(still(), 0, "and the game goes on");
 	click(hud.menuWin, 7);
 	const options = getScriptingView("GUIOPT", 2);
 	click(options, 5);
@@ -1297,6 +1308,13 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	// Escape closes the authored list (its Cancel carries MakeEscape, GUILOAD.py:25–27).
 	key(GEM_KEY.ESCAPE);
 	assert.equal(getScriptingView("GUILOAD", 0), null, "Escape closes the authored load list");
+	// Its LoadGame goes to a host that starts every game with a new engine (ONEENGINE-1).
+	const taken = [];
+	eng.guiHooks.loadGame = (slot) => taken.push(slot);
+	eng.guiScriptSvc().loadGame(loadSlots[0]);
+	assert.deepEqual(taken, [loadSlots[0]]);
+	assert.equal(getQuitFlag() & QuitFlags.LOADGAME, 0, "and is not loaded into this engine as well");
+	eng.guiHooks.loadGame = null;
 	// The retry half drives the host's own load boundary (it replaces the session at
 	// navigation), which keeps the old campaign alive under the prompt.
 	const retryList = hud.openLoadWindow();

@@ -115,7 +115,7 @@ test("AddTrail: a host with no default tick rate falls back to 15", () => {
 
 // ── DrawExplosion (:1808–1821) ───────────────────────────────────────────────
 
-test("DrawExplosion: children first, then the fragment sparkle in viewport space (:1811–1820)", () => {
+test("DrawExplosion: children first, then the fragment sparkle at its place on the map (:1811–1820, SPARKTRAIL-1)", () => {
 	const order = [];
 	const ctx = {
 		Pos: { x: 100, y: 200 },
@@ -131,7 +131,7 @@ test("DrawExplosion: children first, then the fragment sparkle in viewport space
 		0,
 		5,
 		2 /* SPARKLE_EXPLOSION */,
-		{ x: 90, y: 180 },
+		{ x: 100, y: 200 },
 		6,
 		30,
 	]);

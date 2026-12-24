@@ -1,0 +1,62 @@
+// One engine per page (ONEENGINE-1). Whatever ends a game replaces the page: with it go every listener, timer,
+// frame loop, sound and picture of the old engine, and the next game starts as on a first visit.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { mainLogger } from "@grb/engine";
+
+/** What the old page leaves for the new one. It is read once; `index.html` looks at it too. */
+export const RESTART_KEY = "grb.restart";
+
+/** The parts of the address that lead into one certain game or moment. */
+const INTO_A_GAME = [
+	"save",
+	"saveWorldMap",
+	"scenario",
+	"area",
+	"debug",
+	"hero",
+	"campaign",
+	"chargen",
+];
+
+/**
+ * The address of the new page.
+ * @param {string} href the address now
+ * @param {{game?: string, imported?: string}} source where the game's files are; empty for a folder,
+ *   which the page remembers by itself
+ * @param {boolean} [again] the same moment once more, for "Try again"
+ */
+export function restartAddress(href, source, again = false) {
+	const url = new URL(href);
+	for (const key of ["game", "imported", ...(again ? [] : INTO_A_GAME)])
+		url.searchParams.delete(key);
+	for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
+	return url.toString();
+}
+
+/**
+ * @param {{to: "welcome"|"game", films?: number}} note `welcome` waits there for "Continue"; `films`
+ *   are the opening films seen already (Start.py's SeenIntroVideos)
+ */
+export function noteRestart(note, storage = () => globalThis.sessionStorage) {
+	try {
+		storage().setItem(RESTART_KEY, JSON.stringify(note));
+	} catch (error) {
+		// the page still starts over; it opens the game by itself and shows the films again
+		mainLogger.warning("Host", "Could not leave a note for the next page: {}", error.message);
+	}
+}
+
+/** @returns {{to: string, films: number}} what the page before left, and nothing the second time */
+export function takeRestart(storage = () => globalThis.sessionStorage) {
+	try {
+		const store = storage();
+		const text = store.getItem(RESTART_KEY);
+		store.removeItem(RESTART_KEY);
+		const { to = "game", films = 0 } = JSON.parse(text) ?? {};
+		return { to, films: Number.isSafeInteger(films) ? films : 0 };
+	} catch (error) {
+		mainLogger.warning("Host", "Could not read the note of the page before: {}", error.message);
+		return { to: "game", films: 0 };
+	}
+}

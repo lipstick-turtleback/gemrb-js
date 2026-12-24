@@ -1,0 +1,165 @@
+{
+	"id": "dual-class",
+	"set": "windows",
+	"title": "A human may take a second class",
+	"save": "level-up",
+	"recipe": {
+		"id": "level-up",
+		"about": "every member has the experience for a higher level",
+		"area": "AR0702",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"member": {
+			"Brogan": {
+				"xp": 1000000
+			},
+			"Aelis": {
+				"xp": 1000000
+			},
+			"Selune": {
+				"xp": 1000000
+			},
+			"Pip": {
+				"xp": 1000000
+			},
+			"Fenwick": {
+				"xp": 1000000
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => { const human = [231, 1]; const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]); for (const [stat, value] of [human, ...best]) g.pcs[0].setBase(stat, value); }"
+		},
+		{
+			"key": "r"
+		},
+		{
+			"play": 300
+		},
+		{
+			"click": "DUAL-CLASS"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [5, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIREC 2",
+			"kind": "text taller than its box",
+			"id": 268435495,
+			"type": "Label",
+			"frame": {
+				"x": 58,
+				"y": 9,
+				"w": 748,
+				"h": 24
+			},
+			"text": "Record",
+			"line": 30,
+			"h": 24
+		},
+		{
+			"window": "GUIREC 2",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 358,
+				"y": 107,
+				"w": 172,
+				"h": 266
+			},
+			"art": {
+				"w": 127,
+				"h": 30
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

@@ -28,7 +28,7 @@ export const STEPS = new Set(
 	"act center click close explore hold key mouse pause press select set shoot wait".split(" "),
 );
 
-const LAUNCH_ARGS = [
+export const LAUNCH_ARGS = [
 	process.platform === "darwin" ? "--use-angle=metal" : "--enable-gpu",
 	"--js-flags=--max-old-space-size=768", // the page's own share of the guard's 4 GB
 	// Now and then a new window was taken for a hidden one and never drew a frame.
@@ -130,15 +130,19 @@ async function setOnPage(page, wanted) {
 	await page.waitForTimeout(600);
 }
 
+/** Turn a PNG file into a WebP one beside it. The same drawing always gives the same file. */
+export function encodeWebp(png, size = [], quality = 86) {
+	const how = `-quiet -q ${quality} -m 6 -sharp_yuv`.split(" ");
+	execFileSync("cwebp", [...how, ...size, png, "-o", png.replace(/\.png$/, ".webp")]);
+	rmSync(png);
+}
+
 /** Save what the page shows as a picture of the gallery, no wider than the scene's `width`. */
 async function shoot(page, { width = Infinity }, out, id) {
 	const clip = await page.locator("#view").boundingBox();
 	const png = join(out, `${id}.png`);
 	writeFileSync(png, await page.screenshot({ clip }));
-	const size = clip.width > width ? ["-resize", String(width), "0"] : [];
-	const quality = "-quiet -q 86 -m 6 -sharp_yuv".split(" ");
-	execFileSync("cwebp", [...quality, ...size, png, "-o", join(out, `${id}.webp`)]);
-	rmSync(png);
+	encodeWebp(png, clip.width > width ? ["-resize", String(width), "0"] : []);
 }
 
 /** Run one step of a scene on the open page. */
@@ -205,12 +209,12 @@ async function runStep(page, step) {
 }
 
 /** The browser would keep every game file it reads in memory as well. */
-async function dropCache(page) {
+export async function dropCache(page) {
 	const devtools = await page.context().newCDPSession(page);
 	await devtools.send("Network.setCacheDisabled", { cacheDisabled: true });
 }
 
-const late = (ms, what) =>
+export const late = (ms, what) =>
 	new Promise((_done, fail) => {
 		setTimeout(() => fail(new Error(what)), ms).unref();
 	});
@@ -287,7 +291,7 @@ async function film(page, scene, out) {
 }
 
 /** A new window now and then draws no frame at all until it changes size. */
-async function startDrawing(page, [width, height]) {
+export async function startDrawing(page, [width, height]) {
 	const draws = () =>
 		page.evaluate(
 			() =>
@@ -331,10 +335,13 @@ async function photograph(chromium, url, scene, out) {
 			shader: "off",
 			// what a scene does not name is off, whatever the page starts with
 			density: "1",
+			grain: "0",
 			softedges: "0",
 			glow: "0",
 			outline: "0",
 			circles: "1",
+			finewindows: "0",
+			fineframes: "0",
 			...scene.params,
 		});
 		// The page builds the scenario's save and then reloads onto it, which holds two games in
@@ -459,8 +466,8 @@ async function take(url, scene, out) {
 	console.log(`gallery: ${scene.id}`);
 }
 
-/** Serve the game, photograph one scene and stop. */
-async function takeOne(scene, out) {
+/** Serve the game on a port of its own. @returns {Promise<{url: string, stop: () => Promise<void>}>} */
+export async function serveGame() {
 	const port = await freePort();
 	const game = process.env.GRB_DEV_GAME ?? join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
 	const server = spawn(process.execPath, ["scripts/server.mjs", String(port)], {
@@ -468,22 +475,31 @@ async function takeOne(scene, out) {
 		env: { ...process.env, GRB_DEV_GAME: game },
 		stdio: ["ignore", "ignore", "inherit"],
 	});
-	try {
-		const url = `http://localhost:${port}`;
-		for (let tries = 0; tries < 60; tries++) {
-			const up = await fetch(url).then(
-				(r) => r.ok,
-				() => false, // not listening yet
-			);
-			if (up) break;
-			await new Promise((done) => setTimeout(done, 500));
-		}
-		await take(url, scene, out);
-	} finally {
+	const url = `http://localhost:${port}`;
+	for (let tries = 0; tries < 60; tries++) {
+		const up = await fetch(url).then(
+			(r) => r.ok,
+			() => false, // not listening yet
+		);
+		if (up) break;
+		await new Promise((done) => setTimeout(done, 500));
+	}
+	const stop = async () => {
 		const stopped = new Promise((done) => server.once("exit", done));
 		server.kill();
 		await stopped; // a server left behind counts as a failed run,
 		await new Promise((done) => setTimeout(done, 1000)); // and so does its bundler, a moment longer
+	};
+	return { url, stop };
+}
+
+/** Serve the game, photograph one scene and stop. */
+async function takeOne(scene, out) {
+	const server = await serveGame();
+	try {
+		await take(server.url, scene, out);
+	} finally {
+		await server.stop();
 	}
 }
 

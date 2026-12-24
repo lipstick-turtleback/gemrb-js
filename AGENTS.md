@@ -73,11 +73,12 @@ Rules are numbered for citation and the numbers never change. By theme:
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
-   `decisions.md`). Three owner-approved exceptions (2026-12-23), all under
+   `decisions.md`). Four owner-approved exceptions (2026-12-23, the last 2026-12-24), all under
    descriptive names: the reference screenshots in
    [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
    engine in [`_engine_gallery_/`](_engine_gallery_/README.md), and short videos of it in
-   [`_gameplay_videos_/`](_gameplay_videos_/README.md).
+   [`_gameplay_videos_/`](_gameplay_videos_/README.md), and the expected drawings of the release check in
+   [`_release_pictures_/`](_release_pictures_/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -420,6 +421,7 @@ docs                     engine docs (mechanics, decisions, ledgers; archive/ ho
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
+_release_pictures_       expected drawings of 149 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -469,6 +471,7 @@ look for X". The ones to know by heart:
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 36 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
+| [`release-check.md`](docs/engine/verification/release-check.md)                       | 149 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`                                         |
 | [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |

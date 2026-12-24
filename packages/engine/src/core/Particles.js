@@ -83,11 +83,13 @@ function initSparks(loadTable) {
 	for (const phase of sparkcolors) {
 		for (const color of phase) color.a = 0xff;
 	}
-	let i = tab.getRowCount();
-	if (i > MAX_SPARK_COLOR) i = MAX_SPARK_COLOR;
-	while (i--) {
+	const rows = tab.getRowCount();
+	for (let i = 0; i < MAX_SPARK_COLOR; i++) {
+		const idx = sparkColorIndices[i];
+		// Port deviation (rule 25; SPARKTRAIL-1): color 0 is unused and has no row. Particles.cpp:46–47 counts
+		// the rows instead and so never reads the last color, orange, which stayed black.
+		if (idx >= rows) continue;
 		for (let j = 0; j < MAX_SPARK_PHASE; j++) {
-			const idx = sparkColorIndices[i];
 			translateColor(tab.queryField(idx, j), sparkcolors[i][j]);
 		}
 	}
@@ -208,7 +210,8 @@ export class Particles {
 		let st;
 		switch (this.path) {
 			case SP_PATH.EXPL:
-				st = this.pos.h + (this.last_insert % 15);
+			case SP_PATH.FALL:
+				st = 1; // alive until it reaches the ground, see update()
 				break;
 			case SP_PATH.RAIN:
 			case SP_PATH.FLIT:
@@ -217,7 +220,6 @@ export class Particles {
 			case SP_PATH.FOUNT:
 				st = MAX_SPARK_PHASE + 2 * this.pos.h;
 				break;
-			case SP_PATH.FALL:
 			default:
 				st = (MAX_SPARK_PHASE + this.pos.h) << 4;
 				break;
@@ -251,11 +253,9 @@ export class Particles {
 			const p = new Point(0, 0);
 			switch (this.path) {
 				case SP_PATH.EXPL:
-					p.x =
-						Math.trunc(this.pos.w / 2) +
-						RAND(1, Math.trunc(this.pos.w / 2)) +
-						Math.trunc(this.pos.w / 4);
-					p.y = Math.trunc(this.pos.h / 2) + (this.last_insert & 7);
+					// Particles.cpp:212–213 puts them beside the middle and half way to the ground (SPARKTRAIL-1)
+					p.x = Math.trunc(this.pos.w / 4) + RAND(1, Math.trunc(this.pos.w / 2));
+					p.y = this.last_insert & 7;
 					break;
 				case SP_PATH.RAIN:
 				case SP_PATH.FLIT:
@@ -274,6 +274,25 @@ export class Particles {
 			}
 			if (this.addNew(p)) break;
 		}
+	}
+
+	/** A shower or a trail: sparks that fall to the ground and are gone. */
+	get falls() {
+		return this.path === SP_PATH.FALL || this.path === SP_PATH.EXPL;
+	}
+
+	/**
+	 * Port deviation (rule 25; SPARKTRAIL-1). Upstream lets a shower run on for 560 ticks and a trail sink one pixel per
+	 * tick, both in the first color, which is nearly white (Particles.cpp:140–157, 281–310). IESDP: a shower lasts for the
+	 * duration of its effect, and a projectile's sparks look like one. So they fall, go through the five
+	 * colors of sprklclr.2da on the way, and end on the ground; a shower goes on from the top while it lasts.
+	 */
+	#fall(spark, i) {
+		const shower = this.path === SP_PATH.FALL;
+		spark.pos.y += shower ? 3 + ((i >> 2) & 3) : 2 + (i & 3);
+		if (spark.pos.y < this.pos.h) return;
+		if (shower && this.phase === P_GROW && this.timetolive) spark.pos.y %= this.pos.h;
+		else spark.state = -1;
 	}
 
 	/** Update (Particles.cpp:237–328) — true if anything was drawn. */
@@ -309,13 +328,13 @@ export class Particles {
 			const pt = this.points[i];
 			if (pt.state === -1) continue;
 			drawn = true;
+			if (this.falls) {
+				this.#fall(pt, i);
+				continue;
+			}
 			if (!pt.state) grow++;
 			pt.state--;
 			switch (this.path) {
-				case SP_PATH.FALL:
-					pt.pos.y += 3 + ((i >> 2) & 3);
-					pt.pos.y %= this.pos.h;
-					break;
 				case SP_PATH.RAIN:
 					pt.pos.x += this.pos.w + (i & 1);
 					pt.pos.x %= this.pos.w;
@@ -327,9 +346,6 @@ export class Particles {
 					pt.pos.x += RAND(1, 3) + this.pos.w - 2;
 					pt.pos.x %= this.pos.w;
 					pt.pos.y += (i & 3) + 1;
-					break;
-				case SP_PATH.EXPL:
-					pt.pos.y += 1;
 					break;
 				case SP_PATH.FOUNT:
 					if (pt.state <= MAX_SPARK_PHASE) break;
@@ -379,6 +395,10 @@ export class Particles {
 			} else {
 				state = MAX_SPARK_PHASE - state - 1;
 				length = 0;
+			}
+			if (this.falls) {
+				const sunk = Math.trunc((this.points[i].pos.y * MAX_SPARK_PHASE) / this.pos.h);
+				state = Math.min(Math.max(sunk, 0), MAX_SPARK_PHASE - 1);
 			}
 			let clr = this.color;
 			if (!clr.packed()) clr = sparkcolors[this.colorIdx][state];

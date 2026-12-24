@@ -52,7 +52,7 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 	slider.setPositionFromPoint({ x: 100 });
 	assert.equal(slider.getPosition(), 7, "point beyond the range selects count - 1");
 	slider.setPositionFromPoint({ x: 13 });
-	assert.equal(slider.getPosition(), 1, "GemRB's comparison adds KnobStep to the first index");
+	assert.equal(slider.getPosition(), 2, "the nearest step (SLIDERNEAR-1; upstream: 1)");
 	const blits = [];
 	const video = { blitSprite: (...args) => blits.push(args) };
 	// r1650 W10-UIC-1: View::Draw calls drawSelf (Slider.cpp:22–35), never drawImage
@@ -64,11 +64,11 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 	slider.drawSelf(video, frame);
 	// Slider.cpp:29 — BlitSprite(Knob, p) with the default null clip
 	assert.deepEqual(blits, [
-		[knob, new Point(frame.x + 8, frame.y + 3), null],
-		[grabbed, new Point(frame.x + 8, frame.y + 3), null],
+		[knob, new Point(frame.x + 14, frame.y + 3), null],
+		[grabbed, new Point(frame.x + 14, frame.y + 3), null],
 	]);
 	slider.setPositionFromPoint({ x: 0 });
-	assert.deepEqual(selections, [7, 1, 0]);
+	assert.deepEqual(selections, [7, 2, 0]);
 });
 
 test("TextEdit: truncates to maxLength", () => {

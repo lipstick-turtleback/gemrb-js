@@ -1923,12 +1923,13 @@ export class Projectile {
 		this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
 		if (this.Extension?.AFlags & PAF.FRAGMENT) {
-			const pos = { x: this.Pos.x - vp.origin.x, y: this.Pos.y - vp.origin.y };
+			// Port deviation (rule 25; SPARKTRAIL-1): Projectile.cpp:1819 takes the view's origin off a place on
+			// the map, so the sparks were as far away as the view was scrolled. The same in drawTravel.
 			this.area?.sparkle?.(
 				0,
 				this.Extension.ExplColor,
 				2 /* SPARKLE_EXPLOSION */,
-				pos,
+				this.Pos,
 				this.Extension.FragAnimID,
 				this.ZPos,
 			);
@@ -2012,7 +2013,17 @@ export class Projectile {
 			const applied = game.applyGlobalTint?.(tint2, f);
 			if (applied) f = applied.flags;
 		}
-		if (this.light) this.draw(this.light, pos, BlitFlags.NONE, tint2);
+		// Port deviation (rule 25; LIGHTSPOT-1): Projectile.cpp:1968 draws the glow on the ground through the
+		// projectile's palette, which made a small ring in the colors of the sparks of it. It has its own.
+		if (this.light) {
+			(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
+				this.light,
+				null,
+				pos,
+				BlitFlags.BLENDED,
+				tint2,
+			);
+		}
 		// LINEBLEND-1: the .pro's travel blenders reach every shape, not just the sprite below.
 		if (this.ExtFlags & PEF.POP) {
 			this.drawPopping(face, pos, travelBlend(this.travelData.flags, f), tint2);
@@ -2023,8 +2034,11 @@ export class Projectile {
 			return;
 		}
 		if (this.shadowAnim[face]) {
+			// Port deviation (rule 25; SHADOWBLEND-1): the record's blending is for the shadow as well (IESDP, pro_v1,
+			// travel flags 7 to 9). Projectile.cpp:1981–1984 draws it before that is applied, so the glow that
+			// a chromatic orb throws on the ground was a black disk.
 			const frame = this.shadowAnim[face].nextFrame?.();
-			this.draw(frame, pos, f, tint2);
+			this.draw(frame, pos, travelBlend(this.travelData.flags, f), tint2);
 		}
 		pos.y -= this.ZPos;
 		f = travelBlend(this.travelData.flags, f);
@@ -2048,7 +2062,7 @@ export class Projectile {
 			this.draw(frame, pos, f, tint2);
 		}
 		if (this.drawSpark) {
-			this.area?.sparkle?.(0, this.SparkColor, 2 /* SPARKLE_EXPLOSION */, pos, 0, this.ZPos);
+			this.area?.sparkle?.(0, this.SparkColor, 2 /* SPARKLE_EXPLOSION */, this.Pos, 0, this.ZPos);
 			this.drawSpark = 0;
 		}
 	}

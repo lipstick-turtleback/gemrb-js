@@ -85,7 +85,7 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	assert.equal(manager.windows.length, 0, "the appearance window closes on Done");
 });
 
-test("the custom portrait page has the title of the page that opened it (PORTTITLE-1)", () => {
+test("the custom portrait page has the title of the page that opened it, and the portrait in use (PORTTITLE-1, PORTNOW-1)", () => {
 	const manager = new WindowManager();
 	const page = manager.createWindow(18, new Region(0, 0, 320, 240));
 	for (let id = 0; id < 8; id++) {
@@ -97,6 +97,13 @@ test("the custom portrait page has the title of the page that opened it (PORTTIT
 	const title = new Label(new Region(0, 0, 100, 20));
 	title.controlId = 0x10000009;
 	custom.addSubview(title);
+	const frames = [0, 1].map((id) => {
+		const button = new Button(new Region(0, 0, 60, 60));
+		button.controlId = id;
+		custom.addSubview(button);
+		return button;
+	});
+	const asked = [];
 	const pc = {
 		InParty: 1,
 		LargePortrait: "p0m",
@@ -110,15 +117,21 @@ test("the custom portrait page has the title of the page that opened it (PORTTIT
 		getString: (ref) => `[${ref}]`,
 		loadWindow: (id) => (id === 19 ? custom : page),
 		gameType: "bg2ee",
-		getImage: () => ({ Frame: { w: 10 } }),
+		getImage: (name) => {
+			asked.push(name);
+			return { Frame: { w: 10, h: 10 } };
+		},
 		gs: {
 			gameData: { loadTable: () => table },
 			getGame: () => ({ findPC: () => pc }),
 			hasFeature: () => false,
 		},
 	});
+	asked.length = 0;
 	page.getControl(5).performAction(ControlAction.Click);
 	assert.equal(title.text, "[11961]");
+	assert.deepEqual(asked, ["p0M", "p0S"], "the portrait in use, large and small");
+	for (const button of frames) assert.equal(button.state, ButtonState.LOCKED);
 	custom.close();
 	page.close();
 });

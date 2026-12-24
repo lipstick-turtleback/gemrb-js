@@ -19,9 +19,8 @@
 // is used, as upstream. The light palette is built once (module cache).
 //
 // Input constraint (upstream): CreateLight assumes PlotEllipse's 4-point
-// quadrant groups (q1.y == q2.y). Square sizes delegate to PlotCircle, which
-// yields 8-octant groups the quadrant loop does not handle (upstream asserts)
-// — lights are rectangular in practice. Kept verbatim.
+// quadrant groups (q1.y == q2.y == -q3.y). Square sizes delegate to PlotCircle, whose
+// groups of eight are ordered otherwise, so they are filled by rows here (LIGHTROUND-1).
 
 import { plotEllipse } from "./Geometry.js";
 import { Palette } from "./Palette.js";
@@ -56,16 +55,31 @@ export function createLight(size, intensity, options = {}) {
 	const r = new Region(-radii.x, -radii.y, size.w, size.h); // :37 Point() - radii
 
 	const points = plotEllipse(r); // :39
-	for (let i = 0; i < points.length; i += 4) {
+	const lightAt = (x, y) => {
+		// :51–54 — by the power of Pythagoras (uint8 truncation).
+		const hyp = Math.trunc(Math.hypot(x, y)) & 0xff;
+		const dist = Math.trunc((hyp / maxr) * intensity) & 0xff;
+		return Math.max(0, Math.min(intensity, intensity - dist));
+	};
+	// Port deviation (rule 25; LIGHTROUND-1): two points of a circle after another share a row, four do
+	// not mirror each other. Through the loop below the glow of BGLRY.PRO (255×255) was an hourglass
+	// with one edge cut straight.
+	const round = size.w === size.h;
+	for (let i = 0; round && i < points.length; i += 2) {
+		const { x: end, y } = points[i];
+		for (let x = Math.abs(end); x >= 0; --x) {
+			const light = lightAt(x, y);
+			px[(radii.y + y) * size.w + radii.x + x] = light;
+			px[(radii.y + y) * size.w + radii.x - x] = light;
+		}
+	}
+	for (let i = 0; !round && i < points.length; i += 4) {
 		const q1 = points[i];
 		const q2 = points[i + 1];
 		const q3 = points[i + 2];
 		const q4 = points[i + 3];
 		for (let x = q1.x; x >= 0; --x) {
-			// :51–54 — by the power of Pythagoras (uint8 truncation).
-			const hyp = Math.trunc(Math.hypot(x, q1.y)) & 0xff;
-			const dist = Math.trunc((hyp / maxr) * intensity) & 0xff;
-			const light = Math.max(0, Math.min(intensity, intensity - dist));
+			const light = lightAt(x, q1.y);
 			px[(radii.y + q1.y) * size.w + radii.x + x] = light; // quad 1
 			px[(radii.y + q2.y) * size.w + radii.x - x] = light; // quad 2
 			px[(radii.y + q3.y) * size.w + radii.x - x] = light; // quad 3

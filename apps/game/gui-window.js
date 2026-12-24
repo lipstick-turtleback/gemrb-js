@@ -63,7 +63,9 @@ import {
 	StartLoadScreen,
 	selectionChanged,
 	setInventoryRefreshHandler,
+	sliderStep,
 	TextContainer,
+	textInset,
 	toggleInventoryWindow,
 	toggleJournalWindow,
 	toggleMapWindow,
@@ -276,6 +278,8 @@ export function prepareHudWindowManager(eng, services = {}) {
 		getBackgroundSprite: eng.cache.peekMosSprite,
 		getAnimationFactory: eng.cache.peekBamFactory,
 		scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+		getTextInset: (...at) => textInset({ gameType: eng.gameType }, ...at),
+		getSliderStep: (...of) => sliderStep({ gameType: eng.gameType }, ...of),
 		hasFeature,
 		// CHUImporter::LoadWindowPack (CHUImporter.cpp:479–497) needs the pack's bytes:
 		// the synchronous GameData read mirrors ResourceManager::GetResourceStream
@@ -454,15 +458,14 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const hud = services.hud;
 	// GemRB.GetView (GUIScriptInterface.cpp:45–57): the registered alias first. The panes this
 	// host mounts are named here for the scripts that ask by alias; any other window that is not
-	// registered is closed, so a stand-in must never answer for it (HUD-VIEW-1).
+	// registered is closed, so a stand-in must never answer for it (HUD-VIEW-1). Nor for "GC": scripts ask for
+	// it to learn whether a game runs, and it is gone after a death (Interface.cpp:832–836, LOADFREEZE-1).
 	const hudView = (name, id = 0) => {
 		const registered = getScriptingView(name, id);
 		if (registered) return registered;
 		switch (name) {
 			case "GAMEWIN":
 				return manager.gameWin;
-			case "GC":
-				return eng.control ?? services.gameControl ?? null;
 			case "OPTWIN":
 				return menuWin;
 			case "PORTWIN":
@@ -493,15 +496,15 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		GUISTORE: "store",
 	};
 	let topPage = null;
+	let pausedBefore = null; // whether the game stood still before a list opened alone, or null
 	const trackTop = (page, result) => {
 		topPage = result ? page : null;
 		return result;
 	};
-	// The browser's load callback replaces the session at navigation. The
-	// GUILOAD confirmation must reach it while the old game loop is suspended.
+	// The browser's load callback replaces the session at navigation.
 	// GUILOAD derives "ingame" from GetView ("GC") itself (GUILOAD.py:133–137), so the
 	// host no longer supplies a loadReplacesSession boolean.
-	const openLoadList = (options) => getLoadWindow() ?? openLoadWindow(windowServices, options);
+	const openLoadList = () => getLoadWindow() ?? openLoadWindow(windowServices);
 	const hasTopWindow = () =>
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
@@ -864,6 +867,21 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			return closeTopWindow(windowServices);
 		},
 		hasModal: () => Boolean(manager.modalWindow()),
+		/**
+		 * Save and Load of the bar above the game open their lists without the Options page, which holds the
+		 * game still for its own (CreateTopWinLoader). Hold it for these lists as well (LOADFREEZE-1).
+		 */
+		holdWorld() {
+			const alone = Boolean((getSaveWindow() || getLoadWindow()) && !getTopWindow());
+			if (alone === (pausedBefore !== null)) return;
+			if (alone) {
+				pausedBefore = windowServices.gamePause(3, 1); // 3 only asks; 1 | 2 is quiet and forced
+				windowServices.gamePause(1, 3);
+			} else {
+				windowServices.gamePause(pausedBefore, 3);
+				pausedBefore = null;
+			}
+		},
 		/** InventoryCommon.OnDropItemToPC (InventoryCommon.py:161–171) — the party
 		 * rail drop while the authored inventory page is up. */
 		giveItem(pc) {

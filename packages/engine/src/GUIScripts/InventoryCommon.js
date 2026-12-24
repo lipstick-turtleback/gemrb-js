@@ -16,7 +16,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
-import { Label } from "../core/GUI/Label.js";
+import { Label, labelCase } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
@@ -641,7 +641,7 @@ function readSlot(svc, pc, slot, ground) {
 
 function bindDialogButton(window, id, text, action) {
 	const button = window.getControl(id);
-	button.setText(text);
+	button.setText(labelCase(text)); // LABELCASE-1: "write magic" stood beside "Cancel"
 	button.setAction(ControlAction.Click, action);
 	return button;
 }

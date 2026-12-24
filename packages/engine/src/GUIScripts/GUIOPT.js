@@ -11,13 +11,14 @@ import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { GEMRB_VERSION } from "../core/InterfaceConfig.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,
 	textAreaSetOptions,
 } from "../plugins/GUIScript/GUIScript.js";
 import { closeContainerWindow } from "./Container.js";
-import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2EE, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
@@ -506,12 +507,34 @@ export function openVideoOptions(svc) {
 	});
 }
 
+/**
+ * Port deviation (owner request, rule 25; SOUNDPAGE-1): the Enhanced Edition's file puts the button "Character
+ * Sounds" into the box of the description, right on its first line. The sliders move up a little, the button goes below them,
+ * and the description gets the whole box, as on the other pages.
+ */
+export function arrangeSoundPage(window) {
+	const rows = [1, 2, 3, 4, 22, 16, 17, 18, 19, 20];
+	const labels = [0x1000000a, 0x1000000b, 0x1000000c, 0x1000000d, 0x10000016];
+	const place = (id, change) => {
+		const control = window.getControl(id);
+		if (!control) return;
+		const { x, y, w, h } = control.frame;
+		const at = { x, y, w, h, ...change(control.frame) };
+		control.setFrame(new Region(at.x, at.y, at.w, at.h));
+	};
+	for (const id of [...rows, ...labels]) place(id, ({ y }) => ({ y: y - 14 }));
+	place(13, () => ({ y: 408 }));
+	place(14, () => ({ x: 116, y: 487, w: 619, h: 124 }));
+	place(15, () => ({ y: 485, h: 124 }));
+}
+
 /** OpenAudioOptionsWindow (GUIOPT.py:208–238): update the active ambient
  * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
 	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:212
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:213
+	if (isBG2EE(svc)) arrangeSoundPage(window);
 	const controls = optHelp(svc, window, 14, 18040); // GUIOPT.py:214
 	for (const [id, label, name, help, variable, liveVolume] of [
 		[1, 16, 16514, 18008, "Volume Ambients", 2],

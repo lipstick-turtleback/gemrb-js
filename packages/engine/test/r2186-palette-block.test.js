@@ -165,8 +165,8 @@ test("ALC-6: ShadePalette shades the source block into the shaded palette withou
 		"colour key entry 0 copied unshaded",
 	);
 	assert.deepEqual([...keyed.subarray(4, 8)], [61, 40, 8, 77]);
-	// entry 2: tint 4,4,23 → >>2 1,1,5 → avg 7 → 28,7,0.
-	assert.deepEqual([...keyed.subarray(8, 12)], [28, 7, 0, 77]);
+	// entry 2: tint 4,4,23 → >>2 1,1,5 → avg 7 → 28,7,0; TINTALPHA-1: its own alpha 9 stays, 9*77/255 = 2.
+	assert.deepEqual([...keyed.subarray(8, 12)], [28, 7, 0, 2]);
 	const unkeyed = shade(false);
 	assert.deepEqual(
 		[...unkeyed.subarray(0, 4)],

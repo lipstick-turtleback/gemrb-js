@@ -1,8 +1,7 @@
 // Batch 12 wave-6 light sprite (round 388): CreateLight's radial intensity
 // buffer. Pins the light palette (index 0 black, 1..255 white alpha=i), the
 // bright center / falloff, quadrant symmetry, the origin offset, and the
-// injected CreateSprite seam. Lights are rectangular (the upstream quadrant
-// loop assumes PlotEllipse's 4-point groups, not PlotCircle's 8-octant ones).
+// injected CreateSprite seam.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -87,4 +86,24 @@ test("createLight scales with intensity (Light.cpp:52–54)", () => {
 
 test("createLight without a video driver returns null (Light.cpp:64)", () => {
 	assert.equal(createLight(new Size(20, 10), 255), null);
+});
+
+test("a light as high as wide is round: the same upside down and on its side (LIGHTROUND-1)", () => {
+	for (const size of [20, 255]) {
+		const { calls, videoDriver } = capture();
+		createLight(new Size(size, size), 100, { videoDriver });
+		const [, px] = calls[0];
+		const middle = size >> 1;
+		const at = (x, y) => px[(middle + y) * size + middle + x];
+		assert.equal(at(0, 0), 100);
+		for (let far = 0; far < middle - 1; far++) {
+			for (const [x, y] of [
+				[0, far],
+				[0, -far],
+				[-far, 0],
+			])
+				assert.equal(at(x, y), at(far, 0), `${size}: ${x},${y}`);
+			if (far) assert.ok(at(0, -far) <= at(0, -far + 1), "darker further out");
+		}
+	}
 });

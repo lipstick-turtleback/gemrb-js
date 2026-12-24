@@ -485,3 +485,24 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - One rule instead of a patch per page. Texts with any capital stay as they are written, so sentences and the pages of other games do not change.
 - **2026-12-24 · A save is labelled with its own chapter (SAVECHAPTER-1).** The label is read from the save's variables, once per save, when its row is first shown.
 - **2026-12-24 · Music goes on after a film (FILMMUSIC-1).** The playlist starts from its first piece, as upstream means it to. Going on from the very second would need the sound card's position and a second way to start.
+- **2026-12-24 · A release check of 99 set-up moments, with its pictures in git (owner request).** [Guide](verification/release-check.md)
+  - The owner approved the pictures as a fourth exception to rule 2, in their own folder, each with the setup of its scene: they are the expected drawings, as in a unit test.
+  - WebP at the gallery's quality takes a fifth of the space of PNG. New pictures go through the same encoder, so the loss does not show up as a difference.
+  - New pictures go straight into that folder, so git shows each change before and after, and a commit approves it (owner request). A drawing that is the same but for a few pixels keeps the committed file.
+- **2026-12-24 · Fire has no black edges (owner reports; STANDINBLEND-1, DMGTYPES-1).** [How](mechanics/magic/projectiles.md#light-painted-on-black)
+  - GemRB's records are vendored byte for byte, so the missing flags are added where a record is loaded, by name.
+  - The game's own `dmgtypes.2da` goes before GemRB's `damage.2da`. Leaving out only the gradient would have repaired the color of fire, but cold would have burned orange.
+- **2026-12-24 · Effects stand where their art is painted for (owner requests; BODYMIDDLE-1, SPELLHIT-1, SPARKTRAIL-1).** [How](mechanics/magic/projectiles.md#the-height-of-an-effect)
+  - GemRB and IESDP disagree with the pictures, so the pictures were measured, all 250 records of them, and they decide.
+  - The middle of a creature is read from its standing picture. A table of heights would have been one more thing to keep.
+  - The sparks of a projectile became a short shower in their own colors. Only correcting their place would have left rows of white dots.
+  - The spell fights of the release check show twelve moments (owner request): six skipped most of the flight.
+- **2026-12-24 · Margins, sliders and two pages of BG2:EE follow the art (owner requests; TEXTMARGIN-1, SLIDERSPAN-1, SOUNDPAGE-1, PORTTEXT-1).** [Where text sits](mechanics/interface/records-and-names.md#where-the-text-sits-in-bg2ee-windows)
+  - One table of measured margins, read where windows are loaded, instead of a call in each page's script.
+  - The owner chose the wide page for one's own portraits. The narrow one stays for players who have portraits to list, because the list needs its place.
+- **2026-12-24 · A mask forgets the transparency of the last sprite (MASKALPHA-1).** The scratch texture gets its alpha on every use. Resetting it afterwards would have left the same trap for the next caller.
+- **2026-12-24 · Release pictures stay at WebP quality 86 (owner asked to compare).** All 99 pictures take 17.9 MB at 86 and 33.4 MB at 95. The colors differ by 3 to 4 steps of 255 on average, which is not to be seen at three times the size.
+- **2026-12-24 · One page, one engine (owner request; ONEENGINE-1).** [In the browser](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)
+  - The alternative was to reset the cursor, the dialogs and the rest one by one. Every new listener or timer would have been a new way to forget one. The browser's own page change forgets nothing.
+  - FA-47 is not undone: the engine's own exit runs first, and the page is replaced after it.
+- **2026-12-24 · A tint keeps the soft edges of the art, and a blurred creature stays readable (TINTALPHA-1, BLURTRAIL-1).** Both were found in the strips of the spell fights. [Tinted sprites](mechanics/presentation/rendering.md), [what one actor draws](mechanics/presentation/draw-order.md)

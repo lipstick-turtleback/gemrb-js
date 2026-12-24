@@ -47,13 +47,11 @@ test("AddNew fills a free slot, true when full (Particles.cpp:79–121)", () => 
 	assert.equal(p.addNew(new Point(20, 20)), true, "no free slot");
 });
 
-test("AddNew FALL state encodes height (Particles.cpp:96–98)", () => {
+test("AddNew takes the place; a spark that rains lives by its height (Particles.cpp:96–105)", () => {
 	const p = make(3);
 	p.setRegion(0, 0, 100, 50);
 	p.addNew(new Point(5, 5));
-	// FALL: st = (MAX_SPARK_PHASE + pos.h) << 4 = (5 + 50) << 4
 	const filled = p.points.find((e) => e.state !== -1);
-	assert.equal(filled.state, (5 + 50) << 4);
 	assert.deepEqual([filled.pos.x, filled.pos.y], [5, 5]);
 });
 
@@ -110,6 +108,66 @@ test("Update (Particles.cpp:237–328): FULL spawn fills then switches to SP_SPA
 		p.points.some((e) => e.state !== -1),
 		"sparks spawned",
 	);
+});
+
+// ── SPARKTRAIL-1 ───────────────────────────────────────────────────────────
+
+const colors = {
+	getRowCount: () => 12,
+	queryField: (row, phase) => `RGB(${row + 1},${phase + 1},0)`,
+};
+
+test("SPARKTRAIL-1: a projectile's sparks fall around its path, change color and end on the ground", () => {
+	seedInstance(3);
+	let now = 1000;
+	const drawn = [];
+	const game = { gameTime: 1, GameTime: 1 };
+	const p = new Particles(10, {
+		getMilliseconds: () => now,
+		game,
+		loadTable: () => colors,
+		videoDriver: { drawPoint: (at, color) => drawn.push([at.x, at.y, color.g]) },
+	});
+	p.setRegion(100, 200, 40, 50);
+	p.setType(SP_TYPE.POINT, SP_PATH.EXPL, SP_SPAWN.FULL);
+	p.setColorIndex(4);
+	p.setTimeToLive(51);
+	p.setPhase(P_GROW);
+	const phases = new Set();
+	let ticks = 0;
+	for (; ticks < 200; ticks++) {
+		now += 40;
+		game.gameTime = ++game.GameTime;
+		if (!p.update()) break;
+		drawn.length = 0;
+		p.draw(new Point(0, 0));
+		assert.ok(drawn.length <= 10, "all came at once, none after them");
+		for (const [x, , phase] of drawn) {
+			assert.ok(x >= 10 && x <= 30, `x ${x} is around the middle, 20 (upstream: 31 to 50)`);
+			phases.add(phase);
+		}
+	}
+	assert.ok(ticks <= 52, `gone after ${ticks} ticks`);
+	assert.deepEqual([...phases].sort(), [1, 2, 3, 4, 5], "every color of the table is seen");
+	assert.ok(p.points.every((e) => e.state === -1));
+});
+
+test("SPARKTRAIL-1: a shower goes on from the top while it lasts, then runs out", () => {
+	let now = 1000;
+	const game = { gameTime: 1, GameTime: 1 };
+	const p = new Particles(100, { getMilliseconds: () => now, game, loadTable: () => colors });
+	p.setRegion(0, 0, 40, 30);
+	p.setType(SP_TYPE.POINT, SP_PATH.FALL, SP_SPAWN.FULL);
+	p.setTimeToLive(40);
+	p.setPhase(P_GROW);
+	let last = 0;
+	for (let i = 0; i < 200; i++) {
+		now += 40;
+		game.gameTime = i + 1;
+		p.update();
+		if (p.points.some((e) => e.state !== -1)) last = i + 1;
+	}
+	assert.ok(last >= 40 && last <= 52, `the last spark at tick ${last}`);
 });
 
 // ── Draw ────────────────────────────────────────────────────────────────────

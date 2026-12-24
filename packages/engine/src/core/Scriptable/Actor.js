@@ -26,7 +26,7 @@ import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
 import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
-import { ArmorType } from "../CharAnimations.js";
+import { ArmorType, Stance } from "../CharAnimations.js";
 import {
 	bg2TimeStruct,
 	ScriptableType,
@@ -76,6 +76,7 @@ import { log as Log, logData } from "../Logging/Logging.js";
 import {
 	getOrient,
 	nextOrientation,
+	Orient,
 	orientedOffset,
 	prevOrientation,
 	randomOrientation,
@@ -667,8 +668,19 @@ export function applyMaximumValues({ maximumAbility, reverseToHit }) {
 	MAXIMUM_VALUES[IE.IE_ARMORCLASS] = reverseToHit ? 20 : 199;
 }
 
-/** damage.2da pass of InitActorTables (Actor.cpp:1785–1803): MAIN/SPARKS/GRADIENT/BLEND per row. */
-export function applyDamageTable(tm) {
+/** The first slot of three levels of damage, by the name dmgtypes.2da has for the type (damages.h:36–39). */
+const DAMAGE_SLOTS = { FIRE: 4, ELECTRICITY: 7, COLD: 10, ACID: 13 };
+
+/**
+ * damage.2da pass of InitActorTables (Actor.cpp:1785–1803): MAIN/SPARKS/GRADIENT/BLEND per row.
+ *
+ * Port deviation (owner directive 2026-12-12, rule 25; DMGTYPES-1). The Enhanced Edition says in its own
+ * dmgtypes.2da what a hit of each kind shows: ANIMATION1 once, ANIMATION2 lingering (IESDP, dmgtypes.2da).
+ * Upstream leaves it for damage.2da, which paints a gradient over the hottest colors of the flame, so that
+ * they turn grey with black edges, and lays up to three equal small flames on one spot, which add up to
+ * white. Where the game has the table (`types`), it decides; its pictures bring their own colors.
+ */
+export function applyDamageTable(tm, types = null) {
 	if (!tm) return;
 	for (let i = 0; i < DAMAGE_LEVELS; i++) {
 		const rowName = tm.getRowName(i);
@@ -678,6 +690,16 @@ export function applyDamageTable(tm) {
 		damageSparks[i] = isStar(sparks) ? "" : sparks;
 		damageGradients[i] = tm.queryFieldSigned(rowName, "GRADIENT");
 		damageBlendFlags[i] = (tm.queryFieldUnsigned(rowName, "BLEND") ?? 0) > 0;
+	}
+	for (const [type, slot] of types ? Object.entries(DAMAGE_SLOTS) : []) {
+		const [hit, lingering] = ["ANIMATION1", "ANIMATION2"].map((column) => {
+			const resource = types.queryField(type, column);
+			return isStar(resource) ? "" : resource;
+		});
+		damageMainResources.fill(hit, slot, slot + 3);
+		// upstream plays every level up to the one reached; the first alone makes it one
+		damageSparks.fill("", slot, slot + 3)[slot] = lingering;
+		damageGradients.fill(-1, slot, slot + 3);
 	}
 }
 
@@ -5247,7 +5269,8 @@ export class Actor extends Movable {
 	addAnimation(resource, gradient, height, flags) {
 		const sca = this.services.gameData?.getScriptedAnimation?.(resource, false);
 		if (!sca) return;
-		sca.ZOffset = height;
+		// Port deviation (rule 25; BODYMIDDLE-1): a record that follows the height knows its own distance
+		if (!(sca.SequenceFlags & IE_VVC.HEIGHT)) sca.ZOffset = height;
 		if (flags & 1 /* AA_PLAYONCE */) sca.playOnce?.();
 		if (flags & 2 /* AA_BLEND */) sca.setBlend?.(); // pst anims need this?
 		if (gradient !== -1) sca.setPalette?.(gradient, 4);
@@ -6467,7 +6490,10 @@ export class Actor extends Movable {
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
 			trans = 255;
-		else if (State & IE.STATE_BLUR) trans = 160; // permanent blur state (just the state bit)
+		// Port deviation (rule 25; BLURTRAIL-1): upstream draws the figure and its three copies equally faint
+		// (trans = 160, Actor.cpp:8696–8700), so that nobody can tell who stands there, or that he fades. The
+		// figure stays readable here, and each copy is fainter than the one before.
+		else if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
 		let t = new Color(tint.r, tint.g, tint.b, 255 - trans);
 
 		// videocells under the actor, not dithered (Actor.cpp:8704–8722)
@@ -6480,7 +6506,7 @@ export class Actor extends Movable {
 		let it = 0;
 		for (; it < vfx.length; it++) {
 			if (vfx[it].YOffset >= 0) break;
-			vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+			vfx[it].draw?.(vp, baseTint, this.bodyMiddle(), vvcFlags);
 		}
 
 		const game = this.services.game;
@@ -6524,13 +6550,14 @@ export class Actor extends Movable {
 		const blurdx = blurOffset(this, OrientdX, face);
 		const blurdy = blurOffset(this, OrientdY, face);
 		const blurPos = new Point(drawPos.x, drawPos.y);
+		const trail = (step) => new Color(t.r, t.g, t.b, Math.trunc((t.a * (4 - step)) / 5));
 		if (State & IE.STATE_BLUR && (face < 4 || face >= 12)) {
 			blurPos.x -= 4 * blurdx;
 			blurPos.y -= 4 * blurdy;
 			for (let i = 0; i < 3; i++) {
 				blurPos.x += blurdx;
 				blurPos.y += blurdy;
-				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, t);
+				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, trail(3 - i));
 			}
 		}
 		if (this.currentStance.shadow?.length)
@@ -6556,13 +6583,13 @@ export class Actor extends Movable {
 			for (let i = 0; i < 3; i++) {
 				blurPos.x -= blurdx;
 				blurPos.y -= blurdy;
-				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, t);
+				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, trail(i + 1));
 			}
 		}
 		// mirror images in front of the actor
 		for (let i = 4; i < 8; i++) drawMirror(i);
 		// videocells over the actor
-		for (; it < vfx.length; it++) vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		for (; it < vfx.length; it++) vfx[it].draw?.(vp, baseTint, this.bodyMiddle(), vvcFlags);
 	}
 
 	/** DrawActorSprite (Actor.cpp:8325–8352) — verified, unit-tested (actor-drawsprite.test.js). */
@@ -10733,6 +10760,34 @@ export class Actor extends Movable {
 		return 0;
 	}
 
+	/**
+	 * From the feet to the middle of the body, as the creature stands.
+	 *
+	 * Port deviation (owner directive 2026-12-12, rule 25; BODYMIDDLE-1). Upstream lifts effects that ask for
+	 * their bearer's height by the whole bounding box (Actor.cpp:8656, 8723, 8848). That holds the weapon at
+	 * its widest, so effects stood above the head and jumped with every swing. The pictures tell what is
+	 * meant: shields, flames and sparks around a body are painted around this point, and the stars of
+	 * confusion, which belong over the head, ask for 32 more.
+	 */
+	bodyMiddle() {
+		const anims = this.getAnims?.();
+		if (!anims?.getAnimation) return this.BBox.h >> 1;
+		if (anims.bodyMiddle === undefined) {
+			const { stanceID, nextStanceID } = anims;
+			const frame = anims.getAnimation(Stance.AWAKE, Orient.S)?.[0]?.getFrame?.(0);
+			Object.assign(anims, { stanceID, nextStanceID });
+			anims.bodyMiddle = frame?.Frame.y > 0 ? frame.Frame.y >> 1 : null;
+			if (anims.bodyMiddle === null)
+				Log(
+					LogLevel.DEBUG,
+					"Actor",
+					"{} has no standing picture; effects use its box",
+					this.getName(),
+				);
+		}
+		return anims.bodyMiddle ?? this.BBox.h >> 1;
+	}
+
 	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — verified, unit-tested (r1576-actor-drawingregion.test.js). */
 	updateDrawingRegion() {
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
@@ -10788,7 +10843,7 @@ export class Actor extends Movable {
 			const r = vvc.drawingRegion?.();
 			if (r) {
 				if (vvc.SequenceFlags & IE_VVC.HEIGHT /* :8656 (was 2 = LIGHTSPOT until r1325) */)
-					r.y -= this.BBox.h;
+					r.y -= this.bodyMiddle();
 				expandBox(box, r);
 			}
 		}

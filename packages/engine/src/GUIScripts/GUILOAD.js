@@ -282,7 +282,7 @@ export function loadSlotDate(svc, date, save = null) {
 /** OnLoad (GUILOAD.py:22–67) — the load screen. No pause and no top-window law:
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
-export function openLoadWindow(svc, { afterGameOver = false } = {}) {
+export function openLoadWindow(svc) {
 	svc.SetToken?.("SaveDir", "save"); // GUICommon.py:723–729
 	const window = svc.loadWindow(0, "GUILOAD");
 	if (!window) {
@@ -297,7 +297,7 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
-		loadConfirmation: !afterGameOver && inGame ? () => svc.loadWindow(4, "GUIOPT") : null,
+		loadConfirmation: inGame ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
 		loadReplacesSession: inGame,
 		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — reachable exactly when the
@@ -310,8 +310,6 @@ export function openLoadWindow(svc, { afterGameOver = false } = {}) {
 		loadWindow: svc.loadWindow,
 		formatDate: (date, save) => loadSlotDate(svc, date, save),
 	});
-	// A host replacing the session retains game over until the save is opened.
-	if (afterGameOver) window.displayModal(ModalShadow.Gray);
 	return window;
 }
 

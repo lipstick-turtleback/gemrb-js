@@ -1,0 +1,72 @@
+{
+	"id": "menu-single",
+	"set": "windows",
+	"title": "New game, load game, tutorial",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"click": {
+				"win": 11,
+				"id": 1
+			}
+		},
+		{
+			"play": 1500
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"click": "SINGLE PLAYER"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [0, 11],
+	"issues": [
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 649,
+				"y": 463,
+				"w": 263,
+				"h": 77
+			},
+			"art": {
+				"w": 258,
+				"h": 71
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 342,
+				"y": 197,
+				"w": 400,
+				"h": 499
+			},
+			"art": {
+				"w": 346,
+				"h": 449
+			}
+		}
+	],
+	"log": []
+}

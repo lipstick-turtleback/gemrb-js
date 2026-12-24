@@ -1,0 +1,148 @@
+{
+	"id": "bag",
+	"set": "windows",
+	"title": "A bag of holding",
+	"save": "full-packs",
+	"recipe": {
+		"id": "full-packs",
+		"about": "a loaded backpack: stacks, containers, scrolls, unidentified goods, weight",
+		"area": "AR0702",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"member": {
+			"Brogan": {
+				"items": [["SW2H01", 0], ["AX1H01", 0], ["PLAT01", 0], ["PLAT01", 0], ["HALB01", 0]]
+			},
+			"Selune": {
+				"items": [
+					["SCRL1B", 1],
+					["SCRL77", 1],
+					["MISC07", 0],
+					["RING01", 0],
+					["RING06", 0],
+					["BAG04", 0]
+				]
+			},
+			"Pip": {
+				"items": [["AROW01", 40], ["AROW02", 20], ["POTN08", 5]]
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [0, "StartStore(\"BAG02\",Myself)"]
+		},
+		{
+			"play": 2500
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [3, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUISTORE 3",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 22,
+				"y": 18,
+				"w": 80,
+				"h": 70
+			},
+			"art": {
+				"w": 53,
+				"h": 62
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [other:CommonWindow] AddScrollbarProxy: window 2 has no control 99 sibling; attaching in front (×2)"
+	]
+}

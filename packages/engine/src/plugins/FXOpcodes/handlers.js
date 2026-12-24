@@ -3088,6 +3088,9 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 	} else {
 		sca.setPos(new Point(target.Pos.x + sca.XOffset, target.Pos.y + sca.YOffset));
 	}
+	// Port deviation (rule 25; BODYMIDDLE-1): the map draws its effects with a height of 0 (Map.cpp:1113), so
+	// one that stands at a creature without following it takes the height along
+	if (sca.SequenceFlags & IE_VVC.HEIGHT) sca.ZOffset += target.bodyMiddle();
 	sca.playOnce();
 	map.addVVCell(sca);
 	return FX_RESULT.NOT_APPLIED;
@@ -3109,7 +3112,14 @@ function fxVisualSpellHit(_o, target, fx, ctx) {
 		// remove effect if animation doesn't exist
 		if (!sca) return FX_RESULT.NOT_APPLIED;
 		sca.setPos(fx.Parameter1 ? target.Pos : fx.Pos);
-		sca.ZOffset += 45; // roughly half the target height; empirical value to match original
+		// Port deviation (rule 25; SPELLHIT-1). FXOpcodes.cpp:4632 adds 45 to all of them, "empirical value to match
+		// original". It fits the plain pictures of the elements. A record brings its own height (SHAIR: 32), and
+		// the pictures after them stand on the ground, such as Flame Strike.
+		if (
+			fx.Parameter2 < 32 &&
+			!gameData.exists(spellHits[fx.Parameter2], SClassID.IE_VVC_CLASS_ID, true)
+		)
+			sca.ZOffset += 45;
 		if (fx.Parameter2 < 32) {
 			const tmp = fx.Parameter2 >> 2;
 			if (tmp) sca.setFullPaletteIdx(tmp);

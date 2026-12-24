@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Where the BG2:EE windows put their text and pictures when the CHU's own numbers look wrong:
-// RECPORTRAIT-1, STOREROW-1, STOREPACK-1, STOREPARCH-1, TEXTTOP-1, SPELLTITLE-1 and the slot highlight SLOTHOVER-1.
+// RECPORTRAIT-1, STOREROW-1, STOREPACK-1, STOREPARCH-1, TEXTMARGIN-1, SOUNDPAGE-1, PORTTEXT-1, SPELLTITLE-1 and the slot highlight SLOTHOVER-1.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
@@ -12,10 +12,13 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../src/core/GUI/TextSystem/Font.js";
 import { Region } from "../src/core/Region.js";
+import { sliderStep, textInset } from "../src/GUIScripts/ChuMeasures.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
 import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";
+import { arrangeSoundPage } from "../src/GUIScripts/GUIOPT.js";
+import { arrangeCustomPage } from "../src/GUIScripts/GUIPortraitCommon.js";
 import { rowName, setupStoreEncumbrance } from "../src/GUIScripts/GUISTORE.js";
-import { clearOfTop, insetParchment } from "../src/GUIScripts/StatDetails.js";
+import { insetParchment } from "../src/GUIScripts/StatDetails.js";
 
 setLabelFeatureProvider(() => false);
 const ee = { gameType: "bg2ee" };
@@ -40,15 +43,70 @@ test("a store row's name is level with its icon on the Enhanced Editions (STORER
 	assert.equal(rowName(ee, holds({}), 1), null);
 });
 
-test("text keeps 6 px from a frame it was authored flush with (TEXTTOP-1)", () => {
-	let margins = { top: 0, right: 1, bottom: 2, left: 3 };
-	clearOfTop({
-		getMargins: () => margins,
-		setMargins: (next) => {
-			margins = next;
-		},
+test("text keeps the same distance from its painted frame on every page of BG2:EE (TEXTMARGIN-1)", () => {
+	const game = { gameType: "bg2ee" };
+	// The painted opening of the chargen help, and the control right at its corner (GUICG.CHU window 7)
+	assert.deepEqual(textInset(game, "GUICG", 7, 41), { left: 9, top: 7 });
+	assert.deepEqual(textInset(game, "guirec", 2, 45), { left: 0, top: 6 });
+	assert.equal(textInset(game, "GUICG", 11, 7), null, "26 and 32 px already");
+	assert.equal(textInset(game, "GUIWORLD", 0, 1), null);
+	assert.equal(textInset({ gameType: "bg2" }, "GUICG", 7, 41), null, "classic: as authored");
+});
+
+test("a slider's last step is at the end of its bar (SLIDERSPAN-1)", () => {
+	const game = { gameType: "bg2ee" };
+	for (const [start, count] of [
+		[11, 11], // volumes
+		[11, 5], // difficulty
+		[11, 6], // feedback: 40 px apart in the file, 11 px beyond the bar
+		[14, 11],
+	]) {
+		const last = start + (count - 1) * sliderStep(game, "guisldr", start, count);
+		assert.ok(Math.abs(last + 11 - 192) < 1e-9);
+	}
+	assert.equal(sliderStep({ gameType: "bg2" }, "GUISLDR", 11, 11), null);
+	assert.equal(sliderStep(game, "OTHER", 11, 11), null);
+});
+
+test("the button on the Sound page is clear of the description (SOUNDPAGE-1)", () => {
+	const frames = { 1: [432, 160, 262, 50], 22: [432, 370, 262, 50], 13: [277, 481, 299, 43] };
+	frames[14] = [118, 524, 623, 87];
+	const made = Object.fromEntries(
+		Object.entries(frames).map(([id, frame]) => [id, label(...frame)]),
+	);
+	arrangeSoundPage(holds(made));
+	const { 22: last, 13: button, 14: help } = made;
+	assert.ok(
+		button.frame.y >= last.frame.y + 40,
+		"below the last slider, 33 px of its 50 are painted",
+	);
+	assert.ok(button.frame.y + button.frame.h <= 455, "in the upper panel, which ends at 461");
+	assert.ok(help.frame.y - 478 >= 8, "the description begins inside its own box");
+	assert.ok(help.frame.y + help.frame.h <= 478 + 138);
+	assert.equal(made[1].frame.x, 432);
+});
+
+test("the page for portraits of one's own gives its text the room of an empty list (PORTTEXT-1)", () => {
+	const page = () => ({
+		268435467: label(540, 187, 450, 300),
+		268435465: label(40, 526, 595, 135),
 	});
-	assert.deepEqual(margins, { top: 6, right: 1, bottom: 2, left: 3 });
+	const big = { LineHeight: 22 };
+	const svc = { ...ee, getFont: (name) => (name === "LOGTEXT" ? big : null) };
+	const empty = page();
+	arrangeCustomPage(holds(empty), svc, "GUICG", [0, 0]);
+	const [upper, lower] = [empty[0x1000000b], empty[0x10000009]];
+	assert.equal(upper.font, big);
+	assert.equal(
+		upper.frame.x - 271,
+		994 - (upper.frame.x + upper.frame.w),
+		"even margins in its box",
+	);
+	const listed = page();
+	arrangeCustomPage(holds(listed), svc, "GUICG", [3, 0]);
+	assert.ok(listed[0x1000000b].frame.x >= 275 + 240, "beside the list");
+	assert.notEqual(listed[0x1000000b].font, big);
+	assert.deepEqual(listed[0x10000009].frame, lower.frame, "each text by its own list");
 });
 
 test("a spell's title is centred on the whole plate (SPELLTITLE-1)", () => {

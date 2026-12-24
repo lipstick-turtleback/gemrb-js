@@ -4682,8 +4682,9 @@ export async function bootEngine({
 		(ref) => gameData.loadTable(ref, true),
 		(raw) => translateStat(raw, { loadSymbol: (n) => idsAdapter(cache.peekIds(n)) }),
 	);
-	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
-	applyDamageTable(gameData.loadTable("damage"));
+	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803), and the
+	// table of the Enhanced Edition (DMGTYPES-1)
+	applyDamageTable(gameData.loadTable("damage"), gameData.loadTable("dmgtypes", true));
 	// InitActorTables clamp mutation (Actor.cpp:1772–1781): ability max from the
 	// MaximumAbility config, AC cap 20 (ReverseToHit) / 199 (iwd2)
 	applyMaximumValues({
@@ -7136,6 +7137,8 @@ export async function bootEngine({
 			 * immediate loader, which let two requests race on one Game and kept the
 			 * first (PR57-7). Returns true so GUILOAD's host-seam await proceeds. */
 			loadGame: (save, versionOverride = GAMVersion.GemRB) => {
+				// Port addition (ONEENGINE-1): a host that starts every game with a new engine takes the save.
+				if (guiHooks.loadGame) return guiHooks.loadGame(save);
 				queueLoadGame(save, versionOverride);
 				return true;
 			},
@@ -8893,6 +8896,8 @@ export async function bootEngine({
 
 	/** Interface::QuitGame (Interface.cpp:2476–2496) canonical via seams. */
 	function pumpQuitGame(exit) {
+		// Port addition (ONEENGINE-1): a host that starts every game with a new engine hears that this one is over.
+		guiHooks.gameEnded?.(exit);
 		return quitGame(exit, {
 			setCutSceneMode: (off) =>
 				interfaceSetCutSceneMode(off, {

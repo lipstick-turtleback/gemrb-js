@@ -134,6 +134,10 @@ Tints (`Actor.cpp:8687–8702`): translucency, invisibility, blur, per-position
 lighting, global tint — the light model behind the last two is
 [lighting.md](lighting.md), the fold is §Global tint application below.
 
+Port deviation (rule 25; BLURTRAIL-1): upstream draws a blurred creature and its three copies equally faint
+(`trans = 160`, `Actor.cpp:8696–8700`). Here the figure is drawn at `trans = 80`, so one sees who it is, and each copy
+is fainter than the one before. Test: `r1576-actor-drawingregion.test.js`.
+
 ## How the frame for an actor is picked and ticked
 
 `Map::DrawMap` calls `actor->UpdateDrawingState()` before every draw

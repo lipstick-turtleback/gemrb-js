@@ -4419,10 +4419,12 @@ test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes
 	const tables = [];
 	const gameData = {
 		spellHits: [],
+		exists: (name) => name === "SHAIR",
 		readResRefTable(name, data) {
 			tables.push(name);
 			data.length = 0;
-			for (let i = 0; i < 40; i++) data.push(i === 38 ? "SPDIMNDR" : i === 4 ? "SPHIT4" : "");
+			for (let i = 0; i < 40; i++)
+				data.push(i === 38 ? "SPDIMNDR" : i === 4 ? "SPHIT4" : i === 8 ? "SHAIR" : "");
 			return true;
 		},
 		getScriptedAnimation(res) {
@@ -4460,7 +4462,7 @@ test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes
 	assert.equal(r0, FX_RESULT.NOT_APPLIED, "never lingers in the queue");
 	assert.deepEqual(tables, ["shtable"], "shtable read lazily once");
 	assert.deepEqual(made[0].pos, { x: 30, y: 40 });
-	assert.equal(made[0].ZOffset, 45, "lifted to roughly half the target height");
+	assert.equal(made[0].ZOffset, 0, "stands where its record says (SPELLHIT-1; upstream: 45)");
 	assert.deepEqual(made[0].calls, ["blend", "once"], "types >= 32 keep their palette");
 	// Parameter1 1: over the target
 	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 38, Pos: point }));
@@ -4470,10 +4472,13 @@ test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes
 	// types < 32 recolour by Parameter2 >> 2
 	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 4, Pos: point }));
 	assert.deepEqual(made[2].calls, ["pal1", "blend", "once"]);
+	assert.equal(made[2].ZOffset, 45, "a plain picture is lifted to the middle of the body (:4632)");
 	// a missing animation or an out-of-range type adds nothing
 	assert.equal(D.fn(a, a, fx({ Parameter2: 5 })), FX_RESULT.NOT_APPLIED);
 	assert.equal(D.fn(a, a, fx({ Parameter2: 99 })), FX_RESULT.NOT_APPLIED);
 	assert.equal(cells.length, 3);
+	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 8, Pos: point }));
+	assert.equal(made.pop().ZOffset, 0, "a record brings its own height (SPELLHIT-1)");
 });
 
 // ── Spell:Cast / Spell:CastPoint (round 620) ────────────────────────────────

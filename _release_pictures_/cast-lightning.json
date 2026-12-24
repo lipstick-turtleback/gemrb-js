@@ -1,0 +1,121 @@
+{
+	"id": "cast-lightning",
+	"set": "gameplay",
+	"title": "Lightning",
+	"save": "keep-trolls",
+	"recipe": {
+		"id": "keep-trolls",
+		"about": "the de'Arnise Keep's cellar: trolls and umber hulks, which only fire finishes",
+		"area": "AR1301",
+		"at": [1420, 700],
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 9,
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, i) => g.pcs[i].clearActions(0)",
+			"with": 4
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [4, "ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)"]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 1800
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×8)"]
+}

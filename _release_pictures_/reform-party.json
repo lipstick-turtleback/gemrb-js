@@ -1,0 +1,250 @@
+{
+	"id": "reform-party",
+	"set": "windows",
+	"title": "Reform the party",
+	"save": "companions",
+	"recipe": {
+		"id": "companions",
+		"about": "a full party of six with five companions of the campaign",
+		"member": {
+			"Aerie": {
+				"portrait": "NAERIE"
+			}
+		},
+		"area": "AR0700",
+		"party": ["Brogan", "npc:Minsc", "npc:Jaheira", "npc:Yoshimo", "npc:Aerie", "npc:Nalia"],
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "r"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "REFORM PARTY"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [24, 1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 15,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 1,
+			"type": "Button",
+			"frame": {
+				"x": 77,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 139,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 201,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 4,
+			"type": "Button",
+			"frame": {
+				"x": 263,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 325,
+				"y": 27,
+				"w": 61,
+				"h": 91
+			},
+			"art": {
+				"w": 64,
+				"h": 90
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 632,
+				"y": 66,
+				"w": 203,
+				"h": 46
+			},
+			"art": {
+				"w": 201,
+				"h": 42
+			}
+		},
+		{
+			"window": "GUIW10 24",
+			"kind": "picture and frame differ",
+			"id": 15,
+			"type": "Button",
+			"frame": {
+				"x": 632,
+				"y": 19,
+				"w": 204,
+				"h": 46
+			},
+			"art": {
+				"w": 201,
+				"h": 42
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": ["error: [script:GameScript] Couldn't find door/container: Cell01 (×2)"]
+}

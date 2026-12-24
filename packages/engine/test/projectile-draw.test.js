@@ -245,3 +245,36 @@ test("drawTravel: a .pro with TravelFlags 0 stays unblended (nothing is defaulte
 		);
 	}
 });
+
+test("LIGHTSPOT-1: the glow on the ground keeps its own colors, the sprite takes the projectile's", () => {
+	const light = { format: { Bpp: 1 } };
+	const { ctx, frame } = travelCtx(0, PTF.LIGHT, { light, palette: { sparks: true } });
+	frame.format = { Bpp: 1 };
+	const drawn = [];
+	ctx.services.videoDriver.blitGameSpriteWithPalette = (sprite, palette, { y }) =>
+		drawn.push([sprite === light ? "glow" : "sprite", palette, y]);
+	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
+	assert.equal(drawn[0][0], "glow");
+	assert.equal(drawn[0][1], null, "upstream (:1968) hands over the palette of the sparks");
+	assert.equal(drawn[1][1], ctx.palette);
+	assert.equal(
+		drawn[0][2] - drawn[1][2],
+		10,
+		"the glow is on the ground, the sprite flies above it",
+	);
+});
+
+test("SHADOWBLEND-1: the shadow is blended as the record says", () => {
+	const shadow = {};
+	const { ctx } = travelCtx(0, PTF.TRANS | PTF.SHADOW, {
+		shadowAnim: { 0: { nextFrame: () => shadow } },
+	});
+	const flags = [];
+	ctx.services.videoDriver.blitGameSpriteWithPalette = (sprite, _palette, _at, f) =>
+		flags.push([sprite === shadow, Boolean(f & BlitFlags.ONE_MINUS_DST)]);
+	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
+	assert.deepEqual(flags, [
+		[true, true],
+		[false, true],
+	]);
+});

@@ -58,7 +58,9 @@ function pressOption(button) {
 // Slider.cpp:56–81, called from OnMouseDown :112–127).
 function stepSlider(slider, delta = 1) {
 	const target = slider.getPosition() + delta;
-	const point = new Point(slider.knobPos.x + target * slider.knobStep, slider.knobPos.y);
+	const knob = slider.knobImages[0]?.Frame;
+	const middle = knob ? knob.w / 2 - knob.x : 0;
+	const point = new Point(slider.knobPos.x + target * slider.knobStep + middle, slider.knobPos.y);
 	// OnMouseDrag (:144–156) moves the knob and raises ValueChange; it has no button-state
 	// check either, which is why the event object is not asserted on.
 	return slider.onMouseDrag(point, { buttonStates: GEM_MB.ACTION });
@@ -951,7 +953,9 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	assert.equal(audio.windowId, 7);
 	const slide = (id, step) => {
 		const slider = audio.getControl(id);
-		click(slider, new Point(slider.knobPos.x + slider.knobStep * step, slider.knobPos.y));
+		const middle = slider.knobImages[0].Frame.w >> 1;
+		const x = slider.knobPos.x + slider.knobStep * step + middle;
+		click(slider, new Point(x, slider.knobPos.y));
 		assert.equal(slider.getPosition(), step);
 	};
 	slide(1, 3);

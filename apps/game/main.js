@@ -15,6 +15,7 @@ import {
 	bootEngine,
 	Color,
 	CoreSettings,
+	clearNextScript,
 	composeAreaView,
 	FogMapData,
 	Font,
@@ -24,6 +25,8 @@ import {
 	gameplayOptionDefaults,
 	getFogRenderer,
 	getMusicLoop,
+	getNextScript,
+	getQuitFlag,
 	getWindowManager,
 	getWorldMapNames,
 	HCStrings,
@@ -38,6 +41,7 @@ import {
 	markupToPlainText,
 	Point,
 	parseBam,
+	QuitFlags,
 	Region,
 	SClassID,
 	ScriptableType,
@@ -209,6 +213,7 @@ import {
 	showLoading,
 	showRefusal,
 } from "./page-chrome.js";
+import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
@@ -419,21 +424,44 @@ const warnMissing = (msg) => {
 };
 
 let activeKeyboard = null;
-// Per-boot teardown for resources that outlive the listeners' AbortSignal:
-// the rAF frame loop and the ResizeObserver are stopped/disconnected on re-boot
-// (the toolbar "Open" button re-runs boot()), otherwise the previous engine
-// keeps ticking and double-drawing on the same canvas (audit H-1).
-let activeTeardown = null;
+let activeTeardown = null; // stops the frame loop and disposes the engine (audit H-1)
+let activeSaves = null;
+
+/** This page has had its engine: the next one gets a new page (ONEENGINE-1, restart.js). */
+let engineUsed = false;
+let startingOver = false;
+/** What the page before left: where to go, and the opening films seen. */
+const restarted = takeRestart();
+
+/**
+ * End the engine and begin again on a new page, so that nothing of it is left to act twice.
+ * @param {"welcome"|"game"} to
+ * @param {{game?: string, imported?: string}} source
+ */
+async function startOver(to, source, { label = "", again = false, quit = false } = {}) {
+	if (startingOver) return;
+	startingOver = true;
+	if (to === "welcome") setPhase("welcome");
+	else showLoading(label);
+	// The studio's film (1) is not shown again to somebody who quit; another game shows its own.
+	const films = quit ? (window.__grbBoot?.dictionary?.get("SeenIntroVideos") ?? 0) | 1 : 0;
+	try {
+		await activeSaves?.whenIdle(); // a save that is being written is finished first
+		activeKeyboard?.abort();
+		activeTeardown?.(); // silence and stillness until the new page is there
+		// An in-flight load of that engine refuses on *its own* lifetime (SAVELOAD24-F3, r2114).
+		window.__grbBoot?.close?.();
+	} catch (error) {
+		mainLogger.warning("Host", "Closing the game failed: {}", error?.message ?? error);
+	}
+	noteRestart({ to, films });
+	location.replace(restartAddress(location.href, source, again));
+}
 
 async function boot(gameFilesystem, label, source = {}) {
+	if (engineUsed) return startOver("game", source, { label });
+	engineUsed = true;
 	showLoading(label);
-	activeKeyboard?.abort();
-	activeTeardown?.(); // stop the previous boot's frame loop + observers (H-1)
-	activeTeardown = null;
-	// The previous engine is one Interface (Engine boot); close it so an in-flight load of
-	// that engine refuses on *its own* lifetime rather than on whichever engine the
-	// process-wide core->GetGame() holder points at (SAVELOAD24-F3, r2114).
-	window.__grbBoot?.close?.();
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
@@ -517,6 +545,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			});
 			await overlay.prepareSync();
 			saves = overlay;
+			activeSaves = saves;
 		} catch (error) {
 			saveUnavailable = `Browser saves unavailable: ${error.message}`;
 			mainLogger.warning("SaveGame", "{}", saveUnavailable);
@@ -580,6 +609,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// so a tool waiting on `__grbBoot` (scripts/shot.mjs) reported "boot never happened" on a
 	// perfectly healthy boot (r2208, R20-CO-04).
 	window.__grbBoot = eng;
+	eng.dictionary.set("SeenIntroVideos", restarted.films); // no opening films again after a quit
 	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
 	// string that then reads like real (empty) game text.
 	const prefetchOrEmpty = (ref) =>
@@ -982,15 +1012,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!entry || keyboard.signal.aborted) {
 			preparedHud.manager.dispose();
 			eng.cache.dispose();
-			if (!keyboard.signal.aborted) setPhase("welcome");
 		}
 	}
 	if (keyboard.signal.aborted) return;
-	if (!entry) {
-		setStatus("Campaign closed");
-		if (lastOpened) offerResume(lastOpened.label, lastOpened.open);
-		return;
-	}
+	if (!entry) return startOver("welcome", source, { label, quit: true });
 	const loadedCampaign = entry.saved;
 	let areaName;
 	let savedLeader = null;
@@ -1707,7 +1732,11 @@ async function boot(gameFilesystem, label, source = {}) {
 			url.searchParams.set("saveWorldMap", "WORLDM25");
 		else url.searchParams.delete("saveWorldMap");
 		location.assign(url.toString());
+		await new Promise(() => {}); // this page is over: nobody hears that the load is done
 	}
+	// "Load" in the game's own Options and after a death, too: a game loaded into this engine would stand
+	// beside what the page still has of the old one (ONEENGINE-1).
+	eng.guiHooks.loadGame = loadFromSlot;
 	loadButton.onclick = () => {
 		canvas.focus();
 		hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
@@ -1760,10 +1789,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	// The engine draws its own cursor: WindowManager::DrawMouse calls DrawCursor
 	// (WindowManager.cpp:492–495, 499–527) into the HUD buffer that drawWindows composites
 	// onto this canvas, so the host paints no arrow of its own (rule 13).
+	let ended = null; // how the game ended, once it has
 	const drawWorld = () => {
 		const _t0 = performance.now();
 		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
-		if (eng.game.getCurrentArea() === map) gc.willDraw();
+		if (!ended && eng.game.getCurrentArea() === map) gc.willDraw();
 		const sw = frameWidth / view.zoom;
 		const sh = frameHeight / view.zoom;
 		const vx = Math.floor(view.x);
@@ -1840,7 +1870,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		const worldScreen = new Region(0, 0, vw, vh);
 		try {
-			gc.drawSelf(gameVideo, worldScreen, worldScreen);
+			if (!ended) gc.drawSelf(gameVideo, worldScreen, worldScreen);
 		} finally {
 			if (params.get("nofog")) gc.mapDebugFlags = engineDebugFlags;
 		}
@@ -1892,6 +1922,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	drawWorld();
 
 	setPhase("playing");
+	eng.guiHooks.gameEnded = (exit) => {
+		// Loading a save ends the game too, but arms no script; the name of one that ran long ago stays.
+		if (!(getQuitFlag() & QuitFlags.CHANGESCRIPT)) clearNextScript();
+		ended = { exit };
+	};
 	await showPlace();
 	mountLab({
 		signal: keyboard.signal,
@@ -2078,7 +2113,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
 		perf.last = now;
 		perf.frames++;
-		syncZoom(); // the wheel and the middle button zoom too
+		if (!ended) syncZoom(); // the wheel and the middle button zoom too
 		if (now - perf.since >= 1000) {
 			const secs = (now - perf.since) / 1000;
 			if (perf.since)
@@ -2099,9 +2134,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			// skips invisible windows, WindowManager.cpp:285–318), just a refresh.
 			hudCanvas?.refresh();
 		}
-		// GUISAVE.py:31–93 leaves simulation pause to the underlying top window.
+		// GUISAVE.py:31–93 and GUILOAD.py:22–67 leave simulation pause to the underlying top window, and
+		// a confirmed load waits for this loop's next timer (GUILOAD.py:113, LOADFREEZE-1).
 		// The host suspends the clock during resource loading and the save write.
-		if (pendingLoads.size || swapping || manualSavePending || hudTopPage() === "load") {
+		if (pendingLoads.size || swapping || manualSavePending) {
 			suspendClock();
 			drawWorld();
 			return;
@@ -2110,7 +2146,16 @@ async function boot(gameFilesystem, label, source = {}) {
 		const _f0 = performance.now();
 		// Sync the real camera region into the engine so script MoveViewPoint centering
 		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
+		if (!ended) hudCanvas?.holdWorld();
 		const advanced = eng.updateGameLoop();
+		// The game has ended, and its engine with it: the menu gets a new one (ONEENGINE-1). Another script than
+		// Start's, such as the list of saves after a death, still runs here.
+		if (ended && (ended.exit || /^Start/i.test(getNextScript()))) {
+			loopCtl.stopped = true;
+			void startOver(ended.exit ? "welcome" : "game", source, { label, quit: true });
+			return;
+		}
+		if (ended) return drawWorld(); // the windows alone: party, area and piles are gone
 		if (advanced) perf.ticks++;
 		// No host-side AI (W10-GUISC-4): upstream every creature's decisions are made by
 		// its BCS scripts (core/GameScript/*) — there is no idle-retaliation pass in
@@ -2237,7 +2282,8 @@ async function offerImported() {
 	for (const button of [playImportedButton, playCopyButton]) {
 		button.hidden = false;
 		button.title = `${latest.label}: ${about}`;
-		button.onclick = () => launch(latest.label, () => openImported(latest));
+		button.onclick = () =>
+			launch(latest.label, () => openImported(latest), { imported: latest.namespace });
 	}
 }
 const openImported = (copy) =>
@@ -2245,11 +2291,11 @@ const openImported = (copy) =>
 		imported: copy.namespace,
 	});
 
-/** The last game this page tried to open, for "Try again" and "Continue". */
+/** The last game this page tried to open, for "Try again". */
 let lastOpened = null;
 /** Every way into a game goes through here, so every failure is reported the same way. */
-async function launch(label, open) {
-	const attempt = { label, open };
+async function launch(label, open, source = {}) {
+	const attempt = { label, open, source };
 	lastOpened = attempt;
 	try {
 		await open();
@@ -2275,10 +2321,10 @@ async function openFolder(dir) {
 	await openGame(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 }
 /** The welcome screen's first choice: the game played last, one click away. */
-function offerResume(label, open) {
+function offerResume(label, open, source) {
 	const button = document.getElementById("resume");
 	button.querySelector(".lbl").textContent = `Continue with ${gameName(label)}`;
-	button.onclick = () => launch(label, open);
+	button.onclick = () => launch(label, open, source);
 	button.hidden = false;
 }
 
@@ -2315,8 +2361,10 @@ async function chooseGameFolder() {
 for (const id of ["pick", "start-folder", "failure-folder"])
 	document.getElementById(id).addEventListener("click", chooseGameFolder);
 document.getElementById("retry").addEventListener("click", () => {
-	if (lastOpened) void launch(lastOpened.label, lastOpened.open);
-	else location.reload();
+	if (!lastOpened) return location.reload();
+	const { label, open, source } = lastOpened;
+	if (engineUsed) void startOver("game", source, { label, again: true });
+	else void launch(label, open, source);
 });
 if (!("showDirectoryPicker" in window)) document.body.classList.add("no-folders");
 
@@ -2331,18 +2379,35 @@ offerImported().catch((err) =>
 		"imported-game offer failed",
 	),
 );
+/** Open the game now, or after a quit wait on the welcome screen for "Continue". */
+function openOrOffer(label, open, source) {
+	if (restarted.to === "welcome") {
+		offerResume(label, open, source);
+		setPhase("welcome");
+		return;
+	}
+	showLoading(label);
+	void launch(label, open, source);
+}
 if (imported) {
-	showLoading("");
-	void launch("", async () => {
-		const copy = (await ImportedFilesystem.list()).find(({ namespace }) => namespace === imported);
-		if (!copy) throw new Error("The selected browser copy is unavailable");
-		lastOpened.label = copy.label;
-		await openImported(copy);
-	});
+	openOrOffer(
+		"",
+		async () => {
+			const copy = (await ImportedFilesystem.list()).find(
+				({ namespace }) => namespace === imported,
+			);
+			if (!copy) throw new Error("The selected browser copy is unavailable");
+			lastOpened.label = copy.label;
+			await openImported(copy);
+		},
+		{ imported },
+	);
 } else if (gameUrl) {
-	showLoading(gameUrl);
-	void launch(gameUrl, () =>
-		openGame(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, { game: gameUrl }),
+	const source = { game: gameUrl };
+	openOrOffer(
+		gameUrl,
+		() => openGame(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, source),
+		source,
 	);
 } else if ("indexedDB" in window) {
 	// No ?game= — recover a previously picked folder so the zone dropdown's reload keeps
@@ -2350,7 +2415,10 @@ if (imported) {
 	loadHandle()
 		.then(async (handle) => {
 			if (!handle) return setPhase("welcome");
-			if ((await handle.queryPermission({ mode: "read" })) === "granted")
+			if (
+				restarted.to !== "welcome" &&
+				(await handle.queryPermission({ mode: "read" })) === "granted"
+			)
 				return launch(handle.name, () => openFolder(handle));
 			offerResume(handle.name, () => openFolder(handle));
 			setPhase("welcome");

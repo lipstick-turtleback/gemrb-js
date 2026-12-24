@@ -171,14 +171,6 @@ export function updateStatDetails(window, pc, svc, ids) {
 }
 
 /**
- * Port deviation (rule 25; TEXTTOP-1): the Enhanced Editions author some text areas flush with
- * their painted frame, so the first line touched it. It starts 6 px lower.
- */
-export function clearOfTop(area) {
-	area?.setMargins?.({ ...area.getMargins(), top: 6 });
-}
-
-/**
  * Port deviation (rule 25; STOREPARCH-1): the shop's parchment for items and cures is authored with
  * the text area right up to the painted border, so a description ran along the metal frame.
  */

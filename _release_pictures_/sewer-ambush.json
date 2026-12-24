@@ -1,0 +1,126 @@
+{
+	"id": "sewer-ambush",
+	"set": "gameplay",
+	"title": "Kobolds in the sewers",
+	"save": "sewer-ambush",
+	"recipe": {
+		"id": "sewer-ambush",
+		"about": "a kobold band in the sewers: archers, a shaman, a witch doctor",
+		"area": "AR0701",
+		"at": [1600, 1840],
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"run": "(g, [x, y]) => g.center({ x: g.pcs[0].Pos.x + x, y: g.pcs[0].Pos.y + y })",
+			"with": [20, -160]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 4500
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find BCS 'KBLEAD01.BCS'.",
+		"warning: [script:GameScript] Script file \"KBLEAD01\" not found",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'KBWARR01.BCS'.",
+		"warning: [script:GameScript] Script file \"KBWARR01\" not found (×4)",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
+		"warning: [script:GameScript] Script file \"KBARCH01\" not found (×3)",
+		"warning: [script:GameScript] attackoneround(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
+		"warning: [resource:ResourceManager] Couldn't find 'WAL_26B'... Tried WAL_26B.acm WAL_26B.wav WAL_26B.ogg (×18)",
+		"warning: [resource:ResourceManager] Couldn't find 'WAL_26C'... Tried WAL_26C.acm WAL_26C.wav WAL_26C.ogg (×9)"
+	]
+}
