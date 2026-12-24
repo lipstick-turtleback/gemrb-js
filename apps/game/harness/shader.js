@@ -79,7 +79,7 @@ for (const s of shaderRegistry) {
 }
 shaderEl.onchange = () => applyShader(shaderEl.value);
 
-const initial = new URLSearchParams(location.search).get("shader") ?? "crt-guest-sm";
+const initial = new URLSearchParams(location.search).get("shader") ?? "crt-aperture";
 shaderEl.value = initial;
 applyShader(initial);
 

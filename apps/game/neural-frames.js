@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { enlarge } from "./fine-frames.js";
 import { compilePass, drawPass, QUAD } from "./shader-post.js";
-import { shaderRegistry } from "./shaders/index.js";
+import { STILL_NNEDI3 } from "./shaders/index.js";
 
 /** How far the shader looks to each side: its window is 8 by 4 pixels. */
 const REACH = 4;
@@ -70,10 +70,9 @@ export function recolour(fine, w, h, colours) {
 function createShader(log) {
 	const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { antialias: false, depth: false });
 	if (!gl) throw new Error("no WebGL 2 context");
-	const passes = shaderRegistry
-		.find(({ name }) => name === "nnedi3")
-		.passes.slice(0, 3)
-		.map((pass, i) => compilePass(gl, { ...pass, name: `creature-nnedi3-pass${i}` }, log));
+	const passes = STILL_NNEDI3.map((pass, i) =>
+		compilePass(gl, { ...pass, name: `creature-nnedi3-pass${i}` }, log),
+	);
 	if (passes.includes(null)) throw new Error("a shader did not compile");
 	gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 	gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);

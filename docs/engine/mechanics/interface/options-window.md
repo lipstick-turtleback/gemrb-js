@@ -97,7 +97,10 @@ The engine's defaults are upstream's `defaults.ini`. The browser page lays its o
 visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request): subtitles
 in movies and for spoken lines, a pause when an enemy appears, a trap is found or somebody dies, an idle
 remark after 100 seconds, tooltips after half a second, zoom with the wheel, music and effects at 50%.
-Whoever has stored settings keeps them. Remarks about a place do not depend on `Bored Timeout`; only the
+Whoever has stored settings keeps them, but for what nobody chose. Until 2026-12-24 the page started with
+`Zoom Lock` on, as `defaults.ini:69` has it, and stored that with everything else, so the wheel went on
+moving the view for returning visitors. A text of that time is unlocked once (ZOOMLOCK-1); lock it again in
+the options and it stays locked. Pinned by `stored-config.test.js`. Remarks about a place do not depend on `Bored Timeout`; only the
 idle ones do.
 
 ## Hidden options (HIDDENOPT-1)

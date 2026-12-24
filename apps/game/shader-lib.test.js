@@ -111,18 +111,34 @@ describe("shader registry", () => {
 		}
 	});
 
-	it("NNEDI3 follows nnedi3-nns16-2x-rgb.glslp: 1×2, 2×1, source, then the display", async () => {
-		const { resolveShader } = await import("./shaders/index.js");
-		const { passes } = await resolveShader("nnedi3");
+	it("NNEDI3 looks at brightness only for the moving picture, at all colours for a frame that is kept", async () => {
+		const { resolveShader, STILL_NNEDI3 } = await import("./shaders/index.js");
+		const { passes, gamePixels } = await resolveShader("nnedi3");
+		assert.equal(gamePixels, "detail");
 		assert.deepEqual(
 			passes.map((p) => p.scale),
-			[{ x: 1, y: 2 }, { x: 2, y: 1 }, "source", "viewport"],
+			[{ x: 1, y: 2 }, { x: 2, y: 1 }, undefined],
 		);
-		assert.ok(passes.every((p) => p.filter === "nearest"));
+		const [first, second] = passes.map((p) => p.source);
+		for (const source of [first, second]) {
+			assert.ok(!source.includes("nnedi3(2)") && source.includes(": nnedi3();"));
+			assert.ok(!source.includes("[comp]"));
+		}
+		assert.ok(first.includes("along = vec2(0.0, SourceSize.w)"), "doubled downwards");
+		assert.ok(second.includes("along = vec2(SourceSize.z, 0.0)"), "then across");
+		assert.equal(STILL_NNEDI3.length, 3);
+		for (const { source } of STILL_NNEDI3.slice(0, 2)) assert.ok(source.includes("nnedi3(2)"));
 	});
 
-	it("CRT-Lottes ships flat (its warp defaults off)", async () => {
+	it("a filter that no longer has what a change replaces is refused", async () => {
+		const { rework } = await import("./shaders/game-pixels.glsl.js");
+		assert.equal(rework("a b a", ["a", "$&"]), "$& b $&");
+		assert.throws(() => rework("a", ["b", "c"]), /without "b"/);
+	});
+
+	it("both tube screens get the game's own pixels: their lines are its rows", async () => {
 		const { resolveShader } = await import("./shaders/index.js");
-		assert.deepEqual((await resolveShader("crt-lottes")).params, { warpX: 0, warpY: 0 });
+		for (const name of ["crt-aperture", "crt-lottes"])
+			assert.equal((await resolveShader(name)).gamePixels, "only");
 	});
 });

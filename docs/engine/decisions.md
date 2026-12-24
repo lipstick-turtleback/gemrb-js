@@ -451,3 +451,10 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Three of the four are upstream's own. Its tables and packs were chosen for the classic art, and the Enhanced Edition reused the same frame numbers for other pictures. The numbers used here were measured on the original's screenshots, not chosen by eye.
   - One pack for every size replaces the ladder: a larger screen shows more of the world, the bars stay as they are.
   - The scaler sits in `Button.setPicture`, where upstream divides, so portraits and save pictures gain too. Only item icons get the extra margin.
+- **2026-12-24 · Filters work on the game's own pixels; letters and lines go over them (owner request; FILTERPIX-1).** [How](mechanics/presentation/rendering.md#host-post-processing-shader-chain)
+  - The other way round, shrinking sharp letters into the small picture, would throw their detail away. Which pixels are detail is read from the picture itself, so the engine need not say what it draws.
+  - CRT-Guest went at the owner's wish, adaptive sharpen because FSR does the same better in a tenth of the time. NNEDI3 stayed, since a twelfth of the time makes it playable.
+- **2026-12-24 · Sharp text and finer creatures are two switches, and both work at once (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [density](mechanics/runtime/sdl-compatibility.md#pixel-density)
+  - Letters are always drawn at both sizes now. That costs a few megabytes with the switch off, and saves the restart.
+- **2026-12-24 · A stored setting nobody chose may be put right once (ZOOMLOCK-1).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page)
+  - The stored text carries a version. A lock that was really wanted has to be set once more, which is the smaller harm.

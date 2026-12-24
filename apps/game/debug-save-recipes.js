@@ -15,7 +15,7 @@ const HOUR = 4500; // game ticks (15 a second, 300 seconds an hour)
  * @property {string} id
  * @property {string} about what the moment is for
  * @property {string} area
- * @property {string[]} party
+ * @property {(string | object)[]} party names, or a whole member in the form of DEBUG_PARTY
  * @property {[number, number]} [at]
  * @property {"soa"|"tob"|"blackpits"} [campaign]
  * @property {number} [level] for the DEBUG_PARTY members, 7 by default
@@ -27,6 +27,7 @@ const HOUR = 4500; // game ticks (15 a second, 300 seconds an hour)
  * @property {Record<string, number>} [areaVars]
  * @property {[number, number][]} [journal] string reference and section
  * @property {number} [formation]
+ * @property {{ ref: string, at: [number, number] }[]} [enemies] creatures and how far from the party
  * @property {Record<string, { xp?: number, hp?: number, dead?: boolean, items?: [string, number][],
  *   effects?: [number, number, number][], portrait?: string, stats?: Record<string, number> }>} [member]
  */

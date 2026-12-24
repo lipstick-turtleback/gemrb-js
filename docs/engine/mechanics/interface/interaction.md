@@ -219,7 +219,7 @@ the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
 `SDLVideo.js:219` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
-`packages/platform-web/src/sdl-video.js:166–167`). Doors, containers and discovered traps keep their engine outline
+`packages/platform-web/src/sdl-video.js:168–169`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
 travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2374`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.

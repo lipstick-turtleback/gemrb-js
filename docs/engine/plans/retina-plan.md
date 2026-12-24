@@ -2,8 +2,8 @@
 
 Owner request (2026-12-23): draw at twice the pixel density, starting with text, without breaking the engine.
 
-Text, drawn shapes and creatures are done, and it is on from the start (2026-12-23). What is left: the filters for the
-art (step 3), then windows and the map (step 4).
+Text, drawn shapes, creatures and the filters are done. **Sharp text and lines** and **Finer creatures** are separate
+switches in Settings, off at first, and both work at once (2026-12-24). What is left: windows and the map (step 4).
 
 ## What can get sharper, and what cannot
 
@@ -32,8 +32,8 @@ their units, and `plugins/SDLVideo` stays a literal port (AGENTS.md rules 13 and
 What assumes that a canvas pixel is a game pixel, and has to ask the video mode instead: `main.js` (five
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
-**Status (2026-12-23): steps 1, 2 and 5 and the creatures of step 4 are done**, behind Settings › View › Sharp text and lines (or `?density=2`), off
-by default. Frame time is unchanged on the development machine (60 frames a second either way).
+`setPixelDensity` changes the density of a running game: targets are made anew with their pictures, and textures with a
+dense twin are filled again. `?density=1|2` and `?fineframes=0|1` set the switches for one visit.
 
 ## Steps
 
@@ -45,17 +45,15 @@ Each step lands alone, behind one setting that is **off by default**, and is com
 2. **Sharp text.** `loadFontFace` also gives each letter at 2×. The letter keeps the position, the advance and
    the kerning of the 1× letter, so no line breaks elsewhere. `GlyphAtlasPage` keeps a second sheet beside the
    first, and the sheet's texture is made from it. Done when line breaks are identical and the letters are sharp.
-3. **The filters.** FSR already works: it runs at the dense frame's size and the browser shrinks the result,
-   which gives the cleanest letters of all. What remains is the art: the filters see repeated pixels there.
-   The enlargement of the art moves to where a 1× texture is copied into a 2× target, so that text passes
-   untouched.
-4. **Window art, then creatures, then the map.** Creatures are done, as part of **Soft edges**
+3. **The filters.** Done: a filter works on the game's own pixels, and letters and lines go back over its result
+   ([how](../mechanics/presentation/rendering.md#host-post-processing-shader-chain)).
+4. **Window art, then creatures, then the map.** Creatures are done, as **Finer creatures**
    ([how](../mechanics/presentation/rendering.md#creature-edges)). One kind at a time, from the least risky. Known traps: the
    edges between map tiles, transparent pixels bleeding their hidden color into a smoothed edge, and stencils,
    which must stay exact.
 5. **Drawn shapes.** Circles and lines at the real density. Done for foot circles, target marks and the outlines
    of doors, chests and items ([how](../mechanics/presentation/rendering.md#fine-circles-and-outlines)).
-6. **On by default**, once a displayed game pixel covers more than one device pixel and the frame time holds.
+6. **On by default** is the owner's choice: off since 2026-12-24. It pays once a displayed game pixel covers more than one device pixel and the frame time holds.
 
 ## Cost and risk
 

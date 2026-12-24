@@ -5,7 +5,8 @@
 		"shader": "fsr",
 		"params": {
 			"density": "2",
-			"softedges": "1"
+			"softedges": "1",
+			"fineframes": "1"
 		}
 	},
 	"scenes": [
@@ -638,7 +639,7 @@
 			"group": "Edges and light",
 			"title": "The same with sharp text and lines",
 			"scenario": "promenade-day",
-			"params": { "density": "2", "softedges": "1" },
+			"params": { "density": "2", "softedges": "1", "fineframes": "1" },
 			"steps": [
 				{ "explore": true },
 				{ "set": { "zoom": "200" } },
@@ -800,6 +801,7 @@
 			"params": {
 				"density": "2",
 				"softedges": "1",
+				"fineframes": "1",
 				"glow": "1",
 				"outline": "1",
 				"circles": "0"
@@ -850,6 +852,7 @@
 			"params": {
 				"density": "2",
 				"softedges": "1",
+				"fineframes": "1",
 				"glow": "1",
 				"outline": "1",
 				"circles": "0"

@@ -242,7 +242,7 @@ export function createFineFrames(
 		const dense = finish();
 		if (!dense) return;
 		begun.delete(key);
-		video.setDensePixels(pixels, 2, dense);
+		video.setDensePixels(pixels, 2, dense, () => true);
 		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
 		fine.renderFlags = sprite.renderFlags;
 		kept.set(key, fine);

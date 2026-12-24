@@ -34,7 +34,7 @@ function fakeGL() {
 }
 
 function setup(density) {
-	const { gl, last } = fakeGL();
+	const { gl, last, calls } = fakeGL();
 	const canvas = { width: 0, height: 0, getContext: () => gl };
 	const SDL = createSDL({
 		log() {},
@@ -46,7 +46,7 @@ function setup(density) {
 	});
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_VIDEO);
 	const win = SDL.SDL_CreateWindow("t", 0, 0, 20, 10, 0);
-	return { SDL, canvas, last, r: SDL.SDL_CreateRenderer(win, -1, 0) };
+	return { SDL, canvas, last, calls, r: SDL.SDL_CreateRenderer(win, -1, 0) };
 }
 
 test("a dense window has more pixels, and the renderer still reports the engine's size", () => {
@@ -130,4 +130,59 @@ test("a copy style is for loaded pictures, and a soft rim is not blended onto no
 	assert.deepEqual(drawn(scratch), [COPY_STYLE.PLAIN, "SRC_ALPHA"], "a target is not a picture");
 	r.backend.setCopyStyle(COPY_STYLE.SMOOTH);
 	assert.deepEqual(drawn(sprite), [COPY_STYLE.SMOOTH, "SRC_ALPHA"]);
+});
+
+test("the density changes while running: targets keep their picture, twins appear and go", () => {
+	const { SDL, canvas, r, last, calls } = setup(1);
+	const { SDL_PIXELFORMAT_ABGR8888: ABGR, SDL_TEXTUREACCESS_TARGET: TARGET } = SDL;
+	const target = SDL.SDL_CreateTexture(r, ABGR, TARGET, 6, 4);
+	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
+	const picture = (shown) => {
+		const pixels = new Uint8Array(2 * 1 * 4).fill(5);
+		const dense = new Uint8Array(4 * 2 * 4).fill(9);
+		setDensePixels(pixels, 2, dense, shown);
+		const surface = SDL.SDL_CreateRGBSurfaceFrom(pixels, 2, 1, 32, 8, ...masks);
+		return { dense, texture: SDL.SDL_CreateTextureFromSurface(r, surface) };
+	};
+	let letters = false;
+	const always = picture(undefined);
+	const letter = picture(() => letters);
+	const uploads = (density) => {
+		calls.length = 0;
+		assert.equal(SDL.setPixelDensity(density), true);
+		return calls.filter(([name]) => name === "texImage2D").map((c) => c.at(-1));
+	};
+	assert.deepEqual([...last("texImage2D").at(-1)], Array(8).fill(5), "at first as it is");
+
+	let sent = uploads(2);
+	assert.equal(SDL.pixelDensity, 2);
+	assert.deepEqual([canvas.width, canvas.height], [40, 20]);
+	assert.deepEqual([target.w, target.h, target.handle.density], [6, 4, 2]);
+	assert.deepEqual(last("blitFramebuffer").slice(1, 9), [0, 0, 6, 4, 0, 0, 12, 8]);
+	assert.ok(sent.includes(always.dense) && !sent.includes(letter.dense));
+
+	letters = true;
+	sent = uploads(2);
+	assert.ok(sent.includes(letter.dense), "asked again although the density stays");
+	assert.equal(last("blitFramebuffer"), undefined);
+
+	sent = uploads(1);
+	assert.ok(!sent.includes(always.dense) && !sent.includes(letter.dense));
+	assert.deepEqual(
+		[canvas.width, target.handle.density, letter.texture.handle.density],
+		[20, 1, 1],
+	);
+	assert.deepEqual(last("blitFramebuffer").slice(1, 9), [0, 0, 12, 8, 0, 0, 6, 4]);
+
+	SDL.SDL_DestroyTexture(target);
+	uploads(2);
+	assert.equal(last("blitFramebuffer"), undefined, "a target that is gone is not made again");
+});
+
+test("a renderer of one density says so", () => {
+	const SDL = createSDL({ log() {}, now: () => 0, backend: "software" });
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_VIDEO);
+	SDL.SDL_CreateRenderer(SDL.SDL_CreateWindow("t", 0, 0, 20, 10, 0), -1, 0);
+	assert.equal(SDL.setPixelDensity(2), false);
+	assert.equal(SDL.pixelDensity, 1);
 });

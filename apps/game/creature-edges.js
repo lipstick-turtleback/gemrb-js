@@ -252,7 +252,7 @@ export function createPictures(video, picture, keptPixels, budget = createFrameB
 			if (!shapes.length || !budget.allows(ahead)) return null;
 			made = budget.run(() => {
 				const { frame, pixels, dense } = picture(shapes);
-				if (dense && video.density > 1) video.setDensePixels(pixels, 2, dense);
+				if (dense) video.setDensePixels?.(pixels, 2, dense, () => true);
 				size += frame.w * frame.h;
 				return video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
 			});
@@ -293,7 +293,7 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined)
 /**
  * Draw creatures in the chosen style from now on.
  * @param {{setCopyStyle: (style: number) => boolean}} video
- * @param {{soft: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
+ * @param {{soft: boolean, frames: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
  * @param {() => boolean} [revealed] true while the glow shows whatever its switch says
  * @returns {() => void} puts the engine's own method back
@@ -305,18 +305,17 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	const glows = createGlows(video, KEPT_PIXELS, budget);
 	const lines = createPictures(video, outlinePicture, KEPT_LINES, budget);
 	let refused = false;
-	// With more than one real pixel for each of the game's, the frames have twins that use them.
+	// With more than one real pixel for each of the game's, enlarged frames can use them.
 	const scale = createNeuralScale((msg) => mainLogger.warning("CreatureEdges", "{}", msg));
-	const fine = video.density > 1 ? createFineFrames(video, { scale, budget }) : null;
+	const fine = createFineFrames(video, { scale, budget });
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;
 	let piece = false;
-	if (fine)
-		video.blitGameSpriteWithPalette = function (sprite, palette, p, flags, tint) {
-			const twin = refine ? fine.of(sprite, palette, piece) : null;
-			if (twin) return this.blitGameSprite(twin, p, flags, tint);
-			return blit.call(this, sprite, palette, p, flags, tint);
-		};
+	video.blitGameSpriteWithPalette = function (sprite, palette, p, flags, tint) {
+		const twin = refine ? fine.of(sprite, palette, piece) : null;
+		if (twin) return this.blitGameSprite(twin, p, flags, tint);
+		return blit.call(this, sprite, palette, p, flags, tint);
+	};
 	const readied = new WeakMap(); // animation → the frame it was at when all of the next were there
 	/** Make what the creature shows next, so that it is there in time. */
 	const lookAhead = (flags, parts, glow, line) => {
@@ -339,8 +338,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		const glow = choice.glow || revealed();
+		const frames = choice.frames && video.density > 1;
+		const nothing = !(choice.soft || frames || glow || choice.outline);
 		// a shadow has no edge to soften and nothing to glow
-		if (refused || !(choice.soft || glow || choice.outline) || parts === this.currentStance?.shadow)
+		if (refused || nothing || parts === this.currentStance?.shadow)
 			return plain.call(this, p, flags, parts, tint);
 		try {
 			const color = glow && tint?.a !== 0 ? glowFor(this) : null;
@@ -349,16 +350,17 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 				glows.draw(p, flags | faded, parts, tint, color);
 			}
 			piece =
-				choice.soft && inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
+				(choice.soft || frames) &&
+				inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
 			const soft = piece ? COPY_STYLE.PIECE : COPY_STYLE.SOFT;
-			if (!setStyle(choice.soft ? soft : COPY_STYLE.PLAIN)) {
+			if (!setStyle(choice.soft ? soft : frames ? COPY_STYLE.RIM : COPY_STYLE.PLAIN)) {
 				refused = true;
 				mainLogger.warning(
 					"CreatureEdges",
 					"This renderer cannot draw soft edges, glows or outlines",
 				);
 			}
-			refine = choice.soft && !refused && fine !== null;
+			refine = frames && !refused;
 			const drawn = plain.call(this, p, flags, parts, tint);
 			const line = choice.outline && tint?.a !== 0 && setStyle(COPY_STYLE.PLAIN);
 			if (line)
@@ -378,16 +380,21 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	return () => {
 		proto.drawActorSprite = plain;
 		proto.drawCircle = circle;
-		if (fine) video.blitGameSpriteWithPalette = blit;
+		video.blitGameSpriteWithPalette = blit;
 	};
 }
 
 /** Tab is held: the engine outlines doors and containers and names people (GameControl.dispatchEvent). */
 const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
-/** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit. */
-export function bindCreatureEdges(video, params) {
-	const choice = {};
+/** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit.
+ * @param {{frames: boolean}} detail bindDetail's: whether to draw enlarged frames */
+export function bindCreatureEdges(video, params, detail) {
+	const choice = {
+		get frames() {
+			return detail.frames;
+		},
+	};
 	for (const [what, id, key, query] of [
 		["soft", "soft-edges", "grb.softEdges", "softedges"],
 		["glow", "creature-glow", "grb.creatureGlow", "glow"],

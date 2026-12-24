@@ -8,6 +8,16 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T12:45Z · The wheel, the sharpness switches and the filters
+
+Found by the owner playing, and by timing and comparing every filter at both densities.
+
+| ID            | Sev | Subsystem · port location                                | Oracle            | Finding                                                                                                                                                                             |
+| ------------- | --- | -------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ZOOMLOCK-1    | P2  | settings · `apps/game/stored-config.js` `forgetUnchosen` | `defaults.ini:69` | The wheel moved the view instead of zooming for everybody who had played before: the old page had stored `Zoom Lock = 1` without anybody choosing it. Test: `stored-config.test.js` |
+| FILTERPIX-1   | P2  | filters · `apps/game/shader-post.js` `draw`              | n/a (host polish) | With sharp text on, every filter saw blocks of four equal pixels: FSR left squares, CRT lines vanished, NNEDI3 took 157 ms a picture. Test: `shader-post.test.js`                   |
+| FILTERTWICE-1 | P3  | filters · `apps/game/shader-post.js` `draw`              | n/a (host polish) | On a screen faster than the game the same picture was filtered again. Test: `shader-post.test.js`                                                                                   |
+
 ## 2026-12-24T12:04Z · The game screen in every state and size
 
 Method: the action bars of 21 classes, portraits in every state, the loot window, and all window packs at four sizes, compared

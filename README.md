@@ -27,17 +27,18 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 
 ![The same moments twice: the plain look of 2000 at 1024×768, and everything switched on at 4K](docs/media/gallery-then-and-now.webp)
 
-_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: drawn for a 4K screen with everything switched on: **Sharp text and lines**, **Soft edges**, **Creature glow**, **Creature outline** and **FSR**. This engine draws both sides from the same files._
+_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: drawn for a 4K screen with everything switched on: **Sharp text and lines**, **Finer creatures**, **Soft edges**, **Creature glow**, **Creature outline** and **FSR**. This engine draws both sides from the same files._
 
 ### Smooth lines and outlines, and a light around friend and foe
 
-- **Sharp text and lines** draws four real pixels for each pixel of the game, from the next start. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
-- **Soft edges** follows the outline of people and monsters between the pixels, so a staircase becomes a slope. Together with **Sharp text and lines** it also redraws each of their frames at twice the size with a small neural network (NNEDI3): once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away. Without **Sharp text and lines** the difference is slight.
-- **FSR** (AMD FSR 1.0) then enlarges the finished picture to your screen and sharpens it. 5xBRZ, CRT screens and other filters are there too.
+- **Sharp text and lines** draws four real pixels for each pixel of the game. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
+- **Soft edges** follows the outline of people and monsters between the pixels, so a staircase becomes a slope.
+- **Finer creatures** redraws each of their frames at twice the size with a small neural network (NNEDI3): once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away.
+- **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. 5xBRZ, NNEDI3 and two CRT screens are there too.
 - **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. It is off at first and shows while you hold **Tab**, together with the outlines of doors and chests. The **Foot circles** are off at first too.
 - **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
 
-All of them are in **Settings**: **Sharp text and lines** and the filters directly, the others under **GUI tweaks**. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
+All of them are in **Settings**: **Sharp text and lines**, **Finer creatures** and the filters directly, the others under **GUI tweaks**. Each works at once, in the middle of a game. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
 
 ## Fights, talk and everything between
 

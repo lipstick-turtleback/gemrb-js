@@ -167,11 +167,11 @@ shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration ca
 
 ## Creature edges
 
-Four switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
+Five switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters. With **Sharp text and lines**
-  on it also draws their frames at twice the size.
+- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters.
+- **Finer creatures** (Settings, off at first) draws their frames at twice the size, with or without soft edges.
 - **Creature glow** (same place, off at first) puts a soft light around the living: green for
   friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
   dims that circle (`Selectable.cpp:48`). While Tab is held the glow shows with the switch off too, together with
@@ -197,10 +197,14 @@ Soft edges, in the shader (`COPY_STYLE.SOFT`):
 - Dragons are drawn in several pieces that meet edge to edge, and a piece that fades at its border leaves a line
   across the body. So where the frames of a creature meet and none overlap (`inPieces`), each goes on past its border like its
   outermost texels (`COPY_STYLE.PIECE`). The xBR rules below do the same.
-- With **Sharp text and lines** on there are four real pixels for each texel and the outline becomes truly smooth.
-  Without it there is one, so the steps get softer but stay; the difference is slight.
+- With **Sharp text and lines** or **Finer creatures** on there are four real pixels for each texel and the outline
+  becomes truly smooth. Without them there is one, so the steps get softer but stay; the difference is slight.
 
-Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+
+- The switch is its own (`apps/game/detail.js`; owner request 2026-12-24). It asks for two real pixels each way as
+  **Sharp text and lines** does, and either one works without the other and at once. Whoever had the enlarged frames
+  before, through soft edges and sharp text together, keeps them.
 
 - Each frame is enlarged once, shortly before it is first shown. The colors come from NNEDI3, the small neural network the
   page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
@@ -212,6 +216,7 @@ Frames at twice the size, with **Sharp text and lines** on (`apps/game/fine-fram
   alike it lets the shading flow on instead of breaking into bands.
 - The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
   and clicks stay the engine's. The soft rim above is then drawn from the twin.
+  Without soft edges the twin shows its own half clear rim (`COPY_STYLE.RIM`).
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
@@ -244,7 +249,7 @@ The outline is a picture too, made at twice the size:
   that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
-- Without **Sharp text and lines** the same line is averaged down to the game's pixels and looks softer.
+- With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
 - One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the
   graphics card.
 
@@ -292,11 +297,21 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   source's desktop `#version` for `#version 300 es`. A shader that compiles only as ES
   1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
   initializers. WebGL1 is not supported.
+- **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
+  With sharp text or finer creatures on, each game pixel is a block of four, and a filter that looks for edges
+  found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and NNEDI3 took four times
+  as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
+  differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
+  pixel wider than the detail, because a filter carries a letter's color that far. Letters and
+  lines are therefore never filtered. The two CRT screens cover everything, as a screen does. A zoomed world has
+  no such blocks and shows as before.
+- **Nothing is drawn twice.** A picture the overlay already shows is skipped (`presented`), which on a 120 Hz screen
+  is every second one.
 - **Each pass follows its libretro preset.** `filter` is the `.glslp`'s `filter_linearN`
   (sharp-bilinear and both FSR passes sample bilinearly; the CRT and edge shaders filter
   themselves). `scale` is its `scale_typeN`/`scale_xN`/`scale_yN`: `"source"` or
-  `{x, y}` renders at a multiple of the pass's input (adaptive sharpen runs at frame
-  size before the upscale), and the default renders at the output size. The last pass
+  `{x, y}` renders at a multiple of the pass's input (`x: "viewport"` is the output's width),
+  and the default renders at the output size. The last pass
   always draws the overlay.
 - **Output = the displayed size in device pixels**, read from the canvas's
   `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
@@ -321,13 +336,24 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   motion vectors and depth from the renderer, which a 2D post pass does not have.
   Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
 
-The kept set, cheapest first, chosen by a device-pixel comparison on the BG2:EE start
-menu (decisions.md 2026-12-19): sharp bilinear; CRT-Guest SM, CRT-Aperture and
-CRT-Lottes with its warp off (all flat, no curvature); 5xBRZ; adaptive sharpen followed by
-sharp bilinear; AMD FSR 1.0 (EASU+RCAS); NNEDI3 2× (two neural edge-directed doubling
-passes at 1×2 then 2×1 of the frame, the chroma-shift fix, then Jinc2 to the display, as
-`nnedi3-nns16-2x-rgb.glslp`). CRT-geom was dropped because its curvature bends the picture,
-Jinc2 because it puts dark halos round text, and SABR because it gave no visible gain.
+The kept set, cheapest first. Times are for one picture of 2732×1536 on an Apple M4 with sharp text on,
+measured with the copy of the frame and a wait for the graphics card (2026-12-24), before and after that day's work:
+
+| Filter         |  Before |   After | What it does                                                                                 |
+| -------------- | ------: | ------: | -------------------------------------------------------------------------------------------- |
+| Sharp bilinear |  3.7 ms |  3.4 ms | even pixels                                                                                  |
+| CRT · Aperture |  5.5 ms |  5.9 ms | flat, with its lines back                                                                    |
+| CRT · Lottes   | 11.1 ms |  6.6 ms | flat; reworked in two passes, each game row spread sideways once instead of 42 reads a pixel |
+| AMD FSR 1.0    |  6.0 ms |  7.8 ms | EASU and RCAS; the art is smooth now, the letters untouched                                  |
+| 5xBRZ          |  8.8 ms | 10.4 ms | smooth pixel edges                                                                           |
+| NNEDI3 2×      |  157 ms | 12.9 ms | two neural doubling passes, then to the display with their half pixel put right              |
+
+NNEDI3 for the moving picture runs its network on brightness only and takes the color from the pixels beside. Where
+the six pixels around hardly differ it does not run at all. Creature frames keep the full network (`STILL_NNEDI3`).
+
+Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
+too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
+because it gave no visible gain. A stored choice of a dropped filter becomes FSR.
 NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
 (2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
 credits). Pinned by `apps/game/shader-post.test.js` and
