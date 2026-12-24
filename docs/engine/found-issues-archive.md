@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-24T19:30Z · Fire and clouds that were not seen
+
+Found while preparing the release check's spell scenes. Audit: [custom explosions](archive/audits/audit-custom-explosions-2026-12-24.md).
+
+| ID           | Sev | Subsystem · port location                                                                                        | Oracle                                                    | Finding                                                                                                                                                                                                                                                                     |
+| ------------ | --- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EXPLCUSTOM-1 | P2  | projectiles · `ProjectileServer.js` `readCustomExplosion`, `Projectile.js` `spawnChild`, `createJoinedAnimation` | `PROImporter.cpp:124–132`, `ProjectileServer.cpp:147–190` | Port deviation (rule 25): 42 projectiles of BG2:EE bring their explosion's pictures themselves (type 254), and upstream misreads the fields. Fireballs had no flames, and Cloudkill, Death Fog, Horrid Wilting and others showed nothing. Test: `custom-explosions.test.js` |
+| BLACKTILE-1  | P2  | tilesets · `TISImporter.js` `#isBlack`                                                                           | `TISImporter.cpp:88–135`                                  | Port deviation (rule 25): page -1 means a black tile, and it was drawn as nothing. Flames, clouds and glows were cut off along its edges. 90,260 cells in 281 of the 400 area maps have such a tile. Test: `tis.test.js`                                                    |
+
 ## 2026-12-24T16:05Z · Portraits in their frames
 
 Found by the owner on pictures of character creation and of the Appearance page. All nine frames were measured then.

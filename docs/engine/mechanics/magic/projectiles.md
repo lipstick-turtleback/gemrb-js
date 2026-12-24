@@ -95,11 +95,37 @@ consulted for `ExplType < 0xff`. On the retail BG2:EE install `WEB.pro` carries
 `ExplType 5`, so its `Spread`/`Secondary`/`SoundRes`/`AreaSound`/`APFlags` become
 row 5 of the table (`WEBENTD`/`WEBENTH`/`EFF_M19`/`ARE_M03`/`8226`);
 `FIREBALL.pro` carries `ExplType 254`, past a 29-row table, so `GetExplosion`
-returns empty for every cell and nothing is overridden. A `*` cell means "leave
+returns empty for every cell and nothing is overridden (type 254 has its own rule, see
+[Explosions with their own pictures](#explosions-with-their-own-pictures)). A `*` cell means "leave
 the field alone" (`GetExplosion`, `:232–241`). The port vendors both tables
 (`data/unhardcoded/bg2.js`, `data/unhardcoded/bg2ee.js`) and applies them the
 same way, pinned in
 [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
+
+### Explosions with their own pictures
+
+Port deviation (rule 25; EXPLCUSTOM-1). The Enhanced Edition moved the pictures of `areapro.2da` into the records, under
+explosion type 254, "custom": 42 of its 142 area projectiles, among them every fireball and cloud. Upstream has no rule
+for that type and takes the fields for its own (`PROImporter.cpp:124–132`), so a fireball has no flames and a Cloudkill
+is not seen. `readCustomExplosion` (`ProjectileServer.js`) turns them into what the table's rows are for the classic
+spells, and the explosion code below draws them. The meaning of the fields is from IESDP (`pro_v1.htm`, 0x217 to
+0x240) and NearInfinity (`ProAreaType.java`).
+
+| Field | In the EE                                                                                                 | Becomes                                                                                                        |
+| ----- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 0x21c | center, played once for any type but 255                                                                  | `VVCRes`, with `PAF_VVC` set                                                                                   |
+| 0x228 | cloud, all of its cycles in order                                                                         | `Spread`, with `APF_FILL` and `APF_MORE`; `createJoinedAnimation` joins the cycles                             |
+| 0x230 | ring that travels outward                                                                                 | `Spread` if there is no cloud, with `APF_SPREAD`; its pictures stand at even distances                         |
+| 0x240 | bit 2 start scattered, 3 center in the gradient, 9 the ring's pictures have directions, 10 hit dice limit | the flags of GemRB with the same meaning; all other bits are dropped, because GemRB uses them for other things |
+
+- A first cycle of a single frame is left out when cycles are joined. It is empty in most files.
+- Nine directions are read for a ring with bit 9, and the others are mirrored.
+- IESDP times the ring as "speed" ticks for the whole way. The port keeps upstream's front, which covers "speed" pixels in
+  a tick, as it does for the classic spells.
+
+Tests: [`custom-explosions.test.js`](../../../../packages/engine/test/custom-explosions.test.js).
+
+### How a projectile is found
 
 Resolution: `GetProjectileByIndex(idx)` (`:108–118`) → `idx >=
 GetHighestProjectileNumber()` falls back to `GetProjectile(0)`.

@@ -22,12 +22,35 @@ import { SClassID } from "../includes/SClassID.js";
 import { isStar, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
+import { APF, PAF } from "./Projectile.js";
 
-// AP_RESCNT (ProjectileServer.h:19), MAX_PROJ_IDX (ProjectileServer.cpp:21),
-// PAF_VVC (Projectile.h:109).
+// AP_RESCNT (ProjectileServer.h:19), MAX_PROJ_IDX (ProjectileServer.cpp:21).
 export const AP_RESCNT = 5;
 const MAX_PROJ_IDX = 0x1fff;
-const PAF_VVC = 1024;
+/** "custom" in FIREBALL.IDS: the record brings its own pictures. */
+const CUSTOM_EXPLOSION = 254;
+
+/**
+ * Port deviation (owner directive 2026-12-12, rule 25; EXPLCUSTOM-1). The Enhanced Edition moved the
+ * pictures of areapro.2da into the records, under explosion type 254. PROImporter.cpp:124-132 takes
+ * those fields for GemRB's own, so a fireball has no flames and a cloud is not seen. Their meaning is in
+ * IESDP (pro_v1.htm, 0x217 to 0x240) and NearInfinity (ProAreaType.java). Here they become what the
+ * table's rows are for the classic spells, and GemRB's own explosions draw them.
+ */
+export function readCustomExplosion(extension) {
+	const { Spread: area, Secondary: ring, APFlags: flags } = extension;
+	// any type but 255 plays the center, once
+	if (extension.VVCRes) extension.AFlags |= PAF.VVC;
+	extension.Spread = area || ring;
+	extension.Secondary = "";
+	// these bits mean the same in both: gradient for the center, directions, hit dice
+	extension.APFlags = flags & (APF.VVCPAL | APF.MULTIDIR | APF.COUNT_HD);
+	extension.SpreadInOrder = Boolean(area);
+	extension.EvenRing = !area;
+	// the original sets a full ring of clouds at every step of the way out: the denser of upstream's fillings
+	if (area) extension.APFlags |= APF.FILL | APF.MORE | (flags & APF.SCATTER);
+	else if (ring) extension.APFlags |= APF.SPREAD;
+}
 
 /** ProjectileServer (ProjectileServer.h:23–…) — the singleton serving projectile objects. */
 export class ProjectileServer {
@@ -170,7 +193,7 @@ export class ProjectileServer {
 			if (res) pro.Extension.Spread = res;
 			res = this.getExplosion(Type, 1);
 			if (res) {
-				pro.Extension.AFlags |= PAF_VVC;
+				pro.Extension.AFlags |= PAF.VVC;
 				pro.Extension.VVCRes = res;
 			}
 			res = this.getExplosion(Type, 2);
@@ -180,6 +203,7 @@ export class ProjectileServer {
 			res = this.getExplosion(Type, 4);
 			if (res) pro.Extension.AreaSound = res;
 			if (Type < this.explosions.length) pro.Extension.APFlags = this.explosions[Type].flags;
+			else if (Type === CUSTOM_EXPLOSION) readCustomExplosion(pro.Extension);
 		}
 		this.projectiles[idx].projectile = this.services.copyProjectile(pro);
 		return pro;

@@ -213,8 +213,11 @@ export class Tis {
 	 */
 	getTileSprite(index) {
 		if (this.pvr) {
-			const { size, rgba } = this.#decodeTilePvr(index);
-			return new Sprite2D(new Region(0, 0, size, size), rgba, TILE_RGBA, size * 4);
+			if (this.#isBlack(index)) {
+				this.blackTile ??= this.#pvrSprite(index);
+				return this.blackTile;
+			}
+			return this.#pvrSprite(index);
 		}
 		const end = this.headerShift + (index + 1) * TILE_PALLETED_SECTION;
 		if (index < 0 || end > this.data.length) {
@@ -282,6 +285,24 @@ export class Tis {
 		return { size: TILE_SIZE, rgba: applyPalette(indices, palette, colorKey) };
 	}
 
+	/**
+	 * Port deviation (owner directive 2026-12-12, rule 25; BLACKTILE-1): page -1 stands for a tile that is all
+	 * black (NearInfinity, TisV2Decoder.java:233-242). Upstream leaves such a tile see-through, so that whatever
+	 * is added to it, a flame or a cloud, is lost when the world is put on the screen.
+	 */
+	#isBlack(index) {
+		return (
+			index >= 0 &&
+			this.headerShift + (index + 1) * 12 <= this.data.length &&
+			this.pvrRef(index).page === 0xffffffff
+		);
+	}
+
+	#pvrSprite(index) {
+		const { size, rgba } = this.#decodeTilePvr(index);
+		return new Sprite2D(new Region(0, 0, size, size), rgba, TILE_RGBA, size * 4);
+	}
+
 	/** TISImporter::GetTilePVR + Blit (:88–135): copy the tile's region out of its PVRZ page; missing page ⇒ transparent. */
 	#decodeTilePvr(index) {
 		const size = this.pvr.tileSize;
@@ -303,6 +324,11 @@ export class Tis {
 				);
 			}
 			return { size, rgba: new Uint8Array(size * size * 4) };
+		}
+		if (this.#isBlack(index)) {
+			const rgba = new Uint8Array(size * size * 4);
+			for (let alpha = 3; alpha < rgba.length; alpha += 4) rgba[alpha] = 255;
+			return { size, rgba };
 		}
 		const { page, x, y } = this.pvrRef(index);
 		const pvrz = this.pvrPages.get(page);

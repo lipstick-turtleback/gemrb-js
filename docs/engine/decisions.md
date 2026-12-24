@@ -476,3 +476,8 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-24 · Creature frames use the window art's network; NNEDI3 is gone (owner's idea).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
   - On 180 real frames both are equally close to the truth and equally fast. Anime4K CNN L keeps more of the detail: skin, claws and hems are crisper. The outline still comes from xBR.
   - With NNEDI3 went its LGPL-3.0 passes, so a build is under GPL-2.0-or-later as a whole again, and 40 KB of numbers.
+- **2026-12-24 · Explosions that bring their own pictures (EXPLCUSTOM-1).** [How](mechanics/magic/projectiles.md#explosions-with-their-own-pictures).
+  - The EE's fields are translated once, where the record is loaded, and GemRB's own explosions draw them. A second explosion system beside it would have been closer to IESDP's text, and a second thing to keep right.
+  - The front keeps upstream's pace. IESDP describes the EE's as "speed" ticks for the whole way; the classic spells already look right here, and both kinds should move alike.
+- **2026-12-24 · A black tile is black, not a hole (BLACKTILE-1).** [Where](mechanics/presentation/map-rendering.md).
+  - Clearing the world to an opaque black would have hidden the defect as well, but also every tileset whose page is really missing. The tile itself carries the meaning, so it is answered there.

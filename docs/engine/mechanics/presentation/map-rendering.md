@@ -64,12 +64,16 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
 - Each frame is a `Sprite2D`: **paletted 8-bit 64×64** (4096 B + 1 KB palette,
   `GetTilePaletted` `:144–207`) or, for EE PVRZ tilesets, a 64×64 ARGB (16 KB) copied
   out of a page that is cached only for the last page used (`GetTilePVR` `:87–127`,
-  `lastPVRZ` `:110–125`). A tile that has no page (page `0xFFFFFFFF`, IESDP's blank tile, or a
-  page the install lacks), or whose 64×64 region leaves its page, stays the zero-filled,
+  `lastPVRZ` `:110–125`). A tile whose page the install lacks, or whose 64×64 region leaves its page, stays the zero-filled,
   transparent image. `PVRZImporter::GetSprite2D` logs "Out-of-bounds access" for the second
   case (`PVRZImporter.cpp:107–110`), and `Blit` returns (`:125–128`). The port does the same,
   logging once per tile (EE-RES-3). It used to throw and lose the whole tileset; no shipped EE
-  tile hits that path
+  tile hits that path.
+  Port deviation (rule 25; BLACKTILE-1): page `0xFFFFFFFF` is a tile that is all black
+  (NearInfinity, `TisV2Decoder.java:233–242`), and the port draws it as an opaque black one, a
+  single picture for the whole tileset. Upstream leaves it transparent too. The world's buffer
+  starts transparent, and adding light to a transparent pixel does not make it opaque, so a
+  flame or a cloud disappeared along the edges of such tiles. 281 of 400 area maps have some
   ([census §5](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-resource-census-2026-12-14.md)).
   A colorkey (`ColorGreen`) marks transparent pixels; BG2 AR1700 has a bad-data
   workaround (`ckTest`). Missing tiles (PST AR0609/AR0612) get one shared `badTile`.
@@ -222,7 +226,7 @@ flags|BLENDED)` (`Map.cpp:1062–1065`). Inside, `Actor::DrawActorSprite` (`Acto
   `tint.a < 255` — so an unlocked palette is always tinted, and a translucent light is alpha-modulated
   rather than halved. Both are pinned by `packages/engine/test/actor-drawsprite.test.js`.
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
-  already ported in `Projectile.js:1520`), area animations **only when `NoShadow`**
+  already ported in `Projectile.js:1525`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
 
