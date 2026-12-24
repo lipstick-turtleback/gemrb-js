@@ -1,0 +1,119 @@
+{
+	"id": "black-pits",
+	"set": "gameplay",
+	"title": "The Black Pits",
+	"save": "black-pits",
+	"recipe": {
+		"id": "black-pits",
+		"about": "the Black Pits: the arena's living quarters",
+		"area": "OH8100",
+		"at": [1600, 1400],
+		"campaign": "blackpits",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 10
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find BCS 'OHBRGUA1.BCS'.",
+		"warning: [script:GameScript] Script file \"OHBRGUA1\" not found",
+		"warning: [audio:MUSImporter] playlist '/music/BPSTG.MUS': EOF after 3 of 2 remaining entries",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'OHBMENAG.BCS'.",
+		"warning: [script:GameScript] Script file \"OHBMENAG\" not found (×8)",
+		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×5)",
+		"warning: [script:GameScript] Action 160: target object not found"
+	]
+}

@@ -1,0 +1,126 @@
+{
+	"id": "watchers-keep",
+	"set": "gameplay",
+	"title": "Watcher's Keep",
+	"save": "watchers-keep",
+	"recipe": {
+		"id": "watchers-keep",
+		"about": "Watcher's Keep, outside",
+		"area": "AR3000",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 14,
+		"gold": 50000
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 4000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist01",
+		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist02",
+		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist03",
+		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist04",
+		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist05",
+		"warning: [gui:GUI] CloseWindow refused: window 62 is not open"
+	]
+}

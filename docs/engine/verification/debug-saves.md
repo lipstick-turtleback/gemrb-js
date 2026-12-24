@@ -31,6 +31,9 @@ parameter, which skips the refusal. The log still prints the refusal text, as up
 does. Building the same moment again replaces its slot. A snapshot from the browser has no picture
 in the load window.
 
+`fight-<number>` is not in the list: the number makes a random fight, the same one each time (`?scenario=fight-7`).
+The [release check](release-check.md) photographs scenes that start from these saves.
+
 ## Add a moment
 
 Add a recipe with an `id`, what it is for (`about`), an `area` and a `party`. Name members of the

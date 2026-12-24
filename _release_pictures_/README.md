@@ -1,0 +1,122 @@
+# Release pictures
+
+What this engine draws in a hundred named moments of Baldur's Gate II: Enhanced Edition: every window in the
+states a player meets, and places, talk, spells and fights. They are the expected drawings of
+`npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
+
+Beside each picture, `<name>.json` says how the moment is made: the prepared save, the steps from there, and
+what the engine logs and what does not fit in its windows. The tool writes both files here as it draws, so git
+shows every picture that has changed, before and after. Commit a new picture only when it is right: that makes it
+the expected one. The scenes are in [`tools/release-scenes.mjs`](../tools/release-scenes.mjs), and the
+[guide](../docs/engine/verification/release-check.md) has the rest.
+
+The pictures show the original game's art and are here under rule 2 of [`AGENTS.md`](../AGENTS.md).
+
+<!-- pictures -->
+
+## Windows
+
+- [The films seen so far](movies.webp) · [setup](movies.json)
+- [The choice of campaign](menu-campaign.webp) · [setup](menu-campaign.json)
+- [Shadows of Amn: single player and the rest](menu-soa.webp) · [setup](menu-soa.json)
+- [New game, load game, tutorial](menu-single.webp) · [setup](menu-single.json)
+- [A new character: nothing chosen yet](create-start.webp) · [setup](create-start.json)
+- [Gender](create-gender.webp) · [setup](create-gender.json)
+- [The choice of portrait](create-portrait.webp) · [setup](create-portrait.json)
+- [A portrait of one's own](create-own-portrait.webp) · [setup](create-own-portrait.json)
+- [The portrait on the overview](create-overview.webp) · [setup](create-overview.json)
+- [Race](create-race.webp) · [setup](create-race.json)
+- [Class](create-class.webp) · [setup](create-class.json)
+- [The kits of a fighter](create-kit.webp) · [setup](create-kit.json)
+- [The schools of a mage](create-school.webp) · [setup](create-school.json)
+- [Character record](record.webp) · [setup](record.json)
+- [The record of a mage](record-mage.webp) · [setup](record-mage.json)
+- [What a character has done](record-information.webp) · [setup](record-information.json)
+- [Customize](customize.webp) · [setup](customize.json)
+- [Another portrait](customize-portrait.webp) · [setup](customize-portrait.json)
+- [Other colors](customize-colors.webp) · [setup](customize-colors.json)
+- [Another voice](customize-sounds.webp) · [setup](customize-sounds.json)
+- [Another script](customize-script.webp) · [setup](customize-script.json)
+- [Biography](customize-biography.webp) · [setup](customize-biography.json)
+- [Export a character](export.webp) · [setup](export.json)
+- [Reform the party](reform-party.webp) · [setup](reform-party.json)
+- [A human may take a second class](dual-class.webp) · [setup](dual-class.json)
+- [A level gained: points to spend](level-up.webp) · [setup](level-up.json)
+- [Inventory, with a loaded pack](inventory.webp) · [setup](inventory.json)
+- [Inventory of someone with many effects](inventory-sick.webp) · [setup](inventory-sick.json)
+- [What an item is](item.webp) · [setup](item.json)
+- [Mage book](mage-book.webp) · [setup](mage-book.json)
+- [Priest scroll](priest-book.webp) · [setup](priest-book.json)
+- [The mage book of a fighter](no-spells.webp) · [setup](no-spells.json)
+- [Journal](journal.webp) · [setup](journal.json)
+- [Area map](area-map.webp) · [setup](area-map.json)
+- [World map](world-map.webp) · [setup](world-map.json)
+- [Options](options.webp) · [setup](options.json)
+- [Graphics options](options-graphics.webp) · [setup](options-graphics.json)
+- [Sound options](options-sound.webp) · [setup](options-sound.json)
+- [Gameplay options](options-gameplay.webp) · [setup](options-gameplay.json)
+- [Feedback options](options-feedback.webp) · [setup](options-feedback.json)
+- [Auto-pause options](options-autopause.webp) · [setup](options-autopause.json)
+- [Key bindings](options-keys.webp) · [setup](options-keys.json)
+- [Save game](save-game.webp) · [setup](save-game.json)
+- [Load game](load-game.webp) · [setup](load-game.json)
+- [Leave the game?](quit.webp) · [setup](quit.json)
+- [Buying and selling](shop.webp) · [setup](shop.json)
+- [A shop without money](shop-poor.webp) · [setup](shop-poor.json)
+- [Healing at a temple](temple.webp) · [setup](temple.json)
+- [Rooms at an inn](inn.webp) · [setup](inn.json)
+- [A bag of holding](bag.webp) · [setup](bag.json)
+- [The inventory of someone dead](dead-member.webp) · [setup](dead-member.json)
+- [The record as on a first visit, sharp and filtered](record-fine.webp) · [setup](record-fine.json)
+
+## Gameplay
+
+- [Waukeen's Promenade by day](promenade-day.webp) · [setup](promenade-day.json)
+- [The same at night](promenade-night.webp) · [setup](promenade-night.json)
+- [Irenicus' dungeon](dungeon.webp) · [setup](dungeon.json)
+- [The Slums](slums.webp) · [setup](slums.json)
+- [The Docks at night, with water](docks-night.webp) · [setup](docks-night.json)
+- [The Government District](government.webp) · [setup](government.json)
+- [Inside the Copper Coronet](tavern.webp) · [setup](tavern.json)
+- [The Umar Hills, behind trees and roofs](umar-hills.webp) · [setup](umar-hills.json)
+- [Trademeet](trademeet.webp) · [setup](trademeet.json)
+- [Spellhold](asylum.webp) · [setup](asylum.json)
+- [The Underdark](underdark.webp) · [setup](underdark.json)
+- [Ust Natha](ust-natha.webp) · [setup](ust-natha.json)
+- [The Graveyard at night](graveyard-night.webp) · [setup](graveyard-night.json)
+- [The Tree of Life](tree-of-life.webp) · [setup](tree-of-life.json)
+- [Watcher's Keep](watchers-keep.webp) · [setup](watchers-keep.json)
+- [The pocket plane](pocket-plane.webp) · [setup](pocket-plane.json)
+- [The Black Pits](black-pits.webp) · [setup](black-pits.json)
+- [The Nine Hells](nine-hells.webp) · [setup](nine-hells.json)
+- [A chapter opens with text](chapter-text.webp) · [setup](chapter-text.json)
+- [Names, doors and containers while Tab is held](tab-names.webp) · [setup](tab-names.json)
+- [The world at a closer look](zoomed-in.webp) · [setup](zoomed-in.json)
+- [Paused](paused.webp) · [setup](paused.json)
+- [Portraits with many states](status-effects.webp) · [setup](status-effects.json)
+- [A dead comrade in the portrait bar](dead-comrade.webp) · [setup](dead-comrade.json)
+- [Firkraag speaks](dialog-red-dragon.webp) · [setup](dialog-red-dragon.json)
+- [Adalon speaks](dialog-silver-dragon.webp) · [setup](dialog-silver-dragon.json)
+- [The elven camp: a general speaks](dialog-elven-camp.webp) · [setup](dialog-elven-camp.json)
+- [The siege of Saradush](saradush-siege.webp) · [setup](saradush-siege.json)
+- [Beholders](beholders.webp) · [setup](beholders.json)
+- [Salamanders and ice mephits](ice-and-fire.webp) · [setup](ice-and-fire.json)
+- [Kobolds in the sewers](sewer-ambush.webp) · [setup](sewer-ambush.json)
+- [Trolls in the keep](keep-trolls.webp) · [setup](keep-trolls.json)
+- [A fireball](cast-fireball.webp) · [setup](cast-fireball.json)
+- [Lightning](cast-lightning.webp) · [setup](cast-lightning.json)
+- [A web](cast-web.webp) · [setup](cast-web.json)
+- [A cloud of poison](cast-cloudkill.webp) · [setup](cast-cloudkill.json)
+- [Stone skin](cast-stoneskin.webp) · [setup](cast-stoneskin.json)
+- [A blessing](cast-bless.webp) · [setup](cast-bless.json)
+- [A random fight, number 1](fight-1.webp) · [setup](fight-1.json)
+- [A random fight, number 2](fight-2.webp) · [setup](fight-2.json)
+- [A random fight, number 3](fight-3.webp) · [setup](fight-3.json)
+- [A random fight, number 4](fight-4.webp) · [setup](fight-4.json)
+- [A random fight, number 5](fight-5.webp) · [setup](fight-5.json)
+- [A random fight, number 7](fight-7.webp) · [setup](fight-7.json)
+- [A random fight, number 11](fight-11.webp) · [setup](fight-11.json)
+- [A random fight, number 23](fight-23.webp) · [setup](fight-23.json)
+- [A random fight as with everything switched on](fight-fine.webp) · [setup](fight-fine.json)
+
+<!-- /pictures -->
