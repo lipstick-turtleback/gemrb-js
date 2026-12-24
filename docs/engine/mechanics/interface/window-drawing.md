@@ -18,6 +18,10 @@ The video driver's fullscreen flag changes only after a successful platform
 transition (`SDL20Video.cpp:1078–1100`) — with one exception: the custom-size branch
 (`:1089–1099`) never checks `SDL_SetWindowFullscreen`/`SDL_SetWindowSize` and sets
 `fullscreen = set` regardless, so a failed size change there still flips the flag.
+In a browser Escape leaves the full screen, and in this game it closes windows. So the page locks the key
+while its **Full screen** button is in force (`setCanvasFullscreen`, `platform-web/src/video.js`): a press
+goes to the game, and holding it leaves (FSESC-1). Chrome and Edge allow that on https and localhost. In
+Safari and Firefox, and after F11, Escape still leaves at once.
 
 ## View::Draw (View.cpp:237–308)
 

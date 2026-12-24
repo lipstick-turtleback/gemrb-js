@@ -16,7 +16,8 @@ import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
 
-export function addVersionLabel(window, svc, y, width, x = 0) {
+/** `font`: upstream always takes REALMS, the font of the window titles. */
+export function addVersionLabel(window, svc, y, width, x = 0, font = "REALMS") {
 	createWindowLabel(
 		window,
 		0x0fff0000,
@@ -27,10 +28,29 @@ export function addVersionLabel(window, svc, y, width, x = 0) {
 		// Upstream passes the fonts.2da resref here and the CreateLabel binding resolves it
 		// (GUIScript.cpp:2008–2019); the port used to thunk `svc.getFont`, which no facade publishes,
 		// so every version label was created font-less and drew nothing.
-		"REALMS",
+		font,
 		svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44); the constant exists
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);
+}
+
+/**
+ * Port deviation (owner request 2026-12-24, VERSPOT-1): on BG2:EE's start pages upstream measures the
+ * place on the whole screen (Start2.py:40–43, StartOpt.py:22–26), so on a screen wider than the window
+ * the version stands off its middle. Here it takes the window's own size, and small letters.
+ */
+export const addBG2EEVersionLabel = (window, svc) =>
+	addVersionLabel(window, svc, window.frame.h - 92, window.frame.w, 0, "NORMAL");
+
+/** Start2.py:18–33: the title and the emblem of the chosen campaign. */
+export function showCampaignTitle(window, svc, titleId, logoId) {
+	const logo = window.getControl(logoId);
+	if (!logo) return;
+	// Port addition: frame 2 of both BAMs is The Black Pits II's title and logo.
+	const frame = isBlackPits(svc) ? 2 : svc.getVar("oldgame") ? 0 : 1;
+	setSprites(svc.gs, window.getControl(titleId), "title", 0, frame, frame, 0, 0);
+	setSprites(svc.gs, logo, "biglogo", 0, frame, frame, 0, 0);
+	if (frame === 1) logo.setFrameOrigin(new Point(logo.frame.x, logo.frame.y + 70));
 }
 
 function button(window, svc, id, ref, onPress, hotkey = 0) {
@@ -60,17 +80,10 @@ export function onLoad(svc) {
 		// through SpriteFromPy (SFB-1, r1968).
 		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
-	const logo = window.getControl(7);
-	if (logo) {
-		// Port addition: frame 2 of both BAMs is The Black Pits II's title and logo.
-		const frame = isBlackPits(svc) ? 2 : svc.getVar("oldgame") ? 0 : 1;
-		setSprites(svc.gs, window.getControl(6), "title", 0, frame, frame, 0, 0);
-		setSprites(svc.gs, logo, "biglogo", 0, frame, frame, 0, 0);
-		if (frame === 1) logo.setFrameOrigin(new Point(logo.frame.x, logo.frame.y + 70));
-	}
+	showCampaignTitle(window, svc, 6, 7);
 	const screen = svc.getScreenSize?.() ?? window.frame;
-	if (isBG2EE(svc) || isBGEE(svc))
-		addVersionLabel(window, svc, screen.h - (isBGEE(svc) ? 55 : 100), screen.w);
+	if (isBG2EE(svc)) addBG2EEVersionLabel(window, svc);
+	else if (isBGEE(svc)) addVersionLabel(window, svc, screen.h - 55, screen.w);
 	else addVersionLabel(window, svc, 450, 640);
 
 	button(window, svc, 0, 15413, () => singlePlayerPress(window, svc))?.setDisabled(false);

@@ -264,8 +264,8 @@ export function pulsatePortraitBorder(actor, enable, button) {
 }
 
 /** The arrow keys' scrolling in real time (KEYSCROLL-3). */
-const KEY_SCROLL = {
-	FRAME_MS: 1000 / 60, // the setting is the distance for one frame at 60 a second
+const VIEW_SCROLL = {
+	FRAME_MS: 1000 / 60, // the keyboard setting is the distance for one frame at 60 a second
 	START: 0.25, // the share of full speed a key press starts with
 	RAMP_MS: 800, // how long a key is held before full speed
 	MAX_FRAME_MS: 100, // a frame that hung must not throw the view across the area
@@ -324,7 +324,7 @@ export class GameControl extends View {
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
 		this.scrollKeysActive = 0;
 		this.scrollKeysDown = 0;
-		this.keyScroll = null; // { last, held, restX, restY } while an arrow key scrolls the view
+		this.viewScroll = null; // what `scrollStep` carries from frame to frame while the view scrolls
 		this.DialogueFlags = DF.FREEZE_SCRIPTS;
 		this.DisplayText = "";
 		this.DisplayTextTime = 0;
@@ -614,27 +614,29 @@ export class GameControl extends View {
 		else if (this.scrollKeysActive & SK.RIGHT) this.vpVector.x = keyScrollSpd;
 		if (this.scrollKeysActive & SK.UP) this.vpVector.y = -1 * keyScrollSpd;
 		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
-		if (!this.scrollKeysActive) this.keyScroll = null;
+		if (!this.scrollKeysActive) this.viewScroll = null;
 	}
 
 	/**
-	 * How far the held arrow keys move the view in this frame. Port deviation (owner directive
-	 * 2026-12-24, KEYSCROLL-3): upstream moves by the whole vector on every drawn frame
-	 * (GameControl.cpp:435). Here the vector is the distance for 1/60 s, so the speed does not depend
-	 * on the frame rate, and a held key speeds up from a quarter of it. Without a clock the step is
-	 * upstream's.
+	 * How far the view moves in this frame. Port deviation (owner directive 2026-12-24, KEYSCROLL-3
+	 * and EDGESPEED-3): upstream moves by the whole vector on every drawn frame (GameControl.cpp:435).
+	 * Here the vector is the distance for one frame of the rate it was made for, so the speed does not
+	 * depend on the frames drawn. A held key also speeds up from a quarter of it. Without a clock the
+	 * step is upstream's.
 	 */
-	keyScrollStep() {
+	scrollStep() {
 		const now = this.services.getMilliseconds?.();
 		if (now === undefined) return this.vpVector;
-		this.keyScroll ??= { last: now - KEY_SCROLL.FRAME_MS, held: 0, restX: 0, restY: 0 };
-		const state = this.keyScroll;
-		const elapsed = Math.min(Math.max(now - state.last, 0), KEY_SCROLL.MAX_FRAME_MS);
+		const keys = this.scrollKeysActive !== 0;
+		const frameMs = (keys ? null : this.services.getScrollFrameMs?.()) ?? VIEW_SCROLL.FRAME_MS;
+		if (this.viewScroll?.keys !== keys)
+			this.viewScroll = { keys, last: now - frameMs, held: 0, restX: 0, restY: 0, moved: false };
+		const state = this.viewScroll;
+		const elapsed = Math.min(Math.max(now - state.last, 0), VIEW_SCROLL.MAX_FRAME_MS);
 		state.last = now;
-		const ramp = Math.min((state.held + elapsed / 2) / KEY_SCROLL.RAMP_MS, 1); // mid-frame
+		const ramp = keys ? Math.min((state.held + elapsed / 2) / VIEW_SCROLL.RAMP_MS, 1) : 1; // mid-frame
 		state.held += elapsed;
-		const share =
-			(elapsed / KEY_SCROLL.FRAME_MS) * (KEY_SCROLL.START + (1 - KEY_SCROLL.START) * ramp);
+		const share = (elapsed / frameMs) * (VIEW_SCROLL.START + (1 - VIEW_SCROLL.START) * ramp);
 		// the view stands on whole pixels; the rest is carried to the next frame
 		const x = this.vpVector.x * share + state.restX;
 		const y = this.vpVector.y * share + state.restY;
@@ -3092,11 +3094,15 @@ export class GameControl extends View {
 			!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))
 		)
 			this.vpVector = new Point(0, 0);
-		if (!this.scrollKeysActive) this.keyScroll = null;
-		const step = this.scrollKeysActive && !centering ? this.keyScrollStep() : this.vpVector;
+		const held = this.vpVector.x !== 0 || this.vpVector.y !== 0;
+		if (!held) this.viewScroll = null;
+		const step = held && !centering ? this.scrollStep() : this.vpVector;
+		// a frame too short for a whole pixel neither moves the view nor drops the scroll cursor
 		const moving =
-			(step.x || step.y) &&
-			this.moveViewportTo(new Point(this.viewport.x + step.x, this.viewport.y + step.y), false);
+			step.x || step.y
+				? this.moveViewportTo(new Point(this.viewport.x + step.x, this.viewport.y + step.y), false)
+				: held && this.viewScroll?.moved;
+		if (this.viewScroll) this.viewScroll.moved = Boolean(moving);
 		if (moving) {
 			if (
 				(this.flags & ViewFlags.IgnoreEvents) === 0 &&

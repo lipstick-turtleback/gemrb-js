@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2450`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2452`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -133,7 +133,7 @@ screen position in the synthesized mouse event, and touch keeps its modifiers
 | Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                                                                                     |
 | Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                                                                                                |
 | Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1553,2139–2152`). A stationary wheel click resets zoom to 100%.                                                                                   |
-| Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).                                                                               |
+| Wheel                           | Zoom in 27 steps of 5%, unless `Zoom Lock` is on (the page starts with it off) (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).                       |
 | Arrow keys                      | Scroll while held, at "Keyboard Scroll Speed" × 60 px a second after a short ramp (upstream: that many px per frame, [KEYSCROLL-1](options-window.md#keyboard-scroll-speed-keyscroll-1)); the newest of two opposite keys wins (:704–809, 1153–1189). |
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                                                                                     |
 | Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                                                                                        |
@@ -187,7 +187,9 @@ outlines even if an authored page has taken keyboard focus.
 The browser page adds the [creature glow](../presentation/rendering.md#creature-edges) while Tab is held.
 Edge scrolling works at 5 pixels from the edge (`InterfaceConfig.h:79`, `GameControl.cpp:1667–1714`).
 The step per frame comes from the frame cap, which the host states as `CapFPS`
-(`Interface.cpp:996–1013`): 5 pixels at 60 frames and the default speed.
+(`Interface.cpp:996–1013`): 14 pixels at 60 frames and the default speed.
+Port deviation (rule 25, EDGESPEED-3): the step counts for that span of time, not for a drawn frame. A
+144 Hz display draws 48 frames of the 60 and scrolled a fifth slower (`GameControl.scrollStep`).
 Port deviation: the view stops as soon as the pointer leaves the canvas. Upstream has this as an
 option (`GUIEnhancements & 8`, `SDL20Video.cpp:962–967`), which also turns input back on during a
 dialogue when the pointer returns. Input is ignored in
@@ -219,7 +221,7 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/platform-web/src/sdl-video.js:166–167`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2372`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2374`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through

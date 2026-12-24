@@ -6,7 +6,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { bootEngine, CHUImporter, WindowManager } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
@@ -88,7 +88,15 @@ for (const [edition, install, env] of [
 			eng.pumpFlags();
 			const options = getScriptingView("GUIOPT", 13);
 			assert.ok(options);
-			assert.ok(options.getControl(15) === null);
+			// OPTTITLE-1: no campaign is chosen yet, so the page keeps the game's own title
+			assert.ok(options.getControl(13) === null);
+			assert.ok(options.getControl(15));
+			// VERSPOT-1: the version is centred on the window, whatever the screen
+			for (const window of [chooser, options]) {
+				const version = window.getControl(0x0fff0000);
+				assert.equal(version.frame.x * 2 + version.frame.w, window.frame.w);
+				assert.equal(version.font, eng.getFont("NORMAL"));
+			}
 			for (const [id, page, done] of [
 				[7, 6, 21],
 				[8, 7, 24],
@@ -121,6 +129,25 @@ for (const [edition, install, env] of [
 			const main = getScriptingView("START2", 0);
 			assert.equal(svc.getVar("oldgame"), 1);
 			assert.equal(getWorldMapNames()[0], "WORLDMAP");
+			// OPTTITLE-1: the campaign's own title on the page's own background
+			const campaignOptions = () => {
+				const menu = getScriptingView("START2", 0);
+				assert.ok(click(menu, 4));
+				eng.pumpFlags();
+				const page = getScriptingView("GUIOPT", 13);
+				assert.ok(page.getControl(15) === null);
+				assert.ok(page.background === menu.background, "not STARTOLD, with its painted logos");
+				const pictures = [13, 14].map(
+					(id) => page.getControl(id).buttonImages[ButtonImage.Unpressed],
+				);
+				const [title, logo] = ["title", "biglogo"].map((ref) => eng.cache.peekBamFactory(ref));
+				const frame = [0, 1].find(
+					(n) => pictures[0] === title.getFrame(n, 0) && pictures[1] === logo.getFrame(n, 0),
+				);
+				assert.ok(click(page, 11));
+				return frame;
+			};
+			assert.equal(campaignOptions(), 0, "Shadows of Amn");
 			assert.equal(click(main, 5), true, "Back returns to the campaign chooser");
 			assert.equal(manager.isOpenWindow(main), false);
 			assert.equal(chooser.hasFocus(), true);
@@ -128,6 +155,8 @@ for (const [edition, install, env] of [
 			assert.equal(getNextScript(), "Start2");
 			assert.equal(svc.getVar("oldgame"), 0);
 			assert.equal(getWorldMapNames()[0], "WORLDM25");
+			eng.pumpFlags();
+			assert.equal(campaignOptions(), 1, "Throne of Bhaal");
 			assert.deepEqual(movies, ["logo", "INTRO15F", "INTRO"]);
 			assert.deepEqual(music.slice(-2), ["Theme.mus", "ThemeT.mus"]);
 		} else {

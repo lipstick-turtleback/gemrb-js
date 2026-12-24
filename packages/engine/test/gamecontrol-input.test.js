@@ -598,3 +598,32 @@ test("EDGE-SCROLL-1: the view stops at once when the pointer leaves the window, 
 	gc.willDraw();
 	assert.deepEqual(moves, [[-7, 0]]);
 });
+
+test("EDGESPEED-3: the edges scroll by the clock, whatever the frame rate, and without a ramp", () => {
+	for (const fps of [20, 48, 60, 144]) {
+		const { gc } = setup();
+		let now = 0;
+		let x = 0;
+		const cursors = [];
+		gc.services.getMilliseconds = () => now;
+		gc.services.getMouseScrollSpeed = () => 2; // less than a pixel a frame at 144
+		gc.services.getScrollFrameMs = () => 1000 / 60;
+		gc.services.setScrollCursor = (orient) => cursors.push(orient);
+		gc.moveViewportTo = (p) => {
+			x = p.x - gc.viewport.x + x;
+			return true;
+		};
+		gc.onGlobalMouseMove({ x: 0, y: 50, buttonStates: 0 });
+		gc.willDraw();
+		x = 0;
+		for (let frame = 1; frame <= fps; frame++) {
+			now = (frame * 1000) / fps;
+			gc.willDraw();
+		}
+		assert.ok(Math.abs(x + 120) <= 1, `${fps} frames: 2 pixels, 60 times a second, not ${-x}`);
+		assert.ok(!cursors.includes(null), `${fps} frames: the scroll cursor stays`);
+		gc.setPointerOverWorld(false);
+		gc.willDraw();
+		assert.equal(cursors.at(-1), null);
+	}
+});

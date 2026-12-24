@@ -9,6 +9,24 @@ export function fitCanvasToStage(canvas, stage, frame) {
 	canvas.style.height = `${Math.max(1, Math.floor(frame.h * scale))}px`;
 }
 
+/** Can the page keep the Esc key while it fills the screen? Chrome and Edge can, on https and localhost. */
+export const canHoldEscape = (view = globalThis) =>
+	typeof view?.navigator?.keyboard?.lock === "function";
+
+/**
+ * Esc closes a game window; the browser would leave the full screen with it. With the key locked,
+ * a press goes to the game and holding Esc leaves the full screen: the browser keeps that way out.
+ */
+function holdEscape(view, held) {
+	if (!canHoldEscape(view)) return;
+	const { keyboard } = view.navigator;
+	if (!held) keyboard.unlock?.();
+	else
+		keyboard
+			.lock(["Escape"])
+			.catch((error) => console.warn("Video: Esc leaves the full screen", error.message));
+}
+
 /** SetFullscreenMode (SDL20Video.cpp:1078–1103) — transition the host display from a user
  * gesture. This is the browser's analogue of SDL_SetWindowFullscreen, not a port of the driver. */
 export function setCanvasFullscreen(canvas, enabled) {
@@ -21,7 +39,10 @@ export function setCanvasFullscreen(canvas, enabled) {
 			console.warn("Video: fullscreen change is unavailable", enabled);
 			return false;
 		}
-		request.catch((error) => console.warn("Video: fullscreen change refused", error.message));
+		request.then(
+			() => holdEscape(doc?.defaultView, enabled),
+			(error) => console.warn("Video: fullscreen change refused", error.message),
+		);
 		return true;
 	} catch (error) {
 		console.warn("Video: fullscreen change failed", error.message);

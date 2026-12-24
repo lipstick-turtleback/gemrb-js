@@ -43,7 +43,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
 	createTextArea,
@@ -271,7 +271,14 @@ export function closeConfigWindow(svc = {}) {
  * unused control (1..39, both the plain and the 0x10000000-prefixed id) deleted.
  * `usedControls` / `usedPSTControls` name the ids the caller keeps.
  */
-export function prepareBlankWindow(title, introText, usedControls, usedPSTControls, svc = {}) {
+export function prepareBlankWindow(
+	title,
+	introText,
+	usedControls,
+	usedPSTControls,
+	svc = {},
+	onCancel = () => {},
+) {
 	const ids = controlIds(svc);
 	const screenW = svc.getSystemVariable?.(1) ?? 0; // SV_WIDTH
 	const screenH = svc.getSystemVariable?.(2) ?? 0; // SV_HEIGHT
@@ -315,7 +322,7 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 			cancel: ids.cancel,
 			help: null,
 			onClose: () => closeConfigWindow(svc),
-			onCancel: () => {},
+			onCancel,
 		},
 	);
 
@@ -370,32 +377,270 @@ export function parseIniSections(text) {
 	return { sections, values };
 }
 
-/** The descriptions PrepareINIKeyList attaches (GUIOPTExtra.py:120–139). */
-const INI_DESCS = Object.freeze({
-	"Maximum Frame Rate":
-		"Important: this is not drawing FPS! This setting determines how quickly the game ticks its own clock. The default of 30 means 15 ticks per second. This influences effect application, script action execution, walking and in general speeds up or slows down the gameplay.",
-	"Zoom Lock":
-		"Set to 0 to enable zooming in and out with the mouse wheel. Middle button click resets the zoom level.",
-	Cheats: "Toggle the availability of the debug console accessible with ctrl-space and cheat keys.",
-	"Suppress Extra Difficulty Damage": "Scale up enemy damage at higher difficulty levels?",
-	"Maximum HP": "Roll HP on level up or use the maximum the dice allow?",
-	"Heal Party on Rest":
-		"When resting outside, do you want to rest until fully healed? Healing spells will be cast every 8 hours, but this can still make you sleep for hundreds of days. You can fail quests that rely on timers.",
-	Infravision: "Color actors detected by infravision differently?",
-	"3E Thief Sneak Attack":
-		"Use sneak attack damage calculations instead of the backstab multiplier?",
-	"Display Movie Subtitles": "Display subtitles in movies? Same as Display Subtitles.",
-	"Display Subtitles": "Same as Display Movie Subtitles.",
-	"Duplicate Floating Text": "Duplicate any floating text to the message window?",
-	Subtitles:
-		"Print character quotes (from their voice set) to the message window? Otherwise only the audio will play. Can also be used to override the two movie subtitle settings if they are disabled.",
-	"Bored Timeout": "How often do pcs get bored and comment on it or area specifics.",
-	"Hotkeys On Tooltips": "Should button tooltips show their associated hotkey?",
-	"HP Over Head": "Always display PC hitpoints over their heads, not just when pressing TAB?",
-	EnableRollFeedback: "IWD2: the optional detailed feedback on combat and action rolls.",
-	"Strref On": "Debug option to prefix every string with its string reference from dialog.tlk.",
-	DefaultCharGenPointsPool: "IWD2: the starting points to distribute when creating characters.",
+/**
+ * The groups of the hidden options (owner request 2026-12-24, HIDDENOPT-1). Upstream lists
+ * `inimeta.2da` and then every other key of the file under its bare name. The port keeps that list
+ * (`prepareINIKeyList`) and sorts it into these groups. A row has the ini `key`, the `label` shown
+ * and its `help`, which start from GUIOPTExtra.py:120–139. Optional: `min`, the smallest number that
+ * is taken; `also`, a second key with the same meaning; `only`, the games that read the key; and
+ * `onChange`, for a value the engine keeps somewhere else as well.
+ */
+const HIDDEN_GROUPS = Object.freeze([
+	{
+		title: "Game rules",
+		rows: [
+			{
+				key: "Suppress Extra Difficulty Damage",
+				label: "No extra enemy damage",
+				help: "Above Core Rules enemies deal extra damage and give extra experience. Turn this on to play without both.",
+			},
+			{
+				key: "Maximum HP",
+				label: "Best hit points per level",
+				help: "Get the most hit points the dice allow at every new level instead of rolling for them. Below Core Rules this is always so.",
+			},
+			{
+				key: "Heal Party on Rest",
+				label: "Rest until healed",
+				help: "When resting outside, rest until everybody is healed. Healing spells are cast every 8 hours, but this can still take many days, and quests with a time limit can fail.",
+			},
+			{
+				key: "3E Thief Sneak Attack",
+				label: "Third edition backstab",
+				help: "Use the sneak attack damage of the third edition instead of the backstab multiplier.",
+			},
+			{
+				key: "Story Mode",
+				label: "Story mode",
+				help: "Give the party the protections of the story mode, for those who came for the story and not for the fights.",
+			},
+			{
+				key: "DefaultCharGenPointsPool",
+				label: "Points for a new character",
+				help: "The starting points to distribute when creating characters.",
+				only: isIWD2,
+			},
+		],
+	},
+	{
+		title: "View",
+		rows: [
+			{
+				key: "Zoom Lock",
+				label: "Lock the zoom",
+				help: "While this is off, the mouse wheel zooms in and out, and a click with the middle button goes back to the normal size. While it is on, the wheel moves the view.",
+			},
+			{
+				key: "Infravision",
+				label: "Infravision colors",
+				help: "Color the creatures somebody sees with infravision.",
+			},
+			{
+				key: "HP Over Head",
+				label: "Hit points over heads",
+				help: "Always show the hit points of the party over their heads, not just while Tab is held.",
+			},
+			{
+				key: "Critical Hit Screen Shake",
+				label: "Shake on critical hits",
+				help: "Shake the screen when somebody lands a critical hit.",
+			},
+			{
+				key: "Always Run",
+				label: "Always run",
+				help: "Run without being told to.",
+				only: isIWD2,
+			},
+			{
+				key: "Darkvision",
+				label: "Darkvision",
+				help: "Color the creatures somebody sees with darkvision.",
+				only: isIWD2,
+			},
+			{
+				key: "Old Portrait Health",
+				label: "Blood on portraits",
+				help: "Show wounds as blood rising over the portrait, as in the older games.",
+				only: isIWD2,
+			},
+			{
+				key: "Health Bar Settings",
+				label: "Health bars",
+				help: "One bit for each member of the party.",
+				only: isPST,
+			},
+		],
+	},
+	{
+		title: "Text",
+		rows: [
+			{
+				key: "Display Movie Subtitles",
+				also: "Display Subtitles",
+				label: "Movie subtitles",
+				help: "Show subtitles in movies. During a movie the S key turns them on and off.",
+			},
+			{
+				key: "Subtitles",
+				label: "Quotes as text",
+				help: "Print what characters say in their own voice to the message window. This turns on the movie subtitles too.",
+			},
+			{
+				key: "Duplicate Floating Text",
+				label: "Floating text as messages",
+				help: "Repeat the text over heads in the message window, where it can be read again.",
+			},
+			{
+				key: "Hotkeys On Tooltips",
+				label: "Hotkeys on tooltips",
+				help: "Name the hotkey of a button in its tooltip.",
+			},
+			{
+				key: "EnableRollFeedback",
+				label: "Detailed rolls",
+				help: "The optional detailed feedback on combat and action rolls.",
+				only: isIWD2,
+			},
+		],
+	},
+	{
+		title: "Sound",
+		rows: [
+			{
+				key: "Bored Timeout",
+				label: "Idle remarks after",
+				help: "How long the party stands idle before somebody remarks on it, in thirtieths of a second: 3000 is 100 seconds. 0 means never. A new value counts from the next start.",
+			},
+			{
+				key: "Environmental Audio",
+				label: "Echo of the place",
+				help: "Let halls and caves echo.",
+			},
+		],
+	},
+]);
+
+/** The last group. Whatever nothing reads is added to it by name (`NO_EFFECT`). */
+const LEAVE_ALONE = Object.freeze({
+	title: "Better left alone",
+	rows: [
+		{
+			key: "Maximum Frame Rate",
+			label: "Game speed",
+			min: 2, // half of it is the number of ticks a second, and with none the clock stands still
+			help: "This is not drawing FPS! It sets how quickly the game ticks its own clock: 30 means 15 ticks per second. It speeds up or slows down walking, spells, scripts and everything else. A new value counts from the next start.",
+		},
+		{
+			key: "Cheats",
+			label: "Cheat keys and console",
+			help: "The debug console on ctrl-space, and the cheats on ctrl and a letter.",
+			onChange: (svc, value) => svc.EnableCheatKeys?.(value),
+		},
+		{
+			key: "Strref On",
+			label: "Numbers before texts",
+			help: "For debugging: put the number of each text in dialog.tlk before it.",
+		},
+		{
+			key: "Nightmare Mode",
+			label: "Nightmare mode",
+			help: "Turn the running game to the hardest enemies for good. It cannot be turned back, not even here.",
+		},
+		{
+			key: "Translucent Shadows",
+			label: "Translucent shadows",
+			help: "Shadows that let the ground through. The Enhanced Editions turn this on at every start.",
+			only: isAnyEE,
+		},
+	],
 });
+
+/** Settings with a page of their own in the options menu. */
+const ON_PAGES = Object.freeze([
+	"Tooltips",
+	"Mouse Scroll Speed",
+	"Keyboard Scroll Speed",
+	"Difficulty Level",
+	"Always Dither",
+	"Gore",
+	"Weather",
+	"Full Screen",
+	"Volume Ambients",
+	"Volume Movie",
+	"Volume Music",
+	"Volume SFX",
+	"Volume Voices",
+	"Attack Sounds",
+	"Footsteps",
+	"Command Sounds Frequency",
+	"Selection Sounds Frequency",
+	"GUI Feedback Level",
+	"Locator Feedback Level",
+	"Effect Text Level",
+	"Auto Pause State",
+	"Auto Pause Center",
+	"GUIEnhancements",
+]);
+
+/** On the graphics and sound pages of the older games, and without effect in the Enhanced Editions. */
+const ON_CLASSIC_PAGES = Object.freeze([
+	"BitsPerPixel",
+	"Brightness Correction",
+	"Gamma Correction",
+	"SoftBlt",
+	"SoftMirrorBlt",
+	"SoftSrcKeyBlt",
+	"Translucent Shadows",
+	"Music Processing",
+	"Sound Processing",
+]);
+
+/** Nothing in the engine reads these. */
+const NO_EFFECT = Object.freeze(["3D Acceleration", "Debug Mode"]);
+const NO_EFFECT_HELP =
+	"This is left over from the older games. It does nothing here, whatever it is set to.";
+
+/**
+ * PrepareINIKeyList's rows in groups: the game's own rows of each group, whatever the file holds
+ * beyond the known keys, and last what is better left alone. Keys with a page of their own and keys
+ * only other games read are left out.
+ * @param {Array<[string, string, string, string]>} iniKeys what `prepareINIKeyList` returned
+ * @returns {Array<{title: string, rows: Array<object>}>} each row with its `value` and `control`
+ */
+export function groupINIKeys(iniKeys, svc = {}) {
+	const isEE = isAnyEE(svc);
+	const found = new Map(
+		iniKeys.filter(([, control]) => control !== "none").map((keyData) => [keyData[0], keyData]),
+	);
+	const rest = new Map(found);
+	const take = ({ title, rows }) => ({
+		title,
+		rows: rows.flatMap((row) => {
+			if (row.only && !row.only(svc)) return [];
+			const keyData = found.get(row.key);
+			if (!keyData) return [];
+			return [{ ...row, value: keyData[2], control: guessControlType(keyData) }];
+		}),
+	});
+	const byName = (keys, help) =>
+		keys.map((key) => ({ key, label: key, help, idle: true })).filter(({ key }) => rest.has(key));
+	const groups = HIDDEN_GROUPS.map(take);
+	const last = take(LEAVE_ALONE);
+
+	const listed = [...HIDDEN_GROUPS, LEAVE_ALONE].flatMap(({ rows }) => rows);
+	for (const { key, also, only } of listed) {
+		// only IWD2 has the action behind Always Run, so it joins the settings without effect
+		if (!only || only(svc) || key !== "Always Run") rest.delete(key);
+		if (also) rest.delete(also);
+	}
+	for (const key of isEE ? ON_PAGES : [...ON_PAGES, ...ON_CLASSIC_PAGES]) rest.delete(key);
+	const idle = byName([...NO_EFFECT, "Always Run", ...ON_CLASSIC_PAGES], NO_EFFECT_HELP);
+	for (const { key } of idle) rest.delete(key);
+	last.rows.push(...take({ rows: idle }).rows);
+	const other = [...rest.keys()].map((key) => ({ key, label: key, help: "" }));
+	groups.push(take({ title: "Other settings in the file", rows: other }));
+	return [...groups, last].filter(({ rows }) => rows.length > 0);
+}
 
 /**
  * PrepareINIKeyList (GUIOPTExtra.py:107–148): the inimeta.2da rows first, in
@@ -443,11 +688,10 @@ export function prepareINIKeyList(svc = {}) {
 		}
 	}
 
-	const names = coolKeys.map(([cleanKey]) => cleanKey);
-	for (const [desc, text_] of Object.entries(INI_DESCS)) {
-		const at = names.indexOf(desc);
-		if (at !== -1) coolKeys[at][3] = text_;
-	}
+	const helps = new Map(
+		[...HIDDEN_GROUPS, LEAVE_ALONE].flatMap(({ rows }) => rows.map(({ key, help }) => [key, help])),
+	);
+	for (const keyData of coolKeys) keyData[3] = helps.get(keyData[0]) ?? "";
 	return coolKeys;
 }
 
@@ -471,162 +715,204 @@ export function guessControlType(keyData) {
 	return "textedit";
 }
 
-/**
- * AddKeyControls (GUIOPTExtra.py:185–221) — one ini key's row: a right-aligned
- * label button that shows the key and its help on click, plus the value control
- * (checkbox, or a text area standing in for a TextEdit).
- */
-export function addKeyControls(window, keyData, position, offset, introText, svc = {}) {
-	const [key, , value, desc_] = keyData;
-	const controlType = guessControlType(keyData);
-	const firstID = offset.c * 1000 + offset.r;
-	const secondID = offset.c * 10000 + offset.r;
+/** The size of a row: the value control, then the name (HIDDENOPT-1). */
+// The checkbox picture stands low in its frame, and a text area starts at the top of its own.
+const ROW = Object.freeze({
+	H: 25,
+	VALUE_W: 46,
+	GAP: 4,
+	LABEL_W: 250,
+	CHECK_Y: -3,
+	TEXT_X: 6,
+	TEXT_Y: 5,
+});
+const ROW_W = ROW.VALUE_W + ROW.GAP + ROW.LABEL_W;
+const HEADING = new Color(255, 200, 80, 255);
+const MUTED = new Color(140, 140, 140, 255);
 
-	const desc = desc_ === "" ? introText : desc_;
-	const labelW = offset.c === 2 ? 200 : 250;
-	const labelBtn = createButton(window, firstID, position.x, position.y, labelW, 20, svc);
-	if (!labelBtn) {
-		Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: control {} could not be created", firstID);
+/** A line of text of the hidden options: a button without a picture, as upstream uses. */
+function addRowLabel(window, id, x, y, w, text, svc) {
+	const label = createButton(window, id, x, y, w, ROW.H, svc);
+	if (!label) {
+		Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: control {} could not be created", id);
 		return null;
 	}
-	// GUIOPTExtra.py:195–197 — the checkbox must not rebind this aligned label.
-	optBuddyLabel(window, svc, firstID, null, desc, introText);
-	labelBtn.setFlags(ButtonFlags.ALIGN_RIGHT, BitOp.OR);
-	labelBtn.setText(key);
-	const btnFrame = labelBtn.frame;
+	label.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+	label.setFlags(ButtonFlags.ALIGN_LEFT, BitOp.OR);
+	label.setText(text);
+	return label;
+}
 
-	if (controlType === "none") {
-		// just a spacer, a label is enough
-		if (key === "Spacer") labelBtn.setText(null);
-		labelBtn.setState(ButtonState.DISABLED); // tooltip fix
-		return labelBtn;
-	}
-	if (controlType === "checkbox") {
-		const secondCtrl = createButton(
-			window,
-			secondID,
-			btnFrame.x + btnFrame.w + 10,
-			position.y,
-			40,
-			25,
-			svc,
-		);
-		if (!secondCtrl) {
-			Log(
-				LogLevel.ERROR,
-				"GUIOPTExtra",
-				"AddKeyControls: checkbox {} could not be created",
-				secondID,
-			);
-			return labelBtn;
+/**
+ * AddKeyControls (GUIOPTExtra.py:185–221) — one ini key's row: the value control (a checkbox, or a
+ * text area standing in for a TextEdit) and the name. Port deviation (owner request, HIDDENOPT-1):
+ * the value comes first, so the names line up on the left, and pointing at a row shows its help.
+ */
+export function addKeyControls(window, row, position, offset, introText, svc = {}) {
+	const { key, also, value, control, min = 0, onChange } = row;
+	const firstID = offset.c * 1000 + offset.r;
+	const secondID = offset.c * 10000 + offset.r;
+	const desc = row.help || introText;
+	const labelX = position.x + ROW.VALUE_W + ROW.GAP;
+	const label = addRowLabel(window, firstID, labelX, position.y, ROW.LABEL_W, row.label, svc);
+	if (!label) return null;
+	optBuddyLabel(window, svc, firstID, null, desc, introText);
+	label.setFlags(ButtonFlags.ALIGN_LEFT, BitOp.OR); // the buddy call sets the flags anew
+	const help = svc.GetView?.("OPTHELP") ?? svc.getView?.("OPTHELP") ?? null;
+	const showHelp = () => help?.setText(desc);
+	label.setAction(ControlAction.HoverBegin, showHelp);
+	if (row.idle) label.setTextColor(MUTED);
+
+	let valueCtrl;
+	if (control === "checkbox") {
+		const y = position.y + ROW.CHECK_Y;
+		if (!createButton(window, secondID, position.x, y, 40, ROW.H, svc)) {
+			Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: checkbox {} is missing", secondID);
+			return label;
 		}
+		// two keys that mean the same: on when either is on, and one click moves both
+		if (also && svc.getVar?.(also) === 1) svc.setVar?.(key, 1);
 		// GUIOPTControls.OptCheckbox (desc, secondID, None, None, key) — the key owns
 		// the dictionary variable and the generic value 1.
-		return optCheckbox(window, svc, {
+		valueCtrl = optCheckbox(window, svc, {
 			id: secondID,
 			label: null,
 			name: null,
 			help: desc,
 			variable: key,
+			onPress: () => {
+				const now = svc.getVar?.(key) ?? 0;
+				if (also) svc.setVar?.(also, now);
+				onChange?.(svc, now);
+			},
 		});
-	}
-	if (controlType === "textedit") {
+	} else if (control === "textedit") {
 		// fake a TextEdit; replace with a GUIOPTControls method if it ever gets added
-		const secondCtrl = createTextArea(
-			window,
-			secondID,
-			btnFrame.x + btnFrame.w + 10,
-			position.y + 5,
-			50,
-			20,
-			svc.getFont?.("NORMAL") ?? null,
-			svc,
-		);
-		if (!secondCtrl) {
-			Log(
-				LogLevel.ERROR,
-				"GUIOPTExtra",
-				"AddKeyControls: text area {} could not be created",
-				secondID,
-			);
-			return labelBtn;
+		const font = svc.getFont?.("NORMAL") ?? null;
+		const [x, y] = [position.x + ROW.TEXT_X, position.y + ROW.TEXT_Y];
+		const w = ROW.VALUE_W - ROW.TEXT_X;
+		valueCtrl = createTextArea(window, secondID, x, y, w, ROW.H - ROW.TEXT_Y, font, svc);
+		if (!valueCtrl) {
+			Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: text area {} is missing", secondID);
+			return label;
 		}
-		secondCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
-		secondCtrl.setColor(ColorWhitish, TA_COLOR_NORMAL);
-		secondCtrl.setText(value ?? "");
-		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value
-		secondCtrl.setAction(ControlAction.ValueChange, () => {
-			svc.setVar?.(key, Math.trunc(Number(secondCtrl.queryText()) || 0));
+		valueCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
+		valueCtrl.setColor(ColorWhitish, TA_COLOR_NORMAL);
+		valueCtrl.setText(value ?? "");
+		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value. Port deviation
+		// (rule 25, HIDDENOPT-2): upstream stores 0 while the field is empty, and a game speed of 0
+		// stops the clock at the next start. A text that is no usable number leaves the value alone.
+		valueCtrl.setAction(ControlAction.ValueChange, () => {
+			const text = valueCtrl.queryText().trim();
+			const number = Number(text);
+			if (text !== "" && Number.isInteger(number) && number >= min) svc.setVar?.(key, number);
+			else Log(LogLevel.DEBUG, "GUIOPTExtra", "{}: '{}' is not taken as a value", key, text);
 		});
-		return secondCtrl;
+	} else {
+		// GUIOPTExtra.py:202–204 — upstream prints; the port logs (rule 12).
+		Log(
+			LogLevel.WARNING,
+			"GUIOPTExtra",
+			"AddKeyControls: unhandled inimeta.2da control type: {}",
+			control,
+		);
+		return label;
 	}
-	// GUIOPTExtra.py:202–204 — upstream prints; the port logs (rule 12).
-	Log(
-		LogLevel.WARNING,
-		"GUIOPTExtra",
-		"AddKeyControls: unhandled inimeta.2da control type: {}",
-		controlType,
-	);
-	return labelBtn;
+	valueCtrl.setAction(ControlAction.HoverBegin, showHelp);
+	if (control === "checkbox")
+		label.setAction(ControlAction.Click, () => {
+			valueCtrl.doToggle();
+			valueCtrl.performAction();
+		});
+	return valueCtrl;
 }
 
+/** GUIOPTExtra.py:228–234 in the port's words, since its list is no longer the bare file. */
+const HIDDEN_INTRO =
+	"These settings have no page of their own. Point at one to see what it does. Some count only from the next start.";
+
 /**
- * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window: a
- * full-screen two-column list of ini keys built out of the reused autopause
- * window, with the help area moved to the top.
+ * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window, built out of the
+ * reused autopause window with the help area moved to the top. Port deviation (owner request,
+ * HIDDENOPT-1): the keys stand in groups with headings, two groups side by side, and the last group
+ * goes across both columns.
  */
 export function openINIConfigWindow(svc = {}) {
-	const iniKeys = prepareINIKeyList(svc);
+	const groups = groupINIKeys(prepareINIKeyList(svc), svc);
 	const ids = controlIds(svc);
 	const screenW = svc.getSystemVariable?.(1) ?? 0;
-	const iniFile = svc.getSystemVariable?.(SV_INICONF) ?? "";
-	const title = `Detailed configuration from gem-${iniFile}`;
-	const introText = `Here you can change various settings that may otherwise not be exposed in the options window. It's the same as editing the [color=0xff0000]gem-${iniFile}[/color] file directly.\n\nFirst some of the more interesting options are listed, then every other that appears in the file, except for the list of already seen movies. Some may require a restart to truly take effect.`;
+	// A click counts at once, as on every options page. Port deviation (rule 25, HIDDENOPT-3): upstream's
+	// Cancel (GUIOPTExtra.py:90) only closes the window, so what was clicked stayed until the next
+	// start. Here it puts the values back.
+	const shown = groups.flatMap(({ rows }) => rows);
+	const before = new Map(
+		shown
+			.flatMap(({ key, also }) => (also ? [key, also] : [key]))
+			.map((key) => [key, svc.getVar?.(key) ?? 0]),
+	);
+	const putBack = () => {
+		for (const [key, value] of before) svc.setVar?.(key, value);
+		for (const { key, onChange } of shown) onChange?.(svc, before.get(key));
+	};
 	// keep the done and cancel buttons, title label, textarea and associated scrollbar
-	const window = prepareBlankWindow(title, introText, [11, 14, 15, 16], [1, 16, 17], svc);
+	const window = prepareBlankWindow(
+		"Hidden options",
+		HIDDEN_INTRO,
+		[11, 14, 15, 16],
+		[1, 16, 17],
+		svc,
+		putBack,
+	);
 	if (!window) return null;
 
+	viewSetBackground(window, new Color(0, 0, 0, 235)); // the menu below must not show through the rows
+	const middle = Math.trunc(screenW / 2);
+	// GUIOPTExtra.py:246–252 — up to two columns on wide screens
+	const columns =
+		screenW >= 800 ? [middle - ROW_W - 20, middle + 20] : [middle - Math.trunc(ROW_W / 2)];
 	const helpTA = svc.getView?.("OPTHELP") ?? window.getControl(ids.help);
 	if (helpTA) {
-		if (screenW > 800) helpTA.setFrame(new Region(Math.trunc((screenW - 800) / 2), 50, 800, 80));
-		else helpTA.setFrame(new Region(10, 50, screenW - 20, 80));
+		const left = columns.length > 1 ? columns[0] : 10;
+		helpTA.setFrame(new Region(left, 50, screenW - 2 * left, 80));
 		helpTA.scrollTo(new Point(0, 0));
 	}
-
-	const newRowH = 25;
-	const newRowW = 250 + 10 + 50;
-	const topStart = 150; // title + help + gaps
-	const xSingleRowOffset =
-		screenW >= 800
-			? Math.trunc(screenW / 2) - newRowW - 30
-			: Math.trunc(screenW / 2) - Math.trunc((2 * newRowW) / 3);
-	let i = 0;
-	const keyCount = iniKeys.length;
-	let deepestPosition = 0;
-	for (const keyData of iniKeys) {
-		let offset;
-		let position;
-		// GUIOPTExtra.py:246–252 — up to two columns on wide screens
-		if (i > Math.trunc(keyCount / 2) && screenW >= 800) {
-			offset = { c: 2, r: i - Math.trunc(keyCount / 2) };
-			position = { x: Math.trunc(screenW / 2), y: topStart + newRowH * offset.r };
-		} else {
-			offset = { c: 1, r: i };
-			position = { x: xSingleRowOffset, y: topStart + newRowH * offset.r };
+	const rowsUsed = columns.map(() => 0); // names the controls of a column
+	const addHeading = (column, y, title) => {
+		const id = (column + 1) * 1000 + rowsUsed[column]++;
+		const heading = addRowLabel(window, id, columns[column], y, ROW_W, title, svc);
+		heading?.setTextColor(HEADING);
+		heading?.setState(ButtonState.LOCKED);
+	};
+	const addRow = (column, y, row) => {
+		const offset = { c: column + 1, r: rowsUsed[column]++ };
+		addKeyControls(window, row, { x: columns[column], y }, offset, HIDDEN_INTRO, svc);
+	};
+	let y = 140; // title + help + gaps
+	const last = groups.at(-1);
+	for (let i = 0; i < groups.length - 1; i += columns.length) {
+		const band = groups.slice(i, Math.min(i + columns.length, groups.length - 1));
+		for (const [column, { title, rows }] of band.entries()) {
+			addHeading(column, y, title);
+			for (const [index, row] of rows.entries()) addRow(column, y + (index + 1) * ROW.H, row);
 		}
-		if (position.y > deepestPosition) deepestPosition = position.y;
-		addKeyControls(window, keyData, position, offset, introText, svc);
-		i += 1;
+		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1.6) * ROW.H;
+	}
+	if (last) {
+		addHeading(0, y, last.title);
+		const perColumn = Math.ceil(last.rows.length / columns.length);
+		for (const [index, row] of last.rows.entries())
+			addRow(Math.trunc(index / perColumn), y + ((index % perColumn) + 1) * ROW.H, row);
+		y += (perColumn + 1) * ROW.H;
 	}
 
 	// GUIOPTExtra.py:258–269 — the buttons rejoin at the bottom centre; a throwaway
 	// control below them forces the scrollview to resize (a move alone does not).
-	const yDone = deepestPosition + newRowH + 30;
+	const yDone = y + 20;
 	const done = window.getControl(isPST(svc) ? 16 : 11);
 	const btnFrame = done?.frame ?? { w: 0, h: 0 };
-	if (done) setPos(done, Math.trunc(screenW / 2) + 10, yDone);
+	if (done) setPos(done, middle + 10, yDone);
 	const cancel = window.getControl(isPST(svc) ? 17 : 14);
-	if (cancel) setPos(cancel, Math.trunc(screenW / 2) - btnFrame.w - 10, yDone);
+	if (cancel) setPos(cancel, middle - btnFrame.w - 10, yDone);
 	createButton(window, 123, 0, yDone + btnFrame.h + 30, 5, 5, svc);
 
 	window.displayModal(ModalShadow.Gray);

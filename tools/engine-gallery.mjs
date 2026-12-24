@@ -308,12 +308,19 @@ async function photograph(chromium, url, scene, out) {
 	const [width, height] = scene.window;
 	// A profile on disk: a private window would keep the game's saves in memory.
 	const profile = mkdtempSync(join(tmpdir(), "grb-gallery-"));
-	const open = () =>
-		chromium.launchPersistentContext(profile, {
+	const open = async () => {
+		const opened = await chromium.launchPersistentContext(profile, {
 			viewport: { width, height },
 			args: LAUNCH_ARGS,
 			...(scene.film ? { channel: "chrome" } : {}), // it has the hardware video encoder
 		});
+		// The first enemy in sight would pause the game, and a paused world is grey.
+		await opened.addInitScript(() => {
+			if (localStorage.getItem("grb.config.ini") === null)
+				localStorage.setItem("grb.config.ini", "[Game Options]\nAuto Pause State = 0\n");
+		});
+		return opened;
+	};
 	let context = await open();
 	try {
 		let page = context.pages()[0];

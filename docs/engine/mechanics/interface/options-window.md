@@ -67,7 +67,7 @@ a custom handler shows help on entry. Other families show help on a press.
 The depth buddy uses 17205 for its explanation and 18038 for the default.
 Extra options pass literal titles and descriptions directly to the control
 (`GUIOPTExtra.py:195–209,327–333`). Only numeric references go through the string table.
-The hidden-option label keeps its right alignment because the adjacent checkbox has no buddy.
+The [hidden options](#hidden-options-hiddenopt-1) have rows of their own.
 
 ## The sliders' actions
 
@@ -82,6 +82,54 @@ A slider's `OnChange` is an action, and it is the only writer of anything live:
   `Interface::Main` derives the startup step once (`Interface.cpp:996–1013`); after that the store is
   the law, read by `GetMouseScrollSpeed` (`:3546–3549`). The port's row had no action at all and the
   effect came from a name-keyed branch in `setGameplayOption` writing a boot-private shadow (r2147).
+
+**Port deviations (rule 25, EDGESPEED-1, EDGESPEED-2).** The startup step takes the frame rate into
+account and the slider's does not, so touching the slider changed the speed for good: at 60 frames the
+default 15 gave 14 pixels a frame, and 30 once the slider had been moved and put back. The port uses the
+startup rule for both (`changeMouseScrollSpeed`). And at 0 the startup rule still left a step, so the
+edge could not be switched off. Now 0 means no scrolling at the edge (`getEdgeScrollSpeed`), while the
+wheel keeps its speed. The step also counts for a span of time rather than a drawn frame, see
+[edge scrolling](interaction.md). Pinned by `mouse-scroll-speed.test.js`.
+
+## The first settings of the page
+
+The engine's defaults are upstream's `defaults.ini`. The browser page lays its own choice over them for a
+visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request): subtitles
+in movies and for spoken lines, a pause when an enemy appears, a trap is found or somebody dies, an idle
+remark after 100 seconds, tooltips after half a second, zoom with the wheel, music and effects at 50%.
+Whoever has stored settings keeps them. Remarks about a place do not depend on `Bored Timeout`; only the
+idle ones do.
+
+## Hidden options (HIDDENOPT-1)
+
+Upstream lists the rows of `inimeta.2da` and then every other key of the settings file under its bare
+name, 40 and more in one column (`GUIOPTExtra.py:107–284`). **Port deviation (owner request):** the same
+list stands in groups (`groupINIKeys`, `GUIOPTExtra.js`): Game rules, View, Text, Sound. A row has a
+readable name, and pointing at it shows what it does. Keys with a page of their own are left out. A key
+nobody described goes to "Other settings in the file", so none is lost. **Better left alone** comes last,
+across both columns: what can spoil a game or make it hard to follow, and, in grey, what does nothing here.
+
+Two more deviations (rule 25):
+
+- **HIDDENOPT-2.** While a number field was empty, upstream stored 0, and a frame rate of 0 stops the game
+  at the next start. An empty text, a word or a number below the smallest useful one now changes nothing.
+- **HIDDENOPT-3.** Every click counts at once, as on the other pages, and upstream's Cancel only closes the
+  window (`GUIOPTExtra.py:90`). Cancel now puts back the values the window opened with.
+
+Pinned by `r1460-guioptextra.test.js`.
+
+## The options page of the main menu (OPTTITLE-1)
+
+`GUIOPT` window 13 holds two titles: 13, the campaign's, and 15, the game's. Upstream always drops 15 and
+leaves the first picture of 13, "Shadows of Amn", in every campaign. It also puts the picture `STARTOLD`
+behind the page (`bg2/StartOpt.py:14–15`). `bg2/Start2.py:13` leaves that out on BG2:EE, for a reason: there
+the picture has both logos painted in, and the page's title landed on top of them. **Port deviation
+(rule 25):** no `STARTOLD` on BG2:EE; title and emblem follow the campaign's menu behind the page, and
+without one, from the campaign chooser, the game's title stays.
+
+**Port deviation (owner request, VERSPOT-1).** The version text on BG2:EE's three start pages is written in
+`NORMAL`, not in the letters of a window title, and is centred on the window. Upstream measures from the
+screen, so on a wide one the text stood off to the right. Both are pinned by `gui-start.test.js`.
 
 ## The difficulty clamp and the pages that read it
 
@@ -117,7 +165,7 @@ pixels, and the view moves by it on every drawn frame. The options slider covers
 setting is the distance for 1/60 of a second, so 20 means 1200 pixels a second at any frame rate. A
 pressed key starts at a quarter of that speed and reaches all of it after 0.8 seconds; letting go of
 the arrow keys starts the ramp anew. Parts of a pixel are carried to the next frame, and a frame that
-hung counts as 0.1 seconds at most (`GameControl.keyScrollStep`). Pinned by
+hung counts as 0.1 seconds at most (`GameControl.scrollStep`). Pinned by
 [`r1613-gamecontrol-keyscroll.test.js`](../../../../packages/engine/test/r1613-gamecontrol-keyscroll.test.js).
 
 **Port deviation (rule 25, KEYSCROLL-1).** Upstream's `defaults.ini:54` says 64. At 60 frames a second

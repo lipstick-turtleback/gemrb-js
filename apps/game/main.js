@@ -143,6 +143,7 @@ import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import {
+	canHoldEscape,
 	createWebMovieFactory,
 	fitCanvasToStage,
 	setCanvasFullscreen,
@@ -183,6 +184,7 @@ import {
 	mountPopover,
 	mountRangeReadouts,
 	openRefusal,
+	placeStatus,
 	reportBootFailure,
 	setPhase,
 	setStatus,
@@ -214,6 +216,11 @@ for (const [id, on] of [
 		setCanvasFullscreen(canvas, on);
 		canvas.focus();
 	});
+if (canHoldEscape()) {
+	document.getElementById("fullscreen").title =
+		"Fill the whole screen with the game (hold Esc to leave)";
+	document.getElementById("fullscreen-exit").title = "Leave full screen (hold Esc)";
+}
 const frameRateEl = document.getElementById("frame-rate");
 const FRAME_RATE_KEY = "grb.frameRate";
 const showFrameRate = () => document.body.classList.toggle("no-frame-rate", !frameRateEl.checked);
@@ -995,6 +1002,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				: pregame
 					? "New campaign"
 					: "New campaign · provisional fighter (?chargen=0)";
+	/** The status line names the place as the world map does; most interiors have no name there. */
+	async function showPlace() {
+		const caption = eng.getWorldMap(areaName)?.getAreaIndex(areaName).entry?.LocCaptionName;
+		const place = caption === undefined ? "" : await prefetchOrEmpty(caption);
+		setStatus(placeStatus({ place, area: areaName, label: campaignLabel, debug: debugMode }), {
+			title: `${campaignLabel} · ${areaName}`,
+		});
+	}
 	const party = eng.game.pcs;
 	setStatus(`Loading ${areaName}…`);
 
@@ -1056,8 +1071,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (Math.abs(actual - Number(option.value)) > 5)
 			option.textContent = `${option.value}% (${actual}%)`;
 	}
+	let shownScale = 0;
 	const syncZoom = () => {
 		const scale = gc.getScalePercent();
+		if (scale === shownScale) return;
+		shownScale = scale;
 		const preset = [...zoomEl.options].find(
 			(o) => o.dataset.preset !== "0" && engineScale(Number(o.value)) === scale,
 		);
@@ -1082,14 +1100,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		const magnification = Number(zoomEl.value);
 		if (!Number.isFinite(magnification)) return;
 		gc.setScalePercent(Math.round(10000 / magnification), true); // keep the view centre
-		syncZoom();
+		shownScale = 0; // a choice past the engine's limit must show what came of it
 		canvas.focus();
 	};
-	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), {
-		passive: true,
-		signal: keyboard.signal,
-	});
-	syncZoom();
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
 	debugButton.onclick = () => {
@@ -1864,7 +1877,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	drawWorld();
 
 	setPhase("playing");
-	setStatus(`${campaignLabel} · ${areaName}`);
+	await showPlace();
 	mountLab({
 		signal: keyboard.signal,
 		eng,
@@ -1940,7 +1953,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
-			setStatus(`${campaignLabel} · ${areaName}`);
+			await showPlace();
 		} finally {
 			swapping = false;
 		}
@@ -2047,6 +2060,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
 		perf.last = now;
 		perf.frames++;
+		syncZoom(); // the wheel and the middle button zoom too
 		if (now - perf.since >= 1000) {
 			const secs = (now - perf.since) / 1000;
 			if (perf.since)

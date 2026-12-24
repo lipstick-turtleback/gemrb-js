@@ -428,3 +428,12 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-24 · New first settings, and the glow on Tab (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
   - A visitor who chose nothing starts with FSR and the creature outline. Sharp text and lines, soft edges, glow and foot circles are off, music and effects are at 50%. This replaces the choice of 2026-12-23. Choices made earlier stay.
   - Holding Tab shows the glow with its switch off. The page reads the engine's own held state (`GameControl.tabReveal`), so the key, the outlines of doors and containers and the names over heads begin and end together.
+- **2026-12-24 · More first settings, and hidden options one can read (owner request).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page) · [hidden options](mechanics/interface/options-window.md#hidden-options-hiddenopt-1)
+  - The owner chose subtitles, auto-pause, idle remarks, quicker tooltips and wheel zoom for new visitors. They live in the page's own text, so the engine's defaults stay upstream's.
+  - What does nothing in BG2:EE is still listed, in grey and at the end. Leaving it out would look like a lost setting to somebody who compares with the file.
+- **2026-12-24 · The edge scrolls by one rule and by the clock (EDGESPEED-1, EDGESPEED-2, EDGESPEED-3).** [The sliders' actions](mechanics/interface/options-window.md#the-sliders-actions)
+  - This replaces "edge scrolling keeps upstream's steps" in the entry on the arrow keys. The startup rule wins over the slider's, because it is the one every player has seen until they touch the slider.
+- **2026-12-24 · Escape belongs to the game in full screen (owner request, FSESC-1).** [Full screen](mechanics/interface/window-drawing.md)
+  - No page can forbid leaving the full screen, and it should not. The browser's own key lock gives the game the press and keeps the long press as the way out. Where it is missing, nothing changes.
+- **2026-12-24 · A thinner bar, and small things in the menus (owner request, OPTTITLE-1, VERSPOT-1).** [Main menu options](mechanics/interface/options-window.md#the-options-page-of-the-main-menu-opttitle-1)
+  - The bar went from 46 to 36 pixels, and stays taller for fingers. Its groups are divided by lines, each menu opens under its button, and the status line names the place instead of its code. Soft edges moved to the other creature switches in the debug drawer.

@@ -3,17 +3,29 @@
 // the next start (Interface.cpp:432–447, 2384–2425); a page may not write into the game folder, so
 // the same text is kept in browser storage and handed to bootEngine as `config.iniText`.
 
-import { mainLogger, UNHARDCODED_SHARED } from "@grb/engine";
+import { AUTOPAUSE, mainLogger, UNHARDCODED_SHARED } from "@grb/engine";
 
 const CONFIG_KEY = "grb.config.ini";
 /** The key used before the whole file was kept: a JSON object with about 30 of the settings. */
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
 
 /**
- * What the page starts with when nothing was saved yet (owner, 2026-12-24): GemRB's defaults, with
- * music and effects at half its 100. The engine takes every other value from `defaults.ini`.
+ * What the page starts with when nothing was saved yet (owner, 2026-12-24). The engine takes every
+ * other value from GemRB's `defaults.ini`.
  */
-export const FIRST_CONFIG = "[Program Options]\nVolume Music = 50\nVolume SFX = 50\n";
+export const FIRST_CONFIG = `[Program Options]
+Display Movie Subtitles = 1
+Display Subtitles = 1
+Tooltips = 20 ; half a second
+Volume Music = 50
+Volume SFX = 50
+[Game Options]
+Auto Pause State = ${(1 << AUTOPAUSE.DEAD) | (1 << AUTOPAUSE.ENEMY) | (1 << AUTOPAUSE.TRAP)}
+Bored Timeout = 3000 ; GemRB's own value when the key is missing
+Subtitles = 1
+[Graphics]
+Zoom Lock = 0
+`;
 
 /** First line of every text stored since KEYSCROLL-1; a text without it is older. INI comment. */
 const STAMP = "; stored settings, version 2\n";

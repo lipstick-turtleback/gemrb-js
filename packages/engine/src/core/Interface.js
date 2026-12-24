@@ -2617,6 +2617,8 @@ export function getScrollCursorSprite(orient, spriteNum, gamedata) {
 // Interface::mousescrollspd (Interface.h:341) starts at 10; Main replaces it through
 // SetMouseScrollSpeed before the first frame.
 let mouseScrollSpeedValue = 10;
+/** What the step was derived from, and whether the setting is 0 (EDGESPEED-1). */
+const edgeScroll = { capFPS: 0, refreshRate: 0, off: false };
 
 /** SetMouseScrollSpeed (Interface.cpp:3541–3544) — verified, unit-tested (interface-music-sound.test.js). */
 export function setMouseScrollSpeed(speed) {
@@ -2646,7 +2648,33 @@ export function mouseScrollSpeed(speed, capFPS = 0, refreshRate = 0) {
 		value = scrollSpeed(capFPS);
 	}
 	setMouseScrollSpeed(value);
+	Object.assign(edgeScroll, { capFPS, refreshRate, off: speed <= 0 });
 	return mouseScrollSpeedValue;
+}
+
+/**
+ * The options slider's new value. Port deviation (rule 25, EDGESPEED-1): `GemRB.SetMouseScrollSpeed`
+ * stores the bare setting (GUIScript.cpp:11475–11481), without the frame rate Main puts into it, so
+ * touching the slider doubled the speed until the next start. The port derives it the same way twice.
+ */
+export function changeMouseScrollSpeed(speed) {
+	return mouseScrollSpeed(speed, edgeScroll.capFPS, edgeScroll.refreshRate);
+}
+
+/**
+ * The step for the edges of the screen: 0 when the setting is 0 (EDGESPEED-2). Main turns a 0 into
+ * the smallest step (Interface.cpp:1003). GetMouseScrollSpeed keeps that step, because the driver
+ * multiplies the mouse wheel by it (SDL20Video.cpp:933): with 0 the wheel would do nothing at all.
+ */
+export function getEdgeScrollSpeed() {
+	return edgeScroll.off ? 0 : mouseScrollSpeedValue;
+}
+
+/** The length of the frame that step was made for, in milliseconds (EDGESPEED-3). */
+export function getScrollFrameMs() {
+	const { capFPS, refreshRate } = edgeScroll;
+	if (capFPS >= 30) return 1000 / capFPS;
+	return 1000 / (capFPS === 0 && refreshRate > 0 ? refreshRate : 30);
 }
 
 /**

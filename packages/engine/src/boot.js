@@ -123,6 +123,7 @@ import {
 	getCursorSprite,
 	getDictionary,
 	getDraggedItem,
+	getEdgeScrollSpeed,
 	getFogRenderer,
 	getFont,
 	getGlobalScript,
@@ -138,6 +139,7 @@ import {
 	getQuitFlag,
 	getResourceDirectory,
 	getScrollCursorSprite,
+	getScrollFrameMs,
 	getTextFont,
 	getTLKEncoding,
 	getTokenDictionary,
@@ -5057,7 +5059,11 @@ export async function bootEngine({
 				closeCurrentContainer: () => closeCurrentContainer(),
 				getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
 				getDictionary: (name, def) => dictionary.get(name) ?? def,
-				getMouseScrollSpeed,
+				getMouseScrollSpeed: () => {
+					getMouseScrollSpeed(); // derives the step on first use
+					return getEdgeScrollSpeed();
+				},
+				getScrollFrameMs,
 				getMilliseconds,
 				setEventFlag: (flag) => {
 					setEventFlag(flag);

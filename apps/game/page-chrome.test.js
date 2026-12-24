@@ -7,8 +7,11 @@ import {
 	explainFailure,
 	explainSaveRefusal,
 	gameName,
+	mountDebugDrawer,
+	mountPopover,
 	openRefusal,
 	PHASES,
+	placeStatus,
 	reportBootFailure,
 	setPhase,
 	setStatus,
@@ -161,4 +164,100 @@ test("a moved folder and a missing permission have their own words", () => {
 		explainFailure(new Error("other"), "BG2"),
 	].map(({ title }) => title);
 	assert.equal(new Set(titles).size, 3);
+});
+
+/** A page element that takes listeners and remembers who has the focus. */
+function chromePage(t, phase) {
+	const focus = { on: null };
+	const element = (id) =>
+		Object.assign(new EventTarget(), {
+			id,
+			hidden: true,
+			dataset: {},
+			attributes: {},
+			parentElement: new EventTarget(),
+			setAttribute() {},
+			contains: () => false,
+			querySelectorAll: () => [],
+			focus: () => {
+				focus.on = id;
+			},
+		});
+	const elements = new Map(ids.map((id) => [id, element(id)]));
+	const before = ["document", "window", "localStorage"].map((name) => [
+		name,
+		Object.getOwnPropertyDescriptor(globalThis, name),
+	]);
+	const set = (name, value) =>
+		Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+	set(
+		"document",
+		Object.assign(new EventTarget(), {
+			body: { dataset: { phase } },
+			getElementById: (id) => elements.get(id) ?? null,
+		}),
+	);
+	set("window", new EventTarget());
+	set("localStorage", { getItem: () => null, setItem() {} });
+	t.after(() => {
+		for (const [name, own] of before)
+			if (own) Object.defineProperty(globalThis, name, own);
+			else delete globalThis[name];
+	});
+	const send = (target, type, fields = {}) =>
+		target.dispatchEvent(Object.assign(new Event(type), fields));
+	return { focus, get: (id) => elements.get(id), send };
+}
+
+for (const [phase, keys] of [
+	["playing", "view"],
+	["welcome", "settings-toggle"],
+])
+	test(`closing the settings hands the keys to #${keys} (${phase})`, (t) => {
+		const { focus, get, send } = chromePage(t, phase);
+		mountPopover("settings-toggle", "settings-menu");
+		const [toggle, menu] = [get("settings-toggle"), get("settings-menu")];
+		send(toggle, "click");
+		assert.deepEqual([menu.hidden, focus.on], [false, null], "open: the keys stay with it");
+		send(toggle, "click");
+		assert.deepEqual([menu.hidden, focus.on], [true, keys]);
+		focus.on = null;
+		send(toggle, "click");
+		send(toggle.parentElement, "keydown", { key: "Escape" });
+		assert.deepEqual([menu.hidden, focus.on], [true, keys]);
+	});
+
+test("the debug drawer never keeps the game's keys after a mouse click", (t) => {
+	const { focus, get, send } = chromePage(t, "playing");
+	mountDebugDrawer();
+	for (const id of ["debug-toggle", "debug-close"]) {
+		focus.on = null;
+		send(get(id), "click");
+		assert.equal(focus.on, "view", id);
+	}
+	const box = { type: "checkbox", focus: () => assert.fail("the switch keeps the keys") };
+	const tick = (detail) => {
+		focus.on = null;
+		const click = Object.assign(new Event("click"), { detail });
+		Object.defineProperty(click, "target", { value: box });
+		get("debug-drawer").dispatchEvent(click);
+		return focus.on;
+	};
+	assert.equal(tick(1), "view", "ticked with the mouse");
+	assert.equal(tick(0), null, "ticked with the keyboard: Tab goes on from there");
+});
+
+test("the status line names the place, and gives a tester the area's code too", (t) => {
+	const at = { place: "Temple District", area: "AR0900", label: "Saved campaign" };
+	assert.equal(placeStatus(at), "Temple District");
+	assert.equal(placeStatus({ ...at, place: "" }), "Saved campaign", "an interior has no name");
+	assert.equal(
+		placeStatus({ ...at, label: "Test party", debug: true }),
+		"Test party · Temple District · AR0900",
+	);
+	const page = fakePage(t, "playing");
+	setStatus("Temple District", { title: "Saved campaign · AR0900" });
+	assert.equal(page("status").title, "Saved campaign · AR0900");
+	setStatus("Saved");
+	assert.equal(page("status").title, "Saved");
 });

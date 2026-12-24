@@ -29,12 +29,16 @@ export function statusTone(message, progress = null) {
 /**
  * The status line, and the step under the title of the loading screen.
  * @param {string} message
- * @param {{progress?: number|null, tone?: string}} [options] progress runs from 0 to 1
+ * @param {{progress?: number|null, tone?: string, title?: string}} [options] progress runs from
+ *   0 to 1; `title` is shown on hover, or else the message, which the bar may cut off
  */
-export function setStatus(message, { progress = null, tone = statusTone(message, progress) } = {}) {
+export function setStatus(
+	message,
+	{ progress = null, tone = statusTone(message, progress), title = message } = {},
+) {
 	const status = byId("status");
 	status.textContent = message;
-	status.title = message; // full text when the bar truncates it
+	status.title = title;
 	status.dataset.tone = tone;
 	status.dataset.long = String(message.length > 90);
 	byId("loading-step").textContent = message;
@@ -42,6 +46,10 @@ export function setStatus(message, { progress = null, tone = statusTone(message,
 	bar.hidden = progress === null;
 	if (progress !== null) bar.value = progress;
 }
+
+/** What the status line says while playing: the place for a player, its code as well for a tester. */
+export const placeStatus = ({ place, area, label, debug = false }) =>
+	debug ? [label, place, area].filter(Boolean).join(" · ") : place || label;
 
 /** A folder or address names the game; a path such as "/game" does not. */
 export const gameName = (label) => (/^(\/|https?:)/.test(label) || !label ? "your game" : label);
@@ -138,6 +146,11 @@ export function reportBootFailure(error, label) {
 	setPhase("error");
 }
 
+/** The keys go back to the game: Space would press the button again instead of pausing. */
+function backToGame(button) {
+	(gameOnScreen() ? byId("view") : button).focus({ preventScroll: true });
+}
+
 /** A button and its popover. Closes on Escape, focus leaving, an outside click or a second press. */
 export function mountPopover(toggleId, menuId) {
 	const menu = byId(menuId);
@@ -150,7 +163,10 @@ export function mountPopover(toggleId, menuId) {
 		menu.hidden = !open;
 		toggle.setAttribute("aria-expanded", String(open));
 	};
-	toggle.addEventListener("click", () => setOpen(menu.hidden));
+	toggle.addEventListener("click", () => {
+		setOpen(menu.hidden);
+		if (menu.hidden) backToGame(toggle);
+	});
 	menu.addEventListener("click", (e) => {
 		if (e.target.closest("button")) setOpen(false); // a command was chosen
 	});
@@ -163,7 +179,7 @@ export function mountPopover(toggleId, menuId) {
 	toggle.parentElement.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && !menu.hidden) {
 			setOpen(false);
-			toggle.focus();
+			backToGame(toggle);
 		}
 		e.stopPropagation(); // keep game hotkeys out of the popover's controls
 	});
@@ -231,13 +247,20 @@ export function mountDebugDrawer() {
 		st = { ...st, ...patch };
 		apply();
 	};
-	toggle.addEventListener("click", () => set({ open: !st.open }));
+	toggle.addEventListener("click", () => {
+		set({ open: !st.open });
+		backToGame(toggle);
+	});
 	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
 	// so the choice persists like a manual one.
 	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
 	byId("debug-close")?.addEventListener("click", () => {
 		set({ open: false });
-		toggle.focus();
+		backToGame(toggle);
+	});
+	// A switch ticked with the mouse gives the keys back too; ticked with the keyboard it keeps them.
+	drawer.addEventListener("click", (e) => {
+		if (e.detail > 0 && e.target.type === "checkbox") backToGame(e.target);
 	});
 	for (const [i, b] of tabs.entries()) {
 		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));

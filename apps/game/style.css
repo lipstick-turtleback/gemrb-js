@@ -22,7 +22,8 @@
 	--warn: #e0b35a;
 	--err: #ff9d8a;
 	--radius: 7px;
-	--bar-h: 46px;
+	--bar-h: 36px;
+	--bar-button: 28px;
 	--shadow: 0 16px 40px rgb(0 0 0 / 0.55);
 	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 	--display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -185,21 +186,25 @@ input[type="range"] {
 	z-index: 20;
 	display: flex;
 	align-items: center;
-	gap: 6px 14px;
+	gap: 4px 10px;
 	min-height: var(--bar-h);
-	padding: 6px 10px 6px 14px;
+	padding: 0 6px 0 12px;
 	background: var(--bar);
 	border-bottom: 1px solid var(--line);
 }
 .brand {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 7px;
 	color: var(--accent);
+}
+.brand svg {
+	width: 18px;
+	height: 18px;
 }
 h1 {
 	margin: 0;
-	font-size: 15px;
+	font-size: 14px;
 	font-weight: 700;
 	letter-spacing: -0.2px;
 	white-space: nowrap;
@@ -215,6 +220,12 @@ h1 span {
 	align-items: center;
 	gap: 2px;
 }
+/* A thin line between the name, the game's buttons and what the game says. */
+.toolbar.in-game {
+	padding: 0 8px;
+	border: solid var(--line);
+	border-width: 0 1px;
+}
 .tools {
 	margin-left: auto;
 }
@@ -222,13 +233,14 @@ h1 span {
 .menu > button {
 	display: inline-flex;
 	align-items: center;
-	gap: 7px;
-	height: 34px;
-	padding: 0 11px;
+	gap: 6px;
+	height: var(--bar-button);
+	padding: 0 9px;
 	font-weight: 500;
+	white-space: nowrap;
 	background: transparent;
 	border: 0;
-	border-radius: var(--radius);
+	border-radius: 6px;
 	transition: background-color 0.12s;
 }
 .toolbar > button:hover:not(:disabled),
@@ -244,8 +256,12 @@ h1 span {
 	background: var(--raised);
 }
 #game-toggle {
-	gap: 3px;
-	padding-right: 6px;
+	gap: 2px;
+	padding-right: 5px;
+}
+#topbar :is(.toolbar > button, .menu > button) .ico {
+	width: 16px;
+	height: 16px;
 }
 
 #status {
@@ -325,10 +341,14 @@ h1 span {
 }
 
 /* ───────────── popovers ───────────── */
+/* Each opens under its own button. */
+.menu {
+	position: relative;
+}
 .popover {
 	position: absolute;
-	top: calc(100% + 6px);
-	right: 10px;
+	top: calc(100% + 8px);
+	right: 0;
 	z-index: 30;
 	width: 330px;
 	max-width: calc(100vw - 20px);
@@ -351,7 +371,7 @@ h1 span {
 	grid-template-columns: 58px minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 10px;
-	min-height: 40px;
+	min-height: 38px;
 	font-size: 13px;
 }
 .popover .row select {
@@ -365,7 +385,7 @@ h1 span {
 }
 .commands {
 	right: auto;
-	left: 10px;
+	left: 0;
 	width: 320px;
 	padding: 6px;
 }
@@ -830,13 +850,24 @@ h1 span {
 		clip-path: inset(50%);
 	}
 }
-@media (max-width: 640px) {
-	#topbar {
-		flex-wrap: wrap;
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+	:root {
+		--bar-h: 46px;
+		--bar-button: 40px;
 	}
-	#status {
-		order: 3;
-		flex-basis: 100%;
+}
+@media (max-width: 640px) {
+	/* too narrow to hang under a button: the menus take the window's edges */
+	.menu {
+		position: static;
+	}
+	.popover {
+		top: 100%;
+		right: 10px;
+	}
+	.commands {
+		left: 10px;
 	}
 	[data-phase="menu"] h1,
 	[data-phase="playing"] h1,
@@ -858,6 +889,20 @@ h1 span {
 	}
 	.choices button {
 		width: 100%;
+	}
+}
+/* On a phone what the game says gets a line of its own. */
+@media (max-width: 480px) {
+	#topbar {
+		flex-wrap: wrap;
+		padding-block: 4px;
+	}
+	#status {
+		order: 3;
+		flex-basis: 100%;
+	}
+	.toolbar.in-game {
+		border-right: 0;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

@@ -131,7 +131,7 @@ test("W10-GUISB-5: the farsight map binds ShowMapNotes to REVEAL_MAP, the journa
 test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseScrollSpeed", async () => {
 	const { logger } = makeLog();
 	const eng = await bootEngine({ filesystem: idsFixture(), logger });
-	// Interface::SetMouseScrollSpeed (Interface.cpp:3541–3547) stores speed * 2 and
+	// Interface::SetMouseScrollSpeed (Interface.cpp:3541–3547) stores the step * 2 and
 	// GetMouseScrollSpeed returns it; the GUIOPT slider's OnChange writes the option
 	// through svc.setOption (GUIOPTControls.js:47–50), which is this method.
 	// `Interface::Main` derives the startup step once (Interface.cpp:996–1013) and the canonical
@@ -144,7 +144,8 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 	eng.setGameplayOption("Mouse Scroll Speed", 40);
 	assert.equal(eng.getMouseScrollSpeed(), derived, "a dictionary write does not move the store");
 	eng.guiScriptSvc().SetMouseScrollSpeed(40);
-	assert.equal(eng.getMouseScrollSpeed(), 80, "SetMouseScrollSpeed does (Interface.cpp:3541–3544)");
+	// EDGESPEED-1: the step is derived as at the start; without a known frame rate that is speed + 1
+	assert.equal(eng.getMouseScrollSpeed(), 82, "SetMouseScrollSpeed does (Interface.cpp:996–1013)");
 
 	// GUIOPT-level: the slider really carries a ValueChange action, and moving it
 	// writes the option through svc.setOption (GUIOPTControls.js:47–50).
@@ -201,8 +202,8 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 	);
 	assert.equal(
 		eng.getMouseScrollSpeed(),
-		50,
-		"and the engine's scroll speed follows (Interface.cpp:3541–3544)",
+		52,
+		"and the engine's scroll speed follows, (25 + 1) * 2 at an unknown frame rate",
 	);
 	assert.notEqual(eng.getMouseScrollSpeed(), initial);
 });

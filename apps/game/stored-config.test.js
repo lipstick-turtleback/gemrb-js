@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, SK } from "@grb/engine";
+import { AUTOPAUSE, bootEngine, SK } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
@@ -39,6 +39,19 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(first.dictionary.get("Volume Music"), 50);
 	assert.equal(first.dictionary.get("Volume SFX"), 50);
 	assert.equal(first.dictionary.get("Volume Voices"), 100, "the rest is GemRB's");
+	const firstSettings = {
+		"Display Movie Subtitles": 1,
+		"Display Subtitles": 1,
+		Subtitles: 1,
+		Tooltips: 20,
+		"Bored Timeout": 3000,
+		"Zoom Lock": 0,
+	};
+	for (const [key, value] of Object.entries(firstSettings))
+		assert.equal(first.dictionary.get(key), value, key);
+	const paused = first.dictionary.get("Auto Pause State");
+	const reasons = Object.keys(AUTOPAUSE).filter((name) => paused & (1 << AUTOPAUSE[name]));
+	assert.deepEqual(reasons, ["DEAD", "ENEMY", "TRAP"]);
 	assert.equal(first.dictionary.get("Maximum HP"), 0);
 	// DIFFSTART-1: a game nobody has configured starts at Core Rules, not at the easiest level.
 	assert.equal(first.game.difficulty, 2);
@@ -57,6 +70,7 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(second.game.difficulty, 4);
 	const gc = second.control;
 	gc.scrollKeysActive = SK.RIGHT;
+	assert.equal(gc.services.getDictionary("Zoom Lock", 1), 0, "the wheel zooms");
 	gc.applyKeyScrolling();
 	assert.equal(gc.vpVector.x, 35, "the arrow keys move by the stored speed (KEYSCROLL-1)");
 	assert.equal(second.dictionary.get("HP Over Head"), 0, "an untouched setting keeps its default");
