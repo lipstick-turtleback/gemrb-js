@@ -1,7 +1,7 @@
-// Doubles pictures with a small neural network on a canvas of its own, a step at a time, so that the
-// game keeps its pace (owner request 2026-12-24; docs/engine/mechanics/presentation/rendering.md § Window art).
+// Doubles window art and creature frames with a small neural network on a canvas of its own, a step at a
+// time, so that the game keeps its pace (owner request 2026-12-24;
+// docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { spread } from "./neural-frames.js";
 import { compileShader } from "./shader-post.js";
 import { LAYERS } from "./shaders/cnn-x2-l.js";
 
@@ -9,6 +9,51 @@ import { LAYERS } from "./shaders/cnn-x2-l.js";
 export const REACH = LAYERS.length + 1;
 /** Pixels the graphics card works on for one drawn picture: a whole window takes five of them. */
 const PIXELS_A_PICTURE = 700_000;
+
+/**
+ * A frame's colours on an opaque ground with `border` more pixels around, the colours of its rim
+ * carried outwards, so that the shader never mixes in the black behind clear pixels.
+ */
+export function spread(rgba, w, h, border = REACH, rounds = REACH) {
+	const W = w + 2 * border;
+	const H = h + 2 * border;
+	const out = new Uint8Array(W * H * 4);
+	const ring = new Uint8Array(W * H); // 1 in the figure, then the round that filled the pixel
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const i = (y * w + x) * 4;
+			if (!rgba[i + 3]) continue;
+			const o = (y + border) * W + x + border;
+			ring[o] = 1;
+			for (let c = 0; c < 3; c++) out[o * 4 + c] = rgba[i + c];
+		}
+	for (let round = 1; round <= rounds; round++)
+		for (let y = 0; y < H; y++)
+			for (let x = 0; x < W; x++) {
+				const o = y * W + x;
+				if (ring[o]) continue;
+				let r = 0;
+				let g = 0;
+				let b = 0;
+				let n = 0;
+				for (let yy = Math.max(0, y - 1); yy <= Math.min(H - 1, y + 1); yy++)
+					for (let xx = Math.max(0, x - 1); xx <= Math.min(W - 1, x + 1); xx++) {
+						const q = yy * W + xx;
+						if (!ring[q] || ring[q] > round) continue;
+						r += out[q * 4];
+						g += out[q * 4 + 1];
+						b += out[q * 4 + 2];
+						n++;
+					}
+				if (!n) continue;
+				ring[o] = round + 1;
+				out[o * 4] = r / n;
+				out[o * 4 + 1] = g / n;
+				out[o * 4 + 2] = b / n;
+			}
+	for (let i = 3; i < out.length; i += 4) out[i] = 255;
+	return { pixels: out, w: W, h: H };
+}
 
 const VERTEX = `#version 300 es
 void main() {
@@ -94,8 +139,8 @@ function createRunner(log) {
 			gl.uniform1i(gl.getUniformLocation(made, input), unit);
 		return made;
 	};
-	const layers = LAYERS.map((pictures, i) => program(layerSource(pictures), `window-art-${i}`));
-	const last = program(LAST, "window-art-last");
+	const layers = LAYERS.map((pictures, i) => program(layerSource(pictures), `doubler-${i}`));
+	const last = program(LAST, "doubler-last");
 	const target = gl.createFramebuffer();
 	const texture = (w, h, format, pixels = null) => {
 		const made = gl.createTexture();
@@ -207,8 +252,8 @@ export function join(colours, mask) {
 }
 
 /**
- * How window art is enlarged. The answer starts a picture and gives a function to ask for it: a step of
- * the work, or none when this drawn picture has had its share.
+ * The answer starts a picture and gives a function to ask for it, which goes on with the work as far as
+ * this drawn picture's share allows. When the network cannot run, `log` hears why, once.
  * @param {{picture: number}} clock a number that is new for each drawn picture (createFrameBudget)
  * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} null: later; undefined: never
  */
@@ -223,7 +268,7 @@ export function createDoubler(log, clock, create = createRunner) {
 			return work();
 		} catch (error) {
 			broken = true;
-			log(`window art stays as it is: ${error.message}`);
+			log(error.message);
 			return undefined;
 		}
 	};
@@ -240,15 +285,21 @@ export function createDoubler(log, clock, create = createRunner) {
 			const ground = spread(rgba, w, h, 0, REACH).pixels;
 			return [ground, opacity(rgba)].map((pixels) => runner.begin(pixels, w, h));
 		});
+		/** Is every step of it done? */
+		const work = () => {
+			// bound: each step takes the job one of its few layers further
+			for (const job of jobs)
+				while (!job.drawn) {
+					if (!may(job.pixels)) return false;
+					job.step();
+				}
+			return true;
+		};
+		attempt(work);
 		const done = [];
 		return () =>
 			attempt(() => {
-				// bound: each step takes the job one of its few layers further
-				for (const job of jobs)
-					while (!job.drawn) {
-						if (!may(job.pixels)) return null;
-						job.step();
-					}
+				if (!work()) return null;
 				for (const [i, job] of jobs.entries()) {
 					done[i] ??= job.result();
 					if (!done[i]) return null;

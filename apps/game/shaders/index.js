@@ -16,9 +16,6 @@ import fsrEasu from "./fsr-easu.glsl.js";
 import fsrRcas from "./fsr-rcas.glsl.js";
 import { DOUBLE, SHOWN } from "./game-pixels.glsl.js";
 import { GSR } from "./gsr.glsl.js";
-import jinc2CshiftRgb from "./jinc2-cshift-rgb.glsl.js";
-import nnedi3Pass1 from "./nnedi3-nns16-pass1-rgb.glsl.js";
-import nnedi3Pass2 from "./nnedi3-nns16-pass2-rgb.glsl.js";
 import sharpBilinearSimple from "./sharp-bilinear-simple.glsl.js";
 
 const GH = "https://github.com/libretro/glsl-shaders/blob/master";
@@ -58,11 +55,10 @@ const linear = (source, scale = "viewport") => ({
 // every candidate compiled as GLSL ES 3.00 and was compared at device-pixel resolution.
 // Dropped: CRT-geom (its curvature bends the picture), Jinc2 (dark halos round text),
 // SABR (no visible gain), xBR-lv2/CRT-Hyllian (do not compile as ES 3.00), and
-// Pixellate/Scanline (superseded by sharp-bilinear and the flat CRTs). NNEDI3's two
-// neural passes are LGPL-3.0-or-later, shipped by owner decision (2026-12-19); they enlarge creature
-// frames now, and the moving picture has a network that is faster and closer to the truth.
-// Dropped later (2026-12-24): CRT-Guest (owner), and adaptive sharpen, which took ten times as long
-// as FSR and left the pixels as blocks. FSR sharpens too.
+// Pixellate/Scanline (superseded by sharp-bilinear and the flat CRTs).
+// Dropped later (2026-12-24): CRT-Guest (owner); adaptive sharpen, which took ten times as long
+// as FSR and left the pixels as blocks (FSR sharpens too); and NNEDI3, for a network that is faster
+// and closer to the truth.
 
 /** A small network that doubles the picture: its steps keep the size of the game's picture. */
 const network = ({ CONV_1, CONV_2, CONV_3 }) => [
@@ -131,13 +127,6 @@ export const shaderRegistry = [
 		passes: [nearest(xbrz5)],
 		gamePixels: "detail",
 	},
-];
-
-/** The whole network for one still picture at a time, with the pass that puts its half pixel right. */
-export const STILL_NNEDI3 = [
-	nearest(nnedi3Pass1, { x: 1, y: 2 }),
-	nearest(nnedi3Pass2, { x: 2, y: 1 }),
-	nearest(jinc2CshiftRgb, "source"),
 ];
 
 /**

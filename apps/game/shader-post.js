@@ -30,7 +30,7 @@ export function postOutputSize(source, display) {
 // One triangle strip; TexCoord (0,0) is the bottom-left of the sampled image (the
 // source canvas is uploaded with UNPACK_FLIP_Y_WEBGL so both canvas and FBO textures
 // share GL orientation).
-export const QUAD = new Float32Array([
+const QUAD = new Float32Array([
 	-1,
 	-1,
 	0,
@@ -97,7 +97,7 @@ const MORE_INPUTS = { Fine: 1, Gathered: 2, First: 3 };
  * locations (the input sampler is `decal` in classic glsl-shaders, `Texture` in the
  * newer ones, `s_p` in Hyllian's).
  */
-export function compilePass(gl, spec, log) {
+function compilePass(gl, spec, log) {
 	const { source, name } = spec;
 	const parsed = parseLibretroShader(source);
 	const vs = compileShader(gl, gl.VERTEX_SHADER, parsed.vertexSource, `${name}#vertex`, log);
@@ -166,7 +166,7 @@ export function compilePass(gl, spec, log) {
  * Draw one pass over the whole target: QUAD is the bound array buffer, `input` the bound texture's size.
  * @param {Record<string, number>} values parameters that differ from the shader's own
  */
-export function drawPass(gl, pass, input, output, values, frameCount = 1) {
+function drawPass(gl, pass, input, output, values, frameCount = 1) {
 	gl.viewport(0, 0, output.w, output.h);
 	gl.useProgram(pass.program);
 	const stride = 40;

@@ -137,12 +137,6 @@ describe("shader registry", () => {
 		assert.equal(passes[0].filter, "linear");
 	});
 
-	it("a creature frame that is kept gets the whole NNEDI3", async () => {
-		const { STILL_NNEDI3 } = await import("./shaders/index.js");
-		assert.equal(STILL_NNEDI3.length, 3);
-		for (const { source } of STILL_NNEDI3.slice(0, 2)) assert.ok(source.includes("nnedi3(2)"));
-	});
-
 	it("both tube screens get the game's own pixels: their lines are its rows", async () => {
 		const { resolveShader } = await import("./shaders/index.js");
 		for (const name of ["crt-aperture", "crt-lottes"])

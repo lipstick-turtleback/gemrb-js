@@ -4,9 +4,9 @@
 // its enlarged twin is there. Letters, creatures and the world are drawn by other calls.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@grb/engine";
+import { createDoubler } from "./doubler.js";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
-import { createDoubler } from "./window-art-network.js";
 
 /** Pixels of the originals kept, about five whole windows; each takes 36 bytes with its twin. */
 const KEPT_PIXELS = 3_000_000;
@@ -40,7 +40,7 @@ export function contentName({ pixels, Frame: { w, h } }) {
  */
 export function installWindowArt(video, choice, arrived, parts = {}) {
 	const budget = createFrameBudget();
-	const log = (msg) => mainLogger.warning("WindowArt", "{}", msg);
+	const log = (why) => mainLogger.warning("WindowArt", "window art stays as it is: {}", why);
 	const scale = parts.scale ?? createDoubler(log, budget);
 	const art = createFineFrames(video, {
 		scale,

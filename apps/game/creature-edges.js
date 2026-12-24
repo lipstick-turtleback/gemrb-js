@@ -306,7 +306,8 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	const lines = createPictures(video, outlinePicture, KEPT_LINES, budget);
 	let refused = false;
 	// With more than one real pixel for each of the game's, enlarged frames can use them.
-	const scale = createNeuralScale((msg) => mainLogger.warning("CreatureEdges", "{}", msg));
+	const log = (msg) => mainLogger.warning("CreatureEdges", "{}", msg);
+	const scale = createNeuralScale(log, budget);
 	const fine = createFineFrames(video, { scale, budget });
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;

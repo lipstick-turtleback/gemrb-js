@@ -206,10 +206,14 @@ Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js
   **Sharp text and lines** does, and either one works without the other and at once. Whoever had the enlarged frames
   before, through soft edges and sharp text together, keeps them.
 
-- Each frame is enlarged once, shortly before it is first shown. The colors come from NNEDI3, the small neural network the
-  page also offers as a filter for the whole picture. It runs on a canvas of its own, whatever that filter is.
-- NNEDI3 knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried four
+- Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
+  enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
+- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried five
   pixels outwards, which is as far as it looks.
+- 180 real frames from six places were halved and enlarged again, and only the figures' own pixels compared. Plain
+  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. Both
+  networks take about a millisecond of the game's time for a frame. So Anime4K, a little crisper, replaced NNEDI3
+  (owner's idea, 2026-12-24).
 - The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
   corner form a slope, the corner takes the color from across it. Transparency counts as a color.
 - Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
@@ -274,7 +278,7 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
   seconds after it is first opened. Opened again, it is there at once: twins are found by what the picture shows, since a
   window reads its art anew each time.
 - The network is `Anime4K_Upscale_CNN_x2_L`, four layers of eight and twelve values (`apps/game/shaders/cnn-x2-l.js`). It runs
-  on a canvas of its own, one layer of a whole window for each drawn picture (`window-art-network.js`), so the game does not
+  on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does not
   stop. Its results match the original program's to 1 of 255.
 - What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
 - Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
@@ -410,7 +414,7 @@ originals (brightness; more dB is closer):
 
 FSR sharpens beyond the original, which costs it here and is what people like about it. The network was trained on
 3D game graphics, and this art is rendered 3D. It was the closest in every one of the seven, and it takes about a third
-less time than NNEDI3, so it took NNEDI3's place. Creature frames keep NNEDI3 (`STILL_NNEDI3`), once for each frame.
+less time than NNEDI3, so it took NNEDI3's place.
 
 The network's values go below zero, so its passes draw into half floats (`float`, which needs
 `EXT_color_buffer_float`). A browser without that shows the plain picture, and the log says why. The first step
@@ -420,9 +424,7 @@ Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and l
 too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
 because it gave no visible gain. A stored choice of a dropped filter becomes the first
 one, the CRT aperture grille (owner, 2026-12-24).
-NNEDI3's two neural passes are LGPL-3.0-or-later, shipped by owner decision
-(2026-12-19), so a build that includes them is distributed under GPL-3.0 terms (README
-credits). Pinned by `apps/game/shader-post.test.js` and
+Pinned by `apps/game/shader-post.test.js` and
 `apps/game/shader-lib.test.js`.
 
 **Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of

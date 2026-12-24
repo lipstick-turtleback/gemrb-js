@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
 import { LAYERS } from "./shaders/cnn-x2-l.js";
 import { contentName, installWindowArt } from "./window-art.js";
-import { createDoubler, isOpaque, join, layerSource, opacity } from "./window-art-network.js";
 
 const paint = (w, h, color, format = PixelFormat.rgba32Bit()) => {
 	const pixels = new Uint8Array(w * h * 4);
@@ -191,5 +191,5 @@ test("without a graphics card for it the art stays as it is, and it is said once
 	const art = new Uint8Array(16).fill(255);
 	assert.equal(scale(art, 2, 2)(), undefined);
 	assert.equal(scale(art, 2, 2)(), undefined);
-	assert.deepEqual(said, ["window art stays as it is: no card"]);
+	assert.deepEqual(said, ["no card"]);
 });

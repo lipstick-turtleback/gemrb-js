@@ -473,3 +473,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - It has its own switch, on at first: it costs no time once a window is open, and the game can be played while it works.
   - The networks trained on photos lost to those trained on drawings, against expectation: they stay soft, and a whole window needs over a gigabyte of graphics memory.
   - Twins are found by their content, not by the sprite, because each opening of a window decodes its art again.
+- **2026-12-24 · Creature frames use the window art's network; NNEDI3 is gone (owner's idea).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+  - On 180 real frames both are equally close to the truth and equally fast. Anime4K CNN L keeps more of the detail: skin, claws and hems are crisper. The outline still comes from xBR.
+  - With NNEDI3 went its LGPL-3.0 passes, so a build is under GPL-2.0-or-later as a whole again, and 40 KB of numbers.
