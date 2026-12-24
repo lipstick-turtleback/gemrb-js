@@ -139,7 +139,7 @@ GemRB's own `SPHOLYMT`. A record that chooses its blending keeps it. Test:
 
 `Actor::PlayDamageAnimation` (`Actor.cpp:2432–2502`) shows a flash on whoever is hurt. Upstream takes the pictures and a color
 gradient from its own `damage.2da`. Port deviation (rule 25; DMGTYPES-1): where the game has `dmgtypes.2da`, as the Enhanced
-Edition does, that table decides (IESDP: `ANIMATION1` for the hit, `ANIMATION2` for what lingers). BG2:EE names `FIREH` for
+Edition does, that table decides (IESDP `files/2da/2da_bgee/dmgtypes.htm`: column ANIMATION1 for the hit, ANIMATION2 for what lingers). BG2:EE names `FIREH` for
 fire and `COLDH` for cold and nothing for the other kinds. Upstream's fire put a gradient over the hottest colors of the
 flame, which turned grey with black edges, and laid up to three equal flames on one spot, which added up to white. Blood
 is not in that table and stays as upstream has it.
@@ -168,7 +168,7 @@ Tests: [`effect-height.test.js`](../../../../packages/engine/test/effect-height.
 ### The sparks of a projectile
 
 A record with sparking flag 1 leaves ten sparks at every step of its way (`Projectile.cpp:2019`), in one of the twelve colors of
-`sprklclr.2da`, five shades each. Port deviation (rule 25; SPARKTRAIL-1), against `Particles.cpp` and `Map.cpp:3330–3380`:
+`sprklclr.2da`, five shades each. Port deviation (rule 25; SPARKTRAIL-1), against `Particles.cpp` and `Map.cpp:3330–3384`:
 
 - They start at the projectile. Upstream mixes up a place on the screen with one on the map, so the trail hung as far away as
   the view was scrolled, and it stands beside the middle of its column.

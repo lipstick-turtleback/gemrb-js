@@ -176,7 +176,7 @@ driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
 `plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
 `PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
 sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
-`EventMgr.createKeyEvent`, `SDL20Video.js:820`). Gamepads come from `sdl-gamepad`, pumped by
+`EventMgr.createKeyEvent`, `SDL20Video.js:815`). Gamepads come from `sdl-gamepad`, pumped by
 `SDL_PumpEvents`.
 There is no other input path: the round-206 `InputService` (r2323) and the DOM key
 translation of the retired drivers (r2324) are gone.

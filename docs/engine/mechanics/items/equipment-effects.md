@@ -287,7 +287,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4822–4825`, the 6/7/8 cases at `:4728–4740`), so the flip
+  (`Actor.js:4844–4847`, the 6/7/8 cases at `:4728–4740`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
   `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
   (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -354,7 +354,7 @@ the host shows the effect with; every other mode is proven by synthetic
 records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
-engine state and is consumed by the effect pass (`Actor.js:4052–4060`), and
+engine state and is consumed by the effect pass (`Actor.js:4074–4082`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:614,:636`).
 
@@ -432,9 +432,9 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1627, 6998`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5733`)
+  (`Actor.js:1649, 7035`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5743`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4501–4604`, `Rest.js:39`, `ScriptLinks.js:396–398`)
+  The HP paths that already folded (`Actor.js:4523–4626`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).
@@ -597,7 +597,7 @@ synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:4052–4060`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+suppression (`Actor.js:4074–4082`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
 engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
 Constitution-modifier copy of itself directly. The
 `STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

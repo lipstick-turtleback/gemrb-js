@@ -270,7 +270,7 @@ test("The item description window dispatches special uses in the upstream order 
 			made.push(id);
 			return win;
 		},
-		getString: (ref) => `str${ref}`,
+		getString: (ref) => `Str${ref}`,
 		getSpell: () => ({ SpellLevel: 3 }),
 		// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415): the intmod columns for INT 18.
 		GetAbilityBonus: (_stat, column) => (column === 1 ? 11 : 18),
@@ -326,14 +326,14 @@ test("The item description window dispatches special uses in the upstream order 
 	assert.deepEqual(packs.at(-1), [5, "GUIINV"]);
 	// control 9 carries the Read strref (17104); ItemPress (:363–368) reads, then closes
 	const use = windows[5].getControl(9);
-	assert.equal(use.text, "str17104");
+	assert.equal(use.text, "Str17104");
 	use.fn();
 	assert.equal(press.unequipped, 14);
 	assert.deepEqual(press.removed, [14, 1]);
 	assert.equal(press.sound, "GAM_44"); // success sound
 	assert.equal(made.at(-1), 7); // the error window
-	assert.equal(windows[7].getControl(3).text, "str10830");
-	assert.equal(windows[7].getControl(0).text, "str11973");
+	assert.equal(windows[7].getControl(3).text, "Str10830");
+	assert.equal(windows[7].getControl(0).text, "Str11973");
 
 	// a full book answers the BG2 "full" strref and the failure sound. The limit is the intmod
 	// column (GemRB.GetAbilityBonus, GUIScript.cpp:10373–10415), not an actor method (r2208).
@@ -342,7 +342,7 @@ test("The item description window dispatches special uses in the upstream order 
 	openItemInfoWindow(svc, { value: 4 }, false);
 	windows[5].getControl(9).fn();
 	assert.equal(press.sound, "EFF_M10");
-	assert.equal(windows[7].getControl(3).text, "str32097");
+	assert.equal(windows[7].getControl(3).text, "Str32097");
 	resetCommonTables();
 });
 
@@ -394,7 +394,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			windows[id] = win;
 			return win;
 		},
-		getString: (ref) => `str${ref}`,
+		getString: (ref) => `Str${ref}`,
 		refresh: () => {},
 		UseItem: (_actor, slot) => {
 			press.use = slot;
@@ -424,7 +424,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 
 	loadMageTables();
 	openItemInfoWindow(svc, { value: 5 }, false);
-	assert.equal(windows[5].getControl(9).text, "str1234"); // 'talk to item' uses DialogName
+	assert.equal(windows[5].getControl(9).text, "Str1234"); // 'talk to item' uses DialogName
 	windows[5].getControl(9).fn();
 	assert.equal(press.dialog, 'StartDialogOverride("dlg01",Myself,0,0,1)');
 	assert.equal(
@@ -434,7 +434,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	);
 
 	openItemInfoWindow(svc, { value: 4 }, false);
-	assert.equal(windows[5].getControl(9).text, "str4373"); // Release Familiar
+	assert.equal(windows[5].getControl(9).text, "Str4373"); // Release Familiar
 	windows[5].getControl(9).fn();
 	// header 0, forced target 5, and the GUI slot (4) — GemRB.UseItem maps it through
 	// core->QuerySlot itself (GUIScript.cpp:11379), so the binding sees the row, not 14.
@@ -523,7 +523,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 		},
 		GameGetSelectedPCSingle: () => pc,
 		loadWindow: makeWindow,
-		getString: (ref) => `str${ref}`,
+		getString: (ref) => `Str${ref}`,
 		refresh: () => {},
 		UseItem: () => {},
 		PlaySound: (index) => {
@@ -534,26 +534,26 @@ test("The identify chain marks items identified through spell or scroll (Invento
 
 	openItemInfoWindow(svc, { value: 4 }, false);
 	// an unidentified item shows the Identify button (strref 14133)
-	assert.equal(windows[5].getControl(8).text, "str14133");
+	assert.equal(windows[5].getControl(8).text, "Str14133");
 	windows[5].getControl(8).fn();
 
-	assert.equal(windows[9].getControl(0).text, "str17105");
-	assert.equal(windows[9].getControl(1).text, "str17106");
-	assert.equal(windows[9].getControl(2).text, "str13727");
-	assert.equal(windows[9].getControl(3).text, "str19394");
+	assert.equal(windows[9].getControl(0).text, "Str17105");
+	assert.equal(windows[9].getControl(1).text, "Str17106");
+	assert.equal(windows[9].getControl(2).text, "Str13727");
+	assert.equal(windows[9].getControl(3).text, "Str19394");
 	windows[9].getControl(0).fn();
 
 	assert.equal(press.default, 30); // DEF_IDENTIFY
 	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the spell identified the item");
 	// reopened info: identified, so the label clears and no Identify button remains
 	assert.equal(windows[5].getControl(0x1000000b).text, "");
-	assert.notEqual(windows[5].getControl(8).text, "str14133");
+	assert.notEqual(windows[5].getControl(8).text, "Str14133");
 
 	// without the spell, the spell button is disabled and the scroll path works
 	pc.spellbook.haveSpell = () => false;
 	entry.Flags = 0;
 	openItemInfoWindow(svc, { value: 4 }, false);
-	assert.equal(windows[5].getControl(8).text, "str14133");
+	assert.equal(windows[5].getControl(8).text, "Str14133");
 	windows[5].getControl(8).fn();
 	assert.equal(windows[9].getControl(0).state, 3); // ButtonState.DISABLED
 	windows[9].getControl(1).fn();
@@ -629,7 +629,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			};
 			return win;
 		},
-		getString: (ref) => `str${ref}`,
+		getString: (ref) => `Str${ref}`,
 		refresh: () => {},
 		UseItem: () => {},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
