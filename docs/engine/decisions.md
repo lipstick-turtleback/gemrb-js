@@ -485,3 +485,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - One rule instead of a patch per page. Texts with any capital stay as they are written, so sentences and the pages of other games do not change.
 - **2026-12-24 · A save is labelled with its own chapter (SAVECHAPTER-1).** The label is read from the save's variables, once per save, when its row is first shown.
 - **2026-12-24 · Music goes on after a film (FILMMUSIC-1).** The playlist starts from its first piece, as upstream means it to. Going on from the very second would need the sound card's position and a second way to start.
+- **2026-12-24 · A release check of 99 set-up moments, with its pictures in git (owner request).** [Guide](verification/release-check.md)
+  - The owner approved the pictures as a fourth exception to rule 2, in their own folder, each with the setup of its scene: they are the expected drawings, as in a unit test.
+  - WebP at the gallery's quality takes a fifth of the space of PNG. New pictures go through the same encoder, so the loss does not show up as a difference.
+  - New pictures go straight into that folder, so git shows each change before and after, and a commit approves it (owner request). A drawing that is the same but for a few pixels keeps the committed file.

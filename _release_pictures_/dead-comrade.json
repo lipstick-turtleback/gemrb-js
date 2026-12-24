@@ -1,0 +1,111 @@
+{
+	"id": "dead-comrade",
+	"set": "gameplay",
+	"title": "A dead comrade in the portrait bar",
+	"save": "dead-member",
+	"recipe": {
+		"id": "dead-member",
+		"about": "one member is dead: portrait, raising, leaving a body",
+		"area": "AR0901",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"gold": 20000,
+		"member": {
+			"Pip": {
+				"dead": true
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 1500
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

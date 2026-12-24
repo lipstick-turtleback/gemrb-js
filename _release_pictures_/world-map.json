@@ -1,0 +1,182 @@
+{
+	"id": "world-map",
+	"set": "windows",
+	"title": "World map",
+	"save": "umar-hills",
+	"recipe": {
+		"id": "umar-hills",
+		"about": "Umar Hills: forest, wide area",
+		"area": "AR1100",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"]
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "m"
+		},
+		{
+			"play": 300
+		},
+		{
+			"click": [1043, 88]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [0, 1, 0],
+	"issues": [
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 842,
+				"y": 23,
+				"w": 49,
+				"h": 50
+			},
+			"other": 11,
+			"by": {
+				"w": 13,
+				"h": 13
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 940,
+				"y": 23,
+				"w": 49,
+				"h": 50
+			},
+			"other": 11,
+			"by": {
+				"w": 17,
+				"h": 13
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 11,
+			"type": "Button",
+			"frame": {
+				"x": 878,
+				"y": 60,
+				"w": 79,
+				"h": 78
+			},
+			"other": 13,
+			"by": {
+				"w": 14,
+				"h": 17
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 11,
+			"type": "Button",
+			"frame": {
+				"x": 878,
+				"y": 60,
+				"w": 79,
+				"h": 78
+			},
+			"other": 14,
+			"by": {
+				"w": 15,
+				"h": 17
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

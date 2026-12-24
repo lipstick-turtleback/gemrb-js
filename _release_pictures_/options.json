@@ -1,0 +1,180 @@
+{
+	"id": "options",
+	"set": "windows",
+	"title": "Options",
+	"save": "promenade-day",
+	"recipe": {
+		"id": "promenade-day",
+		"about": "Waukeen's Promenade by day: crowds, caged animals, shops",
+		"area": "AR0700",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "o"
+		},
+		{
+			"play": 200
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 568,
+				"y": 442,
+				"w": 263,
+				"h": 74
+			},
+			"art": {
+				"w": 258,
+				"h": 71
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 261,
+				"y": 176,
+				"w": 400,
+				"h": 499
+			},
+			"art": {
+				"w": 346,
+				"h": 449
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "covers another",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 33,
+				"y": 440,
+				"w": 260,
+				"h": 74
+			},
+			"other": 50,
+			"by": {
+				"w": 260,
+				"h": 6
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "covers another",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 30,
+				"y": 353,
+				"w": 234,
+				"h": 84
+			},
+			"other": 50,
+			"by": {
+				"w": 234,
+				"h": 36
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

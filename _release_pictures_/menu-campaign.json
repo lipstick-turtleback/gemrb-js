@@ -1,0 +1,24 @@
+{
+	"id": "menu-campaign",
+	"set": "windows",
+	"title": "The choice of campaign",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [11],
+	"issues": [],
+	"log": []
+}

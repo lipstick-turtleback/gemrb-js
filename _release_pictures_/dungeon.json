@@ -1,0 +1,56 @@
+{
+	"id": "dungeon",
+	"set": "gameplay",
+	"title": "Irenicus' dungeon",
+	"save": "dungeon-start",
+	"recipe": {
+		"id": "dungeon-start",
+		"about": "Irenicus' dungeon: traps, locks and chests with one weak fighter",
+		"area": "AR0602",
+		"at": [3700, 2800],
+		"party": ["Brogan"],
+		"level": 7,
+		"globals": {
+			"CHAPTER": 1
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [],
+	"issues": [],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
+		"warning: [script:GameScript] Script file \"KBARCH01\" not found",
+		"warning: [script:GameScript] MoveItemCore: no SW1H24 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no HAMM03 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no AX1H07 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no HALB03 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no DAGG04 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no STAF07 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no STAF06 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no SLNG03 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no SW1H06 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no BLUN11 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no BLUN09 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no LEAT03 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no CHAN03 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no PLAT02 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no LEAT06 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no CHAN07 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no HELM07 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no MISC72 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no MISC73 found in inventory or carried bags",
+		"warning: [script:GameScript] MoveItemCore: no RING25 found in inventory or carried bags",
+		"error: [script:GameScript] Failed to find CutSceneID target in cutscene \"newgame\" (sender \"AR0602\") (×3)"
+	]
+}
