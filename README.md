@@ -41,13 +41,13 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 - **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
 - **Film grain** lays fine moving noise over the picture.
 
-All of them are in **Settings**: **Sharp text and lines**, **Finer windows**, **Finer creatures** and the filters directly, the others under **GUI tweaks**. Each works at once, in the middle of a game. A first visit starts with the CRT Aperture filter, **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** on, and the rest off. The figures are still the original artwork, a few dozen pixels tall: shapes get smoother, but no new detail appears.
+On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, glow, soft edges, foot circles and film grain.
 
 ## Fights, talk and everything between
 
 ![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
 
-Every picture here is the engine running the original game. The [engine gallery](_engine_gallery_/README.md) has all of them, and one command takes them again as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
+The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. One command retakes these pictures as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
 
 ## Play it
 
@@ -65,7 +65,11 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-The installed progressive web app (PWA) opens in its own window. It shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
+![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](docs/media/gemrb-installed-pwa.webp)
+
+_The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
+
+The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
 Use **Settings** for zoom, filters and sound. **Game → Open another folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
 

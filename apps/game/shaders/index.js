@@ -68,6 +68,9 @@ const network = ({ CONV_1, CONV_2, CONV_3 }) => [
 	linear(SHOWN),
 ];
 
+/** Initial filter for the game and shader preview, independent of dropdown order. */
+export const FIRST_SHADER = "gsr";
+
 /** @type {ShaderEntry[]} — kept sorted by cost ascending (dropdown order). */
 export const shaderRegistry = [
 	{

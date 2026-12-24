@@ -216,7 +216,7 @@ import {
 import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
-import { resolveShader, shaderRegistry } from "./shaders/index.js";
+import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 import { installWindowArt } from "./window-art.js";
 
@@ -294,10 +294,10 @@ function persistedShaderChoice() {
 }
 
 /**
- * The filter to start with: `?shader=`, the player's last choice, or the CRT aperture grille (owner,
- * 2026-12-24).
+ * A URL override takes precedence over the player's saved filter.
+ * The registry supplies the default on first use and when a filter has been removed.
+ * Only the player's dropdown selection is persisted.
  */
-const FIRST_SHADER = "crt-aperture";
 const firstShader = () => {
 	const asked = new URLSearchParams(location.search).get("shader");
 	if (asked !== null) return asked;
