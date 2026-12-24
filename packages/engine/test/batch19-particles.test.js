@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	BlitFlags,
 	P_EMPTY,
 	P_FADE,
 	P_GROW,
@@ -191,4 +192,26 @@ test("Draw CIRCLE dispatches drawCircle (Particles.cpp:172–174)", () => {
 	p.draw(new Point(0, 0));
 	assert.equal(drawn.length, 1);
 	assert.equal(drawn[0][1], 2, "radius 2");
+});
+
+test("FRAGMENTBLACK-1: the pieces of a burst are blended, so their empty part stays clear", () => {
+	seedInstance(3);
+	const drawn = [];
+	const p = make(10, {
+		videoDriver: { blitGameSpriteWithPalette: (...a) => drawn.push(a) },
+	});
+	p.fragments = {
+		getAnimation: () => [{ getCurrentFrameIndex: () => 0, getFrame: () => "bone" }],
+		getPartPalette: () => null,
+	};
+	p.setRegion(100, 200, 40, 50);
+	p.setType(SP_TYPE.BITMAP, SP_PATH.EXPL, SP_SPAWN.FULL);
+	p.setPhase(P_GROW);
+	p.update();
+	p.draw(new Point(0, 0));
+	assert.ok(drawn.length > 0);
+	for (const [sprite, , , flags] of drawn) {
+		assert.equal(sprite, "bone");
+		assert.ok(flags & BlitFlags.BLENDED);
+	}
 });

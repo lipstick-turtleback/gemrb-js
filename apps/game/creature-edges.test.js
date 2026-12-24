@@ -28,6 +28,7 @@ import {
 	outlinePicture,
 	REACH,
 } from "./creature-edges.js";
+import { createFrameBudget } from "./frame-budget.js";
 
 /** A picture of `rows`: "#" is solid, "s" a half transparent shadow, "." nothing. */
 function picture(rows, x = 0, y = 0) {
@@ -195,7 +196,8 @@ test("a creature's shadow does not shine", () => {
 test("a glow is made once, and only so many are kept", () => {
 	const { video, log } = creature(2);
 	const one = (32 + 2 * REACH) * (1 + 2 * REACH);
-	const glows = createGlows(video, 2 * one);
+	// a budget with a still clock always has time: this is about what is kept, not about a slow machine
+	const glows = createGlows(video, 2 * one, createFrameBudget(() => 0));
 	const [a, b, c] = ["#", "s", "."].map((edge) => [part(picture([edge + "#".repeat(31)]))]);
 	const draw = (parts) => {
 		log.length = 0;
