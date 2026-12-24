@@ -32,6 +32,7 @@ import {
 	MAX_ORIENT,
 	Orient,
 	SixteenToFive,
+	SixteenToFive2,
 	SixteenToNine,
 } from "./Orientation.js";
 import { Point, Region, Size } from "./Region.js";
@@ -180,10 +181,28 @@ export class ScriptedAnimation {
 		this._videoDriver = v;
 	}
 
-	/** PrepareAnimation (ScriptedAnimation.cpp:54–76) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js). */
+	/**
+	 * PrepareAnimation (ScriptedAnimation.cpp:54–76) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js).
+	 *
+	 * Port deviation (rule 25; VVCDIRECTION-1): a record with 16 directions brings the pictures of nine (south to
+	 * north by the west) or five of them (south to west) and says by its mirror bits that the others are their
+	 * reflections (IESDP, vvc_v1, transparency bits 4 and 5), which draw() makes. Upstream takes the picture of
+	 * the south for every direction without one of its own, so a bolt flying east stood upright. Its reflection
+	 * here (:69) reads the bits of a tint as those of a mirror, and is left out.
+	 */
 	prepareAnimation(af, cycle, i, loop = false) {
 		let c = cycle;
-		if (this.NumOrientations === 16 || this.OrientationFlags & IE_VVC_FACE.FIXED) {
+		const cycles = af.getCycleCount();
+		if (this.NumOrientations === 16 && this.Transparency & IE_VVC.MIRRORX && cycles % 9 === 0) {
+			c = SixteenToNine[i];
+		} else if (
+			this.NumOrientations === 16 &&
+			this.Transparency & IE_VVC.MIRRORX &&
+			this.Transparency & IE_VVC.MIRRORY &&
+			cycles === 5
+		) {
+			c = SixteenToFive2[i];
+		} else if (this.NumOrientations === 16 || this.OrientationFlags & IE_VVC_FACE.FIXED) {
 			if (af.getCycleCount() > i) c = i;
 		} else if (this.NumOrientations === 5) {
 			c = SixteenToFive[i % MAX_ORIENT] + 5 * Math.trunc(i / MAX_ORIENT);
@@ -195,7 +214,6 @@ export class ScriptedAnimation {
 			// port addition: upstream's Animation owns no clock; the JS Animation asks the
 			// owning VVC for the current time, so the callback is bound here.
 			anim.getMilliseconds = this.getMilliseconds;
-			anim.mirrorAnimation(this.Transparency & (BlitFlags.MIRRORX | BlitFlags.MIRRORY));
 			anim.frameIdx = 0; // vvcs always start on 0
 			anim.gameAnimation = true; // vvcs are always paused
 			if (!loop) anim.flags |= AnimationFlags.Once; // S_ANI_PLAYONCE

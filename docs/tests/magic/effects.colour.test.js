@@ -226,6 +226,7 @@ test("op 141's spawn: anchor, +45 Z, palette above type 4 and below 32, blend, o
 	const gameData = {
 		spellHits: [...ROWS],
 		readResRefTable: () => {},
+		exists: () => false, // a plain picture, not a record with a height of its own (SPELLHIT-1)
 		getScriptedAnimation: () => {
 			const c = makeSca();
 			cells.push(c);

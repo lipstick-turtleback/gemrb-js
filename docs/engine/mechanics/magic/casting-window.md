@@ -100,7 +100,7 @@ re-layout (`:106–124`), and `updateMageWindow`'s caption and pages. The engine
 building them, so it checks window 6's spell-list buttons 11–21 and that the NUMBER font
 resolves (`:220–223`), not where the book's slots sit. Making the layout checkable means feeding a
 synthetic MG1/MG2 CHU through `createWindowFromChu`
-(`packages/engine/src/plugins/CHUImporter/CHUImporter.js:537`) with a real font service —
+(`packages/engine/src/plugins/CHUImporter/CHUImporter.js:540`) with a real font service —
 the route `packages/engine/test/chu-createwindow.test.js` already takes for other
 windows — and then asserting `control.frame` and `isVisible()` per authored id. The docs
 pins above build the two buttons only and let the rest of the window be empty, which is

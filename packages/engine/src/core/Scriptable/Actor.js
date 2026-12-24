@@ -6557,7 +6557,12 @@ export class Actor extends Movable {
 			for (let i = 0; i < 3; i++) {
 				blurPos.x += blurdx;
 				blurPos.y += blurdy;
-				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, trail(3 - i));
+				this.drawActorSprite(
+					new Point(blurPos.x, blurPos.y),
+					f,
+					this.currentStance.anim,
+					trail(3 - i),
+				);
 			}
 		}
 		if (this.currentStance.shadow?.length)
@@ -6583,7 +6588,12 @@ export class Actor extends Movable {
 			for (let i = 0; i < 3; i++) {
 				blurPos.x -= blurdx;
 				blurPos.y -= blurdy;
-				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, trail(i + 1));
+				this.drawActorSprite(
+					new Point(blurPos.x, blurPos.y),
+					f,
+					this.currentStance.anim,
+					trail(i + 1),
+				);
 			}
 		}
 		// mirror images in front of the actor

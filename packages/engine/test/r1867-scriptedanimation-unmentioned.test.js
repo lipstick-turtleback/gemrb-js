@@ -16,7 +16,6 @@ import {
 	P_RELEASE,
 	ScriptedAnimation,
 } from "../src/core/ScriptedAnimation.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // ── PrepareAnimation (:54) ──────────────────────────────────────────────────
 
@@ -100,14 +99,25 @@ test("PrepareAnimation: an existing cycle is rewound, marked paused and plays on
 	assert.equal(looped.anim.flags & AnimationFlags.Once, 0, "a looping cycle is not Once");
 });
 
-test("PrepareAnimation: the mirror bits come from the VVC's Transparency (:70)", () => {
-	const mirrored = prepCtx({ transparency: BlitFlags.MIRRORX | BlitFlags.MIRRORY });
-	ScriptedAnimation.prototype.prepareAnimation.call(mirrored.ctx, mirrored.af, 0, 0);
-	assert.equal(mirrored.anim.mirrored, BlitFlags.MIRRORX | BlitFlags.MIRRORY);
-
-	const plain = prepCtx({ transparency: 0 });
-	ScriptedAnimation.prototype.prepareAnimation.call(plain.ctx, plain.af, 0, 0);
-	assert.equal(plain.anim.mirrored, 0);
+test("VVCDIRECTION-1: 16 directions from nine or five pictures; the others are reflections made while drawing", () => {
+	const pictures = (transparency, cycleCount) =>
+		Array.from({ length: 16 }, (_, i) => {
+			const { ctx, af, asked, anim } = prepCtx({ transparency, cycleCount });
+			ScriptedAnimation.prototype.prepareAnimation.call(ctx, af, 0, i);
+			assert.equal(
+				anim.mirrored,
+				null,
+				"draw() reflects it by the direction; twice would undo that",
+			);
+			return asked[0];
+		});
+	const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]; // SPCHLGT1, the bolt of Chain Lightning
+	assert.deepEqual(pictures(IE_VVC.MIRRORX, 9), nine);
+	assert.deepEqual(pictures(IE_VVC.MIRRORX, 18), nine);
+	const five = [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1]; // SPBEHRAY
+	assert.deepEqual(pictures(IE_VVC.MIRRORX | IE_VVC.MIRRORY, 5), five);
+	assert.deepEqual(pictures(0, 16), [...Array(16).keys()], "a picture for each stays as it was");
+	pictures(IE_VVC.TINT, 1); // a tint is not a mirror
 });
 
 test("PrepareAnimation: a cycle the factory does not have returns null and touches nothing (:68)", () => {

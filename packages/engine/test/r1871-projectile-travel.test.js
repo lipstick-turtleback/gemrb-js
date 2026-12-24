@@ -365,6 +365,7 @@ test("DoStep: smoke and speed-trails use the pathcounter modulo (:714–728)", (
 	p.pathcounter = 6; // decremented to 5 before the modulo checks
 	withPath(p, path(5).nodes);
 	p.addTrail = (bam) => added.push(bam);
+	p.addSmoke = () => added.push(p.smokebam);
 	p.travelData.flags |= PTF.SMOKE;
 	p.smokebam = "SMOKE";
 	p.SmokeSpeed = 5;

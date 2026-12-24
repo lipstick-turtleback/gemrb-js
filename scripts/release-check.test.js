@@ -16,7 +16,19 @@ import {
 } from "../tools/release-check.mjs";
 import { SCENES, SETS } from "../tools/release-scenes.mjs";
 
-const VERBS = ["click", "drag", "hold", "key", "mouse", "play", "right", "run", "talk", "type", "wheel"];
+const VERBS = [
+	"click",
+	"drag",
+	"hold",
+	"key",
+	"mouse",
+	"play",
+	"right",
+	"run",
+	"talk",
+	"type",
+	"wheel",
+];
 
 test("the release check has up to 150 scenes in its three sets, each from a save that can be made", () => {
 	assert.ok(SCENES.length >= 50 && SCENES.length <= 150, String(SCENES.length));

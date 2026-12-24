@@ -142,7 +142,7 @@ function harness({
 		// service object (boot's svc carries it at the top level).
 		hasResource: (ref) => worlds.includes(ref),
 		GameGetSelectedPCSingle: () => pc,
-		getString: (ref) => (typeof ref === "number" ? `s${ref}` : String(ref)),
+		getString: (ref) => (typeof ref === "number" ? `S${ref}` : String(ref)),
 		getFont: (ref) => ({ ref }),
 		refresh: () => {},
 		playSound: (ref) => sounds.push(ref),
@@ -314,7 +314,7 @@ test("PST scrolls refresh actions on success, consume only on attempted learning
 			result === LSR_KNOWN ? [] : ["learn", ["unequip", 14, false], ["remove", 14, 1]],
 		);
 		assert.equal(h.controls.get(3).text, "s" + ref);
-		assert.equal(h.controls.get(0).text, "s1403");
+		assert.equal(h.controls.get(0).text, "S1403");
 		h.controls.get(0).action();
 		assert.ok(h.windows.at(-1).closed);
 		assert.deepEqual(h.sounds, [result === LSR_OK ? "GAM_44" : "EFF_M10"]);
@@ -339,9 +339,9 @@ test("INV-24/25/26: the abilities window is a BG2 radio group and clears an empt
 	assert.equal(h.controls.get(0x10000005).text, "", "the third header's text is cleared");
 	assert.equal(h.controls.get(3).state, ButtonState.DISABLED);
 	assert.equal(h.controls.get(3).picture, null, "SetItemIcon('', 3) clears the icon");
-	assert.equal(h.controls.get(8).text, "s11322");
-	assert.equal(h.controls.get(7).text, "s11973");
-	assert.equal(h.controls.get(10).text, "s13727");
+	assert.equal(h.controls.get(8).text, "S11322");
+	assert.equal(h.controls.get(7).text, "S11973");
+	assert.equal(h.controls.get(10).text, "S13727");
 	h.controls.get(1).action();
 	h.controls.get(7).action();
 	assert.equal(win.closed, true, "Done closes the window");

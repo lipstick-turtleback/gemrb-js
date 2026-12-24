@@ -143,7 +143,12 @@ test("Blur: the figure stays readable and its copies fade away behind it (BLURTR
 		const drawn = [];
 		a.drawActorSprite = (at, _flags, _parts, tint) => drawn.push([at.x, tint.a]);
 		const draw = () =>
-			a.draw(new Region(0, 0, 800, 600), new Color(255, 255, 255, 255), new Color(255, 255, 255, 255), 0);
+			a.draw(
+				new Region(0, 0, 800, 600),
+				new Color(255, 255, 255, 255),
+				new Color(255, 255, 255, 255),
+				0,
+			);
 		draw();
 		const step = Math.trunc((OrientdX[face] * 9) / 20);
 		const alpha = [175, 105, 70, 35];

@@ -196,7 +196,13 @@ export function holdTheClock({ start, seed }) {
 			for (const pc of members.length ? members : g.pcs) g.game.selectActor(pc, true, 0);
 		},
 		center({ x, y }) {
+			g.spot = { x, y };
 			window.__grbControl.moveViewportTo({ x, y }, true, 0);
+		},
+		/** Where the spot last centered is on the screen: near the edge of an area it is not the middle. */
+		spotInView() {
+			const { x, y } = window.__grbControl.viewport;
+			return { x: g.spot.x - x, y: g.spot.y - y };
 		},
 		foes() {
 			return g.area.actors.filter(

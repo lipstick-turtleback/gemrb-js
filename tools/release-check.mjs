@@ -231,9 +231,12 @@ async function runStep(page, step) {
 async function strip(context, page, { frame: [width, height], moments }, note) {
 	const view = await page.locator("#view").boundingBox();
 	const [w, h, columns, gap] = [400, 300, 4, 2];
+	const spot = await page.evaluate(() => window.__stage.g.spotInView());
+	// As near to the fight as the bars at the sides (80) and at the bottom (180) allow.
+	const within = (at, most, size) => Math.round(Math.max(0, Math.min(at - size / 2, most - size)));
 	const clip = {
-		x: view.x + (width - w) / 2,
-		y: view.y + (height - 180 - h) / 2,
+		x: view.x + 80 + within(spot.x - 80, width - 160, w),
+		y: view.y + within(spot.y, height - 180, h),
 		width: w,
 		height: h,
 	};

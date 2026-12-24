@@ -171,12 +171,12 @@ is fainter than the one before. Test: `r1576-actor-drawingregion.test.js`.
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
 `@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls
-`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1812`) — the whole
+`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1842`) — the whole
 control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —
 into a driver buffer the size of the visible world rect, then scales that buffer onto the
 canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePercent`,
-`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1066–1083`),
+`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1091–1108`),
 it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
@@ -192,7 +192,7 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 
 No interim drawing seams remain: actors draw through the engine since milestone 3 and
 terrain since milestone 4 (2026-11-20), and the overhead strings by the same `drawMap`
-pass (`apps/game/main.js:1832–1834` records the retired DOM label stand-in). The host
+pass (`apps/game/main.js:1862–1864` records the retired DOM label stand-in). The host
 scales the world buffer and lets `WindowManager.drawWindows` composite the CHU windows
 into the same driver; it draws no world art and no text of its own.
 
@@ -247,7 +247,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9737–9812`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9774–9849`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -255,8 +255,8 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:9737–9812` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:10203–10257` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:9774–9849` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
+(`Actor.js:10240–10294` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
@@ -271,10 +271,10 @@ scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2777`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
-retired (`apps/game/main.js:1832–1834`). Tab's HP-ratio/name fill is
+retired (`apps/game/main.js:1862–1864`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:770–784`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
-`Actor.js:6386`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
+`Actor.js:6409`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
 `GameControl.js:1952–1955`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
