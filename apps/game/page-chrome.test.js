@@ -334,6 +334,6 @@ test("how creatures look is a setting, in a section closed at first, not a debug
 	assert.match(tweaks, /<summary>GUI tweaks<\/summary>/);
 	assert.deepEqual(
 		[...tweaks.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]),
-		["creature-glow", "creature-outline", "soft-edges", "creature-circles"],
+		["creature-glow", "creature-outline", "soft-edges", "creature-circles", "film-grain"],
 	);
 });

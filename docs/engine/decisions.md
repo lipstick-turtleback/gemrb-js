@@ -458,3 +458,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Letters are always drawn at both sizes now. That costs a few megabytes with the switch off, and saves the restart.
 - **2026-12-24 · A stored setting nobody chose may be put right once (ZOOMLOCK-1).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page)
   - The stored text carries a version. A lock that was really wanted has to be set once more, which is the smaller harm.
+- **2026-12-24 · Film grain is a layer of the page, not a filter pass (owner request).** [How](mechanics/presentation/rendering.md#film-grain)
+  - A pass would need a chain even with the filter off, and would redraw pictures that have not changed.

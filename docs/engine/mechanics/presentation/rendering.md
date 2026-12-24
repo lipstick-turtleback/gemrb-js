@@ -284,6 +284,18 @@ pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-
 - A polygon's triangles are made once and go with the polygon.
 - Ellipses under 4 pixels stay the driver's.
 
+## Film grain
+
+A host switch, off at first (Settings › GUI tweaks; `?grain=1`; `apps/game/film-grain.js`; owner request 2026-12-24).
+The browser lays a 256×256 tile of noise over the finished picture and moves it to another place thirty times a
+second.
+
+- Neither the engine nor the filters know of it, so it goes with every filter or none and takes no time from the
+  frame loop.
+- The blending is `overlay`: strongest in the middle tones, nothing on black and white. Letters stay clean and the
+  picture keeps its brightness.
+- One grain is one real pixel and shares some light with its neighbors.
+
 ## Host post-processing (shader chain)
 
 GemRB has no post-processing chain. This is host polish layered on top of the ported

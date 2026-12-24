@@ -585,7 +585,7 @@ h1 span {
 #stage {
 	position: relative;
 	min-height: 0;
-	overflow: hidden;
+	overflow: clip; /* nothing may scroll it: the film grain reaches past its edge */
 	background: #000;
 	/* The engine renders a fixed video frame (main.js videoMode); the host
 	   letterboxes it and scales it smoothly to whatever viewport it has. */
@@ -603,6 +603,64 @@ h1 span {
 	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
 	cursor: none;
 }
+/* Film grain (film-grain.js): a tile of noise over the picture, blended by the browser. Only its place
+ * changes, thirty times a second, which the compositor does without the page. */
+.film-grain {
+	position: absolute;
+	inset: 0 -256px -256px 0;
+	z-index: 5;
+	pointer-events: none;
+	mix-blend-mode: overlay;
+	animation: film-grain 0.5s step-end infinite;
+}
+@keyframes film-grain {
+	0.0% {
+		transform: translate(-130px, -183px);
+	}
+	6.67% {
+		transform: translate(-14px, -238px);
+	}
+	13.33% {
+		transform: translate(-127px, -26px);
+	}
+	20.0% {
+		transform: translate(-80px, -57px);
+	}
+	26.67% {
+		transform: translate(-190px, -240px);
+	}
+	33.33% {
+		transform: translate(-126px, -194px);
+	}
+	40.0% {
+		transform: translate(-52px, -127px);
+	}
+	46.67% {
+		transform: translate(-6px, -110px);
+	}
+	53.33% {
+		transform: translate(-208px, -143px);
+	}
+	60.0% {
+		transform: translate(-93px, -199px);
+	}
+	66.67% {
+		transform: translate(-81px, -36px);
+	}
+	73.33% {
+		transform: translate(0px, -2px);
+	}
+	80.0% {
+		transform: translate(-107px, -110px);
+	}
+	86.67% {
+		transform: translate(-148px, -160px);
+	}
+	93.33% {
+		transform: translate(-11px, -184px);
+	}
+}
+
 /* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
    Pointer events pass through to the game canvas; sits above the world raster but
    below the debug drawer (15+). */

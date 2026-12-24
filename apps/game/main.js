@@ -178,6 +178,7 @@ import {
 } from "./debug-saves.js";
 import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
+import { bindFilmGrain } from "./film-grain.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
 	createCharacterExportServices,
@@ -363,6 +364,7 @@ if (shaderEl) {
 		applyShaderPost(shaderEl.value);
 	};
 }
+bindFilmGrain(document.getElementById("stage"), new URLSearchParams(location.search));
 /** Opaque black for the replace-fill bases (host paint constants). */
 const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
