@@ -317,6 +317,7 @@ test("the page starts with the owner's choice of switches", () => {
 	const ids = [
 		"sharp-text",
 		"fine-windows",
+		"fine-icons",
 		"fine-frames",
 		"soft-edges",
 		"highlight",

@@ -341,6 +341,7 @@ async function photograph(chromium, url, scene, out) {
 			outline: "0",
 			circles: "1",
 			finewindows: "0",
+			fineicons: "0",
 			fineframes: "0",
 			...scene.params,
 		});

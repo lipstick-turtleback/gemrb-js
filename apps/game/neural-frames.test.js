@@ -56,41 +56,62 @@ test("colours come from the shader, the outline stays", () => {
 });
 
 const clock = { picture: 0 };
+/** Nothing from an earlier visit; what is made now is counted. */
+let written = 0;
+const empty = () => ({
+	list: async () => [],
+	read: async () => undefined,
+	change: async () => {
+		written++;
+	},
+});
+/** Ask until there is an answer; the list of kept frames is read first. */
+const wait = async (finish) => {
+	let out = finish();
+	// bound: the list is there after a few turns
+	for (let i = 0; i < 100 && out === null; i++) {
+		await new Promise((done) => setTimeout(done, 1));
+		out = finish();
+	}
+	return out;
+};
 /** A runner that is done with every step at once and gives `result()`. */
-const runner = (result) => () => ({ begin: () => ({ pixels: 1, drawn: true, step() {}, result }) });
+const runner = (result) => () => ({
+	ready: () => true,
+	begin: () => ({ pixels: 1, drawn: true, step() {}, result }),
+});
 
-test("without a working network the frames are still enlarged, and it is said once", () => {
+test("without a working network the frames are still enlarged, and it is said once", async () => {
 	const said = [];
 	let tries = 0;
 	const lost = runner(() => {
 		throw new Error("the context was lost");
 	});
-	const scale = createNeuralScale(
-		(message) => said.push(message),
-		clock,
-		() => {
+	const scale = createNeuralScale((message) => said.push(message), clock, {
+		create: () => {
 			tries++;
 			return lost();
 		},
-	);
+		open: empty,
+	});
 	const plain = enlarge(dot(), 3, 3);
-	assert.deepEqual(scale(dot(), 3, 3)(), plain, "lost while it was at work");
-	assert.deepEqual(scale(dot(), 3, 3)(), plain);
+	assert.deepEqual(await wait(scale(dot(), 3, 3)), plain, "lost while it was at work");
+	assert.deepEqual(await wait(scale(dot(), 3, 3)), plain);
+	assert.equal(written, 0, "the plain ones are not kept: the network may run next time");
 	assert.equal(tries, 1);
 	assert.deepEqual(said, [
 		"creature frames are enlarged without the network: the context was lost",
 	]);
 });
 
-test("a frame is asked for again until the network has it", () => {
+test("a frame is asked for again until the network has it, and then kept", async () => {
 	let ready = null;
-	const scale = createNeuralScale(
-		assert.fail,
-		clock,
-		runner(() => ready),
-	);
+	const scale = createNeuralScale(assert.fail, clock, { create: runner(() => ready), open: empty });
 	const finish = scale(dot(), 3, 3);
-	assert.equal(finish(), null);
+	assert.equal(await wait(finish), null);
 	ready = new Uint8Array(26 * 26 * 4).fill(9);
 	assert.deepEqual([...finish().subarray((2 * 6 + 2) * 4, (2 * 6 + 2) * 4 + 3)], [9, 9, 9]);
+	// bound: written after a few turns
+	for (let i = 0; i < 100 && !written; i++) await new Promise((done) => setTimeout(done, 1));
+	assert.equal(written, 1);
 });

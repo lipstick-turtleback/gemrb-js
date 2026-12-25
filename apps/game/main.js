@@ -484,7 +484,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		bindCreatureEdges(video, params, detail);
 		installFineShapes(video);
-		installWindowArt(video, detail, () => windowManager?.markAllDirty());
+		installWindowArt(video, detail, () => windowManager?.markAllDirty(), { Button });
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.

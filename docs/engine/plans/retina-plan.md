@@ -33,7 +33,8 @@ What assumes that a canvas pixel is a game pixel, and has to ask the video mode 
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
 `setPixelDensity` changes the density of a running game: targets are made anew with their pictures, and textures with a
-dense twin are filled again. `?density=1|2`, `?finewindows=0|1` and `?fineframes=0|1` set the switches for one visit.
+dense twin are filled again. `?density=1|2`, `?finewindows=0|1`, `?fineicons=0|1` and `?fineframes=0|1` set the switches
+for one visit.
 
 ## Steps
 

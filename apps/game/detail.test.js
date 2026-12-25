@@ -17,6 +17,7 @@ function open(t, stored = {}, search = "") {
 	const page = {
 		"sharp-text": Object.assign(new EventTarget(), { checked: false }),
 		"fine-windows": Object.assign(new EventTarget(), { checked: false }),
+		"fine-icons": Object.assign(new EventTarget(), { checked: false }),
 		"fine-frames": Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.document = { getElementById: (id) => page[id] ?? null };
@@ -71,4 +72,17 @@ test("the window art has a switch of its own", (t) => {
 	assert.deepEqual(stored, { "grb.fineWindows": "0" });
 	assert.equal(open(t, { "grb.fineWindows": "1" }, "density=1").detail.windows, false);
 	assert.equal(open(t, {}, "density=1&finewindows=1").detail.density, 2);
+});
+
+test("so do the icons", (t) => {
+	const { detail, click, stored } = open(t);
+	assert.equal(detail.icons, false);
+	click("fine-icons");
+	assert.deepEqual(
+		[detail.icons, detail.windows, ...state(detail)],
+		[true, false, false, false, 2],
+	);
+	assert.deepEqual(stored, { "grb.fineIcons": "1" });
+	assert.equal(open(t, { "grb.fineIcons": "1" }, "density=1").detail.icons, false);
+	assert.equal(open(t, {}, "density=1&fineicons=1").detail.density, 2);
 });

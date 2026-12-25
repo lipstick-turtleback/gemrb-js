@@ -155,6 +155,7 @@ const address = (url, query) =>
 		outline: "0",
 		circles: "1",
 		finewindows: "0",
+		fineicons: "0",
 		fineframes: "0",
 		...query,
 	})}`;

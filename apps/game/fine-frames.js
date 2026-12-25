@@ -217,6 +217,8 @@ export function enlarge(rgba, w, h, piece = false) {
 /**
  * Enlarged frames in the colours of their owner, made when first shown or shortly before.
  * @param {(sprite: object) => string|number} [nameOf] tells pictures apart; each decoded one is its own if omitted
+ * @param {(sprite: object) => object|undefined} [originalOf] the larger picture that a sprite was shrunk from; `scale`
+ *   gets it, and as its fourth and fifth argument the size to make of it
  * @param {() => void} [arrived] an enlarged frame can be drawn from now on
  */
 export function createFineFrames(
@@ -226,6 +228,7 @@ export function createFineFrames(
 		keptPixels = KEPT_PIXELS,
 		budget = createFrameBudget(),
 		nameOf = null,
+		originalOf = null,
 		arrived = () => {},
 	} = {},
 ) {
@@ -285,11 +288,13 @@ export function createFineFrames(
 		return budget.run(() => {
 			const pixels = toRGBA(sprite, palette);
 			if (!pixels) return false;
-			begun.set(key, {
-				sprite,
-				pixels,
-				finish: scale(pixels, sprite.Frame.w, sprite.Frame.h, piece),
-			});
+			const { w, h } = sprite.Frame;
+			const original = originalOf?.(sprite);
+			const larger = original && toRGBA(original, original.getPalette?.());
+			const finish = larger
+				? scale(larger, original.Frame.w, original.Frame.h, 2 * w, 2 * h)
+				: scale(pixels, w, h, ...(piece ? [piece] : []));
+			begun.set(key, { sprite, pixels, finish });
 			return true;
 		});
 	};

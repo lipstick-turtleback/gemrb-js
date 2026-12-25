@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createTwinStore, fingerprint, remembering } from "./twin-store.js";
+
+/** The browser's database, as a map. */
+function memoryDisk() {
+	const pictures = new Map();
+	const entries = new Map();
+	return {
+		pictures,
+		entries,
+		list: async () => structuredClone([...entries.values()]),
+		read: async (key) => pictures.get(key),
+		async change({ entries: more, bytes, gone }) {
+			for (const [key, value] of bytes) pictures.set(key, value);
+			for (const entry of more) entries.set(entry.key, structuredClone(entry));
+			for (const key of gone) {
+				pictures.delete(key);
+				entries.delete(key);
+			}
+		},
+	};
+}
+/** Bytes that do not pack well, so that sizes add up. */
+const noise = (size, seed) => {
+	let v = seed;
+	return Uint8Array.from({ length: size }, () => {
+		v = (Math.imul(v, 1103515245) + 12345) >>> 0;
+		return v >>> 16;
+	});
+};
+
+test("a picture is there on the next visit, as it was", async () => {
+	const disk = memoryDisk();
+	const art = noise(4000, 5);
+	const first = createTwinStore(() => disk, 1e6, assert.fail);
+	assert.equal(await first.get("a"), null);
+	first.put("a", art);
+	first.put("a", art);
+	await first.written;
+	const second = createTwinStore(() => disk, 1e6, assert.fail);
+	assert.equal(second.has("b"), true, "nobody knows before the list is read");
+	assert.deepEqual(await second.get("a"), art);
+	assert.equal(second.has("b"), false);
+	assert.equal(second.size, first.size);
+});
+
+test("the store keeps to its limit, and what was used last stays", async () => {
+	const disk = memoryDisk();
+	let day = 0;
+	const now = () => day * 86_400_001;
+	const store = createTwinStore(() => disk, 10_000, assert.fail, now);
+	await store.opened;
+	for (; day < 9; day++) {
+		store.put(`p${day}`, noise(1000, day + 1));
+		await store.written;
+	}
+	await store.get("p0"); // looked at again, so it is not the oldest
+	for (; day < 40; day++) {
+		await store.get("p0");
+		store.put(`p${day}`, noise(1000, day + 1));
+		await store.written;
+		assert.ok(store.size <= 10_000);
+	}
+	assert.ok(disk.pictures.has("p0") && disk.pictures.has("p39"));
+	assert.equal(disk.pictures.has("p1"), false);
+	assert.deepEqual([...disk.pictures.keys()].sort(), [...disk.entries.keys()].sort());
+});
+
+test("pictures that come faster than they are written do not pile up", async () => {
+	const disk = memoryDisk();
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	await store.opened;
+	for (let i = 0; i < 1000; i++) store.put(`p${i}`, noise(10, i));
+	await store.written;
+	assert.equal(disk.pictures.size, 200);
+});
+
+test("a browser that refuses is heard of once, and nothing else changes", async () => {
+	for (const broken of [
+		() => {
+			throw new Error("no room");
+		},
+		() => ({ list: () => Promise.reject(new Error("no room")) }),
+		() => ({ ...memoryDisk(), change: () => Promise.reject(new Error("no room")) }),
+	]) {
+		const said = [];
+		const store = createTwinStore(broken, 1e6, (why) => said.push(why));
+		await store.opened;
+		for (const key of ["a", "b"]) {
+			store.put(key, noise(10, 1));
+			await store.written;
+		}
+		if (!said.length) assert.fail("silent");
+		assert.equal(await store.get("a"), null);
+		assert.equal(store.has("a"), false);
+		assert.deepEqual(said, ["no room"]);
+	}
+});
+
+test("each picture is made once, whatever the visit", async () => {
+	const disk = memoryDisk();
+	let made = 0;
+	const scale = (rgba) => {
+		made++;
+		return () => Uint8Array.of(...rgba, 9);
+	};
+	const visit = async (rgba, recipe = "1", ...rest) => {
+		const store = createTwinStore(() => disk, 1e6, assert.fail);
+		const finish = remembering(scale, recipe, store)(rgba, 1, 1, ...rest);
+		let out = finish();
+		// bound: a read is done after a few turns
+		for (let i = 0; i < 100 && out === null; i++) {
+			await new Promise((done) => setTimeout(done, 1));
+			out = finish();
+		}
+		await store.written;
+		return [...out];
+	};
+	const red = Uint8Array.of(255, 0, 0, 255);
+	assert.deepEqual(await visit(red), [255, 0, 0, 255, 9]);
+	assert.deepEqual(await visit(red), [255, 0, 0, 255, 9]);
+	assert.equal(made, 1);
+	await visit(Uint8Array.of(254, 0, 0, 255));
+	await visit(red, "2");
+	await visit(red, "1", 5, 5);
+	assert.equal(made, 4, "another picture, another way to make it, another size");
+});
+
+test("what cannot be made is not kept", async () => {
+	const disk = memoryDisk();
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	await store.opened;
+	assert.equal(
+		remembering(() => () => undefined, "1", store)(new Uint8Array(4), 1, 1)(),
+		undefined,
+	);
+	await store.written;
+	assert.equal(disk.pictures.size, 0);
+});
+
+test("a name follows every bit of a picture, in any part of memory", () => {
+	const art = noise(400, 3);
+	const names = new Set([fingerprint(art)]);
+	for (let bit = 0; bit < 3200; bit++) {
+		const other = art.slice();
+		other[bit >> 3] ^= 1 << (bit & 7);
+		names.add(fingerprint(other));
+	}
+	for (let pixel = 1; pixel < 100; pixel++) {
+		const other = art.slice(); // two changes that a simple sum would lose
+		other[3] ^= 128;
+		other[pixel * 4 + 3] ^= 128;
+		names.add(fingerprint(other));
+	}
+	assert.equal(names.size, 1 + 3200 + 99);
+	const moved = new Uint8Array(401);
+	moved.set(art, 1);
+	assert.equal(fingerprint(moved.subarray(1)), fingerprint(art));
+});

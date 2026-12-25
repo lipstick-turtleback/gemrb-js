@@ -291,6 +291,10 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
 - Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
   used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
+- A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
+  (`fitting`). So the detail that the slot had no room for comes back: belt holes, rivets, buckles.
+- The shaders are prepared while the game runs. Asking for them at once held the page for up to 1.2 seconds the first time;
+  now no step takes longer than 6 ms, and pictures stand in line until the shaders are there.
 
 The networks were compared on four real windows, halved and enlarged again. Higher is closer to the original; an edge error is
 better when lower:
@@ -304,6 +308,42 @@ better when lower:
 | Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
 | **Anime4K CNN L**            | **29.25**      | **10.79**  | smooth curves, the grain of the stone stays             |
 | Anime4K CNN UL               | 29.44          | 10.48      | looks the same at nearly four times the size            |
+
+### Icons
+
+**Finer icons** (Settings, off at first; owner request 2026-12-25; not in GemRB; `?fineicons=1`) draws item and spell icons
+with the largest network, `Anime4K_Upscale_CNN_x2_UL` (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve values, and a
+last one that looks back at five of them. Without it, **Finer windows** enlarges icons with the smaller network.
+
+- An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
+  `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
+  Portraits, paper dolls and the drawn symbols of the action bar are not.
+- It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
+  (85 to 100 ms). None of it holds up the game for more than 4 ms, so there is no separate worker.
+- Its results match the original program's to 1 of 255.
+
+Measured on 25 item and 10 spell icons, halved and enlarged again:
+
+| Network            | Closeness (dB) | Edge error | Detail kept |
+| ------------------ | -------------- | ---------- | ----------- |
+| plain smoothing    | 25.79          | 16.29      | 55%         |
+| ESRGAN medium      | 26.30          | 16.29      | 66%         |
+| ESRGAN thick       | 26.69          | 15.40      | 65%         |
+| Anime4K GAN M      | 26.91          | 16.83      | 104%        |
+| Anime4K CNN L      | 27.68          | 15.06      | 83%         |
+| **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
+
+### Kept between visits
+
+Every enlarged picture is also kept in the browser (`apps/game/twin-store.js`; owner request 2026-12-25), so each is made only
+once: window art up to 96 MB, icons 32 MB, creature frames 128 MB, each in a database of its own (`grb-twins-…`).
+
+- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
+  given to `remembering` goes up, and older pictures are no longer found.
+- They are packed. The first minutes of a game took 10 MB for windows; 23 icons took 171 KB, and a creature frame takes 5 KB.
+- The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
+- At most 200 pictures wait to be written. Any more are made again next time.
+- When the browser refuses, the log says so once and everything is made anew on each visit.
 
 ## Fine circles and outlines
 
