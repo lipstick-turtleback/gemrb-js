@@ -204,14 +204,8 @@ takes both numbers from the file. Birds and pets keep the table's size of 0 and 
 Outlines and a glow (owner request; not in GemRB). `apps/game/index.html` says how each switch starts; a
 switch the player has touched keeps the player's choice:
 
-- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line in three places (merged into one switch 2026-12-25):
-  - along the edge of every creature, the dead included, over the seam between the drawn frame and the ground;
-  - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
-    set of clothes;
-  - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
-    creatures, it made the shaft of a halberd visibly thinner. It leaves out their [shadows](#soft-shadows). It hardly shows on the nearly black slots, and
-    clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
-- **Finer creatures** (Settings, off at first) draws the frames of creatures at twice the size.
+- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line along the edge of every creature, the dead included,
+  over the seam between the drawn frame and the ground.
 - **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
   enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
@@ -223,43 +217,22 @@ switch the player has touched keeps the player's choice:
 for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
 Everything else on the screen is drawn as before.
 
-A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: finer creatures have a
-smooth rim of their own, and the outline covers the seam.
+A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: the outline
+covers the seam.
 
-A dragon is drawn in several pieces that meet edge to edge. Where the frames of a creature meet and none overlap
-(`inPieces`), the xBR rules below let each piece go on past its border, or a line would show across the body.
+Paperdolls and icons always have a line; the switch is for the animated frames in the world (owner decision, 2026-12-25):
 
-Frames at twice the size, with **Finer creatures** on (`?finecreatures=1`; `apps/game/fine-frames.js`, `apps/game/neural-frames.js`). It is
-off at first since 2026-12-25 (owner): there are far more of these frames than of all other art, and most players do not need them.
+- **The figure** in the inventory and on the color pages has one around all it wears, but not around its shadow, made once for each
+  set of clothes (`apps/game/button-outline.js`).
+- **Items and spells** in their slots have one _under_ the icon (`apps/game/icon-line.js`, drawn by `window-art.js`). Over it, as on creatures, it
+  made the shaft of a halberd visibly thinner. It follows the soft edge of the enlarged icon between the pixels: dark for one pixel of the game, then fading out over
+  the next, 85% black. So it also covers the steps that an old [shadow](#soft-shadows) leaves beside thin things. Icons of at most 32 pixels, as spells are, have a thinner one.
+  It belongs to the enlarged twin and goes when that goes; until the twin is there, the line follows the icon's own pixels.
+- It hardly shows on the nearly black slots, and clearly on the parchment of the spell books.
+- `?iconlines=0` leaves both out, for pictures of the plain game (`npm run release:check`).
 
-- The switch (`apps/game/detail.js`) asks for two real pixels each way as **Sharp text and lines** does, and either one works
-  without the other and at once. Windows and creatures had a switch each until 2026-12-25; whoever had one of them off starts with
-  both off.
-- Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
-  enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
-- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried nine
-  pixels outwards, which is as far as it looks.
-- 180 real frames from six places were halved and enlarged again, and only the figures' own pixels compared. Plain
-  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. So
-  Anime4K, a little crisper, replaced NNEDI3 (owner's idea, 2026-12-24).
-- Its largest network took the place of CNN L on 2026-12-25: closer to the original in three fights, 60 frames each (29.37 against
-  29.21 dB, 23.31 against 23.17, 23.53 against 23.41), at about the same time for a frame.
-- The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
-  corner form a slope, the corner takes the color from across it. Transparency counts as a color.
-- Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
-  alike it lets the shading flow on instead of breaking into bands.
-- The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
-  and clicks stay the engine's.
-  The twin shows its own half clear rim (`COPY_STYLE.RIM`).
-- A twin has its owner's colors, so the same frame in other colors is another twin. The [picture cache](#rendering-statistics) holds the frames used most recently.
-- The game never waits for the graphics card: [a thread of its own](#a-thread-of-its-own) does. A frame is handed over, and its
-  result is taken in one to three drawn pictures later.
-- So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
-  until its twin arrives, for about a twentieth of a second.
-- Taking in twins, making glows and sending outline masks share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
-  only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
-  comes into view does not stop the game.
-- With one real pixel for each of the game's there is no room for a twin, and none is made.
+Creatures are drawn from their original frames. Until 2026-12-25 a switch **Finer creatures** drew them at twice the size. The owner dropped it: far
+more frames than all other art, too much memory for what it gives. The two browser databases it left are deleted (`forgetOldStores`).
 
 The glow is a picture, not a shader:
 
@@ -271,24 +244,24 @@ The glow is a picture, not a shader:
 - Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
   whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
-- Glows use four bytes per pixel in the shared picture cache.
+- Glows use four bytes per pixel in the shared picture cache. Making them may take 5 ms of each drawn picture (`apps/game/frame-budget.js`), and those of the
+  next two animation frames only the first half of that.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
-The outline is a picture too, made at twice the size:
+The outline is a picture too, made at twice the size by the graphics card at the moment it is first shown (`apps/game/outline-card.js`):
 
 - It goes around the same mask as the glow, so there is one line around body, weapon and helmet and none between them.
-- The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
-  that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
+- The mask is enlarged by the xBR rules (Hyllian, 2011), which turn its steps into slopes: where the pixels around a corner form a slope, the
+  corner is cut. The line follows the distance to that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
-- Creature, thick button and thin button lines have separate keys and share the picture budget.
+- Four small passes do it: double, find the edge, measure the distance, draw. The last one writes straight into the finished texture; copying the line there
+  took ten times as long as all four. A line of 80×100 pixels takes the game 0.005 ms and the card 0.08 ms (Apple M4). The same in a worker took 0.5 ms and
+  came one or two drawn pictures late, and needed a queue, a look at the coming frames and 32 MB in the browser. All of that is gone.
+- `apps/game/outline.js` holds the same rules in plain code, for the other renderers and for the tiles of the [preparation](#prepared-before-the-game). On 60 random
+  shapes the two differ by at most 1 of 255.
+- The last 64 MB of lines are kept, about 400 of a fighter, apart from the other pictures: a walk repeats its frames.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
-- The host stamps one mask per animation frame and asks for the next two frames as well. A dedicated worker
-  (`apps/game/outline-worker.js`) traces the line and returns both sizes. Only the fresh mask and the finished pixel
-  buffers change hands. The driver owns the sprites and the main thread keeps drawing while the line is pending.
-- At most 32 jobs are outstanding. Work ahead stops at 16 to leave room for visible frames. Repeated requests for
-  the same pending frame share one job. A button asks for a repaint on delivery or when a full queue has room.
-  If the worker fails, the host logs why and uses the same tracing code locally.
 - This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
   (`Button.cpp:149–182`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
@@ -301,17 +274,14 @@ deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:418–428` sets it for half-tr
 back, so after one of them all creatures behind walls were as transparent.
 
 Only the WebGL renderer has the styles. The others log that once and draw as usual.
-The [4K measurements](../../archive/audits/audit-outlines-2026-12-25.md) cover the draw cost, memory tradeoff and
-pixel comparison (OUTLINECPU-1).
+The [4K measurements](../../archive/audits/audit-outlines-2026-12-25.md) are of the worker before it (OUTLINECPU-1).
 
 ### Rendering statistics
 
 Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
 halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
-creature frames, outlines, glows, window art and icons. A picture and its enlarged twin cost 20 bytes per game pixel together. A line
-is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the 256 MB of
-that time had removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
-Disk caches are separate.
+glows, window art and icons. A picture and its enlarged twin cost 20 bytes per game pixel together. An icon
+costs 50, with its line. Disk caches are separate.
 
 **The twin lives on the graphics card alone (TWINCOPY-1).** Four of the 20 bytes are the picture in the page's memory, and
 16 are its twin. Once the texture has the twin, the page lets go of its copy (`once` of `setDensePixels`), so each picture
@@ -329,7 +299,7 @@ per second. An amber first line means at least one start-to-start interval excee
   same interval. Update includes host work before drawing, world includes scaling, UI includes presentation and post
   measures filter submission. Time between frames can include normal pacing, other tasks and graphics waits.
   This measurement cannot identify a GPU stall on its own.
-- The enlarger and outline rows show outstanding jobs, completions per second, ready pictures and their size, the
+- The enlarger's row shows outstanding jobs and completions per second. It and the row of outlines show ready pictures and their size, the
   hit percentage and evictions per second. A growing queue with few completions means pictures are arriving slowly.
   Frequent evictions with falling hit rates suggest the active set no longer fits. A finished enlargement waiting
   for the main thread's frame budget is shown separately. Rates start with the second sample.
@@ -351,7 +321,7 @@ snapshot without printing the tables. The command starts no workers and retains 
 
 With **Finer windows, icons and paperdolls** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
 windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor, also the gray one
-over a disabled button (`WindowManager.cpp:521–522`).
+over a disabled button (`WindowManager.cpp:522–524`).
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
   the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
@@ -363,7 +333,7 @@ over a disabled button (`WindowManager.cpp:521–522`).
   values, and a last one that looks back at five of them. One copy of it serves windows, icons and creatures (owner's idea,
   2026-12-25). It runs on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does
   not stop. Its results match the original program's to 1 of 255.
-- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
+- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, or the shader would mix in the black behind clear pixels.
 - Window art shares the picture budget. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
 - A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
@@ -431,29 +401,26 @@ paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game
 - Of 1,672 different item pictures 1,309 have a shadow that is found, and it was 1,129 with the black rule alone; 80 scrolls among the 259 spell pictures as well. About ten thin dark things keep small gaps (an
   amulet on a dark cord, a staff). `npm run icons:shadows` draws every icon with and without its shadow; look at it after any change to these rules.
 - Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
-- The dark line of an icon goes around the clean picture. It went around the shadow before.
+- The dark line of an icon goes around the clean picture.
 - One picture takes 1 to 2 ms, once. A bag full of new things is spread over a few drawn pictures; until then they show as they are.
 
 ### A thread of its own
 
-Creature frames, window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
-the ground under a figure, the xBR outline, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
+Window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
+the ground under a figure, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
 
 - Reading a finished picture back is the reason (TWINWAIT-1). It asks the browser's graphics process, which first does all that is
   queued there, the game's own frame included. That held up the game for 7 to 16 ms even when the picture was long ready.
 - The page (`scale-client.js`) sends the pixels and asks the answer for a picture each time it draws; until then it shows the
   original. The worker (`scale-host.js`) looks every 4 ms at what is ready.
-- Without a worker creatures are enlarged by the xBR rules on the page, and windows and icons stay as they are. The log says why.
+- Without a worker windows and icons stay as they are. The log says why.
 - Longest frame when a window is opened for the first time (Apple M4, 2732×1608): inventory 165 to 77 ms, spell book 149 to 28 ms.
   In 40 seconds of the red dragon's fight, frames over 8 ms went from nine to one, and over 16 ms from three to none.
 
 ### Kept between visits
 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
-Window art has up to 256 MB, icons 128 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
-Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
-line settings and tracing version. Only the doubled opacity is stored. The worker makes the smaller
-RGBA picture from it with the same per-sample truncation as the original drawing pass, and the graphics card takes the opacity as it is.
+Window art has up to 256 MB and icons 128 MB, each in its own database (`grb-twins-…`).
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.

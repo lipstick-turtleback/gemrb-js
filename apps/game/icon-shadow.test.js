@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ButtonFlags, Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { installButtonOutline } from "./button-outline.js";
 import { createIconShadows, findShadow } from "./icon-shadow.js";
 import { contentName, installWindowArt } from "./window-art.js";
 
@@ -65,6 +64,7 @@ function stage({ rows = ITEM, iconScale = () => () => null } = {}) {
 	const video = {
 		density: 2,
 		blitSprite: (sprite) => drawn.push(sprite),
+		blitGameSprite: (sprite) => drawn.push(sprite),
 		swapBuffers() {},
 		spriteFit: (sprite) => sprite,
 		setDensePixels: (pixels, scale, dense) => made.push({ pixels, scale, dense }),
@@ -143,13 +143,11 @@ test("a full bag is spread over a few drawn pictures", () => {
 	const budget = { allows: () => time, run: (work) => work() };
 	const shadows = createIconShadows(video, contentName, undefined, budget);
 	let again = 0;
-	const parts = { Button, iconScale: () => () => null, shadows };
+	const lined = [];
+	const line = () => lined.push(1);
+	const parts = { Button, iconScale: () => () => null, shadows, line };
 	const restore = installWindowArt(video, { art: true }, () => again++, parts);
 	const slot = new Button(sprite());
-	const lined = [];
-	const line = { draw: () => lined.push(1) };
-	const lines = { thick: line, thin: line };
-	const stop = installButtonOutline({ outline: true }, lines, Button, shadows);
 	time = false;
 	slot.drawSelf(video);
 	video.swapBuffers();
@@ -158,7 +156,6 @@ test("a full bag is spread over a few drawn pictures", () => {
 	slot.drawSelf(video);
 	video.swapBuffers();
 	assert.deepEqual([drawn.length, lined.length, again], [3, 1, 1], "the shadow and the thing");
-	stop();
 	restore();
 });
 
@@ -183,38 +180,35 @@ test("the soft shadow lies under the item, whose enlarged twin is made without i
 	const { video, drawn, Button, sprite, shadows } = stage();
 	const iconScale = (rgba, w, h) => {
 		asked.push(rgba);
-		return () => new Uint8Array(w * h * 16);
+		return () => new Uint8Array(w * h * 16).fill(255);
 	};
 	const choice = { art: true };
-	const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows });
+	const lined = [];
+	const line = (icon) => lined.push(icon);
+	const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows, line });
 	const slot = new Button(sprite());
 	slot.drawSelf(video);
 	const { clean, soft } = shadows.of(slot.picture);
 	assert.equal(drawn[0], soft);
-	assert.equal(drawn.length, 2);
-	assert.notEqual(drawn[1], slot.picture);
+	assert.equal(drawn.length, 3, "its shadow, its line and itself");
+	const { Frame } = drawn[1];
+	assert.ok(Frame.x > 0 && Frame.w === clean.Frame.w + 2 * Frame.x, "a line on all sides");
+	assert.equal(drawn[2].line, drawn[1], "which belongs to the enlarged twin and goes with it");
+	assert.deepEqual(lined, []);
 	assert.deepEqual(asked, [clean.pixels], "no black in what the network sees");
 	drawn.length = 0;
 	choice.art = false;
 	slot.drawSelf(video);
 	assert.deepEqual(drawn, [slot.picture], "the switch gives the original back");
+	assert.deepEqual(lined, [clean], "and it has a line too: around the item, not around its shadow");
 	restore();
-});
-
-test("the dark line goes around the item, not around its shadow", () => {
-	const { video, Button, sprite, shadows } = stage();
-	const lined = [];
-	const line = { draw: (_p, _flags, parts) => lined.push(parts[0].first.currentFrame()) };
-	const restore = installButtonOutline(
-		{ outline: true },
-		{ thick: line, thin: line },
-		Button,
-		shadows,
-	);
-	const slot = new Button(sprite());
-	slot.drawSelf(video);
-	assert.deepEqual(lined, [shadows.of(slot.picture).clean]);
-	restore();
+	const bare = { Button, iconScale, shadows, line: null };
+	const undo = installWindowArt(video, { art: true }, () => {}, bare);
+	const other = new Button(sprite());
+	drawn.length = 0;
+	other.drawSelf(video);
+	assert.equal(drawn.length, 2, "for pictures of the plain game there is none");
+	undo();
 });
 
 /** A picture of a thing over its own shadow, which is thrown `by` to the right and down. */

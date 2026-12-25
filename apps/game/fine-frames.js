@@ -1,5 +1,5 @@
-// Creature frames at twice the size, made once and kept (owner request 2026-12-23;
-// docs/engine/mechanics/presentation/rendering.md § Creature edges).
+// Pictures of the windows at twice the size, made once and kept (owner request 2026-12-23;
+// docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { decodeRLEData, PixelFormat, Region } from "@grb/engine";
 import { enlarge } from "./enlarge.js";
@@ -59,27 +59,29 @@ function requestOf(sprite, pixels, original) {
 }
 
 /**
- * Enlarged frames in the colours of their owner, made when first shown or shortly before.
+ * Enlarged pictures in the colours of their owner, made when first shown.
  * @param {(sprite: object) => string|number} [nameOf] tells pictures apart; each decoded one is its own if omitted
  * @param {(sprite: object) => object|undefined} [originalOf] the larger picture that a sprite was shrunk from; `scale`
  *   gets it, and as its fourth and fifth argument the size to make of it
+ * @param {(sprite: object, dense: Uint8Array) => object|null} [lineOf] a picture that belongs to the twin, as its `line`
  * @param {() => void} [arrived] an enlarged frame can be drawn from now on
  */
 export function createFineFrames(
 	video,
 	{
-		scale = (rgba, w, h, piece) => () => enlarge(rgba, w, h, piece),
+		scale = (rgba, w, h) => () => enlarge(rgba, w, h),
 		keptPixels,
 		pool = createPicturePool(keptPixels === undefined ? undefined : keptPixels * 20),
 		budget = createFrameBudget(),
 		nameOf = null,
 		originalOf = null,
+		lineOf = null,
 		arrived = () => {},
 	} = {},
 ) {
 	const ids = new WeakMap();
 	const looks = new WeakMap(); // palette → { version, key }
-	const kept = pool.cache();
+	const kept = pool.cache(lineOf ? 50 : 20); // a line is a little larger than its icon
 	const begun = new Map(); // key → { sprite, pixels, finish }, in the order of asking
 	let nextId = 0;
 	let looked = -1;
@@ -98,10 +100,10 @@ export function createFineFrames(
 		}
 		return look.key;
 	};
-	const keyOf = (sprite, palette, piece) => {
+	const keyOf = (sprite, palette) => {
 		if (!ids.has(sprite.pixels)) ids.set(sprite.pixels, nameOf?.(sprite) ?? nextId++);
 		const { x, y } = sprite.Frame;
-		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${palette ? lookOf(palette) : ""}${piece ? ",piece" : ""}`;
+		return `${ids.get(sprite.pixels)},${x},${y},${sprite.renderFlags},${palette ? lookOf(palette) : ""}`;
 	};
 	/** Take in one frame if it is ready. */
 	const collect = (key) => {
@@ -117,17 +119,25 @@ export function createFineFrames(
 		video.setDensePixels(pixels, 2, dense, () => true, true);
 		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
 		fine.renderFlags = sprite.renderFlags;
+		const line = lineOf?.(sprite, dense);
+		if (line) {
+			const dispose = fine.dispose?.bind(fine);
+			fine.line = line;
+			fine.dispose = () => {
+				line.dispose();
+				dispose?.();
+			};
+		}
 		const saved = kept.put(key, fine);
 		if (saved) arrived();
 		return saved;
 	};
-	const begin = (key, sprite, palette, piece, ahead) => {
-		if (begun.size >= UNDER_WAY || !budget.allows(ahead)) return false;
+	const begin = (key, sprite, palette) => {
+		if (begun.size >= UNDER_WAY || !budget.allows()) return false;
 		return budget.run(() => {
 			const pixels = toRGBA(sprite, palette);
 			if (!pixels) return false;
-			const request = requestOf(sprite, pixels, originalOf?.(sprite));
-			const finish = scale(...request, ...(piece ? [piece] : []));
+			const finish = scale(...requestOf(sprite, pixels, originalOf?.(sprite)));
 			begun.set(key, { sprite, pixels, finish });
 			return true;
 		});
@@ -147,22 +157,23 @@ export function createFineFrames(
 			let awaitingPickup = 0;
 			for (const { finish } of begun.values()) if (finish.ready?.()) awaitingPickup++;
 			return {
-				...kept.stats(begun.size),
+				...kept.stats(),
+				pending: begun.size,
 				awaitingPickup,
 			};
 		},
 		get size() {
 			return kept.size;
 		},
-		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. `piece`: see `enlarge`. */
-		of(sprite, palette, piece = false) {
+		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. */
+		of(sprite, palette) {
 			if (closed || !sprite?.pixels || !(palette || sprite.format?.Bpp === 4)) return null;
 			collectAll();
-			const key = keyOf(sprite, palette, piece);
+			const key = keyOf(sprite, palette);
 			const fine = kept.get(key);
 			if (fine) return fine;
 			// Without the shader a frame is ready at once.
-			if (begun.has(key) || !begin(key, sprite, palette, piece, false)) return null;
+			if (begun.has(key) || !begin(key, sprite, palette)) return null;
 			return budget.run(() => collect(key)) ?? null;
 		},
 		/** Once for each drawn picture, for work that goes on while none of the frames is drawn. */
@@ -171,12 +182,6 @@ export function createFineFrames(
 		clear() {
 			kept.clear();
 			begun.clear();
-		},
-		/** Make a frame that will be shown soon. @returns {boolean} false to ask again later */
-		prepare(sprite, palette, piece = false) {
-			if (!sprite?.pixels || !palette) return true;
-			const key = keyOf(sprite, palette, piece);
-			return kept.has(key) || begun.has(key) || begin(key, sprite, palette, piece, true);
 		},
 	};
 }

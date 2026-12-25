@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
-import { openPrepareDialog, overShadow, summary } from "./prepare-dialog.js";
+import { asShown, openPrepareDialog, summary } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";
 import { icons, preparePictures, RECENT, windowArt } from "./prepare-pictures.js";
 
@@ -271,13 +271,30 @@ test("a tile shows the enlarged picture over its soft shadow", () => {
 	const rgba = Uint8Array.of(200, 100, 50, 255, 0, 0, 0, 0);
 	const soft = new Uint8Array(4 * 3 * 4); // one pixel wider on each side
 	for (let i = 3; i < soft.length; i += 4) soft[i] = 100;
-	const made = overShadow({ rgba, w: 2, h: 1, shadow: { rgba: soft, w: 4, h: 3, rim: 1 } });
+	const made = asShown({ rgba, w: 2, h: 1, shadow: { rgba: soft, w: 4, h: 3, rim: 1 } });
 	assert.deepEqual([made.w, made.h], [4, 3]);
 	const at = (x, y) => [...made.rgba.subarray((y * 4 + x) * 4, (y * 4 + x) * 4 + 4)];
 	assert.deepEqual(at(1, 1), [200, 100, 50, 255], "the thing covers it");
 	assert.deepEqual(at(2, 1), [0, 0, 0, 100], "beside it is shadow");
 	assert.equal(soft[(1 * 4 + 1) * 4], 0, "the game's own shadow stays as it was");
-	assert.deepEqual([...overShadow({ rgba, w: 2, h: 1, shadow: null }).rgba], [...rgba]);
+	assert.deepEqual([...asShown({ rgba, w: 2, h: 1, shadow: null }).rgba], [...rgba]);
+});
+
+test("a tile shows the dark line of an icon, which fades out around it", () => {
+	const rgba = new Uint8Array(80 * 80 * 4).fill(255);
+	const { rgba: seen, w, h } = asShown({ rgba, w: 80, h: 80, icon: true, shadow: null });
+	const rim = (w - 80) / 2;
+	assert.ok(rim >= 4 && w === h);
+	const row = Array.from({ length: rim + 1 }, (_, x) => seen[((h / 2) * w + x) * 4 + 3]);
+	assert.equal(row[0], 0);
+	assert.ok(row[rim - 1] > 200, "dark beside it");
+	assert.ok(
+		row.every((a, i) => !i || a >= row[i - 1]),
+		"darker towards it",
+	);
+	assert.ok(row.filter((a) => a > 0 && a < 200).length >= 2, "soft between the pixels");
+	const page = asShown({ rgba: new Uint8Array(400 * 80 * 4), w: 400, h: 80, icon: true });
+	assert.equal(page.w, 400, "a large picture has none");
 });
 
 test("the dialog tells how far it is, stops once, and then offers the game", () => {

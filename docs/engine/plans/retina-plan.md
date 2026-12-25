@@ -2,8 +2,9 @@
 
 Owner request (2026-12-23): draw at twice the pixel density, starting with text, without breaking the engine.
 
-Text, drawn shapes, window art, creatures and the filters are done. **Sharp text and lines**, **Finer windows,
-icons and paperdolls** and **Finer creatures** are separate switches in Settings; the last is off at first (2026-12-25). What is left: the map (step 4).
+Text, drawn shapes, window art and the filters are done. **Sharp text and lines** and **Finer windows, icons and
+paperdolls** are separate switches in Settings. Creatures keep their original frames: enlarged ones took too much memory
+and were removed on 2026-12-25. What is left: the map (step 4).
 
 ## What can get sharper, and what cannot
 
@@ -33,7 +34,7 @@ What assumes that a canvas pixel is a game pixel, and has to ask the video mode 
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
 `setPixelDensity` changes the density of a running game: targets are made anew with their pictures, and textures with a
-dense twin are filled again. `?density=1|2`, `?fineart=0|1` and `?finecreatures=0|1` set the switches
+dense twin are filled again. `?density=1|2` and `?fineart=0|1` set the switches
 for one visit.
 
 ## Steps

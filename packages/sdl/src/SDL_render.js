@@ -314,8 +314,11 @@ function showTwin(texture) {
 	const { handle, renderer, twin, plain } = texture;
 	if (!twin.pixels) return; // the texture alone has them
 	const { backend } = renderer;
-	if (!(backend.density > 1 && twin.shown())) return backend.updateDense(handle, 1, plain());
-	backend.updateDense(handle, twin.density, twin.pixels);
+	const dense = backend.density > 1 && twin.shown();
+	if (typeof twin.pixels === "function")
+		backend.updateDense(handle, dense ? twin.density : 1, twin.pixels);
+	else if (!dense) return backend.updateDense(handle, 1, plain());
+	else backend.updateDense(handle, twin.density, twin.pixels);
 	if (twin.once) twin.pixels = texture.plain = null;
 }
 

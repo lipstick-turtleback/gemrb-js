@@ -56,6 +56,14 @@ export function diskStats() {
 	return Object.fromEntries(Array.from(readers, ([name, read]) => [name, read()]));
 }
 
+/** Creature frames and their lines were kept until 2026-12-25; give a player's disk back what they took. */
+export function forgetOldStores(log, databases = globalThis.indexedDB) {
+	for (const name of ["grb-twins-creatures", "grb-twins-outlines"]) {
+		const gone = databases?.deleteDatabase(name);
+		if (gone) gone.onerror = () => log(`${name} stays on the disk: ${gone.error?.message}`);
+	}
+}
+
 /** The browser's database as the store below uses it: what is there, one picture, and a change. */
 export function openDisk(name) {
 	const asked = (request) =>

@@ -121,7 +121,7 @@ test("a reverse overshoot clamps back to the maximum and leaves a signed alpha i
 	timer.doFadeStep(8); // 0 + 8 overshoots the maximum of 5
 	// :232 — 255·(5−8)/5 is −153: upstream assigns that double to an `unsigned char`
 	// (RGBAColor.h:15), a conversion C++ leaves undefined; the port's fadeColor.a keeps the
-	// signed value and the SDL seam is what masks it (`a & 0xff`, SDL_render.js:420).
+	// signed value and the SDL seam is what masks it (`a & 0xff`, SDL_render.js:423).
 	assert.equal(fadeColor.a, -153);
 	assert.equal(timer.fadeFromCounter, 8);
 	timer.doFadeStep(1); // :219–221 — the down-arm subtracts
@@ -129,7 +129,7 @@ test("a reverse overshoot clamps back to the maximum and leaves a signed alpha i
 	timer.doFadeStep(3); // 7 − 3 = 4 crosses the maximum → clamped, divisor reset
 	assert.deepEqual([timer.fadeFromCounter, timer.fadeFromFactor, fadeColor.a], [5, 1, 0]);
 	// The seam masks the signed channel into the byte the usual C++ conversion yields:
-	// SDL_render.js:420 `a & 0xff` — −153 becomes 103, the same byte C++ would store.
+	// SDL_render.js:423 `a & 0xff` — −153 becomes 103, the same byte C++ would store.
 	const renderer = {};
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, -153);
 	assert.equal(renderer.drawColor.a, 103);

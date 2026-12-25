@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTwinStore, fingerprint, remembering } from "./twin-store.js";
+import { createTwinStore, fingerprint, forgetOldStores, remembering } from "./twin-store.js";
 
 /** The browser's database, as a map. */
 function memoryDisk() {
@@ -232,4 +232,22 @@ test("pictures are written in batches, and one that does not fit is not written 
 	for (let i = 0; i < 40; i++) small.put(`k${i}`, noise(400, i + 1));
 	await small.written;
 	assert.ok(small.sizeOf("k39") > 0 && small.sizeOf("k0") === 0, "the oldest make room");
+});
+
+test("the space of what is no longer kept goes back to the player", () => {
+	const gone = [];
+	const said = [];
+	forgetOldStores((why) => said.push(why), {
+		deleteDatabase: (name) => {
+			gone.push({ name, error: { message: "locked" } });
+			return gone.at(-1);
+		},
+	});
+	assert.deepEqual(
+		gone.map(({ name }) => name),
+		["grb-twins-creatures", "grb-twins-outlines"],
+	);
+	gone[0].onerror();
+	assert.deepEqual(said, ["grb-twins-creatures stays on the disk: locked"]);
+	forgetOldStores(assert.fail, undefined);
 });

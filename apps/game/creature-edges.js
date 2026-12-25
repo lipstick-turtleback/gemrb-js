@@ -7,7 +7,6 @@
 import {
 	Actor,
 	BlitFlags,
-	Color,
 	decodeRLEData,
 	getDictionary,
 	getGameControl,
@@ -19,14 +18,12 @@ import {
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
 import { installButtonOutline } from "./button-outline.js";
-import { enlarge } from "./enlarge.js";
-import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { blitInk, ITEM_LINE, lineOfIcon, SPELL_LINE } from "./icon-line.js";
 import { outlineMargin, outlinePixels, traceOutline } from "./outline.js";
-import { createOutlineClient } from "./outline-client.js";
+import { paintOutline } from "./outline-card.js";
 import { bindSwitch } from "./page-chrome.js";
 import { createPicturePool } from "./picture-cache.js";
-import { createWorkerScale } from "./scale-client.js";
 
 export const GLOW = Object.freeze({
 	friend: Object.freeze([70, 255, 90]),
@@ -101,7 +98,7 @@ function stamp(mask, width, box, { sprite, palette, mirror }) {
 }
 
 /** All parts of a creature as one shape (1 or 0 for each pixel), with `margin` pixels around it. */
-function wholeShape(shapes, margin) {
+function wholeShape(shapes, margin, Mask = Float32Array) {
 	let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
 	for (const { x, y, w, h } of shapes.map((shape) => shape.sprite.Frame)) {
 		left = Math.min(left, -x);
@@ -112,7 +109,7 @@ function wholeShape(shapes, margin) {
 	const w = right - left + 2 * margin;
 	const h = bottom - top + 2 * margin;
 	const box = { x: left - margin, y: top - margin };
-	const mask = new Float32Array(w * h);
+	const mask = new Mask(w * h);
 	for (const shape of shapes) stamp(mask, w, box, shape);
 	return { mask, w, h, frame: new Region(-box.x, -box.y, w, h) };
 }
@@ -142,24 +139,21 @@ export function glowPicture(shapes) {
 /** The dark line, in half pixels of the game: where its middle runs outside the creature's edge, how
  * wide it is, how soft on each side, and how dark. */
 const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
-/** The line of a small icon. */
-const THIN_LINE = Object.freeze({ ...LINE, width: 1 });
-/** A line takes 4 bytes for each pixel of the game and one for each of its four doubled ones. */
-const LINE_BYTES = 8;
+/** A line is made again in no time, so only those of the last few seconds are kept: about 400 of a fighter. */
+const LINES_KEPT = 64_000_000;
 /**
  * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
  * creature and the ground. It follows the smooth outline of `enlarge`, by the distance to it.
  * @param {object[]} shapes
  * @param {typeof LINE} [line]
- * @returns {{frame: Region, pixels: Uint8Array, dense: Uint8Array}} at the game's size and at twice that
+ * @param {boolean} [card] the graphics card makes it when it is first drawn
+ * @returns {{frame: Region, pixels: Uint8Array, dense: Uint8Array | Function}} at the game's size and at twice that
  */
-export function outlinePicture(shapes, line = LINE) {
-	const input = outlineInput(shapes, line);
-	return { frame: input.frame, ...outlinePixels(traceOutline(input), input.w, input.h) };
-}
-
-function outlineInput(shapes, line) {
-	return { ...wholeShape(shapes, outlineMargin(line)), line };
+export function outlinePicture(shapes, line = LINE, card = false) {
+	const { frame, mask, w, h } = wholeShape(shapes, outlineMargin(line), Uint8Array);
+	const input = { mask, w, h, line };
+	if (card) return { frame, pixels: new Uint8Array(w * h * 4), dense: paintOutline(input) };
+	return { frame, ...outlinePixels(traceOutline(input), w, h) };
 }
 
 /** The frame an animation shows after `steps` more, as Animation::NextFrame counts (Animation.cpp:71-124). */
@@ -169,37 +163,14 @@ export function frameAhead(anim, steps) {
 	const index = (anim.frameIdx + steps) % count;
 	return anim.frames[anim.playReversed ? count - 1 - index : index];
 }
-/**
- * Whether a creature is drawn in pieces that meet edge to edge, as a dragon is. A body, a shield and a
- * weapon lie over each other instead, even when two of them happen to touch.
- */
-export function inPieces(frames) {
-	let meet = false;
-	for (let i = 1; i < frames.length; i++)
-		for (let k = 0; k < i; k++) {
-			const [a, b] = [frames[i], frames[k]];
-			if (!a || !b) continue;
-			// how far the two reach into each other; 0 where they touch
-			const across = Math.min(a.w - a.x, b.w - b.x) - Math.max(-a.x, -b.x);
-			const down = Math.min(a.h - a.y, b.h - b.y) - Math.max(-a.y, -b.y);
-			if (across > 0 && down > 0) return false;
-			if (across + down > 0 && across * down === 0) meet = true;
-		}
-	return meet;
-}
-
-/** Animation frames made ahead. One lasts about four drawn pictures, the graphics card needs one to three. */
+/** Glows are made for so many animation frames ahead. */
 const AHEAD = 2;
 
-/** Draws pictures made of whole creatures and keeps the last ones: a walk repeats its few frames. */
-export function createPictures(
-	video,
-	picture,
-	kept,
-	budget = createFrameBudget(),
-	{ worker, line, redraw } = {},
-) {
-	const pending = new Set(); // keys only, bounded by the shared outline worker queue
+/**
+ * Draws pictures made of whole creatures and keeps the last ones: a walk repeats its few frames.
+ * @param {(shapes: object[]) => {frame: Region, pixels: Uint8Array, dense?: Uint8Array | Function}} picture
+ */
+export function createPictures(video, picture, kept, budget = createFrameBudget()) {
 	const ids = new WeakMap();
 	let nextId = 0;
 	const idOf = (pixels) => {
@@ -220,51 +191,32 @@ export function createPictures(
 		}
 		return { shapes, key };
 	};
-	const remember = (key, frame, { pixels, dense }) => {
-		if (dense) video.setDensePixels?.(pixels, 2, dense, () => true, true);
-		const made = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
-		return kept.put(key, made);
-	};
-	// Keep only the origin and size across the trip, never an animation or a palette.
-	const ready = (key, frame) => (answer) => {
-		pending.delete(key);
-		if (answer) remember(key, frame, answer);
-		if (answer !== undefined) redraw?.();
-	};
 	const take = ({ shapes, key }, ahead) => {
-		const made = kept.get(key, ahead);
+		const name = `${video.density},${key}`; // what the card made fits one density
+		const made = kept.get(name, ahead);
 		if (made) return made;
-		if (!shapes.length || pending.has(key) || !budget.allows(ahead)) return null;
-		if (worker?.active && !worker.available(ahead, redraw)) return null;
+		if (!shapes.length || !budget.allows(ahead)) return null;
 		return budget.run(() => {
-			if (worker?.active) {
-				const input = outlineInput(shapes, line);
-				pending.add(key);
-				worker.send(input, ready(key, input.frame));
-				if (worker.active) return null;
-			}
-			const result = picture(shapes);
-			return remember(key, result.frame, result);
+			const { frame, pixels, dense } = picture(shapes);
+			if (dense) video.setDensePixels?.(pixels, 2, dense, () => true, true);
+			return kept.put(name, video.createSprite(frame, pixels, PixelFormat.rgba32Bit()));
 		});
 	};
 	return {
-		stats: () => kept.stats(pending.size),
+		stats: () => kept.stats(),
 		get size() {
 			return kept.size;
 		},
 		/** Make the picture for a coming frame. @returns {boolean} false to ask again later */
 		prepare(flags, parts, steps) {
 			const ahead = shapesOf(flags, parts, steps);
-			return !ahead.shapes.length || take(ahead, true) !== null || pending.has(ahead.key);
+			return !ahead.shapes.length || take(ahead, true) !== null;
 		},
 		/** Draws nothing when there was no time to make the picture; the next frames have it. */
 		draw(p, flags, parts, tint, color) {
 			const made = take(shapesOf(flags, parts, 0), false);
 			if (!made) return;
-			// light keeps its colour in the dark; what hides or fades the creature stays in force
-			const own = (flags & ~(MIRRORS | BlitFlags.GREY | BlitFlags.SEPIA)) | BlitFlags.BLENDED;
-			const [r, g, b] = color;
-			video.blitGameSprite(made, p, own | BlitFlags.COLOR_MOD, new Color(r, g, b, tint.a));
+			blitInk(video, made, p, flags, color, tint.a);
 		},
 	};
 }
@@ -277,13 +229,15 @@ export const createGlows = (video, keptPixels, budget = undefined) =>
 		budget,
 	);
 
+/** For what may not wait for a coming picture. */
+const AT_ONCE = Object.freeze({ allows: () => true, run: (work) => work() });
+
 /**
  * Draw creatures in the chosen style from now on.
  * @param {{setCopyStyle: (style: number) => boolean}} video
- * @param {{art: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
+ * @param {{outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
  * @param {() => boolean} [revealed] true while the glow shows
- * @param {object} [worker] dedicated to outlines when installed by the page
  * @param {object} [caches] snapshot readers for the debug console
  * @param {object} [pool] shared budget of ready pictures
  * @returns {() => void} puts the engine's own method back
@@ -293,93 +247,50 @@ export function installCreatureEdges(
 	choice,
 	ActorClass = Actor,
 	revealed = () => false,
-	worker = null,
 	caches = {},
 	pool = createPicturePool(),
 ) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
-	const budget = createFrameBudget();
-	const glows = createPictures(video, glowPicture, pool.cache(4), budget);
-	const lines = createPictures(video, outlinePicture, pool.cache(LINE_BYTES), budget, {
-		worker,
-		line: LINE,
-	});
+	const glows = createPictures(video, glowPicture, pool.cache(4));
+	const lines = linesOf(video, LINE, createPicturePool(LINES_KEPT));
 	let refused = false;
-	// With more than one real pixel for each of the game's, enlarged frames can use them.
-	const log = (msg) => mainLogger.warning("CreatureEdges", "{}", msg);
-	const inWorker = createWorkerScale("creatures", log);
-	const scale = (...picture) => {
-		const finish = inWorker(...picture);
-		const collect = () => {
-			const fine = finish();
-			return fine === undefined ? enlarge(...picture) : fine;
-		};
-		collect.ready = finish.ready;
-		return collect;
-	};
-	const fine = createFineFrames(video, { scale, budget, pool });
-	caches.creatures = fine.stats;
 	caches.outlines = lines.stats;
 	caches.glows = glows.stats;
-	const blit = video.blitGameSpriteWithPalette;
-	let refine = false;
-	let piece = false;
-	video.blitGameSpriteWithPalette = function (sprite, palette, p, flags, tint) {
-		const twin = refine ? fine.of(sprite, palette, piece) : null;
-		if (twin) return this.blitGameSprite(twin, p, flags, tint);
-		return blit.call(this, sprite, palette, p, flags, tint);
-	};
 	const readied = new WeakMap(); // animation → the frame it was at when all of the next were there
-	/** Make what the creature shows next, so that it is there in time. */
-	const lookAhead = (flags, parts, glow, line) => {
+	/** Make the light of what the creature shows next, so that it is there in time. */
+	const lookAhead = (flags, parts) => {
 		const lead = parts?.[0]?.first;
 		if (!(lead?.frames?.length > 1) || readied.get(lead) === lead.frameIdx) return;
-		for (let steps = 1; steps <= AHEAD; steps++) {
-			let done = true;
-			if (refine) {
-				const sprites = parts.map((part) => frameAhead(part.first, steps));
-				const pieces = inPieces(sprites.map((sprite) => sprite?.Frame));
-				for (const [i, part] of parts.entries())
-					if (!fine.prepare(sprites[i], part.second ?? part.palette, pieces)) done = false;
-			}
-			if (glow && !glows.prepare(flags, parts, steps)) done = false;
-			if (line && !lines.prepare(flags, parts, steps)) done = false;
-			if (!done) return;
-		}
+		for (let steps = 1; steps <= AHEAD; steps++) if (!glows.prepare(flags, parts, steps)) return;
 		readied.set(lead, lead.frameIdx);
 	};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		const glow = revealed();
-		const frames = choice.creatures && video.density > 1;
-		const nothing = !(frames || glow || choice.outline);
+		const nothing = !(glow || choice.outline);
 		// a shadow has no outline and nothing to glow
 		if (refused || nothing || parts === this.currentStance?.shadow)
 			return plain.call(this, p, flags, parts, tint);
 		try {
+			if (!setStyle(COPY_STYLE.PLAIN)) {
+				refused = true;
+				mainLogger.warning("CreatureEdges", "This renderer cannot draw glows or outlines");
+				return plain.call(this, p, flags, parts, tint);
+			}
 			const color = glow && tint?.a !== 0 ? glowFor(this) : null;
-			if (color && setStyle(COPY_STYLE.SMOOTH)) {
+			if (color) {
+				setStyle(COPY_STYLE.SMOOTH);
 				const faded = tint.a < 255 ? BlitFlags.ALPHA_MOD : 0;
 				glows.draw(p, flags | faded, parts, tint, color);
+				setStyle(COPY_STYLE.PLAIN);
 			}
-			piece = frames && inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
-			if (!setStyle(frames ? COPY_STYLE.RIM : COPY_STYLE.PLAIN)) {
-				refused = true;
-				mainLogger.warning(
-					"CreatureEdges",
-					"This renderer cannot draw finer creatures, glows or outlines",
-				);
-			}
-			refine = frames && !refused;
 			const drawn = plain.call(this, p, flags, parts, tint);
-			const line = choice.outline && tint?.a !== 0 && setStyle(COPY_STYLE.PLAIN);
-			if (line)
+			if (choice.outline && tint?.a !== 0)
 				lines.draw(p, tint.a < 255 ? flags | BlitFlags.ALPHA_MOD : flags, parts, tint, BLACK);
-			if (!refused && tint?.a !== 0) lookAhead(flags, parts, color !== null, line);
+			if (color) lookAhead(flags, parts);
 			return drawn;
 		} finally {
-			refine = false;
 			setStyle(COPY_STYLE.PLAIN);
 		}
 	};
@@ -391,10 +302,30 @@ export function installCreatureEdges(
 		if (choice.circles) circle.call(this, p);
 	};
 	return () => {
-		worker?.close();
 		proto.drawActorSprite = plain;
 		proto.drawCircle = circle;
-		video.blitGameSpriteWithPalette = blit;
+	};
+}
+
+/** The lines of one kind; the graphics card makes them where it can. */
+const linesOf = (video, line, pool) =>
+	createPictures(
+		video,
+		(shapes) => outlinePicture(shapes, line, video.paintsPictures),
+		pool.cache(),
+		AT_ONCE,
+	);
+
+/** The lines of icons whose enlarged twin is not there, or not wanted: around their own pixels. */
+export function createIconLines(video, caches = {}) {
+	const kept = createPicturePool(LINES_KEPT);
+	const [items, spells] = [ITEM_LINE, SPELL_LINE].map((line) => linesOf(video, line, kept));
+	caches.itemLines = items.stats;
+	caches.spellLines = spells.stats;
+	return (sprite, p, flags) => {
+		const line = lineOfIcon(sprite.Frame);
+		const parts = [{ first: { currentFrame: () => sprite } }];
+		if (line) (line === SPELL_LINE ? spells : items).draw(p, flags, parts, { a: 255 }, BLACK);
 	};
 }
 
@@ -422,22 +353,15 @@ function circleWish() {
 const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?outline=` and `?circles=` (1 or 0) set them for one visit.
- * @param {{creatures: boolean}} detail bindDetail's: whether to draw enlarged frames
- * @param {{Button: Function, changed: () => void, caches?: object, workers?: object, pool?: object, shadows?: object}} [windows] for paperdolls and icons; a window is drawn
- *   again only when it is asked for */
-export function bindCreatureEdges(video, params, detail, windows) {
-	const choice = {
-		get creatures() {
-			return detail.creatures;
-		},
-	};
+ * @param {{Button: Function | null, caches?: object, pool?: object}} [windows] for the figure in the inventory, which always has its line */
+export function bindCreatureEdges(video, params, windows) {
+	const choice = {};
 	for (const [what, id, key, query] of [
 		["outline", "outlines", "grb.creatureOutline", "outline"],
 		["circles", "creature-circles", "grb.creatureCircles", "circles"],
 	]) {
 		const apply = (on) => {
 			choice[what] = on;
-			if (what === "outline") windows?.changed();
 		};
 		bindSwitch(id, key, apply, params.get(query));
 	}
@@ -446,30 +370,12 @@ export function bindCreatureEdges(video, params, detail, windows) {
 		el.checked = true;
 		el.dispatchEvent(new Event("change"));
 	};
-	const worker = createOutlineClient((why) => mainLogger.warning("CreatureEdges", "{}", why));
-	const { caches = {}, workers = {}, pool = createPicturePool() } = windows ?? {};
-	workers.outlines = worker.stats;
-	workers.art = createWorkerScale.stats;
-	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed, worker, caches, pool);
-	if (!windows) return restore;
-	// Buttons redraw on completion. They can ask even when the creature budget is spent.
-	const atOnce = { allows: () => true, run: (work) => work() };
-	const pictures = (line) =>
-		createPictures(
-			video,
-			(shapes) => outlinePicture(shapes, line),
-			pool.cache(LINE_BYTES),
-			atOnce,
-			{
-				worker,
-				line,
-				redraw: windows.changed,
-			},
-		);
-	const lines = { thick: pictures(LINE), thin: pictures(THIN_LINE) };
-	caches.thickLines = lines.thick.stats;
-	caches.thinLines = lines.thin.stats;
-	const restoreButtons = installButtonOutline(choice, lines, windows.Button, windows.shadows);
+	const { caches = {}, pool } = windows ?? {};
+	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed, caches, pool);
+	if (!windows?.Button) return restore;
+	const figures = linesOf(video, LINE, createPicturePool(LINES_KEPT));
+	caches.figureLines = figures.stats;
+	const restoreButtons = installButtonOutline(figures, windows.Button);
 	return () => {
 		restoreButtons();
 		restore();

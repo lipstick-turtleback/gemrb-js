@@ -172,7 +172,7 @@ import {
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { bindCreatureEdges } from "./creature-edges.js";
+import { bindCreatureEdges, createIconLines } from "./creature-edges.js";
 import {
 	FIRST_MOVES,
 	fightersNear,
@@ -235,6 +235,7 @@ import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { forgetOldStores } from "./twin-store.js";
 import { contentName, installWindowArt } from "./window-art.js";
 import { artOfParty, artOfWindow, warmWindows } from "./window-warmup.js";
 
@@ -552,23 +553,24 @@ async function boot(gameFilesystem, label, source = {}) {
 		const caches = {};
 		const workers = {};
 		const shadows = createIconShadows(video, contentName, picturePool);
-		const stopEdges = bindCreatureEdges(video, params, detail, {
-			Button,
-			changed: redraw,
+		// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
+		const lined = params.get("iconlines") !== "0";
+		const stopEdges = bindCreatureEdges(video, params, {
+			Button: lined ? Button : null,
 			caches,
-			workers,
 			pool: picturePool,
-			shadows,
 		});
 		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
 		installFineShapes(video);
 		installWindowArt(video, detail, redraw, {
 			Button,
 			WindowManager,
+			line: lined ? createIconLines(video, caches) : null,
 			caches,
 			pool: picturePool,
 			shadows,
 		});
+		forgetOldStores((why) => mainLogger.warning("PictureStore", why));
 		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
 		console.info("SDL video driver active", video.getStats());
 	}

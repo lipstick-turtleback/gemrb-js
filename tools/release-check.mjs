@@ -164,10 +164,10 @@ const address = (url, query) =>
 		shader: "off",
 		density: "1",
 		grain: "0",
+		iconlines: "0",
 		outline: "0",
 		circles: "1",
 		fineart: "0",
-		finecreatures: "0",
 		...query,
 	})}`;
 

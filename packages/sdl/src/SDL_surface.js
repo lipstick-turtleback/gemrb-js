@@ -40,7 +40,8 @@ const densePixels = new WeakMap();
  * the renderer draws densely and `shown` agrees; every size stays the caller's.
  * @param {Uint8Array} pixels
  * @param {number} density
- * @param {Uint8Array} dense RGBA, or for a black picture its opacity alone, one byte for each pixel
+ * @param {Uint8Array | ((gl: WebGL2RenderingContext, texture: WebGLTexture, density: number) => void)} dense RGBA, or what
+ *   paints the texture, at `density` or at 1
  * @param {() => boolean} [shown] asked at every upload, and again after SDL_RefreshDensity
  * @param {boolean} [once] for a picture that never changes and is made into one texture: `dense` is let go when
  *   the texture has it, and the texture shows it from then on, whatever the density

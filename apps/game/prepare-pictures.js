@@ -154,7 +154,7 @@ export async function preparePictures(
 		await rest();
 		drawn = now();
 	};
-	const note = (count, name, asked, sprite, kept) => {
+	const note = (count, name, asked, sprite, icon, kept) => {
 		if (!kept) {
 			count.failed++;
 			log(`${name}: this picture could not be enlarged`);
@@ -172,7 +172,7 @@ export async function preparePictures(
 		if (kept.fresh) count.fresh++;
 		if (!kept.out) return;
 		const [, w, h, W = 2 * w, H = 2 * h] = asked;
-		state.recent.unshift({ name, rgba: kept.out, w: W, h: H, shadow: shadowOf(sprite) });
+		state.recent.unshift({ name, rgba: kept.out, w: W, h: H, shadow: shadowOf(sprite), icon });
 		state.recent.length = Math.min(state.recent.length, RECENT);
 	};
 	const finished = () => {
@@ -206,7 +206,7 @@ export async function preparePictures(
 				const job = keep(id, one, show).then((kept) => {
 					under.delete(job);
 					pixels -= size;
-					note(count, name, one, sprite, kept);
+					note(count, name, one, sprite, id === "icons", kept);
 					if (--left === 0) count.done++;
 					changed(state);
 				});

@@ -188,7 +188,7 @@ hence the alpha at a given wall-clock instant, comes from the driver's sample
 receives). Out of range — a reverse ramp overshot by a multi-tick `count` — the port stores
 the signed value in `fadeColor.a`, while upstream converts the `double` to an `unsigned
 char`, a conversion C++ leaves undefined; the SDL seam's `a & 0xff`
-(`packages/sdl/src/SDL_render.js:484`) is what turns −153 into 103, so there is no portable
+(`packages/sdl/src/SDL_render.js:487`) is what turns −153 into 103, so there is no portable
 law to pin there, only the port's own.
 
 ### Executable clock model

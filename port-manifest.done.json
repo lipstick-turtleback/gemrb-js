@@ -5200,11 +5200,11 @@
 	},
 	"entries": [
 		{
-			"id": "host-outline-worker",
+			"id": "host-outlines",
 			"source": "Browser host outlines and renderer diagnostics",
-			"target": "apps/game/creature-edges.js + apps/game/outline-worker.js + apps/game/render-stats.js",
+			"target": "apps/game/creature-edges.js + apps/game/outline-card.js + apps/game/icon-line.js + apps/game/render-stats.js",
 			"status": "verified",
-			"notes": "OUTLINECPU-1. Creature and button lines share a dedicated worker and disk store. The host reports cache and worker statistics on demand.",
+			"notes": "OUTLINECPU-1. The graphics card makes the lines of creatures, paperdolls and icons when they are first shown. The host reports cache and worker statistics on demand.",
 			"tests": [
 				"apps/game/creature-edges.test.js",
 				"apps/game/twin-store.test.js",

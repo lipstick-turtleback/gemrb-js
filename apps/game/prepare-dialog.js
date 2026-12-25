@@ -2,6 +2,7 @@
 // (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md § Prepared before the game).
 // Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { traceIcon } from "./icon-line.js";
 import { RECENT } from "./prepare-pictures.js";
 
 const count = (n) => n.toLocaleString("en-US");
@@ -23,24 +24,37 @@ const ENDS = {
 };
 
 /**
- * A picture over its soft shadow, as the game shows it.
- * @param {{rgba: Uint8Array, w: number, h: number, shadow: {rgba: Uint8Array, w: number, h: number, rim: number} | null}} picture
+ * A picture over its dark line and its soft shadow, as the game shows it. Both are black.
+ * @param {{rgba: Uint8Array, w: number, h: number, icon?: boolean, shadow: {rgba: Uint8Array, w: number, h: number, rim: number} | null}} picture
  * @returns {{rgba: Uint8ClampedArray, w: number, h: number}}
  */
-export function overShadow({ rgba, w, h, shadow }) {
-	if (!shadow) return { rgba: new Uint8ClampedArray(rgba), w, h };
-	const out = new Uint8ClampedArray(shadow.rgba);
+export function asShown({ rgba, w, h, icon, shadow }) {
+	const line = icon ? traceIcon(rgba, w, h) : null;
+	const rim = Math.max(shadow?.rim ?? 0, line?.rim ?? 0);
+	const [wide, high] = [w + 2 * rim, h + 2 * rim];
+	const out = new Uint8ClampedArray(wide * high * 4);
+	const lay = (from, opacity) => {
+		if (!from) return;
+		const edge = rim - from.rim;
+		for (let y = 0, i = 0; y < from.h; y++)
+			for (let x = 0; x < from.w; x++, i++) {
+				const o = ((y + edge) * wide + x + edge) * 4 + 3;
+				out[o] = 255 - ((255 - out[o]) * (255 - opacity(i))) / 255;
+			}
+	};
+	lay(shadow, (i) => shadow.rgba[i * 4 + 3]);
+	lay(line, (i) => line.alpha[i]);
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++) {
-			const [i, o] = [(y * w + x) * 4, ((y + shadow.rim) * shadow.w + x + shadow.rim) * 4];
+			const [i, o] = [(y * w + x) * 4, ((y + rim) * wide + x + rim) * 4];
 			const own = rgba[i + 3] / 255;
 			const below = (out[o + 3] / 255) * (1 - own);
 			const sum = own + below;
 			if (!own) continue;
-			for (let c = 0; c < 3; c++) out[o + c] = (rgba[i + c] * own) / sum; // the shadow is black
+			for (let c = 0; c < 3; c++) out[o + c] = (rgba[i + c] * own) / sum;
 			out[o + 3] = 255 * sum;
 		}
-	return { rgba: out, w: shadow.w, h: shadow.h };
+	return { rgba: out, w: wide, h: high };
 }
 
 const shareOf = ({ done, total }) => (total ? done / total : 1);
@@ -103,7 +117,7 @@ export function openPrepareDialog(dialog, { stop, close }, frame = requestAnimat
 			if (!picture || picture === place.shown) continue;
 			place.shown = picture;
 			place.name.textContent = picture.name;
-			const { rgba, w, h } = overShadow(picture);
+			const { rgba, w, h } = asShown(picture);
 			Object.assign(place.canvas, { width: w, height: h });
 			place.canvas.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
 		}

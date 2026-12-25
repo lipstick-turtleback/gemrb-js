@@ -650,3 +650,9 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   color, which also finds brown and gray ones, and 180 more than looking for black. When the result does not look like a shadow the picture stays whole: a nibbled item is worse than an old shadow.
 - **2026-12-25: enlarged pictures are written by 16, and read one by one.** Owner's question. Measured in the browser: batches take 40% off the writing, packs no more than that, and packs make opening a bag four
   times slower. The preparation as a whole is no faster, about 80 seconds, because the network takes most of it.
+- **2026-12-25: creatures are drawn from their original frames only.** Owner directive. The switch **Finer creatures**, its network path, its store and its look ahead are removed. There are far more of these
+  frames than of all other art. The black line stays, because it hides the uneven edge at no such cost.
+- **2026-12-25: the graphics card makes the outlines when they are first shown.** Owner request: fast, and without a large cache. The same rules as before in four small passes, at most 1 of 255 different; 0.08 ms a line in
+  place of 0.5 ms in a worker. This replaces the worker, its queue and its database (OUTLINECPU-1), and the opacity textures (OUTLINERAM-1): there is no second copy to save any more.
+- **2026-12-25: icons and paperdolls always have their line, and that of an icon follows its enlarged edge.** Owner directive. The switch **Outlines** is for the animated frames in the world. Four widths were compared on 16 real
+  icons; the one chosen is dark for one pixel and fades over the next, which also covers what an old shadow left behind. It is made with the twin, so the browser stores nothing more and nothing has to be prepared again.

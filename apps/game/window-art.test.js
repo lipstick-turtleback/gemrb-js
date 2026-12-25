@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
+import { createDoubler, isOpaque, join, layerSource, opacity, spread } from "./doubler.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { LAYERS } from "./shaders/cnn-x2-ul.js";
 import { contentName, installWindowArt, joinHalves } from "./window-art.js";
@@ -367,6 +367,33 @@ test("what shows through is enlarged as a picture of its own", () => {
 		Uint8Array.of(3, 3, 3, 1, 99, 0, 0, 1, 251, 0, 0, 1),
 	);
 	assert.deepEqual([...joined], [0, 0, 0, 0, 50, 50, 50, 99, 50, 50, 50, 255]);
+});
+
+test("the ground around a figure has the figure's colours, not black", () => {
+	const at = (rgba, w, h, x, y) => [
+		...spread(rgba, w, h)
+			.subarray((y * w + x) * 4)
+			.subarray(0, 4),
+	];
+	const RED = [200, 40, 30, 255];
+	const dot = new Uint8Array(40 * 40 * 4);
+	dot.set(RED, (20 * 40 + 20) * 4);
+	for (const [x, y] of [
+		[20, 20],
+		[19, 20],
+		[12, 20],
+		[24, 24],
+	])
+		assert.deepEqual(at(dot, 40, 40, x, y), RED);
+	assert.deepEqual(
+		at(dot, 40, 40, 0, 20),
+		[0, 0, 0, 255],
+		"as far as the network looks, no further",
+	);
+	const two = new Uint8Array(12);
+	two.set([200, 0, 0, 255], 0);
+	two.set([0, 0, 100, 255], 8);
+	assert.deepEqual(at(two, 3, 1, 1, 0), [100, 0, 50, 255], "two colours meet halfway");
 });
 
 test("without a graphics card for it the art stays as it is, and it is said once", () => {

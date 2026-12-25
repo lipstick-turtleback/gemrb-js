@@ -84,8 +84,8 @@ void main() {
 	o_color = shaded(texel, u_shade) * v_color;
 }`;
 
-/** How a copy shows a picture: as it is, without steps between its pixels, or as it is with a half clear rim. */
-export const COPY_STYLE = Object.freeze({ PLAIN: 0, SMOOTH: 1, RIM: 2 });
+/** How a copy shows a picture: as it is, or without steps between its pixels. */
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SMOOTH: 1 });
 
 /** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
 const REPLACE = Object.freeze({
@@ -645,20 +645,18 @@ export function createWebGLBackend(opts) {
 			const [x, y, w, height] = [r.x * d, r.y * d, r.w * d, r.h * d];
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
 		},
-		/** The whole texture from a denser picture of the same thing. One byte for each pixel is the opacity of a
-		 * black picture: an alpha texture reads as (0, 0, 0, a). */
+		/** The whole texture from a denser picture of the same thing. A function fills the
+		 * texture with the card's own means. */
 		updateDense(h, d, bytes) {
 			runQueue();
 			enter();
-			bindTex(h.tex);
 			h.density = d;
-			const [w, height] = [h.w * d, h.h * d];
-			if (bytes.length === w * height) {
-				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // rows of any width
-				gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, w, height, 0, gl.ALPHA, gl.UNSIGNED_BYTE, bytes);
-				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-				return;
+			if (typeof bytes === "function") {
+				bytes(gl, h.tex, d); // draws it itself, and may leave any state behind
+				return invalidate();
 			}
+			bindTex(h.tex);
+			const [w, height] = [h.w * d, h.h * d];
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
 		},
 		/** SDL_SetWindowSize: `w`×`h` window pixels. */

@@ -15,7 +15,7 @@ import esbuild from "esbuild";
 const ROOT = resolve(import.meta.dirname, "..");
 const GAME = join(ROOT, "apps", "game");
 /** The scripts of the game page: its own, and the workers for enlarged pictures and outlines. */
-const PAGE_SCRIPTS = ["main.js", "scale-worker.js", "outline-worker.js"];
+const PAGE_SCRIPTS = ["main.js", "scale-worker.js"];
 export const SITE_SCRIPTS = PAGE_SCRIPTS.map((name) => `dist/${name}`);
 
 /** @param {{ dev?: boolean }} [opts] */

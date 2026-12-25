@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindDetail } from "./detail.js";
 
-/** The page with the three switches, and what the browser has kept. */
+/** The page with the two switches, and what the browser has kept. */
 function open(t, stored = {}, search = "") {
 	const real = ["document", "localStorage"].map((name) => [
 		name,
@@ -17,7 +17,6 @@ function open(t, stored = {}, search = "") {
 	const page = {
 		"sharp-text": Object.assign(new EventTarget(), { checked: false }),
 		"fine-art": Object.assign(new EventTarget(), { checked: false }),
-		"fine-creatures": Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.document = { getElementById: (id) => page[id] ?? null };
 	globalThis.localStorage = {
@@ -58,14 +57,4 @@ test("the address wins", (t) => {
 	assert.deepEqual(state(open(t, { ...kept }, "density=1").detail), [false, false, 1]);
 	assert.deepEqual(state(open(t, {}, "density=2").detail), [true, false, 2]);
 	assert.deepEqual(state(open(t, {}, "density=1&fineart=1").detail), [false, true, 2]);
-});
-
-test("creatures have a switch of their own", (t) => {
-	const { detail, click, stored } = open(t);
-	assert.equal(detail.creatures, false);
-	click("fine-creatures");
-	assert.deepEqual([detail.creatures, ...state(detail)], [true, false, false, 2]);
-	assert.deepEqual(stored, { "grb.fineCreatures": "1" });
-	assert.equal(open(t, { "grb.fineCreatures": "1" }, "density=1").detail.creatures, false);
-	assert.equal(open(t, {}, "density=1&finecreatures=1").detail.density, 2);
 });

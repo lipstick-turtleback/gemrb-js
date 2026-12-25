@@ -7,7 +7,7 @@ export const DEFAULT_PICTURE_BYTES = 512_000_000;
 export const SMALL_PICTURE_BYTES = 256_000_000;
 
 /** Charge a picture and its enlarged twin (4 + 16 bytes per pixel; the graphics card alone keeps the twin once it
- * is drawn), 8 for lines or 4 for glows.
+ * is drawn) or 4 for glows.
  * The insertion order of the set is the order of last use across all the individual caches. */
 export function createPicturePool(initial = DEFAULT_PICTURE_BYTES) {
 	let limit = initial;
@@ -45,10 +45,9 @@ export function createPicturePool(initial = DEFAULT_PICTURE_BYTES) {
 				get size() {
 					return pixels;
 				},
-				stats: (pending) => ({
+				stats: () => ({
 					items: index.size,
 					bytes: pixels * bytesPerPixel,
-					pending,
 					hits,
 					misses,
 					evictions,
