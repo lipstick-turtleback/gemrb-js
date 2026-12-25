@@ -220,6 +220,23 @@ BG2:EE install and the upstream engine resources provide no matching `.pro`.
 When the game requests that projectile, the loader reports the missing
 resource and uses the default projectile (`ProjectileServer.cpp:127–139`).
 
+**Call Lightning (CALLLIGHT-1).** Port addition (rule 25). `MISSILE.IDS` calls projectiles 81 to 91
+`Call_Lightning_Chain_1` to `_11`, and the spell picks the chain with one strike for every four levels. No `.pro` and no
+table of upstream has them, so the default projectile struck once and unseen. `ProjectileServer.addChains` makes each a
+copy of what the same list calls `Call_Lightning`, `SKYBOLT.PRO` with its thunder, with that many `strikes`; a number that
+has a record of its own keeps it. When a strike lands, `Projectile.createNextStrike` puts the chain one lower into the area,
+as `CreateIteration` does with magic missiles. It waits a round (`round_size`), then `findNextStrike` picks the enemy
+nearest to the creature struck last, within 28 feet and in line of sight of it, never that creature itself; without one
+the spell is over. The spell's text says one bolt a round at any enemy; the rest was
+[read from the original's code](https://forums.beamdog.com/discussion/comment/1174754) and
+[tried by players](https://forums.beamdog.com/discussion/comment/871852). A waiting strike is not in a saved game, like
+any projectile that is no trap. Test: [`call-lightning.test.js`](../../../../packages/engine/test/call-lightning.test.js).
+
+**What hits at once (INSTANTHIT-1).** Port deviation (rule 25). A record with behavior bit 3 is "stationary at the targeted
+creature's location" (IESDP, `pro_v1`). `NextTarget` (`core/Projectile.cpp:819–823`) forgets the target of such a projectile as soon
+as it is aimed, and `Payload` then gives the effects to the caster (`:446`). Here it stays with its target until it has struck.
+In BG2:EE that concerns the six abilities that use `SKYBOLT`.
+
 Consequence: `projectl.ids` row `0x0001 ARROW` is spellable, and a spell whose
 header has `ProjectileAnimation = 0` (SPLImporter maps raw 0 and 1 both to
 index 0, `plugins/SPLImporter/SPLImporter.cpp:207–212`) flies the **default

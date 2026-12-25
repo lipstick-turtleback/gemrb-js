@@ -93,6 +93,7 @@ export class ProjectileServer {
 		if (projlist) this.addSymbols(projlist);
 		// gemprojlist second: it always overrides game/mod-supplied projectiles.
 		if (gemprojlist) this.addSymbols(gemprojlist);
+		this.addChains(loadSymbol("missile"));
 
 		const explist = services.loadTable?.("areapro", true);
 		if (explist) {
@@ -135,6 +136,29 @@ export class ProjectileServer {
 			// ResRef(GetStringIndex(rows)): a FixedSizeString<8> keeps at most 8 characters
 			// (ie_types.h:104, CString.h:93–106; PSTEE-3).
 			this.projectiles[value].resname = projlist.getStringIndex(rows).slice(0, 8);
+		}
+	}
+
+	/**
+	 * Port addition (rule 25; CALLLIGHT-1). MISSILE.IDS calls projectiles 81 to 91 Call_Lightning_Chain_1 to
+	 * _11, and Call Lightning uses the one with as many strikes as its caster has earned. The original has them
+	 * in its executable; no file and no table of upstream describes them, so the spell struck once and unseen.
+	 * Each becomes the projectile that the same list calls Call_Lightning (SKYBOLT.PRO), with its number of
+	 * strikes. A number that has a record of its own, such as one from a mod, is left alone.
+	 */
+	addChains(missiles) {
+		if (!missiles) return;
+		let bolt = "";
+		const chains = [];
+		for (let i = 0; i < missiles.getSize(); i++) {
+			const name = /^call_lightning(?:_chain_(\d+))?$/i.exec(missiles.getStringIndex(i));
+			const entry = name && this.projectiles[missiles.getValueIndex(i) - 1];
+			if (!entry) continue;
+			if (name[1]) chains.push([entry, Number(name[1])]);
+			else bolt = entry.resname;
+		}
+		for (const [entry, strikes] of bolt ? chains : []) {
+			if (!entry.resname) Object.assign(entry, { resname: bolt, strikes });
 		}
 	}
 
@@ -187,6 +211,7 @@ export class ProjectileServer {
 	returnCopy(idx) {
 		const pro = this.services.copyProjectile(this.projectiles[idx].projectile);
 		pro.setIdentifiers(this.projectiles[idx].resname, idx);
+		pro.strikes = this.projectiles[idx].strikes ?? 1; // CALLLIGHT-1
 		return pro;
 	}
 
@@ -203,6 +228,7 @@ export class ProjectileServer {
 		const pro = this.services.makeProjectile();
 		pro.setIdentifiers(this.projectiles[idx].resname, idx);
 		sm.getProjectile(pro);
+		pro.strikes = this.projectiles[idx].strikes ?? 1; // CALLLIGHT-1
 		const light = STAND_INS_OF_LIGHT.get(this.projectiles[idx].resname.toUpperCase());
 		// a record that says how it blends, such as one from a mod, is left alone
 		if (light && !(pro.travelData.flags & PTF.TRANS_BLEND)) pro.travelData.flags |= light;

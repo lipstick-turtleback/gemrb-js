@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T10:30Z · Call Lightning
+
+[Projectiles](mechanics/magic/projectiles.md#how-a-projectile-is-found) · [decisions](decisions.md) 2026-12-25
+
+Found by asking which abilities of the game use a projectile without a name.
+
+| ID           | Sev | Subsystem · port location                                                     | Oracle                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | --- | ----------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CALLLIGHT-1  | P2  | magic · `ProjectileServer.js` `addChains`, `Projectile.js` `createNextStrike` | n/a (missing upstream)           | Call Lightning struck once, without lightning or thunder, at any level. Its projectiles, `Call_Lightning_Chain_N` in `MISSILE.IDS`, are in the original's executable alone. A bolt falls every round now, as many as the chain says, on the enemy nearest to the last one. In a fight a chain of three struck an archer, a priest and the archer again, 91 ticks apart. Test in `call-lightning.test.js`. |
+| INSTANTHIT-1 | P2  | magic · `Projectile.js` `nextTarget`                                          | `Projectile.cpp:819–823`, `:446` | A projectile that hits at once lost its target when it was aimed, and struck its caster. In BG2:EE only lightning is made so: the bolts above and a wizard's Lightning (SPWI999). Test in `call-lightning.test.js`.                                                                                                                                                                                       |
+
 ## 2026-12-25T08:30Z · What twelve fights complain about
 
 [Attack core](mechanics/scripting/bcs-interpreter.md) · [casting sounds](mechanics/resources/spl-format.md) · [step sounds](mechanics/presentation/avatar-selection.md) · [decisions](decisions.md) 2026-12-25
