@@ -255,3 +255,37 @@ test("r1527: EquipMostDamagingMelee/EquipRanged call EquipBestWeapon with the ri
 	h.equipmostdamagingmelee({ Type: 99 }, act(), rt());
 	assert.equal(eq.length, 2, "non-actor sender: no-op");
 });
+
+test("HIDDENTARGET-1: only AttackReevaluate may shoot at a creature whose picture is removed", () => {
+	const shoot = (name) => {
+		const triggers = [];
+		const attacker = {
+			...mkAttacker({ immobile: false }),
+			getStat: () => 0,
+			getName: () => "guard",
+			stopAttack() {},
+			addTrigger: (t) => triggers.push(t),
+			inventory: { equipBestWeapon() {} },
+			asked: 0,
+			// no weapon: asking for one is the first thing past the guard under test
+			getWeapon() {
+				this.asked++;
+				return null;
+			},
+		};
+		const target = {
+			...mkTarget(),
+			getGlobalID: () => 7,
+			getName: () => "stand-in",
+			validTarget: () => true,
+			isInvisibleTo: () => false,
+			getSafeStat: () => 0,
+			getInternalFlag: () => IF.ACTIVE | IF.VISIBLE,
+			getStat: (stat) => (stat === IE.IE_AVATARREMOVAL ? 1 : 0),
+		};
+		h[name](attacker, act({ int0Parameter: 30 }), rt({ stored: target }));
+		return attacker.asked;
+	};
+	assert.equal(shoot("attackreevaluate"), 1, "the guards of Saradush shoot at the besiegers");
+	assert.equal(shoot("attack"), 0, "Attack still lets go (GSUtils.cpp:1543-1552)");
+});

@@ -1530,7 +1530,11 @@ export function attackCore(sender, target, flags, runtime) {
 			tar.isInvisibleTo(sender) ||
 			tar.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD ||
 			(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
-			tar.getStat(IE.IE_AVATARREMOVAL)
+			// Port deviation (rule 25; HIDDENTARGET-1): AttackReevaluate may shoot at a creature whose
+			// picture is removed. In Saradush the guards on the wall are ordered to shoot at such
+			// stand-ins for the besiegers (SARGRD13.BCS), and upstream itself doubts the check for this
+			// action (GSUtils.cpp:1542). IESDP, opcode 271: such a creature "may still be targeted".
+			(!(flags & AC.HIDDEN_TARGET) && tar.getStat(IE.IE_AVATARREMOVAL))
 		) {
 			attacker.stopAttack();
 			sender.releaseCurrentAction();

@@ -770,7 +770,7 @@ test("action-core flag vocabularies (GameScript.h:23–65,315–319)", () => {
 	assert.equal(MSO.IGNORE_SEE, 1);
 	assert.equal(MSO.IGNORE_NULL, 32);
 	assert.deepEqual(DM, { LOWER: 1, RAISE: 2, SET: 3 });
-	assert.deepEqual(AC, { NO_SOUND: 1, RUNNING: 2 });
+	assert.deepEqual(AC, { NO_SOUND: 1, RUNNING: 2, HIDDEN_TARGET: 4 });
 	assert.equal(SC.NO_DEAD, 1);
 	assert.equal(SC.DEPLETE, 4);
 	assert.equal(SC.INSTANT, 16);

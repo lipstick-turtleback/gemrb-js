@@ -55,6 +55,11 @@ for the other tables). The engine boot (`boot.js`) reads `AVATARS`, `STANCES`,
 resource scheduler and passes the text as overrides, with `resdata.ini` or
 `sounds.ini` when the game has one (`CharAnimations.cpp:84–95`).
 
+**Corrected step counts (STEPCOUNT-1).** The last column of `walksnd.2da` is the number of step sounds: the name itself,
+then with `a`, `b` and so on. Upstream gives kobolds and the small familiar four; BG2:EE ships two (`WAL_26`, `WAL_26A`)
+and one (`WAL_PS`). `correctSteps` in
+`bg2ee-creatures.js` corrects both rows, for BG2:EE alone.
+
 **Corrected rows (CREATUREART-1).** BG2:EE tells the art of each creature itself, in one INI file per
 animation number (IESDP, `ini_anim`). `data/unhardcoded/bg2ee-creatures.js` holds the rows of upstream's table that
 contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (`CDF…`), thieves and bards (`…T1` to

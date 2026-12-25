@@ -587,6 +587,13 @@ next action pass. Both `AttackOneRound` (`Actions.cpp:5214`) and
 `AttackReevaluate` (`Actions.cpp:5376`) call AttackCore on **every** pass
 of their hold windows, which is why the engine's `attackCore` (`core/GameScript/GSUtils.js`) is shared by every attack handler in `ActionLinks.js`; the swing itself is `Actor.performAttack`.
 
+**Targets without a picture (HIDDENTARGET-1).** AttackCore lets go of a target that is dead, invisible to the
+attacker, inactive or has its picture removed (`IE_AVATARREMOVAL`, `GSUtils.cpp:1539–1552`). Port deviation: for
+`AttackReevaluate` the last of these does not count. SARGRD13.BCS orders the guards on the walls of Saradush to shoot
+at `sarfakie`, a creature without a picture that stands for the besiegers and shoots back. IESDP says of opcode 271
+that such a creature may still be targeted, and upstream's comment doubts the check for this action. The target takes
+no damage (`Actor.cpp:4304`).
+
 **InWeaponRange trigger (Triggers.cpp:3625–3650).** Resolve the object
 (→ false when absent/not an Actor), then `range = 0`;
 `if (GetWeapon(false)) range = GetWeaponRange(false)`;

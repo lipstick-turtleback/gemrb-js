@@ -1663,8 +1663,8 @@ export const actionLinksBatch = [
 				return;
 			}
 			// same target as before: don't play the war cry again
-			let flags = 0;
-			if (sender.objects.LastTargetPersistent === tar.getGlobalID()) flags = AC.NO_SOUND;
+			let flags = AC.HIDDEN_TARGET; // HIDDENTARGET-1, see attackCore
+			if (sender.objects.LastTargetPersistent === tar.getGlobalID()) flags |= AC.NO_SOUND;
 			attackCore(sender, tar, flags, runtime);
 			action.int2Parameter = 1;
 			// moving between areas: stop the normal flow

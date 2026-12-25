@@ -84,3 +84,15 @@ export function correctCreatures(text, rows = ROWS) {
 	}
 	return lines.join("\n");
 }
+
+/**
+ * Port deviation (rule 25; STEPCOUNT-1): the last column of walksnd.2da counts the step sounds, and BG2:EE has
+ * two for the kobold (WAL_26, WAL_26A; the xvart and goblin rows say 2) and one for the small familiar
+ * (WAL_PS). Upstream's bg2ee/walksnd.2da says 4 for both. Only for BG2:EE: other games ship other sounds.
+ * @param {string} table upstream's walksnd.2da
+ */
+export function correctSteps(table) {
+	return table
+		.replace(/^(KOBOLD\s.*\s)4[ \t]*$/m, "$12")
+		.replace(/^(FAMILIAR\s.*\s)4[ \t]*$/m, "$11");
+}

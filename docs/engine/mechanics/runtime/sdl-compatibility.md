@@ -207,6 +207,8 @@ SDL behaviour the input path keeps (round r1330):
   `SDL_GetModState`). Nothing else is remapped.
 - `SDL_ShowCursor` drives a host hook (the canvas cursor style). `SDL_SetWindowTitle` sets
   the page title, as SDL's Emscripten backend does.
+- Pixels are converted a 32-bit word at a time when both layouts have whole-byte channels, and through a table of
+  colors when the picture has a palette (PIXELWORDS-1); any other layout goes channel by channel. The bytes are equal.
 - `SDL_HINT_RENDER_SCALE_QUALITY` picks each texture's scale mode at creation
   (`SDL_GetScaleMode`: unset/0/nearest → nearest, 1/linear, 2/best → linear). GemRB
   sets it from `core->config.ScaleQuality` (default `best`), so `createSDLVideo`

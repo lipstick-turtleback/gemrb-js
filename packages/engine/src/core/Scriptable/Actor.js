@@ -8851,10 +8851,10 @@ export class Actor extends Movable {
 				Log(LogLevel.ERROR, "Actor", "Unknown damage animation type: {} ({})!", type & 255, type); // Actor.cpp:2493–2494
 				return;
 		}
-		if (hit) this.addAnimation(damageMainResources[type], gradientType, height, flags); // Actor.cpp:175 static
-		for (let i = sparkType; i && i <= type; i++) {
-			this.addAnimation(damageSparks[i], gradientType, height, flags); // Actor.cpp:185 static
-		}
+		// a kind of damage without a picture has an empty name, which is not a failure to report
+		const show = (resource) => resource && this.addAnimation(resource, gradientType, height, flags);
+		if (hit) show(damageMainResources[type]); // Actor.cpp:175 static
+		for (let i = sparkType; i && i <= type; i++) show(damageSparks[i]); // Actor.cpp:185 static
 	}
 
 	/** PlayExistenceSounds (Actor.cpp:3881–3928) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */

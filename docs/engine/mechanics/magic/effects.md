@@ -1077,7 +1077,7 @@ queue effect.
 
 `gamedata.castingGlows/castingHits/castingSounds` come from
 `GameData.initCastingGraphics()` (`core/GameData.js`), the port of the SPLImporter
-`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty).
+`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty, for the sound −1).
 Upstream runs it at plugin init only because the table manager is not alive earlier; the
 port runs it on first use, which is the same table read. Pinned by `fxopcodes.test.js`.
 

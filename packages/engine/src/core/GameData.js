@@ -1102,7 +1102,11 @@ export class GameData {
 		const star = (v) => (String(v)[0] === "*" ? "" : String(v));
 		for (let i = 0; i < tm.getRowCount(); i++) {
 			this.castingGlows[i] = star(tm.queryField(i, 0));
-			this.castingSounds[i] = Number.parseInt(tm.queryField(i, 1), 10) || 0;
+			// Port deviation (rule 25; NOCASTSOUND-1): a star is no sound, as it is no picture beside it.
+			// Upstream reads it as sound 0 (SPLImporter.cpp:31) and asks for CHA_MM00, which no game has.
+			this.castingSounds[i] = star(tm.queryField(i, 1))
+				? Number.parseInt(tm.queryField(i, 1), 10) || 0
+				: -1;
 			this.castingHits[i] = star(tm.queryField(i, 2));
 		}
 	}

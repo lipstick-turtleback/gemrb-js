@@ -158,7 +158,7 @@ another spell.
   real `spellCore` with the same aura on both sides of the marker.
 
 Port: `Scriptable.js:1914,1956` (assignment), `:478` (decrement), `:1037–1048`
-(`auraPolluted`), `GSUtils.js:1895,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
+(`auraPolluted`), `GSUtils.js:1899,2014` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
 chain, including that the assignment reads `attack_round_size` and not `round_size`.
 
 ## Port mapping
