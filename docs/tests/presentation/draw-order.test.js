@@ -223,6 +223,45 @@ test("DrawMap paints the layer stack bottom-up: overlays → reticles → stenci
 	assert.deepEqual(services.videoDriver.stencilCalls, [null, null]);
 });
 
+test("PIECEORDER-1: the pieces of an explosion are drawn among the creatures, each at its own place", () => {
+	const trace = [];
+	const area = new TracedArea(tracedServices(trace), trace);
+	area.getNextAreaAnimation = () => ({ iter: 0, animation: null });
+	const creature = {
+		Pos: new Point(100, 100),
+		Modified: [],
+		InternalFlags: 0,
+		getStat: () => 0,
+		updateDrawingState: () => {
+			trace.push("creature");
+			return false;
+		},
+	};
+	let actors = [creature];
+	area.getNextActor = () => ({ q: RUN_SCRIPTS, index: 0, actor: actors.pop() ?? null });
+	let masks = 0;
+	area.setDrawingStencilForProjectile = () => {
+		masks++;
+		return BlitFlags.NONE;
+	};
+	const pieceAt = (y) => ({
+		getHeight: () => y,
+		drawTravel: () => trace.push(`piece ${y}`),
+	});
+	const blast = {
+		getHeight: () => 90,
+		shownPieces: () => [pieceAt(150), pieceAt(40)],
+		drawView: (_viewport, _flags, pieces) => trace.push(`center${pieces ? " with all" : ""}`),
+	};
+	const missile = { getHeight: () => 120, drawView: () => trace.push("missile") };
+	area.projectiles = [blast, missile];
+	area.drawMap(new Region(0, 0, 640, 480), { drawFog() {} }, 0);
+	const drawn = trace.filter((step) => /piece|center|creature|missile/.test(step));
+	assert.deepEqual(drawn, ["piece 40", "center", "creature", "missile", "piece 150"]);
+	assert.equal(masks, 2, "one wall mask for each projectile, not for each piece");
+	actors = [];
+});
+
 test("a fullscreen background override replaces terrain and skips outlines, but not fog or text", () => {
 	const trace = [];
 	const services = tracedServices(trace);

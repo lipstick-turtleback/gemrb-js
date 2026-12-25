@@ -1975,8 +1975,9 @@ export class Projectile {
 	/**
 	 * Draw(const Region& viewport, BlitFlags) (Projectile.cpp:1409–1441), the public
 	 * overload Map::DrawMap calls; `draw(spr, p, …)` above is the private sprite overload.
+	 * `pieces` is false where the map draws the pieces of an explosion one by one (PIECEORDER-1).
 	 */
-	drawView(viewport, flags) {
+	drawView(viewport, flags, pieces = true) {
 		if (this.ExtFlags & PEF.WALL && this.services.inDebugMode?.("PROJECTILES")) {
 			const w = this.Extension.wall;
 			const origin = new Point(w.BBox.x - viewport.origin.x, w.BBox.y - viewport.origin.y);
@@ -1997,7 +1998,7 @@ export class Projectile {
 					this.state === ProjectileState.EXPLODING ||
 					this.state === ProjectileState.EXPLODING_AGAIN
 				) {
-					this.drawExplosion(viewport, flags);
+					this.drawExplosion(viewport, flags, pieces);
 				}
 				return;
 			case ProjectileState.TRAVELLING:
@@ -2006,11 +2007,17 @@ export class Projectile {
 				this.drawTravel(viewport, flags);
 				return;
 			case ProjectileState.BURNING_DOWN:
-				this.drawChildren(viewport, flags);
+				if (pieces) this.drawChildren(viewport, flags);
 				return;
 			default:
 				return;
 		}
+	}
+
+	/** Port addition (PIECEORDER-1): the pieces that drawView would draw now. */
+	shownPieces() {
+		const { EXPLODING, EXPLODING_AGAIN, BURNING_DOWN } = ProjectileState;
+		return [EXPLODING, EXPLODING_AGAIN, BURNING_DOWN].includes(this.state) ? this.children : [];
 	}
 
 	/** DrawChildren (Projectile.cpp:1455–1461) — verified, unit-tested (r1861-projectile-prose.test.js). */
@@ -2022,8 +2029,8 @@ export class Projectile {
 	}
 
 	/** DrawExplosion (Projectile.cpp:1808–1821) — verified, unit-tested (r1861-projectile-prose.test.js). */
-	drawExplosion(vp, flags) {
-		this.drawChildren(vp, flags);
+	drawExplosion(vp, flags, pieces = true) {
+		if (pieces) this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
 		if (this.Extension?.AFlags & PAF.FRAGMENT) {
 			// Port deviation (rule 25; SPARKTRAIL-1): Projectile.cpp:1819 takes the view's origin off a place on

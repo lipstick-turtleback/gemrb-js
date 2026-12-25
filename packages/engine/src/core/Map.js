@@ -281,6 +281,26 @@ export function selectObject(actor, q, a, sca, spark, pro, pile) {
 }
 export { ObjectType as AnimationObjectType };
 
+/**
+ * Port deviation (rule 25; PIECEORDER-1): the projectiles as they are drawn, from the top of the map to
+ * its bottom. Upstream draws an explosion as one thing at the place of its center (Projectile.cpp:1455–1461),
+ * so flames far behind a creature covered it. Here each piece has the height of its own place.
+ * @param {any[]} projectiles
+ * @returns {{ pro: any, piece: any, getHeight(): number }[]}
+ */
+export function projectileLayers(projectiles) {
+	const layers = [];
+	const add = (pro, piece) => {
+		const height = (piece ?? pro).getHeight();
+		layers.push({ pro, piece, getHeight: () => height });
+	};
+	for (const pro of projectiles) {
+		add(pro, null);
+		for (const piece of pro.shownPieces?.() ?? []) add(pro, piece);
+	}
+	return layers.sort((a, b) => a.getHeight() - b.getHeight());
+}
+
 /** A Region from a drawing region that may be a plain {x, y, w, h}. */
 const toRegion = (r) =>
 	r instanceof Region ? r : new Region(r?.x ?? 0, r?.y ?? 0, r?.w ?? 0, r?.h ?? 0);
@@ -2442,7 +2462,10 @@ export class AreaMap extends Scriptable {
 		};
 		let pile = nextPile();
 		let sca = this.getNextScriptedAnimation(scaidx);
-		let pro = this.getNextProjectile(proidx);
+		const layers = projectileLayers(this.projectiles ?? []);
+		/** The wall mask of a projectile, which its pieces share: [flags, buffer]. */
+		const masks = new Map();
+		let pro = layers[proidx];
 		let spark = this.getNextSpark(spaidx);
 		this.vvcCells ??= [];
 		this.particles ??= [];
@@ -2528,9 +2551,18 @@ export class AreaMap extends Scriptable {
 					break;
 				}
 				case ObjectType.PROJECTILE: {
-					const flags = this.setDrawingStencilForProjectile(pro, viewport);
-					pro.drawView(viewport, flags);
-					pro = this.getNextProjectile(++proidx);
+					const { pro: whole, piece } = pro;
+					let mask = masks.get(whole);
+					if (mask) {
+						vd.setStencilBuffer(mask[1]);
+					} else {
+						const flags = this.setDrawingStencilForProjectile(whole, viewport);
+						mask = [flags, this.currentStencil];
+						masks.set(whole, mask);
+					}
+					if (piece) piece.drawTravel(viewport, mask[0]);
+					else whole.drawView(viewport, mask[0], false);
+					pro = layers[++proidx];
 					break;
 				}
 				case ObjectType.SPARK: {
@@ -2666,6 +2698,7 @@ export class AreaMap extends Scriptable {
 			if (behindWall) debugColor = new Color(0, 0, 0xff, 0xff);
 			else if (inFrontOfWall) debugColor = new Color(0xff, 0, 0xff, 0xff);
 		}
+		this.currentStencil = stencil;
 		vd.setStencilBuffer(stencil);
 		if (this.debugFlags & DEBUG_SHOW_WALLS) {
 			const r = new Region(
