@@ -52,21 +52,21 @@ function config(over = {}) {
 	return Object.assign(new AudioPlaybackConfig(), over);
 }
 
-test("Init opens SDL_mixer at 22050 Hz S16 stereo with 24 channels, 1 reserved (SDLAudio.cpp:332–346)", () => {
+test("Init opens SDL_mixer at 22050 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:332–346, CHANNELS-1)", () => {
 	const { SDL } = boot();
 	assert.equal(SDLAudioBackend.audioRate, 22050);
 	assert.equal(SDLAudioBackend.audioChannels, 2);
 	assert.equal(SDLAudioBackend.audioFormat, SDL.AUDIO_S16SYS);
-	assert.equal(SDL.Mix_AllocateChannels(-1), 24);
+	assert.equal(SDL.Mix_AllocateChannels(-1), 48);
 });
 
 test("FOOTSTEP-1: the driver counts the free channels, without the reserved one", () => {
 	const { backend } = boot();
-	assert.equal(backend.getFreeChannels(), 23);
+	assert.equal(backend.getFreeChannels(), 47);
 	const buffer = backend.loadSound(sound(), config());
 	backend.createPlaybackSource(config()).enqueue(buffer);
 	backend.createPlaybackSource(config(), true).enqueue(buffer);
-	assert.equal(backend.getFreeChannels(), 22);
+	assert.equal(backend.getFreeChannels(), 46);
 });
 
 test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cpp:372–400)", () => {
@@ -98,14 +98,14 @@ test("Enqueue with no free channel fails and logs, the playing sounds keep going
 	const { backend, SDL } = boot();
 	const buf = backend.loadSound(sound({ frames: 100 }), config());
 	const sources = [];
-	for (let i = 0; i < 23; i++) {
+	for (let i = 0; i < 47; i++) {
 		const s = backend.createPlaybackSource(config());
 		assert.equal(s.enqueue(buf), true);
 		sources.push(s);
 	}
 	const extra = backend.createPlaybackSource(config());
 	assert.equal(extra.enqueue(buf), false);
-	assert.equal(SDL.Mix_Playing(-1), 23);
+	assert.equal(SDL.Mix_Playing(-1), 47);
 	assert.ok(sources.every((s) => !s.hasFinishedPlaying()));
 });
 

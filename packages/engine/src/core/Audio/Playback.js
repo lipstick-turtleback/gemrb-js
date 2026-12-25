@@ -70,8 +70,8 @@ export class PlaybackHandle {
 	}
 }
 
-/** So many channels of the driver stay free of footsteps (FOOTSTEP-1); SDL's has 23 for all sounds. */
-const CHANNELS_KEPT_FROM_STEPS = 8;
+/** So many channels of the driver stay free of footsteps (FOOTSTEP-1); SDL's has 47 for all sounds. */
+const CHANNELS_KEPT_FROM_STEPS = 32;
 
 /** AudioPlayback (Playback.h:40–57, Playback.cpp).
  * @param {string[]} defaultSounds defaultSoundsRes (Playback.h:55, gamedata->defaultSounds)

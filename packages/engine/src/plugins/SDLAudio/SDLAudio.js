@@ -39,7 +39,9 @@ import { EchoBus } from "./EchoBus.js";
 import { RingBuffer } from "./RingBuffer.js";
 
 const RESERVED_CHANNELS = 1; // SDLAudio.cpp:17
-const MIX_CHANNELS = 24; // SDLAudio.cpp:340
+// Port deviation (rule 25; CHANNELS-1): SDLAudio.cpp:340 has 24, and a fight lost up to 8 sounds in half a minute. The
+// OpenAL driver has no such limit. A channel without a sound costs nothing.
+const MIX_CHANNELS = 48;
 
 /** The linked SDL library (SDLAudioBackend's constructor installs it). */
 let SDL = null;

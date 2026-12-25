@@ -204,7 +204,7 @@ test("FOOTSTEP-1: a walker steps in that rhythm, with those sounds, and a ghost 
 test("FOOTSTEP-1: steps leave the last channels to blows and spells", (t) => {
 	const before = getAudioDrv();
 	t.after(() => setAudioDriver(before));
-	let free = 8;
+	let free = 32;
 	setAudioDriver({
 		getFreeChannels: () => free,
 		createPlaybackSource: () => ({ enqueue() {}, hasFinishedPlaying: () => true }),
@@ -214,7 +214,7 @@ test("FOOTSTEP-1: steps leave the last channels to blows and spells", (t) => {
 	const play = (channel) =>
 		Boolean(playback.playAt("WAL_04", AudioPreset.SPATIAL, channel, { x: 0, y: 0 }));
 	assert.equal(play(SFXChannel.WALK_CHAR), true);
-	free = 7;
+	free = 31;
 	assert.equal(play(SFXChannel.WALK_CHAR), false);
 	assert.equal(play(SFXChannel.WALK_MONSTER), false);
 	assert.equal(play(SFXChannel.SWINGS), true);

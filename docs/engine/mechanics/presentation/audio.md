@@ -358,8 +358,9 @@ The avatar table names the sound of a creature's steps and the ground may replac
   foot is heard. Upstream waits until the last step's sound ends, which is up to twice as long for people and much shorter for giants. For
   the long sounds both agree: that of the wolf lasts 9.8 seconds and the file asks for 10. -1 stands with creatures that do not walk, but also
   with a few that do; the port then keeps upstream's rule.
-- **Steps give way.** Sounds of quicker steps overlap, and the mixer has 23 channels for all. Already with upstream's rhythm 15 walkers took every one,
-  and a blow was then refused. A step is left out when fewer than 8 channels are free (`AudioPlayback.playAt`).
+- **Steps give way.** Sounds of quicker steps overlap, and upstream's SDL driver has 23 channels for all. Already with its rhythm 15 walkers took every one,
+  and a blow was then refused. The port has 47 (CHANNELS-1, `SDLAudio.cpp:340`), since a fight with spells needs more than 23, and
+  leaves a step out when fewer than 32 are free (`AudioPlayback.playAt`).
 
 ## Echo of the place (ECHO-1)
 
