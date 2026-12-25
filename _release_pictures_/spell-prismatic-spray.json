@@ -107,7 +107,7 @@
 		}
 	],
 	"log": [
-		"warning: [travel:Movable] Stance overridden by death (×2)",
-		"warning: [script:GameScript] Aborted action due to death! (×2)"
+		"warning: [travel:Movable] Stance overridden by death (×3)",
+		"warning: [script:GameScript] Aborted action due to death! (×3)"
 	]
 }

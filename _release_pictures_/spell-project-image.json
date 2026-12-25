@@ -126,9 +126,8 @@
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find spl 'PROJIMG'.",
 		"error: [boot:Core] Could not load spell 'projimg'",
-		"warning: [travel:Movable] Stance overridden by death",
-		"warning: [script:GameScript] Aborted action due to death! (×2)",
 		"warning: [resource:TLK] missing text strref 61620 (dialog.tlk)",
-		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)"
+		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)",
+		"warning: [script:GameScript] Aborted action due to death!"
 	]
 }

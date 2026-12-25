@@ -112,7 +112,9 @@
 		}
 	],
 	"log": [
+		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEL'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEM'.",
 		"error: [resource:CHUImporter] GUICG window 18 control 398: missing BAM ''; retaining button",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'ALORAS'."
+		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIES'."
 	]
 }

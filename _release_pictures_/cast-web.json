@@ -126,6 +126,6 @@
 		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
 		"warning: [script:GameScript] Script file \"KBARCH01\" not found (×3)",
 		"warning: [script:GameScript] attackoneround(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
-		"warning: [script:GameScript] Aborted action due to death!"
+		"warning: [script:GameScript] Aborted action due to death! (×10)"
 	]
 }

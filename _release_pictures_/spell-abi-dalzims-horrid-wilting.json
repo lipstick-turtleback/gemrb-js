@@ -124,10 +124,10 @@
 		}
 	],
 	"log": [
-		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61620 (dialog.tlk)",
 		"warning: [travel:Movable] Stance overridden by death",
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
-		"warning: [script:GameScript] Aborted action due to death! (×4)"
+		"warning: [script:GameScript] Aborted action due to death! (×2)"
 	]
 }

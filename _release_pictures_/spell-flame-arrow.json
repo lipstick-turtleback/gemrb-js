@@ -125,6 +125,6 @@
 	],
 	"log": [
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
-		"warning: [spell:Scriptable] Tried to cast while silenced!"
+		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)"
 	]
 }
