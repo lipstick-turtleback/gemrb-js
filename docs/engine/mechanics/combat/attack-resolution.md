@@ -142,7 +142,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6965–7052`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6981–7068`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Fighting with two weapons
 
@@ -294,7 +294,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:5040–5186`; `Actor.cpp:5613–5753`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:5056–5202`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
@@ -318,3 +318,25 @@ Healing, poisons, regeneration, and their timings are covered under
 `core/Scriptable/Actor.cpp:5613–5753`.
 [Combat test](../../../../packages/engine/test/r1340-combat-ee.test.js) ·
 [Weapon dice and bonuses](../items/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)
+
+## Morale
+
+Morale runs from 0 to 20 and rests at 10. A creature whose morale is at or below its _morale break_ panics: it runs, stands or goes berserk, one in three
+each (`pcf_morale`, `Actor.cpp:827–862`). A morale break of 0 never fails. Every _morale recovery time_ (60 ticks for nearly all, 4 seconds) morale moves one
+point towards 10, and the panic ends when it is above the break again. Upstream does this only for player classes (`Actor.cpp:3060–3073`);
+here the others get back what they lost too (MORALEBACK-1), or a commoner would run for ever.
+
+| Cause                                            | Morale |
+| ------------------------------------------------ | ------ |
+| health falls below a half                        | −2     |
+| health falls below a quarter                     | −2     |
+| both with one blow                               | −4     |
+| a companion or one of its own kind dies in sight | −1     |
+| an enemy dies in sight                           | +2     |
+| it kills somebody                                | +3     |
+
+The first three rows are upstream's rule with its sum put right (WOUNDMORALE-1; `Actor.cpp:4503–4514`): it takes `chp + damage` for the health that is left, so
+its thresholds are never crossed. A blow that kills changes nothing.
+
+Of the 4,735 creatures of BG2:EE, 988 break from their own wounds alone. 522 of them are commoners (class 155). A hobgoblin (morale 10, break 5) stands until it has also seen
+a comrade fall. The other causes are pinned in `actor-damage.test.js` and the chapter tests above.

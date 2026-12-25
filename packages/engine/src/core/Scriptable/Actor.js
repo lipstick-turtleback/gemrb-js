@@ -1906,6 +1906,18 @@ export class Actor extends Movable {
 		return this.walkScale;
 	}
 
+	/**
+	 * Port deviation (rule 25; MORALEBACK-1): morale comes back only in RefreshPCStats (Actor.cpp:3060–3073),
+	 * which skips creatures without a player class, so a commoner who panicked never stopped. Their
+	 * files give them a recovery time as well. What is above 10 stays, as upstream leaves it.
+	 */
+	calmDown() {
+		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
+		if (!mrec || (this.BaseStats[IE.IE_MORALE] | 0) >= 10 || !this.shouldModifyMorale()) return;
+		const game = this.svc().game ?? this.getCurrentArea()?.game ?? this.services.game;
+		if (game && !(game.gameTime % mrec)) this.newBase(IE.IE_MORALE, 1, MOD_TYPE.ADDITIVE);
+	}
+
 	/** ShouldModifyMorale (Actor.cpp:11820–11833). */
 	shouldModifyMorale(game = this.getCurrentArea()?.game ?? this.services.game) {
 		const pc = this.getStat(IE.IE_EA) === IE.EA_PC;
@@ -4127,6 +4139,7 @@ export class Actor extends Movable {
 
 		// 8. player-class stat recalc + animation id bump on a sex change
 		if (s.hasPlayerClass(this) && s.refreshPCStats) s.refreshPCStats(this);
+		else if (!s.hasPlayerClass(this)) this.calmDown();
 		let pstAppearance = 0;
 		if (s.pstflags) pstAppearance = s.getGlobal("APPEARANCE", 0);
 		if (
@@ -4666,12 +4679,15 @@ export class Actor extends Movable {
 			this.LastDamage = damage; // :4499 — DamageTaken triggers read it
 			this.addTrigger(new TriggerEntry(TRIGGER.tookdamage, damage)); // :4500
 			this.addTrigger(new TriggerEntry(TRIGGER.hitby, this.objects.LastHitter, damagetype)); // :4501
-			// morale impact when the 50 % / 25 % hp thresholds are crossed (:4506–4515)
-			if (this.shouldModifyMorale()) {
+			// Morale falls when health drops below 50 % and 25 % (:4503–4514). Port deviation (rule 25;
+			// WOUNDMORALE-1): upstream takes `chp + damage` for what is left, which is never below a
+			// threshold. IESDP names damage as a cause (CRE V1.0, 0x23f). The dying do not flee.
+			const left = Math.max(chp - damage, this.Modified[IE.IE_MINHITPOINTS] | 0);
+			if (left > 0 && !invertTarget && this.shouldModifyMorale()) {
 				const maxhp = this.BaseStats[IE.IE_MAXHITPOINTS] | 0;
 				if (maxhp) {
 					const currentRatio = Math.trunc(Math.imul(100, chp) / maxhp);
-					const newRatio = Math.trunc(Math.imul(100, (chp + damage) | 0) / maxhp);
+					const newRatio = Math.trunc(Math.imul(100, left) / maxhp);
 					if (currentRatio > 50 && newRatio < 25) {
 						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 4);
 					} else if (currentRatio > 50 && newRatio < 50) {

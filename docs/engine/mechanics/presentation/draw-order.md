@@ -257,7 +257,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9933–10028`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9949–10044`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:97`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -265,8 +265,8 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:9933–10028` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:10419–10473` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:9949–10044` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
+(`Actor.js:10435–10489` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
@@ -284,7 +284,7 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 retired (`apps/game/main.js:1897–1899`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:773–787`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
-`Actor.js:6490`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
+`Actor.js:6506`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
 `GameControl.js:2032–2035`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event

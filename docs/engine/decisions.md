@@ -594,3 +594,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   importer goes from 40 to 60, since three of its five formats are read. Headers keep their hand estimates.
 - **2026-12-25: finished plans are removed, not archived.** Owner request. Six plans and reviews went, and the plan for the remaining parts was cut from 3,000 lines to one page.
   Git keeps them; links point to that version. The decision archive stays, because comments cite it. [Archive index](archive/README.md)
+- **2026-12-25: the badly wounded lose heart (WOUNDMORALE-1).** Upstream has the rule, minus 2 at a half and at a quarter of the health, but adds the damage where it
+  should subtract it. Its own comment and IESDP both name wounds as a cause, so the sum is corrected. The dying are left out: they would flee and
+  report it in the moment of their death. Morale also comes back to creatures without a player class, whose files ask for it
+  (MORALEBACK-1). [Morale](mechanics/combat/attack-resolution.md#morale)
