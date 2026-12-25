@@ -193,6 +193,7 @@ import {
 	openHudCanvas,
 	prepareHudWindowManager,
 } from "./gui-window.js";
+import { createIconShadows } from "./icon-shadow.js";
 import { mountLab } from "./lab.js";
 import {
 	createLogControl,
@@ -222,7 +223,7 @@ import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
-import { installWindowArt } from "./window-art.js";
+import { contentName, installWindowArt } from "./window-art.js";
 import { artOfParty, warmWindows } from "./window-warmup.js";
 
 // The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
@@ -507,16 +508,18 @@ async function boot(gameFilesystem, label, source = {}) {
 		const redraw = () => windowManager?.markAllDirty();
 		const caches = {};
 		const workers = {};
+		const shadows = createIconShadows(video, contentName, picturePool);
 		const stopEdges = bindCreatureEdges(video, params, detail, {
 			Button,
 			changed: redraw,
 			caches,
 			workers,
 			pool: picturePool,
+			shadows,
 		});
 		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
 		installFineShapes(video);
-		installWindowArt(video, detail, redraw, { Button, caches, pool: picturePool });
+		installWindowArt(video, detail, redraw, { Button, caches, pool: picturePool, shadows });
 		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
 		console.info("SDL video driver active", video.getStats());
 	}

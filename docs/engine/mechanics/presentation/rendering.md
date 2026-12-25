@@ -200,7 +200,7 @@ switch the player has touched keeps the player's choice:
   - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
     set of clothes;
   - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
-    creatures, it made the shaft of a halberd visibly thinner. It hardly shows on the nearly black slots, and
+    creatures, it made the shaft of a halberd visibly thinner. It leaves out their [shadows](#soft-shadows). It hardly shows on the nearly black slots, and
     clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
 - **Finer windows and creatures** (Settings, on at first) draws the frames of creatures at twice the size.
 - **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
@@ -395,6 +395,24 @@ Measured on 25 item and 10 spell icons, halved and enlarged again:
 | Anime4K GAN M      | 26.91          | 16.83      | 104%        |
 | Anime4K CNN L      | 27.68          | 15.06      | 83%         |
 | **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
+
+### Soft shadows
+
+The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer icons and paperdolls**
+draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game/icon-shadow.js`):
+
+1. The shadow is found and cut out once, and the clean picture is kept.
+2. The clean picture is enlarged by the network and kept, in memory and [in the browser](#kept-between-visits).
+3. The shadow is blurred over 2 to 3 pixels at twice the size, kept as a picture of its own, and drawn under the thing.
+
+- The figure's shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`). That of an item is solid black. The light comes from
+  the upper left, so what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
+  Black robes, dark metal and the stones behind spells stay whole.
+- Checked by eye on all 1,190 different item pictures and 1,037 of spells and scrolls: 826 items have such a shadow. Those drawn in dark gray
+  or in a color of their own (potions, some rings and gems) are left as they are.
+- Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
+- The dark line of an icon goes around the clean picture. It went around the shadow before.
+- One picture takes 1 to 2 ms, once. A bag full of new things is spread over a few drawn pictures; until then they show as they are.
 
 ### A thread of its own
 
