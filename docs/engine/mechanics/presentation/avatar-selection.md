@@ -97,7 +97,7 @@ first row every time (AVT-1).
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
   (identity default). Applied by `avatarStance(row, stance)` **before** the
   suffix law (`GetStance`-side equivalent, `:275`). Ported.
-- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does. The table gives a shadow to the characters whose art has none; upstream leaves out the two doom guards (0x6405, 0x6406), which BG2:EE also uses for living statues, and the port adds them (DOOMSHADOW-1).
+- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does. The table gives a shadow to the characters whose art has none; the two doom guards (0x6405, 0x6406) have none, and rightly: they are armor without a body, all body pictures of `MDGU` are empty, and only their files have the line `shadow=` with nothing behind it (DOOMSHADOW-1).
 - walkscale/runscale/bestiary columns from GemRB's `resdata.ini` are desktop
   config; **not modeled** (deviation).
 

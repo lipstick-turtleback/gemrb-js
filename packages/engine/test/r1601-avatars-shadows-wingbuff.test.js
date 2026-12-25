@@ -73,10 +73,10 @@ test("r1601 vendored bg2ee/shared tables apply shadows + wingbuff", () => {
 	// shared/shadows.2da: 0x0100/0x0200 → SPSHADOW
 	assert.equal(findAvatarRow(rows, 0x0100).shadowAnimation, "SPSHADOW");
 	assert.equal(findAvatarRow(rows, 0x0200).shadowAnimation, "SPSHADOW");
-	// DOOMSHADOW-1: doom guards and living statues, which upstream's table leaves out
+	// DOOMSHADOW-1: the doom guards are armor without a body, and their files say `shadow=`: none
 	assert.deepEqual(
 		[0x6403, 0x6404, 0x6405, 0x6406].map((id) => findAvatarRow(rows, id).shadowAnimation),
-		["CSHD", "SSHD", "CSHD", "CSHD"],
+		["CSHD", "SSHD", "", ""],
 	);
 	// bg2ee/wingbuff.2da: 0x1100/0x1300/0x7300 → 0x1000
 	for (const id of [0x1100, 0x1300, 0x7300]) {
