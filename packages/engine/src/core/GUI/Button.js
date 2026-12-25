@@ -387,7 +387,7 @@ export class Button extends Control {
 	drawSelf(video, drawFrame, clip) {
 		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this
 		// view's own local in View::Draw, so the same mutation is safe and faithful.
-		let bf = BlitFlags.NONE;
+		let bf = this.disabledBlit();
 		let sepiaPic = false;
 		if (this.isDisabled()) {
 			if (this.window?.manager?.services?.hasFeature?.(GFFlags.GREY_DISABLED_CONTROLS)) {

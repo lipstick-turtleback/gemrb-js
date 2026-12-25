@@ -51,7 +51,15 @@ import {
 	reparentSubview,
 	setPos,
 } from "./GUIClasses.js";
-import { optBuddyLabel, optCheckbox, showOptionsDialog } from "./GUIOPTControls.js";
+import {
+	greyOut,
+	optBuddyLabel,
+	optCheckbox,
+	PAUSE_PLACES,
+	placeControls,
+	showOptionsDialog,
+	UNUSED_COLOR,
+} from "./GUIOPTControls.js";
 import { GUI_ENHANCEMENTS } from "./InventoryCommon.js";
 
 /** GUIDefines.py:315,319 — the two system variables this window reads. */
@@ -121,8 +129,8 @@ const LABEL = 0x10000000;
 
 /**
  * The GUIEnhancements rows (GUIOPTExtra.py:276–300): title, description and the
- * GUIDefines.py:323–331 bit each checkbox owns. "Stop scrolling on focus loss" is left out: the
- * port always does it (EDGE-SCROLL-1), so its switch changed nothing (DEADOPT-1).
+ * GUIDefines.py:323–331 bit each checkbox owns. An `always` row is on whatever the bit says, and gray
+ * (DEADOPT-1).
  */
 const ENHANCEMENTS = Object.freeze([
 	{
@@ -141,6 +149,12 @@ const ENHANCEMENTS = Object.freeze([
 		bit: GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS,
 	},
 	{
+		title: "Stop scrolling on focus loss",
+		desc: "When the mouse leaves the GemRB window, stop any area scrolling that was triggered near the border.\n\nThis is always on here.",
+		bit: GUI_ENHANCEMENTS.UNFOCUS_STOPS_SCROLLING,
+		always: true, // EDGE-SCROLL-1
+	},
+	{
 		title: "Outline learnable scrolls",
 		desc: "Lightly outline inventory slots with spell scrolls that can still be learned from.",
 		bit: GUI_ENHANCEMENTS.MARK_SCROLLS,
@@ -157,11 +171,8 @@ const ENHANCEMENTS = Object.freeze([
 	},
 ]);
 
-/** What the borrowed autopause page says at its seventh switch. */
-const SEVENTH_LABEL = LABEL + 22;
-
 /** GUIOPTExtra.py:13 — the window text of the extras menu. */
-const EXTRA_TEXT = "Extra configuration windows and GemRB-only option setting.";
+const EXTRA_TEXT = "Small comforts over the original, and settings without their own page.";
 
 /** The GetWindow helper's view lookup (GUIOPTExtra.py:160–162). */
 function subWindow(svc) {
@@ -253,6 +264,7 @@ export function openGemRBOptionsWindow(svc = {}) {
 		back.setText("Back");
 	}
 	window.getControl(3)?.setText(EXTRA_TEXT);
+	if (isBG2EE(svc)) placeControls(window, [[3, 100, null]]); // in the middle of the ring
 	window.displayModal(ModalShadow.Gray);
 	return window;
 }
@@ -523,9 +535,10 @@ const HIDDEN_GROUPS = Object.freeze([
 	},
 ]);
 
-/** The last group: what can spoil a game or make it hard to follow. */
+/** What can spoil a game or make it hard to follow. It goes across both columns. */
 const LEAVE_ALONE = Object.freeze({
 	title: "Better left alone",
+	wide: true,
 	rows: [
 		{
 			key: "Maximum Frame Rate",
@@ -597,13 +610,42 @@ const ON_CLASSIC_PAGES = Object.freeze([
 	"Sound Processing",
 ]);
 
-/** Nothing in the engine reads these. They stay in the file, but a switch for them would only mislead. */
-const NO_EFFECT = Object.freeze(["3D Acceleration", "Debug Mode"]);
+const LEFT_OVER = "Left over from the older games. It does nothing here, whatever it is set to.";
+/**
+ * The last group (owner request, DEADOPT-1): what nothing in the engine reads is shown gray and out of use. The keys
+ * of `ON_CLASSIC_PAGES` join it in the Enhanced Editions, and Always Run everywhere but in IWD2.
+ */
+const NOT_USED = Object.freeze({
+	title: "Not used here",
+	wide: true,
+	rows: Object.entries({
+		"3D Acceleration": "3D acceleration",
+		"Debug Mode": "Debug mode",
+		"Always Run": "Always run",
+		BitsPerPixel: "Color depth",
+		"Brightness Correction": "Brightness",
+		"Gamma Correction": "Contrast",
+		SoftBlt: "Software drawing",
+		SoftMirrorBlt: "Software drawing, mirrored",
+		SoftSrcKeyBlt: "Software drawing, see-through",
+		"Translucent Shadows": "See-through shadows",
+		"Music Processing": "Music processing",
+		"Sound Processing": "Sound processing",
+	}).map(([key, label]) => ({
+		key,
+		label,
+		idle: true,
+		help:
+			key === "Translucent Shadows"
+				? "Shadows that let the ground through. The Enhanced Editions turn this on at every start."
+				: LEFT_OVER,
+	})),
+});
 
 /**
  * PrepareINIKeyList's rows in groups: the game's own rows of each group, whatever the file holds
- * beyond the known keys, and last what is better left alone. Keys with a page of their own, keys only
- * other games read and keys nothing reads are left out (DEADOPT-1).
+ * beyond the known keys, what is better left alone, and last what is not used here. Keys with a page of
+ * their own and keys only other games read are left out.
  * @param {Array<[string, string, string, string]>} iniKeys what `prepareINIKeyList` returned
  * @returns {Array<{title: string, rows: Array<object>}>} each row with its `value` and `control`
  */
@@ -612,8 +654,9 @@ export function groupINIKeys(iniKeys, svc = {}) {
 		iniKeys.filter(([, control]) => control !== "none").map((keyData) => [keyData[0], keyData]),
 	);
 	const rest = new Map(found);
-	const take = ({ title, rows }) => ({
+	const take = ({ title, wide = false, rows }) => ({
 		title,
+		wide,
 		rows: rows.flatMap((row) => {
 			if (row.only && !row.only(svc)) return [];
 			const keyData = found.get(row.key);
@@ -622,17 +665,21 @@ export function groupINIKeys(iniKeys, svc = {}) {
 		}),
 	});
 	const groups = HIDDEN_GROUPS.map(take);
-	const last = take(LEAVE_ALONE);
+	const elsewhere = isAnyEE(svc) ? ON_PAGES : [...ON_PAGES, ...ON_CLASSIC_PAGES];
+	const idle = NOT_USED.rows.filter(
+		({ key }) => !elsewhere.includes(key) && !(key === "Always Run" && isIWD2(svc)),
+	);
+	const last = [take(LEAVE_ALONE), take({ ...NOT_USED, rows: idle })];
 
-	const listed = [...HIDDEN_GROUPS, LEAVE_ALONE].flatMap(({ rows }) => rows);
+	const listed = [...HIDDEN_GROUPS, LEAVE_ALONE, NOT_USED].flatMap(({ rows }) => rows);
 	for (const { key, also } of listed) {
 		rest.delete(key);
 		if (also) rest.delete(also);
 	}
-	for (const key of [...ON_PAGES, ...ON_CLASSIC_PAGES, ...NO_EFFECT]) rest.delete(key);
+	for (const key of elsewhere) rest.delete(key);
 	const other = [...rest.keys()].map((key) => ({ key, label: key, help: "" }));
 	groups.push(take({ title: "Other settings in the file", rows: other }));
-	return [...groups, last].filter(({ rows }) => rows.length > 0);
+	return [...groups, ...last].filter(({ rows }) => rows.length > 0);
 }
 
 /**
@@ -682,7 +729,9 @@ export function prepareINIKeyList(svc = {}) {
 	}
 
 	const helps = new Map(
-		[...HIDDEN_GROUPS, LEAVE_ALONE].flatMap(({ rows }) => rows.map(({ key, help }) => [key, help])),
+		[...HIDDEN_GROUPS, LEAVE_ALONE, NOT_USED].flatMap(({ rows }) =>
+			rows.map(({ key, help }) => [key, help]),
+		),
 	);
 	for (const keyData of coolKeys) keyData[3] = helps.get(keyData[0]) ?? "";
 	return coolKeys;
@@ -701,6 +750,7 @@ export function guessControlType(keyData) {
 		"Command Sound Frequency",
 		"Selection Sound Frequency",
 		"Auto Pause State",
+		"Brightness Correction",
 		"Gamma Correction",
 	];
 	if (special.includes(key) || key.includes("Volume") || key.includes("Level")) return "textedit";
@@ -788,7 +838,7 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 			return label;
 		}
 		valueCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
-		valueCtrl.setColor(ColorWhitish, TA_COLOR_NORMAL);
+		valueCtrl.setColor(row.idle ? UNUSED_COLOR : ColorWhitish, TA_COLOR_NORMAL);
 		valueCtrl.setText(value ?? "");
 		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value. Port deviation
 		// (rule 25, HIDDENOPT-2): upstream stores 0 while the field is empty, and a game speed of 0
@@ -809,6 +859,11 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 		);
 		return label;
 	}
+	if (row.idle) {
+		label.setTextColor(UNUSED_COLOR);
+		greyOut(valueCtrl);
+		return valueCtrl;
+	}
 	valueCtrl.setAction(ControlAction.HoverBegin, showHelp);
 	if (control === "checkbox")
 		label.setAction(ControlAction.Click, () => {
@@ -820,13 +875,13 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 
 /** GUIOPTExtra.py:228–234 in the port's words, since its list is no longer the bare file. */
 const HIDDEN_INTRO =
-	"These settings have no page of their own. Point at one to see what it does. Some count only from the next start.";
+	"These settings have no page of their own. Point at one to see what it does.\nSome count only from the next start.";
 
 /**
  * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window, built out of the
  * reused autopause window with the help area moved to the top. Port deviation (owner request,
- * HIDDENOPT-1): the keys stand in groups with headings, two groups side by side, and the last group
- * goes across both columns.
+ * HIDDENOPT-1): the keys stand in groups with headings, two groups side by side, and then the groups
+ * that go across both columns.
  */
 export function openINIConfigWindow(svc = {}) {
 	const groups = groupINIKeys(prepareINIKeyList(svc), svc);
@@ -879,26 +934,26 @@ export function openINIConfigWindow(svc = {}) {
 		addKeyControls(window, row, { x: columns[column], y }, offset, HIDDEN_INTRO, svc);
 	};
 	let y = 112; // title + help + gaps
-	const last = groups.at(-1);
-	for (let i = 0; i < groups.length - 1; i += columns.length) {
-		const band = groups.slice(i, Math.min(i + columns.length, groups.length - 1));
+	const narrow = groups.filter(({ wide }) => !wide);
+	for (let i = 0; i < narrow.length; i += columns.length) {
+		const band = narrow.slice(i, i + columns.length);
 		for (const [column, { title, rows }] of band.entries()) {
 			addHeading(column, y, title);
 			for (const [index, row] of rows.entries()) addRow(column, y + (index + 1) * ROW.H, row);
 		}
 		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1) * ROW.H + 10;
 	}
-	if (last) {
-		addHeading(0, y, last.title);
-		const perColumn = Math.ceil(last.rows.length / columns.length);
-		for (const [index, row] of last.rows.entries())
+	for (const { title, rows } of groups.filter(({ wide }) => wide)) {
+		addHeading(0, y, title);
+		const perColumn = Math.ceil(rows.length / columns.length);
+		for (const [index, row] of rows.entries())
 			addRow(Math.trunc(index / perColumn), y + ((index % perColumn) + 1) * ROW.H, row);
-		y += (perColumn + 1) * ROW.H;
+		y += (perColumn + 1) * ROW.H + 10;
 	}
 
 	// GUIOPTExtra.py:258–269 — the buttons rejoin at the bottom centre; a throwaway
 	// control below them forces the scrollview to resize (a move alone does not).
-	const yDone = y + 14;
+	const yDone = y + 4;
 	const done = window.getControl(isPST(svc) ? 16 : 11);
 	const btnFrame = done?.frame ?? { w: 0, h: 0 };
 	// Port deviation (rule 25, HIDDENBTN-1): Done is left of Cancel, as on every other page and as their
@@ -957,7 +1012,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
 	});
 
-	const rows = ["1", "2", "3", "4", "5", "6"];
+	const rows = ["1", "2", "3", "4", "5", "6", "7"];
 	for (const [index, row] of rows.entries()) {
 		optCheckbox(window, page, {
 			id: ids[row],
@@ -969,19 +1024,26 @@ export function openGUIEnhancementsWindow(svc = {}) {
 			bit: ENHANCEMENTS[index].bit,
 		});
 	}
+	if (isBG2EE(svc)) placeControls(window, PAUSE_PLACES);
 
 	// GUIOPTExtra.py:335–340 — the authored labels, then PST sets the button text.
+	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
 	if (!isPST(svc)) {
-		const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
 		for (const [index, cid] of labelIds.entries()) {
 			const label = window.getControl(cid + LABEL);
-			if (label && index < ENHANCEMENTS.length) label.setText(ENHANCEMENTS[index].title);
+			const row = ENHANCEMENTS[index];
+			if (label && row) label.setText(row.title);
 		}
 	}
 
-	// GUIOPTExtra.py:342–347 — drop the other entries (shift the ranges for new rows), and the seventh.
-	for (const id of [ids[7], ids["7t"], isPST(svc) ? null : SEVENTH_LABEL])
-		if (id !== null && window.getControl(id)) deleteControl(window, id, "GUIOPTExtra");
+	for (const [index, { always }] of ENHANCEMENTS.entries()) {
+		const box = always ? window.getControl(ids[rows[index]]) : null;
+		if (!box) continue;
+		box.setState(ButtonState.SELECTED, false); // shown as on, and the stored bit stays as it is
+		greyOut(box, isPST(svc) ? null : window.getControl(labelIds[index] + LABEL));
+	}
+
+	// GUIOPTExtra.py:342–347 — drop the other entries (shift the ranges for new rows).
 	for (let cid = 26; cid < 40; cid++) {
 		if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
 		if (window.getControl(cid + LABEL)) deleteControl(window, cid + LABEL, "GUIOPTExtra");

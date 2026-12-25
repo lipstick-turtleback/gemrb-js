@@ -26,6 +26,8 @@ export const FIRST_CONFIG = `[Program Options]
 Display Movie Subtitles = 1
 Display Subtitles = 1
 Tooltips = 20 ; half a second
+Volume Ambients = 50 ; a brook is no louder than a sword
+Volume Movie = 70 ; not twice as loud as the music before it
 Volume Music = 50
 Volume SFX = 50
 [Game Options]
@@ -34,6 +36,7 @@ Auto Pause State = ${FIRST_PAUSES}
 Bored Timeout = 3000 ; GemRB's own value when the key is missing
 Cheats = 0 ; one ctrl and a letter would be enough to spoil a game
 Difficulty Level = 1 ; Normal
+Gore = 1 ; as the original game starts (owner)
 Subtitles = 1
 [Graphics]
 Zoom Lock = 0

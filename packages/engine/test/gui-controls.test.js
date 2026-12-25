@@ -12,7 +12,7 @@ import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
 import { Point, Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 
 function scrollBarFrames() {
 	return [
@@ -64,8 +64,8 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 	slider.drawSelf(video, frame);
 	// Slider.cpp:29 — BlitSprite(Knob, p) with the default null clip
 	assert.deepEqual(blits, [
-		[knob, new Point(frame.x + 14, frame.y + 3), null],
-		[grabbed, new Point(frame.x + 14, frame.y + 3), null],
+		[knob, new Point(frame.x + 14, frame.y + 3), null, BlitFlags.NONE],
+		[grabbed, new Point(frame.x + 14, frame.y + 3), null, BlitFlags.NONE],
 	]);
 	slider.setPositionFromPoint({ x: 0 });
 	assert.deepEqual(selections, [7, 2, 0]);

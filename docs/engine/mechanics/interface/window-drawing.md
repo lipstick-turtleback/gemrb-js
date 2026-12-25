@@ -146,7 +146,7 @@ Upstream converts once, at the hit test: `HIT_TEST` is
 `WindowManager` converts before `win.hitTest` (`WindowManager.js:282`, and the
 hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
 `#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
-handler-point adapters (`View.js:256`, `:322`, `:336`) convert `event.pos` once
+handler-point adapters (`View.js:258`, `:322`, `:336`) convert `event.pos` once
 per view. `Window`'s `SubviewAt` calls mirror `:515` and `:548`.
 
 This was **WPC-1**, an open port bug until 2026-12-14: the root branch ended the

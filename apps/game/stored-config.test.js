@@ -38,6 +38,9 @@ test("a setting changed on the settings page is still changed after a reload", {
 	const first = await boot(readStoredConfig(storage) ?? FIRST_CONFIG);
 	assert.equal(first.dictionary.get("Volume Music"), 50);
 	assert.equal(first.dictionary.get("Volume SFX"), 50);
+	assert.equal(first.dictionary.get("Volume Ambients"), 50);
+	assert.equal(first.dictionary.get("Volume Movie"), 70);
+	assert.equal(first.dictionary.get("Gore"), 1, "as the original starts (owner)");
 	assert.equal(first.dictionary.get("Volume Voices"), 100, "the rest is GemRB's");
 	const firstSettings = {
 		"Display Movie Subtitles": 1,

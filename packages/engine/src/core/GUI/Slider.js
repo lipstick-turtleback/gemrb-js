@@ -160,6 +160,6 @@ export class Slider extends Control {
 			drawFrame.x + this.knobPos.x + Math.round(this.position * this.knobStep),
 			drawFrame.y + this.knobPos.y,
 		);
-		video.blitSprite(sprite, p, null); // Slider.cpp:29 — no clip
+		video.blitSprite(sprite, p, null, this.disabledBlit()); // Slider.cpp:29 — no clip
 	}
 }

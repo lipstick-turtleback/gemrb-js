@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	addGemRBOptionsButton,
+	BlitFlags,
 	Button,
 	ButtonState,
 	bindOptionsWindow,
@@ -21,6 +22,7 @@ import {
 	groupINIKeys,
 	guessControlType,
 	Label,
+	LabelFlags,
 	openGemRBOptionsWindow,
 	openGUIEnhancementsWindow,
 	openINIConfigWindow,
@@ -324,7 +326,7 @@ test("r1460 the extras menu wires Enhancements / Hidden options / Back on window
 	assert.equal(menu.getControl(2).text, "Back");
 	assert.equal(
 		menu.getControl(3).text,
-		"Extra configuration windows and GemRB-only option setting.",
+		"Small comforts over the original, and settings without their own page.",
 	);
 });
 
@@ -342,12 +344,11 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	openGUIEnhancementsWindow(svc);
 	const window = pack(10);
 	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:342 order
-	const rows = [1, 2, 3, 4, 5, 13];
+	const rows = [1, 2, 3, 5, 13, 25];
 	const bits = [
 		GUI_ENHANCEMENTS.CONTAINERS,
 		GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER,
 		GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS,
-		// UNFOCUS_STOPS_SCROLLING has no row: the port always stops (DEADOPT-1)
 		GUI_ENHANCEMENTS.MARK_SCROLLS,
 		GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION,
 		GUI_ENHANCEMENTS.SNAP_PORTWIN,
@@ -369,6 +370,12 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 		box.performAction(ControlAction.Click);
 		assert.equal(vars.get("GUIEnhancements"), 0, `row ${id} clears it again`);
 	}
+	// DEADOPT-1: the port always stops scrolling, so this one is on, gray and out of use
+	const always = window.getControl(4);
+	assert.equal(always.state, ButtonState.SELECTED);
+	assert.ok(always.isDisabled());
+	assert.equal(always.disabledBlit(), BlitFlags.GREY);
+	assert.equal(vars.get("GUIEnhancements"), 0, "showing it does not change the stored bit");
 });
 
 test("r1460 the enhancements window labels its rows and drops the unused controls (GUIOPTExtra.py:335–347)", () => {
@@ -377,10 +384,11 @@ test("r1460 the enhancements window labels its rows and drops the unused control
 	const window = pack(10);
 	// GUIOPTExtra.py:336–340 titles the label ids [5,6,7,8,9,11,22] in row order
 	assert.equal(window.getControl(5 + 0x10000000).text, "New color for empty containers");
-	assert.equal(window.getControl(8 + 0x10000000).text, "Outline learnable scrolls");
-	assert.equal(window.getControl(11 + 0x10000000).text, "Snap portrait window to top window");
-	// DEADOPT-1: the seventh switch of the borrowed page has nothing to say here
-	for (const id of [25, 24, 22 + 0x10000000]) assert.equal(window.getControl(id), null);
+	const always = window.getControl(8 + 0x10000000);
+	assert.equal(always.text, "Stop scrolling on focus loss");
+	assert.ok(always.flags & LabelFlags.UseColor && always.textColor.r === 140, "gray (DEADOPT-1)");
+	assert.equal(window.getControl(9 + 0x10000000).text, "Outline learnable scrolls");
+	assert.equal(window.getControl(22 + 0x10000000).text, "Snap portrait window to top window");
 	// the eighth id (27) is past the seven titles and keeps its authored text
 	assert.notEqual(window.getControl(27 + 0x10000000)?.text, "undefined");
 	// 26..39 are swept (both ids)
@@ -431,11 +439,11 @@ function hiddenGroups(gameType, text = defaultsIni) {
 	return groupINIKeys(prepareINIKeyList(svc), svc);
 }
 
-test("HIDDENOPT-1: the hidden options stand in groups, and what is better left alone comes last", () => {
+test("HIDDENOPT-1: the hidden options stand in groups, and what is not used here comes last", () => {
 	const groups = hiddenGroups("bg2ee");
 	assert.deepEqual(
 		groups.map(({ title }) => title),
-		["Game rules", "View", "Text", "Sound", "Better left alone"],
+		["Game rules", "View", "Text", "Sound", "Better left alone", "Not used here"],
 	);
 	const keys = groups.flatMap(({ rows }) => rows.map(({ key }) => key));
 	assert.equal(new Set(keys).size, keys.length, "no key twice");
@@ -445,10 +453,15 @@ test("HIDDENOPT-1: the hidden options stand in groups, and what is better left a
 	for (const key of ["Colored Markers", "Infravision", "Heal Party on Rest", "Subtitles"])
 		assert.ok(!keys.includes(key), `${key} has a switch on a normal page`);
 	// DEADOPT-1: nothing reads these
+	const idle = groups.at(-1).rows;
 	for (const key of ["Always Run", "3D Acceleration", "Gamma Correction", "Translucent Shadows"])
-		assert.ok(!keys.includes(key), key);
+		assert.ok(
+			idle.some((row) => row.key === key),
+			key,
+		);
+	assert.ok(idle.every((row) => row.idle));
 	assert.deepEqual(
-		groups.at(-1).rows.map(({ key }) => key),
+		groups.at(-2).rows.map(({ key }) => key),
 		["Maximum Frame Rate", "Cheats", "Strref On", "Nightmare Mode"],
 	);
 	assert.ok(
@@ -459,7 +472,7 @@ test("HIDDENOPT-1: the hidden options stand in groups, and what is better left a
 
 test("HIDDENOPT-1: a key nobody knows is still listed, and other games keep their own", () => {
 	const groups = hiddenGroups("bg2ee", `${defaultsIni}\n[Game Options]\nBrand New Option = 7\n`);
-	const other = groups.at(-2);
+	const other = groups.at(-3);
 	assert.equal(other.title, "Other settings in the file");
 	assert.deepEqual(
 		other.rows.map(({ key, value, control }) => [key, value, control]),
@@ -525,6 +538,10 @@ test("HIDDENOPT-1: two columns with headings, values before names, nothing on to
 	const lowest = Math.max(...labels.map(({ control }) => control.frame.y + control.frame.h));
 	assert.ok(window.getControl(11).frame.y >= lowest, "the buttons are below the last row");
 	assert.ok(window.getControl(123), "the control that makes the window scroll");
+	const unused = row("Always run");
+	assert.ok(at("Better left alone").y < unused.label.frame.y);
+	assert.ok(unused.value.isDisabled() && unused.value.disabledBlit() === BlitFlags.GREY);
+	assert.ok(!unused.label.isDisabled(), "pointing at the name still tells why");
 	assert.ok(window.getControl(11).frame.x < window.getControl(14).frame.x, "Done, then Cancel");
 });
 
@@ -549,7 +566,9 @@ test("DEADOPT-1: something in the engine reads every option that BG2:EE's pages 
 		.map((name) => `/${name}`)
 		.filter((name) => name.endsWith(".js") && !pages.test(name));
 	const code = files.map((name) => readFileSync(new URL(`.${name}`, src), "utf8")).join("\n");
-	const listed = hiddenGroups("bg2ee").flatMap(({ rows }) => rows.map(({ key }) => key));
+	const listed = hiddenGroups("bg2ee").flatMap(({ rows }) =>
+		rows.filter(({ idle }) => !idle).map(({ key }) => key),
+	);
 	const own = ["Colored Markers", "Enable Confirmation", "Locator Feedback Level"];
 	const page = ["GUI Feedback Level", "Auto Pause State", "Auto Pause Center", "Tooltips", "Gore"];
 	for (const key of [...listed, ...own, ...page])
