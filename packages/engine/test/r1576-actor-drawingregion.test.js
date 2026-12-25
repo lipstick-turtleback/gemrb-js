@@ -164,3 +164,28 @@ test("Blur: the figure stays readable and its copies fade away behind it (BLURTR
 		assert.equal(Math.max(...drawn.map(([, alpha]) => alpha)), 63);
 	}
 });
+
+test("INVISPULSE-1: an invisible friend can be seen at every moment of the pulse, an invisible enemy never", () => {
+	const seen = (state, translucency, ea = IE.EA_PC) => {
+		const a = mkActor({ anim: [part(10, 20, 30, 40)] });
+		a.updateDrawingRegion();
+		a.Modified[IE.IE_STATE_ID] = state;
+		a.Modified[IE.IE_TRANSLUCENT] = translucency;
+		a.Modified[IE.IE_EA] = ea;
+		let alpha = 0;
+		a.drawActorSprite = (_at, _flags, _parts, tint) => {
+			alpha = tint.a;
+		};
+		const white = new Color(255, 255, 255, 255);
+		a.draw(new Region(0, 0, 800, 600), white, white, 0);
+		return alpha;
+	};
+	assert.deepEqual(
+		[160, 200, 240].map((pulse) => seen(IE.STATE_INVISIBLE, pulse)),
+		[155, 130, 105],
+	);
+	assert.equal(seen(IE.STATE_INVIS2, 240, IE.EA_ENEMY), 105, "one that has shown itself");
+	assert.equal(seen(IE.STATE_INVISIBLE, 160, IE.EA_ENEMY), 0);
+	assert.equal(seen(IE.STATE_INVISIBLE, 255), 0, "somebody who has faded away stays away");
+	assert.equal(seen(0, 240), 15, "a ghost keeps its own look");
+});

@@ -143,6 +143,7 @@ const FIRST_EXTRA_SPELL = 300;
 const MOST_SLOTS = 24;
 const PAPER_LEFT = 66; // the strip at the foot of the page
 const PAPER_WIDTH = 736;
+const PAPER_ROW = 647; // the paper is 51 pixels high, from 649, and a slot 54
 const MOST_SPELLS = 40; // two more rows fit under the three of the CHU
 
 /** The control of a prepared slot, also one added by layoutPreparedRow. */
@@ -155,7 +156,8 @@ export function preparedSlot(win, i) {
  * the twelve slots of BG2:EE's page in one row, and a cleric of level 20 with a wisdom of 23 has
  * thirteen of level 4 (mxsplprs.2da and mxsplwis.2da), before any item. The last ones could be
  * neither seen nor changed. Set them closer and add what is missing. Upstream also starts the row
- * at 100, so the twelfth frame ends 34 pixels past the paper; it is centred on it here.
+ * at 100, so the twelfth frame ends 34 pixels past the paper, and at 644, three pixels above its middle; it is
+ * centred on it here (BOOKROW-1).
  * @returns {number} how many slots the page has now
  */
 export function layoutPreparedRow(win, wanted, svc) {
@@ -169,14 +171,14 @@ export function layoutPreparedRow(win, wanted, svc) {
 		let slot = preparedSlot(win, i);
 		if (!slot && i >= count) break;
 		if (!slot) {
-			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, 644, 54, 54, svc);
+			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, PAPER_ROW, 54, 54, svc);
 			slot.setBorder(0, new Color(0, 0, 0, 64), false, true);
 			setSprites(svc.gs, slot, "SPELFRAM", 0, 0, 0, 0, 0);
 			slot.setState(ButtonState.LOCKED);
 			slot.bindDictVariable("Memorized", i);
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}
-		slot.setFrameOrigin(new Point(PAPER_LEFT + i * step, 644));
+		slot.setFrameOrigin(new Point(PAPER_LEFT + i * step, PAPER_ROW));
 		shown = i + 1;
 	}
 	return shown;

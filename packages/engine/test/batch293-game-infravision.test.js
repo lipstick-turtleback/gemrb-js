@@ -34,20 +34,28 @@ test("Infravision: no current area → hasInfra stays false (Game.cpp:2159–216
 	assert.equal(g.hasInfra, false);
 });
 
-test("Infravision: option on, any member with the state bit suffices (Game.cpp:2169–2187)", () => {
-	const g = setup({ infra: 1, actors: [mkActor({ state: IE.STATE_INFRA })] });
+test("Infravision: option on, one selected member with the state bit suffices (INFRAOPT-1)", () => {
+	const elf = mkActor({ state: IE.STATE_INFRA, selected: 1 });
+	const g = setup({ infra: 1, actors: [mkActor({ selected: 1 }), elf] });
 	g.infravision();
 	assert.equal(g.hasInfra, true);
+	elf.Selected = 0;
+	g.infravision();
+	assert.equal(g.hasInfra, false, "the one with infravision is not selected");
 });
 
 test("Infravision: option on, racial infravision counts (Game.cpp:2172–2173)", () => {
-	const g = setup({ infra: 1, actors: [mkActor({ race: "ELF" })], racial: (r) => r === "ELF" });
+	const g = setup({
+		infra: 1,
+		actors: [mkActor({ race: "ELF", selected: 1 })],
+		racial: (r) => r === "ELF",
+	});
 	g.infravision();
 	assert.equal(g.hasInfra, true);
 });
 
 test("Infravision: option on, nobody with infravision → false (Game.cpp:2187)", () => {
-	const g = setup({ infra: 1, actors: [mkActor()] });
+	const g = setup({ infra: 1, actors: [mkActor({ selected: 1 })] });
 	g.infravision();
 	assert.equal(g.hasInfra, false);
 });
@@ -84,8 +92,8 @@ test("Infravision: dead and out-of-area members are skipped (Game.cpp:2166–216
 	const g = setup({
 		infra: 1,
 		actors: [
-			mkActor({ state: IE.STATE_INFRA | IE.STATE_DEAD }), // dead, skipped
-			mkActor({ state: IE.STATE_INFRA, area: other }), // elsewhere, skipped
+			mkActor({ state: IE.STATE_INFRA | IE.STATE_DEAD, selected: 1 }), // dead, skipped
+			mkActor({ state: IE.STATE_INFRA, area: other, selected: 1 }), // elsewhere, skipped
 		],
 	});
 	g.infravision();

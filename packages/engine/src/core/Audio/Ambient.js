@@ -9,7 +9,15 @@
 
 // Faithful port of core/Audio/Ambient.{h,cpp} (round 1188).
 
+import { signedStat } from "../ie_types.js";
 import { RAND } from "../RNG.js";
+
+/**
+ * Port deviation (rule 25; AMBIPITCH-1): the variances of an area's sound are signed, and -1 varies as much as 1. Upstream reads
+ * them as unsigned (AREImporter.cpp:1236-1237): 65535 then means half the volume, and 4294967295 any pitch at all.
+ */
+const gainRange = (variance) => Math.abs((variance << 16) >> 16);
+const pitchRange = (variance) => Math.abs(signedStat(variance));
 
 // Ambient flags (Ambient.h:16–21).
 export const IE_AMBI_ENABLED = 1; // :16
@@ -63,7 +71,7 @@ export class Ambient {
 		let g = this.gain; // :15
 		if (this.gainVariance !== 0) {
 			// :17 — variance is capped at half the gain
-			const capped = Math.min(this.gainVariance, Math.trunc(this.gain / 2));
+			const capped = Math.min(gainRange(this.gainVariance), Math.trunc(this.gain / 2));
 			g += RAND(0, 2 * capped) - capped; // :18
 		}
 		return g & 0xffff; // :20 — ieWord return wraps unsigned (Ambient.cpp:13)
@@ -100,7 +108,8 @@ export class Ambient {
 	getTotalPitch() {
 		let p = 100; // :35
 		if (this.pitchVariance !== 0) {
-			p += RAND(0, 2 * this.pitchVariance) - this.pitchVariance; // :37
+			const range = pitchRange(this.pitchVariance);
+			p += RAND(0, 2 * range) - range; // :37
 		}
 		return p >>> 0; // :39 — ieDword return wraps unsigned (Ambient.cpp:33)
 	}

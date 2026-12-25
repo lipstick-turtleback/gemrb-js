@@ -1,7 +1,7 @@
 {
 	"id": "bag",
 	"set": "windows",
-	"title": "A bag of holding",
+	"title": "A bag, opened from the pack",
 	"save": "full-packs",
 	"recipe": {
 		"id": "full-packs",
@@ -30,8 +30,20 @@
 	"frame": [1366, 768],
 	"steps": [
 		{
-			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
-			"with": [0, "StartStore(\"BAG02\",Myself)"]
+			"run": "(g, i) => g.select(g.pcs[i])",
+			"with": 2
+		},
+		{
+			"key": "i"
+		},
+		{
+			"play": 300
+		},
+		{
+			"right": {
+				"win": 2,
+				"id": 35
+			}
 		},
 		{
 			"play": 2500

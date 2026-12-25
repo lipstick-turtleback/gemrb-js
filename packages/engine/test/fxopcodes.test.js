@@ -10,6 +10,8 @@ import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { RGBModifier } from "../src/core/Palette.js";
 import { Color } from "../src/core/RGBAColor.js";
+import { UNHARDCODED_BG2, UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
+import { SClassID } from "../src/includes/SClassID.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
@@ -4479,6 +4481,60 @@ test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes
 	assert.equal(cells.length, 3);
 	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 8, Pos: point }));
 	assert.equal(made.pop().ZOffset, 0, "a record brings its own height (SPELLHIT-1)");
+});
+
+test("HITPUFF-1: a kind of hit that only a projectile record draws is shown by that projectile", () => {
+	const reg = buildRegistry();
+	const files = { SPBOOM2: SClassID.IE_PRO_CLASS_ID, SHAIR: SClassID.IE_BAM_CLASS_ID };
+	const asked = [];
+	const gameData = {
+		spellHits: ["SPBOOM2", "", "GONE", "SHAIR"],
+		exists: (ref, type) => files[ref] === type,
+		getScriptedAnimation: (ref) => {
+			asked.push(ref);
+			return null;
+		},
+	};
+	const shot = [];
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		gameData,
+		getProjectileByName: (name) => ({
+			name,
+			setCaster(id) {
+				this.caster = id;
+			},
+		}),
+	};
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "VisualSpellHit");
+	const a = wiredActor(reg);
+	a.setMap(
+		stubMap({ addProjectile: (pro, from, to) => shot.push([pro.name, pro.caster, from.x, to.x]) }),
+	);
+	a.Pos = new Point(100, 200);
+	const point = new Point(30, 40);
+	const show = (at, kind) => D.fn(a, a, fx({ Parameter1: at, Parameter2: kind, Pos: point }));
+	assert.equal(show(0, 0), FX_RESULT.NOT_APPLIED);
+	show(1, 0);
+	assert.deepEqual(shot, [
+		["SPBOOM2", a.getGlobalID(), 30, 30], // at the point of the effect
+		["SPBOOM2", a.getGlobalID(), 100, 100], // at the target
+	]);
+	for (const kind of [1, 2, 3]) show(0, kind);
+	assert.deepEqual(asked, ["GONE", "SHAIR"], "an empty row asks for nothing");
+	assert.equal(shot.length, 2, "a picture stays a picture");
+});
+
+test("HITPUFF-1: BG2:EE's table names the puffs and the swirl, and other games keep theirs", () => {
+	const row = (table, n) => table["shtable.2da"].match(new RegExp(`^${n}[ \\t]*(\\S*)`, "m"))[1];
+	assert.deepEqual(
+		[31, 32, 33, 34, 35, 36, 37, 38].map((n) => row(UNHARDCODED_BG2EE, n)),
+		["*", "SPBOOM1", "SPBOOM2", "SPBOOM3", "FLMSTRK", "HLYMITE", "SHAIR", "SPDIMNDR"],
+	);
+	assert.deepEqual(
+		[32, 37].map((n) => row(UNHARDCODED_BG2, n)),
+		["", ""],
+	);
 });
 
 // ── Spell:Cast / Spell:CastPoint (round 620) ────────────────────────────────

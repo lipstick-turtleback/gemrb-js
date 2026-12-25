@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { gameOptions, SITE_FILES, siteOptions, siteWorker } from "./build-web.mjs";
+import { gameOptions, SITE_FILES, SITE_SCRIPTS, siteOptions, siteWorker } from "./build-web.mjs";
 
 const GAME = join(import.meta.dirname, "..", "apps", "game");
 const read = (file) => readFileSync(join(GAME, file), "utf8");
@@ -25,7 +25,10 @@ test("the site holds what its page and styles refer to", () => {
 
 test("the site's script is the game page alone, without the development reload", () => {
 	const options = siteOptions("/out");
-	assert.deepEqual(options.entryPoints, [join(GAME, "main.js")]);
+	assert.deepEqual(
+		options.entryPoints,
+		["main.js", "scale-worker.js"].map((name) => join(GAME, name)),
+	);
 	assert.equal(options.sourcemap, false);
 	assert.equal(options.define.__GRB_DEV__, "false");
 	assert.equal(options.define["import.meta.GRB_SITE"], "true");
@@ -102,7 +105,7 @@ test("the generated worker caches exactly one release and only serves its own fi
 	assert.equal(self.claimed, undefined);
 	assert.deepEqual(
 		requests.map((r) => r.url),
-		[...SITE_FILES.filter((f) => f !== "social.jpg"), "dist/main.js"].map((f) => scope + f),
+		[...SITE_FILES.filter((f) => f !== "social.jpg"), ...SITE_SCRIPTS].map((f) => scope + f),
 	);
 	assert.ok(requests.every((r) => r.cache === "reload" && r.integrity.startsWith("sha256-")));
 	await fire("activate");

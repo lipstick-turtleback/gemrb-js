@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/combat/attack-resolution.md, the hand limb of "Before the roll" (arm 12). The
 // law: which `WeaponInfo` a swing reads is decided by `usedLeftHand`, whose 2e form is
-// `(attacksperround - attackcount) & 1` — main hand first, alternating — and whose 3ed form
+// main, off, main, and from there on the main hand (OFFHAND-1) — and whose 3ed form
 // is "the off hand only on the last attack, and only if dual-wielding"
 // (`Actor.cpp:7425–7443`); an empty off-hand forces the main hand (`:7442–7443`). The
 // decrement that drives the alternation is `attackcount--` at `:7484`, *before* the roll, so
@@ -31,6 +31,7 @@ const slot = (name, off = false) => ({
  */
 function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 	const hands = [];
+	const styles = [];
 	const area = {}; // one object: the range gate compares area identity
 	const target = {
 		Pos: pos,
@@ -47,7 +48,7 @@ function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 		immobile: () => false,
 		isInvisibleTo: () => false,
 		isInExtendedParty: () => false,
-		attackedBy: () => {},
+		attackedBy: (_attacker, style) => styles.push(style),
 	};
 	const a = Object.create(Actor.prototype);
 	a.Modified = new Array(256).fill(0);
@@ -104,7 +105,7 @@ function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 			displayMsgAtLocation: () => {},
 		},
 	};
-	return { a, hands };
+	return { a, hands, styles };
 }
 
 test("2e, APR 2: the first swing is the main hand, the second the off hand, and there is no third (:7430–7431)", () => {
@@ -119,6 +120,23 @@ test("2e, odd APR 3: main, off, main — the alternation is (apr - count) & 1 (:
 	const { a, hands } = scene({ apr: 3 });
 	for (const tick of [1, 3, 5, 7]) a.performAttack(tick);
 	assert.deepEqual(hands, [false, true, false]);
+});
+
+test("OFFHAND-1: the off hand swings once a round however many attacks there are, twice under Improved Haste", () => {
+	const round = (apr, stats = {}) => {
+		const { a, hands } = scene({ apr });
+		a.services.getTime = () => ({ round_size: 60 });
+		a.services.attackRoundSize = 60;
+		a.getStat = (stat) => stats[stat] ?? 0;
+		for (let tick = 1; tick <= 60; tick++) a.performAttack(tick);
+		return hands.map((off) => (off ? "off" : "main")).join(" ");
+	};
+	const hasted = { [IE.IE_STATE_ID]: IE.STATE_HASTED };
+	assert.equal(round(4), "main off main main");
+	assert.equal(round(10), `main off${" main".repeat(8)}`, "Whirlwind Attack");
+	assert.equal(round(5, { ...hasted, [IE.IE_IMPROVEDHASTE]: 0 }), "main off main main main");
+	assert.equal(round(5, { ...hasted, [IE.IE_IMPROVEDHASTE]: 1 }), "main off main off main");
+	assert.equal(round(4, { [IE.IE_IMPROVEDHASTE]: 1 }), "main off main main", "the haste is over");
 });
 
 test("2e with an empty off hand: the off-hand turn falls back to the main hand (:7442–7443)", () => {
@@ -151,4 +169,13 @@ test("the swing interval is round_size / APR, so a 2e round paces its two swings
 	assert.equal(a.Timers.lastAttack, 2);
 	a.performAttack(4);
 	assert.deepEqual(hands, [false, true], "and the off hand swings once the interval has passed");
+});
+
+test("ATTACKSTYLE-1: the attacked one learns whether it was melee (1) or a shot (2), as ASTYLES.IDS counts", () => {
+	const { a, styles } = scene();
+	a.weaponInfo[0].wflags = 1; // WEAPON_MELEE
+	a.performAttack(1);
+	a.weaponInfo[0].wflags = 2; // WEAPON_RANGED
+	a.performAttack(4);
+	assert.deepEqual(styles, [1, 2]);
 });

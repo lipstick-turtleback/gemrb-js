@@ -286,11 +286,11 @@ Sections 8–21 began as round notes written against the retired simulation. The
   `Destination`, cancelling the pending search and, from a WALK/RUN stance,
   resetting to AWAKE (`Movable.cpp:949–975`) — turns the head to face the point
   and returns; `InMove()` stays false. The limb is
-  `core/Scriptable/Movable.js:359–367` and it runs **before** any search is
+  `core/Scriptable/Movable.js:361–369` and it runs **before** any search is
   filed, which is what makes the opcode behave: `FindPath` answers an empty
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
   `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
-  head-turn (`Movable.js:509,519`). Pins: `r1449-walkto-guards.test.js:78` (the
+  head-turn (`Movable.js:511,521`). Pins: `r1449-walkto-guards.test.js:78` (the
   limb) and `find-path.test.js:232` (the empty route). The mover-side law has
   its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
   this page only records why a `MoveToPoint` depends on it. The structural
@@ -586,6 +586,13 @@ There is **no** post-walk recheck — the predicate simply re-runs on the
 next action pass. Both `AttackOneRound` (`Actions.cpp:5214`) and
 `AttackReevaluate` (`Actions.cpp:5376`) call AttackCore on **every** pass
 of their hold windows, which is why the engine's `attackCore` (`core/GameScript/GSUtils.js`) is shared by every attack handler in `ActionLinks.js`; the swing itself is `Actor.performAttack`.
+
+**Targets without a picture (HIDDENTARGET-1).** AttackCore lets go of a target that is dead, invisible to the
+attacker, inactive or has its picture removed (`IE_AVATARREMOVAL`, `GSUtils.cpp:1539–1552`). Port deviation: for
+`AttackReevaluate` the last of these does not count. SARGRD13.BCS orders the guards on the walls of Saradush to shoot
+at `sarfakie`, a creature without a picture that stands for the besiegers and shoots back. IESDP says of opcode 271
+that such a creature may still be targeted, and upstream's comment doubts the check for this action. The target takes
+no damage (`Actor.cpp:4304`).
 
 **InWeaponRange trigger (Triggers.cpp:3625–3650).** Resolve the object
 (→ false when absent/not an Actor), then `range = 0`;

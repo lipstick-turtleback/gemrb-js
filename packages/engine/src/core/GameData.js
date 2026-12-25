@@ -24,6 +24,13 @@ import { SClassID } from "../includes/SClassID.js";
 import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import {
+	readAnimationLook,
+	readAnimationSounds,
+	readFall,
+	readFootsteps,
+	readSoundFrames,
+} from "./AnimationFile.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
@@ -380,6 +387,7 @@ export class GameData {
 			getResourceStream: (ref, type, silent) => this.getResourceStream(ref, type, silent),
 		});
 		this.GoldResRef = "";
+		this.animationFiles = new Map(); // ANIMSOUND-1: animation number → sounds, at most one entry for each
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
@@ -1102,7 +1110,11 @@ export class GameData {
 		const star = (v) => (String(v)[0] === "*" ? "" : String(v));
 		for (let i = 0; i < tm.getRowCount(); i++) {
 			this.castingGlows[i] = star(tm.queryField(i, 0));
-			this.castingSounds[i] = Number.parseInt(tm.queryField(i, 1), 10) || 0;
+			// Port deviation (rule 25; NOCASTSOUND-1): a star is no sound, as it is no picture beside it.
+			// Upstream reads it as sound 0 (SPLImporter.cpp:31) and asks for CHA_MM00, which no game has.
+			this.castingSounds[i] = star(tm.queryField(i, 1))
+				? Number.parseInt(tm.queryField(i, 1), 10) || 0
+				: -1;
 			this.castingHits[i] = star(tm.queryField(i, 2));
 		}
 	}
@@ -1696,6 +1708,44 @@ export class GameData {
 	getSwingCount(itemType) {
 		if (this.ItemSounds.size === 0) this.readItemSounds();
 		return (this.ItemSounds.get(itemType) ?? []).length - 2;
+	}
+
+	/**
+	 * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): what the INI file of an animation says.
+	 * @param {number} id the animation, IE_ANIMATION_ID
+	 * @returns {{sounds: Map<string, string[]> | null, steps: {sound: string | null, count: number, ticks: number},
+	 * fall: string[], frames: Map<string, number>, look: import("./AnimationFile.js").AnimationLook} | null}
+	 * null when the game has no such file
+	 */
+	getAnimationFile(id) {
+		let known = this.animationFiles.get(id);
+		if (known !== undefined) return known;
+		known = null;
+		const name = id.toString(16).toUpperCase().padStart(4, "0");
+		if (this.exists(name, SClassID.IE_INI_CLASS_ID, true)) {
+			const stream = this.getResourceStream(name, SClassID.IE_INI_CLASS_ID, true);
+			if (stream) {
+				// every name in it is plain ASCII
+				const bytes = stream.read(stream.size);
+				const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+				const exists = (ref) => this.exists(ref, SClassID.IE_WAV_CLASS_ID, true);
+				known = {
+					sounds: readAnimationSounds(text, exists),
+					steps: readFootsteps(text, exists),
+					fall: readFall(text, exists),
+					frames: readSoundFrames(text, exists),
+					look: readAnimationLook(text),
+				};
+			} else
+				Log(
+					LogLevel.ERROR,
+					"GameData",
+					"Cannot read {}.ini, the description of an animation",
+					name,
+				);
+		}
+		this.animationFiles.set(id, known);
+		return known;
 	}
 
 	/** GetVEFObject (GameData.cpp:259–280) — verified (2026-11-20 sweep). */

@@ -3,7 +3,7 @@
 // `SaveGameIterator::DoSaveGame` writes one `PORTRT<i>` per PC from `Actor::CopyPortrait(true)`
 // (`SaveGameIterator.cpp:421–435` → `Actor.cpp:6478–6485` → `ImageMgr::GetSprite2D`). In the port
 // that last step is `BMPImporter.getSprite2D`, which asks for `services.videoDriver ?? VideoDriver`
-// (`BMPImporter.js:245–267`); `VideoDriver` is the engine-wide binding that `Interface::InitVideo`
+// (`BMPImporter.js:260–282`); `VideoDriver` is the engine-wide binding that `Interface::InitVideo`
 // (`Interface.cpp:1086` → `initVideo`) installs, so a headless boot leaves it null and *every*
 // image answers null. The round-39 lane read that null as a defect; it is the harness.
 //

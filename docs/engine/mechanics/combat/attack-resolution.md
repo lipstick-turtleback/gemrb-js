@@ -64,7 +64,7 @@ Monk unarmed APR is
 `GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
 the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 (BG2:EE: `MONK` 3, every other row 0), capped at 6
-(`core/GameData.js:1588–1624`; `GameData.cpp:820–856`).
+(`core/GameData.js:1598–1634`; `GameData.cpp:820–856`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2840–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
@@ -102,8 +102,9 @@ return silently after a log line:
 11. **Engagement bookkeeping.** `target->AttackedBy(this)`, then a berserk attacker
     writes `BaseStats[IE_CHECKFORBERSERK] = 3` (`:7416–7421`).
 12. **Hand choice.** Under 3rd edition only the last attack is off-hand
-    (`attackcount == 1 && IsDualWielding()`); otherwise the hand alternates on
-    `(attacksperround - attackcount) & 1`, and an empty off-hand forces the main hand
+    (`attackcount == 1 && IsDualWielding()`); otherwise it is the second attack of the
+    round, and the fourth too under Improved Haste (OFFHAND-1 below; upstream alternates on
+    `(attacksperround - attackcount) & 1`). An empty off-hand forces the main hand
     (`:7425–7443`).
     The decrement that drives the alternation is `attackcount--` at `:7484`, _before_
     the roll, and the next swing is paced by `nextAttack += round_size / attacksperround`
@@ -141,7 +142,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6872–6959`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6959–7046`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Fighting with two weapons
 
@@ -212,8 +213,13 @@ Port deviation (rule 25; BOWTARGET-1): a melee blow at someone holding a ranged 
 game's own hint says (string 60850). Upstream looks for that weapon with the attacker's hand index
 (`Actor.cpp:7113`), so a blow with the off hand missed it. The port looks in the target's main hand.
 
-Open (OFFHAND-1): with more than three attacks a round upstream swings with the off hand every second time.
-Players report one off-hand attack a round in the original. No shipped file settles it.
+Port deviation (rule 25; OFFHAND-1): the off hand attacks once a round, twice under Improved Haste. Upstream
+swings with it every second time (`Actor.cpp:7438`), so a fighter with ten attacks from Whirlwind Attack made five with the
+weaker hand. The difference begins at four attacks a round. In a
+[test with the original](https://forums.beamdog.com/discussion/comment/473555) no round had two off-hand attacks,
+and the extra ones of the early Enhanced Edition were filed as a bug and fixed. The exception for Improved Haste is
+what several players report there; which of its attacks is the second off-hand one is not known, so the port
+keeps upstream's order for it.
 
 ## Damage, ranged attacks, and recovery
 
@@ -269,8 +275,8 @@ dormant projectiles written into a save) is the one in
 Lethal ordinary damage runs `Actor::Die` in full, and the order is the
 law: the `REALLYDIED` once-only guard (before anything, including the
 runtime's `services.die` override), the deselect and the death-message
-string, the `Verbal::Die` line and its spatial monster-channel sound
-(`:5624–5629`), five cure effects (poison, hold, casterhold with parameter 100,
+string, the `Verbal::Die` line, or without one the animation's death sound
+([DEATHSOUND-1](../presentation/audio.md#creature-sounds-from-the-animations-files); upstream asks for the line, `:5624–5629`), five cure effects (poison, hold, casterhold with parameter 100,
 stun, portrait icon 37), the search-map clear, `REALLYDIED|JUSTDIED` set
 and `IDLE` cleared, the `DIE` stance unless the killing blow chunked
 with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
@@ -288,7 +294,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:4994–5131`; `Actor.cpp:5613–5753`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:5034–5180`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

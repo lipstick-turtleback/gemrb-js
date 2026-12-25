@@ -236,7 +236,7 @@ const WINDOWS = [
 		"The record as on a first visit, sharp and filtered",
 		"companions",
 		[key("r"), ...settle(1500)],
-		{ query: { density: "2", finewindows: "1", shader: "crt-aperture", outline: "1" } },
+		{ query: { density: "2", fineart: "1", shader: "crt-aperture", outline: "1" } },
 	),
 ];
 
@@ -251,13 +251,30 @@ const fight = (number, title, ms = 5000) =>
 		{ talk: ms }, // somebody has a word first in some of them
 	]);
 /** The member casts at the nearest enemy, or at themself. */
-const cast = (id, title, save, member, text, ms) =>
-	g(id, title, save, [
+/** Close together for casting, flight and impact, then what stays; the last one shows what has gone away again. */
+// Close together around the impact: the flames of a fireball need only 300 of them to run out.
+const MOMENTS = [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500];
+
+/** One picture would miss the moment, so a cast is a strip, begun halfway between caster and target. */
+const cast = (id, title, save, member, text) => ({
+	...g(id, title, save, [
 		{ run: [(g, i) => g.pcs[i].clearActions(0), member] }, // or it waits for the last order to end
 		explore,
+		AWAY,
+		{
+			run: [
+				(g, [i, self]) => {
+					const from = g.pcs[i].Pos;
+					const to = self ? from : g.nearestFoe(g.pcs[i]).Pos;
+					g.center({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+				},
+				[member, text.includes("Myself")],
+			],
+		},
 		act(member, text),
-		...settle(ms),
-	]);
+	]),
+	moments: MOMENTS,
+});
 
 const GAMEPLAY = [
 	place("promenade-day", "Waukeen's Promenade by day", "promenade-day"),
@@ -316,6 +333,39 @@ const GAMEPLAY = [
 	]),
 	g("saradush-siege", "The siege of Saradush", "tob-saradush", settle(5000)),
 	g("beholders", "Beholders", "beholders", [explore, look(-60, -140), ...settle(5000)]),
+	g("creature-art", "Creatures whose art the game's own files name", "umar-hills", [
+		explore,
+		play(500),
+		{
+			run: [
+				(g, rows) => {
+					for (const pc of g.pcs) pc.clearActions(0);
+					const { x, y } = g.pcs[0].Pos;
+					for (const [r, names] of rows.entries())
+						for (const [i, name] of names.entries()) {
+							const at = `${x + 95 * i - 320}.${y + 70 + 110 * r}`;
+							g.act(g.pcs[i % g.pcs.length], `CreateCreature("${name}",[${at}],S)`);
+						}
+				},
+				[
+					// a deva, a fallen planetar, an efreeti, a specter and two golems
+					["devagood", "ohbcel01", "sumefree", "ohbdenna", "ohbgol03", "golbur01"],
+					// a skeleton, women among the dwarves (cleric, thief and mage), two thieves
+					["endske01", "bdprst01", "e31", "dopmag01", "c6alyra", "genth02"],
+				],
+			],
+		},
+		look(0, 100),
+		play(100),
+		// they are here to be looked at: nobody talks or fights
+		{
+			run: (g) => {
+				for (const a of g.area.actors)
+					if (!a.InParty) for (let i = 0; i < 8; i++) a.setScript("", i, false);
+			},
+		},
+		...settle(1500),
+	]),
 	g("ice-and-fire", "Salamanders and ice mephits", "ice-and-fire", [
 		explore,
 		look(0, -120),
@@ -327,33 +377,24 @@ const GAMEPLAY = [
 		...settle(4500),
 	]),
 	g("keep-trolls", "Trolls in the keep", "keep-trolls", [explore, look(40, -60), ...settle(4500)]),
-	cast(
-		"cast-fireball",
-		"A fireball",
-		"keep-trolls",
-		4,
-		"ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)",
-		2600,
-	),
+	cast("cast-fireball", "A fireball", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)"),
 	cast(
 		"cast-lightning",
 		"Lightning",
 		"keep-trolls",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)",
-		1800,
 	),
-	cast("cast-web", "A web", "sewer-ambush", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)", 3500),
+	cast("cast-web", "A web", "sewer-ambush", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
 	cast(
 		"cast-cloudkill",
 		"A cloud of poison",
 		"sewer-ambush",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)",
-		4600,
 	),
-	cast("cast-stoneskin", "Stone skin", "tavern", 4, "ForceSpell(Myself,WIZARD_STONE_SKIN)", 2500),
-	cast("cast-bless", "A blessing", "tavern", 1, "ForceSpell(Myself,CLERIC_BLESS)", 2500),
+	cast("cast-stoneskin", "Stone skin", "tavern", 4, "ForceSpell(Myself,WIZARD_STONE_SKIN)"),
+	cast("cast-bless", "A blessing", "tavern", 1, "ForceSpell(Myself,CLERIC_BLESS)"),
 	fight(1, "A random fight, number 1"),
 	fight(2, "A random fight, number 2"),
 	fight(3, "A random fight, number 3"),
@@ -370,11 +411,8 @@ const GAMEPLAY = [
 		{
 			query: {
 				density: "2",
-				finewindows: "1",
-				fineframes: "1",
-				softedges: "1",
+				fineart: "1",
 				outline: "1",
-				glow: "1",
 				shader: "crt-aperture",
 			},
 		},
@@ -437,8 +475,6 @@ const SPELL_FIGHTS = [
 	[23, "WIZARD_SPHERE_OF_CHAOS", "foe", "CLERIC_EARTHQUAKE", "foe"],
 	[23, "WIZARD_DRAGONS_BREATH", "foe", "CLERIC_SHIELD_OF_THE_ARCHONS", "me"],
 ];
-/** Close together for casting, flight and impact, then what stays; the last one shows what has gone away again. */
-const MOMENTS = [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500];
 const plainName = (spell) => {
 	const words = spell
 		.replace(/^(WIZARD|CLERIC)_/, "")

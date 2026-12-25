@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { createFineFrames, enlarge } from "./fine-frames.js";
+import { enlarge } from "./enlarge.js";
+import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 
 const INK = { ".": [0, 0, 0, 0], "#": [200, 40, 30, 255], o: [30, 60, 200, 255] };

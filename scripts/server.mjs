@@ -14,7 +14,7 @@ import { readdir, stat } from "node:fs/promises";
 import http from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import esbuild from "esbuild";
-import { buildSite, gameOptions, SITE_FILES } from "./build-web.mjs";
+import { buildSite, gameOptions, SITE_FILES, SITE_SCRIPTS } from "./build-web.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const HOST = join(ROOT, "apps", "game");
@@ -143,7 +143,7 @@ const server = http.createServer((req, res) => {
 
 		if (site) {
 			const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-			if (file !== "dist/main.js" && file !== "sw.js" && !SITE_FILES.includes(file)) {
+			if (![...SITE_SCRIPTS, "sw.js", ...SITE_FILES].includes(file)) {
 				res.writeHead(404).end();
 				return;
 			}

@@ -14,8 +14,8 @@
 // EAX 2.0 parameter sets.
 //
 // Deviations: gamedata.LoadTable is injected; the nested Map::MapReverb becomes
-// a standalone class; the macro preset tables become numeric arrays. The audio
-// rendering of these properties is the host's (OpenAL/EFX seam).
+// a standalone class; the macro preset tables become numeric arrays. The echo itself
+// is computed next to the audio driver (plugins/SDLAudio/EchoBus.js, ECHO-1).
 
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 
@@ -165,11 +165,18 @@ export const EFX_REVERB = Object.freeze({
 	],
 });
 
+/**
+ * Port addition (ECHO-1): the loudest echo against the sound itself. The game's own values are 0.08
+ * for halls of stone (sndenvrn.2da) and 0.10 to 0.15 for rooms and dungeons; the 1.00 that
+ * reverb.2da has for caves and crypts would drown the sounds.
+ */
+const LOUDEST_ECHO = 0.15;
+
 /** MapReverbProperties from a preset array (MapReverb.h:13–48). */
 function makeProperties(preset, disabled) {
 	const reverbData = {};
 	for (let i = 0; i < FIELDS.length; i++) reverbData[FIELDS[i]] = preset[i];
-	return { reverbData, reverbDisabled: disabled };
+	return { reverbData, reverbDisabled: disabled, level: 0 };
 }
 
 /** Map::MapReverb (MapReverb.cpp:12–101). */
@@ -208,12 +215,23 @@ export class MapReverb {
 		else if (efxProfileName === "FOREST")
 			this.properties = makeProperties(EFX_REVERB.FOREST, false);
 		else if (efxProfileName === "ROOM") this.properties = makeProperties(EFX_REVERB.ROOM, false);
+		// Port deviation (rule 25; ECHO-1): upstream leaves this one out, so stone rooms were silent
+		else if (efxProfileName === "STONEROOM")
+			this.properties = makeProperties(EFX_REVERB.STONEROOM, false);
 
 		// MapReverb.cpp:62–65 — strtof returns 0.0 on garbage, and 0.0 is a
 		// valid in-range value that upstream DOES set.
 		const parsed = Number.parseFloat(reverbs.queryField(reverbIdx, 2));
 		const decay = Number.isNaN(parsed) ? 0 : parsed;
 		if (decay >= 0.0 && decay <= 20.0) this.properties.reverbData.flDecayTime = decay;
+		// Port addition (ECHO-1): "TODO: deal with DAMPING, REVERB_LEVEL, VOLUME" (MapReverb.cpp:73).
+		// The damping is the share of the decay time that high tones have: the game's own numbers in
+		// sndenvrn.2da are the EAX ones of each environment. The other two multiply to a level.
+		const [volume, damping, level] = [1, 3, 4].map((column) =>
+			Number.parseFloat(reverbs.queryField(reverbIdx, column)),
+		);
+		if (damping > 0) this.properties.reverbData.flDecayHFRatio = damping;
+		this.properties.level = Math.min(volume * level || 0, LOUDEST_ECHO);
 		return reverbIdx;
 	}
 

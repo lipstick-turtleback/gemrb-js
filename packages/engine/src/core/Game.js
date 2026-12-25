@@ -524,6 +524,9 @@ export class Game extends Scriptable {
 		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
 		map.changeMap(this.isDay());
 		map.setupAmbients();
+		// Port deviation (rule 25; ECHO-1): upstream sets the echo where an area loads (Game.cpp:899),
+		// so an area that is still in memory kept the echo of the last one that was not.
+		this.services.getAudioDrv?.()?.setReverbProperties?.(map.getReverbProperties?.());
 		this.changeSong(false, true);
 		this.infravision();
 		// Game.cpp:705–714 — call the area customization script (PST); moved here
@@ -1999,9 +2002,11 @@ export class Game extends Scriptable {
 
 	/**
 	 * Infravision (Game.cpp:2156–2188) — set hasInfra from the party's infravision.
-	 * With the "infravision" dictionary option on, any living party member in the
-	 * current area with (state-bit or racial) infravision suffices; with it off,
-	 * every selected member must have it (and at least one be selected).
+	 * With the "infravision" dictionary option on, one selected member with (state-bit or
+	 * racial) infravision suffices; with it off, every selected member must have it (and at
+	 * least one be selected).
+	 * Port deviation (rule 25; INFRAOPT-1): with the option on, upstream asks the whole party in
+	 * the area. The game's own help says "any of the selected characters" (string 11797).
 	 */
 	infravision() {
 		this.hasInfra = false;
@@ -2018,9 +2023,9 @@ export class Game extends Scriptable {
 			// sigh, racial infravision wasn't stored as the state bit
 			hasInfravision =
 				hasInfravision || Boolean(this.services.gameData?.hasInfravision(actor.getRaceName()));
-			someoneWithInfravision = someoneWithInfravision || hasInfravision;
 			someoneSelected = someoneSelected || Boolean(actor.Selected);
 			if (actor.Selected) {
+				someoneWithInfravision = someoneWithInfravision || hasInfravision;
 				allSelectedWithInfravision = allSelectedWithInfravision && hasInfravision;
 			}
 			if ((someoneWithInfravision && tmp) || (!tmp && !allSelectedWithInfravision)) {
@@ -2139,12 +2144,6 @@ export class Game extends Scriptable {
 			newMap.updateFog?.();
 			newMap.loadIniSpawn?.();
 		}
-		// Game.cpp:899 — core->GetAudioDrv()->SetReverbProperties(newMap
-		// ->GetReverbProperties()). The driver is Interface's canonical store
-		// (Interface.cpp:1145 SetAudioDriver), reached through the same getter seam
-		// as the music manager; a `services.audioDrv` object was never supplied, so
-		// the area's EFX reverb profile never reached the mixer (r1497).
-		this.services.getAudioDrv?.()?.setReverbProperties?.(newMap.getReverbProperties?.());
 		this.services.loadProgress?.(100);
 		return ret;
 	}

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import {
 	Actor,
 	buildFxOpcodes,
@@ -248,7 +249,7 @@ test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks 
 	assert.equal(reinit, 1, "ReinitQuickSlots runs after a successful destroy");
 	assert.deepEqual(
 		played[0],
-		["EFF_M02", undefined, undefined, "gui"],
+		["EFF_M02", undefined, AudioPreset.SCREEN_ACTION, SFXChannel.GUI],
 		"Parameter1 0 = the DS_ITEM_GONE sound on the GUI channel",
 	);
 
@@ -256,7 +257,7 @@ test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks 
 	desc.fn(null, a, fx({ Opcode: 112, Resource: "SW1H01", Parameter1: 1 }));
 	assert.deepEqual(
 		played[0],
-		["AMB_D02B", undefined, "screenaction", "gui"],
+		["AMB_D02B", undefined, AudioPreset.SCREEN_ACTION, SFXChannel.GUI],
 		"Parameter1 1 = AMB_D02B as a screen action (:3752)",
 	);
 
@@ -264,7 +265,7 @@ test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks 
 	desc.fn(null, a, fx({ Opcode: 112, Resource: "SW1H01", Parameter1: 2, Resource2: "CUSTOM" }));
 	assert.deepEqual(
 		played[0],
-		["CUSTOM", undefined, "screenaction", "gui"],
+		["CUSTOM", undefined, AudioPreset.SCREEN_ACTION, SFXChannel.GUI],
 		"Parameter1 2 = the effect's own Resource2 (:3754)",
 	);
 

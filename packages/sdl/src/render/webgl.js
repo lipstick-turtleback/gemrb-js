@@ -53,57 +53,6 @@ in vec2 v_uv;
 in vec4 v_color;
 out vec4 o_color;
 
-// How much of a texel is part of the shape. Shadows are half transparent and are not; the rim of an
-// enlarged frame is covered in part.
-float solid(vec4 c) { return smoothstep(0.55, 0.95, c.a); }
-
-// The picture with a smooth rim. The share of the shape around a point, near texels counting most,
-// is a half on its outline; following that half turns a staircase into a slope. The outline is about
-// one screen pixel soft, whatever the size of a texel.
-vec4 softened() {
-	ivec2 size = textureSize(u_tex, 0);
-	vec2 p = v_uv * vec2(size);
-	ivec2 t = ivec2(floor(p));
-	vec2 f = fract(p) - 0.5;
-	float all = 0.0;
-	vec2 lean = vec2(0.0); // towards the side where the shape is
-	vec4 wide = vec4(0.0); // the shape's colours and share, a few texels around
-	vec4 near = vec4(0.0); // and between the four closest texels
-	vec4 under = vec4(0.0); // what is not the shape: the shadow, or nothing
-	for (int y = -2; y <= 2; y++) {
-		for (int x = -2; x <= 2; x++) {
-			ivec2 q = t + ivec2(x, y);
-			// A piece of a large creature goes on past its border, where the next one begins.
-			if (u_style == 3) q = clamp(q, ivec2(0), size - 1);
-			vec4 c = vec4(0.0);
-			if (q.x >= 0 && q.y >= 0 && q.x < size.x && q.y < size.y) c = texelFetch(u_tex, q, 0);
-			vec2 d = vec2(x, y) - f;
-			float w = exp(-0.5 * dot(d, d));
-			vec2 l = max(1.0 - abs(d), 0.0);
-			all += w;
-			float s = solid(c);
-			if (s > 0.0) {
-				wide += vec4(c.rgb, 1.0) * w * s;
-				lean += d * w * s;
-				near += vec4(c.rgb, 1.0) * l.x * l.y * s;
-			} else under += vec4(c.rgb * c.a, c.a) * w;
-		}
-	}
-	float share = wide.a / all;
-	float ramp = clamp(0.36 * fwidth(p.x), 0.12, 0.3);
-	float k = smoothstep(0.5 - ramp, 0.5 + ramp, share);
-	// An edge has the shape on one side, and leans that much for its share. A spear or a chain has
-	// nothing on both sides, leans less, and would fade away: it keeps the texels it has.
-	float edge = 0.4 * pow(max(4.0 * share * (1.0 - share), 0.0001), 0.8);
-	k = max(k, near.a * (1.0 - smoothstep(0.65, 0.85, length(lean) / all / edge)));
-	if (all > wide.a) under /= all - wide.a;
-	float a = k + under.a * (1.0 - k);
-	if (a <= 0.0) return vec4(0.0);
-	vec3 color = wide.a > 0.0 ? wide.rgb / wide.a : vec3(0.0);
-	if (near.a > 0.0) color = mix(color, near.rgb / near.a, min(near.a * 2.0, 1.0));
-	return vec4((color * k + under.rgb * (1.0 - k)) / a, a);
-}
-
 // Between texels, so that a slow fade has no steps when it is enlarged.
 vec4 blended() {
 	ivec2 size = textureSize(u_tex, 0);
@@ -119,17 +68,12 @@ vec4 blended() {
 }
 
 void main() {
-	if (u_style == 1 || u_style == 3) o_color = softened() * v_color;
-	else if (u_style == 2) o_color = blended() * v_color;
+	if (u_style == 1) o_color = blended() * v_color;
 	else o_color = texture(u_tex, v_uv) * v_color;
 }`;
 
-/**
- * How a copy shows a picture: as it is, with a softened rim, without steps between its pixels, as a
- * piece of a larger one (a softened rim, but not where it touches the picture's border), or as it is
- * with the half clear rim it already has.
- */
-export const COPY_STYLE = Object.freeze({ PLAIN: 0, SOFT: 1, SMOOTH: 2, PIECE: 3, RIM: 4 });
+/** How a copy shows a picture: as it is, without steps between its pixels, or as it is with a half clear rim. */
+export const COPY_STYLE = Object.freeze({ PLAIN: 0, SMOOTH: 1, RIM: 2 });
 
 /** SDL_BLENDMODE_NONE's factors: the copy replaces what is there. */
 const REPLACE = Object.freeze({

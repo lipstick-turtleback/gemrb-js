@@ -784,6 +784,19 @@ export function paramCopy(action) {
 	});
 }
 
+/**
+ * Port deviation (rule 25; SHAREDACTION-1): upstream queues the action of the cached script itself
+ * (GameScript.cpp:2156–2165), so all creatures with one script share it. Actions keep their progress in
+ * their parameters (a cast its start in int2, GSUtils.cpp:2266; RandomTurn its count in int0,
+ * Actions.cpp:6097), so one creature's progress became another's, and stayed for the next run.
+ * Each queued action is a copy of its own, with the flags of the parsed script.
+ */
+export function ownAction(action) {
+	const copy = paramCopy(action);
+	copy.flags = action.flags ?? 0;
+	return copy;
+}
+
 /** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested (gsutils-cores.test.js). */
 export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
 	if (!effect) return null;
@@ -1517,7 +1530,11 @@ export function attackCore(sender, target, flags, runtime) {
 			tar.isInvisibleTo(sender) ||
 			tar.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD ||
 			(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
-			tar.getStat(IE.IE_AVATARREMOVAL)
+			// Port deviation (rule 25; HIDDENTARGET-1): AttackReevaluate may shoot at a creature whose
+			// picture is removed. In Saradush the guards on the wall are ordered to shoot at such
+			// stand-ins for the besiegers (SARGRD13.BCS), and upstream itself doubts the check for this
+			// action (GSUtils.cpp:1542). IESDP, opcode 271: such a creature "may still be targeted".
+			(!(flags & AC.HIDDEN_TARGET) && tar.getStat(IE.IE_AVATARREMOVAL))
 		) {
 			attacker.stopAttack();
 			sender.releaseCurrentAction();

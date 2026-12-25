@@ -107,7 +107,6 @@
 		}
 	],
 	"log": [
-		"warning: [combat:AttackCore] Tried attacking invisible/dead actor: Fire Giant! (×14)",
 		"warning: [resource:TLK] missing text strref 73111 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12354 (dialog.tlk)"
 	]

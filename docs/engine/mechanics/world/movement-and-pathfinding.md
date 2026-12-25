@@ -87,7 +87,16 @@ of the bumper or across its path. If no candidate is free, placement
 starts the regular search one tile out. An idle bumped actor tries to
 return to its original position (`Movable.cpp:174–309`).
 
-Speed uses the inverse movement rate or the avatar's INI scales. Weight
+Speed uses the inverse movement rate or the avatar's INI scales.
+
+**The rate of BG2:EE's creatures** is `move_scale` in the INI file of their animation (IESDP, `ini_anim`). Port deviation
+(rule 25; WALKRATE-1, as IWE-8 for Icewind Dale): `createAnimationRateLookup` in `boot.js`. Upstream takes
+`moverate.2da`, which is the `extspeed.2da` that the game used before it had those files, and for all others the number of pictures in their
+walk (`Actor.cpp:409–429`). So people walked at 10 where the game says 9, spiders at 8 and not 5, jellies at 13 and not 2, and a bat at 40
+and not 9. A rate of 0, as for people who only sit, means that the creature does not move; its scripts go on. A mod's own `moverate.2da` still wins.
+Test: [`r2306-iwdee-movement.test.js`](../../../../packages/engine/test/r2306-iwdee-movement.test.js).
+
+Weight
 and capacity determine the encumbrance factor. Avatar data, capacity,
 StepTime, modal reset and comment timing still arrive through engine
 services. Worker request lifecycle and stale-result trimming remain
@@ -98,7 +107,7 @@ was first written for the retired `@grb/sim` and twice described guards upstream
 does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
 branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
 name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
-never by the step time). The port's `core/Map.js:1077` gates and
+never by the step time). The port's `core/Map.js:1097` gates and
 `core/Scriptable/Movable.js` step states are the truth below.
 
 ```
@@ -433,7 +442,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:214`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4813–4816`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`boot.js:4824–4827`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are

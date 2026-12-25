@@ -6,8 +6,7 @@
 // them back so a future edit cannot quietly drop one again.
 // r2104 (CBT14-2): the IWD and PST arms now pass the `AudioPreset`/`SFXChannel` *enums* — the
 // names they used to carry reached `getVolumeByChannel` as strings and the channel volume came
-// back `undefined` (AudioSettings.cpp:76–83). The FXOpcodes sites above still pass names; that
-// remaining family is the open ledger row CBT14-4, which has to move `handlers.js` line numbers.
+// back `undefined` (AudioSettings.cpp:76–83). The FXOpcodes sites do so since CBT14-4 was fixed.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,13 +19,17 @@ test("W17-S4-10: every fixed playSound call passes a position, a preset and a ch
 	const pst = source("plugins/PSTOpcodes/PSTOpcodes.js");
 	const iwd = source("plugins/IWDOpcodes/IWDOpcodes.js");
 	for (const [label, text, needle] of [
-		["GORE", fx, 'ctx.playSound?.("GORE", target?.Pos, "spatial", "hits")'],
-		["GORE2", fx, 'ctx.playSound?.("GORE2", target?.Pos, "spatial", "hits")'],
-		["remove-effect sound", fx, 'ctx.playSound?.(sound, target?.Pos, "spatial", "actions")'],
+		["GORE", fx, 'ctx.playSound?.("GORE", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS)'],
+		["GORE2", fx, 'ctx.playSound?.("GORE2", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS)'],
+		[
+			"remove-effect sound",
+			fx,
+			"ctx.playSound?.(sound, target?.Pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS)",
+		],
 		[
 			"remove-effect resource",
 			fx,
-			'ctx.playSound?.(fx.Resource, target?.Pos, "spatial", "actions")',
+			"ctx.playSound?.(fx.Resource, target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS)",
 		],
 		[
 			"PST magic02",
@@ -41,6 +44,11 @@ test("W17-S4-10: every fixed playSound call passes a position, a preset and a ch
 	]) {
 		assert.ok(text.includes(needle), `${label}: ${needle}`);
 	}
+	assert.doesNotMatch(
+		fx,
+		/playSound\?\.\([^\n]*"(spatial|screenaction|hits|actions|gui)"/,
+		"no channel by name (CBT14-4)",
+	);
 	// the actor must not reach the position slot anywhere any more
 	for (const text of [fx, pst, iwd]) {
 		assert.doesNotMatch(text, /playSound\??\.\([^)]*,\s*target\)/, "no Actor in the Point slot");

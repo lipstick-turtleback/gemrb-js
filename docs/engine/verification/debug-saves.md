@@ -6,7 +6,7 @@ A debug save is an ordinary save. The engine's own writer makes it
 (`SaveGameIterator.cpp:387–450`) and the ordinary load path opens it. A check that starts from one
 therefore tests saving and loading too.
 
-The 36 prepared moments are committed as recipes in
+The 37 prepared moments are committed as recipes in
 [`debug-save-recipes.js`](../../../apps/game/debug-save-recipes.js): the place, time, party, levels,
 items, effects, gold, reputation, variables and journal. The saves themselves hold game data, so
 rule 2 keeps them out of git. Each machine builds its own from the local install, in about half a

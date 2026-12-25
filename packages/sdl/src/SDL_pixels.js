@@ -287,14 +287,85 @@ export function SDL_MapRGBA(fmt, r, g, b, a = 255) {
 /** SDL_MapRGB */
 export const SDL_MapRGB = (fmt, r, g, b) => SDL_MapRGBA(fmt, r, g, b, 255);
 
+const LITTLE_ENDIAN = new Uint8Array(Uint32Array.of(1).buffer)[0] === 1;
+
+/** Four whole bytes per pixel, in any order: such pixels can be moved as words. */
+const wholeBytes = (fmt) =>
+	LITTLE_ENDIAN &&
+	fmt.BytesPerPixel === 4 &&
+	fmt.Rloss === 0 &&
+	fmt.Gloss === 0 &&
+	fmt.Bloss === 0 &&
+	(!fmt.Amask || fmt.Aloss === 0);
+
+/** The rectangle's memory as words, or null when it does not lie on word borders or is too short. */
+function wordsOf(bytes, pitch, w, h) {
+	const length = h > 0 ? (h - 1) * pitch + w * 4 : 0;
+	if (!(bytes instanceof Uint8Array || bytes instanceof Uint8ClampedArray)) return null;
+	if (pitch < 0 || pitch % 4 !== 0 || bytes.byteOffset % 4 !== 0 || length > bytes.length)
+		return null;
+	return new Uint32Array(bytes.buffer, bytes.byteOffset, length / 4);
+}
+
+/** Each palette index as one RGBA8 word; the colour key is transparent. */
+function paletteWords(palette, colorKey) {
+	const table = new Uint32Array(256);
+	for (let i = 0; i < 256; i++) {
+		const c = palette.colors[i];
+		table[i] = c
+			? (c.r & 0xff) | ((c.g & 0xff) << 8) | ((c.b & 0xff) << 16) | ((c.a ?? 255) << 24)
+			: 0xff000000;
+	}
+	if (colorKey >= 0 && colorKey < 256) table[colorKey] = 0;
+	return table;
+}
+
 /**
  * Decode a pixel rectangle into tightly packed non-premultiplied RGBA8 — the form every
  * renderer backend stores. `colorKey` (packed value or -1) becomes alpha 0, as SDL's
  * SDL_ConvertColorkeyToAlpha does when converting to an alpha format.
  */
 export function decodeToRGBA(bytes, pitch, fmt, w, h, colorKey = -1) {
-	const out = new Uint8Array(w * h * 4);
 	const bpp = fmt.BytesPerPixel;
+	const length = w * h * 4;
+	// already what is asked for: a copy will do (TEXFORMAT-1)
+	if (fmt.format === SDL_PIXELFORMAT_RGBA32 && colorKey === -1 && pitch === w * 4)
+		if (LITTLE_ENDIAN && bytes instanceof Uint8Array && bytes.length >= length)
+			return Uint8Array.prototype.slice.call(bytes, 0, length);
+	const out = new Uint8Array(length);
+	// The two layouts nearly every picture has, a word at a time (PIXELWORDS-1); a table pays off
+	// once there are more pixels than entries.
+	if (
+		LITTLE_ENDIAN &&
+		bpp === 1 &&
+		fmt.palette &&
+		w * h > 256 &&
+		(h - 1) * pitch + w <= bytes.length
+	) {
+		const table = paletteWords(fmt.palette, colorKey);
+		const to = new Uint32Array(out.buffer);
+		for (let y = 0, o = 0; y < h; y++)
+			for (let src = y * pitch, end = src + w; src < end; src++) to[o++] = table[bytes[src]];
+		return out;
+	}
+	const words = wholeBytes(fmt) ? wordsOf(bytes, pitch, w, h) : null;
+	if (words) {
+		const { Rshift, Gshift, Bshift, Ashift } = fmt;
+		const opaque = fmt.Amask ? 0 : 0xff000000;
+		const to = new Uint32Array(out.buffer);
+		for (let y = 0, o = 0; y < h; y++) {
+			for (let src = (y * pitch) / 4, end = src + w; src < end; src++, o++) {
+				const px = words[src];
+				if (px === colorKey) continue; // stays 0,0,0,0
+				to[o] =
+					((px >>> Rshift) & 0xff) |
+					(((px >>> Gshift) & 0xff) << 8) |
+					(((px >>> Bshift) & 0xff) << 16) |
+					(opaque || (px >>> Ashift) << 24);
+			}
+		}
+		return out;
+	}
 	const c = { r: 0, g: 0, b: 0, a: 0 };
 	for (let y = 0; y < h; y++) {
 		let src = y * pitch;
@@ -315,6 +386,23 @@ export function decodeToRGBA(bytes, pitch, fmt, w, h, colorKey = -1) {
 /** Encode tightly packed RGBA8 into a pixel rectangle of `fmt`. */
 export function encodeFromRGBA(rgba, w, h, fmt, bytes, pitch) {
 	const bpp = fmt.BytesPerPixel;
+	const from = wholeBytes(fmt) ? wordsOf(rgba, w * 4, w, h) : null;
+	const to = from && wordsOf(bytes, pitch, w, h);
+	if (to) {
+		const { Rshift, Gshift, Bshift, Ashift } = fmt;
+		const alpha = fmt.Amask ? 0xff : 0;
+		for (let y = 0, i = 0; y < h; y++) {
+			for (let dst = (y * pitch) / 4, end = dst + w; dst < end; dst++) {
+				const px = from[i++];
+				to[dst] =
+					((px & 0xff) << Rshift) |
+					(((px >>> 8) & 0xff) << Gshift) |
+					(((px >>> 16) & 0xff) << Bshift) |
+					(((px >>> 24) & alpha) << Ashift);
+			}
+		}
+		return;
+	}
 	for (let y = 0; y < h; y++) {
 		let dst = y * pitch;
 		let i = y * w * 4;

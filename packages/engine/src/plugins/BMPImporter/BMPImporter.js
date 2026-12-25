@@ -88,8 +88,23 @@ export function decodeBmp(resource) {
 	let colorCount = 0;
 	if (bitCount <= 8) {
 		colorCount = bitCount === 8 ? 256 : 16;
+		// Port deviation (rule 25; SHORTPALETTE-1): a file may state fewer colors, biClrUsed. BMPImporter.cpp:71–85
+		// always reads 256, which goes past the end of a picture that is only a palette.
+		reader.seek(46, GEM_STREAM_START);
+		const used = headerSize >= 40 ? reader.readDword() : 0;
+		const stored = used > 0 && used < colorCount ? used : colorCount;
+		const table = new Uint8Array(colorCount * 4);
 		reader.seek(14 + headerSize, GEM_STREAM_START);
-		palette = Palette.fromBGRA(reader.read(colorCount * 4));
+		const colors = reader.read(stored * 4);
+		if (colors === StreamError)
+			throw new BinaryFormatError(
+				`BMP palette of ${stored} colors exceeds file size ${bytes.length}`,
+				{
+					file: name,
+				},
+			);
+		table.set(colors);
+		palette = Palette.fromBGRA(table);
 	}
 
 	let rowBytes;

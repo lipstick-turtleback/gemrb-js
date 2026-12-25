@@ -23,6 +23,7 @@ import {
 	decodeToRGBA,
 	encodeFromRGBA,
 	SDL_ISPIXELFORMAT_ALPHA,
+	SDL_PIXELFORMAT_ABGR8888,
 	SDL_PIXELFORMAT_ARGB8888,
 	SDL_PIXELFORMAT_RGB888,
 	SDL_PIXELFORMAT_UNKNOWN,
@@ -244,8 +245,8 @@ export function SDL_GetRendererInfo(renderer, info) {
 	info.flags = renderer.flags | SDL_RENDERER_TARGETTEXTURE;
 	// SDL's GL/GLES2 renderers list ARGB8888 first — SDLPixelFormatFromBufferFormat
 	// (SDL20Video.h:24–50) takes index 0 as the DISPLAY format.
-	info.texture_formats = [SDL_PIXELFORMAT_ARGB8888, SDL_PIXELFORMAT_RGB888];
-	info.num_texture_formats = 2;
+	info.texture_formats = [...TEXTURE_FORMATS];
+	info.num_texture_formats = TEXTURE_FORMATS.length;
 	info.max_texture_width = renderer.backend.maxTextureSize ?? 16384;
 	info.max_texture_height = renderer.backend.maxTextureSize ?? 16384;
 	return 0;
@@ -335,8 +336,14 @@ export function SDL_RefreshDensity(renderer, density) {
 	return 0;
 }
 
+const TEXTURE_FORMATS = [
+	SDL_PIXELFORMAT_ARGB8888,
+	SDL_PIXELFORMAT_ABGR8888, // as SDL's OpenGL ES 2 renderer; it is what the backends store
+	SDL_PIXELFORMAT_RGB888,
+];
+
 /**
- * SDL_CreateTextureFromSurface — like SDL: an alpha format when the surface has alpha
+ * SDL_CreateTextureFromSurface — like SDL: the surface's own format if textures have it, else an alpha format when the surface has alpha
  * or a colour key (the key becomes transparent), else RGB888; the texture inherits
  * BLEND when it has alpha. A host-image surface is uploaded as is.
  */
@@ -347,7 +354,10 @@ export function SDL_CreateTextureFromSurface(renderer, surface) {
 	}
 	const needAlpha =
 		Boolean(surface.format.Amask) || surface.colorkeyEnabled || Boolean(surface.image);
-	const format = needAlpha ? SDL_PIXELFORMAT_ARGB8888 : SDL_PIXELFORMAT_RGB888;
+	const own = surface.format.format;
+	const other = needAlpha ? SDL_PIXELFORMAT_ARGB8888 : SDL_PIXELFORMAT_RGB888;
+	const exact = TEXTURE_FORMATS.includes(own) && Boolean(surface.format.Amask) === needAlpha;
+	const format = exact ? own : other;
 	const t = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_STATIC, surface.w, surface.h);
 	if (!t) return null;
 	if (surface.image) {

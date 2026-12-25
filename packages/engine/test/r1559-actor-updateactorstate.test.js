@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDictionary } from "../src/core/Interface.js";
-import { Actor, IE, IE_ANI } from "../src/index.js";
+import { Actor, Animation, IE, IE_ANI, Region } from "../src/index.js";
 
 function mkActor(services = {}) {
 	const a = new Actor({
@@ -207,4 +207,49 @@ test("r1559: endReached → HandleActorStance restarts first + shadow anims; wal
 	e.getStance = () => IE_ANI.WALK;
 	e.updateActorState();
 	assert.equal(played2, 0, "footstepSnds off → no PlayWalkSound (:7961–7962)");
+});
+
+test("IDLECYCLE-1: an idle circle ends too, and the weapons go down after the fight", () => {
+	const frames = [0, 1].map(() => ({ Frame: new Region(0, 0, 1, 1) }));
+	let now = 1;
+	const first = new Animation(frames, 15, { getMilliseconds: () => now, isFreezed: () => false });
+	first.setFrame(0);
+	const circle = () => {
+		for (let i = 0; i < 3; i++) {
+			first.nextFrame();
+			now += 70;
+		}
+	};
+	const { a } = baseActor({ gameTime: 9 });
+	a.currentStance = { anim: [{ first }], shadow: [] };
+	a.getAnims = () => ({ autoSwitchOnEnd: false });
+	a.CurrentAction = null;
+	a.getNextAction = () => null;
+	let stance = IE_ANI.READY;
+	a.getStance = () => stance;
+	a.setStance = (next) => {
+		stance = next;
+	};
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.READY, "within the circle");
+	a.services.game.combatCounter = 150;
+	circle();
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.READY, "a fight");
+	a.services.game.combatCounter = 0;
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.READY, "each circle counts once");
+	circle();
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.AWAKE);
+	let circles = 0;
+	for (; stance === IE_ANI.AWAKE && circles < 5000; circles++) {
+		circle();
+		a.updateActorState();
+	}
+	assert.equal(stance, IE_ANI.HEAD_TURN, "looks around once in 25 circles");
+	stance = IE_ANI.WALK;
+	circle();
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.WALK, "other loops go on");
 });

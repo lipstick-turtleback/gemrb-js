@@ -5,6 +5,7 @@ import test from "node:test";
 import {
 	Actor,
 	BlitFlags,
+	ButtonFlags,
 	Color,
 	getGameControl,
 	IE,
@@ -28,6 +29,7 @@ import {
 	outlinePicture,
 	REACH,
 } from "./creature-edges.js";
+import { createFrameBudget } from "./frame-budget.js";
 
 /** A picture of `rows`: "#" is solid, "s" a half transparent shadow, "." nothing. */
 function picture(rows, x = 0, y = 0) {
@@ -44,6 +46,7 @@ const alphaAt = ({ frame, pixels }, x, y) =>
 	pixels[((y + frame.y) * frame.w + x + frame.x) * 4 + 3];
 const at = new Point(10, 20);
 const LIT = new Color(90, 90, 90, 255);
+const held = () => true; // Tab
 
 function creature(ea, state = 0, supported = true) {
 	const anim = [part(picture(["##"])), part(picture(["#"], 3))];
@@ -92,9 +95,9 @@ test("a party member who is not selected glows less, like that circle", () => {
 	assert.equal(glowFor(Object.assign(actor, { Over: false, Selected: 1 })), GLOW.friend);
 });
 
-test("the circles have a switch of their own, whatever the glow does", () => {
+test("the circles have a switch of their own", () => {
 	const { Creature, video, actor, log } = creature(2);
-	const choice = { soft: false, glow: true, circles: true };
+	const choice = { circles: true };
 	const restore = installCreatureEdges(video, choice, Creature);
 	actor.drawCircle(at);
 	assert.deepEqual(log, [["circle", 10, 20]]);
@@ -107,8 +110,8 @@ test("the circles have a switch of their own, whatever the glow does", () => {
 });
 
 test("a switch starts as the page has it, then as the player left it; the address wins", (t) => {
-	const ids = ["soft-edges", "creature-glow", "creature-outline", "creature-circles"];
-	const [soft, glow, , circles] = ids;
+	const ids = ["outlines", "creature-circles"];
+	const [outlines, circles] = ids;
 	const start = (stored, search) => {
 		const page = {};
 		for (const id of ids)
@@ -120,7 +123,7 @@ test("a switch starts as the page has it, then as the player left it; the addres
 				stored[key] = value;
 			},
 		};
-		bindCreatureEdges(creature(2).video, new URLSearchParams(search), { frames: false })();
+		bindCreatureEdges(creature(2).video, new URLSearchParams(search), { art: false })();
 		return page;
 	};
 	const real = ["document", "localStorage"].map((name) => [
@@ -135,12 +138,12 @@ test("a switch starts as the page has it, then as the player left it; the addres
 	const stored = {};
 	const on = (page) => ids.filter((id) => page[id].checked);
 	const page = start(stored, "");
-	assert.deepEqual(on(page), ids.slice(0, 3));
+	assert.deepEqual(on(page), [outlines]);
 	assert.deepEqual(stored, {}, "nothing is stored that nobody chose");
-	page[glow].checked = false;
-	page[glow].dispatchEvent(new Event("change"));
-	assert.deepEqual(on(start(stored, "")), [soft, "creature-outline"]);
-	assert.deepEqual(on(start(stored, "glow=1&circles=1&softedges=0&outline=0")), [glow, circles]);
+	page[outlines].checked = false;
+	page[outlines].dispatchEvent(new Event("change"));
+	assert.deepEqual(on(start(stored, "")), []);
+	assert.deepEqual(on(start(stored, "circles=1&outline=1")), ids);
 });
 
 test("the light fades step by step from the edge to nothing", () => {
@@ -195,7 +198,12 @@ test("a creature's shadow does not shine", () => {
 test("a glow is made once, and only so many are kept", () => {
 	const { video, log } = creature(2);
 	const one = (32 + 2 * REACH) * (1 + 2 * REACH);
-	const glows = createGlows(video, 2 * one);
+	// a budget with a still clock always has time: this is about what is kept, not about a slow machine
+	const glows = createGlows(
+		video,
+		2 * one,
+		createFrameBudget(() => 0),
+	);
 	const [a, b, c] = ["#", "s", "."].map((edge) => [part(picture([edge + "#".repeat(31)]))]);
 	const draw = (parts) => {
 		log.length = 0;
@@ -220,7 +228,8 @@ test("the coming frames are the ones the animation will show", () => {
 	assert.equal(frameAhead({ currentFrame: () => null }, 1), null);
 });
 
-test("glow and outline of the next frames are made before they are shown", () => {
+test("glow and outline of the next frames are made before they are shown", (t) => {
+	t.mock.method(performance, "now", () => 1000); // a busy computer would use up the budget for work ahead
 	const { Creature, video, actor, log } = creature(255);
 	const frames = ["#", "##", "###"].map((row) => picture([row]));
 	const first = {
@@ -236,7 +245,7 @@ test("glow and outline of the next frames are made before they are shown", () =>
 		made.push(frame.w);
 		return createSprite(frame, ...rest);
 	};
-	installCreatureEdges(video, { soft: false, glow: true, outline: true, circles: true }, Creature);
+	installCreatureEdges(video, { outline: true, circles: true }, Creature, held);
 	actor.drawActorSprite(at, 0, [{ first }], LIT);
 	assert.equal(made.length, 6, "a glow and a line for each of three frames");
 	assert.equal(log.filter(([what]) => what === "glow").length, 2, "but only this one is drawn");
@@ -257,9 +266,9 @@ test("the glow keeps its colour in the dark and hides and fades with its creatur
 	assert.deepEqual([tint.r, tint.g, tint.b, tint.a], [...GLOW.enemy, 100]);
 });
 
-test("with both switches off the engine draws as it always did", () => {
+test("with nothing to add the engine draws as it always did", () => {
 	const { Creature, video, actor, log, anim } = creature(255);
-	installCreatureEdges(video, { soft: false, glow: false, circles: true }, Creature);
+	installCreatureEdges(video, { circles: true }, Creature);
 	actor.drawActorSprite(at, 0, anim, LIT);
 	assert.deepEqual(log, [
 		["part", "engine", 10, 20],
@@ -267,7 +276,7 @@ test("with both switches off the engine draws as it always did", () => {
 	]);
 });
 
-test("the glow shows while Tab is held, with its switch off", (t) => {
+test("the glow shows while Tab is held", (t) => {
 	const { Creature, video, actor, log, anim } = creature(255);
 	const engine = Object.getOwnPropertyDescriptor(Actor.prototype, "drawActorSprite");
 	const gc = getGameControl();
@@ -288,7 +297,7 @@ test("the glow shows while Tab is held, with its switch off", (t) => {
 		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.localStorage = { getItem: () => null };
-	const restore = bindCreatureEdges(video, new URLSearchParams(), { frames: false });
+	const restore = bindCreatureEdges(video, new URLSearchParams(), { art: false });
 	const glows = () => {
 		log.length = 0;
 		Actor.prototype.drawActorSprite.call(actor, at, 0, anim, LIT);
@@ -310,13 +319,11 @@ test("the page starts with the owner's choice of switches", () => {
 	const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 	const ids = [
 		"sharp-text",
-		"fine-windows",
-		"fine-frames",
-		"soft-edges",
+		"fine-art",
+		"fine-icons",
 		"highlight",
 		"highlight-creatures",
-		"creature-glow",
-		"creature-outline",
+		"outlines",
 		"creature-circles",
 		"debug-geometry",
 		"frame-rate",
@@ -325,20 +332,20 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["sharp-text", "fine-windows", "creature-outline"], // and the film grain, see page-chrome.test.js
+		["sharp-text", "fine-art", "fine-icons", "outlines"], // and the film grain, see page-chrome.test.js
 	);
 });
 
 test("one glow lies under the whole creature", () => {
 	const { Creature, video, actor, log, anim, shadow, styleNow } = creature(255);
-	const restore = installCreatureEdges(video, { soft: true, glow: true, circles: true }, Creature);
+	const restore = installCreatureEdges(video, { circles: true }, Creature, held);
 	actor.drawActorSprite(at, 0, anim, LIT);
 	assert.deepEqual(
 		log.map((entry) => entry.slice(0, 4)),
 		[
 			["glow", COPY_STYLE.SMOOTH, 10, 20],
-			["part", COPY_STYLE.SOFT, 10, 20],
-			["part", COPY_STYLE.SOFT, 10, 20],
+			["part", COPY_STYLE.PLAIN, 10, 20],
+			["part", COPY_STYLE.PLAIN, 10, 20],
 		],
 	);
 	assert.equal(styleNow(), COPY_STYLE.PLAIN, "nothing else on the screen is affected");
@@ -357,15 +364,11 @@ test("a dragon's pieces meet without a gap, a fighter and a sword end at their b
 	assert.ok(!inPieces([new Region(0, 0, 4, 4), new Region(-4, -4, 4, 4)]), "a corner is no edge");
 	const armed = [new Region(0, 0, 4, 9), new Region(-4, 0, 4, 4), new Region(-1, 0, 5, 5)];
 	assert.ok(!inPieces(armed), "a sword beside the shield, both over the body");
-	const { Creature, video, actor, log } = creature(255);
-	installCreatureEdges(video, { soft: true, glow: false, circles: true }, Creature);
-	actor.drawActorSprite(at, 0, [part(picture(["##"])), part(picture(["##"], -2))], LIT);
-	assert.deepEqual(log[0].slice(0, 2), ["part", COPY_STYLE.PIECE]);
 });
 
 test("a renderer without styles draws every creature once, as before", () => {
 	const { Creature, video, actor, log, anim } = creature(255, 0, false);
-	installCreatureEdges(video, { soft: true, glow: true, circles: true }, Creature);
+	installCreatureEdges(video, { circles: true }, Creature, held);
 	actor.drawActorSprite(at, 0, anim, LIT);
 	actor.drawActorSprite(at, 0, anim, LIT);
 	assert.equal(log.length, 4);
@@ -376,7 +379,7 @@ test("a failed draw does not leave its style behind", () => {
 	Creature.prototype.drawActorSprite = () => {
 		throw new Error("no frame");
 	};
-	installCreatureEdges(video, { soft: true, glow: false, circles: true }, Creature);
+	installCreatureEdges(video, { outline: true, circles: true }, Creature);
 	assert.throws(() => actor.drawActorSprite(at, 0, anim, LIT), /no frame/);
 	assert.equal(styleNow(), COPY_STYLE.PLAIN);
 });
@@ -403,7 +406,7 @@ test("with more real pixels, the enlarged frames have a switch of their own; sha
 		if (style !== COPY_STYLE.PLAIN) styles.push(style);
 		return setCopyStyle(style);
 	};
-	const choice = { soft: false, frames: true, glow: false, circles: true };
+	const choice = { art: true, circles: true };
 	const restore = installCreatureEdges(video, choice, Creature);
 	const draw = (parts) => {
 		actor.drawActorSprite(at, 0, parts, LIT);
@@ -411,13 +414,11 @@ test("with more real pixels, the enlarged frames have a switch of their own; sha
 	};
 	assert.deepEqual(draw(anim), [[4, 4], [COPY_STYLE.RIM]], "enlarged, with the rim they have");
 	assert.deepEqual(draw(shadow), [[1], []]);
-	choice.soft = true;
-	assert.deepEqual(draw(anim), [[4, 4], [COPY_STYLE.SOFT]], "both");
-	choice.frames = false;
-	assert.deepEqual(draw(anim), [[1, 1], [COPY_STYLE.SOFT]], "only the edges");
-	choice.frames = true;
+	choice.art = false;
+	assert.deepEqual(draw(anim), [[1, 1], []]);
+	choice.art = true;
 	video.density = 1;
-	assert.deepEqual(draw(anim), [[1, 1], [COPY_STYLE.SOFT]], "no real pixels to show them with");
+	assert.deepEqual(draw(anim), [[1, 1], []], "no real pixels to show them with");
 	restore();
 	assert.equal(video.blitGameSpriteWithPalette, engines);
 });
@@ -441,6 +442,14 @@ test("the outline is a thin dark line on the seam, soft on both sides", () => {
 	assert.ok(Math.abs(sum(pixels) * 4 - sum(dense)) < sum(dense) * 0.02);
 });
 
+test("a thinner line reaches less far", () => {
+	const shapes = [shape(picture(Array(12).fill("############")))];
+	const ink = ({ dense }) => dense.reduce((sum, a) => sum + a, 0);
+	const line = { middle: 0.5, width: 1, soft: 1, dark: 0.8 };
+	const share = ink(outlinePicture(shapes, line)) / ink(outlinePicture(shapes));
+	assert.ok(share > 0.4 && share < 0.6, `half as wide, not ${share}`);
+});
+
 test("one line goes around all parts, not between them", () => {
 	const parts = [
 		shape(picture(Array(8).fill("########"))),
@@ -452,18 +461,82 @@ test("one line goes around all parts, not between them", () => {
 	for (let x = 4; x < 28; x++) assert.ok(at(x, -1) > 100, `the top line goes on at ${x}`);
 });
 
-test("the outline lies over its creature, with or without soft edges, and shadows have none", () => {
-	for (const soft of [true, false]) {
-		const { Creature, video, actor, log, anim, shadow, styleNow } = creature(255);
-		installCreatureEdges(video, { soft, glow: false, outline: true, circles: true }, Creature);
-		actor.drawActorSprite(at, 0, anim, LIT);
-		assert.deepEqual(
-			log.map((entry) => entry[0]),
-			["part", "part", "glow"], // the test's name for a picture made here
-		);
-		assert.equal(styleNow(), COPY_STYLE.PLAIN);
-		log.length = 0;
-		actor.drawActorSprite(at, 0, shadow, LIT);
-		assert.equal(log.length, 1);
+test("the outline lies over its creature, and shadows have none", () => {
+	const { Creature, video, actor, log, anim, shadow, styleNow } = creature(255);
+	installCreatureEdges(video, { outline: true, circles: true }, Creature);
+	actor.drawActorSprite(at, 0, anim, LIT);
+	assert.deepEqual(
+		log.map((entry) => entry[0]),
+		["part", "part", "glow"], // the test's name for a picture made here
+	);
+	assert.equal(styleNow(), COPY_STYLE.PLAIN);
+	log.length = 0;
+	actor.drawActorSprite(at, 0, shadow, LIT);
+	assert.equal(log.length, 1);
+});
+
+test("the figure of the inventory has one dark line around all it wears, an icon one below it", (t) => {
+	const real = Object.getOwnPropertyDescriptor(globalThis, "document");
+	t.after(() => {
+		if (real) Object.defineProperty(globalThis, "document", real);
+		else delete globalThis.document;
+	});
+	globalThis.document = {
+		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
+	};
+	class Button {
+		constructor(flags, pictureList, picture = null, size = 42) {
+			Object.assign(this, { flags, pictureList, picture, frame: new Region(0, 0, size, size) });
+		}
+		drawSelf(video) {
+			for (const sprite of [...this.pictureList, this.picture].filter(Boolean))
+				video.blitSprite(sprite, at, null, 0);
+		}
 	}
+	const { drawSelf } = Button.prototype;
+	const { video } = creature(2);
+	const drawn = [];
+	const blitSprite = (sprite) => drawn.push(sprite);
+	Object.assign(video, {
+		blitSprite,
+		blitGameSprite: (sprite, p, flags, tint) => drawn.push([sprite.Frame, p, tint.a]),
+	});
+	const changed = [];
+	const params = new URLSearchParams("outline=1");
+	const windows = { Button, changed: () => changed.push(1) };
+	const restore = bindCreatureEdges(video, params, { art: false }, windows);
+	assert.equal(changed.length, 1, "the windows are drawn again");
+	const parts = [picture(["##", "##"]), picture(["##"], -2)];
+	const FIGURE = ButtonFlags.PICTURE | ButtonFlags.BG1_PAPERDOLL;
+	new Button(FIGURE, parts).drawSelf(video);
+	assert.equal(drawn.length, 3);
+	assert.deepEqual(drawn.slice(0, 2), parts);
+	const [frame, p, alpha] = drawn[2];
+	assert.deepEqual([p, alpha], [at, 255]);
+	assert.ok(frame.w > 4 && frame.x > 0, "around both");
+	assert.equal(video.blitSprite, blitSprite);
+	drawn.length = 0;
+	new Button(ButtonFlags.PICTURE, parts).drawSelf(video);
+	new Button(FIGURE, []).drawSelf(video);
+	assert.equal(
+		drawn.length,
+		2,
+		"pictures laid over one another that are no figure, and an empty button",
+	);
+	drawn.length = 0;
+	new Button(ButtonFlags.PICTURE, [], parts[0]).drawSelf(video);
+	assert.equal(drawn.length, 2);
+	assert.deepEqual([drawn[0][1], drawn[1]], [at, parts[0]], "the line of an icon lies under it");
+	// a shrunk icon has colors of its own and no palette, which the driver cannot copy
+	drawn.length = 0;
+	const pixels = new Uint8Array(16).fill(255);
+	const shrunk = new Sprite2D(new Region(0, 0, 2, 2), pixels, PixelFormat.rgba32Bit());
+	shrunk.copy = () => assert.fail("it is only read");
+	new Button(ButtonFlags.PICTURE, [], shrunk).drawSelf(video);
+	assert.equal(drawn.length, 2);
+	drawn.length = 0;
+	new Button(ButtonFlags.PICTURE, [], parts[0], 210).drawSelf(video);
+	assert.equal(drawn.length, 1, "a portrait is no icon");
+	restore();
+	assert.equal(Button.prototype.drawSelf, drawSelf);
 });

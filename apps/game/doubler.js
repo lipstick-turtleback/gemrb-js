@@ -2,10 +2,9 @@
 // time, so that the game keeps its pace (owner request 2026-12-24;
 // docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { compileShader } from "./shader-post.js";
 import { LAYERS } from "./shaders/cnn-x2-l.js";
 
-/** How far the network looks to each side: a pixel for each layer, and one for the smooth ground. */
+/** How far a network looks to each side: a pixel for each layer, and one for the smooth ground. */
 export const REACH = LAYERS.length + 1;
 /** Pixels the graphics card works on for one drawn picture: a whole window takes five of them. */
 const PIXELS_A_PICTURE = 700_000;
@@ -64,42 +63,51 @@ const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-uniform sampler2D A;
-uniform sampler2D B;
-uniform sampler2D C;
-uniform sampler2D First;
 `;
 
-/** One layer as a shader. The first reads the picture's three colours, the others eight values, both ways. */
-export function layerSource(pictures) {
-	const inputs = (pictures[0].length - 4) / 9 === 12 ? ["a.rgb"] : ["ap", "bp", "an", "bn"];
-	const size = inputs.length === 1 ? 12 : 16;
-	const shape = inputs.length === 1 ? "mat3x4" : "mat4";
+/**
+ * What one layer reads. The first takes the picture's three colours, the others all values of the layer
+ * before, both ways, at nine pixels; a last layer may read one pixel of several layers.
+ * @param {number[][]} pictures the layer's numbers
+ * @param {number} before pictures of the layer before it
+ */
+function readsOf(pictures, before) {
+	const count = pictures[0].length - 4;
+	if (count === 9 * 12) return { inputs: 1, around: 9, first: true };
+	const matrices = count / 16;
+	if (matrices === 9 * 2 * before) return { inputs: before, around: 9, first: false };
+	return { inputs: matrices / 2, around: 1, first: false };
+}
+
+/** One layer as a shader. */
+export function layerSource(pictures, before = 0) {
+	const { inputs, around, first } = readsOf(pictures, before);
+	const names = Array.from({ length: inputs }, (_, i) => i);
+	const terms = first ? ["i0.rgb"] : [...names.map((n) => `p${n}`), ...names.map((n) => `m${n}`)];
+	const size = first ? 12 : 16;
+	const shape = first ? "mat3x4" : "mat4";
 	const real = (v) => (v / 1e5).toFixed(5);
-	const lines = pictures.map((_, i) => `layout(location = ${i}) out vec4 o${i};`);
+	const lines = names.map((n) => `uniform sampler2D T${n};`);
 	lines.push(
+		...pictures.map((_, i) => `layout(location = ${i}) out vec4 o${i};`),
 		"vec4 at(sampler2D t, int x, int y) {",
 		"	return texelFetch(t, clamp(ivec2(gl_FragCoord.xy) + ivec2(x, y), ivec2(0), textureSize(t, 0) - 1), 0);",
 		"}",
 		"void main() {",
-		"	vec4 a, b, ap, bp, an, bn;",
+		...names.map((n) => `	vec4 i${n}, p${n}, m${n};`),
 	);
 	for (const [i, numbers] of pictures.entries())
 		lines.push(`	vec4 s${i} = vec4(${numbers.slice(-4).map(real)});`);
-	for (let k = 0; k < 9; k++) {
-		const where = `${Math.floor(k / 3) - 1}, ${(k % 3) - 1}`;
-		lines.push(`	a = at(A, ${where});`);
-		if (inputs.length > 1)
-			lines.push(
-				`	b = at(B, ${where});`,
-				"	ap = max(a, 0.0); an = max(-a, 0.0); bp = max(b, 0.0); bn = max(-b, 0.0);",
-			);
+	for (let k = 0; k < around; k++) {
+		const where = around === 1 ? "0, 0" : `${Math.floor(k / 3) - 1}, ${(k % 3) - 1}`;
+		for (const n of names) {
+			lines.push(`	i${n} = at(T${n}, ${where});`);
+			if (!first) lines.push(`	p${n} = max(i${n}, 0.0); m${n} = max(-i${n}, 0.0);`);
+		}
 		for (const [i, numbers] of pictures.entries())
-			for (const [n, input] of inputs.entries()) {
-				const from = (k * inputs.length + n) * size;
-				lines.push(
-					`	s${i} += ${shape}(${numbers.slice(from, from + size).map(real)}) * ${input};`,
-				);
+			for (const [n, term] of terms.entries()) {
+				const from = (k * terms.length + n) * size;
+				lines.push(`	s${i} += ${shape}(${numbers.slice(from, from + size).map(real)}) * ${term};`);
 			}
 	}
 	return `${HEAD}${lines.join("\n")}\n${pictures.map((_, i) => `	o${i} = s${i};`).join("\n")}\n}\n`;
@@ -107,40 +115,81 @@ export function layerSource(pictures) {
 
 /** The last step: what the network adds to the smoothly enlarged picture, four pixels for each of its own. */
 const LAST = `${HEAD}
+uniform sampler2D T0;
+uniform sampler2D T1;
+uniform sampler2D T2;
+uniform sampler2D T3; // the picture itself
 out vec4 color;
 void main() {
 	ivec2 p = ivec2(gl_FragCoord.xy);
 	ivec2 q = p / 2;
 	int i = (p.y & 1) * 2 + (p.x & 1);
-	vec3 more = vec3(texelFetch(A, q, 0)[i], texelFetch(B, q, 0)[i], texelFetch(C, q, 0)[i]);
-	vec2 uv = gl_FragCoord.xy / vec2(textureSize(First, 0) * 2);
-	color = vec4(texture(First, uv).rgb + more, 1.0);
+	vec3 more = vec3(texelFetch(T0, q, 0)[i], texelFetch(T1, q, 0)[i], texelFetch(T2, q, 0)[i]);
+	vec2 uv = gl_FragCoord.xy / vec2(textureSize(T3, 0) * 2);
+	color = vec4(texture(T3, uv).rgb + more, 1.0);
 }
 `;
 
 /** @returns {{begin: (rgba: Uint8Array, w: number, h: number) => object}} jobs with `step()` and `result()` */
-function createRunner(log) {
+function createRunner(network) {
 	const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { antialias: false, depth: false });
 	if (!gl) throw new Error("no WebGL 2 context");
 	if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("no pictures of real numbers");
-	const program = (source, name) => {
-		const parts = [
-			compileShader(gl, gl.VERTEX_SHADER, VERTEX, `${name}#vertex`, log),
-			compileShader(gl, gl.FRAGMENT_SHADER, source, `${name}#fragment`, log),
-		];
-		if (parts.includes(null)) throw new Error("a shader did not compile");
-		const made = gl.createProgram();
-		for (const part of parts) gl.attachShader(made, part);
-		gl.linkProgram(made);
-		if (!gl.getProgramParameter(made, gl.LINK_STATUS))
-			throw new Error(`${name}: ${gl.getProgramInfoLog(made)}`);
-		gl.useProgram(made);
-		for (const [unit, input] of ["A", "B", "C", "First"].entries())
-			gl.uniform1i(gl.getUniformLocation(made, input), unit);
+	// Preparing the shaders takes the graphics driver up to two seconds the first time. Nobody waits for
+	// it: all are handed over at once, and until `ready` says so the work stands in line.
+	const parallel = gl.getExtension("KHR_parallel_shader_compile");
+	const part = (kind, source) => {
+		const made = gl.createShader(kind);
+		gl.shaderSource(made, source);
+		gl.compileShader(made);
 		return made;
 	};
-	const layers = LAYERS.map((pictures, i) => program(layerSource(pictures), `doubler-${i}`));
-	const last = program(LAST, "doubler-last");
+	const program = (source, outputs) => {
+		const made = gl.createProgram();
+		const parts = [part(gl.VERTEX_SHADER, VERTEX), part(gl.FRAGMENT_SHADER, source)];
+		for (const shader of parts) gl.attachShader(made, shader);
+		gl.linkProgram(made);
+		return { made, parts, outputs };
+	};
+	const layers = network.map((pictures, i) =>
+		program(layerSource(pictures, network[i - 1]?.length), pictures.length),
+	);
+	const last = program(LAST, 1);
+	/** The programs not yet known to work; each is tried on one pixel, since the first drawing takes long too. */
+	const waiting = [...layers, last];
+	const check = ({ made, parts, outputs }) => {
+		if (!gl.getProgramParameter(made, gl.LINK_STATUS)) {
+			const why = [
+				gl.getProgramInfoLog(made),
+				...parts.map((shader) => gl.getShaderInfoLog(shader)),
+			];
+			throw new Error(`a shader did not work: ${why.filter(Boolean).join("; ")}`);
+		}
+		gl.useProgram(made);
+		// bound: sixteen is what every graphics card has, and one more than a layer reads
+		for (let unit = 0; unit < 16; unit++)
+			gl.uniform1i(gl.getUniformLocation(made, `T${unit}`), unit);
+		const kind = outputs === 1 ? gl.RGBA8 : gl.RGBA16F;
+		const pictures = Array.from({ length: outputs }, () => texture(1, 1, kind));
+		const blank = texture(1, 1, gl.RGBA8);
+		draw({ made }, Array(16).fill(blank), pictures, 1, 1);
+		for (const picture of [blank, ...pictures]) gl.deleteTexture(picture);
+		gl.flush();
+	};
+	/** Can pictures be drawn? One shader is looked at for each drawn picture that asks. */
+	const ready = () => {
+		if (!waiting.length) return true;
+		if (gl.isContextLost()) throw new Error("WebGL: the context was lost");
+		const { made } = waiting[0];
+		if (parallel && !gl.getProgramParameter(made, parallel.COMPLETION_STATUS_KHR)) return false;
+		check(waiting.shift());
+		return !waiting.length;
+	};
+	/** How many layers back each one reads. */
+	const back = network.map((pictures, i) =>
+		i ? readsOf(pictures, network[i - 1].length).inputs / network[i - 1].length : 1,
+	);
+	const longest = Math.max(...back);
 	const target = gl.createFramebuffer();
 	const texture = (w, h, format, pixels = null) => {
 		const made = gl.createTexture();
@@ -166,12 +215,13 @@ function createRunner(log) {
 			gl.bindTexture(gl.TEXTURE_2D, input);
 		}
 		gl.viewport(0, 0, w, h);
-		gl.useProgram(run);
+		gl.useProgram(run.made);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	};
 	const begin = (rgba, w, h) => {
 		const first = texture(w, h, gl.RGBA8, rgba);
-		let now = [first];
+		let now = [first]; // the newest layer
+		const older = []; // the ones before it that the last layer still needs
 		let steps = 0;
 		let reading = null;
 		const drop = (pictures) => {
@@ -186,9 +236,12 @@ function createRunner(log) {
 			/** One layer; after the last one the picture is on its way back. */
 			step() {
 				if (steps < layers.length) {
-					const next = LAYERS[steps].map(() => texture(w, h, gl.RGBA16F));
-					draw(layers[steps++], now, next, w, h);
-					drop(now);
+					const next = network[steps].map(() => texture(w, h, gl.RGBA16F));
+					const read = back[steps] > 1 ? [...older.slice(1 - back[steps]), now].flat() : now;
+					draw(layers[steps++], read, next, w, h);
+					older.push(now);
+					// bound: one layer goes for each that comes, and all of them after the last
+					while (older.length >= (steps < layers.length ? longest : 1)) drop(older.shift());
 					now = next;
 					return;
 				}
@@ -223,7 +276,7 @@ function createRunner(log) {
 			},
 		};
 	};
-	return { begin };
+	return { begin, ready };
 }
 
 /** Does anything show through? */
@@ -251,13 +304,19 @@ export function join(colours, mask) {
 	return colours;
 }
 
+const sizeOf = (network) => network.flat(2).length / network.length;
+
 /**
  * The answer starts a picture and gives a function to ask for it, which goes on with the work as far as
  * this drawn picture's share allows. When the network cannot run, `log` hears why, once.
  * @param {{picture: number}} clock a number that is new for each drawn picture (createFrameBudget)
+ * @param {{network?: number[][][], create?: Function}} [parts]
  * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} null: later; undefined: never
  */
-export function createDoubler(log, clock, create = createRunner) {
+export function createDoubler(log, clock, { network = LAYERS, create = createRunner } = {}) {
+	const reach = network.length + 1;
+	/** A larger network gets through fewer pixels in the same time. */
+	const share = (PIXELS_A_PICTURE * sizeOf(LAYERS)) / sizeOf(network);
 	let runner = null;
 	let broken = false;
 	let picture = -1;
@@ -273,20 +332,21 @@ export function createDoubler(log, clock, create = createRunner) {
 		}
 	};
 	const may = (pixels) => {
-		if (clock.picture !== picture) [picture, left] = [clock.picture, PIXELS_A_PICTURE];
-		if (left < PIXELS_A_PICTURE && left < pixels) return false; // one that is larger goes alone
+		if (clock.picture !== picture) [picture, left] = [clock.picture, share];
+		if (left < share && left < pixels) return false; // one that is larger goes alone
 		left -= pixels;
 		return true;
 	};
-	return (rgba, w, h) => {
+	const double = (rgba, w, h) => {
 		const jobs = attempt(() => {
-			runner ??= create(log);
+			runner ??= create(network);
 			if (isOpaque(rgba)) return [runner.begin(rgba, w, h)];
-			const ground = spread(rgba, w, h, 0, REACH).pixels;
+			const ground = spread(rgba, w, h, 0, reach).pixels;
 			return [ground, opacity(rgba)].map((pixels) => runner.begin(pixels, w, h));
 		});
 		/** Is every step of it done? */
 		const work = () => {
+			if (!runner.ready()) return false;
 			// bound: each step takes the job one of its few layers further
 			for (const job of jobs)
 				while (!job.drawn) {
@@ -307,4 +367,11 @@ export function createDoubler(log, clock, create = createRunner) {
 				return jobs.length === 1 ? done[0] : join(done[0], done[1]);
 			});
 	};
+	/** Get the network ready before the first picture. @returns {boolean} no need to ask again */
+	double.prepare = () =>
+		attempt(() => {
+			runner ??= create(network);
+			return runner.ready();
+		}) !== false;
+	return double;
 }

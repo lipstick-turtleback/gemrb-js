@@ -150,12 +150,10 @@ const address = (url, query) =>
 		shader: "off",
 		density: "1",
 		grain: "0",
-		softedges: "0",
-		glow: "0",
 		outline: "0",
 		circles: "1",
-		finewindows: "0",
-		fineframes: "0",
+		fineart: "0",
+		fineicons: "0",
 		...query,
 	})}`;
 
@@ -225,6 +223,34 @@ async function runStep(page, step) {
 		);
 	} else throw new Error(`release check: unknown step ${JSON.stringify(step)}`);
 	return page.evaluate(() => window.__stage.play(300));
+}
+
+/** JSON as the repository's formatter writes it, short lists on one line, or every redraw would show in git. */
+function pretty(value, tabs = "", room = 100) {
+	if (value === null || typeof value !== "object") return JSON.stringify(value);
+	const inner = `${tabs}\t`;
+	if (!Array.isArray(value)) {
+		const rows = Object.entries(value).filter(([, v]) => v !== undefined);
+		if (!rows.length) return "{}";
+		const row = ([k, v], i) => {
+			const name = `${inner}${JSON.stringify(k)}: `;
+			const end = i < rows.length - 1 ? "," : "";
+			return (
+				name +
+				pretty(v, inner, 100 - 2 * inner.length - (name.length - inner.length) - end.length) +
+				end
+			);
+		};
+		return `{\n${rows.map(row).join("\n")}\n${tabs}}`;
+	}
+	if (!value.length) return "[]";
+	const flat = `[${value.map((v) => pretty(v, "", Number.POSITIVE_INFINITY)).join(", ")}]`;
+	if (!flat.includes("\n") && flat.length <= room) return flat;
+	const rows = value.map((v, i) => {
+		const end = i < value.length - 1 ? 1 : 0;
+		return inner + pretty(v, inner, 100 - 2 * inner.length - end) + (end ? "," : "");
+	});
+	return `[\n${rows.join("\n")}\n${tabs}]`;
 }
 
 /** Twelve moments of one fight, in reading order: the middle of the view after so many milliseconds each. */
@@ -304,7 +330,7 @@ async function take(chromium, profile, url, save, scene) {
 		const lines = [...log].map(([line, times]) => (times > 1 ? `${line} (×${times})` : line));
 		writeFileSync(
 			join(PICTURES, `${scene.id}.json`),
-			`${JSON.stringify({ ...describeSetup(scene), ...seen, log: lines }, null, "\t")}\n`,
+			`${pretty({ ...describeSetup(scene), ...seen, log: lines })}\n`,
 		);
 	} finally {
 		await context.close();

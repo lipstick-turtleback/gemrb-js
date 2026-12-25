@@ -1,0 +1,132 @@
+{
+	"id": "creature-art",
+	"set": "gameplay",
+	"title": "Creatures whose art the game's own files name",
+	"save": "umar-hills",
+	"recipe": {
+		"id": "umar-hills",
+		"about": "Umar Hills: forest, wide area",
+		"area": "AR1100",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"]
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 500
+		},
+		{
+			"run": "(g, rows) => { for (const pc of g.pcs) pc.clearActions(0); const { x, y } = g.pcs[0].Pos; for (const [r, names] of rows.entries()) for (const [i, name] of names.entries()) { const at = `${x + 95 * i - 320}.${y + 70 + 110 * r}`; g.act(g.pcs[i % g.pcs.length], `CreateCreature(\"${name}\",[${at}],S)`); } }",
+			"with": [
+				["devagood", "ohbcel01", "sumefree", "ohbdenna", "ohbgol03", "golbur01"],
+				["endske01", "bdprst01", "e31", "dopmag01", "c6alyra", "genth02"]
+			]
+		},
+		{
+			"run": "(g, [x, y]) => g.center({ x: g.pcs[0].Pos.x + x, y: g.pcs[0].Pos.y + y })",
+			"with": [0, 100]
+		},
+		{
+			"play": 100
+		},
+		{
+			"run": "(g) => { for (const a of g.area.actors) if (!a.InParty) for (let i = 0; i < 8; i++) a.setScript(\"\", i, false); }"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 1500
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find BCS 'DOPISL.BCS'.",
+		"warning: [script:GameScript] Script file \"DOPISL\" not found",
+		"warning: [resource:TLK] missing text strref 61897 (dialog.tlk)"
+	]
+}

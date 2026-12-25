@@ -2,11 +2,15 @@
 // One in-memory cache of the original game files' bytes, shared by every synchronous read source
 // (blob slices of picked/OPFS files, HTTP ranges). The engine reads like GemRB — many small
 // FileStream reads (ReadDword…), and KEYImporter reopens a BIF for every resource — so caching
-// per open file would refetch constantly. Here bytes are cached per *original file* in 1 MiB
-// blocks: a small file (KEY, TLK index, loose override) is one block = read whole once; a big BIF
-// is read block by block as resources inside it are asked for, never per resource. LRU-bounded.
+// per open file would refetch constantly. Here bytes are cached per *original file* in 128 KiB
+// blocks. A synchronous read holds the frame for as long as it takes, and 1 MiB takes five times as
+// long as 128 KiB: a sound of a few kilobytes does not wait for its whole neighbourhood
+// (READBLOCK-1). Missing blocks side by side come in one request, and a file that is read in order
+// is read further ahead each time, up to 1 MiB, as an operating system does. LRU-bounded.
 
-export const BLOCK_SIZE = 1 << 20;
+export const BLOCK_SIZE = 1 << 17;
+/** The most blocks fetched beyond what was asked for: 1 MiB in one request. */
+const MAX_AHEAD = 8;
 const DEFAULT_BUDGET = 384 * 1024 * 1024;
 
 class BlockCache {
@@ -15,20 +19,38 @@ class BlockCache {
 		/** @type {Map<string, Uint8Array>} `${source}:${block}` → bytes (insertion-order LRU) */
 		this.blocks = new Map();
 		this.bytes = 0;
+		/** @type {Map<string, {next: number, count: number}>} where a file read in order goes on; one entry per file */
+		this.ahead = new Map();
 		/** reads = engine readSync calls; fetches = underlying blob/HTTP reads */
 		this.stats = { reads: 0, fetches: 0, fetchedBytes: 0 };
 	}
 
-	#block(source, index, size, fetchRange) {
+	/** The cached block, now the most recently used one. */
+	#hit(source, index) {
 		const key = `${source}:${index}`;
-		const hit = this.blocks.get(key);
-		if (hit) {
-			this.blocks.delete(key);
-			this.blocks.set(key, hit);
-			return hit;
-		}
+		const block = this.blocks.get(key);
+		if (!block) return null;
+		this.blocks.delete(key);
+		this.blocks.set(key, block);
+		return block;
+	}
+
+	/** How many blocks to fetch from `index`, where at least the blocks up to `last` are wanted. */
+	#runLength(source, index, last, size) {
+		const total = Math.ceil(size / BLOCK_SIZE);
+		const before = this.ahead.get(source);
+		const ahead = before?.next === index ? Math.min(before.count * 2, MAX_AHEAD) : 1;
+		const wanted = Math.min(Math.max(last - index + 1, ahead), total - index);
+		let count = 1;
+		while (count < wanted && !this.blocks.has(`${source}:${index + count}`)) count++;
+		if (total > 1) this.ahead.set(source, { next: index + count, count: ahead });
+		return count;
+	}
+
+	/** Fetch `count` missing blocks from `index` in one request, keep them, and return their bytes. */
+	#fetch(source, index, count, size, fetchRange) {
 		const start = index * BLOCK_SIZE;
-		const end = Math.min(size, start + BLOCK_SIZE);
+		const end = Math.min(size, start + count * BLOCK_SIZE);
 		const bytes = fetchRange(start, end);
 		// A short read (a 206 or 200 body smaller than asked) must not be cached: a short
 		// block made `read` stop advancing and spin forever (rule 21). Fail like a short
@@ -40,8 +62,12 @@ class BlockCache {
 		}
 		this.stats.fetches++;
 		this.stats.fetchedBytes += bytes.length;
-		this.blocks.set(key, bytes);
-		this.bytes += bytes.length;
+		for (let i = 0; i < count; i++) {
+			// a copy of its own: a view would keep the whole request alive after its neighbours are gone
+			const block = count === 1 ? bytes : bytes.slice(i * BLOCK_SIZE, (i + 1) * BLOCK_SIZE);
+			this.blocks.set(`${source}:${index + i}`, block);
+			this.bytes += block.length;
+		}
 		while (this.bytes > this.budget && this.blocks.size > 1) {
 			const [oldKey, old] = this.blocks.entries().next().value;
 			this.blocks.delete(oldKey);
@@ -57,35 +83,31 @@ class BlockCache {
 	 */
 	read(source, size, offset, length, fetchRange) {
 		this.stats.reads++;
-		const first = Math.floor(offset / BLOCK_SIZE);
-		const last = Math.floor((offset + Math.max(length, 1) - 1) / BLOCK_SIZE);
-		if (first === last) {
-			const block = this.#block(source, first, size, fetchRange);
-			const from = offset - first * BLOCK_SIZE;
-			return block.slice(from, from + length);
+		// A read past the end returns the tail, as `slice` does: it is never padded with invented
+		// zero bytes, and the loop always gets on (rule 21, found-issues HOST-2).
+		const end = Math.min(offset + length, size);
+		if (end <= offset) return new Uint8Array(0);
+		const last = Math.floor((end - 1) / BLOCK_SIZE);
+		let out = null;
+		let pos = offset;
+		while (pos < end) {
+			const index = Math.floor(pos / BLOCK_SIZE);
+			const bytes =
+				this.#hit(source, index) ??
+				this.#fetch(source, index, this.#runLength(source, index, last, size), size, fetchRange);
+			const from = pos - index * BLOCK_SIZE;
+			const n = Math.min(end - pos, bytes.length - from);
+			if (!out && n === end - offset) return bytes.slice(from, from + n);
+			out ??= new Uint8Array(end - offset);
+			out.set(bytes.subarray(from, from + n), pos - offset);
+			pos += n; // at least one byte: a fetched block is never short
 		}
-		const out = new Uint8Array(length);
-		let done = 0;
-		while (done < length) {
-			const pos = offset + done;
-			const b = Math.floor(pos / BLOCK_SIZE);
-			const block = this.#block(source, b, size, fetchRange);
-			const from = pos - b * BLOCK_SIZE;
-			const n = Math.min(length - done, block.length - from);
-			// A request running past EOF leaves `n` at 0 once `pos` reaches `size`;
-			// without this guard `done` never advances (rule 21). The callers bound
-			// their reads, so this only protects a future one (found-issues HOST-2).
-			if (n <= 0) break;
-			out.set(block.subarray(from, from + n), done);
-			done += n;
-		}
-		// a short tail, exactly like the single-block `slice` above (Uint8Array.slice
-		// clamps at EOF) — the read never pads with invented zero bytes.
-		return done === length ? out : out.subarray(0, done);
+		return out;
 	}
 
 	clear() {
 		this.blocks.clear();
+		this.ahead.clear();
 		this.bytes = 0;
 	}
 }

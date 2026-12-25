@@ -509,10 +509,17 @@ test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE
 	);
 	assert.ok(a.InternalFlags & IF.ACTIVE, "IF_ACTIVE set");
 	assert.equal(a.getStance(), IE_ANI.DAMAGE, "GetHit set the damage stance");
-	// LastHitter is only marked once (repeating damage keeps the first)
+	// LASTHITTER-1: the next one to hit takes the first one's place
 	const other = mkActor(services, { [IE.IE_EA]: 100 });
+	assert.notEqual(other.getGlobalID(), hitter.getGlobalID());
 	a.damage(3, DAMAGE.DAMAGE_FIRE, other);
-	assert.equal(a.objects.LastHitter, hitter.getGlobalID(), "LastHitter not overwritten");
+	assert.equal(a.objects.LastHitter, other.getGlobalID());
+	assert.equal(
+		a.triggers.findLast((t) => t.triggerID === TRIGGER.hitby).param1,
+		other.getGlobalID(),
+	);
+	a.damage(3, DAMAGE.DAMAGE_FIRE, null);
+	assert.equal(a.objects.LastHitter, other.getGlobalID(), "damage from nobody changes nothing");
 });
 
 test("Damage — morale threshold block is verbatim upstream, incl. the chp+damage quirk (Actor.cpp:4504–4515)", () => {

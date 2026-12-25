@@ -281,6 +281,26 @@ export function selectObject(actor, q, a, sca, spark, pro, pile) {
 }
 export { ObjectType as AnimationObjectType };
 
+/**
+ * Port deviation (rule 25; PIECEORDER-1): the projectiles as they are drawn, from the top of the map to
+ * its bottom. Upstream draws an explosion as one thing at the place of its center (Projectile.cpp:1455–1461),
+ * so flames far behind a creature covered it. Here each piece has the height of its own place.
+ * @param {any[]} projectiles
+ * @returns {{ pro: any, piece: any, getHeight(): number }[]}
+ */
+export function projectileLayers(projectiles) {
+	const layers = [];
+	const add = (pro, piece) => {
+		const height = (piece ?? pro).getHeight();
+		layers.push({ pro, piece, getHeight: () => height });
+	};
+	for (const pro of projectiles) {
+		add(pro, null);
+		for (const piece of pro.shownPieces?.() ?? []) add(pro, piece);
+	}
+	return layers.sort((a, b) => a.getHeight() - b.getHeight());
+}
+
 /** A Region from a drawing region that may be a plain {x, y, w, h}. */
 const toRegion = (r) =>
 	r instanceof Region ? r : new Region(r?.x ?? 0, r?.y ?? 0, r?.w ?? 0, r?.h ?? 0);
@@ -2003,6 +2023,7 @@ export class AreaMap extends Scriptable {
 				// so a Palette-flagged animation drew without its palette (CHU-98).
 				getPalette: (ref) => this.services.gameData?.getPalette?.(ref) ?? null,
 				timeStruct: src.timeStruct,
+				films: this.services.films,
 			});
 		}
 		if (this.services.useAsLibrary) {
@@ -2402,13 +2423,16 @@ export class AreaMap extends Scriptable {
 			return r.animation;
 		};
 		const drawAreaAnimation = (anim) => {
+			if (anim.isFilm && !anim.drawingRegion().intersectsRegion(viewport)) return nextAnim(); // it can rest
 			let flags =
 				this.setDrawingStencilForAreaAnimation(anim, viewport) |
 				BlitFlags.COLOR_MOD |
 				BlitFlags.BLENDED;
 			if (timestop) flags |= BlitFlags.GREY;
 			let tint = new Color(0xff, 0xff, 0xff, 0xff);
-			if (anim.flags & AreaAnimationFlags.NoShadow) tint = this.getLighting(anim.Pos);
+			// a film has a picture for the day and one for the night (AREAFILM-1)
+			if (anim.flags & AreaAnimationFlags.NoShadow && !anim.isFilm)
+				tint = this.getLighting(anim.Pos);
 			({ tint, flags } = game.applyGlobalTint(tint, flags));
 			anim.draw(viewport, tint, flags);
 			anim.update(masterAreaAnimation);
@@ -2442,7 +2466,10 @@ export class AreaMap extends Scriptable {
 		};
 		let pile = nextPile();
 		let sca = this.getNextScriptedAnimation(scaidx);
-		let pro = this.getNextProjectile(proidx);
+		const layers = projectileLayers(this.projectiles ?? []);
+		/** The wall mask of a projectile, which its pieces share: [flags, buffer]. */
+		const masks = new Map();
+		let pro = layers[proidx];
 		let spark = this.getNextSpark(spaidx);
 		this.vvcCells ??= [];
 		this.particles ??= [];
@@ -2528,9 +2555,18 @@ export class AreaMap extends Scriptable {
 					break;
 				}
 				case ObjectType.PROJECTILE: {
-					const flags = this.setDrawingStencilForProjectile(pro, viewport);
-					pro.drawView(viewport, flags);
-					pro = this.getNextProjectile(++proidx);
+					const { pro: whole, piece } = pro;
+					let mask = masks.get(whole);
+					if (mask) {
+						vd.setStencilBuffer(mask[1]);
+					} else {
+						const flags = this.setDrawingStencilForProjectile(whole, viewport);
+						mask = [flags, this.currentStencil];
+						masks.set(whole, mask);
+					}
+					if (piece) piece.drawTravel(viewport, mask[0]);
+					else whole.drawView(viewport, mask[0], false);
+					pro = layers[++proidx];
 					break;
 				}
 				case ObjectType.SPARK: {
@@ -2666,6 +2702,7 @@ export class AreaMap extends Scriptable {
 			if (behindWall) debugColor = new Color(0, 0, 0xff, 0xff);
 			else if (inFrontOfWall) debugColor = new Color(0xff, 0, 0xff, 0xff);
 		}
+		this.currentStencil = stencil;
 		vd.setStencilBuffer(stencil);
 		if (this.debugFlags & DEBUG_SHOW_WALLS) {
 			const r = new Region(
@@ -2712,13 +2749,18 @@ export class AreaMap extends Scriptable {
 		const bbox = toRegion(anim.drawingRegion());
 		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;
 		const p = new Point(anim.Pos.x, anim.Pos.y + anim.height);
+		// a film is placed by its upper left corner; it stands on the middle of its lower edge (AREAFILM-1)
+		if (anim.isFilm) [p.x, p.y] = [bbox.x + (bbox.w >> 1), bbox.y + bbox.h];
 		const walls = this.wallsIntersectingRegion(bbox, false, p);
 		this.setDrawingStencilForObject(anim, bbox, walls, vp.origin);
 		if (walls.first.length === 0) return BlitFlags.NONE; // not behind a wall
 		// Deviation (owner product call, 2026-11-18; decisions.md): animated map parts always
 		// draw over the static art, so WF_COVERANIMS walls do not hide them. Upstream returns
 		// STENCIL_GREEN here unless the animation has NoWall.
-		if (this.services.honourCoverAnims) {
+		if (
+			this.services.honourCoverAnims ||
+			(anim.isFilm && anim.flags & AreaAnimationFlags.Stenciled)
+		) {
 			return anim.flags & AreaAnimationFlags.NoWall ? BlitFlags.NONE : BlitFlags.STENCIL_GREEN;
 		}
 		return BlitFlags.NONE;
@@ -2777,8 +2819,10 @@ export class AreaMap extends Scriptable {
 		const vd = this.videoDriver();
 		const stencilcol = new Color(0, 0, 0xff, 0x80);
 		vd.pushDrawingBuffer(stencilBuffer);
+		stencilBuffer.covered = [];
 		for (const wp of walls) {
 			const origin = new Point(wp.BBox.x - vp.x, wp.BBox.y - vp.y);
+			stencilBuffer.covered.push(new Region(origin.x, origin.y, wp.BBox.w, wp.BBox.h)); // WALLMASK-1
 			stencilcol.r = wp.wallFlag & WF_DITHER ? 0x80 : 0xff;
 			stencilcol.g = wp.wallFlag & WF_COVERANIMS ? stencilcol.r : 0;
 			vd.drawPolygon(
@@ -2966,6 +3010,8 @@ export class AreaMap extends Scriptable {
 			// check drawing-region vertices (and midpoints for big ones) to avoid sudden appearances
 			let visible = false;
 			const bbox = a.drawingRegion?.();
+			// Port addition (AREAFILM-1): a river is longer than what is explored; the fog is drawn over it
+			if (a.isFilm) return { animation: a, iter: i };
 			if (bbox) {
 				const verts = [
 					bbox.origin,

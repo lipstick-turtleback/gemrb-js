@@ -9,10 +9,8 @@
 // FeedAudioDevice → the callback). Without a host the device is SDL's "dummy" driver:
 // it opens and runs the callback only when someone pulls (`audioDevicePull`).
 //
-// Fidelity note: SDL 2.30's SDL_ConvertAudio resamples with a windowed-sinc filter
-// (SDL_audiocvt.c). SDL's sources are not in _blobs_. This proxy converts formats and
-// channel layouts exactly and resamples linearly. The gap is recorded in
-// docs/engine/archive/audits/audit-platform-shims-2026-12-02.md.
+// Rates: as in SDL 2.30 a windowed-sinc filter makes the samples in between, here with a Kaiser window of our own
+// measure (RESAMPLE-1). SDL_ConvertAudio and SDL_AudioStream share it, as in SDL.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { SDL_SetError } from "./SDL_error.js";
@@ -219,6 +217,234 @@ function writeSample(view, format, i, v) {
 	}
 }
 
+/** Samples to each side of a new one; a lower output rate takes as many more as it is lower. */
+const FILTER_REACH = 12;
+/** The part of the band that stays. What the filter cannot separate from its mirror image goes. */
+const FILTER_BAND = 0.94;
+const KAISER_BETA = 6;
+const FILTER_ROWS = 2048;
+const FILTERS_KEPT = 16;
+
+const gcd = (a, b) => {
+	let [x, y] = [a, b];
+	while (y) [x, y] = [y, x % y]; // Euclid: y falls each time
+	return x;
+};
+
+/** The modified Bessel function I0, by its series; 25 terms are exact enough for a Kaiser window. */
+function bessel0(x) {
+	let sum = 1;
+	let term = 1;
+	for (let k = 1; k <= 25; k++) {
+		term *= (x / (2 * k)) ** 2;
+		sum += term;
+	}
+	return sum;
+}
+
+/** @type {Map<string, {up: number, down: number, reach: number, rows: number, weights: Float32Array}>} */
+const filters = new Map(); // at most FILTERS_KEPT
+
+/** The weights of the samples around each position a new sample can have between two old ones. */
+function resampleFilter(from, to) {
+	const common = gcd(from, to);
+	const [up, down] = [to / common, from / common];
+	const key = `${down}:${up}`;
+	const known = filters.get(key);
+	if (known) return known;
+	const scale = Math.min(1, to / from);
+	const band = scale * FILTER_BAND;
+	const reach = Math.ceil(FILTER_REACH / scale);
+	const rows = Math.min(up, FILTER_ROWS);
+	const weights = new Float32Array(rows * 2 * reach);
+	for (let row = 0; row < rows; row++) {
+		const at = row * 2 * reach;
+		let sum = 0;
+		for (let k = 0; k < 2 * reach; k++) {
+			const x = k - reach + 1 - row / rows;
+			const angle = Math.PI * band * x;
+			const window = bessel0(KAISER_BETA * Math.sqrt(Math.max(0, 1 - (x / reach) ** 2)));
+			weights[at + k] = (angle ? Math.sin(angle) / angle : 1) * window;
+			sum += weights[at + k];
+		}
+		for (let k = 0; k < 2 * reach; k++) weights[at + k] /= sum; // an even sound stays as loud
+	}
+	const filter = { up, down, reach, rows, weights };
+	if (filters.size >= FILTERS_KEPT) filters.delete(filters.keys().next().value);
+	filters.set(key, filter);
+	return filter;
+}
+
+/**
+ * SDL_AudioStream (SDL_audiocvt.c) — converts sound that comes in pieces, without a seam between them. Before the
+ * first sample and after the last the filter sees these repeated.
+ */
+export class SDL_AudioStream {
+	constructor(src_format, src_channels, src_rate, dst_format, dst_channels, dst_rate) {
+		Object.assign(this, { src_format, src_channels, src_rate, dst_format, dst_channels, dst_rate });
+		this.src_frame = (SDL_AUDIO_BITSIZE(src_format) / 8) * src_channels;
+		this.dst_frame = (SDL_AUDIO_BITSIZE(dst_format) / 8) * dst_channels;
+		this.filter = src_rate === dst_rate ? null : resampleFilter(src_rate, dst_rate);
+		this.held = new Float32Array(0); // frames the filter still needs, in the output's channels
+		this.out = new Uint8Array(0);
+		this.clear();
+	}
+
+	clear() {
+		this.first = 0; // which frame held[0] is
+		this.taken = 0; // frames that came in
+		this.made = 0; // frames that went out
+		this.start = 0; // the bytes of `out` still to be fetched
+		this.end = 0;
+	}
+
+	/** @param {Uint8Array} bytes whole frames */
+	put(bytes) {
+		const { src_channels: from, dst_channels: to, src_format } = this;
+		const frames = bytes.length / this.src_frame;
+		const kept = (this.taken - this.first) * to;
+		if (this.held.length < kept + frames * to) {
+			const held = new Float32Array(kept + frames * to);
+			held.set(this.held.subarray(0, kept));
+			this.held = held;
+		}
+		const { held } = this;
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+		// SDL_ConvertMonoToStereo duplicates; SDL_ConvertStereoToMono averages; other layouts keep the shared
+		// channels and silence the rest
+		for (let f = 0, i = 0, o = kept; f < frames; f++, i += from, o += to) {
+			if (from === 1) held.fill(readSample(view, src_format, i), o, o + to);
+			else if (to === 1) {
+				let sum = 0;
+				for (let c = 0; c < from; c++) sum += readSample(view, src_format, i + c);
+				held[o] = sum / from;
+			} else {
+				for (let c = 0; c < to; c++)
+					held[o + c] = c < from ? readSample(view, src_format, i + c) : 0;
+			}
+		}
+		this.taken += frames;
+		this.make(false);
+	}
+
+	/** The end of the sound: what the filter held back comes out, and the next sound begins anew. */
+	flush() {
+		if (this.taken) this.make(true);
+		this.first = 0;
+		this.taken = 0;
+		this.made = 0;
+	}
+
+	/** Makes the frames for which the filter has all it needs. */
+	make(last) {
+		const { filter, held, taken, dst_channels: channels, dst_format } = this;
+		const until = !filter
+			? taken
+			: last
+				? Math.floor((taken * filter.up) / filter.down)
+				: Math.max(this.made, Math.ceil(((taken - filter.reach) * filter.up) / filter.down));
+		const bytes = Math.max(0, until - this.made) * this.dst_frame;
+		if (this.out.length < this.end + bytes) {
+			const waiting = this.out.subarray(this.start, this.end);
+			const out =
+				waiting.length + bytes > this.out.length
+					? new Uint8Array(2 * (waiting.length + bytes))
+					: this.out;
+			out.set(waiting);
+			this.out = out;
+			this.start = 0;
+			this.end = waiting.length;
+		}
+		const view = new DataView(this.out.buffer, this.end);
+		let o = 0;
+		if (filter) {
+			const { up, down, reach, rows, weights } = filter;
+			for (let n = this.made; n < until; n++) {
+				const at = Math.floor((n * down) / up);
+				const phase = n * down - at * up;
+				const from = at - reach + 1;
+				let w = (rows === up ? phase : Math.floor((phase * rows) / up)) * 2 * reach;
+				let [left, right] = [0, 0];
+				if (channels === 2 && from >= this.first && at + reach < taken) {
+					let i = (from - this.first) * 2;
+					for (let k = 2 * reach; k > 0; k--, i += 2, w++) {
+						left += held[i] * weights[w];
+						right += held[i + 1] * weights[w];
+					}
+					writeSample(view, dst_format, o++, left);
+					writeSample(view, dst_format, o++, right);
+					continue;
+				}
+				for (let c = 0; c < channels; c++) {
+					let sum = 0;
+					for (let k = 0; k < 2 * reach; k++) {
+						const frame = Math.max(this.first, Math.min(taken - 1, from + k));
+						sum += held[(frame - this.first) * channels + c] * weights[w + k];
+					}
+					writeSample(view, dst_format, o++, sum);
+				}
+			}
+		} else {
+			const i = (this.made - this.first) * channels;
+			for (; o < (until - this.made) * channels; o++) writeSample(view, dst_format, o, held[i + o]);
+		}
+		this.end += bytes;
+		this.made = Math.max(this.made, until);
+		const needed = filter
+			? Math.floor((this.made * filter.down) / filter.up) - filter.reach + 1
+			: taken;
+		if (needed > this.first) {
+			held.copyWithin(0, (needed - this.first) * channels, (taken - this.first) * channels);
+			this.first = needed;
+		}
+	}
+}
+
+/** SDL_NewAudioStream — null, with the reason in SDL_GetError, for a format SDL cannot convert. */
+export function SDL_NewAudioStream(
+	src_format,
+	src_channels,
+	src_rate,
+	dst_format,
+	dst_channels,
+	dst_rate,
+) {
+	const formats = [src_format, src_channels, src_rate, dst_format, dst_channels, dst_rate];
+	if (SDL_BuildAudioCVT(new SDL_AudioCVT(), ...formats) < 0) return null;
+	return new SDL_AudioStream(...formats);
+}
+
+/** SDL_AudioStreamPut — @param {SDL_AudioStream} stream @param {Uint8Array} buf @param {number} len */
+export function SDL_AudioStreamPut(stream, buf, len) {
+	if (!stream) return SDL_SetError("Parameter 'stream' is invalid");
+	if (!buf) return SDL_SetError("Parameter 'buf' is invalid");
+	if (len % stream.src_frame) return SDL_SetError("Can't add partial sample frames");
+	if (len > 0) stream.put(buf.subarray(0, len));
+	return 0;
+}
+
+/** SDL_AudioStreamAvailable — the converted bytes that wait to be fetched. */
+export const SDL_AudioStreamAvailable = (stream) => (stream ? stream.end - stream.start : 0);
+
+/** SDL_AudioStreamGet — copies at most `len` bytes into `buf`. @returns {number} how many */
+export function SDL_AudioStreamGet(stream, buf, len) {
+	if (!stream) return SDL_SetError("Parameter 'stream' is invalid");
+	if (!buf) return SDL_SetError("Parameter 'buf' is invalid");
+	if (len % stream.dst_frame) return SDL_SetError("Can't request partial sample frames");
+	const size = Math.min(len, stream.end - stream.start);
+	buf.set(stream.out.subarray(stream.start, stream.start + size));
+	stream.start += size;
+	if (stream.start === stream.end) stream.start = stream.end = 0;
+	return size;
+}
+
+/** SDL_AudioStreamFlush — no more will come: the filter gives out what it held back. */
+export function SDL_AudioStreamFlush(stream) {
+	if (!stream) return SDL_SetError("Parameter 'stream' is invalid");
+	stream.flush();
+	return 0;
+}
+
 /**
  * SDL_ConvertAudio — converts cvt.len bytes in cvt.buf in place and sets len_cvt.
  * The caller sized cvt.buf to at least len * len_mult bytes, as SDL requires.
@@ -230,58 +456,23 @@ export function SDL_ConvertAudio(cvt) {
 		cvt.len_cvt = cvt.len;
 		return 0;
 	}
-	const sBytes = SDL_AUDIO_BITSIZE(cvt.src_format) / 8;
-	const dBytes = SDL_AUDIO_BITSIZE(cvt.dst_format) / 8;
-	const sCh = cvt.src_channels;
-	const dCh = cvt.dst_channels;
-	const inFrames = Math.floor(cvt.len / (sBytes * sCh));
-	const src = new DataView(cvt.buf.buffer, cvt.buf.byteOffset, cvt.len);
-	// 1. decode to float frames
-	let frames = new Float32Array(inFrames * sCh);
-	for (let i = 0; i < frames.length; i++) frames[i] = readSample(src, cvt.src_format, i);
-	// 2. channels (SDL_ConvertMonoToStereo duplicates; SDL_ConvertStereoToMono averages;
-	//    other layouts keep the shared channels and silence the rest)
-	if (dCh !== sCh) {
-		const out = new Float32Array(inFrames * dCh);
-		for (let f = 0; f < inFrames; f++) {
-			if (sCh === 1) {
-				for (let c = 0; c < dCh; c++) out[f * dCh + c] = frames[f];
-			} else if (dCh === 1) {
-				let sum = 0;
-				for (let c = 0; c < sCh; c++) sum += frames[f * sCh + c];
-				out[f] = sum / sCh;
-			} else {
-				for (let c = 0; c < Math.min(sCh, dCh); c++) out[f * dCh + c] = frames[f * sCh + c];
-			}
-		}
-		frames = out;
-	}
-	// 3. rate (linear; see the fidelity note at the top)
-	let outFrames = inFrames;
-	if (cvt.src_rate !== cvt.dst_rate && inFrames > 0) {
-		outFrames = Math.floor((inFrames * cvt.dst_rate) / cvt.src_rate);
-		const out = new Float32Array(outFrames * dCh);
-		const step = cvt.src_rate / cvt.dst_rate;
-		for (let f = 0; f < outFrames; f++) {
-			const pos = f * step;
-			const i0 = Math.floor(pos);
-			const i1 = Math.min(i0 + 1, inFrames - 1);
-			const t = pos - i0;
-			for (let c = 0; c < dCh; c++) {
-				const a = frames[i0 * dCh + c];
-				out[f * dCh + c] = a + (frames[i1 * dCh + c] - a) * t;
-			}
-		}
-		frames = out;
-	}
-	// 4. encode into the caller's buffer
-	const outLen = outFrames * dCh * dBytes;
+	const stream = new SDL_AudioStream(
+		cvt.src_format,
+		cvt.src_channels,
+		cvt.src_rate,
+		cvt.dst_format,
+		cvt.dst_channels,
+		cvt.dst_rate,
+	);
+	const len = cvt.len - (cvt.len % stream.src_frame);
+	if (len > 0) stream.put(cvt.buf.subarray(0, len));
+	stream.flush();
+	const outLen = SDL_AudioStreamAvailable(stream);
 	const capacity = cvt.buf.length;
 	if (outLen > capacity) {
 		return SDL_SetError(`SDL_ConvertAudio: buffer too small (${capacity} < ${outLen} bytes)`);
 	}
-	const dst = new DataView(cvt.buf.buffer, cvt.buf.byteOffset, outLen);
-	for (let i = 0; i < frames.length; i++) writeSample(dst, cvt.dst_format, i, frames[i]);
+	SDL_AudioStreamGet(stream, cvt.buf, outLen);
 	cvt.len_cvt = outLen;
 	return 0;
 }

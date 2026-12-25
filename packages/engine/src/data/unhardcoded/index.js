@@ -10,7 +10,17 @@
 
 export { UNHARDCODED_BG1 } from "./bg1.js";
 export { UNHARDCODED_BG2 } from "./bg2.js";
-export { UNHARDCODED_BG2EE } from "./bg2ee.js";
+
+import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";
+import { correctCreatures, correctDolls, correctHits, correctSteps } from "./bg2ee-creatures.js";
+
+export const UNHARDCODED_BG2EE = Object.freeze({
+	...bg2ee,
+	"avatars.2da": correctCreatures(bg2ee["avatars.2da"]),
+	"pdolls.2da": correctDolls(bg2ee["pdolls.2da"]),
+	"shtable.2da": correctHits(bg2ee["shtable.2da"]),
+	"walksnd.2da": correctSteps(bg2ee["walksnd.2da"]),
+});
 
 import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
 

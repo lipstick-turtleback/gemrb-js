@@ -70,7 +70,7 @@ the grid they share with movement — the 16×12-px navmap of
 [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
 `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
 arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
-(`apps/game/main.js:1835–1845`) is a debug opt-out that ORs the engine's own
+(`apps/game/main.js:1868–1878`) is a debug opt-out that ORs the engine's own
 `DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
 `core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
 afterwards — it never skips the renderer.
@@ -167,7 +167,7 @@ checks that mobile, living party members are in the area and within
 `MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
 (`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
-(`core/Map.js:1186`) and `Map.addActor` (`:1272`), preserving inventory and
+(`core/Map.js:1206`) and `Map.addActor` (`:1272`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
@@ -180,9 +180,9 @@ link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. GemRB.js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:534–538`, feeding the
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:554–558`, feeding the
 `TravelTime` caption at `core/GUI/WorldMapControl.js:448`), visit state is
-written as areas are reached (`core/WorldMap.js:541`), and ambush resolution
+written as areas are reached (`core/WorldMap.js:561`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control
 (`core/GUI/WorldMapControl.js:187–216`). Both shipped installs carry a WMP —
 BG2:EE's `WORLDMAP.WMP` has 32 areas and 1,315 links, the classic demo's has

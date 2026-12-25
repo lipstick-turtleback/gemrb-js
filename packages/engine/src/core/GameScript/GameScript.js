@@ -25,7 +25,7 @@ import { Point, Region } from "../Region.js";
 import { roll as coreRoll, RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
+import { ownAction, paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
 import { ParseBCS } from "./ParseBCS.js";
 import {
 	ACF_OVERRIDE,
@@ -534,7 +534,7 @@ export class ScriptRuntime {
 				this.executeAction(sender, action);
 				result = 0;
 			} else if (flow === AF_NONE) {
-				sender.addAction(action, this);
+				sender.addAction(ownAction(action), this); // SHAREDACTION-1
 				result = 0;
 			} else if (flow === AF_MASK) {
 				result = 1;

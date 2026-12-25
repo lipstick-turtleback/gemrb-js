@@ -25,7 +25,9 @@ export const GALLERY = join(repo, "_engine_gallery_");
 /** Git keeps every version of a film for good: commit a new take only when it is clearly better. */
 const FILMS = join(repo, "_gameplay_videos_");
 export const STEPS = new Set(
-	"act center click close explore hold key mouse pause press select set shoot wait".split(" "),
+	"act center click close explore reveal hold key mouse pause press select set shoot wait".split(
+		" ",
+	),
 );
 
 export const LAUNCH_ARGS = [
@@ -189,6 +191,7 @@ async function runStep(page, step) {
 				const area = game.getCurrentArea();
 				if (name === "explore") area.fillExplored(true);
 				else if (name === "pause") window.__grbBoot.setPause(arg, { forced: true, quiet: true });
+				else if (name === "reveal") gc.tabReveal = arg;
 				else if (name === "center") {
 					const { x, y } = game.pcs[0].Pos;
 					gc.moveViewportTo({ x: x + arg[0], y: y + arg[1] }, true, 0);
@@ -336,12 +339,10 @@ async function photograph(chromium, url, scene, out) {
 			// what a scene does not name is off, whatever the page starts with
 			density: "1",
 			grain: "0",
-			softedges: "0",
-			glow: "0",
 			outline: "0",
 			circles: "1",
-			finewindows: "0",
-			fineframes: "0",
+			fineart: "0",
+			fineicons: "0",
 			...scene.params,
 		});
 		// The page builds the scenario's save and then reloads onto it, which holds two games in

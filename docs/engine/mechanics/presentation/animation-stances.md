@@ -38,7 +38,7 @@ Four gates live there, and each one changes what the renderer is asked to play:
 
 `SetStanceDirect` (`:44–47`) is the plain byte assignment behind them, and
 `GetStance` (`core/Scriptable/Movable.h:159–162`) reads that byte. The port
-mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–263`);
+mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–265`);
 [the stance-entry test](../../../tests/presentation/animation-stances.setstance.test.js)
 pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
 The view itself no longer picks a stance: the retired host's
@@ -56,6 +56,19 @@ its cycle backwards. WALK / READY / AWAKE / HIDE loop.
 `core/CharAnimations.js` sets `AnimationFlags.Once` on the same stances; the set
 is pinned by `packages/engine/test/charanimations-load.test.js` (which also
 asserts the EMERGE reversal).
+
+## Idle creatures
+
+`HandleActorStance` (`core/Scriptable/Actor.cpp:8853–8880`) has two rules for the end of an idle movement: from AWAKE to HEAD_TURN once in 25
+times, and from READY to AWAKE when nothing is left to do. Upstream asks it when a movement has ended (`core/Scriptable/Actor.cpp:7948`), but
+AWAKE and READY loop, and a loop has no end (`core/Animation.cpp:116`). So neither rule ever runs: only the party looks around, by
+`IdleActions` (`core/Scriptable/Actor.cpp:3872–3878`), and as every creature begins in READY, monsters and townspeople stand ready to fight, and the party does so for ever
+after its first battle.
+
+Port deviation (rule 25; IDLECYCLE-1): `Animation.looped` notes that a circle is complete, and `Actor.updateActorState` takes it as the end for these two
+movements. READY stays while the party's combat counter runs, ten seconds after the last blow. Looking around has its sound
+([audio](audio.md#creature-sounds-from-the-animations-files)). Test:
+[`r1559-actor-updateactorstate.test.js`](../../../../packages/engine/test/r1559-actor-updateactorstate.test.js).
 
 ## Animation type: the per-race law lives in avatars.2da
 

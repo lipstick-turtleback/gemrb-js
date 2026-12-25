@@ -20,6 +20,7 @@ test("a fireball: the center plays, and its flames travel outward in a ring", ()
 	assert.equal(ext.APFlags, APF.SPREAD | APF.MULTIDIR);
 	assert.equal(ext.EvenRing, true);
 	assert.equal(ext.SpreadInOrder, false);
+	assert.equal(ext.PlainArt, false, "bit 13: light on black");
 });
 
 test("a cloud: it fills the circle, and no flag of the EE is taken for one of GemRB's", () => {
@@ -31,6 +32,7 @@ test("a cloud: it fills the circle, and no flag of the EE is taken for one of Ge
 	assert.equal(ext.APFlags & (APF.BOTH | APF.TILED | APF.PLAYONCE), 0);
 	assert.equal(ext.SpreadInOrder, true);
 	assert.equal(ext.EvenRing, false);
+	assert.equal(ext.PlainArt, true, "CLOUDBLEND-1: no blend bit, so its own alpha counts");
 
 	const both = extension({ VVCRes: "A", Spread: "AREA", Secondary: "RING", APFlags: 0x6000 });
 	readCustomExplosion(both);
@@ -135,6 +137,19 @@ test("clouds land inside the circle and play their cycles in order", () => {
 	assert.ok(Math.max(...far) <= 100);
 	assert.ok(Math.min(...far) < 40, "not on the rim alone");
 	assert.ok(children.every((c) => c.artInOrder && c.BAMRes1 === "SPCLOUDK"));
+});
+
+test("BLASTGROUND-1: what an explosion spreads lies on the ground it affects", () => {
+	const { pro, children } = explode({ Spread: "SPCLOUDK", APFlags: 0x54 });
+	pro.spawnChild(0, true, { x: 0, y: 0 });
+	const [child] = children;
+	child.area = { getActorByGlobalID: () => null };
+	child.setupZPos();
+	assert.equal(child.getZPos(), 0);
+	const missile = new Projectile({});
+	missile.area = child.area;
+	missile.setupZPos();
+	assert.equal(missile.getZPos(), 50, "a missile still flies");
 });
 
 test("cycles are joined without a first one of a single frame", () => {

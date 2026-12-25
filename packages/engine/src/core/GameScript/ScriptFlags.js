@@ -96,7 +96,8 @@ export const MSO = Object.freeze({
 export const DM = Object.freeze({ LOWER: 1, RAISE: 2, SET: 3 });
 
 /** AttackCore flags (GameScript.h:54–55). */
-export const AC = Object.freeze({ NO_SOUND: 1, RUNNING: 2 });
+// HIDDEN_TARGET is a port addition (HIDDENTARGET-1), see attackCore.
+export const AC = Object.freeze({ NO_SOUND: 1, RUNNING: 2, HIDDEN_TARGET: 4 });
 
 /** SpellCore flags (GameScript.h:58–65). */
 export const SC = Object.freeze({

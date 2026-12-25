@@ -122,11 +122,11 @@ moving targets, and expires an actor-target projectile if the actor
 disappears. `Projectile` is the ported class: explode-on-overlap
 (`CheckTrigger`), the secondary-target AOE pass over every actor in
 radius, cone-shaped areas, area-extension projectiles with their cold
-definitions, and the bam/aoe scale factor (`core/Projectile.js:1068,
+definitions, and the bam/aoe scale factor (`core/Projectile.js:1073,
 :1137, :2134, :2264`). Area-target selection is `SpecialSpell.AreaTarget` (32,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
-`core/GUI/GameControl.js:2529–2533` and `core/GUI/GameControl.js:3000–3002`.
+`core/GUI/GameControl.js:2531–2535` and `core/GUI/GameControl.js:3002–3004`.
 `core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2042`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)

@@ -109,7 +109,7 @@ test("CreateAnimations: PEF_CYCLE rolls a random seq, Aim clamps to the cycle co
 	assert.equal(anims.length, 16, "not PILLAR → oriented animations");
 });
 
-test("DrawTravel: PTF TRANS/BLEND/TRANS_BLEND map to ONE_MINUS_DST/DST/SRC; timestop adds GREY (Projectile.cpp:1930–2020)", () => {
+test("DrawTravel: PTF TRANS/BLEND/both map to ONE_MINUS_DST/DST/SRC (SQUAREDLIGHT-1); timestop adds GREY (Projectile.cpp:1930–2020)", () => {
 	const blits = [];
 	const frame = { Frame: { x: 0, y: 0, w: 4, h: 4 } };
 	const anim = { nextFrame: () => frame, lastFrame: () => frame, animArea: new Region(0, 0, 4, 4) };
@@ -124,7 +124,7 @@ test("DrawTravel: PTF TRANS/BLEND/TRANS_BLEND map to ONE_MINUS_DST/DST/SRC; time
 		bend: 0,
 		state: ProjectileState.TRAVELLING,
 		tint: { r: 255, g: 255, b: 255, a: 255 },
-		travelData: { flags: PTF.TRANS | PTF.BLEND | PTF.TRANS_BLEND, anim: { 0: anim } },
+		travelData: { flags: PTF.TRANS, anim: { 0: anim } },
 		shadowAnim: {},
 		light: null,
 		children: [],
@@ -140,11 +140,21 @@ test("DrawTravel: PTF TRANS/BLEND/TRANS_BLEND map to ONE_MINUS_DST/DST/SRC; time
 		},
 	};
 	const vp = new Region(0, 0, 640, 480);
-	Projectile.prototype.drawTravel.call(ctx, vp, BlitFlags.NONE);
+	for (const [bits, blender] of [
+		[PTF.TRANS, BlitFlags.ONE_MINUS_DST],
+		[PTF.BLEND, BlitFlags.DST],
+		[PTF.TRANS | PTF.BLEND, BlitFlags.SRC],
+		[0, 0],
+	]) {
+		ctx.travelData.flags = bits;
+		Projectile.prototype.drawTravel.call(ctx, vp, BlitFlags.NONE);
+		assert.equal(
+			blits.at(-1).f & BlitFlags.BLEND_MASK,
+			blender,
+			`travel flags ${bits}: one blender`,
+		);
+	}
 	const main = blits.at(-1);
-	assert.ok(main.f & BlitFlags.ONE_MINUS_DST, "PTF.TRANS → ONE_MINUS_DST (:2008)");
-	assert.ok(main.f & BlitFlags.DST, "PTF.BLEND → DST (:2009)");
-	assert.ok(main.f & BlitFlags.SRC, "PTF.TRANS_BLEND → SRC (:2010)");
 	assert.ok(main.f & BlitFlags.GREY, "timestop + !TIMELESS → GREY + lastFrame (:2013–2016)");
 	assert.equal(main.pos.y, 200 - 10, "pos.y -= ZPos before the main blit (:2006)");
 });
@@ -211,8 +221,10 @@ test("drawLine: LINE gets the declared travel blenders, one blit per path node (
 	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
 	assert.equal(blits.length, 2, "one blit per path node (Projectile.cpp:1865–1869)");
 	for (const blit of blits) {
-		assert.ok(blit.f & BlitFlags.ONE_MINUS_DST, "PTF.TRANS reaches the line (:1988–1989)");
-		assert.ok(blit.f & BlitFlags.DST, "PTF.BLEND reaches the line (:1991–1992)");
+		assert.ok(
+			blit.f & BlitFlags.SRC,
+			"both bits reach the line as their one blender (SQUAREDLIGHT-1)",
+		);
 		assert.ok(blit.f & BlitFlags.BLENDED, "draw() still adds BLENDED (:2104)");
 	}
 	assert.deepEqual(

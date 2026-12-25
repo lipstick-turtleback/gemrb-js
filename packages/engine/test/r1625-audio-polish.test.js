@@ -15,7 +15,7 @@ import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 test("r1625 A9: Ambient.getTotalGain wraps mod 2^16 like ieWord (Ambient.cpp:13–21)", () => {
 	const a = new Ambient();
 	a.gain = 0xffff; // ieWord max
-	a.gainVariance = 0xffff; // capped at gain/2 = 32767 internally
+	a.gainVariance = 0x7fff; // the largest: it is signed (AMBIPITCH-1)
 	let sawWrap = false;
 	for (let i = 0; i < 200; i++) {
 		const g = a.getTotalGain();
@@ -39,6 +39,25 @@ test("r1625 A9: Ambient.getTotalPitch wraps mod 2^32 like ieDword (Ambient.cpp:3
 		if (p > 0x80000000) sawWrap = true;
 	}
 	assert.ok(sawWrap, "wrap observed (statistically certain over 200 draws)");
+});
+
+test("AMBIPITCH-1: a variance of -1 is as small as one of 1", () => {
+	const a = new Ambient();
+	a.gain = 60;
+	a.gainVariance = 0xffff;
+	a.pitchVariance = 0xffffffff;
+	const range = (get) => {
+		const drawn = Array.from({ length: 300 }, get);
+		return [Math.min(...drawn), Math.max(...drawn)];
+	};
+	assert.deepEqual(
+		range(() => a.getTotalGain()),
+		[59, 61],
+	);
+	assert.deepEqual(
+		range(() => a.getTotalPitch()),
+		[99, 101],
+	);
 });
 
 // ---------- A8: WAVReader short fmt chunk zero-fills ----------

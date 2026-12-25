@@ -115,3 +115,17 @@ test("r1399 avatar factory floor-miss logs 'Invalid or nonexistent avatar entry'
 	const hit = capture(() => factory(0x10));
 	assert.ok(!hit.lines.some((l) => l.includes("Invalid or nonexistent avatar entry")));
 });
+
+test("STEPCOUNT-1: small folk and the familiar have as many step sounds as BG2:EE ships", async () => {
+	const { UNHARDCODED_BG2EE } = await import("../src/data/unhardcoded/index.js");
+	const rows = new Map(
+		UNHARDCODED_BG2EE["walksnd.2da"]
+			.split("\n")
+			.map((line) => line.trim().split(/\s+/))
+			.filter((f) => f.length === 5)
+			.map(([name, sound, , , count]) => [name, `${sound} ${count}`]),
+	);
+	assert.equal(rows.get("KOBOLD"), "WAL_26 2", "as the xvart and the goblin");
+	assert.equal(rows.get("XVART"), "WAL_26 2");
+	assert.equal(rows.get("FAMILIAR"), "WAL_PS 1");
+});

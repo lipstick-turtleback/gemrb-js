@@ -521,6 +521,8 @@ export class CharAnimations {
 		this.services = services;
 		this.AvatarsRowNum = NO_ROW;
 		this.AvatarTable = [];
+		this.ownCircleSize = 0; // CIRCLE-1
+		this.ellipse = 0;
 		this.ArmorType = 0;
 		this.WeaponType = 0;
 		this.RangedType = 0;
@@ -547,6 +549,8 @@ export class CharAnimations {
 		this.WeaponRef = "";
 		this.OffhandRef = "";
 		this.HelmetRef = "";
+		this.hooded = false;
+		this.armed = false;
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -556,7 +560,22 @@ export class CharAnimations {
 
 	/** GetCircleSize (CharAnimations.cpp:235–239). */
 	getCircleSize() {
+		if (this.ownCircleSize) return this.ownCircleSize;
 		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].CircleSize;
+	}
+
+	/**
+	 * Port deviation (rule 25; CIRCLE-1): the animation's own file gives the circle and the ground of the creature. A size of
+	 * n takes 2n - 1 cells. 0 and 1 stay as they are in the table: these are birds, and pets that do not take a place.
+	 * @param {import("./AnimationFile.js").AnimationLook | null | undefined} look
+	 */
+	setSpace(look) {
+		this.ownCircleSize = 0;
+		this.ellipse = look?.ellipse ?? 0;
+		this.hooded = look?.helmet === false; // Port deviation (rule 25; HOOD-1)
+		this.armed = look?.weapons === false; // Port deviation (rule 25; HIDEWEAPON-1): in the art itself
+		if (look && look.space >= 3 && look.space % 2 && this.getCircleSize() > 1)
+			this.ownCircleSize = (look.space + 1) / 2;
 	}
 
 	/** GetPaletteType (CharAnimations.cpp:242–246). */
@@ -821,10 +840,10 @@ export class CharAnimations {
 				if (this.getSize() === 0) continue;
 				let r = null;
 				if (part === actorPartCount) {
-					if (!this.WeaponRef) continue;
+					if (!this.WeaponRef || this.armed) continue;
 					r = this.getEquipmentResRef(this.WeaponRef, false, newResRef, cycle, equipment); // weapon
 				} else if (part === actorPartCount + 1) {
-					if (!this.OffhandRef) continue;
+					if (!this.OffhandRef || this.armed) continue;
 					if (this.WeaponType === WeaponType.WEAPON_2H) continue;
 					// off-hand: a shield (1H) or the second weapon (2W)
 					r = this.getEquipmentResRef(
@@ -835,7 +854,7 @@ export class CharAnimations {
 						equipment,
 					);
 				} else if (part === actorPartCount + 2) {
-					if (!this.HelmetRef) continue;
+					if (!this.HelmetRef || this.hooded) continue;
 					r = this.getEquipmentResRef(this.HelmetRef, false, newResRef, cycle, equipment); // helmet
 				}
 				newResRef = r.dest;
@@ -999,6 +1018,26 @@ export class CharAnimations {
 	}
 
 	/**
+	 * Port deviation (rule 25; HALFPALETTE-1): the frames of golems, djinn and others come in two halves, G1 and
+	 * G2, with their colors in a different order, so the game has a palette for each (`palette1` and `palette2`
+	 * of its animation INI). Upstream takes the first for all (CharAnimations.cpp:535–543), and a golem that
+	 * strikes, in G2, is a rainbow. Its name for them also misses the ice golem (MFIS) and the burning one (G3).
+	 * @returns {string | null} null when one palette is for all
+	 */
+	halfPalette(base, pal2) {
+		const second =
+			this.getAnimType() === AnimCode.CODE_MIRROR_2 &&
+			/^g2/i.test(this.addVHR2Suffix("", this.stanceID, 0, 0).dest);
+		if (/^MFI[EGS]$/i.test(base)) {
+			if (/^G3$/i.test(pal2)) return `${base}${second ? "G3B" : "G31"}`;
+			const last = `${base}G2B`;
+			return second && this.services.getPalette?.(last) ? last : `${base}${pal2}B`;
+		}
+		const last = `${base}_${pal2[0]}2`;
+		return second && pal2[1] === "1" && this.services.getPalette?.(last) ? last : null;
+	}
+
+	/**
 	 * SetupColors (CharAnimations.cpp:496–583): recolour one part palette — PST colour
 	 * slots, a named palette (avatars PALETTE column, e.g. MBER_BL), or the paperdoll
 	 * gradients from the actor's colours — then apply the RGB colour mods.
@@ -1025,12 +1064,12 @@ export class CharAnimations {
 			// special palettes like MBER_BL (black bear)
 			if (paletteType !== "1") {
 				let ref;
+				const base = this.ResRefBase.slice(0, 4);
+				const pal2 = paletteType.slice(0, 2);
 				if (this.getAnimType() === AnimCode.NINE_FRAMES) {
-					ref = `${this.ResRefBase.slice(0, 4)}_${paletteType.slice(0, 2)}${String.fromCharCode(49 + type)}`;
-				} else if (this.ResRefBase.toUpperCase() === "MFIE") {
-					ref = `${this.ResRefBase.slice(0, 4)}${paletteType.slice(0, 2)}B`; // hack for magic golems
+					ref = `${base}_${pal2}${String.fromCharCode(49 + type)}`;
 				} else {
-					ref = `${this.ResRefBase.slice(0, 4)}_${paletteType.slice(0, 2)}`;
+					ref = this.halfPalette(base, pal2) ?? `${base}_${pal2}`;
 				}
 				this.PaletteResRef[type] = ref;
 				const tmppal = this.services.getPalette?.(ref);

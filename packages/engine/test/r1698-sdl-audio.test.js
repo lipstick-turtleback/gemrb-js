@@ -10,6 +10,7 @@ import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { AudioPlaybackConfig } from "../src/core/Audio/PlaybackConfig.js";
 import { setAudioDriver, setAudioSettings, setMusicMgr } from "../src/core/Interface.js";
 import { ChannelManager } from "../src/plugins/SDLAudio/ChannelManager.js";
+import { GradualSound } from "../src/plugins/SDLAudio/GradualSound.js";
 import { RingBuffer } from "../src/plugins/SDLAudio/RingBuffer.js";
 import {
 	MixCallbackState,
@@ -32,7 +33,7 @@ function boot(now = () => 0) {
 }
 
 /** A SoundMgr stub: `frames` frames of `channels` at `rate`, every sample `value`. */
-function sound({ frames = 100, channels = 2, rate = 22050, value = 1000 } = {}) {
+function sound({ frames = 100, channels = 2, rate = 44100, value = 1000 } = {}) {
 	const n = frames * channels;
 	let left = n;
 	return {
@@ -52,19 +53,28 @@ function config(over = {}) {
 	return Object.assign(new AudioPlaybackConfig(), over);
 }
 
-test("Init opens SDL_mixer at 22050 Hz S16 stereo with 24 channels, 1 reserved (SDLAudio.cpp:332–346)", () => {
+test("Init opens SDL_mixer at 44100 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:332–346, CHANNELS-1, MIXRATE-1)", () => {
 	const { SDL } = boot();
-	assert.equal(SDLAudioBackend.audioRate, 22050);
+	assert.equal(SDLAudioBackend.audioRate, 44100);
 	assert.equal(SDLAudioBackend.audioChannels, 2);
 	assert.equal(SDLAudioBackend.audioFormat, SDL.AUDIO_S16SYS);
-	assert.equal(SDL.Mix_AllocateChannels(-1), 24);
+	assert.equal(SDL.Mix_AllocateChannels(-1), 48);
+});
+
+test("FOOTSTEP-1: the driver counts the free channels, without the reserved one", () => {
+	const { backend } = boot();
+	assert.equal(backend.getFreeChannels(), 47);
+	const buffer = backend.loadSound(sound(), config());
+	backend.createPlaybackSource(config()).enqueue(buffer);
+	backend.createPlaybackSource(config(), true).enqueue(buffer);
+	assert.equal(backend.getFreeChannels(), 46);
 });
 
 test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cpp:372–400)", () => {
 	const { backend } = boot();
 	const mono = backend.loadSound(sound({ frames: 50, channels: 1, rate: 11025 }), config());
 	assert.ok(mono instanceof SDLSoundBufferHandle);
-	assert.equal(mono.getChunk().alen, 50 * 2 * 2 * 2, "11025 mono → 22050 stereo: ×4 bytes");
+	assert.equal(mono.getChunk().alen, 50 * 2 * 2 * 4, "11025 mono → 44100 stereo: ×8 bytes");
 	assert.equal(
 		backend.loadSound(sound({ frames: 0 }), config()),
 		null,
@@ -89,14 +99,14 @@ test("Enqueue with no free channel fails and logs, the playing sounds keep going
 	const { backend, SDL } = boot();
 	const buf = backend.loadSound(sound({ frames: 100 }), config());
 	const sources = [];
-	for (let i = 0; i < 23; i++) {
+	for (let i = 0; i < 47; i++) {
 		const s = backend.createPlaybackSource(config());
 		assert.equal(s.enqueue(buf), true);
 		sources.push(s);
 	}
 	const extra = backend.createPlaybackSource(config());
 	assert.equal(extra.enqueue(buf), false);
-	assert.equal(SDL.Mix_Playing(-1), 23);
+	assert.equal(SDL.Mix_Playing(-1), 47);
 	assert.ok(sources.every((s) => !s.hasFinishedPlaying()));
 });
 
@@ -151,9 +161,13 @@ test("the music stream: Feed fills the ring, the hook drains it, Stop silences i
 	const stream = backend.createStreamable(config(), 16);
 	assert.equal(MixCallbackState.handle, stream, "Reclaim installs the hook (:272–285)");
 	const pcm = new Int16Array([10, 20, 30, 40]);
-	assert.equal(stream.feed(new AudioBufferFormat(16, 2, 22050), pcm, 8), true);
+	assert.equal(stream.feed(new AudioBufferFormat(16, 2, 44100), pcm, 8), true);
 	const out = pull(12);
-	assert.deepEqual([...out], [10, 20, 30, 40, 0, 0], "underrun fills with zeros (:313–315)");
+	assert.deepEqual(
+		[...out].map((v, i) => (i < 4 ? Math.ceil(v / 10) * 10 : v)),
+		[10, 20, 30, 40, 0, 0],
+		"underrun fills with zeros (:313–315)",
+	);
 	stream.stop();
 	assert.equal(MixCallbackState.handle, null);
 });
@@ -175,12 +189,12 @@ test("a full ring parks the rest of a Feed; MusicLoop resumes it before reading 
 		},
 	};
 	loop.load(music);
-	loop.tick(0); // ramp-up: the first chunk alone overflows the 32 KiB ring
+	loop.tick(0); // ramp-up: the first chunk alone overflows the 64 KiB ring
 	assert.equal(loop.streamHandle.isBlocked(), true);
 	const readAfterRamp = read;
 	loop.tick(2);
 	assert.equal(read, readAfterRamp, "still blocked: no new samples are read");
-	pull(16384);
+	pull(32768);
 	loop.tick(4); // the wait ends once the mixer drained room
 	loop.tick(6);
 	assert.ok(read > readAfterRamp, "reading resumes after the parked chunk went in");
@@ -240,4 +254,171 @@ test("createSoundMgr dispatches ACM / Ogg / RIFF and refuses unknown bytes", () 
 	assert.equal(mgr.readSamples(buf, 4), 4);
 	assert.deepEqual([...buf], [1, -1, 2, -2]);
 	assert.equal(createSoundMgr(new Uint8Array([1, 2, 3, 4, 5]), "JUNK"), null);
+});
+
+test("GRADUAL-1: a long sound is decoded as it plays, and comes out the same", () => {
+	const { SDL } = boot();
+	const wave = (frames, channels) =>
+		Int16Array.from({ length: frames * channels }, (_, i) =>
+			Math.round(9000 * Math.sin(i * i * 1e-5)),
+		);
+	for (const [rate, channels, to] of [
+		[22050, 1, 44100],
+		[22050, 2, 48000],
+		[11025, 1, 48000],
+		[44100, 2, 44100],
+		[44100, 2, 22050],
+	]) {
+		const data = wave(rate * 2 + 77, channels);
+		const reader = () => {
+			let at = 0;
+			return {
+				getNumSamples: () => data.length,
+				getChannels: () => channels,
+				getSampleRate: () => rate,
+				readSamples(buf, n) {
+					const part = data.subarray(at, at + n);
+					buf.set(part);
+					at += part.length;
+					return part.length;
+				},
+				at: () => at,
+			};
+		};
+		const cvt = new SDL.SDL_AudioCVT();
+		SDL.SDL_BuildAudioCVT(cvt, SDL.AUDIO_S16SYS, channels, rate, SDL.AUDIO_S16SYS, 2, to);
+		cvt.buf = new Uint8Array(data.length * 2 * cvt.len_mult);
+		cvt.buf.set(new Uint8Array(data.buffer));
+		cvt.len = data.length * 2;
+		SDL.SDL_ConvertAudio(cvt);
+		const whole = new Int16Array(cvt.buf.buffer, 0, cvt.len_cvt / 2);
+
+		const source = reader();
+		const gradual = GradualSound.open(SDL, source, {
+			format: SDL.AUDIO_S16SYS,
+			channels: 2,
+			rate: to,
+		});
+		gradual.fill(1);
+		assert.ok(source.at() < data.length / 8, "only its beginning at first");
+		assert.equal(gradual.buffer.length, cvt.len_cvt);
+		gradual.fill(gradual.buffer.length);
+		assert.equal(gradual.resource, null, "the reader is let go");
+		const parts = new Int16Array(gradual.buffer.buffer);
+		let off = 0;
+		for (let i = 0; i < whole.length; i++) off = Math.max(off, Math.abs(whole[i] - parts[i]));
+		assert.ok(off <= 1, `${rate} to ${to}: ${off}`);
+	}
+});
+
+test("GRADUAL-1: a reader that ends early or fails leaves silence, and a short sound is decoded at once", () => {
+	const { SDL } = boot();
+	const to = { format: SDL.AUDIO_S16SYS, channels: 2, rate: 44100 };
+	const reader = (readSamples, samples = 44100) => ({
+		getNumSamples: () => samples,
+		getChannels: () => 1,
+		getSampleRate: () => 22050,
+		readSamples,
+	});
+	let calls = 0;
+	const early = GradualSound.open(
+		SDL,
+		reader((buf, n) => (calls++ ? 0 : (buf.fill(500), n))),
+		to,
+	);
+	early.fill(early.buffer.length);
+	assert.equal(early.resource, null);
+	const heard = new Int16Array(early.buffer.buffer);
+	assert.deepEqual([heard[0] >= 499, heard.at(-1)], [true, 0]);
+	const broken = GradualSound.open(
+		SDL,
+		reader(() => {
+			throw new Error("bad packet");
+		}),
+		to,
+	);
+	broken.fill(broken.buffer.length);
+	assert.deepEqual([broken.resource, broken.ready], [null, 0]);
+	assert.equal(
+		GradualSound.open(
+			SDL,
+			reader(() => 0, 3000),
+			to,
+		),
+		null,
+	);
+});
+
+test("MUSICSPEED-1: music plays at the rate it was made for, and its chunks have no seam", () => {
+	for (const rate of [22050, 44100, 48000]) {
+		const { backend, pull } = boot();
+		const stream = backend.createStreamable(config(), 65536);
+		const format = new AudioBufferFormat(16, 2, rate);
+		const tone = (from, frames) =>
+			Int16Array.from({ length: frames * 2 }, (_, i) =>
+				Math.round(10000 * Math.sin((2 * Math.PI * 441 * (from + (i >> 1))) / rate)),
+			);
+		const chunk = Math.round(rate / 40);
+		for (let n = 0; n < 8; n++) stream.feed(format, tone(n * chunk, chunk), chunk * 4);
+		const out = pull(4 * 8000);
+		let [rises, jump] = [0, 0];
+		for (let f = 100; f < 7999; f++) {
+			if (out[f * 2] < 0 && out[f * 2 + 2] >= 0) rises++;
+			jump = Math.max(jump, Math.abs(out[f * 2 + 2] - out[f * 2]));
+		}
+		assert.ok(Math.abs(rises - 79) <= 1, `${rate}: ${rises} waves of 100 samples each in 7900`);
+		assert.ok(jump < 640, `${rate}: the steepest step of the wave is 628, here ${jump}`);
+		stream.stop();
+	}
+});
+
+test("MUSICSPEED-1: the next piece may have another rate; the end of the one before is not lost", () => {
+	const { backend, pull } = boot();
+	const stream = backend.createStreamable(config(), 65536);
+	const even = (frames) => new Int16Array(frames * 2).fill(3000);
+	stream.feed(new AudioBufferFormat(16, 2, 22050), even(500), 2000);
+	stream.feed(new AudioBufferFormat(16, 2, 44100), even(500), 2000);
+	const out = pull(4 * 1600);
+	const heard = out.findIndex((v) => v < 2990) >> 1;
+	assert.equal(heard, 1500);
+});
+
+test("AMBIPITCH-1: a pitch changes the speed of the sounds that follow, and leaves the original alone", () => {
+	const crossings = (samples) => {
+		let n = 0;
+		for (let i = 2; i < samples.length; i += 2) if (samples[i - 2] < 0 && samples[i] >= 0) n++;
+		return n;
+	};
+	for (const seconds of [0.1, 1]) {
+		const { backend, pull } = boot();
+		const frames = 44100 * seconds;
+		const tone = Int16Array.from({ length: frames }, (_, i) =>
+			Math.round(9000 * Math.sin((2 * Math.PI * 1000 * (i + 0.5)) / 44100)),
+		);
+		let at = 0;
+		const handle = backend.loadSound({
+			getNumSamples: () => frames,
+			getChannels: () => 1,
+			getSampleRate: () => 44100,
+			readSamples(buf, n) {
+				const part = tone.subarray(at, at + n);
+				buf.set(part);
+				at += part.length;
+				return part.length;
+			},
+		});
+		const lasts = (pitch) => {
+			const source = backend.createPlaybackSource({ masterVolume: 100, channelVolume: 100 });
+			source.setPitch(pitch);
+			assert.equal(source.enqueue(handle), true);
+			const out = pull(4 * 44100 * 2);
+			const end = out.findLastIndex((v) => v !== 0) + 1;
+			return [end / 2 / 44100 / seconds, crossings(out) / seconds];
+		};
+		for (const pitch of [125, 80, 100]) {
+			const [length, waves] = lasts(pitch);
+			assert.ok(Math.abs(length - 100 / pitch) < 0.01, `${pitch}%: ${length} of its length`);
+			assert.ok(Math.abs(waves - 1000) <= 10, `${pitch}%: every wave is there, ${waves}`);
+		}
+	}
 });

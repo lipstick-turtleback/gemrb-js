@@ -66,7 +66,7 @@ are dropped and `..` removes the one before it (never above the root), as the OS
 upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–374`). `openSync` on a directory
 throws ENOENT on every host, as `FileStream::Open` refuses it (`core/Streams/FileStream.cpp:50–67`). Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
-XHR; a file over 4 MiB is read as ranged requests served from the 1 MiB block cache, a smaller
+XHR; a file over 4 MiB is read as ranged requests served from the block cache, a smaller
 one is fetched whole under a 256 MiB LRU byte budget — `maxCacheBytes`, `block-cache.js`'s
 `DEFAULT_BUDGET`; dev server `/game` mount, `/-/ls?long=1` listings; its asynchronous reads use
 `cache: "no-store"`, or a synchronous read of the same file waits 20 s for Chromium's cache, HTTPLOCK-1),
@@ -79,10 +79,10 @@ synchronously and are copied into OPFS in the background (async `open`), so a se
 reads from OPFS. (Synchronous XHR bypasses Service Workers in Chromium — verified — so a SW cannot
 serve these reads; the engine stays on the page.)
 All synchronous web reads go through one page-wide in-memory block cache of the **original files**
-(`platform-web/block-cache.js`, 1 MiB blocks, LRU, 384 MiB budget, keyed per original file — not per
-open, since KEYImporter reopens a BIF for every resource as upstream does). A small file is read whole
-once; a BIF block by block as its resources are needed. EE boot to AR0602 over `/game`:
-5804 engine reads → 84 fetches (76 MB), measured 2026-11-19 (decisions archive, that date).
+(`platform-web/block-cache.js`, 128 KiB blocks, LRU, 384 MiB budget, keyed per original file — not per
+open). A synchronous read holds the frame, so a BIF is read only where its resources are needed:
+missing blocks side by side come in one request, and a file read in order is read ahead, twice as far
+each time, up to 1 MiB (READBLOCK-1).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
 `ImportedFilesystem`
@@ -108,7 +108,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2320`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2341`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
@@ -146,6 +146,12 @@ window state. A missing behaviour is fixed in the proxy, never in the driver.
 The canvas-2D and Pixi drivers that once implemented this native half directly, with a
 host-written input path of their own, were retired in r2324
 ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
+
+### area films (optional)
+
+`openAreaFilm(ref) → { read(moving) → { width, height, pixels } | null, close() } | null`: a repeating WBM film of an area. `read` gives each new
+picture once, as RGBA, and lets the film stand while `moving` is false. A host without a decoder leaves it out, and such water stays dry. The browser's is
+`@grb/platform-web/area-film`. See [map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1).
 
 ### audio
 

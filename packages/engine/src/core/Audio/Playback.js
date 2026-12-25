@@ -22,7 +22,7 @@
 import { getAudioDrv, getAudioSettings, getAudioSpatialMonitor } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
-import { AudioPreset } from "./AudioSettings.js";
+import { AudioPreset, SFXChannel } from "./AudioSettings.js";
 import { AudioBufferCache } from "./BufferCache.js";
 import { AudioPlaybackConfig } from "./PlaybackConfig.js";
 
@@ -70,6 +70,9 @@ export class PlaybackHandle {
 	}
 }
 
+/** So many channels of the driver stay free of footsteps (FOOTSTEP-1); SDL's has 47 for all sounds. */
+const CHANNELS_KEPT_FROM_STEPS = 32;
+
 /** AudioPlayback (Playback.h:40–57, Playback.cpp).
  * @param {string[]} defaultSounds defaultSoundsRes (Playback.h:55, gamedata->defaultSounds)
  * @param {{ loadSoundResource?: (ref: string) => any, currentAreaName?: () => string, spatialMonitor?: any }} [services] gamedata SoundMgr load + area/game DI seams */
@@ -105,6 +108,14 @@ export class AudioPlayback {
 
 	/** Play(resource, preset, channel, point) (Playback.cpp:83–87). */
 	playAt(resource, preset, channel, point) {
+		// Port addition (FOOTSTEP-1): a crowd on the move would take every channel, and a blow or a spell be refused
+		if (channel === SFXChannel.WALK_CHAR || channel === SFXChannel.WALK_MONSTER) {
+			const free = getAudioDrv()?.getFreeChannels?.() ?? Number.POSITIVE_INFINITY;
+			if (free < CHANNELS_KEPT_FROM_STEPS) {
+				Log(LogLevel.DEBUG, "AudioPlayback", `Step "${resource}" left out: ${free} channels free`);
+				return null;
+			}
+		}
 		const settings = getAudioSettings();
 		const config =
 			preset === AudioPreset.SPATIAL_VOICE

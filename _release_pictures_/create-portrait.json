@@ -108,5 +108,8 @@
 			}
 		}
 	],
-	"log": []
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEL'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEM'."
+	]
 }

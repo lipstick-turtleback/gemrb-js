@@ -33,7 +33,7 @@ The [byte fixtures](../../../tests/resources/spl-format.test.js) write one disti
 
 V1 occupies 114 bytes, V2 occupies 130. In V2 move the two flag bits by computing (flags OR ((flags >> 8) AND 0xc0)) AND 0xffff3fff. For V1 with flag 0x40 read the low bytes at 0x28 and 0x2c as time per level and constant. Otherwise both V1 values are zero. With SPELLBOOKICONHACK and a nonempty icon, replace the last character with lowercase c. The icon hack is SPLImporter.cpp:109–113; the V2 tail, the flag move and both V1 duration paths are :131–149.
 
-The casting graphics index selects a cgtable.2da row. Columns 0, 1 and 2 provide glow resource, signed sound number and hit resource. Star resources become empty. A casting-graphics index past the table returns −1 before either flag is read; the byte fixtures' three-row table and index 3 pin that boundary. With both CASTING_SOUNDS flags off or only the first on, use the number directly. With both on OR it with 0x100. With only CASTING_SOUNDS2 on return −1 (SPLImporter.cpp:17–62).
+The casting graphics index selects a cgtable.2da row. Columns 0, 1 and 2 provide glow resource, signed sound number and hit resource. Star resources become empty. A casting-graphics index past the table returns −1 before either flag is read; the byte fixtures' three-row table and index 3 pin that boundary. With both CASTING_SOUNDS flags off or only the first on, use the number directly. With both on OR it with 0x100. With only CASTING_SOUNDS2 on return −1 (SPLImporter.cpp:17–62). Port deviation (NOCASTSOUND-1): a star in column 1 is −1, no sound; upstream reads it as sound 0 and asks for CHA_MM00, which BG2:EE does not have.
 
 ## Ability table and feature ranges
 

@@ -168,47 +168,60 @@ their shadows let the ground through, as
 [this screenshot of the original](../../../../_original_game_screenshots_/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
 shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration can still set it.
 
+## Creature looks from the animation's file
+
+Port addition (rule 25; ANIMLOOK-1): `readAnimationLook` in `core/AnimationFile.js` takes from the INI file of a creature's animation
+(IESDP, `ini_anim`) what upstream does not know or guesses from the tables of the older games:
+
+| Key                       | Use                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `translucent`             | half of what is behind shows through: air elementals, mists, ghosts, jellies. NearInfinity shows the same half (`CreatureInfo.java`, 128), and there as here a creature's own value wins |
+| `light_source`            | day, night and shadows leave the colors alone: fire elementals and some golems, celestials                                                                                               |
+| `brightest`               | the picture adds its light (`ONE_MINUS_DST`): a vampire's mist                                                                                                                           |
+| `detected_by_infravision` | whether infravision colors it red; without the key, the flag of `avatars.2da` tells                                                                                                      |
+| `color_blood`             | the color of its blood, else `bloodclr.2da`. 29 animations had another one there                                                                                                         |
+| `color_chunks`            | 255: never torn to pieces, whatever the blow. So it is with dragons, elementals and 100 more                                                                                             |
+
+**Circles.** `ellipse` is half the width of a creature's circle in pixels, `personal_space` the width of the ground it takes in cells of the search
+map. Upstream has one size for both, `avatars.2da`'s: size 2 means 16 pixels and 3 cells, 3 means 32 and 5. That suits most, but 24 and 72
+pixels do not exist there, and basilisks and great elementals had the size of a man. Port deviation (rule 25; CIRCLE-1): `CharAnimations.setSpace`
+takes both numbers from the file. Birds and pets keep the table's size of 0 and 1, which also tells that they take no place. Test: [`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js).
+
 ## Creature edges
 
-Five switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
+Outlines and a glow (owner request; not in GemRB). `apps/game/index.html` says how each switch starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters.
-- **Finer creatures** (Settings, off at first) draws their frames at twice the size, with or without soft edges.
-- **Creature glow** (same place, off at first) puts a soft light around the living: green for
-  friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
-  dims that circle (`Selectable.cpp:48`). While Tab is held the glow shows with the switch off too, together with
+- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line in three places (merged into one switch 2026-12-25):
+  - along the edge of every creature, the dead included, over the seam between the drawn frame and the ground;
+  - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
+    set of clothes in 2 to 10 ms;
+  - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
+    creatures, it made the shaft of a halberd visibly thinner. It hardly shows on the nearly black slots, and
+    clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
+- **Finer windows and creatures** (Settings, on at first) draws the frames of creatures at twice the size.
+- **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
+  enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
-  (`GameControl.tabReveal`, [Tab](../interface/interaction.md)).
-- **Creature outline** (same place, on at first) draws a thin dark line along the edge of every creature, the dead
-  included, over the seam between the drawn frame and the ground.
-- **Foot circles** (same place, off at first) shows or hides the circles on the ground. The mark on whoever is
+  (`GameControl.tabReveal`, [Tab](../interface/interaction.md)). It had a switch until 2026-12-25.
+- **Foot circles** (Settings › GUI tweaks, off at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 
 `apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and `Actor.drawCircle`, and names a `COPY_STYLE`
 for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
 Everything else on the screen is drawn as before.
 
-Soft edges, in the shader (`COPY_STYLE.SOFT`):
+A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: finer creatures have a
+smooth rim of their own, and the outline covers the seam.
 
-- It weighs the 25 texels around a point, near ones most. The share that belongs to the creature is a half on
-  its outline, so following that half turns a staircase into a slope. The rim is about one screen pixel soft.
-- An outline has the creature on one side only. A spear or a chain has nothing on both sides and would fade
-  away. The shader compares how far the share leans to one side and leaves thin parts as they are.
-- Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
-  texels, which draws a dark fringe.
-- Dragons are drawn in several pieces that meet edge to edge, and a piece that fades at its border leaves a line
-  across the body. So where the frames of a creature meet and none overlap (`inPieces`), each goes on past its border like its
-  outermost texels (`COPY_STYLE.PIECE`). The xBR rules below do the same.
-- With **Sharp text and lines** or **Finer creatures** on there are four real pixels for each texel and the outline
-  becomes truly smooth. Without them there is one, so the steps get softer but stay; the difference is slight.
+A dragon is drawn in several pieces that meet edge to edge. Where the frames of a creature meet and none overlap
+(`inPieces`), the xBR rules below let each piece go on past its border, or a line would show across the body.
 
-Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
 
-- The switch is its own (`apps/game/detail.js`; owner request 2026-12-24). It asks for two real pixels each way as
-  **Sharp text and lines** does, and either one works without the other and at once. Whoever had the enlarged frames
-  before, through soft edges and sharp text together, keeps them.
-
+- The switch (`apps/game/detail.js`) asks for two real pixels each way as **Sharp text and lines** does, and either one works
+  without the other and at once. Windows and creatures had a switch each until 2026-12-25; whoever had one of them off starts with
+  both off.
 - Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
   enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
 - The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried five
@@ -222,16 +235,16 @@ Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js
 - Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
   alike it lets the shading flow on instead of breaking into bands.
 - The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
-  and clicks stay the engine's. The soft rim above is then drawn from the twin.
-  Without soft edges the twin shows its own half clear rim (`COPY_STYLE.RIM`).
+  and clicks stay the engine's.
+  The twin shows its own half clear rim (`COPY_STYLE.RIM`).
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
-- The game never waits for the graphics card. A frame is handed over, and its result is taken in one to three
-  drawn pictures later. Reading it back at once used to hold up a tenth of all frames in a fight.
+- The game never waits for the graphics card: [a thread of its own](#a-thread-of-its-own) does. A frame is handed over, and its
+  result is taken in one to three drawn pictures later.
 - So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
   until its twin arrives, for about a twentieth of a second.
-- Twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
+- Taking in twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
   only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
   comes into view does not stop the game.
 - With one real pixel for each of the game's there is no room for a twin, and none is made.
@@ -275,7 +288,7 @@ draw as usual.
 
 ## Window art
 
-With **Finer windows** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?finewindows=0`) the art of the
+With **Finer windows and creatures** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
 windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
@@ -291,6 +304,10 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
 - Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
   used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
+- A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
+  (`fitting`). So the detail that the slot had no room for comes back: belt holes, rivets, buckles.
+- The shaders are prepared while the game runs. Asking for them at once held the page for up to 1.2 seconds the first time;
+  now no step takes longer than 6 ms, and pictures stand in line until the shaders are there.
 
 The networks were compared on four real windows, halved and enlarged again. Higher is closer to the original; an edge error is
 better when lower:
@@ -304,6 +321,78 @@ better when lower:
 | Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
 | **Anime4K CNN L**            | **29.25**      | **10.79**  | smooth curves, the grain of the stone stays             |
 | Anime4K CNN UL               | 29.44          | 10.48      | looks the same at nearly four times the size            |
+
+### Icons
+
+**Finer icons and paperdolls** (Settings, on at first; owner request 2026-12-25; not in GemRB; `?fineicons=0`) draws item and spell icons
+with the largest network, `Anime4K_Upscale_CNN_x2_UL` (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve values, and a
+last one that looks back at five of them. Without it, **Finer windows and creatures** enlarges icons with the smaller network.
+
+- An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
+  `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
+  Portraits and the drawn symbols of the action bar are not.
+- So is the figure of the inventory and the color pages, with its armor, weapon, shield and helmet, and the large picture of an item, on a
+  button of any size (owner request 2026-12-25). In BG2:EE these are BAMs; its 196 PLT files are empty.
+- The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
+  one by one, they left a step in the shading where they meet, across a shield for example.
+- It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
+  (85 to 100 ms). All of it happens in [a thread of its own](#a-thread-of-its-own).
+- Its results match the original program's to 1 of 255.
+
+Measured on 25 item and 10 spell icons, halved and enlarged again:
+
+| Network            | Closeness (dB) | Edge error | Detail kept |
+| ------------------ | -------------- | ---------- | ----------- |
+| plain smoothing    | 25.79          | 16.29      | 55%         |
+| ESRGAN medium      | 26.30          | 16.29      | 66%         |
+| ESRGAN thick       | 26.69          | 15.40      | 65%         |
+| Anime4K GAN M      | 26.91          | 16.83      | 104%        |
+| Anime4K CNN L      | 27.68          | 15.06      | 83%         |
+| **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
+
+### A thread of its own
+
+Creature frames, window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
+the ground under a figure, the xBR outline, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
+
+- Reading a finished picture back is the reason (TWINWAIT-1). It asks the browser's graphics process, which first does all that is
+  queued there, the game's own frame included. That held up the game for 7 to 16 ms even when the picture was long ready.
+- The page (`scale-client.js`) sends the pixels and asks the answer for a picture each time it draws; until then it shows the
+  original. The worker (`scale-host.js`) looks every 4 ms at what is ready.
+- Without a worker creatures are enlarged by the xBR rules on the page, and windows and icons stay as they are. The log says why.
+- Longest frame when a window is opened for the first time (Apple M4, 2732×1608): inventory 165 to 77 ms, spell book 149 to 28 ms.
+  In 40 seconds of the red dragon's fight, frames over 8 ms went from nine to one, and over 16 ms from three to none.
+
+### Kept between visits
+
+Every enlarged picture is also kept in the browser (`apps/game/twin-store.js`; owner request 2026-12-25), so each is made only
+once: window art up to 96 MB, icons 32 MB, creature frames 128 MB, each in a database of its own (`grb-twins-…`).
+
+- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
+  given to `remembering` goes up, and older pictures are no longer found.
+- They are packed. The first minutes of a game took 10 MB for windows; 23 icons took 171 KB, and a creature frame takes 5 KB.
+- The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
+- At most 200 pictures wait to be written. Any more are made again next time.
+- When the browser refuses, the log says so once and everything is made anew on each visit.
+
+### First opening
+
+Port addition, host only (`apps/game/window-warmup.js`). The engine loads a window's art when the window
+opens, as upstream does, and keeps it. In the browser the first opening waited for about 25 blocks of the game's
+files and their decoding. After a game has started, the host asks the same loaders for the art of the seven windows
+behind the keys, for the slot pictures and for the icons of what the party carries: one piece per idle moment, only when
+the browser promises 6 ms, 150 ms apart. The names come from the CHU files and the slot table. A window opened before its
+turn loads as ever. Safari has no idle callbacks and keeps the old way.
+
+The longest frame on the first press, in ms (Apple M4, 1366×768 at double density):
+
+| Window    | Before | After |
+| --------- | ------ | ----- |
+| Inventory | 206    | 56    |
+| Record    | 147    | 55    |
+| Journal   | 70     | 24    |
+| Map       | 50     | 17    |
+| Mage book | 36     | 11    |
 
 ## Fine circles and outlines
 
@@ -354,7 +443,7 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
   initializers. WebGL1 is not supported.
 - **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
-  With sharp text or finer creatures on, each game pixel is a block of four, and a filter that looks for edges
+  With one of the three finer switches on, each game pixel is a block of four, and a filter that looks for edges
   found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and a neural network took four
   times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
   differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
@@ -440,6 +529,7 @@ renderer: one interleaved vertex upload per flush from an 8-buffer ring, GL stat
 changes, and no per-copy allocations in `SDL_RenderCopyEx` (r2181). Fog cells, raw geometry, visibility
 rays and palette copies no longer allocate per cell, vertex or sample (r2190), and a `Palette` is one
 1024-byte r g b a block as upstream's `std::array<Color, 256>` is, so a palette copy is one block copy (r2186).
+A drawing with another palette (`Video::BlitGameSpriteWithPalette`, `Video.cpp:204–215`) copies none: it borrows that palette for one blit (`Sprite2D.borrowPalette`, PALBORROW-1).
 The blit path keeps upstream's stack values as reused driver-owned rects (r2187). A frozen world frame
 allocates about 0.39 MB, down from 3.0 MB, and live churn fell from about 100 to 36 MB/s; the p95 frame time
 did not change. Measurements are in the

@@ -37,6 +37,8 @@ Read eight signature bytes. All three paths converge at an uncompressed BIFF hea
 
 GemRB `plugins/BIFImporter/BIFImporter.cpp:26–135` (DecompressBIFC, DecompressBIF, OpenArchive) uses output position for chunk progress. The [JS byte reader](../../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js) also checks decoded chunk lengths and refuses zero progress. Preserve that distinction when diagnosing corrupt files. The table reader and plugin API have different failure surfaces.
 
+Upstream opens an archive and reads its directory again for every resource (`KEYImporter.cpp:230–236`). The port keeps the opened archive, one per file the key names, and a large resource still gets a stream of its own (`SlicedStream.cpp:82–99`). A start of the engine opens 15 archives instead of 307 (ARCHIVE-1). An archive that would not open is tried again, and logged again, at the next request.
+
 | Structure                            | Byte layout                                                                                                 |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | BIFF header, 20 bytes                | 0 signature byte[8], 8 ordinary count F u32, 12 tileset count T u32, 16 directory offset D u32              |

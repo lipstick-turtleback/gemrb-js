@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";
+import * as pixels from "../src/SDL_pixels.js";
 
 function setup(w = 8, h = 8) {
 	const errors = [];
@@ -363,4 +364,83 @@ test("SDL_RenderGeometryRaw honours byte strides of interleaved arrays", () => {
 	assert.equal(SDL.SDL_RenderGeometryRaw(r, null, xy, 12, color, 8, null, 0, 3, null, 0, 0), 0);
 	assert.deepEqual(read(0, 0), [255, 0, 0, 255]);
 	assert.equal(SDL.SDL_RenderGeometryRaw(r, null, xy, 6, color, 8, null, 0, 3, null, 0, 0), -1);
+});
+
+test("PIXELWORDS-1: whole pictures convert as SDL_GetRGBA and SDL_MapRGBA do each pixel, in every format", () => {
+	let seed = 3;
+	const next = (n) => {
+		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+		return (seed >>> 8) % n;
+	};
+	const names = ["INDEX8", "RGB555", "RGB888", "BGR888", "ARGB8888", "RGBA8888", "ABGR8888"];
+	for (const name of [...names, "BGRA8888", "RGB24", "BGR24"]) {
+		const fmt = new pixels.SDL_PixelFormat(pixels[`SDL_PIXELFORMAT_${name}`]);
+		if (fmt.palette)
+			fmt.palette.colors = Array.from({ length: 200 }, (_, i) => ({
+				r: next(256),
+				g: next(256),
+				b: next(256),
+				...(i % 3 && { a: next(256) }),
+			}));
+		const bpp = fmt.BytesPerPixel;
+		for (const [w, h, gap, start] of [
+			[31, 17, 0, 0],
+			[20, 20, 4, 0],
+			[20, 20, 3, 1], // off the word borders
+			[3, 2, 0, 0],
+		]) {
+			const pitch = w * bpp + gap;
+			const bytes = Uint8Array.from({ length: start + pitch * h }, () => next(256)).subarray(start);
+			for (const key of [-1, pixels.readPacked(bytes, 0, bpp)]) {
+				const rgba = pixels.decodeToRGBA(bytes, pitch, fmt, w, h, key);
+				const back = new Uint8Array(pitch * h);
+				if (!fmt.palette) pixels.encodeFromRGBA(rgba, w, h, fmt, back, pitch);
+				for (let y = 0; y < h; y++)
+					for (let x = 0; x < w; x++) {
+						const px = pixels.readPacked(bytes, y * pitch + x * bpp, bpp);
+						const c = px === key ? { r: 0, g: 0, b: 0, a: 0 } : pixels.SDL_GetRGBA(px, fmt);
+						const at = (y * w + x) * 4;
+						assert.deepEqual([...rgba.subarray(at, at + 4)], [c.r, c.g, c.b, c.a], name);
+						if (!fmt.palette)
+							assert.equal(
+								pixels.readPacked(back, y * pitch + x * bpp, bpp),
+								pixels.SDL_MapRGBA(fmt, c.r, c.g, c.b, c.a),
+								name,
+							);
+					}
+			}
+		}
+	}
+});
+
+test("TEXFORMAT-1: a texture keeps the byte order of its surface, and new pixels in that order keep their colors", () => {
+	const { SDL, r, read } = setup();
+	const pictures = {
+		ABGR8888: [
+			[200, 100, 50, 255],
+			[1, 2, 3, 255],
+		],
+		ARGB8888: [
+			[50, 100, 200, 255],
+			[3, 2, 1, 255],
+		],
+	};
+	for (const [name, [first, then]] of Object.entries(pictures)) {
+		const format = SDL[`SDL_PIXELFORMAT_${name}`];
+		const surface = SDL.SDL_CreateRGBSurfaceWithFormat(0, 1, 1, 32, format);
+		surface.pixels.set(first);
+		const texture = SDL.SDL_CreateTextureFromSurface(r, surface);
+		assert.equal(SDL.SDL_QueryTexture(texture).format, format);
+		const shows = (color) => {
+			SDL.SDL_RenderCopy(r, texture, null, { x: 0, y: 0, w: 1, h: 1 });
+			assert.deepEqual(read(0, 0), color, name);
+		};
+		shows([200, 100, 50, 255]);
+		surface.pixels.set(then);
+		SDL.SDL_UpdateTexture(texture, null, surface.pixels, surface.pitch);
+		shows([1, 2, 3, 255]);
+	}
+	const plain = SDL.SDL_CreateRGBSurfaceWithFormat(0, 1, 1, 32, SDL.SDL_PIXELFORMAT_BGR888);
+	const texture = SDL.SDL_CreateTextureFromSurface(r, plain);
+	assert.equal(SDL.SDL_QueryTexture(texture).format, SDL.SDL_PIXELFORMAT_RGB888, "no such texture");
 });

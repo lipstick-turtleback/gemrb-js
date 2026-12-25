@@ -192,7 +192,6 @@ test("RefreshEffects: fresh-out-of-chargen adds the CON bonus", () => {
 
 test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2785)", () => {
 	const [a] = fxActor({}, { [IE.IE_EA]: IE.EA_CHARMED });
-	a.objects.LastAttacker = 42;
 	// a live "State:Charmed" effect with param2 == 1 is what gets removed
 	const charm = fx({
 		Opcode: 5,
@@ -210,10 +209,10 @@ test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2785)"
 	reg.init({ 5: "State:Charmed" });
 	a.services.resolveEffect = (r) => reg.resolveEffect(r);
 	a.fxqueue.services = { ...a.fxqueue.services, resolveEffect: (r) => reg.resolveEffect(r) };
-	// attacker at global 42 is good (EA <= EA_GOODCUTOFF)
-	const attacker = { getStat: (s) => (s === IE.IE_EA ? 10 : 0) };
+	// a party member attacks: the record is made by the attack itself (LASTATTACKER-1)
+	const attacker = { getStat: (s) => (s === IE.IE_EA ? IE.EA_PC : 0), getGlobalID: () => 42 };
 	a.services.gameActorByGlobalID = (id) => (id === 42 ? attacker : null);
-	a.triggers.push({ triggerID: TRIGGER.attackedby, param1: 42, flags: 0 });
+	a.attackedBy(attacker);
 	a.refreshEffects(false, [...a.BaseStats]);
 	assert.equal(a.getStat(IE.IE_EA), IE.EA_ENEMY, "reverted to hostile");
 	// RemoveEffect erases from the queue (Actor.cpp:2802 → EffectQueue.cpp:418),

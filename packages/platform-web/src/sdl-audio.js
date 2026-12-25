@@ -5,12 +5,9 @@
 // SDL2's own Emscripten backend (SDL_emscriptenaudio.c): the device callback (SDL_mixer's
 // mix_channels) runs on the page thread inside onaudioprocess.
 //
-// - Rate: the context is created at 22050 Hz, the rate SDLAudio asks for
-//   (Mix_OpenAudio(22050, …), SDLAudio.cpp:336). The browser resamples to the hardware.
-//   This matters: SDLAudio's stream Feed resizes its converted chunk to
-//   `length * cvt.len_ratio` (SDLAudio.cpp:240). At any other device rate that can be a
-//   fractional frame, which misaligns the music ring by a byte. A browser that refuses
-//   22050 gets its default rate, and SDL then converts (logged).
+// - Rate: the context is created at 44100 Hz, the rate SDLAudio asks for (MIXRATE-1; upstream has 22050,
+//   SDLAudio.cpp:336). The browser resamples to the hardware. A browser that refuses it gets its default rate,
+//   and SDL then converts to that (logged).
 // - Volume: one output gain after the mixer, the owner's default of 25% (a host volume
 //   like the OS mixer, outside GemRB's own volume law).
 // - Autoplay: a context starts suspended until a user gesture. `resume()` is the host's
@@ -24,8 +21,8 @@ import { createSDL } from "@grb/sdl";
 
 /** Owner default: sounds play at 25% host volume. */
 export const DEFAULT_MASTER_VOLUME = 0.25;
-/** The rate SDLAudio opens the mixer at (SDLAudio.cpp:336). */
-export const SDL_AUDIO_RATE = 22050;
+/** The rate SDLAudio opens the mixer at (MIXRATE-1). */
+export const SDL_AUDIO_RATE = 44100;
 
 /** ScriptProcessorNode sizes are powers of two in [256, 16384]. */
 function processorSize(samples) {

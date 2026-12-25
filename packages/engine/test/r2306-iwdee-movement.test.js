@@ -6,10 +6,10 @@ import test from "node:test";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { bootEngine, createAnimationRateLookup } from "../src/boot.js";
-import { UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
+import { UNHARDCODED_BG2EE, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
 import { IE } from "../src/includes/ie_stats.js";
 
-test("IWE-8: only the stock iwdee table yields to animation INIs, including zero", () => {
+test("IWE-8: only the stock table yields to animation INIs, including zero", () => {
 	let reads = 0;
 	const scheduler = {
 		getTextSync(ref) {
@@ -21,8 +21,11 @@ test("IWE-8: only the stock iwdee table yields to animation INIs, including zero
 			return "";
 		},
 	};
-	assert.equal(createAnimationRateLookup("bg2ee", scheduler), null);
+	assert.equal(createAnimationRateLookup("bg2ee", { getTextSync: () => "custom" }), null);
+	assert.equal(createAnimationRateLookup("bg2ee", scheduler)(10), 0, "WALKRATE-1");
+	assert.equal(createAnimationRateLookup("bgee", scheduler), null);
 	assert.equal(createAnimationRateLookup("iwdee", { getTextSync: () => "custom" }), null);
+	reads = 0;
 	const lookup = createAnimationRateLookup("iwdee", scheduler);
 	assert.equal(lookup(10), 0);
 	assert.equal(lookup(10), 0);
@@ -58,6 +61,33 @@ test("IWE-8: loaded creatures use their own EE rate and recompute walk speed", {
 		assert.equal(actor.getBase(IE.IE_MOVEMENTRATE), rate, name);
 		actor.setAnimationID(id);
 		assert.equal(actor.getBase(IE.IE_MOVEMENTRATE), rate, name);
+		assert.equal(actor.walkScale, rate ? Math.floor(1500 / rate) : 0, name);
+	}
+});
+
+const bg2ee = decodeURIComponent(
+	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+);
+test("WALKRATE-1: BG2:EE creatures walk as fast as their animation file says", {
+	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(bg2ee + "chitin.key"),
+}, async () => {
+	const { gameData, scheduler } = await bootEngine({
+		filesystem: new NodeFilesystem(bg2ee),
+		compression: nodeCompression,
+		config: { gamePath: bg2ee },
+		logger: { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 },
+	});
+	assert.equal(scheduler.getTextSync("MOVERATE", 0x3f4), UNHARDCODED_BG2EE["moverate.2da"]);
+	for (const [name, rate, before] of [
+		["ARVAL", 9, "10, the pictures of a walk"],
+		["SPIDGI01", 5, "8, the older games' table"],
+		["JELLMU", 2, "13"],
+		["BATFORM1", 9, "40"],
+		["PHEAS01", 9, "2"],
+		["COPCUST1", 0, "44, for one who only sits"],
+	]) {
+		const actor = gameData.getCreature(name);
+		assert.equal(actor.getBase(IE.IE_MOVEMENTRATE), rate, `${name}, was ${before}`);
 		assert.equal(actor.walkScale, rate ? Math.floor(1500 / rate) : 0, name);
 	}
 });

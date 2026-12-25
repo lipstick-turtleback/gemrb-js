@@ -1,0 +1,209 @@
+// Enlarged pictures kept in the browser between visits, so that each is made only once
+// (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md § Kept between visits).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/** Pictures that may wait to be written. More come at once only when a fight begins; the rest is made again. */
+const WAITING = 200;
+/** The time of the last use is written again after this long: the oldest pictures go first. */
+const DAY = 86_400_000;
+
+/**
+ * A name for what a picture shows, long enough that no two pictures share it: four 32-bit numbers, each
+ * mixed the way of MurmurHash3 (Austin Appleby, public domain) with multipliers of its own.
+ */
+export function fingerprint(rgba) {
+	const aligned = rgba.byteOffset % 4 === 0 ? rgba : rgba.slice();
+	const words = new Uint32Array(aligned.buffer, aligned.byteOffset, aligned.length >> 2);
+	const lane = (seed, first, second) => {
+		let sum = seed;
+		for (let i = 0; i < words.length; i++) {
+			let v = Math.imul(words[i], first);
+			v = Math.imul((v << 15) | (v >>> 17), second);
+			sum ^= v;
+			sum = (Math.imul((sum << 13) | (sum >>> 19), 5) + 0xe6546b64) | 0;
+		}
+		sum ^= words.length;
+		sum = Math.imul(sum ^ (sum >>> 16), 0x85ebca6b);
+		sum = Math.imul(sum ^ (sum >>> 13), 0xc2b2ae35);
+		return ((sum ^ (sum >>> 16)) >>> 0).toString(36);
+	};
+	return [
+		lane(1, 0xcc9e2d51, 0x1b873593),
+		lane(2, 0x239b961b, 0xab0e9789),
+		lane(3, 0x38b34ae5, 0xa1e38b93),
+		lane(4, 0x9e3779b1, 0x85ebca77),
+	].join(".");
+}
+
+const through = (bytes, stream) =>
+	new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+const pack = (bytes) => through(bytes, new CompressionStream("deflate-raw"));
+const unpack = async (bytes) =>
+	new Uint8Array(await through(bytes, new DecompressionStream("deflate-raw")));
+
+/** The browser's database as the store below uses it: what is there, one picture, and a change. */
+export function openDisk(name) {
+	const asked = (request) =>
+		new Promise((resolve, reject) => {
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+	const opening = indexedDB.open(name, 1);
+	opening.onupgradeneeded = () => {
+		opening.result.createObjectStore("pictures");
+		opening.result.createObjectStore("list", { keyPath: "key" });
+	};
+	const db = asked(opening);
+	return {
+		list: async () => asked((await db).transaction("list").objectStore("list").getAll()),
+		read: async (key) => asked((await db).transaction("pictures").objectStore("pictures").get(key)),
+		async change({ entries, bytes, gone }) {
+			const change = (await db).transaction(["pictures", "list"], "readwrite");
+			const [pictures, list] = ["pictures", "list"].map((store) => change.objectStore(store));
+			for (const [key, value] of bytes) pictures.put(value, key);
+			for (const entry of entries) list.put(entry);
+			for (const key of gone) {
+				pictures.delete(key);
+				list.delete(key);
+			}
+			await new Promise((resolve, reject) => {
+				change.oncomplete = () => resolve();
+				change.onabort = () => reject(change.error);
+			});
+		},
+	};
+}
+
+/**
+ * Keep up to `limit` bytes; the pictures not used for longest go first. When the browser refuses, `log`
+ * hears why, once, and pictures are made again on every visit.
+ * @param {() => {list: Function, read: Function, change: Function}} open openDisk, or a stand-in
+ */
+export function createTwinStore(open, limit, log, now = Date.now) {
+	const known = new Map(); // key → { key, size, used }
+	const waiting = new Map(); // key → pixels to be written
+	let total = 0;
+	let disk = null;
+	let state = "closed";
+	let writing = null;
+	/** Give up for this visit. @returns {boolean} the first time, when the reason is worth a line */
+	const refuse = () => {
+		const first = state !== "refused";
+		state = "refused";
+		waiting.clear();
+		return first;
+	};
+	const reason = (error) => error?.message ?? String(error);
+	const opened = (async () => {
+		try {
+			disk = open();
+			for (const entry of await disk.list()) {
+				known.set(entry.key, entry);
+				total += entry.size;
+			}
+			state = "open";
+		} catch (error) {
+			if (refuse()) log(reason(error));
+		}
+	})();
+	/** The keys that have to go to make room. */
+	const surplus = () => {
+		if (total <= limit) return [];
+		const gone = [];
+		for (const { key, size } of [...known.values()].sort((a, b) => a.used - b.used)) {
+			if (total <= limit * 0.9) break;
+			known.delete(key);
+			total -= size;
+			gone.push(key);
+		}
+		return gone;
+	};
+	const write = async () => {
+		// bound: each round takes one picture from a list that holds at most WAITING
+		while (waiting.size && state === "open") {
+			const [key, pixels] = waiting.entries().next().value;
+			const bytes = await pack(pixels);
+			waiting.delete(key);
+			if (known.has(key)) continue;
+			const entry = { key, size: bytes.byteLength, used: now() };
+			known.set(key, entry);
+			total += entry.size;
+			await disk.change({ entries: [entry], bytes: [[key, bytes]], gone: surplus() });
+		}
+	};
+	return {
+		opened,
+		get size() {
+			return total;
+		},
+		/** Resolves when everything is written. */
+		get written() {
+			return writing ?? Promise.resolve();
+		},
+		/** Is it worth asking for? Before the list is read, it may be. */
+		has: (key) => (state === "closed" ? true : state === "open" && known.has(key)),
+		/** @returns {Promise<Uint8Array|null>} */
+		async get(key) {
+			await opened;
+			const entry = known.get(key);
+			if (state !== "open" || !entry) return null;
+			try {
+				const bytes = await disk.read(key);
+				if (!bytes) {
+					known.delete(key); // another page made room
+					total -= entry.size;
+					return null;
+				}
+				if (now() - entry.used > DAY) {
+					entry.used = now();
+					await disk.change({ entries: [entry], bytes: [], gone: [] });
+				}
+				return await unpack(bytes);
+			} catch (error) {
+				if (refuse()) log(reason(error));
+				return null;
+			}
+		},
+		put(key, pixels) {
+			if (state !== "open" || known.has(key) || waiting.size >= WAITING) return;
+			waiting.set(key, pixels);
+			writing ??= write()
+				.catch((error) => {
+					if (refuse()) log(reason(error));
+				})
+				.finally(() => {
+					writing = null;
+				});
+		},
+	};
+}
+
+/**
+ * `scale` with a memory: a picture made on an earlier visit is read, any other is made and written.
+ * @param {string} recipe names how the pictures are made; a new name forgets those made before
+ */
+export function remembering(scale, recipe, store) {
+	return (rgba, w, h, ...rest) => {
+		const key = [recipe, w, h, ...rest, fingerprint(rgba)].join(",");
+		const make = () => {
+			const finish = scale(rgba, w, h, ...rest);
+			return () => {
+				const made = finish();
+				if (made) store.put(key, made);
+				return made;
+			};
+		};
+		if (!store.has(key)) return make();
+		let found;
+		store.get(key).then((pixels) => {
+			found = pixels;
+		});
+		let finish = null;
+		return () => {
+			if (found === undefined) return null;
+			if (found) return found;
+			finish ??= make();
+			return finish();
+		};
+	};
+}

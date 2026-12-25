@@ -50,6 +50,8 @@ export const AreaAnimationFlags = Object.freeze({
 	Mirror: 0x800,
 	Combat: 0x1000,
 	PSTBit14: 0x2000,
+	Film: 0x2000, // Enhanced Editions: BAM names a WBM film (AREAFILM-1)
+	Stenciled: 0x4000, // Enhanced Editions: walls cover the film
 });
 
 /** AreaAnimation (AreaAnimation.h:20–90). */
@@ -58,6 +60,9 @@ export class AreaAnimation {
 		this.getFactoryResource = options.getFactoryResource ?? (() => null);
 		this.getPalette = options.getPalette ?? (() => null);
 		this.timeStruct = options.timeStruct ?? bg2TimeStruct();
+		/** Port addition (AREAFILM-1): (ref) => is there a film of this name, and the film itself. */
+		this.films = options.films ?? null;
+		this.isFilm = false;
 		this._videoDriver = options.videoDriver ?? null;
 
 		this.animation = []; // AreaAnimation.h:46
@@ -104,7 +109,8 @@ export class AreaAnimation {
 		this.startFrameRange = src.startFrameRange;
 		this.skipcycle = src.skipcycle;
 		this.startchance = src.startchance;
-		this.unknown48 = 0; // :27 — reset, not copied
+		// Port deviation (rule 25; AREAFILM-1): :27 resets it, and the next save loses the size of a film
+		this.unknown48 = src.unknown48;
 		this.PaletteRef = src.PaletteRef;
 		this.Name = src.Name;
 		this.BAM = src.BAM;
@@ -115,6 +121,9 @@ export class AreaAnimation {
 
 	/** InitAnimation (AreaAnimation.cpp:51–103). */
 	initAnimation() {
+		// Port addition (AREAFILM-1). PST has another use for the bit, so the film must exist too.
+		this.isFilm = Boolean(this.flags & AreaAnimationFlags.Film && this.films?.has(this.BAM));
+		if (this.isFilm) return;
 		const af = this.getFactoryResource(this.BAM);
 		if (!af) {
 			Log(LogLevel.ERROR, "Map", "Cannot load animation: {}", this.BAM); // AreaAnimation.cpp:55
@@ -166,11 +175,18 @@ export class AreaAnimation {
 
 	/** GetHeight (AreaAnimation.cpp:124–127). */
 	getHeight() {
-		return this.flags & AreaAnimationFlags.Background ? ANI_PRI_BACKGROUND : this.height;
+		if (this.flags & AreaAnimationFlags.Background) return ANI_PRI_BACKGROUND;
+		// a film is placed by its upper corner, and covers who stands in it: it is sorted by its foot (AREAFILM-1)
+		return this.isFilm ? this.height + (this.unknown48 >>> 16) : this.height;
 	}
 
 	/** DrawingRegion (AreaAnimation.cpp:129–142). */
 	drawingRegion() {
+		if (this.isFilm) {
+			// the size on the map; a film is stored smaller
+			const size = this.unknown48;
+			return new Region(this.Pos.x, this.Pos.y, size & 0xffff, size >>> 16);
+		}
 		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
 		let ac = this.animation.length;
 		while (ac--) {
@@ -196,6 +212,16 @@ export class AreaAnimation {
 			flags |= BlitFlags.ALPHA_MOD;
 		} else {
 			tint.a = 255;
+		}
+		if (this.isFilm) {
+			// Port addition (AREAFILM-1): water, mist and light on black, laid over the still water of the map
+			const dst = this.drawingRegion();
+			dst.x -= viewport.x;
+			dst.y -= viewport.y;
+			const moving = bf & BlitFlags.GREY ? false : undefined; // timestop
+			const film = this.films.get(this.BAM);
+			film?.draw(this.videoDriver, dst, flags | BlitFlags.ONE_MINUS_DST, tint, moving);
+			return;
 		}
 		if (this.flags & AreaAnimationFlags.BlendBlack) flags |= BlitFlags.ONE_MINUS_DST;
 		let ac = this.animation.length;

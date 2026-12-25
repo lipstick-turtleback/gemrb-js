@@ -971,7 +971,11 @@ Opcode 141 reads the first column of SHTABLE by row index and creates a
 blended one-shot spell-hit cell
 (`FXOpcodes.cpp:4609–4646`, `GameData.cpp:620–639`). Upstream puts all of them 45 pixels above their position. Port
 deviation (rule 25; SPELLHIT-1): only the plain pictures of rows below 32 get that; a VVC record brings its own height,
-and the later pictures stand on the ground. Parameter1 chooses
+and the later pictures stand on the ground. Upstream's table has no picture for kinds 32, 33, 34 and 37. Port deviation (rule 25;
+HITPUFF-1): `correctHits` in `bg2ee-creatures.js` names them for BG2:EE as IESDP does (`op141-bgee`): a puff in gold, dark
+grey or green, and the white swirl `SHAIR`. The puffs' colors are in the records `SPBOOM1` to `SPBOOM3` alone, so a row that names a
+record and no picture is drawn by that projectile, without effects. In the game's files 38 spells and items use the puffs, among them the
+touch of a ghast and of the mists and what slimes and goblins leave; three use the swirl, among them Clairvoyance. Parameter1 chooses
 the target position when nonzero and the effect point otherwise.
 SPWI402 emits two events for row 38, `SPDIMNDR`. The browser reads its VVC
 frame rate, offsets and phase cycles (`ScriptedAnimation.cpp:192–270`).
@@ -1077,7 +1081,7 @@ queue effect.
 
 `gamedata.castingGlows/castingHits/castingSounds` come from
 `GameData.initCastingGraphics()` (`core/GameData.js`), the port of the SPLImporter
-`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty).
+`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty, for the sound −1).
 Upstream runs it at plugin init only because the table manager is not alive earlier; the
 port runs it on first use, which is the same table read. Pinned by `fxopcodes.test.js`.
 
@@ -1160,7 +1164,7 @@ Three of those rows are dead, and not by accident of the port: rows 16, 17 and 1
 result to `condition` (`:6603`, `:6608`, `:6612`) while the other trigger rows assign to `entry`, and
 the per-frame arm then _overwrites_ `condition` with `entry != nullptr` (`:6653`) — so a stored
 contingency on `Die()`, `Died([ANYONE])` or `TurnedBy([ANYONE])` can never fire, however true the
-trigger is. All three are kept verbatim (the port matches at `handlers.js:4654–4664`); the pin below
+trigger is. All three are kept verbatim (the port matches at `handlers.js:4673–4683`); the pin below
 asserts the silence rather than the intent, so "fixing" it shows up as a failing test.
 
 "Every round" is a **modulo on the caster's own clock**, not a timer: an actor uses
@@ -1177,7 +1181,7 @@ own distance is compared with `WithinPersonalRange`, and a failure displays
 `HCStrings::ContingencyFail` and skips that one spell (`:6678–6687`). `GOTHIT`'s screenshot-worthy
 quirk is in rows 8/9 above: they compute `nearest` and then range-test `actor`, the _selected_ cast
 target, while row 14 tests `nearest`. Both are kept verbatim in the port
-(`plugins/FXOpcodes/handlers.js:4620–4651`), because "fixing" either silently changes when a
+(`plugins/FXOpcodes/handlers.js:4639–4670`), because "fixing" either silently changes when a
 contingency fires.
 
 Op 234 (`:6722–6745`) is the editor trigger, in this order: cutscene mode refuses
@@ -1202,7 +1206,7 @@ The sequencer trio mirrors it with two asymmetries worth knowing:
   `FX_DURATION_JUST_EXPIRED` (`:7217`).
 
 `ContingencyFail`, `ContingencyDupe` and `SequencerDupe` are the three messages this family owns;
-the port keeps all three (`handlers.js:4709`, `:4804`, `:4070`).
+the port keeps all three (`handlers.js:4728`, `:4804`, `:4070`).
 
 [`effects.contingency.test.js`](../../../tests/magic/effects.contingency.test.js) pins the 22
 `COND_*` ids as literals, the `Parameter1` selector, the three HP thresholds with a `maxhp` that
@@ -1294,7 +1298,7 @@ differently numbered `Protection:Spell2` record and number `Protection:Spell3` t
 GemRB binds names to numbers through each game's `effects.ids` (`EffectQueue.cpp:65–119`), so one
 handler serves different ids per game and the same id means different handlers — the port mirrors that
 with per-game tables (`packages/engine/src/data/unhardcoded/{bg2,bg2ee,iwd}.js`), which is also why its
-`handlers.js:3727` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
+`handlers.js:3746` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
 
 What the display half still cannot show headlessly: the text itself. `DisplayStringName` and
 `DisplayConstantStringName` go through the host's message service, so the pin asserts the _decision_
@@ -1323,7 +1327,7 @@ and memorisation go) and **61** an 8-character one (the known entry only). Secon
 
 The shipped data uses arm 0 (977 records), arm 1 (17) and the value 3 (17 records), which is not a
 `case` and therefore falls into `default` — the C++ switch has arms 1 and 2 only, so 3 behaves as 0.
-Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2860–2913`) with one
+Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2861–2914`) with one
 deliberate difference: arm 1 is bounded by `countSpells + 1` and a 1024-attempt ceiling (rule 21),
 because upstream's `do {} while` trusts `HaveSpell` to go false; arm 2 keeps the `0xFFFFFFFF`
 residue. Its comment on that function says "_op 0x93_", which is `Spell:Learn` (147);
@@ -1367,7 +1371,7 @@ then applies two guards that a reader of the opcode table alone would miss:
   phase argument is a lock switch, not a timer: `locked = !phase` (`:8128`), so op 50's explicit **phase
   0 locks the slot** and any later call with a nonzero phase is refused while it is locked (`:8127`),
   whereas the pulse ops pass no phase (`-1`) and so write and unlock. A stored phase past `2 * speed`
-  wraps to 0 (`:8134`). The port comment at `handlers.js:2648` says "unlocks"; the oracle says lock.
+  wraps to 0 (`:8134`). The port comment at `handlers.js:2649` says "unlocks"; the oracle says lock.
 - every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
   and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
   `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
@@ -1432,7 +1436,7 @@ case-insensitive `find` over the install directory returns nothing. `ReadResRefT
 vector stays empty, so on this install **every one of the 1132 records takes the `Unhandled Type` arm and
 no spell-hit animation is ever played**. The opcode is live only on a game that ships the table; that
 divergence is the game's data, not the port's code — the port mirrors the oracle line for line
-(`handlers.js:3100–3132`). A pin can assert the four arms and the spawn arguments with a synthetic table
+(`handlers.js:3107–3151`). A pin can assert the four arms and the spawn arguments with a synthetic table
 (it does, below); it cannot assert the art.
 
 ## A high word read out of `Parameter2` is a logical shift (r2115)

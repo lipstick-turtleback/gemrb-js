@@ -261,7 +261,8 @@ word, **flags dword** (0x34; `ReadEnum` of a `uint32_t` enum), **height i16**
 (0x38; `ieWordSigned`, `ANI_PRI_*` priority bands), transparency word,
 startFrameRange word, startchance byte (0x3e), skipcycle byte (0x3f) — the read
 order is startchance _then_ skipcycle, the struct declares them the other way
-round — palette ResRef(8), unknown dword. Record-relative offsets:
+round — palette ResRef(8), a dword that upstream calls unknown and that is the
+size of a [film](../presentation/map-rendering.md#films-areafilm-1). Record-relative offsets:
 flags 52, height 56, transparency 58, startFrameRange 60.
 
 **The live order is not the file order, and it is not stable across loads.**

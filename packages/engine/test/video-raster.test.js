@@ -4,28 +4,42 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Palette } from "../src/core/Palette.js";
 import { Region } from "../src/core/Region.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { Video } from "../src/core/Video/Video.js";
 
-test("BlitGameSpriteWithPalette: swaps palette then restores", () => {
-	let current = "OLD";
-	const spr = {
-		getPalette: () => current,
-		setPalette: (p) => {
-			current = p;
-		},
-	};
-	let blitted = null;
-	const ctx = {
-		blitGameSprite: (s, p, f) => {
-			blitted = current;
-		},
-	};
-	Video.prototype.blitGameSpriteWithPalette.call(ctx, spr, "NEW", { x: 0, y: 0 }, 0);
-	assert.equal(blitted, "NEW");
-	assert.equal(current, "OLD");
+test("BlitGameSpriteWithPalette: draws with that palette, not with a copy, and gives the own one back (PALBORROW-1)", () => {
+	const own = new Palette();
+	const other = new Palette();
+	for (const [start, wanted] of [
+		[own, other],
+		[own, own],
+		[null, other],
+	]) {
+		const spr = new Sprite2D(
+			new Region(0, 0, 1, 1),
+			new Uint8Array(1),
+			PixelFormat.paletted8Bit(start),
+		);
+		let seen = null;
+		const ctx = {
+			blitGameSprite: () => {
+				seen = spr.getPalette();
+			},
+		};
+		const blit = () =>
+			Video.prototype.blitGameSpriteWithPalette.call(ctx, spr, wanted, { x: 0, y: 0 }, 0);
+		blit();
+		assert.equal(seen, wanted);
+		if (start) assert.equal(spr.getPalette(), start);
+		ctx.blitGameSprite = () => {
+			throw new Error("no texture");
+		};
+		assert.throws(blit, /no texture/);
+		if (start) assert.equal(spr.getPalette(), start, "also after a failure");
+	}
 });
 
 test("DrawRect: delegates to host drawRectImp", () => {

@@ -15,7 +15,14 @@ import {
 	TF_NEGATE,
 } from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
 import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { ScriptRuntime } from "../../../packages/engine/src/index.js";
+import { Point, ScriptRuntime } from "../../../packages/engine/src/index.js";
+
+const scripted = (actionID) => ({
+	actionID,
+	flags: 0,
+	objects: [null, null, null],
+	pointParameter: new Point(0, 0),
+});
 
 /** A sender stub: the two flags Response::Execute touches, plus the queue. */
 function sender() {
@@ -135,7 +142,7 @@ test("a trailing Continue() makes instants immediate in IWD2 only", () => {
 		s.addAction = (action) => viaQueue.push(action.actionID);
 		return { rt, s };
 	};
-	const response = { actions: [{ actionID: 12 }, { actionID: 83 }] };
+	const response = { actions: [scripted(12), scripted(83)] };
 
 	// BG2: the instant is queued behind whatever is running, and the block continues
 	let { rt, s } = mk(false);

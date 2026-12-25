@@ -171,3 +171,33 @@ test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", 
 	// Spell.cpp:125 — SFXChannel::Casting; the port read the undefined `.Casting` (CHU-86).
 	assert.deepEqual(channels, [SFXChannel.CASTING]);
 });
+
+test("NOCASTSOUND-1: a star in cgtable.2da is no casting sound, not sound 0", async () => {
+	const { GameData } = await import("../src/core/GameData.js");
+	const rows = [
+		["*", "*", "*"],
+		["CGInvoca", "6", "*"],
+	];
+	const gameData = Object.assign(Object.create(GameData.prototype), {
+		castingGlows: [],
+		castingSounds: [],
+		castingHits: [],
+		loadTable: () => ({ getRowCount: () => rows.length, queryField: (r, c) => rows[r][c] }),
+	});
+	gameData.initCastingGraphics();
+	assert.deepEqual(gameData.castingSounds, [-1, 6]);
+	const on = { hasFeature: features(GFFlags.CASTING_SOUNDS, GFFlags.CASTING_SOUNDS2) };
+	const played = [];
+	const queue = {
+		getOwner: () => ({ Pos: { x: 0, y: 0 }, getOrientation: () => 0 }),
+		addEffect() {},
+		effects: [],
+	};
+	for (const castingGraphics of [0, 1]) {
+		importSpell({ castingGraphics }, gameData, on).addCastingGlow(queue, 5, IE.SEX_MALE, {
+			hasFeature: on.hasFeature,
+			playDirectional: (res) => played.push(res),
+		});
+	}
+	assert.deepEqual(played, ["CHA_mm06"], "the spell without a school is silent");
+});

@@ -18,6 +18,7 @@
 // still described one).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { AreaFilms } from "./core/AreaFilm.js";
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
 import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
 import {
@@ -2471,6 +2472,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		if (n >= 0) {
 			anims.AvatarsRowNum = n;
 			anims.setArmourLevel(armorType);
+			anims.setSpace(services.getAnimationFile?.(id)?.look);
 			return anims;
 		}
 		// CharAnimations.cpp:641 — floor-lookup miss ({:#x} pre-rendered); SetAnimationID
@@ -2507,14 +2509,15 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * is the resref lookup over them.
  */
 /**
- * IWE-8: Actor.cpp:399–429 notes EE per-animation INIs, but upstream has no
- * IWD:EE profile. Its general.move_scale is a movement rate, not the inverse
- * PST walkscale. Only replace the inherited stock table, never a mod's table.
+ * IWE-8, WALKRATE-1 (port deviation, rule 25): Actor.cpp:399–429 notes EE per-animation INIs, but upstream takes
+ * the rates of the older games, or the number of pictures in a walk. general.move_scale is a movement
+ * rate, not the inverse PST walkscale. Only replace the inherited stock table, never a mod's table.
  */
 export function createAnimationRateLookup(gameType, scheduler) {
-	if (gameType !== "iwdee") return null;
+	const stock = { iwdee: UNHARDCODED_IWDEE, bg2ee: UNHARDCODED_BG2EE }[gameType];
+	if (!stock) return null;
 	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
-	if (table !== UNHARDCODED_IWDEE["moverate.2da"]) return null;
+	if (table !== stock["moverate.2da"]) return null;
 	const rates = new Map();
 	return (id) => {
 		if (!Number.isInteger(id) || id < 0 || id > 0xffff) return null;
@@ -2932,6 +2935,7 @@ export async function bootEngine({
 	config = {},
 	video,
 	makeMoviePlayer,
+	openAreaFilm,
 	audio,
 	input,
 	time,
@@ -3070,6 +3074,10 @@ export async function bootEngine({
 	});
 	// The feature table is read lazily: bootEngine fills the canonical store below, and a host may
 	// inject `hasFeature`, so the cache asks at decode time rather than at construction.
+	// Port addition (AREAFILM-1): the films of the Enhanced Edition areas, where the host can decode them
+	const areaFilms =
+		openAreaFilm &&
+		new AreaFilms(openAreaFilm, (ref) => scheduler.hasSync(ref, SClassID.IE_WBM_CLASS_ID));
 	const cache = createResourceCache(scheduler, {
 		logger,
 		compression,
@@ -3494,6 +3502,7 @@ export async function bootEngine({
 		},
 		// ProjectileServer::GetProjectileByIndex (fx_alter_animation's spell hit)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
+		getProjectileByName: (name) => projectileServer.getProjectileByName(name),
 		// core->SetCutSceneMode and a GameScript(resRef, game)->EvaluateAllBlocks() (fx_cutscene2)
 		setCutSceneMode: (mode) =>
 			interfaceSetCutSceneMode(mode, {
@@ -3887,6 +3896,8 @@ export async function bootEngine({
 		getPalette32: (idx) => palettes32At(idx), // PST COLORCOUNT slots (CharAnimations.cpp)
 		getColorSlots,
 		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
+		getAnimationFile: (id) =>
+			hf(GFFlags.RESDATA_INI) ? null : (actorServices.gameData?.getAnimationFile?.(id) ?? null),
 		getMilliseconds,
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
@@ -5655,6 +5666,7 @@ export async function bootEngine({
 					getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 					// Particles::SetBitmap's new CharAnimations(FragAnimID, 0) (Particles.cpp:79)
 					createCharAnimations: charAnimationsFactory,
+					films: areaFilms, // AREAFILM-1
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:53)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
@@ -8976,6 +8988,7 @@ export async function bootEngine({
 	}
 
 	function refreshActorConfig() {
+		game.infravision?.(); // Port addition (INFRAOPT-1): upstream waits for the next selection
 		updateActorConfig({
 			game,
 			gameData,

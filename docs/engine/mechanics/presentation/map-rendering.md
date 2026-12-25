@@ -183,6 +183,22 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    (`:341–343`), so there all area animations are covered by walls — the per-game
    dispatch behind §4.5.
 
+**Port deviation (the mask and the blend, WALLMASK-1).** Upstream's path without shaders
+(`SDL20Video.cpp:400–432`) blends the sprite into a cleared scratchpad and the scratchpad onto the
+screen. Near a wall that made see-through art weaker by its own alpha twice, `SRC` light squared
+twice and `DST` light invisible, since it takes the color of what it lands on; and light that
+blends by color was not hidden, because the mask took only alpha. The port copies the sprite as
+it is, masks alpha, and for the three color blends the color too, and blends once, onto the screen.
+A mask knows where its walls are (`VideoBuffer.covers`, filled by `drawStencil`), so a sprite that
+meets none is drawn directly and looks the same. An explosion is one object with one wall test,
+so all its pieces took the long way when one wall stood in its circle: a frame of the Web fight cost
+13.2 ms and now costs 4.3, with Incendiary Cloud 11.8 and 7.3.
+
+Behind a wall everything shows at half strength, creatures and effects alike. For creatures that is
+upstream's checkerboard (`BlitRGBA.glsl:54–56`) without the pattern. Upstream's shader hides effects
+fully (`STENCIL_BLUE`); the port keeps them at half, like the creature they are on. None of the 337
+areas of BG2:EE has a see-through wall (polygon flag 2).
+
 **Port deviation (area-animation stencils).** `core/Map.js`
 `setDrawingStencilForAreaAnimation` returns `NONE` by default even behind a wall
 ("animated map parts always draw over the static art", `decisions.md`); the upstream
@@ -226,7 +242,7 @@ flags|BLENDED)` (`Map.cpp:1062–1065`). Inside, `Actor::DrawActorSprite` (`Acto
   `tint.a < 255` — so an unlocked palette is always tinted, and a translucent light is alpha-modulated
   rather than halved. Both are pinned by `packages/engine/test/actor-drawsprite.test.js`.
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
-  already ported in `Projectile.js:1525`), area animations **only when `NoShadow`**
+  already ported in `Projectile.js:1531`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
 
@@ -271,6 +287,29 @@ derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-ma
 - `DrawingRegion()` = union of cycle `animArea` offset by `Pos` — used for stencil
   and culling.
 
+### Films (AREAFILM-1)
+
+Port addition (rule 25). GemRB only notes them (`AreaAnimation.h:73`), and logged `Cannot load animation`. Five areas of the Enhanced Edition keep their
+moving water in 20 short WBM films: OH4200, OH5100, OH5200, OH5500 and OH6000, and OH7000 has a barrier of light. Without them the
+beds of rivers and pools are dry ground.
+
+- **Record** (IESDP, `are_v1.htm`; NearInfinity `are/Animation.java:42`): flag `0x2000` says that the resource is a film, `0x4000` that walls hide it, and
+  the last dword is its size on the map, width and height. The films are stored at half the size of the map: they
+  are doubled and cut to that size, which leaves out blank filling at the right and lower edge of four of them. Doubled, the mist of OH5200 lies on
+  the mist that its river film repeats; stretched to the size, it is 12 to 16 pixels off. PST uses `0x2000` for something else, so a film of that
+  name must exist too. The size is saved with the area; upstream resets the dword when it copies an animation (`AreaAnimation.cpp:27`).
+- **Blending:** the films have a black ground and no transparency (no `BlockAdditional` in the files, no second resource), so black must vanish by the
+  blending: `ONE_MINUS_DST`, as for `BlendBlack`. The white of the foam is in the films. No picture of the original was compared.
+- **Light:** each has one film for the day and one for the night, chosen by the schedule. The light map is not applied, also where `NoShadow` is set.
+- **Fog:** a river is longer than what is explored, so the test of the corners is skipped; the fog is drawn over it.
+- **Order and walls:** a film is placed by its upper left corner and stands on its lower edge: it is sorted by that, and hidden by the walls in front of
+  it. The mist film repeats what the river film under it already shows, so its use is to cover who stands in the mist.
+- **Time:** a film stands while the game is paused or time is stopped, and the host lets it rest a second after it was last drawn.
+- **Decoding** is the host's (`openAreaFilm`, [platform interface](../../platform-interface.md)): the browser copies each picture off the main thread. `core/AreaFilm.js`
+  keeps at most six films, with one sprite each.
+
+Tests: `packages/engine/test/area-film.test.js`, `area-film-blit.test.js`, `packages/platform-web/test/area-film.test.js`.
+
 ## 7. Resource caching (what is cached, what is not)
 
 - `ResourceManager` hands out `DataStream`s (decompressed BIF entries); importers parse
@@ -293,24 +332,24 @@ derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-ma
 ## 8. Where the port's draw differs from the above
 
 What the port does at each point, so a reader can tell an engine draw from a host
-re-bake. Since the engine took over the world draw (`apps/game/main.js:1233`,
+re-bake. Since the engine took over the world draw (`apps/game/main.js:1243`,
 decisions.md 2026-11-19) the engine composes flags and tints and `plugins/SDLVideo`
 applies them; progress is not restated here — see [port status](../../port-status.md).
 
 | #   | GemRB                                                                                                                                                                                                                                                                                                                                                                                              | The port                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | stencil buffer, STENCIL_RED/ALPHA/GREEN/BLUE, selected/hovered actors dither through walls (§4)                                                                                                                                                                                                                                                                                                    | the same: `Map.drawStencil` plus the per-object stencils of §4, applied by `plugins/SDLVideo` (`SDL20Video.js:539`), with the area-animation limb behind `honourCoverAnims` (§4.5)                                                                                                                                                                                                                                                   |
+| 1   | stencil buffer, STENCIL_RED/ALPHA/GREEN/BLUE, selected/hovered actors dither through walls (§4)                                                                                                                                                                                                                                                                                                    | the same: `Map.drawStencil` plus the per-object stencils of §4, applied by `plugins/SDLVideo` (`SDL20Video.js:556`), with the area-animation limb behind `honourCoverAnims` (§4.5)                                                                                                                                                                                                                                                   |
 | 2   | `GetLighting(Pos)` COLOR_MOD on actors/piles/NoShadow anims (§5)                                                                                                                                                                                                                                                                                                                                   | the engine composes the tint (`Map.getLighting` + `ApplyGlobalTint`); it reaches pixels only through a driver that honours `COLOR_MOD` (`packages/sdl` does; `apps/game/main.js` contains no tint code, so a path that skipped the driver would drop it)                                                                                                                                                                             |
 | 3   | tile `Animation` NextFrame at 15 fps (§3)                                                                                                                                                                                                                                                                                                                                                          | the same: the engine's `TileOverlay.draw` takes each cell's animation and calls `nextFrame()` per draw (`core/TileOverlay.js:66–96`), water cells included (`:169–200`; the EE water composition is [rendering.md](rendering.md#area-tiles-and-water)'s law)                                                                                                                                                                         |
 | 4   | `GetMap(…, IsDay())` night TIS/LM/SR; swap on dusk                                                                                                                                                                                                                                                                                                                                                 | `composeAreaView({night})` loads the night set with a fallback to day, and nothing re-bakes on a dusk change; the demo ships no night files                                                                                                                                                                                                                                                                                          |
-| 5   | ≈5 KB/distinct tile paletted; one area resident                                                                                                                                                                                                                                                                                                                                                    | no RGBA bake on the live path: `composeAreaView({ floor: false })` returns the ARE/WED records and the searchmap, `surface: null` (`core/Video/AreaView.js:147–160`), and `preparedViews` (`apps/game/main.js:715`) keeps that for the current area plus the just-replaced one, evicting on swap (`:1902`). The 4 B/px bake (≈120 MB for a 6400×4800 area) still exists for `grb area` and the fallback path                         |
+| 5   | ≈5 KB/distinct tile paletted; one area resident                                                                                                                                                                                                                                                                                                                                                    | no RGBA bake on the live path: `composeAreaView({ floor: false })` returns the ARE/WED records and the searchmap, `surface: null` (`core/Video/AreaView.js:147–160`), and `preparedViews` (`apps/game/main.js:725`) keeps that for the current area plus the just-replaced one, evicting on swap (`:1902`). The 4 B/px bake (≈120 MB for a 6400×4800 area) still exists for `grb area` and the fallback path                         |
 | 6   | `transparency` alpha, palette (`PaletteRef`), `Sync` master, `AllCycles`, `NoShadow` lighting, hour `appearance` schedule, explored/visible gating, only-in-viewport ticking                                                                                                                                                                                                                       | the same (`AreaAnimation.js`, `Map.getNextAreaAnimation`, the `batch10` / `map-area-animation` engine tests)                                                                                                                                                                                                                                                                                                                         |
 | 7   | terrain + sprites tinted `GREY`/`SEPIA` (§3.4)                                                                                                                                                                                                                                                                                                                                                     | the same: `Map.drawMap` passes `GREY`/`SEPIA` for the pause/dream pair and `TileOverlay.draw` adds `COLOR_MOD` + the global tint when one is set (`core/TileOverlay.js`, `TileOverlay.cpp:31–35`), so a greyed _and_ tinted frame carries both flags (pinned by `map-rendering.test.js`); `plugins/SDLVideo` shades 8-bit palettes and 32-bit sprites alike — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) |
 | 8   | overlays ≥1 half-alpha on BG2                                                                                                                                                                                                                                                                                                                                                                      | baked at `OVERLAY_ALPHA 0.5`, so the alpha is right and the animation is not                                                                                                                                                                                                                                                                                                                                                         |
-| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2551–2580`); the host contributes no fog layer — the comment at `apps/game/main.js:1229–1233` that mentions one is a stale host note                                                                                                                                                                                |
+| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2587–2616`); the host contributes no fog layer — the comment at `apps/game/main.js:1239–1243` that mentions one is a stale host note                                                                                                                                                                                |
 | 10  | paletted frames from the cached `AnimationFactory`; recolour via palette                                                                                                                                                                                                                                                                                                                           | decoded RGBA `ImageBitmap`s per (animId, colors, cycle), shared across orientations and actors; a palette-swap shader is the GemRB-faithful path (WebGL)                                                                                                                                                                                                                                                                             |
 | 11  | stencil rebuilt only on viewport change                                                                                                                                                                                                                                                                                                                                                            | the same: the screen stencil is rebuilt only when the viewport moves (`stencilViewport == vp`, `Map.cpp:2338`), so a wall costs one polygon rasterisation per rebuild, not per frame                                                                                                                                                                                                                                                 |
-| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:264–285`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2463–2478`), and [draw-order.test.js](../../../tests/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                |
+| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:264–305`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2490–2505`), and [draw-order.test.js](../../../tests/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                |
 
 ### What the engine does _right_ already
 
@@ -350,7 +389,7 @@ agree. One frame, in this order, with what each step costs:
 7. `DrawOverheadText()` **after** the fog, with the source comment saying so (`:1172–1173`),
    `oldGameTime = gametime` (`:1175`), and the debug wall polygons last (`:1178–1180`).
 
-The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2336`,
+The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2357`,
 its own numbered comments 1–7), and the frame is pinned end to end by
 [`map-rendering.test.js`](../../../tests/presentation/map-rendering.test.js), which asserts the
 driver-visible order — reticle, wall polygon, weather, fog, overhead text — as one vector. What is
@@ -434,7 +473,7 @@ fog's opaque cell fill and the overhead-text order are now pixels in
   (`DrawFogCellByDirection`) and the geometry smoothing (`DrawFogSmoothing`) need the fog
   art and a driver that can draw raw geometry; weather particles are `Game::DrawWeather`'s
   sprite pass and have no synthetic fixture yet. (The overhead _text_ is engine-side —
-  `Map.drawOverheadText`, `core/Map.js:2778`, pinned by
+  `Map.drawOverheadText`, `core/Map.js:2820`, pinned by
   [`draw-order.composite.test.js`](../../../tests/presentation/draw-order.composite.test.js) —
   so only the fog's own art and the weather sprites stay unpinned here.)
 - **The 640×480 wall bucketing on real data** — needs a synthetic WED with a known PLT;

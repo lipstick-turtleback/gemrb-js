@@ -166,7 +166,7 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
 - **Cost.** The route search accumulates `DistanceScale × 4` per traversed link
   (`WorldMap.cpp:301–310`, inside `CalculateDistances`, `:248–316`); `GetDistance` then just
   reads the precomputed `Distances[]` (`:483–490`). The port mirrors both
-  (`core/WorldMap.js:348` for the accumulation, `:522–527` for `getDistance`).
+  (`core/WorldMap.js:368` for the accumulation, `:522–527` for `getDistance`).
 - **Route search.** `WorldMap::CalculateDistances` (`WorldMap.h:148`) first refreshes
   reachability and visibility (`:250–252`), then returns early for direction `NONE` (`:253–255`),
   and relaxes every walkable neighbour; a link is followed only when the destination's status is

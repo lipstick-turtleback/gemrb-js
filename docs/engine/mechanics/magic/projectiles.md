@@ -118,6 +118,11 @@ spells, and the explosion code below draws them. The meaning of the fields is fr
 | 0x230 | ring that travels outward                                                                                 | `Spread` if there is no cloud, with `APF_SPREAD`; its pictures stand at even distances                         |
 | 0x240 | bit 2 start scattered, 3 center in the gradient, 9 the ring's pictures have directions, 10 hit dice limit | the flags of GemRB with the same meaning; all other bits are dropped, because GemRB uses them for other things |
 
+- The pieces lie on the ground (BLASTGROUND-1). Upstream wants the same (`Projectile.cpp:1570`: "target the ground
+  (ZPos 0)"), but a new projectile flies by default (`Projectile.h:228`), so `SetupZPos` lifts each piece by 50 and a web or a
+  cloud hung that far above the ground it affects. The art settles it: webs, vines, skulls and fogs are painted
+  standing on their zero line (`WEBENTD` reaches from 38 above it to 8 below), and burning hands and color spray bring their
+  height themselves. This holds for the classic rows of `areapro.2da` too.
 - A first cycle of a single frame is left out when cycles are joined. It is empty in most files.
 - Nine directions are read for a ring with bit 9, and the others are mirrored.
 - IESDP times the ring as "speed" ticks for the whole way. The port keeps upstream's front, which covers "speed" pixels in
@@ -219,6 +224,23 @@ GemRB's BG2:EE `gemprjtl.ids` names `SPCONEFI` at index 25. The stock local
 BG2:EE install and the upstream engine resources provide no matching `.pro`.
 When the game requests that projectile, the loader reports the missing
 resource and uses the default projectile (`ProjectileServer.cpp:127–139`).
+
+**Call Lightning (CALLLIGHT-1).** Port addition (rule 25). `MISSILE.IDS` calls projectiles 81 to 91
+`Call_Lightning_Chain_1` to `_11`, and the spell picks the chain with one strike for every four levels. No `.pro` and no
+table of upstream has them, so the default projectile struck once and unseen. `ProjectileServer.addChains` makes each a
+copy of what the same list calls `Call_Lightning`, `SKYBOLT.PRO` with its thunder, with that many `strikes`; a number that
+has a record of its own keeps it. When a strike lands, `Projectile.createNextStrike` puts the chain one lower into the area,
+as `CreateIteration` does with magic missiles. It waits a round (`round_size`), then `findNextStrike` picks the enemy
+nearest to the creature struck last, within 28 feet and in line of sight of it, never that creature itself; without one
+the spell is over. The spell's text says one bolt a round at any enemy; the rest was
+[read from the original's code](https://forums.beamdog.com/discussion/comment/1174754) and
+[tried by players](https://forums.beamdog.com/discussion/comment/871852). A waiting strike is not in a saved game, like
+any projectile that is no trap. Test: [`call-lightning.test.js`](../../../../packages/engine/test/call-lightning.test.js).
+
+**What hits at once (INSTANTHIT-1).** Port deviation (rule 25). A record with behavior bit 3 is "stationary at the targeted
+creature's location" (IESDP, `pro_v1`). `NextTarget` (`core/Projectile.cpp:819–823`) forgets the target of such a projectile as soon
+as it is aimed, and `Payload` then gives the effects to the caster (`:446`). Here it stays with its target until it has struck.
+In BG2:EE that concerns the six abilities that use `SKYBOLT`.
 
 Consequence: `projectl.ids` row `0x0001 ARROW` is spellable, and a spell whose
 header has `ProjectileAnimation = 0` (SPLImporter maps raw 0 and 1 both to
@@ -533,6 +555,22 @@ Area extensions are **ported** (r1219, verified r1468):
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
   `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`, plus both gates).
 
+### Travel blending — one blender for each pair of bits (SQUAREDLIGHT-1)
+
+| bits 7 and 9 | blender         | on the ground                           | records in BG2:EE                   |
+| ------------ | --------------- | --------------------------------------- | ----------------------------------- |
+| neither      | none            | the art as it is                        | 117                                 |
+| 7            | `ONE_MINUS_DST` | `dst + src·(1−dst)`, soft light         | 85, and every piece of an explosion |
+| 9            | `DST`           | `dst + src·dst`                         | 0                                   |
+| both         | `SRC`           | `dst + src·src`, light with a hard core | 48                                  |
+
+`Projectile.h:177–180` names the blenders so. `Projectile.cpp:1988–1996` tests the pair with one `&`, which is true for either
+bit, and the driver asks for `SRC` first (`SDL20Video.cpp:590–611`): upstream squares all of them. The port tests both bits.
+
+The pieces of an explosion get bit 7 from upstream, whatever they show (`Projectile.cpp:1655`). For an explosion with its own
+pictures (type 254) the port asks the record: only with "blend area/ring animation" (extended flags, bit 13) are they light.
+Clouds do not have it, because their art has an alpha channel (CLOUDBLEND-1).
+
 ### Travel blending — the `.pro` flags reach the pop and line shapes (LINEBLEND-1, owner directive 2026-12-15)
 
 The travel block's `flags` (`.pro` @0x100) are the author's own blenders
@@ -542,9 +580,7 @@ The travel block's `flags` (`.pro` @0x100) are the author's own blenders
 that code sits **after** the `PEF_POP` (`:1971–1974`) and `PEF_LINE`
 (`:1976–1987`) branches have returned. Both shapes are therefore drawn with the
 flags they were passed and the file's request is dropped; a `.pro` that asks for
-blending on a pop or a line gets none. (When the resolved flags carry both
-`TRANS` and `BLEND`, `setTextureBlendMode` keeps `SRC` —
-`SDL20Video.cpp:590–611`.)
+blending on a pop or a line gets none.
 
 Retail data depends on the mapping. A census over each install's `chitin.key`
 plus its `.pro` records finds only the records below with a travel blender on
@@ -565,8 +601,8 @@ omission visible: it is a lit sprite on a near-black smoke ring, authored to be
 blended, so unblended it stamps hard black rectangles — the owner's live report,
 and the reason this is a deviation rather than a curiosity.
 
-**The port deviates (rule 25).** `core/Projectile.js` keeps upstream's mapping
-verbatim and in one place (`travelBlend`), and gives it to the `PEF_POP` and
+**The port deviates (rule 25).** `core/Projectile.js` has the mapping in one
+place (`travelBlend`) and gives it to the `PEF_POP` and
 `PEF_LINE` shapes as well, so the sprite, the shadow and the line nodes all get
 the flags the file asks for. Nothing is defaulted: a `.pro` with `TravelFlags 0`
 still draws unblended, exactly as upstream, and every other shape's flag

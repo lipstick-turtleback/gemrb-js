@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BLOCK_SIZE, blockCache } from "../src/block-cache.js";
 
-test("many small engine reads of one original file cost one fetch per 1 MiB block", () => {
+test("many small engine reads of one original file cost one fetch per block", () => {
 	blockCache.clear();
 	const size = 3 * BLOCK_SIZE + 100;
 	const file = new Uint8Array(size).map((_, i) => i & 0xff);
@@ -27,11 +27,16 @@ test("many small engine reads of one original file cost one fetch per 1 MiB bloc
 		[...blockCache.read("bif", size, size - 4, 4, fetch)],
 		[...file.slice(size - 4)],
 	);
-	assert.equal(fetches.length, 4, "four blocks (the last one short), each fetched once");
+	assert.equal(new Set(fetches.map(([a]) => a)).size, fetches.length, "nothing is fetched twice");
+	assert.equal(
+		fetches.reduce((sum, [a, b]) => sum + b - a, 0),
+		size,
+	);
+	const count = fetches.length;
 	assert.equal(blockCache.stats.reads - before.reads, 1002);
 	// another open of the same original file shares the blocks
 	blockCache.read("bif", size, 10, 10, fetch);
-	assert.equal(fetches.length, 4);
+	assert.equal(fetches.length, count);
 });
 
 test("HOST-2: a read running past EOF returns the tail instead of looping forever", () => {
@@ -78,4 +83,43 @@ test("r1698 F1: a short range read fails loudly instead of caching a short block
 		/short read on shortbif/,
 	);
 	assert.equal(blockCache.blocks.size, 0, "nothing short was cached");
+});
+
+test("READBLOCK-1: scattered reads stay small, one large read is one request, reads in order reach ahead", () => {
+	blockCache.clear();
+	const size = 40 * BLOCK_SIZE;
+	const fetches = [];
+	const fetch = (a, b) => {
+		fetches.push([a / BLOCK_SIZE, b / BLOCK_SIZE]);
+		return new Uint8Array(b - a);
+	};
+	const at = (block, length = 1) =>
+		blockCache.read("sounds", size, block * BLOCK_SIZE, length, fetch);
+	for (const block of [30, 3, 20]) at(block);
+	assert.deepEqual(fetches.splice(0), [
+		[30, 31],
+		[3, 4],
+		[20, 21],
+	]);
+	assert.equal(at(5, 18 * BLOCK_SIZE).length, 18 * BLOCK_SIZE);
+	assert.deepEqual(
+		fetches.splice(0),
+		[
+			[5, 20],
+			[21, 23],
+		],
+		"only what is missing, in as few requests as that takes",
+	);
+	blockCache.clear();
+	for (let block = 0; block < 40; block++) at(block);
+	assert.deepEqual(fetches, [
+		[0, 1],
+		[1, 3],
+		[3, 7],
+		[7, 15],
+		[15, 23],
+		[23, 31],
+		[31, 39],
+		[39, 40],
+	]);
 });

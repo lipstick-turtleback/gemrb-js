@@ -57,6 +57,9 @@ window's background flag is set
   A V1 block run is `bw × bh` bytes with `bw = w % 64` on the last column (64 when
   it divides) and the same rule for `bh`, so the edge blocks are narrower, not padded.
 
+- The port decodes a rectangle straight into the picture it belongs to, with one table of four colours and
+  one of eight alphas for all blocks. The results are upstream's to the bit; a million pixels take 2.4 ms
+  instead of 24 (PVRZSPEED-1).
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
@@ -609,6 +612,11 @@ An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
 `S` for `H`. Most non-humanoid animations skip both recolouring and
 equipment. Flinds and ogres retain their colours without equipment.
 (`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–368`.)
+
+Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/bg2ee-creatures.js` gives every race, sex, class and armor of BG2:EE its own figure,
+such as `CGFW2INV`, as the animation INI files name them (`resref_paperdoll`; IESDP, `ini_anim`). Upstream's table shows women among the dwarves as men,
+gnomes as halflings, mages of both as thieves, and thieves in chain or plate as fighters. The smallest equipment, `WPH…INV`, exists for 31 of about 63 kinds;
+for the others, such as short bows and bastard swords, the size `S` is drawn where upstream shows nothing.
 
 `Button_SetPLT` prefers PLT resources, whose bottom-up pixels carry an
 intensity and a palette band. `MPAL256` supplies the ramps and intensity 255

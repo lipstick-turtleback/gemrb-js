@@ -39,6 +39,7 @@ import {
 	markupToPlainText,
 	Point,
 	parseBam,
+	parseChu,
 	QuitFlags,
 	Region,
 	SClassID,
@@ -154,6 +155,7 @@ import { createSDL } from "@grb/sdl";
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
 
+import { createWebFilms } from "@grb/platform-web/area-film";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -217,6 +219,7 @@ import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 import { installWindowArt } from "./window-art.js";
+import { artOfParty, warmWindows } from "./window-warmup.js";
 
 // The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
 // measures the parts of windows.
@@ -463,6 +466,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
+	let stopWarmup = () => {}; // the art of the windows, loaded in idle time
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	const videoMode = gameFrame(params.get("frame"));
@@ -482,9 +486,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			sharp: detail.sharp,
 			config: new CoreSettings(),
 		});
-		bindCreatureEdges(video, params, detail);
+		const redraw = () => windowManager?.markAllDirty();
+		bindCreatureEdges(video, params, detail, { Button, changed: redraw });
 		installFineShapes(video);
-		installWindowArt(video, detail, () => windowManager?.markAllDirty());
+		installWindowArt(video, detail, redraw, { Button });
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
@@ -596,6 +601,11 @@ async function boot(gameFilesystem, label, source = {}) {
 				languagePath: () => eng.config.GameLanguagePath,
 				readArchived: (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
 			},
+		),
+		openAreaFilm: createWebFilms(
+			(ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
+			document,
+			keyboard.signal,
 		),
 		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,
@@ -1638,6 +1648,29 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
+		stopWarmup = warmWindows({
+			readChu: (ref) => {
+				const bytes = eng.scheduler.getBytesSync(ref, SClassID.IE_CHU_CLASS_ID);
+				return bytes ? parseChu(bytes, ref) : null;
+			},
+			loadBackground: eng.cache.peekMosSprite,
+			loadButton: eng.cache.peekBamFactory,
+			partyArt: () => {
+				const { gameData } = eng;
+				const slots = eng.game.slotTable.slots.map(({ resref }) => resref);
+				const art = artOfParty(slots, eng.game.pcs, (ref) => {
+					const item = gameData.getItem(ref, true);
+					if (item) gameData.freeItem(item, ref);
+					return item?.ItemIcon;
+				});
+				if (eng.isEE) art.backgrounds.push("INVSTATS"); // StatDetails.js puts it over the window
+				return art;
+			},
+			// a browser without idle callbacks (Safari) loads each window's art when it is opened
+			idle: window.requestIdleCallback?.bind(window) ?? (() => {}),
+			later: (callback, ms) => setTimeout(callback, ms),
+			log: (text) => mainLogger.warning("GUI", "Window art not ready ahead: {}", text),
+		});
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {
@@ -1954,6 +1987,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	// Register this boot's teardown once the frame loop is armed below.
 	const teardown = () => {
+		stopWarmup();
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
 		perfEl.remove();
 		// ~WindowManager (WindowManager.cpp:78–86): close all windows and free the

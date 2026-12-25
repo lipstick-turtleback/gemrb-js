@@ -22,7 +22,7 @@ config `AudioDriverName` (`core/Interface.cpp:1099–1100`), read via `GetAudioD
 (`core/Audio/AudioBackend.h:83–97`): `CreatePlaybackSource` / `CreateStreamable` /
 `LoadSound` / listener / reverb. Callers: `AudioPlayback::Play/PlayDefaultSound/
 PlaySpeech` (`core/Audio/Playback.cpp:107,143,159`), `AmbientMgr.cpp:264`,
-reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
+reverb on map change (`Game.cpp:899`; see [Echo](#echo-of-the-place-echo-1)). Concrete drivers are plugins: `SDLAudio`
 (SDL_mixer), `OpenALAudio`, `NullSound`. SDL specifics live only in
 `plugins/SDLAudio/` — core never includes SDL headers.
 
@@ -64,7 +64,11 @@ returns the idle **60 000 ms** wait (`:171–177`). With the gate open:
   interval is 0 (`:234–239`);
 - a point ambient out of earshot is not played, while `IE_AMBI_MAIN` never checks hearing
   (`:241–247`); main ambients get `ConfigPresetMainAmbient(gain, loop)`, point ambients
-  `ConfigPresetPointAmbient(gain, origin, radius, loop)` (`:258–259`).
+  `ConfigPresetPointAmbient(gain, origin, radius, loop)` (`:258–259`);
+- 43 sounds in 20 areas vary in pitch each time they play, by 1 to 6 percent: ropes and wood that creak, gurgling sewers, voices. Port addition
+  (rule 25; AMBIPITCH-1): upstream does that with OpenAL only (`OpenALAudio.cpp:319–326`; `SDLAudio.h:53` is empty). The port plays the
+  sound at another speed, converted while it plays. The variances of pitch and volume are signed in the data, where `-1` and `-2` are common;
+  upstream reads them as unsigned (`AREImporter.cpp:1236–1237`), so that five sounds lost or gained up to half their volume.
 
 Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deactivate()`
 before the picture and `Activate()` after it (`core/Interface.cpp:2132`, `:2242`).
@@ -126,7 +130,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2617`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2620`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
@@ -152,6 +156,15 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `createStreamable(config, minQueueSize)` passes the size through. The web
   device pulls those bytes synchronously from the mixer, so the host never
   blocks a game frame.
+- **Output rate:** Port deviation (rule 25; MIXRATE-1): upstream opens the mixer at 22050 Hz (`SDLAudio.cpp:336`). Most sounds of BG2:EE have that
+  rate, but the voices the Enhanced Edition added have 24000 Hz, and 86 of its 546 pieces of music 44100 or 48000 Hz. The port opens 44100 Hz with a
+  buffer and a ring of the same length in time.
+- **Speed of music:** Port deviation (rule 25; MUSICSPEED-1): `Feed` takes every piece for 22050 Hz (`SDLAudio.cpp:233`), so those 86 played at half
+  their speed, an octave too low: all of the Black Pits, the themes of Neera, Rasaad and Hexxat, and the music of the areas that were added. The port
+  converts from the rate of the piece, and one `SDL_AudioStream` for all chunks leaves no seam between them.
+- **In-between samples:** SDL makes them with a windowed-sinc filter (`SDL_audiocvt.c`); `@grb/sdl` drew straight lines, which adds false high
+  tones and dulls the true ones. It now has such a filter too: 12 samples to each side, a Kaiser window, 0.94 of the band (RESAMPLE-1). It costs 2.5 ms
+  for a second of sound.
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
 RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
@@ -190,7 +203,7 @@ It is recorded here so nobody re-plans the same items.
 
 - **A9** — `core/Audio/Ambient.js` `getTotalGain`/`getTotalPitch` apply the C++
   unsigned wraps (`return g & 0xffff` for the `ieWord` law, `Ambient.cpp:13–21`;
-  `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval.
+  `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval. The variances themselves are signed (AMBIPITCH-1).
 - **A8** — `plugins/WAVReader/WAVReader.js` zero-fills the `fmt` struct and
   reads at most `fmtLen` bytes into it, then seeks past any extra fmt bytes —
   the oracle's `memset` + length-bounded read (`WAVReader.cpp:147–148`).
@@ -233,8 +246,10 @@ It is recorded here so nobody re-plans the same items.
   recorded in found-issues.md (ad-hoc 2026-12-01); the port follows the OpenAL law.
 - MusicLoop thread → per-frame `tick(now)` (r1190); weak_ptr → finished-check
   (r1187). Decode is synchronous and in-engine, on the thread that asks for samples:
-  upstream decodes on its audio thread, the port on the calling frame. That is the whole
-  difference — there is no async host decode.
+  upstream decodes on its audio thread, the port on the calling frame. There is no async
+  host decode. Port deviation (rule 25; GRADUAL-1): a sound longer than about a quarter of a second is decoded and converted a tenth of a second
+  at a time (`plugins/SDLAudio/GradualSound.js`), when the mixer is about to play that part (`Mix_Chunk.fill` in `@grb/sdl`). As a whole the chant of a
+  spell took up to 17 ms, more than a frame. One `SDL_AudioStream` converts all parts, so the result is the same.
 
 ## Records voice picker
 
@@ -267,8 +282,6 @@ headless run cannot prove, and it is deliberately not faked here:
   free their channels, AUTOPLAY-1;
   the `resume()` hook) and that the `ScriptProcessorNode` pulls the mixer's
   bytes at the device rate;
-- that 22050 Hz avoids the fractional-frame misalignment the file's header
-  describes at other rates;
 - that a real `Mix_SetPosition` pan sounds where the angle says it should, or
   that a 1000 ms fade is audible;
 - that the reference hardware's channel count matches `Mix_QuerySpec`, which is
@@ -303,10 +316,52 @@ name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its t
 `OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
 an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.
 
-## Creature sounds from the animation's table
+## Creature sounds from the animation's files
 
-A creature without a sound set takes its attack, damage, death and battle sounds from the 2DA named
-after its animation, or after its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
+A creature without a sound set takes its attack, damage, death, battle and selection sounds from the files of its animation.
+
+**The animation's INI file comes first.** Port deviation (rule 25; ANIMSOUND-1). The Enhanced Edition describes each
+animation in an INI file named after its number, such as `A000.INI`, and lists the creature's sounds in the section
+`[sounds]` (IESDP, `ini_anim`). `readAnimationSounds` in `core/AnimationFile.js` reads it and `GameData.getAnimationFile` keeps one
+entry for each animation. One name of a slot is picked at random; `blank` is a time without a sound, and an empty slot is silence.
+Names of files the game does not have are left out. Where a slot has no other names, as with the tanar'ri and the umber hulk, the
+2DA below still tells. Upstream knows only the 2DA. In BG2:EE that left the creatures of 29 animations without any sound, because no table has
+the name of their art, among them skeletons, worgs, hell hounds, slimes, wyverns, minotaurs and some trolls. 66 more had some sounds of another
+creature: all spiders those of the giant spider, for one. Each attack slot belongs to one movement, so a swing plays that one,
+and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4934–4973`). The file
+also names the picture at which each sound starts (SOUNDFRAME-1, below). Icewind Dale keeps the
+sounds of all creatures in one file and is not changed. Tests:
+[`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js),
+[`audio.creatures.bg2ee.test.js`](../../../tests/presentation/audio.creatures.bg2ee.test.js).
+
+**A creature dies with its sound.** Port deviation (rule 25; DEATHSOUND-1): upstream plays the death sound of these files only
+for a creature that also has a line to speak (`core/Scriptable/Actor.cpp:5625`), so most monsters died in silence. Every other place asks
+the opposite (`core/Scriptable/Actor.cpp:3786`, `:3800`, `:4121`), and so does the port.
+
+**A body hits the ground.** Port addition (rule 25; FALLSOUND-1). The slot `fall` of the same file names the sounds of a falling
+body. BG2:EE has `FAL_01B` to `FAL_03B` for
+people and most monsters, and nothing in upstream plays them, so bodies fell in silence. The port plays one when a creature dies and is not
+torn to pieces. Of the 277 animations in use 36 have no such sound, or name only files that BG2:EE lacks (`bf_sm01`); these stay silent. Whether the original also plays it for a creature that falls
+asleep is not known, so the port does not.
+
+**Names with a wrong letter.** Port addition (rule 25; SOUNDNAME-1). Files of one sound differ in a last letter, and some lists of BG2:EE have one too many
+or too few: `black01a` for `BLACK01`, `bf_md01` for `BF_MD01A`. `filesOf` in `core/AnimationFile.js` takes the file without the letter, or else
+all that have one. Without it 24 kinds of creatures, trolls and minotaurs among them, fell in silence, and black dragons roared like red ones.
+
+**A creature sounds as it moves.** Port addition (rule 25; STANCESOUND-1). Five more slots belong to a movement and sound when it begins (`Actor.playStanceSound`):
+`head_turn`, when an idle creature looks around, and `cast`, `conjure`, `emerge` and `hide`. Cows, horses, chickens and rats, trolls, mummies, goblins and orcs
+have the first; dragons growl over their spells; an ankheg digs. Upstream only guesses at the first (`core/Scriptable/Actor.cpp:8986`) and plays none. How often
+it is heard is up to the list, such as one name and four `blank`, for a movement that follows one idle circle in 25. Where the file has no name the game knows, the 2DA is
+asked (rows 4, 6, 12, 28, 30). A creature that is asleep, held or stunned makes none. `[general]` has another `cast_frame`, 4 or 9, whose meaning is not
+known (IESDP guesses at a delay of the sound); it is not read.
+
+**A sound waits for its picture.** Port addition (rule 25; SOUNDFRAME-1). Beside every slot stands a second list, such as `attack_frame`, with
+the picture of the movement at which each sound starts. Most are 0. Dragons, elementals, ghouls, mist and others roar at the third picture
+of their attack, abishai at the sixth or seventh, and the bodies of the undead from Icewind Dale hit the ground at pictures 5 to 18. `Actor.playAtPicture` keeps
+the one sound that waits and `advanceAnimations` plays it, with the last picture when the movement is shorter. An attack that is
+broken off makes none. Only attacks and falls have such numbers for sounds that BG2:EE has.
+
+**The 2DA** has the name of the animation's art, or of its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
 name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
 the header names fewer columns than the row has. The salamander's death row, for example, is one cell
 with three sounds. Upstream's resource name keeps the first eight letters of such a cell, so only the
@@ -314,11 +369,57 @@ first sound is ever heard. The port looked for the whole cell and played nothing
 (owner directive, SNDROW-1): every name of the row can be picked. `nosound` and an empty name are
 silence, not a missing file.
 
+### Footsteps
+
+The avatar table names the sound of a creature's steps and the ground may replace it (`core/Scriptable/Actor.cpp:4682–4715`). Port deviation
+(rule 25; FOOTSTEP-1), from the same INI file, read by `readFootsteps`:
+
+- **`walk_sound`** is filled in for the 23 animations that came from Icewind Dale, which upstream all gives the footsteps of a large
+  man (`WAL_09`). `*` and `-` are a creature without steps, such as a shadow, a banshee or a salamander. The variants are the files with
+  a letter behind the name.
+- **`sound_freq`** is the time from one step to the next in ticks of 1/15 second. For people it is 5, half of their ten-picture walk, so that every
+  foot is heard. Upstream waits until the last step's sound ends, which is up to twice as long for people and much shorter for giants. For
+  the long sounds both agree: that of the wolf lasts 9.8 seconds and the file asks for 10. -1 stands with creatures that do not walk, but also
+  with a few that do; the port then keeps upstream's rule.
+- **Steps give way.** Sounds of quicker steps overlap, and upstream's SDL driver has 23 channels for all. Already with its rhythm 15 walkers took every one,
+  and a blow was then refused. The port has 47 (CHANNELS-1, `SDLAudio.cpp:340`), since a fight with spells needs more than 23, and
+  leaves a step out when fewer than 32 are free (`AudioPlayback.playAt`).
+
+## Echo of the place (ECHO-1)
+
+Each area has an echo: `reverbs.2da` names a row of `reverb.2da`, and that row gives an environment,
+a decay time, a damping and a level (`core/MapReverb.cpp:12–100`). Upstream only plays it with its OpenAL
+driver, whose library computes it (`plugins/OpenALAudio/OpenALAudio.cpp:653–684`); its SDL driver has
+none. This port runs the SDL driver, so the echo is a port addition next to it:
+
+- **What echoes.** Sounds whose playback settings carry `efx`: ambient sounds at a point, those of
+  creatures and spells, and voices, while "Environmental Audio" is on (`core/Audio/AudioSettings.cpp:158`,
+  `:186`, `:213`, `:226`). Music, buttons and the main ambient sound of an area stay dry.
+- **How.** `EchoBus.js` listens on each such channel with SDL_mixer's `Mix_RegisterEffect` and adds the
+  echo to the finished mix. It hears a sound as loud as the player does, so a distant one echoes less.
+- **The room.** `Reverb.js` is a feedback delay network of eight lines. Every line loses what makes the
+  whole fall by 60 dB in the decay time; high tones have the share of it that the damping gives. The echo
+  rings on after its sound ends, and a silent room costs nothing.
+- **Level.** The volume times the level of the row, at most 0.15 of the sound itself. Upstream leaves both
+  columns and the damping unread (`MapReverb.cpp:73`). The table has 0.10 to 0.15 for rooms and dungeons,
+  and 1.00 for caves and crypts, which would drown the sounds; the game's own `sndenvrn.2da` has 0.08.
+- **Stone rooms.** Seven areas use the environment `STONEROOM`, which upstream does not know, so they get
+  the plain default there and are switched off (`MapReverb.cpp:50–66`). The port reads it.
+- **Changing the area.** Upstream sets the echo when an area loads (`Game.cpp:899`), so one still in memory
+  kept the echo of the last one loaded. The port sets it whenever the area on the screen changes.
+
+The game's own tables `sndresrf.2da` (area) and `sndenvrn.2da` (environment) list 87 areas, nearly all of
+Throne of Bhaal, so they cannot replace upstream's list of 388. They are not read. Where they name an echo of
+stone, upstream's list has a room, a cave, a crypt or a dungeon too, except for AR0700 and AR6000, which
+stay dry here.
+
+Pinned by `packages/engine/test/echo.test.js` and `r1497-area-reverb.test.js`.
+
 ## 7. The handle a sound returns (r2197)
 
 `Play` returns a handle, and three rules read its length:
 
-- a footstep waits for the one before it (`Actor.cpp:4685`, `:4707–4714`);
+- a footstep waits for the one before it (`Actor.cpp:4685`, `Actor.cpp:4708–4714`), where the animation's file gives no rhythm;
 - an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
 - `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
 

@@ -44,7 +44,7 @@ test("the release check has up to 150 scenes in its three sets, each from a save
 		}
 	}
 	const strips = SCENES.filter(({ moments }) => moments);
-	assert.ok(strips.every(({ set, moments }) => set === "spells" && moments.length === 12));
+	assert.ok(strips.every(({ moments }) => moments.length === 12));
 	assert.ok(strips.every(({ moments }) => moments.every((at, i) => at > (moments[i - 1] ?? 0))));
 	for (const set of SETS) assert.ok(SCENES.filter((scene) => scene.set === set).length > 30, set);
 });
@@ -92,7 +92,11 @@ test("a setup file holds all that makes the scene", () => {
 	const setup = describeSetup(scene);
 	assert.equal(setup.recipe.id, scene.save);
 	assert.equal(setup.steps.length, scene.steps.length);
-	assert.ok(setup.steps.some(({ run, with: arg }) => run && arg?.[1]?.includes("WIZARD_FIREBALL")));
+	assert.ok(
+		setup.steps.some(
+			({ run, with: arg }) => run && JSON.stringify(arg ?? "").includes("WIZARD_FIREBALL"),
+		),
+	);
 	assert.throws(() => writeList("no markers", [scene]), /markers/);
 	assert.match(
 		writeList("a<!-- pictures -->old<!-- /pictures -->b", [scene]),

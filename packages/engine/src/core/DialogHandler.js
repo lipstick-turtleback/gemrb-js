@@ -21,6 +21,7 @@ import {
 import { ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
 import { GAME_TOB } from "./Game.js";
+import { ownAction } from "./GameScript/GSUtils.js";
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
 import { ControlAction } from "./GUI/Control.js";
 import {
@@ -324,7 +325,8 @@ export class DialogHandler {
 			) {
 				target.addAction(this.runtime.generateAction("BreakInstants()"), this.runtime);
 			}
-			for (const [i, action] of actions.entries()) {
+			for (const [i, scripted] of actions.entries()) {
+				const action = ownAction(scripted); // SHAREDACTION-1: the dialog is cached too
 				if (i === actions.length - 1) action.flags |= ACF_REALLOW_SCRIPTS;
 				target.addAction(action, this.runtime);
 			}

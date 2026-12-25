@@ -63,6 +63,10 @@ test("GREY-1: a 32-bit sprite greys with ShaderGreyscale, and recovers its colou
 	);
 	video.blitGameSprite(spr, new Point(0, 0), F.SEPIA);
 	assert.deepEqual(pixel(1, 1), [106, 85, 53], "ShaderSepia: avg+21, avg, avg−32");
+	const twin = SDLTextureSprite2D.forSprite(spr);
+	twin.onSurfaceUpdate();
+	video.blitGameSprite(spr, new Point(0, 0), F.SEPIA);
+	assert.deepEqual(pixel(1, 1), [106, 85, 53], "drawn again: red and blue keep their places");
 });
 
 test("GREY-1: transparent pixels stay transparent under GREY with BLENDED", () => {

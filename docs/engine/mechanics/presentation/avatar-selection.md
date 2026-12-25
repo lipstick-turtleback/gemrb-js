@@ -55,6 +55,21 @@ for the other tables). The engine boot (`boot.js`) reads `AVATARS`, `STANCES`,
 resource scheduler and passes the text as overrides, with `resdata.ini` or
 `sounds.ini` when the game has one (`CharAnimations.cpp:84–95`).
 
+**Corrected step counts (STEPCOUNT-1).** The last column of `walksnd.2da` is the number of step sounds: the name itself,
+then with `a`, `b` and so on. Upstream gives kobolds and the small familiar four; BG2:EE ships two (`WAL_26`, `WAL_26A`)
+and one (`WAL_PS`). `correctSteps` in
+`bg2ee-creatures.js` corrects both rows, for BG2:EE alone.
+
+**Corrected rows (CREATUREART-1).** BG2:EE tells the art of each creature itself, in one INI file per
+animation number (IESDP, `ini_anim`). `data/unhardcoded/bg2ee-creatures.js` holds the rows of upstream's table that
+contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (`CDF…`), thieves and bards (`…T1` to
+`…T4`), the numbers above `0x7F3E`, and a few more. `resref`, `resref_armor_base` and `resref_armor_specific` decide the art.
+`new_palette` decides the special palette: ghasts have `MGHL_GA`, where upstream's row names that of the revenants (GHAST-1). The test
+[`avatar-selection.dolls.bg2ee.test.js`](../../../tests/presentation/avatar-selection.dolls.bg2ee.test.js) compares the figures of the inventory with the files.
+`equip_helmet` is 0 for thieves and bards, whose art wears a hood, and for a few others: no helmet is drawn on them in the world (HOOD-1). `hide_weapons` is 1 for Drizzt, Elminster and Sarevok, whose art has the weapon in it: no weapon and shield are drawn, or Elminster would hold a second staff (HIDEWEAPON-1).
+`false_color` does not decide the coloring, because it is wrong for gnolls, hobgoblins and kobolds: art in the marker colors
+(yellow, magenta, cyan) is colored, other art is not.
+
 ## Table layout + load law (`CharAnimations.cpp:55–217`)
 
 Columns (`AV_*`, `CharAnimations.h:20–27`): `AT_1..AT_4` = 0–3 (prefixes;
@@ -75,14 +90,14 @@ first row every time (AVT-1).
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9113–9150`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9259–9303`,
   `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
   (identity default). Applied by `avatarStance(row, stance)` **before** the
   suffix law (`GetStance`-side equivalent, `:275`). Ported.
-- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does.
+- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does. The table gives a shadow to the characters whose art has none; the two doom guards (0x6405, 0x6406) have none, and rightly: they are armor without a body, all body pictures of `MDGU` are empty, and only their files have the line `shadow=` with nothing behind it (DOOMSHADOW-1).
 - walkscale/runscale/bestiary columns from GemRB's `resdata.ini` are desktop
   config; **not modeled** (deviation).
 
@@ -165,11 +180,11 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10187–10217`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10341–10371`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3793`; `:2200–2209`,
+(`services.randomFlip`, supplied at `boot.js:3802`; `:2200–2209`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by
@@ -290,7 +305,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:845–853` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:864–872` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 
@@ -331,6 +346,10 @@ chosen (`SetupColors(type)`, `CharAnimations.cpp:496–583` — the branch ends 
   `MDOG`, `MBER`, `MSLI`, `MWLF`, `MGHL`, `MSPI`, `MBAS`, `MDOP` — and the six
   dragon palettes ship as `MDR1_GR1.BMP` … `MDR1_PU1.BMP` (r2091 audit; the
   earlier "not ported / unreachable" note here was wrong on both counts).
+  **Two halves (HALFPALETTE-1).** The files in G1 and in G2 of a type 4 creature order their colors differently, so the INI
+  names `palette1` and `palette2`: `MFIEG1B`/`MFIEG2B`, `MFISG1B`/`MFISG2B`, `MFIEG31`/`MFIEG3B`, `MDJL_E1`/`MDJL_E2`. Upstream
+  takes the first for both. The port's `halfPalette` takes the one of the stance; `MaybeUpdateMainPalette` already asks again
+  at each change of stance (`CharAnimations.cpp:281–293`).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
   palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
 (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars

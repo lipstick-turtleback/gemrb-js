@@ -207,6 +207,10 @@ SDL behaviour the input path keeps (round r1330):
   `SDL_GetModState`). Nothing else is remapped.
 - `SDL_ShowCursor` drives a host hook (the canvas cursor style). `SDL_SetWindowTitle` sets
   the page title, as SDL's Emscripten backend does.
+- Pixels are converted a 32-bit word at a time when both layouts have whole-byte channels, and through a table of
+  colors when the picture has a palette (PIXELWORDS-1); any other layout goes channel by channel. The bytes are equal.
+- A texture gets the byte order of its surface when textures can have it (`ARGB8888`, `ABGR8888`, `RGB888`), as in SDL
+  (`SDL_CreateTextureFromSurface`), so new pixels need no conversion (TEXFORMAT-1). A river that is a film took 60 ms of each second without it, 6 with it.
 - `SDL_HINT_RENDER_SCALE_QUALITY` picks each texture's scale mode at creation
   (`SDL_GetScaleMode`: unset/0/nearest → nearest, 1/linear, 2/best → linear). GemRB
   sets it from `core->config.ScaleQuality` (default `best`), so `createSDLVideo`
@@ -321,6 +325,7 @@ SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
 | Playing on a busy channel calls the finished callback for the old chunk first                                                                 | mixer.c           | `ChannelManager::finishedCallback` erases the old owner before the `emplace` (ChannelManager.cpp:44–49,61–65) |
 | A finished channel loses its effects (`_Mix_remove_all_effects`)                                                                              | mixer.c           | `Enqueue` re-applies `Mix_SetPosition` via `ConfigChannel` after every play                                   |
 | `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:29–30)                                     |
+| `Mix_RegisterEffect` hands an effect a copy of the channel before its volume; on `MIX_CHANNEL_POST` it gets the finished mix                  | mixer.c           | the echo of an area ([Echo](../presentation/audio.md#echo-of-the-place-echo-1)); upstream does not use it     |
 | `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:170–177)                                                                          |
 | A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:300–314)                                                           |
 | `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:394–398)                                                 |

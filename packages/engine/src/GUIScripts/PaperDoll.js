@@ -486,13 +486,19 @@ function setupEquipment(svc, pc, button, size, palette) {
 		// PaperDoll.py:342,350,366 — GemRB.GetItem's dict (the reference is freed, GUIScript.cpp:9200)
 		return entry ? { ...getItemDict(gs, entry.ItemResRef), ref: entry.ItemResRef } : null;
 	};
+	// Port addition (rule 25; DOLLART-1): the small set lacks short bows, bastard swords and more; then the next size
+	const overlay = (name) => {
+		const small = `WP${size}${name}`;
+		const missing = size === "H" && svc.hasResource?.(small, SClassID.IE_BAM_CLASS_ID) === false;
+		return missing ? `WPS${name}` : small;
+	};
 	const weapon = equippedItem(getEquippedQuickSlot(svc, pc));
-	if (weapon?.AnimationType) setPlt(gs, button, `WP${size}${weapon.AnimationType}INV`, palette, 1);
+	if (weapon?.AnimationType) setPlt(gs, button, overlay(`${weapon.AnimationType}INV`), palette, 1);
 	const offHand = equippedItem(3);
 	if (offHand?.AnimationType) {
 		// PaperDoll.py:352 — GemRB.CanUseItemType(SLOT_WEAPON, itemname)
 		const suffix = PY_BINDINGS.CanUseItemType(gs, SLOT.WEAPON, offHand.ref) ? "OIN" : "INV";
-		setPlt(gs, button, `WP${size}${offHand.AnimationType}${suffix}`, palette, 2);
+		setPlt(gs, button, overlay(`${offHand.AnimationType}${suffix}`), palette, 2);
 	}
 	const helmet = equippedItem(1);
 	if (helmet?.AnimationType) {

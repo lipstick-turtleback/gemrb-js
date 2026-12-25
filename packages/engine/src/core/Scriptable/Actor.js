@@ -748,6 +748,42 @@ export function getAvatarTables() {
 	return { avBase, avStance, avPrefix };
 }
 
+/** The verbal constant of each attack stance (Actor.cpp:4941–4957). */
+const SWING_VERBALS = new Map([
+	[IE_ANI.ATTACK_SLASH, Verbal.Attack1],
+	[IE_ANI.ATTACK_BACKSLASH, Verbal.Attack2],
+	[IE_ANI.ATTACK_JAB, Verbal.Attack3],
+	[IE_ANI.SHOOT, Verbal.Attack4],
+]);
+/** ANIMSOUND-1: the slot of an animation's INI file for each verbal constant that upstream looks up in the 2DA. */
+const ANIMATION_SOUND_SLOTS = Object.freeze({
+	[Verbal.Attack0]: "attack",
+	[Verbal.Attack1]: "attack_slash",
+	[Verbal.Attack2]: "attack_backslash",
+	[Verbal.Attack3]: "attack_jab",
+	[Verbal.Attack4]: "shoot",
+	[Verbal.Damage]: "damage",
+	[Verbal.Die]: "die",
+	[Verbal.BattleCry]: "battle_cry",
+	[Verbal.Dialog]: "selection",
+	[Verbal.Select]: "selection",
+	[Verbal.Select2]: "selection",
+	[Verbal.Select3]: "selection",
+	[Verbal.Select4]: "selection",
+	[Verbal.Select5]: "selection",
+	[Verbal.Select6]: "selection",
+	[Verbal.Select7]: "selection",
+});
+
+/** STANCESOUND-1: the sounds that belong to a movement: the slot of the INI file, and the row of the 2DA. */
+const STANCE_SOUNDS = new Map([
+	[IE_ANI.CAST, { slot: "cast", row: 4 }],
+	[IE_ANI.CONJURE, { slot: "conjure", row: 6 }],
+	[IE_ANI.HEAD_TURN, { slot: "head_turn", row: 12 }],
+	[IE_ANI.EMERGE, { slot: "emerge", row: 28 }],
+	[IE_ANI.HIDE, { slot: "hide", row: 30 }],
+]);
+
 // --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
 // featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
 export const featStats = new Array(Feat.count).fill(0);
@@ -1077,6 +1113,8 @@ const WEAPON_FIST = 0;
 const WEAPON_MELEE = 1;
 const WEAPON_RANGED = 2;
 const WEAPON_STYLEMASK = 15;
+/** ASTYLES.IDS of BG2:EE, the second argument of AttackedBy. */
+const ATTACK_STYLE = Object.freeze({ DEFAULT: 0, MELEE: 1, RANGED: 2 });
 const WEAPON_LEFTHAND = 16;
 const WEAPON_USESTRENGTH = 32;
 const WEAPON_USESTRENGTH_HIT = 128;
@@ -1532,6 +1570,8 @@ export class Actor extends Movable {
 		this.LastDamage = 0;
 		this.BackstabResRef = "*";
 		this.currentStance = { anim: [], shadow: [] };
+		/** @type {{sound: string, channel: number, frame: number, stance: number} | null} it waits for its picture (SOUNDFRAME-1) */
+		this.lateSound = null;
 		this.playedCommandSound = false;
 		this.AttackStance = 0;
 		this.attackProjectile = null;
@@ -4547,9 +4587,9 @@ export class Actor extends Movable {
 				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
 			}
 			// mark LastHitter for repeating damage effects, e.g. melfing trolls (:4455–4458)
-			if (damager && this.objects.LastHitter === 0) {
-				this.objects.LastHitter = damager.getGlobalID();
-			}
+			// Port deviation (rule 25; LASTHITTER-1): upstream writes it only while it is empty and never
+			// empties it, so HitBy and LastHitter named the first one for ever.
+			if (damager) this.objects.LastHitter = damager.getGlobalID();
 		}
 
 		// stunning damage on a zero-min-hp target sleeps instead of killing
@@ -5026,7 +5066,9 @@ export class Actor extends Movable {
 			Verbal.Die,
 			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 		);
-		if (found) {
+		// Port deviation (rule 25; DEATHSOUND-1): Actor.cpp:5625 asks `if (found)`, so a creature without words of its own, as
+		// most monsters are, died in silence. Hits (:4121), war cries (:3800) and selection (:3786) ask for none found.
+		if (!found) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.Die);
 			// Play(sound, Spatial, Monster, Pos) (Actor.cpp:5628)
@@ -5053,11 +5095,18 @@ export class Actor extends Movable {
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
 		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
-		const gore = interfaceGetDictionary().get("Gore") ?? 0;
+		// Port addition (ANIMLOOK-1): some creatures, dragons for one, never burst
+		const gore =
+			(this.getAnimationFile()?.look?.bursts ?? true) &&
+			(interfaceGetDictionary().get("Gore") ?? 0);
 		if (this.lastDamageType & DAMAGE.DAMAGE_CHUNKING && gore) {
 			chunkActor(this);
 		} else if (this.getStance() !== IE_ANI.DIE) {
 			this.setStance(IE_ANI.DIE);
+			// Port addition (rule 25; FALLSOUND-1): upstream's bodies fall in silence
+			const falls = this.getAnimationFile()?.fall ?? [];
+			if (falls.length)
+				this.playAtPicture(falls[RAND(0, falls.length - 1)], "fall", SFXChannel.HITS);
 		}
 		this.BaseStats[IE.IE_GENERAL] = IE.GEN_DEAD;
 		this.addTrigger(new TriggerEntry(TRIGGER.die));
@@ -5352,6 +5401,29 @@ export class Actor extends Movable {
 		this.vfxQueue.splice(lo, 0, vvc);
 	}
 
+	/**
+	 * Port addition (rule 25; SOUNDFRAME-1): plays a sound of the movement that has just begun, at the picture that the
+	 * file of the animation names. One can wait; a new movement brings its own.
+	 */
+	playAtPicture(sound, slot, channel) {
+		const frame = this.getAnimationFile()?.frames?.get(`${slot}:${sound.toLowerCase()}`) ?? 0;
+		if (frame) this.lateSound = { sound, channel, frame, stance: this.getStance() };
+		else this.services.playSound?.(sound, this.Pos, AudioPreset.SPATIAL, channel);
+	}
+
+	#makeLateSound(stance, animation) {
+		const { sound, channel, frame, stance: begun } = this.lateSound;
+		if (stance === begun && animation) {
+			// a shorter movement makes it with its last picture
+			const last = animation.getFrameCount() - 1;
+			if (animation.getCurrentFrameIndex() < Math.min(frame, last)) return;
+		}
+		this.lateSound = null;
+		// a blow that was broken off makes none, but whoever dies does reach the ground
+		if (stance === begun || begun === IE_ANI.DIE)
+			this.services.playSound?.(sound, this.Pos, AudioPreset.SPATIAL, channel);
+	}
+
 	/** AdvanceAnimations (Actor.cpp:8402–8473) — verified, unit-tested (r1572-actor-advanceanimations.test.js). */
 	advanceAnimations() {
 		const anims = this.getAnims?.();
@@ -5393,6 +5465,7 @@ export class Actor extends Movable {
 			first?.nextFrame?.();
 			firstShadow?.nextFrame?.();
 		}
+		if (this.lateSound) this.#makeLateSound(stanceID, first);
 		// update all other animation parts, in sync with the first part
 		for (let i = 1; i < this.currentStance.anim.length; i++) {
 			this.currentStance.anim[i].first?.getSyncedNextFrame?.(first);
@@ -5535,11 +5608,13 @@ export class Actor extends Movable {
 	}
 
 	/** AttackedBy (Actor.cpp:6633–6642) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
-	attackedBy(attacker) {
-		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
-		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
-			this.objects.LastAttacker = attacker.getGlobalID();
-		}
+	attackedBy(attacker, style = ATTACK_STYLE.DEFAULT) {
+		// Port deviation (rule 25; ATTACKSTYLE-1): upstream sends no style, so AttackedBy(…, MELEE)
+		// never matched (Actor.cpp:6635).
+		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID(), style));
+		// Port deviation (rule 25; LASTATTACKER-1): Actor.cpp:6636 leaves out every attack by or on a
+		// party member, so LastAttackerOf found nobody in a fight with the party.
+		this.objects.LastAttacker = attacker.getGlobalID();
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.ATTACKED, this);
 	}
 
@@ -6487,14 +6562,25 @@ export class Actor extends Movable {
 		// (300 → 44 → alpha 211); a plain clamp made 300 invisible (RND-2).
 		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT] & 0xff, 255);
 		const State = this.Modified[IE.IE_STATE_ID];
+		// Port addition (rule 25; ANIMLOOK-1): air elementals, mists and jellies; a creature's own value wins
+		const look = this.getAnimationFile()?.look;
+		if (look?.translucent && !trans) trans = 127;
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
 			trans = 255;
 		// Port deviation (rule 25; BLURTRAIL-1): upstream draws the figure and its three copies equally faint
 		// (trans = 160, Actor.cpp:8696–8700), so that nobody can tell who stands there, or that he fades. The
 		// figure stays readable here, and each copy is fainter than the one before.
-		else if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
+		else {
+			// Port deviation (rule 25; INVISPULSE-1): the invisible whom one may see pulse between 160 and 240
+			// (FXOpcodes.cpp:1782–1797), where they cannot be seen, and stay so while the game is paused.
+			if (State & (this.svc().stateInvisible | IE.STATE_INVIS2) && trans <= 240)
+				trans = Math.trunc((trans * 5) / 8);
+			if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
+		}
 		let t = new Color(tint.r, tint.g, tint.b, 255 - trans);
+		// Port addition (ANIMLOOK-1): fire and celestials shine by themselves
+		if (look?.lightSource) t = new Color(255, 255, 255, t.a);
 
 		// videocells under the actor, not dithered (Actor.cpp:8704–8722)
 		let vvcFlags = flags & (BlitFlags.STENCIL_MASK | BlitFlags.ALPHA_MOD);
@@ -6526,6 +6612,7 @@ export class Actor extends Movable {
 		const face = this.getOrientation();
 		let f = flags;
 		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= BlitFlags.HALFTRANS;
+		if (look?.brightest) f |= BlitFlags.ONE_MINUS_DST; // Port addition (ANIMLOOK-1): a vampire's mist
 		const drawPos = new Point(this.Pos.x - vp.x, this.Pos.y - vp.y - this.getElevation());
 		const mirrors = this.Modified[IE.IE_MIRRORIMAGES];
 		const area = this.getCurrentArea?.();
@@ -7505,10 +7592,26 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
-	getSoundFrom2DA(sound, index) {
+	/** Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): what the INI file of the animation says, or null. */
+	getAnimationFile() {
+		// these games have one file with the sounds of all creatures (GetSoundFromINI)
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return null;
+		return this.services.gameData?.getAnimationFile?.(this.Modified[IE.IE_ANIMATION_ID]) ?? null;
+	}
+
+	/**
+	 * Port addition (rule 25; ANIMSOUND-1): what that file lists for this verbal constant.
+	 * @returns {string[] | null} null when the 2DA has to tell
+	 */
+	getAnimationSounds(index) {
+		const slot = ANIMATION_SOUND_SLOTS[index];
+		return (slot && this.getAnimationFile()?.sounds?.get(slot)) ?? null;
+	}
+
+	/** The table with the sounds of the creature's art (GetSoundFrom2DA, Actor.cpp:8900–8916). */
+	getSoundTable(quiet = false) {
 		const anims = this.getAnims?.();
-		if (!anims) return false;
+		if (!anims) return { prefix: "", tab: null };
 		// check if there is an override (ToBExAL), otherwise use the base animation prefix
 		let prefix = anims.ResRefBase;
 		const aniSndOverride = this.services.gameData?.loadTable?.("anisndex", true);
@@ -7519,7 +7622,18 @@ export class Actor extends Movable {
 		// (A missing anisndex table itself is UB upstream (assert); keep the base prefix there.)
 		const file = aniSndOverride ? (aniSndOverride.queryField?.(row, "File") ?? "") : "*";
 		if (!isStar(file)) prefix = file;
-		const tab = this.services.gameData?.loadTable?.(prefix);
+		return { prefix, tab: this.services.gameData?.loadTable?.(prefix, quiet) ?? null };
+	}
+
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
+	getSoundFrom2DA(sound, index) {
+		// Port deviation (rule 25; ANIMSOUND-1): the animation's own list comes first
+		const own = this.getAnimationSounds(index);
+		if (own) {
+			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
+			return true;
+		}
+		const { tab, prefix } = this.getSoundTable();
 		if (!tab) return false;
 		let idx = 0;
 		const V = Verbal;
@@ -7575,6 +7689,12 @@ export class Actor extends Movable {
 			prefix,
 			tab.getRowName?.(idx) ?? "",
 		); // Actor.cpp:8955
+		sound.ref = this.pickSound(tab, idx);
+		return true;
+	}
+
+	/** One name of a row, or "" for silence (Actor.cpp:8957–8962). */
+	pickSound(tab, idx) {
 		// Port deviation (owner directive, rule 25; SNDROW-1): 414 cells of BG2:EE's creature tables hold
 		// several names, because the header names fewer columns than the row has. Upstream's ResRef
 		// cuts such a cell to its first eight letters; here every name of the row can be picked.
@@ -7583,8 +7703,24 @@ export class Actor extends Movable {
 			names.push(...tab.queryField(idx, i).split(" ").filter(Boolean));
 		let s = names.length ? names[RAND(0, names.length - 1)] : "";
 		if (isStar(s) || s.toLowerCase() === "nosound") s = "";
-		sound.ref = s;
-		return true;
+		return s;
+	}
+
+	/**
+	 * Port addition (rule 25; STANCESOUND-1): a cow lows and a troll grunts as it looks around, a dragon growls over its
+	 * spells, an ankheg digs. Upstream names the slot ("fidget (on IE_ANI_HEAD_TURN?)", Actor.cpp:8986) and plays none.
+	 */
+	playStanceSound() {
+		const own = STANCE_SOUNDS.get(this.getStance());
+		if (!own || this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return;
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return;
+		const names = this.getAnimationFile()?.sounds?.get(own.slot);
+		let sound = names?.length ? names[RAND(0, names.length - 1)] : "";
+		if (!names?.length) {
+			const { tab } = this.getSoundTable(true);
+			if (tab) sound = this.pickSound(tab, own.row);
+		}
+		if (sound) this.playAtPicture(sound, own.slot, SFXChannel.MONSTER);
 	}
 
 	/** GetSoundFromFile (Actor.cpp:8883–8895) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
@@ -7822,7 +7958,13 @@ export class Actor extends Movable {
 			return true;
 		}
 		// added CurrentAction as part of blocking action fixes
-		if (stanceID === IE_ANI.READY && !this.CurrentAction && !this.getNextAction()) {
+		// Port deviation (rule 25; IDLECYCLE-1): the weapons stay up as long as there is a fight
+		if (
+			stanceID === IE_ANI.READY &&
+			!this.CurrentAction &&
+			!this.getNextAction() &&
+			!this.services.game?.combatCounter
+		) {
 			this.setStance(IE_ANI.AWAKE);
 			return true;
 		}
@@ -7853,6 +7995,9 @@ export class Actor extends Movable {
 		if (fx) return Boolean(fx.Parameter1);
 		if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_DEAD | IE.STATE_FROZEN | IE.STATE_PETRIFIED))
 			return false;
+		// Port deviation (rule 25; ANIMLOOK-1): the animation's own file, then avatars.2da
+		const warm = this.getAnimationFile()?.look?.warm;
+		if (typeof warm === "boolean") return warm;
 		if ((this.getAnims?.()?.getFlags?.() ?? 0) & 1 /* AV_NO_BODY_HEAT */) return false;
 		return true;
 	}
@@ -8462,7 +8607,8 @@ export class Actor extends Movable {
 				game.lastPartyAttack = partyAttackRecord(this, gameTime, target);
 			}
 		}
-		target.attackedBy(this);
+		const ranged = (this.weaponInfo[0]?.wflags & WEAPON_STYLEMASK) === WEAPON_RANGED;
+		target.attackedBy(this, ranged ? ATTACK_STYLE.RANGED : ATTACK_STYLE.MELEE);
 		const state = this.getStat(IE.IE_STATE_ID);
 		if (state & IE.STATE_BERSERK) this.BaseStats[IE.IE_CHECKFORBERSERK] = 3;
 		// Actor.cpp:7423
@@ -8478,7 +8624,12 @@ export class Actor extends Movable {
 			this.usedLeftHand = false;
 			if (this.attackcount === 1 && this.isDualWielding()) this.usedLeftHand = true;
 		} else {
-			this.usedLeftHand = !!((this.attacksperround - this.attackcount) & 1);
+			// Port deviation (rule 25; OFFHAND-1): `(attacksperround - attackcount) & 1` (Actor.cpp:7438)
+			// lets the off hand swing every second time. It has one attack a round, two under Improved Haste.
+			const swing = this.attacksperround - this.attackcount;
+			const improved =
+				this.getStat(IE.IE_STATE_ID) & IE.STATE_HASTED && this.getStat(IE.IE_IMPROVEDHASTE) === 1;
+			this.usedLeftHand = swing === 1 || (swing === 3 && !!improved);
 		}
 		// anything in the left hand at all?
 		if (this.usedLeftHand && !this.weaponInfo[1].extHeader) this.usedLeftHand = false;
@@ -8808,7 +8959,12 @@ export class Actor extends Movable {
 			case 2:
 			case 3: {
 				// blood
-				gradientType = anims.getBloodColor?.() || damageGradients[type] || 0;
+				// Port deviation (rule 25; ANIMLOOK-1): the animation's own file, then bloodclr.2da
+				gradientType =
+					this.getAnimationFile?.()?.look?.blood ||
+					anims.getBloodColor?.() ||
+					damageGradients[type] ||
+					0;
 				const fx = this.fxqueue.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 2);
 				if (fx) gradientType = fx.Parameter1;
 				break;
@@ -8841,10 +8997,10 @@ export class Actor extends Movable {
 				Log(LogLevel.ERROR, "Actor", "Unknown damage animation type: {} ({})!", type & 255, type); // Actor.cpp:2493–2494
 				return;
 		}
-		if (hit) this.addAnimation(damageMainResources[type], gradientType, height, flags); // Actor.cpp:175 static
-		for (let i = sparkType; i && i <= type; i++) {
-			this.addAnimation(damageSparks[i], gradientType, height, flags); // Actor.cpp:185 static
-		}
+		// a kind of damage without a picture has an empty name, which is not a failure to report
+		const show = (resource) => resource && this.addAnimation(resource, gradientType, height, flags);
+		if (hit) show(damageMainResources[type]); // Actor.cpp:175 static
+		for (let i = sparkType; i && i <= type; i++) show(damageSparks[i]); // Actor.cpp:185 static
 	}
 
 	/** PlayExistenceSounds (Actor.cpp:3881–3928) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */
@@ -9061,34 +9217,24 @@ export class Actor extends Movable {
 	playSwingSound(wi) {
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
-		this.getSoundFrom2DA(sound, Verbal.Attack0);
-		// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
-		this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
-		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const stance = this.getStance?.();
-		let vb = Verbal.count;
-		switch (stance) {
-			case IE_ANI.ATTACK_SLASH:
-				vb = Verbal.Attack1;
-				break;
-			case IE_ANI.ATTACK_BACKSLASH:
-				vb = Verbal.Attack2;
-				break;
-			case IE_ANI.ATTACK_JAB:
-				vb = Verbal.Attack3;
-				break;
-			case IE_ANI.SHOOT:
-				vb = Verbal.Attack4;
-				break;
-			default:
-				Log(
-					LogLevel.WARNING,
-					"Actor",
-					"Unknown attack stance detected ({}) for {}, not playing creature swing sound!",
-					stance,
-					this.getLongName?.() ?? "",
-				); // Actor.cpp:4958
-				break;
+		// Port deviation (rule 25; ANIMSOUND-1): where the animation lists its sounds, each belongs to one movement, and
+		// "attack" is for those without another. Upstream's two would be the same cry twice.
+		if (!this.getAnimationSounds(SWING_VERBALS.get(stance))?.length) {
+			this.getSoundFrom2DA(sound, Verbal.Attack0);
+			// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
+			this.playAtPicture(sound.ref, "attack", SFXChannel.SWINGS);
+		}
+		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
+		const vb = SWING_VERBALS.get(stance) ?? Verbal.count;
+		if (vb === Verbal.count) {
+			Log(
+				LogLevel.WARNING,
+				"Actor",
+				"Unknown attack stance detected ({}) for {}, not playing creature swing sound!",
+				stance,
+				this.getLongName?.() ?? "",
+			); // Actor.cpp:4958
 		}
 		if (vb !== Verbal.count) {
 			// limit to once per round so high APR actors don't spam
@@ -9099,7 +9245,7 @@ export class Actor extends Movable {
 			const sound2 = { ref: "" };
 			this.getSoundFromFile(sound2, vb);
 			if (sound.ref !== sound2.ref)
-				this.services.playSound?.(sound2.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS); // :4972
+				this.playAtPicture(sound2.ref, ANIMATION_SOUND_SLOTS[vb], SFXChannel.SWINGS); // :4972
 		}
 		// finally actual swing sounds (Actor.cpp:4978–4986)
 		const itemType = wi.itemtype;
@@ -9120,10 +9266,13 @@ export class Actor extends Movable {
 	playWalkSound() {
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
-		let chosenWalkSnd = this.getAnims?.()?.getWalkSoundCount?.() ?? 0;
+		// Port deviation (rule 25; FOOTSTEP-1): the animation's own file names the steps of some creatures, and times all
+		const own = this.getAnimationFile()?.steps;
+		const named = typeof own?.sound === "string";
+		let chosenWalkSnd = named ? own.count : (this.getAnims?.()?.getWalkSoundCount?.() ?? 0);
 		if (!chosenWalkSnd) return;
 		chosenWalkSnd = (this.services.roll ?? coreRoll)(1, chosenWalkSnd, -1);
-		const walkSound = this.getAnims?.()?.getWalkSound?.() ?? "";
+		const walkSound = named ? own.sound : (this.getAnims?.()?.getWalkSound?.() ?? "");
 		let Sound = this.area?.resolveTerrainSound?.(walkSound, this.Pos) ?? "";
 		if (!Sound) Sound = walkSound;
 		if (!Sound || isStar(Sound)) return;
@@ -9142,7 +9291,11 @@ export class Actor extends Movable {
 		// Play(Sound, Spatial, InParty ? WalkChar : WalkMonster, Pos) (Actor.cpp:4708–4709)
 		const walkChannel = this.InParty ? SFXChannel.WALK_CHAR : SFXChannel.WALK_MONSTER;
 		const handle = this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, walkChannel);
-		const length = handle?.getLengthMs?.() ?? 0;
+		// half a tick less, so that the tick itself is not missed; a sound that did not play is tried again at once, as upstream
+		const length =
+			handle && own?.ticks
+				? ((own.ticks - 0.5) * 1000) / (this.services.defaultTicksPerSec ?? 15)
+				: (handle?.getLengthMs?.() ?? 0);
 		// Port deviation (WALKSOUND-1): Actor.cpp:4714 narrows to ieDword. Upstream's steady_clock
 		// (globals.h:161–165) fits it; the host's calendar time does not, so the narrowed value was
 		// always in the past and a walker played a step on every tick, filling all channels.
@@ -9845,6 +9998,7 @@ export class Actor extends Movable {
 			color,
 			getGroundCircle(csize, normalIdx),
 			getGroundCircle(csize, selectedIdx),
+			anims.ellipse ?? 0,
 		);
 	}
 
@@ -10722,7 +10876,13 @@ export class Actor extends Movable {
 			return;
 		}
 		const first = anim[0].first;
-		if (first.endReached) {
+		// Port deviation (rule 25; IDLECYCLE-1): Animation::NextFrame has no end for a movement that loops (Animation.cpp:116),
+		// and the two that HandleActorStance leaves for another, AWAKE and READY, both loop. So upstream nobody but the party
+		// looks around, and whoever stood ready for a fight does so for ever.
+		const stance = this.getStance?.();
+		const circled = first.looped && (stance === IE_ANI.AWAKE || stance === IE_ANI.READY);
+		first.looped = false;
+		if (first.endReached || circled) {
 			// possible stance change
 			if (this.handleActorStance()) {
 				// restart animation for next time it is needed

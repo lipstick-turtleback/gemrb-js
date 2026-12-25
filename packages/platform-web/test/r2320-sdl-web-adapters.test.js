@@ -200,7 +200,7 @@ function stubContext({ failProcessor = false } = {}) {
 	return { Ctx, made };
 }
 
-const spec = (SDL) => ({ freq: 22050, format: SDL.AUDIO_S16SYS, channels: 2, samples: 1024 });
+const spec = (SDL) => ({ freq: 44100, format: SDL.AUDIO_S16SYS, channels: 2, samples: 1024 });
 
 test("SWA-7: reopening the device detaches the previous script processor", () => {
 	const { Ctx, made } = stubContext();

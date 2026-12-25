@@ -114,7 +114,6 @@
 		}
 	],
 	"log": [
-		"warning: [resource:ResourceManager] Couldn't find 'CHA_MM00'... Tried CHA_MM00.acm CHA_MM00.wav CHA_MM00.ogg (×4)",
 		"warning: [resource:ResourceManager] Couldn't find 'TRA_BEH'... Tried TRA_BEH.acm TRA_BEH.wav TRA_BEH.ogg (×16)"
 	]
 }

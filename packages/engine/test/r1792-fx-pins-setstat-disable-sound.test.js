@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import {
 	Actor,
 	buildFxOpcodes,
@@ -55,13 +56,17 @@ test("op 174 PlaySound plays on the Hits channel, Spatial for a target and Scree
 	);
 	assert.equal(calls[0][0], "GOT01");
 	assert.deepEqual(calls[0][1], target.Pos, "the effect plays at the target's own position");
-	assert.deepEqual(calls[0].slice(2), ["spatial", "hits"], "target ⇒ Spatial preset, Hits channel");
+	assert.deepEqual(
+		calls[0].slice(2),
+		[AudioPreset.SPATIAL, SFXChannel.HITS],
+		"target ⇒ Spatial preset, Hits channel",
+	);
 
 	calls.length = 0;
 	desc.fn(null, null, fx({ Opcode: 174, Resource: "GOT02" }));
 	assert.deepEqual(
 		calls[0],
-		["GOT02", undefined, "screenaction", "hits"],
+		["GOT02", undefined, AudioPreset.SCREEN_ACTION, SFXChannel.HITS],
 		"no target ⇒ ScreenAction preset",
 	);
 

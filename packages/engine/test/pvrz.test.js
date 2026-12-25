@@ -8,6 +8,7 @@ import { deflateSync as zlibDeflate, inflateSync as zlibInflate } from "node:zli
 
 import {
 	decodePvrz,
+	decodePvrzRgba,
 	getBlockPixelMask,
 	PVRZFormat,
 	parsePvrz,
@@ -176,4 +177,56 @@ test("a deflated PVRZ page decodes through the installed zlib codec (Plugin.h:46
 	// DecompressStream logs and returns false (PVRZImporter.cpp:24–27 → "Unsupported file format")
 	setZLibCodec(null);
 	assert.throws(() => parsePvrz(sized), /unsupported file format/);
+});
+
+/** One pixel by the letter of PVRZImporter.cpp:206–360, for comparison: slow, and written on its own. */
+function pixelOf({ format, width, data }, px, py) {
+	const size = format === PVRZFormat.DXT5 ? 16 : 8;
+	const block = ((py >> 2) * (width >> 2) + (px >> 2)) * size;
+	const color = block + size - 8;
+	const at = (py & 3) * 4 + (px & 3);
+	const words = [0, 2].map((o) => data[color + o] | (data[color + o + 1] << 8));
+	const [a, b] = words.map((w) => [(w >> 11) * 8, ((w >> 5) & 63) * 4, (w & 31) * 8]);
+	const pick = (data[color + 4 + (at >> 2)] >> ((at & 3) * 2)) & 3;
+	const even = format === PVRZFormat.DXT1 && words[0] <= words[1];
+	if (even && pick === 3) return [0, 0, 0, 0];
+	const weights = [[1, 0, 1], [0, 1, 1], even ? [1, 1, 2] : [2, 1, 3], [1, 2, 3]][pick];
+	const rgb = a.map((v, i) => Math.floor((v * weights[0] + b[i] * weights[1]) / weights[2]));
+	if (format === PVRZFormat.DXT1) return [...rgb, 255];
+	let bits = 0n;
+	for (let i = 5; i >= 0; i--) bits = (bits << 8n) | BigInt(data[block + 2 + i]);
+	const index = Number((bits >> BigInt(3 * at)) & 7n);
+	const [first, second] = [data[block], data[block + 1]];
+	const steps = first > second ? 7 : 5;
+	if (index < 2) return [...rgb, index ? second : first];
+	if (index > steps) return [...rgb, index === 7 ? 255 : 0];
+	return [...rgb, Math.floor(((steps + 1 - index) * first + (index - 1) * second) / steps)];
+}
+
+test("PVRZSPEED-1: both formats decode pixel for pixel as upstream computes them, in any region", () => {
+	let seed = 7;
+	const next = (n) => {
+		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+		return (seed >>> 8) % n;
+	};
+	for (let round = 0; round < 60; round++) {
+		const [width, height] = [4 * (1 + next(5)), 4 * (1 + next(5))];
+		const data = Uint8Array.from({ length: width * height }, () => next(256));
+		const [x, y] = [next(width), next(height)];
+		const region = { x, y, w: 1 + next(width - x), h: 1 + next(height - y) };
+		for (const format of [PVRZFormat.DXT1, PVRZFormat.DXT5]) {
+			const page = { format, width, height, data };
+			const expected = [];
+			for (let row = 0; row < region.h; row++)
+				for (let column = 0; column < region.w; column++)
+					expected.push(...pixelOf(page, x + column, y + row));
+			assert.deepEqual([...decodePvrzRgba(page, region)], expected);
+			const argb = [];
+			for (let i = 0; i < expected.length; i += 4) {
+				const [r, g, b, a] = expected.slice(i, i + 4);
+				argb.push(((a << 24) | (r << 16) | (g << 8) | b) >>> 0);
+			}
+			assert.deepEqual([...decodePvrz(page, region).pixels], argb);
+		}
+	}
 });

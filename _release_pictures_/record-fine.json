@@ -20,7 +20,7 @@
 	"frame": [1366, 768],
 	"query": {
 		"density": "2",
-		"finewindows": "1",
+		"fineart": "1",
 		"shader": "crt-aperture",
 		"outline": "1"
 	},

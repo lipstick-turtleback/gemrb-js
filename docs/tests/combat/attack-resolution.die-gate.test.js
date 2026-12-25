@@ -96,24 +96,25 @@ function killer({ state = 0, ea = 15 } = {}) {
 	};
 }
 
-test("Die: the Die voice plays its Spatial/Monster sound only when the line is found", () => {
-	const quiet = dying();
-	quiet.actor.die(killer(), true);
+test("Die: without a spoken line the animation's death sound plays, Spatial on the Monster channel", () => {
+	// Port deviation DEATHSOUND-1: Actor.cpp:5625 plays it only when there is a line.
+	const worded = dying();
+	worded.actor.hasDieLine = true;
+	worded.actor.die(killer(), true);
 	assert.deepEqual(
-		quiet.calls.filter(([name]) => name === "sound"),
+		worded.calls.filter(([name]) => name === "sound"),
 		[],
 	);
 
-	const loud = dying();
-	loud.actor.hasDieLine = true;
-	loud.actor.die(killer(), true);
+	const wordless = dying();
+	wordless.actor.die(killer(), true);
 	// Play(sound, AudioPreset::Spatial, SFXChannel::Monster, Pos) (Actor.cpp:5628)
 	assert.deepEqual(
-		loud.calls.filter(([name]) => name === "sound"),
+		wordless.calls.filter(([name]) => name === "sound"),
 		[["sound", "E_DIE", pos, AudioPreset.SPATIAL, SFXChannel.MONSTER]],
 	);
 	// ... between the death message (:5623) and the first cure (:5632), exactly as ordered.
-	const names = loud.calls.map(([name]) => name);
+	const names = wordless.calls.map(([name]) => name);
 	assert.deepEqual(names.slice(0, 4), ["deselect", "deathmsg", "sound", "fx"]);
 });
 

@@ -54,6 +54,7 @@ import { GemPolygon } from "./Polygon.js";
 import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
+import { Scriptable } from "./Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
@@ -296,13 +297,18 @@ export const PTF = Object.freeze({
  * affected, and no other one declares a blender. Both shapes now get the flags their file asks
  * for, nothing is defaulted — a .pro with TravelFlags 0 still draws unblended, exactly as
  * upstream. Row LINEBLEND-1 in docs/engine/found-issues-archive.md.
+ *
+ * Port deviation (rule 25; SQUAREDLIGHT-1): the third blender is for records with both bits (Projectile.h:180,
+ * "PTF_TRANS | PTF_BLEND"), but Projectile.cpp:1994 asks for either, and the driver lets it win. So all light was
+ * multiplied by itself: faint parts were lost and the rest had hard edges. BG2:EE has 85 records with the
+ * first bit alone and 48 with both, and every piece of an explosion has the first alone.
  */
 function travelBlend(travelFlags, flags) {
-	let f = flags;
-	if (travelFlags & PTF.TRANS) f |= BlitFlags.ONE_MINUS_DST;
-	if (travelFlags & PTF.BLEND) f |= BlitFlags.DST;
-	if (travelFlags & PTF.TRANS_BLEND) f |= BlitFlags.SRC;
-	return f;
+	const bits = travelFlags & PTF.TRANS_BLEND;
+	if (bits === PTF.TRANS_BLEND) return flags | BlitFlags.SRC;
+	if (bits === PTF.TRANS) return flags | BlitFlags.ONE_MINUS_DST;
+	if (bits === PTF.BLEND) return flags | BlitFlags.DST;
+	return flags;
 }
 
 /** ConeShape (Projectile.h:147–152). */
@@ -432,6 +438,7 @@ export class ProjectileExtension {
 		this.Spread = "";
 		this.Secondary = "";
 		this.EvenRing = false; // port addition (EXPLCUSTOM-1), see spawnChild
+		this.PlainArt = false; // port addition (CLOUDBLEND-1), see readCustomExplosion
 		this.SpreadInOrder = false; // port addition (EXPLCUSTOM-1), see createJoinedAnimation
 		this.AreaSound = "";
 		this.DiceCount = 0;
@@ -521,6 +528,10 @@ export class Projectile {
 		this.ringSize = 1; // port addition (EXPLCUSTOM-1), how many children one explosion has
 		this.artInOrder = false; // port addition (EXPLCUSTOM-1), see createJoinedAnimation
 		this.childLocations = [];
+		// port addition (CALLLIGHT-1): strikes left with this one, when the next may fall, whom the last one hit
+		this.strikes = 1;
+		this.strikeTime = 0;
+		this.lastStruck = 0;
 		this.pathcounter = 0x7fff;
 		this.bend = 0;
 		this.drawSpark = 0;
@@ -837,6 +848,15 @@ export class Projectile {
 		this.NewOrientation = this.Orientation = getOrient(this.Pos, this.Destination);
 		let fakeDestination = { x: this.Destination.x, y: this.Destination.y };
 		if (this.ExtFlags & PEF.NO_TRAVEL) {
+			// Port deviation (rule 25; INSTANTHIT-1): a projectile that hits at once is "stationary at the
+			// targeted creature's location" (IESDP, pro_v1, behavior bit 3). Upstream takes it for one that has
+			// arrived already and forgets the creature, so that the payload falls on the caster (:819, :446).
+			const flying =
+				this.state === ProjectileState.NEW || this.state === ProjectileState.TRAVELLING;
+			if (this.Target && flying && !this.Extension) {
+				this.Pos = new Point(p.x, p.y);
+				return;
+			}
 			this.Target = 0;
 			this.Destination = this.Pos;
 			return;
@@ -1095,6 +1115,7 @@ export class Projectile {
 		if (this.state === ProjectileState.TRAVELLING) {
 			if (this.ExtFlags & PEF.DEFSPELL) this.applyDefault();
 			if (this.ArrivalSound !== "") this.stopSound();
+			if (this.strikes > 1) this.createNextStrike(); // before the payload uses up the effects
 			this.payload();
 			return ProjectileState.HIT;
 		}
@@ -1642,6 +1663,15 @@ export class Projectile {
 	 * — verified, unit-tested (projectile-verify.test.js). */
 	update(ctx = {}) {
 		if (this.state === ProjectileState.EXPIRED) return;
+		if (this.strikeTime) {
+			// CALLLIGHT-1: a strike that waits for its round
+			if (projectileGameTime(this.services) < this.strikeTime) return;
+			this.strikeTime = 0;
+			if (!this.findNextStrike()) {
+				this.state = ProjectileState.EXPIRED;
+				return;
+			}
+		}
 		if (this.state === ProjectileState.NEW) {
 			this.setup();
 			this.state = ProjectileState.TRAVELLING;
@@ -1810,6 +1840,55 @@ export class Projectile {
 		return anims;
 	}
 
+	/**
+	 * Port addition (rule 25; CALLLIGHT-1): the rest of a chain of lightning, one number lower as in
+	 * CreateIteration below. It waits in the area for a round.
+	 */
+	createNextStrike() {
+		const s = this.services;
+		const pro = s.getProjectileByIndex?.(this.type - 1);
+		if (!pro || pro.strikes !== this.strikes - 1) {
+			log(LogLevel.ERROR, "Projectile", "No projectile for the next of {} strikes", this.strikes);
+			return;
+		}
+		pro.setEffectsCopy(this.effects, this.Pos);
+		pro.setCaster(this.Caster, this.Level);
+		pro.moveTo(this.area, this.Destination);
+		pro.lastStruck = this.Target;
+		pro.strikeTime = projectileGameTime(s) + s.time.round_size;
+		this.area.addProjectile(pro);
+	}
+
+	/**
+	 * Port addition (rule 25; CALLLIGHT-1): the next strike falls on the enemy nearest to the last one, within
+	 * the usual sight range and in line of sight of it, but never on the same creature twice in a row. Without
+	 * such an enemy the spell is over. Told by one who reads the original's code, and seen by players:
+	 * https://forums.beamdog.com/discussion/comment/1174754, https://forums.beamdog.com/discussion/comment/871852
+	 * @returns {boolean} whether there is someone to strike
+	 */
+	findNextStrike() {
+		const last = this.area.getActorByGlobalID(this.lastStruck);
+		const from = last ? last.Pos : this.Destination;
+		const allegiance = this.area.getActorByGlobalID(this.Caster)?.getStat(IE.IE_EA) ?? IE.EA_PC;
+		let flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_HIDDEN | GA.NO_NEUTRAL;
+		if (allegiance <= IE.EA_GOODCUTOFF) flags |= GA.NO_ALLY;
+		else if (allegiance >= IE.EA_EVILCUTOFF) flags |= GA.NO_ENEMY;
+		let next = null;
+		for (const actor of this.area.getAllActorsInRadius(
+			from,
+			flags,
+			Scriptable.VOODOO_VISUAL_RANGE,
+		)) {
+			const id = actor.getGlobalID();
+			if (id === this.lastStruck || id === this.Caster) continue;
+			const away = distance(from, actor.Pos);
+			if (!next || away < next.away) next = { id, away };
+		}
+		if (!next) return false;
+		this.setTarget(next.id);
+		return true;
+	}
+
 	/** CreateIteration (Projectile.cpp:176–195) — magic missile / call lightning: the type-1
 	 * projectile inherits a payload copy and caster, curving iterations bend once more and
 	 * take this speed, and the new projectile updates at once. Upstream dereferences a
@@ -1896,8 +1975,9 @@ export class Projectile {
 	/**
 	 * Draw(const Region& viewport, BlitFlags) (Projectile.cpp:1409–1441), the public
 	 * overload Map::DrawMap calls; `draw(spr, p, …)` above is the private sprite overload.
+	 * `pieces` is false where the map draws the pieces of an explosion one by one (PIECEORDER-1).
 	 */
-	drawView(viewport, flags) {
+	drawView(viewport, flags, pieces = true) {
 		if (this.ExtFlags & PEF.WALL && this.services.inDebugMode?.("PROJECTILES")) {
 			const w = this.Extension.wall;
 			const origin = new Point(w.BBox.x - viewport.origin.x, w.BBox.y - viewport.origin.y);
@@ -1918,7 +1998,7 @@ export class Projectile {
 					this.state === ProjectileState.EXPLODING ||
 					this.state === ProjectileState.EXPLODING_AGAIN
 				) {
-					this.drawExplosion(viewport, flags);
+					this.drawExplosion(viewport, flags, pieces);
 				}
 				return;
 			case ProjectileState.TRAVELLING:
@@ -1927,11 +2007,17 @@ export class Projectile {
 				this.drawTravel(viewport, flags);
 				return;
 			case ProjectileState.BURNING_DOWN:
-				this.drawChildren(viewport, flags);
+				if (pieces) this.drawChildren(viewport, flags);
 				return;
 			default:
 				return;
 		}
+	}
+
+	/** Port addition (PIECEORDER-1): the pieces that drawView would draw now. */
+	shownPieces() {
+		const { EXPLODING, EXPLODING_AGAIN, BURNING_DOWN } = ProjectileState;
+		return [EXPLODING, EXPLODING_AGAIN, BURNING_DOWN].includes(this.state) ? this.children : [];
 	}
 
 	/** DrawChildren (Projectile.cpp:1455–1461) — verified, unit-tested (r1861-projectile-prose.test.js). */
@@ -1943,8 +2029,8 @@ export class Projectile {
 	}
 
 	/** DrawExplosion (Projectile.cpp:1808–1821) — verified, unit-tested (r1861-projectile-prose.test.js). */
-	drawExplosion(vp, flags) {
-		this.drawChildren(vp, flags);
+	drawExplosion(vp, flags, pieces = true) {
+		if (pieces) this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
 		if (this.Extension?.AFlags & PAF.FRAGMENT) {
 			// Port deviation (rule 25; SPARKTRAIL-1): Projectile.cpp:1819 takes the view's origin off a place on
@@ -2403,6 +2489,9 @@ export class Projectile {
 			return;
 		}
 		// not setting Caster, so we target the ground (ZPos 0)
+		// Port deviation (rule 25; BLASTGROUND-1): SetupZPos lifts it by 50 all the same, because a new
+		// projectile flies (Projectile.h:228). The art of webs, vines and clouds stands on the ground.
+		pro.SFlags &= ~PSF.FLYING;
 		pro.BAMRes1 = tmp;
 		pro.artInOrder = this.Extension.SpreadInOrder;
 		pro.setEffects?.(new EffectQueue());
@@ -2468,7 +2557,7 @@ export class Projectile {
 		if (apFlags & (APF.PALETTE | APF.TINT)) {
 			pro.setGradient?.(this.Extension.ExplColor, !(apFlags & APF.PALETTE));
 		}
-		pro.travelData.flags |= PTF.TRANS;
+		if (!this.Extension.PlainArt) pro.travelData.flags |= PTF.TRANS; // CLOUDBLEND-1, see readCustomExplosion
 		if (!(this.ExtFlags & PEF.CYCLE) || this.ExtFlags & PEF.RANDOM) pro.ExtFlags |= PEF.RANDOM;
 		pro.update?.();
 		if (pro.travelData.anim?.[0] && apFlags & APF.PLAYONCE) {

@@ -91,6 +91,18 @@ export function SDLPixelFormatFromBufferFormat(fmt, renderer = null) {
 	}
 }
 
+/** What decides how a sprite meets the ground; left out while it is copied to the scratchpad. */
+const OWN_BLEND =
+	BlitFlags.ALPHA_MOD |
+	BlitFlags.HALFTRANS |
+	BlitFlags.BLENDED |
+	BlitFlags.ADD |
+	BlitFlags.MOD |
+	BlitFlags.MUL |
+	BlitFlags.SRC |
+	BlitFlags.DST |
+	BlitFlags.ONE_MINUS_DST;
+
 /** SDLTextureVideoBuffer (SDL20Video.h:53–200). */
 export class SDLTextureVideoBuffer extends VideoBuffer {
 	/** TextureRegion (SDL20Video.h:67–72). */
@@ -252,6 +264,16 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		this.stencilAlphaBlender = SDL.SDL_ComposeCustomBlendMode(
 			SDL.SDL_BLENDFACTOR_ZERO,
 			SDL.SDL_BLENDFACTOR_ONE,
+			SDL.SDL_BLENDOPERATION_ADD,
+			SDL.SDL_BLENDFACTOR_ZERO,
+			SDL.SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+			SDL.SDL_BLENDOPERATION_ADD,
+		);
+
+		// Port addition (WALLMASK-1): takes the color away with the alpha
+		this.stencilColorBlender = SDL.SDL_ComposeCustomBlendMode(
+			SDL.SDL_BLENDFACTOR_ZERO,
+			SDL.SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
 			SDL.SDL_BLENDOPERATION_ADD,
 			SDL.SDL_BLENDFACTOR_ZERO,
 			SDL.SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
@@ -548,25 +570,27 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		const srect = rectInto(this.nativeRects.src, src);
 		const drect = rectInto(this.nativeRects.dst, dst);
 
+		// Port addition (WALLMASK-1): a sprite that meets no wall needs no mask, and looks the same without.
+		if (flags & BlitFlags.STENCIL_MASK && !this.stencilBuffer.covers(drect))
+			flags &= ~BlitFlags.STENCIL_MASK;
+
 		let ret = 0;
 		if (flags & BlitFlags.STENCIL_MASK) {
-			// 1. clear scratchpad segment
-			// 2. blend stencil segment to scratchpad
-			// 3. blend texture to scratchpad
-			// 4. copy scratchpad segment to screen
-
-			this.scratchBuffer.clearRect(drect); // sets the render target to the scratch buffer
+			// Port deviation (rule 25; WALLMASK-1): SDL20Video.cpp:400–432 clears a segment of the scratchpad,
+			// blends the sprite into it and blends that onto the screen. So see-through art was weakened by its
+			// own alpha twice, light that takes the ground's color (DST) met black and vanished, SRC light was
+			// squared twice, and no light was hidden, because only alpha was masked. Here the sprite is copied as it
+			// is, which overwrites the segment and needs no clearing, masked, and blended once, onto the screen.
+			SDL.SDL_SetRenderTarget(this.renderer, this.ScratchBuffer());
 
 			const stencilTex = this.CurrentStencilBuffer();
-			SDL.SDL_SetTextureBlendMode(stencilTex, this.stencilAlphaBlender);
-			this.renderCopyShaded(
-				texSprite,
-				srect,
-				drect,
-				flags & ~(BlitFlags.ALPHA_MOD | BlitFlags.HALFTRANS),
-				tint,
+			// these blend by color alone, so the wall must take color away
+			const byColor = flags & (BlitFlags.SRC | BlitFlags.DST | BlitFlags.ONE_MINUS_DST);
+			SDL.SDL_SetTextureBlendMode(
+				stencilTex,
+				byColor ? this.stencilColorBlender : this.stencilAlphaBlender,
 			);
-			// alpha masking only
+			this.renderCopyShaded(texSprite, srect, drect, flags & ~OWN_BLEND, tint);
 			const stencilRect = { ...drect };
 			stencilRect.x -= this.stencilBuffer.origin().x;
 			stencilRect.y -= this.stencilBuffer.origin().y;

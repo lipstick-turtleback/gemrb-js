@@ -20,6 +20,10 @@ Edition in a browser. Nothing is retouched.
 
 ![The same place at night, with its night artwork and lamps](promenade-at-night.webp)
 
+**The Wild Forest: two rivers meet, and the water moves**
+
+![The Wild Forest: two rivers meet, and the water moves](wild-forest-river.webp)
+
 **The Docks at night: animated water, torchlight on the walls and the party**
 
 ![The Docks at night: animated water, torchlight on the walls and the party](docks-at-night.webp)
@@ -152,25 +156,21 @@ Edition in a browser. Nothing is retouched.
 
 ![The same with sharp text and lines](lines-sharp.webp)
 
-**The party at 200% zoom, without soft edges**
+**The party at 200% zoom, without outlines**
 
-![The party at 200% zoom, without soft edges](edges-hard.webp)
+![The party at 200% zoom, without outlines](edges-hard.webp)
 
-**The same moment with soft edges**
+**The same moment with outlines**
 
-![The same moment with soft edges](edges-soft.webp)
-
-**The same moment with soft edges and the creature outline**
-
-![The same moment with soft edges and the creature outline](edges-outline.webp)
+![The same moment with outlines](edges-outline.webp)
 
 **Saradush at 200% zoom, with the game's own foot circles**
 
 ![Saradush at 200% zoom, with the game's own foot circles](glow-off.webp)
 
-**The same moment with the creature glow, and without foot circles**
+**The same moment while Tab is held, without foot circles**
 
-![The same moment with the creature glow, and without foot circles](glow-on.webp)
+![The same moment while Tab is held, without foot circles](glow-on.webp)
 
 ### Then and now
 
@@ -233,6 +233,7 @@ A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`sc
 | `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
 | `{ "hold": true }`                | stops the game as it is, in colour                           |
 | `{ "set": { "zoom": "200" } }`    | uses a switch or a list of the page, by its id               |
+| `{ "reveal": true }`              | shows what holding Tab shows                                 |
 | `{ "shoot": "edges-hard" }`       | takes one of the scene's `shots` on the way                  |
 | `{ "close": true }`               | closes the window in front                                   |
 
