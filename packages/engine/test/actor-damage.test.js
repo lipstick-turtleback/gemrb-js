@@ -522,23 +522,66 @@ test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE
 	assert.equal(a.objects.LastHitter, other.getGlobalID(), "damage from nobody changes nothing");
 });
 
-test("Damage — morale threshold block is verbatim upstream, incl. the chp+damage quirk (Actor.cpp:4504–4515)", () => {
+test("WOUNDMORALE-1: morale falls when health drops below a half and a quarter", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
-	// Upstream computes newRatio = 100 * (chp + damage) / maxhp (Actor.cpp:4505) —
-	// with positive damage that can never drop below currentRatio, so the 50%/25%
-	// drops never fire for a damaging hit. Ported verbatim per the parity law;
-	// recorded in decisions.md.
-	const a = mkActor(services, {
-		[IE.IE_HITPOINTS]: 60,
-		[IE.IE_MAXHITPOINTS]: 100,
-		[IE.IE_MORALE]: 10,
-		[IE.IE_EA]: 200,
-		[IE.IE_RESISTFIRE]: 0,
-	});
-	a.damage(40, DAMAGE.DAMAGE_FIRE, null); // 60/100 → 20/100 would cross both thresholds
-	assert.equal(a.getStat(IE.IE_HITPOINTS), 20, "the hit landed");
-	assert.equal(a.getStat(IE.IE_MORALE), 10, "morale unchanged: verbatim chp+damage quirk");
+	const wound = (hits, stats = {}) => {
+		const a = mkActor(services, {
+			[IE.IE_HITPOINTS]: 60,
+			[IE.IE_MAXHITPOINTS]: 100,
+			[IE.IE_MORALE]: 10,
+			[IE.IE_EA]: 200,
+			[IE.IE_RESISTFIRE]: 0,
+			...stats,
+		});
+		for (const hit of hits) a.damage(hit, DAMAGE.DAMAGE_FIRE, null);
+		return a;
+	};
+	const morale = (...from) => wound(...from).getStat(IE.IE_MORALE);
+	assert.equal(morale([5]), 10, "55 left");
+	assert.equal(morale([11]), 8, "49 left");
+	assert.equal(morale([11, 5]), 8, "a threshold counts once");
+	assert.equal(morale([11, 30]), 6, "49, then 19 left");
+	assert.equal(morale([40]), 6, "both at once");
+	assert.equal(morale([80]), 10, "the dying do not flee");
+	const commoner = wound([40], { [IE.IE_MORALEBREAK]: 7 });
+	assert.ok(commoner.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC, "morale 6 breaks at 7");
+	const soldier = wound([40], { [IE.IE_MORALEBREAK]: 5 });
+	assert.ok(!(soldier.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC));
+});
+
+test("MORALEBACK-1: a creature without a player class calms down again", () => {
+	const gd = gameDataWithDmginfo();
+	const a = mkActor(
+		{ rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() },
+		{
+			[IE.IE_CLASS]: 155,
+			[IE.IE_HITPOINTS]: 7,
+			[IE.IE_MAXHITPOINTS]: 7,
+			[IE.IE_MORALE]: 10,
+			[IE.IE_MORALEBREAK]: 7,
+			[IE.IE_MORALERECOVERYTIME]: 60,
+			[IE.IE_EA]: 128,
+		},
+	);
+	assert.ok(!a.hasPlayerClass());
+	const game = { gameTime: 0, infravision: () => false };
+	a.services.game = game;
+	const panics = () => !!(a.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC);
+	const at = (time) => {
+		game.gameTime = time;
+		a.refreshEffects();
+		return [a.BaseStats[IE.IE_MORALE], panics()];
+	};
+	a.damage(6, DAMAGE.DAMAGE_FIRE, null);
+	assert.deepEqual(at(59), [6, true]);
+	assert.deepEqual(at(60), [7, true], "one point each recovery time");
+	assert.deepEqual(at(61), [7, true]);
+	assert.deepEqual(at(120), [8, false], "above its break");
+	for (const time of [180, 240, 300]) at(time);
+	assert.equal(a.BaseStats[IE.IE_MORALE], 10, "and no further");
+	a.BaseStats[IE.IE_MORALE] = 14;
+	assert.equal(at(360)[0], 14, "courage stays");
 });
 
 test("Damage — stunning damage sleeps a zero-min-hp target instead of killing (Actor.cpp:4461–4476)", () => {
