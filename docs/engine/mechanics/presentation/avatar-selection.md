@@ -64,7 +64,9 @@ and one (`WAL_PS`). `correctSteps` in
 animation number (IESDP, `ini_anim`). `data/unhardcoded/bg2ee-creatures.js` holds the rows of upstream's table that
 contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (`CDF…`), thieves and bards (`…T1` to
 `…T4`), the numbers above `0x7F3E`, and a few more. `resref`, `resref_armor_base` and `resref_armor_specific` decide the art.
-`new_palette` decides the special palette: ghasts have `MGHL_GA`, where upstream's row names that of the revenants (GHAST-1).
+`new_palette` decides the special palette: ghasts have `MGHL_GA`, where upstream's row names that of the revenants (GHAST-1). The test
+[`avatar-selection.dolls.bg2ee.test.js`](../../../tests/presentation/avatar-selection.dolls.bg2ee.test.js) compares the figures of the inventory with the files.
+`equip_helmet` is 0 for thieves and bards, whose art wears a hood, and for a few others: no helmet is drawn on them in the world (HOOD-1).
 `false_color` does not decide the coloring, because it is wrong for gnolls, hobgoblins and kobolds: art in the marker colors
 (yellow, magenta, cyan) is colored, other art is not.
 
@@ -303,7 +305,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:860–868` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:862–870` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 

@@ -138,6 +138,19 @@ export class Sprite2D {
 		this.updatePalette();
 	}
 
+	/**
+	 * Port addition (PALBORROW-1): the palette for one blit. SetPalette copies it, which is right for one that stays;
+	 * the 1 KB of each part of each creature, twice a frame, were a sixth of the drawing.
+	 * @returns {import("./Palette.js").Palette | null} the palette to give back afterwards
+	 */
+	borrowPalette(pal) {
+		const own = this.format.palette;
+		if (this.format.Bpp !== 1 || !pal || pal === own) return own;
+		this.format.palette = pal;
+		this.updatePalette();
+		return own;
+	}
+
 	/** SetColorKey (Sprite2D.cpp:117–121). */
 	setColorKey(key) {
 		this.format.ColorKey = key;

@@ -89,6 +89,26 @@ export function correctCreatures(text, rows = ROWS) {
 }
 
 /**
+ * Port deviation (rule 25; DOLLART-1): upstream's bg2ee/pdolls.2da shows women among the dwarves as men, gnomes as
+ * halflings and mages of both as thieves, and puts thieves into a fighter's armor. The game has a figure for each: C, the race, the sex,
+ * the class and the armor (IESDP, ini_anim: [resref_paperdoll][armor]INV). Halflings have no mage. Monks have one
+ * figure for all armor. The row's last cell, the size of the equipment, was right.
+ * @param {string} table upstream's pdolls.2da
+ */
+export function correctDolls(table) {
+	return table
+		.replace(
+			/^(0x[56]([0-3])([01])([0-5])\s+)\S.*?(\S)[ \t]*$/gm,
+			(row, id, kind, sex, race, size) => {
+				const art = `C${"HEDIGO"[race]}${"MF"[sex]}${"CFWT"[kind]}`;
+				if (/CI.W/.test(art)) return row;
+				return `${id}${[1, 2, 3, 4].map((armor) => `${art}${armor}INV   `).join("")}${size}`;
+			},
+		)
+		.replace(/^(0x(?:6402|6500|6510)\s+)(\S+\s+)\S+\s+\S+\s+\S+\s+/gm, "$1$2$2$2$2");
+}
+
+/**
  * Port deviation (rule 25; STEPCOUNT-1): the last column of walksnd.2da counts the step sounds, and BG2:EE has
  * two for the kobold (WAL_26, WAL_26A; the xvart and goblin rows say 2) and one for the small familiar
  * (WAL_PS). Upstream's bg2ee/walksnd.2da says 4 for both. Only for BG2:EE: other games ship other sounds.

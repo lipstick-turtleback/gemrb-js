@@ -518,6 +518,7 @@ renderer: one interleaved vertex upload per flush from an 8-buffer ring, GL stat
 changes, and no per-copy allocations in `SDL_RenderCopyEx` (r2181). Fog cells, raw geometry, visibility
 rays and palette copies no longer allocate per cell, vertex or sample (r2190), and a `Palette` is one
 1024-byte r g b a block as upstream's `std::array<Color, 256>` is, so a palette copy is one block copy (r2186).
+A drawing with another palette (`Video::BlitGameSpriteWithPalette`, `Video.cpp:204–215`) copies none: it borrows that palette for one blit (`Sprite2D.borrowPalette`, PALBORROW-1).
 The blit path keeps upstream's stack values as reused driver-owned rects (r2187). A frozen world frame
 allocates about 0.39 MB, down from 3.0 MB, and live churn fell from about 100 to 36 MB/s; the p95 frame time
 did not change. Measurements are in the

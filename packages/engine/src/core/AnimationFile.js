@@ -122,6 +122,7 @@ export function readFootsteps(text, exists) {
  * @property {boolean | null} warm infravision sees it; null when the file does not say
  * @property {number} blood the color of its blood, a row of the palette table; 0 when the file does not say
  * @property {boolean} bursts a mighty blow may tear it to pieces
+ * @property {boolean} helmet a helmet is drawn on its head; a hood hides it
  * @property {number} ellipse half the width of its circle in pixels; 0 when the file does not say
  * @property {number} space the width of the ground it takes, in cells of the search map; 0 when the file does not say
  */
@@ -141,6 +142,7 @@ export function readAnimationLook(text) {
 		warm: Number.isNaN(warm) ? null : warm > 0,
 		blood: value("color_blood") || 0,
 		bursts: value("color_chunks") !== 255,
+		helmet: value("equip_helmet") !== 0,
 		ellipse: value("ellipse") || 0,
 		space: value("personal_space") || 0,
 	};

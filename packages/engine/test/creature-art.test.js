@@ -6,7 +6,7 @@ import test from "node:test";
 import { parseAvatarTables } from "../src/core/Avatars.js";
 import { CharAnimations } from "../src/core/CharAnimations.js";
 import { UNHARDCODED_BG2EE as upstream } from "../src/data/unhardcoded/bg2ee.js";
-import { correctCreatures } from "../src/data/unhardcoded/bg2ee-creatures.js";
+import { correctCreatures, correctDolls } from "../src/data/unhardcoded/bg2ee-creatures.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 
 const TABLE = "avatars.2da";
@@ -100,4 +100,20 @@ test("HALFPALETTE-1: the frames of G2 take the second palette", () => {
 	assert.equal(name("MDJL", "E1", walks), null, "null: the name upstream makes");
 	assert.equal(name("NIRO", "RD", strikes), null);
 	assert.equal(name("MDOG", "WI", strikes, 14), null);
+});
+
+test("DOLLART-1: the inventory figure has the race, sex, class and armor of its owner", () => {
+	const doll = (id) => cells(UNHARDCODED_BG2EE["pdolls.2da"], id).slice(1);
+	const figure = (name, size) => [1, 2, 3, 4].map((armor) => `${name}${armor}INV`).concat(size);
+	assert.deepEqual(doll(0x6012), figure("CDFC", "S"), "a cleric, dwarf and woman");
+	assert.deepEqual(doll(0x6104), figure("CGMF", "H"), "a gnome is no halfling");
+	assert.deepEqual(doll(0x6214), figure("CGFW", "S"), "a gnome mage is no thief");
+	assert.deepEqual(doll(0x6300), figure("CHMT", "L"), "a thief in chain keeps the hood");
+	assert.deepEqual(doll(0x6000), figure("CHMC", "L"));
+	assert.deepEqual(doll(0x6500), [...Array(4).fill("CHMM1INV"), "L"]);
+	assert.deepEqual(doll(0x6402), [...Array(4).fill("CMNKINV"), "M"]);
+	assert.deepEqual(doll(0x7201)[0], "MBER1INV", "beasts stay");
+	const table = upstream["pdolls.2da"];
+	assert.deepEqual(doll(0x6203), cells(table, 0x6203).slice(1), "no art for a halfling mage");
+	assert.deepEqual(ids(correctDolls(table)), ids(table));
 });

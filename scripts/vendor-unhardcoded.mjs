@@ -133,11 +133,12 @@ const CORRECTIONS = {
 // CREATUREART-1: rows of bg2ee/avatars.2da that BG2:EE's own files contradict, in a hand-written module.
 const BG2EE_CORRECTION = [
 	`import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";`,
-	`import { correctCreatures, correctHits, correctSteps } from "./bg2ee-creatures.js";`,
+	`import { correctCreatures, correctDolls, correctHits, correctSteps } from "./bg2ee-creatures.js";`,
 	"",
 	"export const UNHARDCODED_BG2EE = Object.freeze({",
 	"\t...bg2ee,",
 	`\t"avatars.2da": correctCreatures(bg2ee["avatars.2da"]),`,
+	`\t"pdolls.2da": correctDolls(bg2ee["pdolls.2da"]),`,
 	`\t"shtable.2da": correctHits(bg2ee["shtable.2da"]),`,
 	`\t"walksnd.2da": correctSteps(bg2ee["walksnd.2da"]),`,
 	"});",

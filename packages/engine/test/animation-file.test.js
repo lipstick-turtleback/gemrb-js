@@ -228,6 +228,7 @@ test("ANIMLOOK-1: the file tells how a creature is drawn, bleeds and bursts", ()
 		warm: null,
 		blood: 0,
 		bursts: true,
+		helmet: true,
 		ellipse: 0,
 		space: 0,
 	};
@@ -407,4 +408,19 @@ test("SOUNDFRAME-1: an attack sounds at its picture, and not when it was broken 
 	broken.a.advanceAnimations();
 	broken.change(IE_ANI.READY);
 	assert.deepEqual(broken.heard("wyv05"), []);
+});
+
+test("HOOD-1: a helmet is not drawn over a hood", () => {
+	assert.equal(readAnimationLook("equip_helmet=0").helmet, false);
+	assert.equal(readAnimationLook("equip_helmet=1").helmet, true);
+	const anims = new CharAnimations({});
+	const hooded = (look) => {
+		anims.setSpace(look);
+		return anims.hooded;
+	};
+	assert.deepEqual([{ helmet: false }, { helmet: true }, undefined].map(hooded), [
+		true,
+		false,
+		false,
+	]);
 });

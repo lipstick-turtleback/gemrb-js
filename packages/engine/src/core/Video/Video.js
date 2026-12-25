@@ -594,15 +594,15 @@ export class Video extends Plugin {
 	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — verified, unit-tested (video-blit.test.js). */
 	blitGameSpriteWithPalette(spr, pal, p, flags, tint = NO_TINT) {
 		if (pal) {
-			const oldpal = spr.getPalette?.();
+			let oldpal = null;
 			try {
-				spr.setPalette?.(pal);
+				oldpal = spr.borrowPalette(pal);
 				this.blitGameSprite(spr, p, flags, tint);
 			} catch (error) {
 				Log(LogLevel.ERROR, "Video", `BlitGameSpriteWithPalette failed: ${error.message}`);
 				throw error;
 			} finally {
-				spr.setPalette?.(oldpal);
+				spr.borrowPalette(oldpal);
 			}
 		} else {
 			this.blitGameSprite(spr, p, flags, tint);

@@ -549,6 +549,7 @@ export class CharAnimations {
 		this.WeaponRef = "";
 		this.OffhandRef = "";
 		this.HelmetRef = "";
+		this.hooded = false;
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -570,6 +571,7 @@ export class CharAnimations {
 	setSpace(look) {
 		this.ownCircleSize = 0;
 		this.ellipse = look?.ellipse ?? 0;
+		this.hooded = look?.helmet === false; // Port deviation (rule 25; HOOD-1)
 		if (look && look.space >= 3 && look.space % 2 && this.getCircleSize() > 1)
 			this.ownCircleSize = (look.space + 1) / 2;
 	}
@@ -850,7 +852,7 @@ export class CharAnimations {
 						equipment,
 					);
 				} else if (part === actorPartCount + 2) {
-					if (!this.HelmetRef) continue;
+					if (!this.HelmetRef || this.hooded) continue;
 					r = this.getEquipmentResRef(this.HelmetRef, false, newResRef, cycle, equipment); // helmet
 				}
 				newResRef = r.dest;

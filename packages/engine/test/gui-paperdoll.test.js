@@ -176,6 +176,12 @@ test("BG2 Inventory stacks both doll halves and the equipped overlays (bg2/GUIIN
 	);
 	assert.equal(button.animation, null);
 
+	// DOLLART-1: the small set has no such sword, the next size has
+	svc.hasResource = (ref) => ref !== "WPHS1INV";
+	loaded.length = 0;
+	updatePaperDoll(svc, pc, button);
+	assert.deepEqual(loaded, ["CHMT2INV", "WPSS1INV", "WPHD1OIN", "WPSH1INV"]);
+
 	loaded.length = 0;
 	animationId = 0x6404; // bg2/GUIINV.py suppresses clothing colours and equipment here.
 	updatePaperDoll(svc, pc, button);
