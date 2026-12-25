@@ -118,5 +118,5 @@
 			}
 		}
 	],
-	"log": []
+	"log": ["warning: [resource:TLK] missing text strref 61906 (dialog.tlk)"]
 }
