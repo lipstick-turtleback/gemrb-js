@@ -155,21 +155,6 @@ function readU32BE(r) {
 	return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
 }
 
-/** extractPalette (PVRZImporter.cpp:125–139) — two RGB565 colors → 6 bytes BGR. */
-function extractPalette(data, offset) {
-	const color1 = data[offset] | (data[offset + 1] << 8);
-	const color2 = data[offset + 2] | (data[offset + 3] << 8);
-	const colors = new Uint8Array(6);
-	const convert = (color, o) => {
-		colors[o] = (color & 0x1f) * 8; // B
-		colors[o + 1] = ((color >> 5) & 0x3f) * 4; // G
-		colors[o + 2] = ((color >> 11) & 0x1f) * 8; // R
-	};
-	convert(color1, 0);
-	convert(color2, 3);
-	return { color1, color2, colors };
-}
-
 /** GetBlockPixelMask (PVRZImporter.cpp:143–207) — 4x4 bitmap of in-region pixels. */
 export function getBlockPixelMask(region, grid, x, y) {
 	let pixelMask = 0xffff;
@@ -206,96 +191,113 @@ export function getBlockPixelMask(region, grid, x, y) {
 }
 
 /**
+ * getSprite2DDXT1/DXT5 (PVRZImporter.cpp:206–360) with extractPalette (:125–139) and the DXT5 alpha
+ * table (:296–313), into a picture of 32-bit pixels. Port addition: one table of four colours and one
+ * of eight alphas for all blocks, and the pixels go straight to their place (PVRZSPEED-1).
+ * @param {{format:number,width:number,height:number,data:Uint8Array}} pvrz
+ * @param {{x:number,y:number,w:number,h:number}} reg
+ * @param {Uint32Array} out
+ * @param {number} origin index of the region's first pixel in `out`
+ * @param {number} stride pixels from one row of `out` to the next
+ * @param {number} redShift place of red in a pixel, 16 or 0; blue takes the other
+ */
+function decodeInto(pvrz, reg, out, origin, stride, redShift) {
+	const { format, width, height, data } = pvrz;
+	if (reg.x < 0 || reg.x + reg.w > width || reg.y < 0 || reg.y + reg.h > height) {
+		throw new BinaryFormatError("pvrz: out-of-bounds access");
+	}
+	if (reg.w === 0 || reg.h === 0) return;
+	const isDXT5 = format === PVRZFormat.DXT5;
+	const blockSize = isDXT5 ? 16 : 8;
+	const blueShift = 16 - redShift;
+	const opaque = isDXT5 ? 0 : 0xff000000;
+	const blocksPerRow = Math.floor(width / 4);
+	const grid = {
+		x: reg.x >> 2,
+		y: reg.y >> 2,
+		w: (reg.x + reg.w + 3) >> 2,
+		h: (reg.y + reg.h + 3) >> 2,
+	};
+	const colors = new Uint32Array(4);
+	const alphas = new Uint32Array(8);
+	for (let y = grid.y; y < grid.h; y++) {
+		const edgeRow = y === grid.y || y === grid.h - 1;
+		for (let x = grid.x; x < grid.w; x++) {
+			let src = (y * blocksPerRow + x) * blockSize;
+			let alphaLow = 0;
+			let alphaHigh = 0;
+			if (isDXT5) {
+				fillAlphas(alphas, data[src], data[src + 1]);
+				alphaLow = data[src + 2] | (data[src + 3] << 8) | (data[src + 4] << 16);
+				alphaHigh = data[src + 5] | (data[src + 6] << 8) | (data[src + 7] << 16);
+				src += 8;
+			}
+			const color1 = data[src] | (data[src + 1] << 8);
+			const color2 = data[src + 2] | (data[src + 3] << 8);
+			const b1 = (color1 & 0x1f) * 8;
+			const g1 = ((color1 >> 5) & 0x3f) * 4;
+			const r1 = (color1 >> 11) * 8;
+			const b2 = (color2 & 0x1f) * 8;
+			const g2 = ((color2 >> 5) & 0x3f) * 4;
+			const r2 = (color2 >> 11) * 8;
+			colors[0] = opaque | (r1 << redShift) | (g1 << 8) | (b1 << blueShift);
+			colors[1] = opaque | (r2 << redShift) | (g2 << 8) | (b2 << blueShift);
+			if (isDXT5 || color1 > color2) {
+				colors[2] =
+					opaque |
+					((((r1 * 2 + r2) / 3) | 0) << redShift) |
+					((((g1 * 2 + g2) / 3) | 0) << 8) |
+					((((b1 * 2 + b2) / 3) | 0) << blueShift);
+				colors[3] =
+					opaque |
+					((((r1 + r2 * 2) / 3) | 0) << redShift) |
+					((((g1 + g2 * 2) / 3) | 0) << 8) |
+					((((b1 + b2 * 2) / 3) | 0) << blueShift);
+			} else {
+				colors[2] =
+					opaque |
+					(((r1 + r2) >> 1) << redShift) |
+					(((g1 + g2) >> 1) << 8) |
+					(((b1 + b2) >> 1) << blueShift);
+				colors[3] = 0; // transparent black (DXT1 1-bit alpha)
+			}
+			const mask =
+				edgeRow || x === grid.x || x === grid.w - 1 ? getBlockPixelMask(reg, grid, x, y) : 0xffff;
+			const first = origin + (y * 4 - reg.y) * stride + (x * 4 - reg.x);
+			for (let row = 0; row < 4; row++) {
+				const at = first + row * stride;
+				const bits = data[src + 4 + row];
+				const alphaRow = (row < 2 ? alphaLow : alphaHigh) >> (row & 1 ? 12 : 0);
+				for (let column = 0; column < 4; column++) {
+					if ((mask & (1 << (row * 4 + column))) === 0) continue;
+					const color = colors[(bits >> (column * 2)) & 3];
+					out[at + column] = isDXT5 ? color | alphas[(alphaRow >> (column * 3)) & 7] : color;
+				}
+			}
+		}
+	}
+}
+
+/**
  * Decode a PVRZ to ARGB32 pixels (getSprite2DDXT1/DXT5, PVRZImporter.cpp:206–360).
  * @param {{format:number,width:number,height:number,data:Uint8Array}} pvrz
  * @param {{x:number,y:number,w:number,h:number}} [region] defaults to full image
  * @returns {{width:number,height:number,pixels:Uint32Array}}
  */
 export function decodePvrz(pvrz, region) {
-	const { format, width, height, data } = pvrz;
-	const reg = region ?? { x: 0, y: 0, w: width, h: height };
-	if (reg.x < 0 || reg.x + reg.w > width || reg.y < 0 || reg.y + reg.h > height) {
-		throw new BinaryFormatError("pvrz: out-of-bounds access");
-	}
-	if (reg.w === 0 || reg.h === 0) return { width: 0, height: 0, pixels: new Uint32Array(0) };
-	const isDXT5 = format === PVRZFormat.DXT5;
-	const blockSize = isDXT5 ? 16 : 8;
-	const out = new Uint32Array(reg.w * reg.h);
-	const blockOrigin = { x: reg.x % 4, y: reg.y % 4 };
-	const grid = {
-		x: Math.floor(reg.x / 4),
-		y: Math.floor(reg.y / 4),
-		w: Math.floor((reg.x + reg.w) / 4),
-		h: Math.floor((reg.y + reg.h) / 4),
-	};
-	if ((reg.x + reg.w) % 4 !== 0) grid.w += 1;
-	if ((reg.y + reg.h) % 4 !== 0) grid.h += 1;
-	for (let y = grid.y; y < grid.h; y++) {
-		for (let x = grid.x; x < grid.w; x++) {
-			const src = (y * Math.floor(width / 4) + x) * blockSize;
-			let alpha = null;
-			let colorOff = src;
-			if (isDXT5) {
-				alpha = decodeAlphaBlock(data, src);
-				colorOff = src + 8;
-			}
-			const { color1, color2, colors } = extractPalette(data, colorOff);
-			const col1IsGreater = color1 > color2;
-			const pixelMask = getBlockPixelMask(reg, grid, x, y);
-			const blockValue = readU32LE(data, colorOff + 4);
-			const alphaBlock = isDXT5 ? read48LE(data, src + 2) : 0;
-			for (let i = 0; i < 16; i++) {
-				if ((pixelMask & (1 << i)) === 0) continue;
-				let fullColor = isDXT5 ? 0 : 0xff000000;
-				const value = (blockValue & (3 << (i * 2))) >>> (i * 2);
-				if (value === 0) {
-					fullColor |= (colors[2] << 16) | (colors[1] << 8) | colors[0];
-				} else if (value === 1) {
-					fullColor |= (colors[5] << 16) | (colors[4] << 8) | colors[3];
-				} else if (value === 2) {
-					if (!isDXT5 && !col1IsGreater) {
-						fullColor |= (((colors[2] + colors[5]) / 2) | 0) << 16;
-						fullColor |= (((colors[1] + colors[4]) / 2) | 0) << 8;
-						fullColor |= ((colors[0] + colors[3]) / 2) | 0;
-					} else {
-						fullColor |= (((colors[2] * 2 + colors[5]) / 3) | 0) << 16;
-						fullColor |= (((colors[1] * 2 + colors[4]) / 3) | 0) << 8;
-						fullColor |= ((colors[0] * 2 + colors[3]) / 3) | 0;
-					}
-				} else if (!isDXT5 && !col1IsGreater) {
-					fullColor = 0; // transparent black (DXT1 1-bit alpha)
-				} else {
-					fullColor |= (((colors[2] + colors[5] * 2) / 3) | 0) << 16;
-					fullColor |= (((colors[1] + colors[4] * 2) / 3) | 0) << 8;
-					fullColor |= ((colors[0] + colors[3] * 2) / 3) | 0;
-				}
-				if (isDXT5) {
-					const alphaValue = alpha[Number((alphaBlock & (7n << BigInt(3 * i))) >> BigInt(3 * i))];
-					fullColor |= alphaValue << 24;
-				}
-				const row = Math.floor(i / 4);
-				const column = i % 4;
-				const destX = (x - grid.x) * 4 + column - blockOrigin.x;
-				const destY = (y - grid.y) * 4 + row - blockOrigin.y;
-				out[reg.w * destY + destX] = fullColor >>> 0;
-			}
-		}
-	}
-	return { width: reg.w, height: reg.h, pixels: out };
+	const reg = region ?? { x: 0, y: 0, w: pvrz.width, h: pvrz.height };
+	const pixels = new Uint32Array(Math.max(0, reg.w * reg.h));
+	decodeInto(pvrz, reg, pixels, 0, reg.w, 16);
+	if (reg.w === 0 || reg.h === 0) return { width: 0, height: 0, pixels };
+	return { width: reg.w, height: reg.h, pixels };
 }
 
-/** Decode the same PVRZ region in the engine's RGBA byte layout. */
+/** Decode the same PVRZ region in the engine's RGBA byte layout (red in the lowest byte). */
 export function decodePvrzRgba(pvrz, region) {
-	const { pixels } = decodePvrz(pvrz, region);
-	const rgba = new Uint8Array(pixels.length * 4);
-	for (let i = 0; i < pixels.length; i++) {
-		const argb = pixels[i];
-		rgba[i * 4] = (argb >>> 16) & 0xff;
-		rgba[i * 4 + 1] = (argb >>> 8) & 0xff;
-		rgba[i * 4 + 2] = argb & 0xff;
-		rgba[i * 4 + 3] = argb >>> 24;
-	}
-	return rgba;
+	const reg = region ?? { x: 0, y: 0, w: pvrz.width, h: pvrz.height };
+	const pixels = new Uint32Array(Math.max(0, reg.w * reg.h));
+	decodeInto(pvrz, reg, pixels, 0, reg.w, 0);
+	return new Uint8Array(pixels.buffer);
 }
 
 export const PVRZ_BLOCK_SIZE = 28;
@@ -335,7 +337,7 @@ export class PvrzBlockReader {
 				file: reader.originalfile,
 			});
 		}
-		const rgba = new Uint8Array(width * height * 4);
+		const pixels = new Uint32Array(width * height);
 		for (let i = 0; i < count; i++) {
 			const context = { file: reader.originalfile, offset: reader.Pos };
 			const page = reader.readDword();
@@ -380,14 +382,9 @@ export class PvrzBlockReader {
 				);
 				continue;
 			}
-			const block = decodePvrzRgba(this.pvrz, { x, y, w, h });
-			const rowBytes = w * 4;
-			for (let row = 0; row < h; row++) {
-				const dest = ((destY + row) * width + destX) * 4;
-				rgba.set(block.subarray(row * rowBytes, (row + 1) * rowBytes), dest);
-			}
+			decodeInto(this.pvrz, { x, y, w, h }, pixels, destY * width + destX, width, 0);
 		}
-		return rgba;
+		return new Uint8Array(pixels.buffer);
 	}
 }
 
@@ -397,34 +394,15 @@ export class PvrzBlockReader {
  * @property {Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflate" | "inflateSync">>} [compression]
  */
 
-/** DXT5 alpha block (PVRZImporter.cpp:296–313). */
-function decodeAlphaBlock(data, src) {
-	const alpha = new Uint8Array(8);
-	alpha[0] = data[src];
-	alpha[1] = data[src + 1];
-	if (alpha[0] > alpha[1]) {
-		alpha[2] = ((6 * alpha[0] + alpha[1]) / 7) | 0;
-		alpha[3] = ((5 * alpha[0] + 2 * alpha[1]) / 7) | 0;
-		alpha[4] = ((4 * alpha[0] + 3 * alpha[1]) / 7) | 0;
-		alpha[5] = ((3 * alpha[0] + 4 * alpha[1]) / 7) | 0;
-		alpha[6] = ((2 * alpha[0] + 5 * alpha[1]) / 7) | 0;
-		alpha[7] = ((alpha[0] + 6 * alpha[1]) / 7) | 0;
+/** DXT5 alpha block (PVRZImporter.cpp:296–313): the eight alphas, already in the top byte. */
+function fillAlphas(alphas, a0, a1) {
+	alphas[0] = a0 << 24;
+	alphas[1] = a1 << 24;
+	if (a0 > a1) {
+		for (let i = 1; i < 7; i++) alphas[i + 1] = (((7 - i) * a0 + i * a1) / 7) << 24;
 	} else {
-		alpha[2] = ((4 * alpha[0] + alpha[1]) / 5) | 0;
-		alpha[3] = ((3 * alpha[0] + 2 * alpha[1]) / 5) | 0;
-		alpha[4] = ((2 * alpha[0] + 3 * alpha[1]) / 5) | 0;
-		alpha[5] = ((alpha[0] + 4 * alpha[1]) / 5) | 0;
-		alpha[6] = 0;
-		alpha[7] = 255;
+		for (let i = 1; i < 5; i++) alphas[i + 1] = (((5 - i) * a0 + i * a1) / 5) << 24;
+		alphas[6] = 0;
+		alphas[7] = 0xff000000;
 	}
-	return alpha;
-}
-
-function readU32LE(data, off) {
-	return (data[off] | (data[off + 1] << 8) | (data[off + 2] << 16) | (data[off + 3] << 24)) >>> 0;
-}
-function read48LE(data, off) {
-	let v = 0n;
-	for (let i = 5; i >= 0; i--) v = (v << 8n) | BigInt(data[off + i]);
-	return v;
 }

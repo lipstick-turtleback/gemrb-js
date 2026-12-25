@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T06:30Z · Loading, and the first moments of a game
+
+[Archives](mechanics/resources/resource-archives.md) · [pictures in pages](mechanics/resources/bitmap-resources.md) · [platform](platform-interface.md) · [decisions](decisions.md) 2026-12-25
+
+Profiles of the frames that came late, in place of averages. Three prepared games, three starts each, Apple M4, medians. Loading: 4981 → 3629 ms (`fight-2`), 6211 → 4579 (`trademeet`), 5783 → 4162 (`promenade-day`). Time lost to late frames in the first ten seconds: 550 → 483, 682 → 416 and 233 → 133 ms.
+
+| ID          | Sev | Subsystem · port location               | Oracle                     | Finding                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | --- | --------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| READBLOCK-1 | P2  | platform · `block-cache.js`             | n/a (platform)             | A sound of a few kilobytes read a whole MiB of its archive while the frame waited, 4.5 ms over HTTP and 3.5 from a picked folder, several times in one frame. Blocks are 128 KiB now (0.9 and 0.5 ms), missing neighbours come in one request, and files read in order are read ahead up to 1 MiB. A start reads 50 to 69 MiB instead of 177 to 243. Tests in `block-cache.test.js`. |
+| PVRZSPEED-1 | P3  | pictures · `PVRZImporter.js`            | `PVRZImporter.cpp:206–360` | The decoder used big integers and three new arrays for each block of 16 pixels, and copied the result twice. One loop writes to the target: 477 → 49 ms for 20 million pixels, the same bits in 12,000 comparisons with the old code. A plain second reading of the source checks it in `pvrz.test.js`.                                                                              |
+| ARCHIVE-1   | P3  | archives · `KEYImporter.js` `getStream` | `KEYImporter.cpp:230–236`  | Every resource opened its archive again and read the directory of up to thousands of entries. The opened archive stays. Test in `key.test.js`.                                                                                                                                                                                                                                       |
+
 ## 2026-12-25T05:00Z · A view at half a pixel, and casts that did not show their spell
 
 [Release check](verification/release-check.md) · [decisions](decisions.md) 2026-12-25

@@ -421,12 +421,17 @@ export class KEYImporter extends ResourceSource {
 			this.log?.("ERROR", `Cannot find ${bif.name}... Resource unavailable.`);
 			return null;
 		}
-		const ai = new BIFImporter();
-		if (ai.openArchive(bif.path) === -1) {
-			this.log?.("ERROR", `Cannot open archive ${bif.path}`);
-			return null;
+		// Port addition (ARCHIVE-1): the opened archive stays, one per file of the key. Upstream opens it
+		// and reads its directory again for every resource (KEYImporter.cpp:230–236).
+		if (!bif.archive) {
+			const ai = new BIFImporter();
+			if (ai.openArchive(bif.path) === -1) {
+				this.log?.("ERROR", `Cannot open archive ${bif.path}`);
+				return null;
+			}
+			bif.archive = ai;
 		}
-		const ret = ai.getStream(resLocator, type);
+		const ret = bif.archive.getStream(resLocator, type);
 		if (ret) {
 			ret.filename = `${resname}.${typeExt(type)}`.toLowerCase();
 			return ret;

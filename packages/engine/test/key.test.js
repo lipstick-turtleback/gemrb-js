@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BinaryFormatError } from "../src/core/errors.js";
-import { parseChitinKey, splitLocator } from "../src/plugins/KEYImporter/KEYImporter.js";
+import { BIFImporter } from "../src/plugins/BIFImporter/BIFImporter.js";
+import {
+	KEYImporter,
+	parseChitinKey,
+	splitLocator,
+} from "../src/plugins/KEYImporter/KEYImporter.js";
 import { buildKey, memoryRandomAccess } from "./helpers/fixtures.js";
 
 test("parses BIF table and resource table, skipping the sentinel", async () => {
@@ -70,4 +75,26 @@ test("rejects truncated tables", async () => {
 		parseChitinKey(memoryRandomAccess("chitin.key", truncated)),
 		BinaryFormatError,
 	);
+});
+
+test("ARCHIVE-1: an archive is opened once, and one that would not open is tried again", (t) => {
+	const opened = [];
+	let broken = true;
+	t.mock.method(BIFImporter.prototype, "openArchive", (path) => {
+		opened.push(path);
+		return broken ? -1 : 0;
+	});
+	t.mock.method(BIFImporter.prototype, "getStream", (locator) => ({ locator }));
+	const lines = [];
+	const key = new KEYImporter({ GamePath: "/game", GameDataPath: "/game/data", CD: [] }, (level) =>
+		lines.push(level),
+	);
+	key.biffiles = [{ name: "sounds.bif", path: "/game/data/sounds.bif", found: true }];
+	key.resources = { get: () => 5 };
+	assert.equal(key.getStream("one", 4), null);
+	assert.deepEqual(lines, ["ERROR"]);
+	broken = false;
+	assert.equal(key.getStream("one", 4).filename, "one.wav");
+	assert.equal(key.getStream("two", 4).filename, "two.wav");
+	assert.equal(opened.length, 2, "the failure, then once for both");
 });

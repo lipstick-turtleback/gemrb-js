@@ -57,6 +57,9 @@ window's background flag is set
   A V1 block run is `bw × bh` bytes with `bw = w % 64` on the last column (64 when
   it divides) and the same rule for `bh`, so the edge blocks are narrower, not padded.
 
+- The port decodes a rectangle straight into the picture it belongs to, with one table of four colours and
+  one of eight alphas for all blocks. The results are upstream's to the bit; a million pixels take 2.4 ms
+  instead of 24 (PVRZSPEED-1).
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
