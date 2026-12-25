@@ -233,8 +233,10 @@ It is recorded here so nobody re-plans the same items.
   recorded in found-issues.md (ad-hoc 2026-12-01); the port follows the OpenAL law.
 - MusicLoop thread → per-frame `tick(now)` (r1190); weak_ptr → finished-check
   (r1187). Decode is synchronous and in-engine, on the thread that asks for samples:
-  upstream decodes on its audio thread, the port on the calling frame. That is the whole
-  difference — there is no async host decode.
+  upstream decodes on its audio thread, the port on the calling frame. There is no async
+  host decode. Port deviation (rule 25; GRADUAL-1): a sound longer than about a quarter of a second is decoded and converted a tenth of a second
+  at a time (`plugins/SDLAudio/GradualSound.js`), when the mixer is about to play that part (`Mix_Chunk.fill` in `@grb/sdl`). As a whole the chant of a
+  spell took up to 17 ms, more than a frame. The parts end where both sample rates have a whole sample, so the result is the same to the last bit but one.
 
 ## Records voice picker
 

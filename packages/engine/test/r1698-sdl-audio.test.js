@@ -10,6 +10,7 @@ import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { AudioPlaybackConfig } from "../src/core/Audio/PlaybackConfig.js";
 import { setAudioDriver, setAudioSettings, setMusicMgr } from "../src/core/Interface.js";
 import { ChannelManager } from "../src/plugins/SDLAudio/ChannelManager.js";
+import { GradualSound } from "../src/plugins/SDLAudio/GradualSound.js";
 import { RingBuffer } from "../src/plugins/SDLAudio/RingBuffer.js";
 import {
 	MixCallbackState,
@@ -249,4 +250,97 @@ test("createSoundMgr dispatches ACM / Ogg / RIFF and refuses unknown bytes", () 
 	assert.equal(mgr.readSamples(buf, 4), 4);
 	assert.deepEqual([...buf], [1, -1, 2, -2]);
 	assert.equal(createSoundMgr(new Uint8Array([1, 2, 3, 4, 5]), "JUNK"), null);
+});
+
+test("GRADUAL-1: a long sound is decoded as it plays, and comes out the same", () => {
+	const { SDL } = boot();
+	const wave = (frames, channels) =>
+		Int16Array.from({ length: frames * channels }, (_, i) =>
+			Math.round(9000 * Math.sin(i * i * 1e-5)),
+		);
+	for (const [rate, channels, to] of [
+		[22050, 1, 44100],
+		[22050, 2, 48000],
+		[11025, 1, 48000],
+		[44100, 2, 44100],
+		[44100, 2, 22050],
+	]) {
+		const data = wave(rate * 2 + 77, channels);
+		const reader = () => {
+			let at = 0;
+			return {
+				getNumSamples: () => data.length,
+				getChannels: () => channels,
+				getSampleRate: () => rate,
+				readSamples(buf, n) {
+					const part = data.subarray(at, at + n);
+					buf.set(part);
+					at += part.length;
+					return part.length;
+				},
+				at: () => at,
+			};
+		};
+		const cvt = new SDL.SDL_AudioCVT();
+		SDL.SDL_BuildAudioCVT(cvt, SDL.AUDIO_S16SYS, channels, rate, SDL.AUDIO_S16SYS, 2, to);
+		cvt.buf = new Uint8Array(data.length * 2 * cvt.len_mult);
+		cvt.buf.set(new Uint8Array(data.buffer));
+		cvt.len = data.length * 2;
+		SDL.SDL_ConvertAudio(cvt);
+		const whole = new Int16Array(cvt.buf.buffer, 0, cvt.len_cvt / 2);
+
+		const source = reader();
+		const gradual = GradualSound.open(SDL, source, {
+			format: SDL.AUDIO_S16SYS,
+			channels: 2,
+			rate: to,
+		});
+		gradual.fill(1);
+		assert.ok(source.at() < data.length / 8, "only its beginning at first");
+		assert.equal(gradual.buffer.length, cvt.len_cvt);
+		gradual.fill(gradual.buffer.length);
+		assert.equal(gradual.resource, null, "the reader is let go");
+		const parts = new Int16Array(gradual.buffer.buffer);
+		let off = 0;
+		for (let i = 0; i < whole.length; i++) off = Math.max(off, Math.abs(whole[i] - parts[i]));
+		assert.ok(off <= 1, `${rate} to ${to}: ${off}`);
+	}
+});
+
+test("GRADUAL-1: a reader that ends early or fails leaves silence, and a short sound is decoded at once", () => {
+	const { SDL } = boot();
+	const to = { format: SDL.AUDIO_S16SYS, channels: 2, rate: 44100 };
+	const reader = (readSamples, samples = 44100) => ({
+		getNumSamples: () => samples,
+		getChannels: () => 1,
+		getSampleRate: () => 22050,
+		readSamples,
+	});
+	let calls = 0;
+	const early = GradualSound.open(
+		SDL,
+		reader((buf, n) => (calls++ ? 0 : (buf.fill(500), n))),
+		to,
+	);
+	early.fill(early.buffer.length);
+	assert.equal(early.resource, null);
+	const heard = new Int16Array(early.buffer.buffer);
+	assert.deepEqual([heard[0] >= 499, heard.at(-1)], [true, 0]);
+	const broken = GradualSound.open(
+		SDL,
+		reader(() => {
+			throw new Error("bad packet");
+		}),
+		to,
+	);
+	broken.fill(broken.buffer.length);
+	assert.deepEqual([broken.resource, broken.ready], [null, 0]);
+	assert.equal(
+		GradualSound.open(
+			SDL,
+			reader(() => 0, 3000),
+			to,
+		),
+		null,
+	);
 });

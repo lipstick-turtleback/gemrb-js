@@ -55,6 +55,12 @@ export class Mix_Chunk {
 		this.abuf = abuf;
 		this.alen = alen;
 		this.volume = MIX_MAX_VOLUME;
+		/**
+		 * Port addition (GRADUAL-1): called before the mixer reads `abuf` up to this byte, for a sound that is still
+		 * being decoded. SDL_mixer can do that for music only.
+		 * @type {((end: number) => void) | null}
+		 */
+		this.fill = null;
 	}
 }
 
@@ -165,8 +171,9 @@ export function createMixer(api) {
 	}
 
 	/** Mix_DoEffects — a copy of the input with the channel's effects applied. */
-	function doEffects(chan, abuf, offset, len) {
-		const src = abuf.subarray(offset, offset + len);
+	function doEffects(chan, chunk, offset, len) {
+		chunk.fill?.(offset + len);
+		const src = chunk.abuf.subarray(offset, offset + len);
 		const { position, effects } = mix_channel[chan];
 		if (!position && !effects.length) return src;
 		const copy = src.slice();
@@ -212,7 +219,7 @@ export function createMixer(api) {
 				while (c.playing > 0 && index < len) {
 					const remaining = len - index;
 					const mixable = Math.min(c.playing, remaining);
-					const input = doEffects(i, c.chunk.abuf, c.samples, mixable);
+					const input = doEffects(i, c.chunk, c.samples, mixable);
 					SDL_MixAudioFormat(stream.subarray(index), input, mixer.format, mixable, volume);
 					c.samples += mixable;
 					c.playing -= mixable;
@@ -231,7 +238,7 @@ export function createMixer(api) {
 				while (c.looping && index < len) {
 					const alen = c.chunk.alen;
 					const remaining = Math.min(len - index, alen);
-					const input = doEffects(i, c.chunk.abuf, 0, remaining);
+					const input = doEffects(i, c.chunk, 0, remaining);
 					SDL_MixAudioFormat(stream.subarray(index), input, mixer.format, remaining, volume);
 					if (c.looping > 0) --c.looping;
 					c.samples = remaining;

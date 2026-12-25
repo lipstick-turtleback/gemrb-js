@@ -36,6 +36,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
 import { ChannelManager } from "./ChannelManager.js";
 import { EchoBus } from "./EchoBus.js";
+import { GradualSound } from "./GradualSound.js";
 import { RingBuffer } from "./RingBuffer.js";
 
 const RESERVED_CHANNELS = 1; // SDLAudio.cpp:17
@@ -492,6 +493,12 @@ export class SDLAudioBackend extends AudioBackend {
 	 *   readSamples(buf: Int16Array, n: number): number }} resource a SoundMgr
 	 */
 	loadSound(resource, _config) {
+		const gradual = GradualSound.open(SDL, resource, {
+			format: SDLAudioBackend.audioFormat,
+			channels: SDLAudioBackend.audioChannels,
+			rate: SDLAudioBackend.audioRate,
+		}); // Port deviation (rule 25; GRADUAL-1)
+		if (gradual) return this.loadGradually(gradual);
 		const numSamples = resource.getNumSamples(); // :375
 		const riffChans = resource.getChannels(); // :376
 		const sampleRate = resource.getSampleRate(); // :377
@@ -542,6 +549,19 @@ export class SDLAudioBackend extends AudioBackend {
 		}
 
 		return new SDLSoundBufferHandle(chunk, buffer); // :402
+	}
+
+	/** Port addition (rule 25; GRADUAL-1): the mixer asks for the bytes it is about to play. */
+	loadGradually(gradual) {
+		gradual.fill(1);
+		if (!gradual.ready) return null; // :382–384
+		const chunk = SDL.Mix_QuickLoad_RAW(gradual.buffer, gradual.buffer.length);
+		if (!chunk) {
+			Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :398
+			return null;
+		}
+		chunk.fill = (end) => gradual.fill(end);
+		return new SDLSoundBufferHandle(chunk, gradual.buffer);
 	}
 
 	getListenerPosition() {
