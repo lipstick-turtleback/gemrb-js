@@ -30,6 +30,8 @@
  * @property {(path: string) => boolean} existsSync file or directory exists
  * @property {(path: string) => boolean} isDirectorySync
  * @property {(path: string) => string[]} listSync direct children (not recursive)
+ * @property {(path: string) => string|null|undefined} [realNameSync] the last part of the path as it is stored,
+ *   found whatever its case; null when nothing is there, undefined when the host has to be asked for a listing
  * @property {(path: string) => string|null} [resolveAbsolutePathSync] actual-case absolute OS path,
  *   or null when the host cannot inspect it (VFS ResolveCase boundary)
  * @property {(path: string) => Date|number|null} [modificationTimeSync] local modification time as a

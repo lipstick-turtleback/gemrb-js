@@ -47,13 +47,30 @@ export function pathJoinExt(dir, base, ext) {
 	return resolveCase(path);
 }
 
+/**
+ * The name under which `item` is stored in `dir`, whatever its case, or null: what upstream learns from the system
+ * with one stat (VFS.cpp:196–215). A host that keeps its names in a map answers at once; otherwise its listing is
+ * searched (Port addition; NAMELIST-1).
+ */
+function storedName(dir, item) {
+	if (item === "." || item === "..") return null; // no listing has them
+	const known = platformFilesystem.realNameSync?.(pathAppend(dir, item));
+	if (known !== undefined) return known;
+	const names = platformFilesystem.listSync(dir);
+	if (names.includes(item)) return item;
+	const multibyte = [...item].some((char) => char.charCodeAt(0) >= 128);
+	return (
+		names.find((name) => (multibyte ? utf8Stricmp(name, item) : stricmp(name, item) === 0)) ?? null
+	);
+}
+
 function exactPathExists(filePath) {
 	if (filePath === "") return false;
 	let current = filePath.startsWith(PathDelimiter) ? PathDelimiter : "";
 	let matched = current !== "";
 	for (const part of filePath.split(PathDelimiter)) {
 		if (part === "") continue;
-		if (!platformFilesystem.listSync(current).includes(part)) return false;
+		if (storedName(current, part) !== part) return false;
 		current = pathAppend(current, part);
 		matched = true;
 	}
@@ -64,14 +81,10 @@ function exactDirectoryExists(filePath) {
 	return exactPathExists(filePath) && platformFilesystem.isDirectorySync(filePath);
 }
 
-/** FindMatchInDir (VFS.cpp:298–316) — case-insensitive scan of one listing (UTF-8 aware). */
+/** FindMatchInDir (VFS.cpp:298–316) — case-insensitive search of one directory (UTF-8 aware). */
 function findMatchInDir(dir, item) {
-	const multibyte = [...item].some((char) => char.charCodeAt(0) >= 128);
 	// Host seam: the game-root filesystem names GemRB's "." listing with an empty path.
-	for (const name of platformFilesystem.listSync(dir === "." ? "" : dir)) {
-		if (multibyte ? utf8Stricmp(name, item) : stricmp(name, item) === 0) return name;
-	}
-	return null;
+	return storedName(dir === "." ? "" : dir, item);
 }
 
 /** ResolveCase static walk (VFS.cpp:318–347) — one component per call, recursing on a match. */

@@ -237,6 +237,10 @@ export class CachedFilesystem {
 		return this.inner.listSync(relDir);
 	}
 
+	realNameSync(relPosix) {
+		return this.inner.realNameSync?.(relPosix);
+	}
+
 	modificationTimeSync(relPosix) {
 		return this.inner.modificationTimeSync?.(relPosix) ?? null;
 	}
@@ -511,6 +515,11 @@ export class ImportedFilesystem {
 	listSync(relDir) {
 		const st = this.#stat(relDir);
 		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
+	}
+
+	/** The last part of the path as it is stored; null when nothing is there. */
+	realNameSync(relPosix) {
+		return this.#stat(relPosix)?.node.name ?? null;
 	}
 
 	modificationTimeSync(relPosix) {

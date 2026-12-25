@@ -37,6 +37,17 @@ const TWICE = [
 	{ old: "dragon-then", now: "dragon-now", box: [-418, 20, 340, 150] },
 ];
 
+/** Close-ups that differ in one switch: the part of a 1920×1080 picture to show, and what is on at the right. */
+const SWITCHES = [
+	{
+		off: "lines-stepped",
+		on: "lines-sharp",
+		box: [700, 380, 476, 200],
+		name: "Sharp text and lines",
+	},
+	{ off: "edges-hard", on: "edges-outline", box: [700, 380, 476, 200], name: "Outlines" },
+];
+
 /** Pictures with a name in the corner. */
 const TAGGED = `i{position:absolute}
 	b{position:absolute;padding:8px 18px;border-radius:6px;background:#000b;font:26px/1.2 Georgia,serif;color:#f3e6c4}`;
@@ -81,6 +92,22 @@ function thenAndNow() {
 	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
 }
 
+/** One switch a row, off on the left and on on the right. */
+function switches() {
+	const [half, gap] = [952, 16];
+	let top = 0;
+	const rows = SWITCHES.map(({ off, on, box: [x, y, w, h], name }) => {
+		const zoom = half / w;
+		const height = Math.round(h * zoom);
+		const side = (id, left, text) =>
+			`<i style="left:${left}px;top:${top}px;width:${half}px;height:${height}px;background:url(${picture(id)}) ${-x * zoom}px ${-y * zoom}px / ${1920 * zoom}px auto"></i><b style="left:${left + 18}px;top:${top + 18}px">${text}</b>`;
+		const row = side(off, 0, "Off") + side(on, half + gap, name);
+		top += height + gap;
+		return row;
+	}).join("");
+	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows };
+}
+
 /** The windows without the world around them, three a row. */
 function windows() {
 	const [gap, w] = [16, 624];
@@ -101,6 +128,7 @@ try {
 		places: places(),
 		windows: windows(),
 		"then-and-now": thenAndNow(),
+		switches: switches(),
 	})) {
 		const page = await browser.newPage({ viewport: { width, height } });
 		await page.setContent(

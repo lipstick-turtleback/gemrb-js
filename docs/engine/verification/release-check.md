@@ -45,7 +45,8 @@ changed picture before committing it: the check knows that a picture changed, no
 - Every die starts from the same number when the scene begins. While the game loads, all dice show one face,
   because creatures come in side by side and roll in another order each time.
 - Sound is off, since some speech is waited for in real time.
-- Filters, sharp text, grain and the drawing networks are off, except in the three scenes that show them.
+- Filters, sharp text, outlines, grain and the networks are off in every scene (owner request): one pixel of the game is one pixel
+  of the picture. The [gallery](../../../_engine_gallery_/README.md) shows the game with them.
 
 Every picture goes through the same WebP encoder, so the same drawing gives the same file. Up to 40 pixels may
 still differ by more than 12 steps of a colour channel, for the sake of other graphics hardware. The committed file

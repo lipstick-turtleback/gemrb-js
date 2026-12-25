@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
-import { LAYERS } from "./shaders/cnn-x2-l.js";
-import { LAYERS as LARGE } from "./shaders/cnn-x2-ul.js";
+import { LAYERS } from "./shaders/cnn-x2-ul.js";
 import { contentName, installWindowArt, joinHalves } from "./window-art.js";
 import { fitting, shrink } from "./window-scale.js";
 
@@ -135,41 +134,26 @@ test("a picture's name follows what it shows, in any part of memory", () => {
 test("the network has all its numbers, and its shaders are written from them", () => {
 	assert.deepEqual(
 		LAYERS.map((layer) => layer.map((numbers) => numbers.length)),
-		[
-			[112, 112],
-			[580, 580],
-			[580, 580],
-			[580, 580, 580],
-		],
+		[[112, 112, 112], ...Array(6).fill([868, 868, 868]), [484, 484, 484]],
 	);
 	assert.ok(LAYERS.flat(2).every(Number.isInteger));
-	const [first, second] = LAYERS.map((layer) => layerSource(layer, 2));
-	assert.equal(first.match(/mat3x4\(/g).length, 18);
-	assert.equal(second.match(/mat4\(/g).length, 72);
-	assert.match(first, /vec4 s0 = vec4\(-0\.00541,-0\.15644,0\.06612,0\.01473\);/);
+	const first = layerSource(LAYERS[0], 3);
+	assert.equal(first.match(/mat3x4\(/g).length, 27);
 	assert.match(
 		first,
 		/i0 = at\(T0, -1, -1\);[\s\S]*i0 = at\(T0, -1, 0\);[\s\S]*i0 = at\(T0, 1, 1\);/,
 	);
-	assert.match(second, /o1 = s1;/);
-});
-
-test("the network for icons looks back at five of its layers in the end", () => {
-	assert.deepEqual(
-		LARGE.map((layer) => layer.map((numbers) => numbers.length)),
-		[[112, 112, 112], ...Array(6).fill([868, 868, 868]), [484, 484, 484]],
-	);
-	assert.ok(LARGE.flat(2).every(Number.isInteger));
-	const last = layerSource(LARGE[7], 3);
-	assert.equal(last.match(/uniform sampler2D T\d+;/g).length, 15);
+	assert.match(first, /o2 = s2;/);
+	const last = layerSource(LAYERS[7], 3);
+	assert.equal(last.match(/uniform sampler2D T\d+;/g).length, 15, "it looks back at five layers");
 	assert.equal(last.match(/mat4\(/g).length, 90);
 	assert.deepEqual(
 		new Set(last.match(/= at\(T\d+, .*\);/g).map((at) => at.slice(-7))),
-		new Set([", 0, 0)".slice(-6) + ";"]),
+		new Set([" 0, 0);"]),
 	);
 });
 
-test("icons have a switch and a network of their own", async () => {
+test("icons have a switch of their own", async () => {
 	const { choice, card, large, Button, show, restore } = stage();
 	const icon = paint(32, 32, [90, 80, 70, 255]);
 	const face = paint(54, 84, [90, 80, 70, 255]);
@@ -186,10 +170,15 @@ test("icons have a switch and a network of their own", async () => {
 	card.ready = true;
 	assert.equal(await show(face), "twin");
 	assert.deepEqual([large.begun, card.begun], [1, 1]);
+	choice.icons = false;
+	assert.equal(await show(icon), "original", "the other switch leaves icons alone");
+	choice.icons = true;
+	assert.equal(await show(icon), "twin");
+	const before = large.begun;
 	const stacked = paint(20, 20, [5, 5, 5, 255]);
 	new Button(52, 52).stackPicture(stacked);
 	assert.equal(await show(stacked), "twin");
-	assert.equal(large.begun, 2);
+	assert.equal(large.begun, before + 1);
 	restore();
 });
 
@@ -199,7 +188,7 @@ test("an icon that was shrunk to fit its slot is made from all of its original",
 	const original = paint(64, 64, [90, 80, 70, 255]);
 	const fitted = video.spriteFit(original, 47);
 	assert.equal(await show(fitted), "original");
-	assert.deepEqual(card.size, [64, 64, 94, 94], "with the smaller network too");
+	assert.deepEqual(card.size, [64, 64, 94, 94], "art that is no icon as well");
 	const slot = new Button(52, 52);
 	slot.setPicture(fitted);
 	assert.equal(await show(fitted), "twin");
@@ -275,8 +264,8 @@ test("shrinking mixes light, and clear pixels have no colour", () => {
 	assert.equal(shrink(two, 2, 1, 2, 1), two);
 });
 
-/** A runner that needs five steps for a picture and notes when each was done. */
-function doubler(fail, network) {
+/** A runner that needs eight steps for a picture and notes when each was done. */
+function doubler(fail) {
 	const clock = { picture: 0 };
 	const steps = [];
 	const begun = [];
@@ -287,7 +276,7 @@ function doubler(fail, network) {
 			ready: () => clock.ready !== false,
 			begin: (pixels, w, h) => {
 				begun.push(pixels);
-				let left = 5;
+				let left = 8;
 				return {
 					pixels: w * h,
 					get drawn() {
@@ -303,7 +292,7 @@ function doubler(fail, network) {
 		};
 	};
 	return {
-		scale: createDoubler((msg) => said.push(msg), clock, { create, network }),
+		scale: createDoubler((msg) => said.push(msg), clock, { create }),
 		clock,
 		steps,
 		begun,
@@ -311,16 +300,16 @@ function doubler(fail, network) {
 	};
 }
 
-test("a whole window is spread over five drawn pictures, small ones share one", () => {
+test("a whole window is spread over eight drawn pictures, small ones share one", () => {
 	const { scale, clock, steps } = doubler();
 	const large = scale(new Uint8Array(1000 * 600 * 4).fill(255), 1000, 600);
-	for (; clock.picture < 4; clock.picture++) assert.equal(large(), null);
+	for (; clock.picture < 7; clock.picture++) assert.equal(large(), null);
 	assert.ok(large());
-	assert.deepEqual(steps, [0, 1, 2, 3, 4]);
+	assert.deepEqual(steps, [0, 1, 2, 3, 4, 5, 6, 7]);
 	clock.picture++;
 	steps.length = 0;
 	for (let i = 0; i < 6; i++) assert.ok(scale(new Uint8Array(30 * 30 * 4).fill(255), 30, 30)());
-	assert.deepEqual(new Set(steps), new Set([5]));
+	assert.deepEqual(new Set(steps), new Set([8]));
 });
 
 test("nothing waits for the shaders: the work stands in line until they are ready", () => {
@@ -335,12 +324,12 @@ test("nothing waits for the shaders: the work stands in line until they are read
 	assert.ok(finish());
 });
 
-test("a larger network does fewer pixels for one drawn picture", () => {
-	const { scale, clock, steps } = doubler(false, LARGE);
+test("many small pictures at once are spread as well", () => {
+	const { scale, clock, steps } = doubler();
 	const icons = Array.from({ length: 60 }, () =>
 		scale(new Uint8Array(64 * 64 * 4).fill(255), 64, 64),
 	);
-	assert.ok(steps.length > 20 && steps.length < 120, `${steps.length} steps of 300`);
+	assert.equal(steps.length, 85, "of 480 steps");
 	for (; clock.picture < 10; clock.picture++) for (const icon of icons) icon();
 	assert.ok(icons.every((icon) => icon()));
 });

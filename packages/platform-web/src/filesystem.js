@@ -207,6 +207,11 @@ export class WebFilesystem {
 		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
 	}
 
+	/** The last part of the path as it is stored; null when nothing is there. */
+	realNameSync(relPosix) {
+		return this.#statSync(relPosix)?.node.name ?? null;
+	}
+
 	modificationTimeSync(relPosix) {
 		const st = this.#statSync(relPosix);
 		return st && !st.node.dir ? st.node.file.lastModified : null;

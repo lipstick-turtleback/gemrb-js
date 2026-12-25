@@ -390,7 +390,7 @@ async function photograph(chromium, url, scene, out) {
 			if (step.shoot) await shoot(page, scene, out, step.shoot);
 			else await runStep(page, step);
 		}
-		await page.waitForTimeout(400);
+		await page.waitForTimeout(scene.film ? 400 : 1000); // enlarged art follows within a second
 		if (scene.film) return await film(page, scene, out);
 		await shoot(page, scene, out, scene.id);
 	} finally {

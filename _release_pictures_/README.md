@@ -67,7 +67,6 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Rooms at an inn](inn.webp) · [setup](inn.json)
 - [A bag, opened from the pack](bag.webp) · [setup](bag.json)
 - [The inventory of someone dead](dead-member.webp) · [setup](dead-member.json)
-- [The record as on a first visit, sharp and filtered](record-fine.webp) · [setup](record-fine.json)
 
 ## Gameplay
 
@@ -118,7 +117,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [A random fight, number 7](fight-7.webp) · [setup](fight-7.json)
 - [A random fight, number 11](fight-11.webp) · [setup](fight-11.json)
 - [A random fight, number 23](fight-23.webp) · [setup](fight-23.json)
-- [A random fight as with everything switched on](fight-fine.webp) · [setup](fight-fine.json)
+- [A random fight, number 31](fight-31.webp) · [setup](fight-31.json)
+- [A random fight, number 42](fight-42.webp) · [setup](fight-42.json)
 
 ## Spells
 

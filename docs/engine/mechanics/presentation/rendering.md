@@ -224,12 +224,13 @@ Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fi
   both off.
 - Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
   enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
-- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried five
+- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried nine
   pixels outwards, which is as far as it looks.
 - 180 real frames from six places were halved and enlarged again, and only the figures' own pixels compared. Plain
-  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. Both
-  networks take about a millisecond of the game's time for a frame. So Anime4K, a little crisper, replaced NNEDI3
-  (owner's idea, 2026-12-24).
+  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. So
+  Anime4K, a little crisper, replaced NNEDI3 (owner's idea, 2026-12-24).
+- Its largest network took the place of CNN L on 2026-12-25: closer to the original in three fights, 60 frames each (29.37 against
+  29.21 dB, 23.31 against 23.17, 23.53 against 23.41), at about the same time for a frame.
 - The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
   corner form a slope, the corner takes the color from across it. Transparency counts as a color.
 - Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
@@ -259,7 +260,7 @@ The glow is a picture, not a shader:
 - Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
   whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
-- Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
+- Each glow is made once. The last four million pixels are kept, and the one not used for longest goes first.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
 The outline is a picture too, made at twice the size:
@@ -268,6 +269,7 @@ The outline is a picture too, made at twice the size:
 - The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
   that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
+- The last three million pixels are kept, about 60 MB: a fight of twenty creatures walks through 1,200 different outlines.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
 - One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the
@@ -294,12 +296,13 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
   the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
   engine's. Letters go another way and have a switch of their own.
-- The original is drawn at once. Its twin follows, and the windows are then drawn again. A window's art arrives 0.2 to 0.4
+- The original is drawn at once. Its twin follows, and the windows are then drawn again. A window's art arrives 0.4 to 0.7
   seconds after it is first opened. Opened again, it is there at once: twins are found by what the picture shows, since a
   window reads its art anew each time.
-- The network is `Anime4K_Upscale_CNN_x2_L`, four layers of eight and twelve values (`apps/game/shaders/cnn-x2-l.js`). It runs
-  on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does not
-  stop. Its results match the original program's to 1 of 255.
+- The network is `Anime4K_Upscale_CNN_x2_UL`, the largest of its family (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve
+  values, and a last one that looks back at five of them. One copy of it serves windows, icons and creatures (owner's idea,
+  2026-12-25). It runs on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does
+  not stop. Its results match the original program's to 1 of 255.
 - What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
 - Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
   used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
@@ -319,14 +322,16 @@ better when lower:
 | Anime4K GAN M                | 28.06          | 13.46      | sharp, but adds colored specks                          |
 | Anime4K 3D (the live filter) | 28.67          | 11.29      | good                                                    |
 | Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
-| **Anime4K CNN L**            | **29.25**      | **10.79**  | smooth curves, the grain of the stone stays             |
-| Anime4K CNN UL               | 29.44          | 10.48      | looks the same at nearly four times the size            |
+| Anime4K CNN L                | 29.25          | 10.79      | smooth curves, the grain of the stone stays             |
+| **Anime4K CNN UL**           | **29.44**      | **10.48**  | the same look, a little closer                          |
+
+CNN L was used at first, as UL is four times the work. In a [thread of its own](#a-thread-of-its-own) that no longer costs the game
+anything: the longest frames stayed as they were, and a new inventory is complete after 0.7 seconds instead of 0.5.
 
 ### Icons
 
 **Finer icons and paperdolls** (Settings, on at first; owner request 2026-12-25; not in GemRB; `?fineicons=0`) draws item and spell icons
-with the largest network, `Anime4K_Upscale_CNN_x2_UL` (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve values, and a
-last one that looks back at five of them. Without it, **Finer windows and creatures** enlarges icons with the smaller network.
+at twice their size, with the same network. Without it icons stay as they are, whatever **Finer windows and creatures** says.
 
 - An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
   `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.

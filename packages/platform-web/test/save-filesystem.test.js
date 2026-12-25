@@ -17,6 +17,34 @@ function game(key = "KEY") {
 		.addFile("save/000000001-Old/BALDUR.bmp", "old bmp");
 }
 
+test("a stored name is found in the game's files and in the saves over them (NAMELIST-1)", async () => {
+	const base = game();
+	base.realNameSync = (path) => {
+		const [name, ...dirs] = path.split("/").reverse();
+		const names = base.listSync(dirs.reverse().join("/"));
+		return names.find((stored) => stored.toLowerCase() === name.toLowerCase()) ?? null;
+	};
+	const fs = new SaveFilesystem(base, { root: async () => fakeDir() });
+	await fs.prepareSync();
+	await fs.commit(() => {
+		fs.makeDirectorySync("save/000000007-New");
+		fs.writeFileSync("save/000000007-New/BALDUR.gam", Uint8Array.of(1));
+		fs.unlinkSync("save/000000001-Old/BALDUR.bmp");
+		return 0;
+	});
+	const names = {
+		"CHITIN.key": "chitin.key",
+		"save/000000001-old/baldur.GAM": "BALDUR.gam",
+		"save/000000001-old/baldur.bmp": null,
+		"SAVE/000000007-new": "000000007-New",
+		"save/000000007-new/baldur.gam": "BALDUR.gam",
+		"save/none": null,
+	};
+	for (const [path, name] of Object.entries(names)) assert.equal(fs.realNameSync(path), name, path);
+	delete base.realNameSync;
+	assert.equal(fs.realNameSync("CHITIN.key"), undefined, "this one has to be asked for a listing");
+});
+
 test("browser saves share a store by installation KEY and overlay original data", async () => {
 	const base = game();
 	const opfs = fakeDir();

@@ -1,21 +1,29 @@
 // The worker that enlarges pictures (docs/engine/mechanics/presentation/rendering.md § A thread of its own).
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { createDoubler } from "./doubler.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
 import { createScaleHost } from "./scale-host.js";
-import { LAYERS as LARGE_NETWORK } from "./shaders/cnn-x2-ul.js";
 import { createWindowScale } from "./window-scale.js";
 
 /** Bytes in the browser for each kind, packed; creatures have their own (neural-frames.js). */
 const WINDOWS_ON_DISK = 96_000_000;
 const ICONS_ON_DISK = 32_000_000;
 
-const clock = createFrameBudget();
+/** One network for everything. The kind that asks first says so when it cannot run. */
+let doubler = null;
+const shared = (log) => {
+	doubler ??= createDoubler(
+		(why) => log(`the network cannot run, so only creatures are enlarged, by plain rules: ${why}`),
+		createFrameBudget(),
+	);
+	return doubler;
+};
 const host = createScaleHost(
 	{
-		creatures: (log) => createNeuralScale(log, clock),
-		windows: (log) => createWindowScale("windows", log, clock, WINDOWS_ON_DISK),
-		icons: (log) => createWindowScale("icons", log, clock, ICONS_ON_DISK, LARGE_NETWORK),
+		creatures: (log) => createNeuralScale(log, shared(log)),
+		windows: (log) => createWindowScale("windows", log, shared(log), WINDOWS_ON_DISK),
+		icons: (log) => createWindowScale("icons", log, shared(log), ICONS_ON_DISK),
 	},
 	(message, give) => self.postMessage(message, give),
 );

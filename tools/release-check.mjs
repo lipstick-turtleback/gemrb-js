@@ -88,7 +88,7 @@ export function chooseScenes(wanted, scenes = SCENES) {
 }
 
 /** How a scene is made, in words and values that a file can hold: what `_release_pictures_/<id>.json` says. */
-export function describeSetup({ set, id, title, save, steps, moments, frame, query }) {
+export function describeSetup({ set, id, title, save, steps, moments, frame }) {
 	const recipe = SAVE_RECIPES.find((known) => known.id === save);
 	const plain = (step) => {
 		if (!("run" in step)) return step;
@@ -104,7 +104,6 @@ export function describeSetup({ set, id, title, save, steps, moments, frame, que
 			save,
 			recipe,
 			frame,
-			query,
 			steps: steps.map(plain),
 			moments,
 		}),
@@ -310,7 +309,7 @@ async function take(chromium, profile, url, save, scene) {
 	try {
 		await page.addInitScript(holdTheClock, { start: TODAY, seed: 1 });
 		await page.addInitScript({ content: `window.__grbCreateMeasure = ${createMeasure}` });
-		const query = { frame: scene.frame.join("x"), ...scene.query };
+		const query = { frame: scene.frame.join("x") };
 		const target = new URL(save ?? address(url, {}));
 		for (const [key, value] of Object.entries(query)) target.searchParams.set(key, value);
 		await page.goto(target.href, { waitUntil: "domcontentloaded" });

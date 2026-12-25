@@ -566,3 +566,17 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - An icon shrunk to its slot has colors of its own and no palette. Copying such a sprite fails in the driver, here as upstream (`SDLSurfaceSprite2D.cpp:253–264` reads the missing palette). Nothing in the game copies one, so the driver stays as it is and the outline reads the pixels without a copy.
 - **2026-12-25 · Pictures are enlarged in a worker (TWINWAIT-1).** [A thread of its own](mechanics/presentation/rendering.md#a-thread-of-its-own)
   - The note that nothing held up the game for more than 4 ms was wrong: it was measured on icons alone. With the finer pictures on for everyone, reading them back made the longest frames of fights and of windows opened for the first time.
+- **2026-12-25 · One network enlarges everything.** Owner's question: why two? The largest of Anime4K is the closest for [windows](mechanics/presentation/rendering.md#window-art), icons and creatures alike.
+  - It had been kept to icons for its cost, which the worker took off the game. Windows, icons and creatures share one copy of it on the graphics card. The smaller network is gone.
+  - The two switches no longer overlap: icons follow theirs alone.
+- **2026-12-25 · Big fights: names, outlines.** Added up over all slow frames of two fights, not only the worst ones.
+  - Looking up one file name built a list of its whole folder, several times over. The browser hosts now answer from the map they already have ([search order](mechanics/resources/resource-search.md)).
+  - An outline takes half the time, bit for bit the same: distances come from a table, and `enlarge` passes over pixels no rule can change. Three times as many are kept.
+  - WebAssembly was considered (owner's question) and left out: enlarging runs on the graphics card, and what is left waits for files.
+- **2026-12-25: the gallery shows a first visit.** Owner request: the release pictures are the engine alone, pixel for pixel, while the gallery
+  and the README show what a new player sees. `scenes.json` therefore starts from the page's own defaults (Snapdragon GSR, Anime4K windows,
+  creatures and icons, outlines, grain, no foot circles); a scene names only what it compares. All 40 pictures were retaken. The README shows two
+  switches close up (`gallery-switches.webp`).
+- **2026-12-25: Snapdragon GSR stays the default, not FSR.** Both were compared on one frozen fight at 4K, on a laptop and at Full HD: with
+  text, windows and creatures already doubled, the filter only touches the ground, and there FSR draws bright rims on the stones. GSR was also
+  closer to the art (28.52 against 26.44 dB) and takes 3.5 ms instead of 4.9 ms.
