@@ -3,6 +3,11 @@
 Older decisions, and audit reports whose findings are recent. Current work lives in
 [port status](../port-status.md); the living decision log is [decisions.md](../decisions.md).
 
+## Recent audits
+
+- [GemRB commits since 0.9.5](audits/audit-upstream-commits-2026-12-25.md)
+- [Outline performance at 4K](audits/audit-outlines-2026-12-25.md)
+
 ## Cleared on 2026-12-23
 
 The audit reports, the notes on the retired simulation and web host, and the first research draft were removed:

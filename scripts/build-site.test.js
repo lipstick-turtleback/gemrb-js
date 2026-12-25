@@ -27,7 +27,7 @@ test("the site's script is the game page alone, without the development reload",
 	const options = siteOptions("/out");
 	assert.deepEqual(
 		options.entryPoints,
-		["main.js", "scale-worker.js"].map((name) => join(GAME, name)),
+		["main.js", "scale-worker.js", "outline-worker.js"].map((name) => join(GAME, name)),
 	);
 	assert.equal(options.sourcemap, false);
 	assert.equal(options.define.__GRB_DEV__, "false");

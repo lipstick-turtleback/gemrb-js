@@ -2,12 +2,15 @@
 // (docs/engine/mechanics/presentation/rendering.md § A thread of its own).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { workerMeter } from "./render-stats.js";
+
 /** The build puts the worker beside the page's script. */
 const startWorker = () =>
 	new Worker(new URL("./scale-worker.js", import.meta.url), { type: "module" });
 
 /** Talks to one worker for all kinds of pictures. */
 export function createScaleClient(start = startWorker) {
+	const meter = workerMeter();
 	const asked = new Map(); // id → { answer }, until the worker has answered
 	const logs = new Map(); // kind → where its lines go
 	let worker = null;
@@ -25,7 +28,10 @@ export function createScaleClient(start = startWorker) {
 		if (log) return logs.get(kind)?.(log);
 		const picture = asked.get(id);
 		asked.delete(id);
-		if (picture) picture.answer = out;
+		if (picture) {
+			if (out) meter.finish(picture.start);
+			picture.answer = out;
+		}
 	};
 	const send = (message) => {
 		if (broken) return false;
@@ -51,17 +57,19 @@ export function createScaleClient(start = startWorker) {
 	 * @returns {(rgba: Uint8Array, w: number, h: number, ...rest: any[]) => () => Uint8Array|null|undefined} starts a
 	 *   picture and gives a function to ask for it. null: later; undefined: never
 	 */
-	return (kind, log) => {
+	const client = (kind, log) => {
 		logs.set(kind, log);
 		const scale = (...args) => {
-			const picture = { answer: null };
+			const picture = { answer: null, start: meter.start(asked.size + 1) };
 			const id = nextId++;
 			asked.set(id, picture);
 			if (!send({ kind, id, args })) {
 				asked.delete(id);
 				picture.answer = undefined;
 			}
-			return () => picture.answer;
+			const finish = () => picture.answer;
+			finish.ready = () => picture.answer != null;
+			return finish;
 		};
 		/** Get it ready before the first picture. @returns {true} no need to ask again */
 		scale.prepare = () => {
@@ -70,6 +78,8 @@ export function createScaleClient(start = startWorker) {
 		};
 		return scale;
 	};
+	client.stats = () => meter.stats(worker, broken, nextId, asked.size);
+	return client;
 }
 
 export const createWorkerScale = createScaleClient();

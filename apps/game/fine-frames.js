@@ -4,9 +4,8 @@
 import { decodeRLEData, PixelFormat, Region } from "@grb/engine";
 import { enlarge } from "./enlarge.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { createPicturePool } from "./picture-cache.js";
 
-/** Pixels of the originals kept; each takes 4 bytes, and 16 more for its enlarged twin. */
-const KEPT_PIXELS = 2_000_000;
 /** Frames the graphics card may have to work on at once. */
 const UNDER_WAY = 24;
 
@@ -55,7 +54,8 @@ export function createFineFrames(
 	video,
 	{
 		scale = (rgba, w, h, piece) => () => enlarge(rgba, w, h, piece),
-		keptPixels = KEPT_PIXELS,
+		keptPixels,
+		pool = createPicturePool(keptPixels === undefined ? undefined : keptPixels * 20),
 		budget = createFrameBudget(),
 		nameOf = null,
 		originalOf = null,
@@ -64,9 +64,8 @@ export function createFineFrames(
 ) {
 	const ids = new WeakMap();
 	const looks = new WeakMap(); // palette → { version, key }
-	const kept = new Map(); // in the order of use
+	const kept = pool.cache();
 	const begun = new Map(); // key → { sprite, pixels, finish }, in the order of asking
-	let size = 0;
 	let nextId = 0;
 	let looked = -1;
 	let closed = false;
@@ -103,15 +102,9 @@ export function createFineFrames(
 		video.setDensePixels(pixels, 2, dense, () => true);
 		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
 		fine.renderFlags = sprite.renderFlags;
-		kept.set(key, fine);
-		size += w * h;
-		for (const [old, gone] of kept) {
-			if (size <= keptPixels || old === key) break;
-			kept.delete(old);
-			size -= gone.Frame.w * gone.Frame.h;
-			gone.dispose();
-		}
-		arrived();
+		const saved = kept.put(key, fine);
+		if (saved) arrived();
+		return saved;
 	};
 	const begin = (key, sprite, palette, piece, ahead) => {
 		if (begun.size >= UNDER_WAY || !budget.allows(ahead)) return false;
@@ -138,31 +131,35 @@ export function createFineFrames(
 		}
 	};
 	return {
+		stats: () => {
+			// A reply can wait here until the next frame budget. Never collect it just to measure.
+			let awaitingPickup = 0;
+			for (const { finish } of begun.values()) if (finish.ready?.()) awaitingPickup++;
+			return {
+				...kept.stats(begun.size),
+				awaitingPickup,
+			};
+		},
 		get size() {
-			return size;
+			return kept.size;
 		},
 		/** The enlarged twin of `sprite` in the colours of `palette`, or null to draw it as it is. `piece`: see `enlarge`. */
 		of(sprite, palette, piece = false) {
 			if (closed || !sprite?.pixels || !(palette || sprite.format?.Bpp === 4)) return null;
 			collectAll();
 			const key = keyOf(sprite, palette, piece);
-			// without the shader a frame is ready at once
-			if (!kept.has(key) && !begun.has(key) && begin(key, sprite, palette, piece, false))
-				budget.run(() => collect(key));
 			const fine = kept.get(key);
-			if (!fine) return null;
-			kept.delete(key);
-			kept.set(key, fine);
-			return fine;
+			if (fine) return fine;
+			// Without the shader a frame is ready at once.
+			if (begun.has(key) || !begin(key, sprite, palette, piece, false)) return null;
+			return budget.run(() => collect(key)) ?? null;
 		},
 		/** Once for each drawn picture, for work that goes on while none of the frames is drawn. */
 		collect: collectAll,
 		/** Forget all of them. */
 		clear() {
-			for (const fine of kept.values()) fine.dispose();
 			kept.clear();
 			begun.clear();
-			size = 0;
 		},
 		/** Make a frame that will be shown soon. @returns {boolean} false to ask again later */
 		prepare(sprite, palette, piece = false) {

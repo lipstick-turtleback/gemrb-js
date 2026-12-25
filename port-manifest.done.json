@@ -5200,6 +5200,19 @@
 	},
 	"entries": [
 		{
+			"id": "host-outline-worker",
+			"source": "Browser host outlines and renderer diagnostics",
+			"target": "apps/game/creature-edges.js + apps/game/outline-worker.js + apps/game/render-stats.js",
+			"status": "verified",
+			"notes": "OUTLINECPU-1. Creature and button lines share a dedicated worker and disk store. The host reports cache and worker statistics on demand.",
+			"tests": [
+				"apps/game/creature-edges.test.js",
+				"apps/game/twin-store.test.js",
+				"apps/game/scale-worker.test.js",
+				"scripts/build-site.test.js"
+			]
+		},
+		{
 			"id": "host-filter-default",
 			"source": "Browser host filter preference",
 			"target": "apps/game/shaders/index.js + apps/game/main.js + apps/game/harness/shader.js",

@@ -4,6 +4,7 @@ import { createDoubler } from "./doubler.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
 import { createScaleHost } from "./scale-host.js";
+import { diskStats } from "./twin-store.js";
 import { createWindowScale } from "./window-scale.js";
 
 /** Bytes in the browser for each kind, packed; creatures have their own (neural-frames.js). */
@@ -27,4 +28,6 @@ const host = createScaleHost(
 	},
 	(message, give) => self.postMessage(message, give),
 );
-self.addEventListener("message", ({ data }) => host(data));
+self.addEventListener("message", ({ data, ports }) =>
+	data.stats ? ports[0].postMessage(diskStats()) : host(data),
+);
