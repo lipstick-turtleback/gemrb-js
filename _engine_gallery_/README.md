@@ -152,9 +152,9 @@ Edition in a browser. Nothing is retouched.
 
 ![The party at 200% zoom with doors highlighted, without sharp lines](lines-stepped.webp)
 
-**The same with sharp text and lines**
+**The same moment with sharp text and lines**
 
-![The same with sharp text and lines](lines-sharp.webp)
+![The same moment with sharp text and lines](lines-sharp.webp)
 
 **The party at 200% zoom, without outlines**
 

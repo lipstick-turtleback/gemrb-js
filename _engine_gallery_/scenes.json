@@ -637,48 +637,18 @@
 			]
 		},
 		{
-			"id": "lines-stepped",
-			"width": 3840,
-			"group": "Edges and light",
-			"title": "The party at 200% zoom with doors highlighted, without sharp lines",
-			"scenario": "promenade-day",
-			"params": {
-				"density": "1"
-			},
-			"steps": [
-				{
-					"explore": true
-				},
-				{
-					"set": {
-						"zoom": "200"
-					}
-				},
-				{
-					"click": [1329, 647]
-				},
-				{
-					"center": [0, 0]
-				},
-				{
-					"mouse": [1272, 745]
-				},
-				{
-					"wait": 2500
-				},
-				{
-					"hold": true
-				}
-			]
-		},
-		{
 			"id": "lines-sharp",
 			"width": 3840,
 			"group": "Edges and light",
-			"title": "The same with sharp text and lines",
+			"title": "The same moment with sharp text and lines",
 			"scenario": "promenade-day",
 			"params": {
-				"density": "2"
+				"density": "1",
+				"fineart": "1",
+				"fineicons": "1",
+				"outline": "0",
+				"circles": "1",
+				"grain": "1"
 			},
 			"steps": [
 				{
@@ -703,6 +673,23 @@
 				},
 				{
 					"hold": true
+				},
+				{
+					"shoot": "lines-stepped"
+				},
+				{
+					"set": {
+						"sharp-text": true
+					}
+				},
+				{
+					"wait": 2500
+				}
+			],
+			"shots": [
+				{
+					"id": "lines-stepped",
+					"title": "The party at 200% zoom with doors highlighted, without sharp lines"
 				}
 			]
 		},
