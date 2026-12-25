@@ -8,10 +8,6 @@ import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createWorkerScale } from "./scale-client.js";
 
-/** Pixels of the originals kept, about five whole windows; each takes 36 bytes with its twin. */
-const KEPT_PIXELS = 3_000_000;
-/** The same for icons, about four hundred. */
-const KEPT_ICON_PIXELS = 1_000_000;
 /** Larger pictures, such as the map of the world, stay as they are. */
 const LARGEST = 1_200_000;
 /** The picture on a button of at most this size is an icon; portraits have taller ones. */
@@ -125,7 +121,7 @@ function watchIcons(video, Button) {
  * @param {object} video the engine's driver
  * @param {{art: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
- * @param {{Button: Function, scale?: Function, iconScale?: Function}} parts
+ * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object}} parts
  * @returns {() => void} puts the engine's own methods back
  */
 export function installWindowArt(video, choice, arrived, parts) {
@@ -133,18 +129,19 @@ export function installWindowArt(video, choice, arrived, parts) {
 	const log = (why) => mainLogger.warning("WindowArt", "{}", why);
 	const icons = watchIcons(video, parts.Button);
 	/** One of the two kinds: its twins, and whether its switch is on. */
-	const kind = (wanted, keptPixels, make) => {
+	const kind = (wanted, make) => {
 		let scale = null;
 		let prepared = false;
 		const twins = createFineFrames(video, {
 			scale: (...args) => scale(...args),
 			budget,
-			keptPixels,
+			pool: parts.pool,
 			nameOf: contentName,
 			originalOf: icons.originalOf,
 			arrived,
 		});
 		return {
+			stats: twins.stats,
 			wanted: () => wanted() && video.density > 1,
 			of(sprite) {
 				scale ??= make();
@@ -161,14 +158,13 @@ export function installWindowArt(video, choice, arrived, parts) {
 	};
 	const windows = kind(
 		() => choice.art,
-		KEPT_PIXELS,
 		() => parts.scale ?? createWorkerScale("windows", log),
 	);
 	const small = kind(
 		() => choice.icons,
-		KEPT_ICON_PIXELS,
 		() => parts.iconScale ?? createWorkerScale("icons", log),
 	);
+	if (parts.caches) Object.assign(parts.caches, { windows: windows.stats, icons: small.stats });
 	const twinOf = (sprite) => {
 		if (icons.has(sprite)) return small.wanted() ? small.of(sprite) : null;
 		const { w, h } = sprite.Frame;

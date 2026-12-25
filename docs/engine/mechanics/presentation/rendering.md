@@ -198,7 +198,7 @@ switch the player has touched keeps the player's choice:
 - **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line in three places (merged into one switch 2026-12-25):
   - along the edge of every creature, the dead included, over the seam between the drawn frame and the ground;
   - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
-    set of clothes in 2 to 10 ms;
+    set of clothes;
   - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
     creatures, it made the shaft of a halberd visibly thinner. It hardly shows on the nearly black slots, and
     clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
@@ -241,14 +241,12 @@ Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fi
 - The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
   and clicks stay the engine's.
   The twin shows its own half clear rim (`COPY_STYLE.RIM`).
-- A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
-  are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
-  goes first. Not at load: one creature has hundreds of frames, and most are never seen.
+- A twin has its owner's colors, so the same frame in other colors is another twin. The [picture cache](#rendering-statistics) holds the frames used most recently.
 - The game never waits for the graphics card: [a thread of its own](#a-thread-of-its-own) does. A frame is handed over, and its
   result is taken in one to three drawn pictures later.
 - So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
   until its twin arrives, for about a twentieth of a second.
-- Taking in twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
+- Taking in twins, making glows and sending outline masks share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
   only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
   comes into view does not stop the game.
 - With one real pixel for each of the game's there is no room for a twin, and none is made.
@@ -263,7 +261,7 @@ The glow is a picture, not a shader:
 - Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
   whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
-- Each glow is made once. The last four million pixels are kept, and the one not used for longest goes first.
+- Glows use four bytes per pixel in the shared picture cache.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
 The outline is a picture too, made at twice the size:
@@ -272,11 +270,17 @@ The outline is a picture too, made at twice the size:
 - The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
   that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
-- The last three million pixels are kept, about 60 MB: a fight of twenty creatures walks through 1,200 different outlines.
+- Creature, thick button and thin button lines have separate keys and share the picture budget.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
-- One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the
-  graphics card.
+- The host stamps one mask per animation frame and asks for the next two frames as well. A dedicated worker
+  (`apps/game/outline-worker.js`) traces the line and returns both sizes. Only the fresh mask and the finished pixel
+  buffers change hands. The driver owns the sprites and the main thread keeps drawing while the line is pending.
+- At most 32 jobs are outstanding. Work ahead stops at 16 to leave room for visible frames. Repeated requests for
+  the same pending frame share one job. A button asks for a repaint on delivery or when a full queue has room.
+  If the worker fails, the host logs why and uses the same tracing code locally.
+- This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
+  (`Button.cpp:149–183`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
 empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
@@ -286,10 +290,43 @@ That scratch picture is one texture for everything drawn behind a mask, and its 
 deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:418–428` sets it for half-transparent sprites only and never takes it
 back, so after one of them all creatures behind walls were as transparent.
 
-Measured in the Saradush fight, 94 creatures in the area, on the development machine: 55 to 59 frames a second
-with every combination, at both densities, enlarged frames included. The outline changes nothing measurable (54 to
-59, with and without it). Only the WebGL renderer has the styles; the others log that once and
-draw as usual.
+Only the WebGL renderer has the styles. The others log that once and draw as usual.
+The [4K measurements](../../archive/audits/audit-outlines-2026-12-25.md) cover the draw cost, memory tradeoff and
+pixel comparison (OUTLINECPU-1).
+
+### Rendering statistics
+
+Ready pictures share **256 MB** by default. In Debug → World, **512 MB picture cache** doubles that limit.
+The setting persists. Switching back trims immediately. The least recently used picture goes first across
+creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together.
+Disk caches and graphics memory are separate.
+
+Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
+and works independently of **Frame rate counter**. Both share the same corner. While enabled, the overlay updates once
+per second. An amber first line means at least one start-to-start interval exceeded 1.5 times the frame budget
+(25 ms at 60 fps).
+
+- The worst interval splits into time in the game and time until the next accepted frame. Its breakdown is for that
+  same interval. Update includes host work before drawing, world includes scaling, UI includes presentation and post
+  measures filter submission. Time between frames can include normal pacing, other tasks and graphics waits.
+  This measurement cannot identify a GPU stall on its own.
+- The enlarger and outline rows show outstanding jobs, completions per second, ready pictures and their size, the
+  hit percentage and evictions per second. A growing queue with few completions means pictures are arriving slowly.
+  Frequent evictions with falling hit rates suggest the active set no longer fits. A finished enlargement waiting
+  for the main thread's frame budget is shown separately. Rates start with the second sample.
+- The memory row gives total ready picture bytes, the browser's JS heap estimate where available, and pictures
+  already stored on disk. The console lists disk limits by store.
+
+After the game opens, run `await __grbRenderStats()` in the developer console. Pass `false` to get the same
+snapshot without printing the tables. The command starts no workers and retains no history.
+
+- **RAM** counts ready picture buffers in decimal MB (bytes in the returned rows). It excludes pending work, driver
+  copies and GPU memory. The heap estimate, where available, comes from the browser and can overlap those totals.
+  Hits and misses count visible lookups, including misses while waiting. Work ahead can evict an older picture.
+- **Workers** shows jobs submitted, completed, failed and still outstanding, peak outstanding jobs, and mean round
+  trip since launch. This includes queue time, storage and delivery. It does not measure CPU utilization.
+- **Disk** lists the compressed payload and limit, entries, successful reads, evictions and pending writes for each
+  store opened by the workers. Storage metadata is excluded.
 
 ## Window art
 
@@ -307,8 +344,7 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
   2026-12-25). It runs on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does
   not stop. Its results match the original program's to 1 of 255.
 - What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
-- Three million original pixels are kept, about five windows and 110 MB with their twins, half of it on the graphics card. The one not
-  used for longest goes first. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
+- Window art shares the picture budget. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
 - A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
   (`fitting`). So the detail that the slot had no room for comes back: belt holes, rivets, buckles.
@@ -373,8 +409,11 @@ the ground under a figure, the xBR outline, joining colors and opacity, and what
 
 ### Kept between visits
 
-Every enlarged picture is also kept in the browser (`apps/game/twin-store.js`; owner request 2026-12-25), so each is made only
-once: window art up to 96 MB, icons 32 MB, creature frames 128 MB, each in a database of its own (`grb-twins-…`).
+The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
+Window art has up to 96 MB, icons 32 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
+Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
+line settings and tracing version. Only the doubled opacity is stored. The worker reconstructs both RGBA buffers
+with the same per-sample truncation as the original drawing pass.
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.

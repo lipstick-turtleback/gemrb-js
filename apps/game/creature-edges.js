@@ -22,7 +22,10 @@ import { installButtonOutline } from "./button-outline.js";
 import { enlarge } from "./enlarge.js";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { outlineMargin, outlinePixels, traceOutline } from "./outline.js";
+import { createOutlineClient } from "./outline-client.js";
 import { bindSwitch } from "./page-chrome.js";
+import { createPicturePool } from "./picture-cache.js";
 import { createWorkerScale } from "./scale-client.js";
 
 export const GLOW = Object.freeze({
@@ -51,9 +54,6 @@ export const REACH = 3 * BLUR;
 /** The light is this strong where the creature ends, and fades from there. */
 const GAIN = 1.7;
 const STRENGTH = 0.85;
-/** Pixels of glow kept ready, 4 bytes each here and as many on the graphics card. */
-const KEPT_PIXELS = 4_000_000;
-
 /** One box blur along the lines of `from`, written to `to` with rows and columns swapped. */
 function blurTurned(from, to, w, h) {
 	const share = 1 / (2 * BLUR + 1);
@@ -144,10 +144,6 @@ export function glowPicture(shapes) {
 const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
 /** The line of a small icon. */
 const THIN_LINE = Object.freeze({ ...LINE, width: 1 });
-/** The same for outlines, which take up to 20 bytes for each pixel of the game. With a third of it a fight of
- * twenty creatures made more than half of them again. */
-const KEPT_LINES = 3_000_000;
-
 /**
  * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
  * creature and the ground. It follows the smooth outline of `enlarge`, by the distance to it.
@@ -156,58 +152,12 @@ const KEPT_LINES = 3_000_000;
  * @returns {{frame: Region, pixels: Uint8Array, dense: Uint8Array}} at the game's size and at twice that
  */
 export function outlinePicture(shapes, line = LINE) {
-	const far = Math.ceil(line.middle + line.width / 2 + line.soft) + 1;
-	const { mask, w, h, frame } = wholeShape(shapes, Math.ceil(far / 2) + 1);
-	const flat = new Uint32Array(w * h);
-	for (let i = 0; i < flat.length; i++) flat[i] = mask[i] ? 0xffffffff : 0;
-	const fine = enlarge(new Uint8Array(flat.buffer), w, h);
-	const W = 2 * w;
-	const H = 2 * h;
-	/** How far each pixel is from the outline: more than 0 outside, less inside. */
-	const away = new Float32Array(W * H);
-	for (let i = 0; i < away.length; i++) away[i] = fine[i * 4 + 3] >= 128 ? -far : far;
-	// the pixels around one, and how far each is; the clear rim is wider than that
-	const [steps, aparts] = [[], []];
-	for (let y = -far; y <= far; y++)
-		for (let x = -far; x <= far; x++) {
-			steps.push(y * W + x);
-			aparts.push(Math.hypot(x, y));
-		}
-	for (let q = far * W; q < (H - far) * W; q++) {
-		const alpha = fine[q * 4 + 3];
-		if (!alpha) continue;
-		if (
-			alpha === 255 &&
-			fine[q * 4 - 1] &&
-			fine[q * 4 + 7] &&
-			fine[(q - W) * 4 + 3] &&
-			fine[(q + W) * 4 + 3]
-		)
-			continue;
-		// The outline runs through this pixel or beside it: tell the pixels around.
-		const own = 0.5 - alpha / 255;
-		for (let i = 0; i < steps.length; i++) {
-			const o = q + steps[i];
-			const known = away[o];
-			if (known < 0) {
-				if (own - aparts[i] > known) away[o] = own - aparts[i];
-			} else if (own + aparts[i] < known) away[o] = own + aparts[i];
-		}
-	}
-	const dense = new Uint8Array(W * H * 4);
-	const pixels = new Uint8Array(w * h * 4);
-	for (let y = 1; y < H - 1; y++)
-		for (let x = 1; x < W - 1; x++) {
-			const o = y * W + x;
-			if (away[o] === far || away[o] === -far) continue;
-			// a little of the neighbours takes the last steps out of the line
-			const near = away[o - 1] + away[o + 1] + away[o - W] + away[o + W];
-			const off = Math.abs(away[o] * 0.5 + near * 0.125 - line.middle);
-			const share = Math.min(1, Math.max(0, (line.width / 2 + line.soft / 2 - off) / line.soft));
-			dense[o * 4 + 3] = Math.round(255 * line.dark * share);
-			pixels[((y >> 1) * w + (x >> 1)) * 4 + 3] += dense[o * 4 + 3] / 4;
-		}
-	return { frame, pixels, dense };
+	const input = outlineInput(shapes, line);
+	return { frame: input.frame, ...outlinePixels(traceOutline(input), input.w, input.h) };
+}
+
+function outlineInput(shapes, line) {
+	return { ...wholeShape(shapes, outlineMargin(line)), line };
 }
 
 /** The frame an animation shows after `steps` more, as Animation::NextFrame counts (Animation.cpp:71-124). */
@@ -240,11 +190,16 @@ export function inPieces(frames) {
 const AHEAD = 2;
 
 /** Draws pictures made of whole creatures and keeps the last ones: a walk repeats its few frames. */
-export function createPictures(video, picture, keptPixels, budget = createFrameBudget()) {
+export function createPictures(
+	video,
+	picture,
+	kept,
+	budget = createFrameBudget(),
+	{ worker, line, redraw } = {},
+) {
+	const pending = new Set(); // keys only, bounded by the shared outline worker queue
 	const ids = new WeakMap();
 	let nextId = 0;
-	const kept = new Map(); // in the order of use
-	let size = 0;
 	const idOf = (pixels) => {
 		if (!ids.has(pixels)) ids.set(pixels, nextId++);
 		return ids.get(pixels);
@@ -263,36 +218,42 @@ export function createPictures(video, picture, keptPixels, budget = createFrameB
 		}
 		return { shapes, key };
 	};
-	/** The picture for `key`, made now if there is time for it; it becomes the last one used. */
+	const remember = (key, frame, { pixels, dense }) => {
+		if (dense) video.setDensePixels?.(pixels, 2, dense, () => true);
+		const made = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
+		return kept.put(key, made);
+	};
+	// Keep only the origin and size across the trip, never an animation or a palette.
+	const ready = (key, frame) => (answer) => {
+		pending.delete(key);
+		if (answer) remember(key, frame, answer);
+		if (answer !== undefined) redraw?.();
+	};
 	const take = ({ shapes, key }, ahead) => {
-		let made = kept.get(key);
-		if (made) kept.delete(key);
-		else {
-			if (!shapes.length || !budget.allows(ahead)) return null;
-			made = budget.run(() => {
-				const { frame, pixels, dense } = picture(shapes);
-				if (dense) video.setDensePixels?.(pixels, 2, dense, () => true);
-				size += frame.w * frame.h;
-				return video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
-			});
-		}
-		kept.set(key, made);
-		for (const [old, sprite] of kept) {
-			if (size <= keptPixels || old === key) break;
-			kept.delete(old);
-			size -= sprite.Frame.w * sprite.Frame.h;
-			sprite.dispose();
-		}
-		return made;
+		const made = kept.get(key, ahead);
+		if (made) return made;
+		if (!shapes.length || pending.has(key) || !budget.allows(ahead)) return null;
+		if (worker?.active && !worker.available(ahead, redraw)) return null;
+		return budget.run(() => {
+			if (worker?.active) {
+				const input = outlineInput(shapes, line);
+				pending.add(key);
+				worker.send(input, ready(key, input.frame));
+				if (worker.active) return null;
+			}
+			const result = picture(shapes);
+			return remember(key, result.frame, result);
+		});
 	};
 	return {
+		stats: () => kept.stats(pending.size),
 		get size() {
-			return size;
+			return kept.size;
 		},
 		/** Make the picture for a coming frame. @returns {boolean} false to ask again later */
 		prepare(flags, parts, steps) {
 			const ahead = shapesOf(flags, parts, steps);
-			return !ahead.shapes.length || take(ahead, true) !== null;
+			return !ahead.shapes.length || take(ahead, true) !== null || pending.has(ahead.key);
 		},
 		/** Draws nothing when there was no time to make the picture; the next frames have it. */
 		draw(p, flags, parts, tint, color) {
@@ -306,8 +267,13 @@ export function createPictures(video, picture, keptPixels, budget = createFrameB
 	};
 }
 
-export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined) =>
-	createPictures(video, glowPicture, keptPixels, budget);
+export const createGlows = (video, keptPixels, budget = undefined) =>
+	createPictures(
+		video,
+		glowPicture,
+		createPicturePool(keptPixels === undefined ? undefined : keptPixels * 4).cache(4),
+		budget,
+	);
 
 /**
  * Draw creatures in the chosen style from now on.
@@ -315,26 +281,42 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined)
  * @param {{art: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
  * @param {() => boolean} [revealed] true while the glow shows
+ * @param {object} [worker] dedicated to outlines when installed by the page
+ * @param {object} [caches] snapshot readers for the debug console
+ * @param {object} [pool] shared budget of ready pictures
  * @returns {() => void} puts the engine's own method back
  */
-export function installCreatureEdges(video, choice, ActorClass = Actor, revealed = () => false) {
+export function installCreatureEdges(
+	video,
+	choice,
+	ActorClass = Actor,
+	revealed = () => false,
+	worker = null,
+	caches = {},
+	pool = createPicturePool(),
+) {
 	const proto = ActorClass.prototype;
 	const plain = proto.drawActorSprite;
 	const budget = createFrameBudget();
-	const glows = createGlows(video, KEPT_PIXELS, budget);
-	const lines = createPictures(video, outlinePicture, KEPT_LINES, budget);
+	const glows = createPictures(video, glowPicture, pool.cache(4), budget);
+	const lines = createPictures(video, outlinePicture, pool.cache(), budget, { worker, line: LINE });
 	let refused = false;
 	// With more than one real pixel for each of the game's, enlarged frames can use them.
 	const log = (msg) => mainLogger.warning("CreatureEdges", "{}", msg);
 	const inWorker = createWorkerScale("creatures", log);
 	const scale = (...picture) => {
 		const finish = inWorker(...picture);
-		return () => {
+		const collect = () => {
 			const fine = finish();
 			return fine === undefined ? enlarge(...picture) : fine;
 		};
+		collect.ready = finish.ready;
+		return collect;
 	};
-	const fine = createFineFrames(video, { scale, budget });
+	const fine = createFineFrames(video, { scale, budget, pool });
+	caches.creatures = fine.stats;
+	caches.outlines = lines.stats;
+	caches.glows = glows.stats;
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;
 	let piece = false;
@@ -404,6 +386,7 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 		if (choice.circles) circle.call(this, p);
 	};
 	return () => {
+		worker?.close();
 		proto.drawActorSprite = plain;
 		proto.drawCircle = circle;
 		video.blitGameSpriteWithPalette = blit;
@@ -435,7 +418,7 @@ const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?outline=` and `?circles=` (1 or 0) set them for one visit.
  * @param {{art: boolean}} detail bindDetail's: whether to draw enlarged frames
- * @param {{Button: Function, changed: () => void}} [windows] for paperdolls and icons; a window is drawn
+ * @param {{Button: Function, changed: () => void, caches?: object, workers?: object, pool?: object}} [windows] for paperdolls and icons; a window is drawn
  *   again only when it is asked for */
 export function bindCreatureEdges(video, params, detail, windows) {
 	const choice = {
@@ -458,13 +441,23 @@ export function bindCreatureEdges(video, params, detail, windows) {
 		el.checked = true;
 		el.dispatchEvent(new Event("change"));
 	};
-	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed);
+	const worker = createOutlineClient((why) => mainLogger.warning("CreatureEdges", "{}", why));
+	const { caches = {}, workers = {}, pool = createPicturePool() } = windows ?? {};
+	workers.outlines = worker.stats;
+	workers.art = createWorkerScale.stats;
+	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed, worker, caches, pool);
 	if (!windows) return restore;
-	// a window that has no time for its line now would not ask again
+	// Buttons redraw on completion. They can ask even when the creature budget is spent.
 	const atOnce = { allows: () => true, run: (work) => work() };
 	const pictures = (line) =>
-		createPictures(video, (shapes) => outlinePicture(shapes, line), KEPT_LINES, atOnce);
+		createPictures(video, (shapes) => outlinePicture(shapes, line), pool.cache(), atOnce, {
+			worker,
+			line,
+			redraw: windows.changed,
+		});
 	const lines = { thick: pictures(LINE), thin: pictures(THIN_LINE) };
+	caches.thickLines = lines.thick.stats;
+	caches.thinLines = lines.thin.stats;
 	const restoreButtons = installButtonOutline(choice, lines, windows.Button);
 	return () => {
 		restoreButtons();

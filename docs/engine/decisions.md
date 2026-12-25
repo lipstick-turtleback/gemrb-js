@@ -600,3 +600,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   (MORALEBACK-1). [Morale](mechanics/combat/attack-resolution.md#morale)
 - **2026-12-25: the pages for weapon and skill points are aligned (POINTROWS-1, LEVELROOM-1).** On request. Every row takes its place from its own buttons, so level-up, dual-class
   and character creation share one function. A class without skills reads about the weapons where the skills would be.
+- **2026-12-25 · A separate worker and store for outlines (OUTLINECPU-1).** On request. Tripling the RAM allowance still left most of the
+  [measured work](archive/audits/audit-outlines-2026-12-25.md) on the drawing thread. Moved tracing
+  off that thread. On request the seven caches now share 256 MB, with a 512 MB switch in Debug. The [debug overlay and console snapshot](mechanics/presentation/rendering.md#rendering-statistics) let us check cache pressure and outstanding jobs during play.

@@ -213,6 +213,8 @@ import {
 	showLoading,
 	showRefusal,
 } from "./page-chrome.js";
+import { createPicturePool, DEFAULT_PICTURE_BYTES, LARGE_PICTURE_BYTES } from "./picture-cache.js";
+import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
@@ -251,8 +253,20 @@ if (canHoldEscape()) {
 		"Fill the whole screen with the game (hold Esc to leave)";
 	document.getElementById("fullscreen-exit").title = "Leave full screen (hold Esc)";
 }
+const picturePool = createPicturePool();
+bindSwitch("large-picture-cache", "grb.largePictureCache", (on) => {
+	picturePool.resize(on ? LARGE_PICTURE_BYTES : DEFAULT_PICTURE_BYTES);
+});
+let showRate = false;
+let showStats = false;
+let refreshCounters = null;
 bindSwitch("frame-rate", "grb.frameRate", (on) => {
-	document.body.classList.toggle("no-frame-rate", !on);
+	showRate = on;
+	refreshCounters?.();
+});
+bindSwitch("render-stats", "grb.renderStats", (on) => {
+	showStats = on;
+	refreshCounters?.();
 });
 let windowManager = null; // the running game's
 const detail = bindDetail(new URLSearchParams(location.search), () => {
@@ -489,9 +503,19 @@ async function boot(gameFilesystem, label, source = {}) {
 			config: new CoreSettings(),
 		});
 		const redraw = () => windowManager?.markAllDirty();
-		bindCreatureEdges(video, params, detail, { Button, changed: redraw });
+		const caches = {};
+		const workers = {};
+		const stopEdges = bindCreatureEdges(video, params, detail, {
+			Button,
+			changed: redraw,
+			caches,
+			workers,
+			pool: picturePool,
+		});
+		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
 		installFineShapes(video);
-		installWindowArt(video, detail, redraw, { Button });
+		installWindowArt(video, detail, redraw, { Button, caches, pool: picturePool });
+		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
@@ -1822,6 +1846,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	// The engine draws its own cursor: WindowManager::DrawMouse calls DrawCursor
 	// (WindowManager.cpp:492–495, 499–527) into the HUD buffer that drawWindows composites
 	// onto this canvas, so the host paints no arrow of its own (rule 13).
+	let timing = null;
+	let frameStart = null;
 	let ended = null; // how the game ended, once it has
 	const drawWorld = () => {
 		const _t0 = performance.now();
@@ -1947,10 +1973,15 @@ async function boot(gameFilesystem, label, source = {}) {
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
 		gameVideo.swapBuffers();
+		const postStart = timing ? performance.now() : 0;
 		// Host post-processing runs over the presented frame (after SwapBuffers); the
 		// engine is unaware of it. No-op unless a shader is selected in the toolbar. The
 		// chain's own tick covers loops that do not call this (start menu, chargen).
 		shaderPost?.render();
+		if (timing && frameStart !== null) {
+			timing.finish(frameStart, _t0, _t3, postStart, performance.now());
+			frameStart = null;
+		}
 	};
 	drawWorld();
 
@@ -1991,6 +2022,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const teardown = () => {
 		stopWarmup();
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
+		refreshCounters = null;
 		perfEl.remove();
 		// ~WindowManager (WindowManager.cpp:78–86): close all windows and free the
 		// queued closed ones' video buffers, so a re-boot leaks nothing (w8 V7).
@@ -2058,9 +2090,42 @@ async function boot(gameFilesystem, label, source = {}) {
 	const perfEl = document.createElement("div");
 	perfEl.id = "perf";
 	perfEl.setAttribute("aria-hidden", "true");
-	perfEl.style.cssText =
-		"position:absolute;top:4px;left:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
 	stage.append(perfEl);
+	let rate = "";
+	let summary = "";
+	let previous = null;
+	let reading = false;
+	const paintCounters = () => {
+		perfEl.textContent = [showRate && rate, summary].filter(Boolean).join(" · ");
+	};
+	const updateCounters = async (now) => {
+		if (!timing || reading) return;
+		const period = timing.take();
+		const active = timing;
+		reading = true;
+		try {
+			const current = await window.__grbRenderStats(false);
+			if (active !== timing || !perfEl.isConnected) return;
+			const seconds = previous ? (now - previous.now) / 1000 : 0;
+			summary = renderSummary(current, previous?.stats, seconds, period);
+			previous = { stats: current, now };
+			perfEl.classList.toggle("late", period.late > 0);
+			paintCounters();
+		} catch (error) {
+			mainLogger.warning("Host", "Rendering stats failed: {}", error.message);
+		} finally {
+			reading = false;
+		}
+	};
+	refreshCounters = () => {
+		if (showStats === Boolean(timing)) return paintCounters();
+		timing = showStats ? frameTimings(FRAME_MS) : null;
+		previous = null;
+		summary = "";
+		perfEl.classList.remove("late");
+		paintCounters();
+	};
+	refreshCounters();
 	// Debug loop control (host-only, for profiling runaway renderers): `?stopAfter=<ms>`
 	// halts the frame loop that long after the first frame; `grbDebug.pause()` /
 	// `.resume()` / `.stop()` / `.step()` drive it from the dev console, and
@@ -2145,17 +2210,24 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (!loopCtl.steps) return;
 			loopCtl.steps--;
 		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
+		if (timing) {
+			frameStart = performance.now();
+			timing.begin(frameStart);
+		}
 		perf.last = now;
 		perf.frames++;
 		if (!ended) syncZoom(); // the wheel and the middle button zoom too
 		if (now - perf.since >= 1000) {
 			const secs = (now - perf.since) / 1000;
-			if (perf.since)
-				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps${
-					perfDetail
+			if (perf.since) {
+				rate = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps${
+					perfDetail && !timing
 						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${frameWidth}x${frameHeight}`
 						: ""
 				}`;
+				if (timing) void updateCounters(now);
+				else paintCounters();
+			}
 			perf.since = now;
 			perf.frames = 0;
 			perf.ticks = 0;

@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T11:28Z · 4K outline cost
+
+[Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Measurements](archive/audits/audit-outlines-2026-12-25.md)
+
+| ID           | Sev | Subsystem · port location            | Oracle                                                              | Finding                                                                                | Status                                               |
+| ------------ | --- | ------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| OUTLINECPU-1 | P3  | host · `apps/game/creature-edges.js` | host addition around `Actor.cpp:8325–8352` and `Button.cpp:149–183` | Tracing new silhouettes competed with drawing, even when no cached lines were evicted. | fixed 2026-12-25, `apps/game/creature-edges.test.js` |
+
 ## 2026-12-25T15:30Z · Options that do something, emblems, hints
 
 [Options](mechanics/interface/options-window.md) · [records](mechanics/interface/records-and-names.md) · [decisions](decisions.md) 2026-12-25

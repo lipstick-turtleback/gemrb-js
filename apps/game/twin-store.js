@@ -41,6 +41,12 @@ const pack = (bytes) => through(bytes, new CompressionStream("deflate-raw"));
 const unpack = async (bytes) =>
 	new Uint8Array(await through(bytes, new DecompressionStream("deflate-raw")));
 
+// Only the fixed database names opened in this worker, one reader per kind.
+const readers = new Map();
+export function diskStats() {
+	return Object.fromEntries(Array.from(readers, ([name, read]) => [name, read()]));
+}
+
 /** The browser's database as the store below uses it: what is there, one picture, and a change. */
 export function openDisk(name) {
 	const asked = (request) =>
@@ -55,6 +61,7 @@ export function openDisk(name) {
 	};
 	const db = asked(opening);
 	return {
+		name,
 		list: async () => asked((await db).transaction("list").objectStore("list").getAll()),
 		read: async (key) => asked((await db).transaction("pictures").objectStore("pictures").get(key)),
 		async change({ entries, bytes, gone }) {
@@ -83,6 +90,8 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 	const known = new Map(); // key → { key, size, used }
 	const waiting = new Map(); // key → pixels to be written
 	let total = 0;
+	let hits = 0;
+	let evictions = 0;
 	let disk = null;
 	let state = "closed";
 	let writing = null;
@@ -97,6 +106,16 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 	const opened = (async () => {
 		try {
 			disk = open();
+			if (disk.name)
+				readers.set(disk.name, () => ({
+					state,
+					items: known.size,
+					bytes: total,
+					limitBytes: limit,
+					writesPending: waiting.size,
+					hits,
+					evictions,
+				}));
 			for (const entry of await disk.list()) {
 				known.set(entry.key, entry);
 				total += entry.size;
@@ -114,6 +133,7 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 			if (total <= limit * 0.9) break;
 			known.delete(key);
 			total -= size;
+			evictions++;
 			gone.push(key);
 		}
 		return gone;
@@ -158,7 +178,9 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 					entry.used = now();
 					await disk.change({ entries: [entry], bytes: [], gone: [] });
 				}
-				return await unpack(bytes);
+				const pixels = await unpack(bytes);
+				hits++;
+				return pixels;
 			} catch (error) {
 				if (refuse()) log(reason(error));
 				return null;

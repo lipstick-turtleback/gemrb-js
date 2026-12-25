@@ -31,6 +31,10 @@ import {
 	REACH,
 } from "./creature-edges.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { storedOutline } from "./outline.js";
+import { createOutlineClient } from "./outline-client.js";
+import { createPicturePool } from "./picture-cache.js";
+import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 
 /** A picture of `rows`: "#" is solid, "s" a half transparent shadow, "." nothing. */
 function picture(rows, x = 0, y = 0) {
@@ -239,6 +243,14 @@ test("a glow is made once, and only so many are kept", () => {
 	draw(c);
 	assert.deepEqual(log[0], ["gone"], "the one not used for longest goes");
 	assert.equal(glows.size, 2 * one);
+	assert.deepEqual(glows.stats(), {
+		items: 2,
+		bytes: 8 * one,
+		pending: 0,
+		hits: 1,
+		misses: 3,
+		evictions: 1,
+	});
 	assert.equal(draw(a), first);
 	assert.notEqual(draw(b), second);
 });
@@ -350,6 +362,8 @@ test("the page starts with the owner's choice of switches", () => {
 		"creature-circles",
 		"debug-geometry",
 		"frame-rate",
+		"render-stats",
+		"large-picture-cache",
 	];
 	const inputs = ids.map((id) => html.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))?.[0]);
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
@@ -562,4 +576,289 @@ test("the figure of the inventory has one dark line around all it wears, an icon
 	assert.equal(drawn.length, 1, "a portrait is no icon");
 	restore();
 	assert.equal(Button.prototype.drawSelf, drawSelf);
+});
+
+/** Deliver worker answers explicitly, including out of order. Both directions transfer real buffers. */
+function outlineThread() {
+	const thread = new EventTarget();
+	const sent = [];
+	const ink = new Map();
+	const store = {
+		has: (key) => ink.has(key),
+		get: (key) => ink.get(key),
+		put: (key, alpha) => ink.set(key, alpha),
+	};
+	thread.postMessage = (data, transfer) => {
+		if (data.stats) {
+			transfer[0].postMessage({ outlines: { items: ink.size, bytes: 10, limitBytes: 100 } });
+			transfer[0].close();
+			return;
+		}
+		sent.push(structuredClone(data, { transfer }));
+		assert.equal(data.mask.byteLength, 0);
+	};
+	thread.terminate = () => {
+		thread.gone = true;
+	};
+	const logs = [];
+	const client = createOutlineClient(
+		(why) => logs.push(why),
+		() => thread,
+	);
+	const answer = async (job) => {
+		const { pixels, dense } = await storedOutline(store, job);
+		const data = structuredClone(
+			{ id: job.id, pixels, dense },
+			{ transfer: [pixels.buffer, dense.buffer] },
+		);
+		thread.dispatchEvent(Object.assign(new Event("message"), { data }));
+	};
+	return { thread, sent, ink, store, client, logs, answer };
+}
+
+test("OUTLINECPU-1: a joined, reflected line comes from the worker once and follows its frame", async (t) => {
+	t.mock.method(performance, "now", () => 1000);
+	const { video, actor, Creature, log } = creature(2);
+	const { thread, sent, ink, store, client, answer } = outlineThread();
+	const caches = {};
+	const pool = createPicturePool();
+	const stats = createRenderStats(
+		{ getStats: () => ({ textures: 3 }) },
+		caches,
+		{
+			outlines: client.stats,
+		},
+		pool,
+	);
+	const dense = new WeakMap();
+	video.setDensePixels = (pixels, factor, data) => {
+		assert.equal(factor, 2);
+		dense.set(pixels, data);
+	};
+	const restore = installCreatureEdges(
+		video,
+		{ outline: true },
+		Creature,
+		() => false,
+		client,
+		caches,
+		pool,
+	);
+	assert.equal((await stats(false)).tasks.outlines.state, "idle");
+	const frames = ["#.s", "##.", "..#"].map((row) => picture([row]));
+	const lead = {
+		frames,
+		frameIdx: 0,
+		currentFrame() {
+			return frames[this.frameIdx];
+		},
+	};
+	const blade = picture(["#"], -3);
+	const parts = [
+		{ first: lead },
+		{ first: { frames: [blade], frameIdx: 0, currentFrame: () => blade } },
+	];
+	const draw = () => {
+		log.length = 0;
+		actor.drawActorSprite(at, BlitFlags.MIRRORX, parts, LIT);
+		return log.map(([what]) => what);
+	};
+	assert.deepEqual(draw(), ["part", "part"]);
+	draw();
+	assert.equal(sent.length, 3, "the current and both upcoming frames, no duplicate work");
+	assert.equal(frames[0].pixels.length, 3);
+	const busy = await stats(false);
+	assert.equal(busy.ram.outlines.pending, 3);
+	assert.equal(busy.tasks.outlines.peak, 3);
+	await answer(sent[1]);
+	assert.deepEqual(draw(), ["part", "part"], "a future picture never covers the current one");
+	await answer(sent[0]);
+	assert.deepEqual(draw(), ["part", "part", "glow"]);
+	const shown = log[2][4].sprite;
+	const expected = outlinePicture(
+		[frames[0], blade].map((sprite) => shape(sprite, BlitFlags.MIRRORX)),
+	);
+	assert.deepEqual(shown.pixels, expected.pixels);
+	assert.deepEqual(dense.get(shown.pixels), expected.dense);
+	lead.frameIdx = 1;
+	assert.deepEqual(draw(), ["part", "part", "glow"]);
+	assert.notEqual(log[2][4].sprite, shown);
+	const ready = await stats(false);
+	assert.equal(ready.ram.outlines.hits, 2);
+	assert.equal(ready.ram.outlines.bytes, 2 * (expected.pixels.length + expected.dense.length));
+	assert.equal(ready.tasks.outlines.completed, 2);
+	assert.equal(ready.tasks.outlines.pending, 1);
+	assert.equal(ready.disk.outlines.items, 2);
+	assert.equal(busy.tasks.outlines.completed, 0, "a snapshot stays still");
+	const again = await storedOutline({ ...store, put: assert.fail }, structuredClone(sent[0]));
+	assert.deepEqual(again.pixels, expected.pixels, "the stored alpha survives a round trip");
+	await storedOutline(store, { ...sent[0], line: { ...sent[0].line, width: 1 } });
+	assert.equal(ink.size, 3, "a thinner line has its own entry");
+	restore();
+	assert.ok(thread.gone);
+	await answer(sent[2]);
+	assert.equal(caches.outlines().items, 2, "a late reply cannot touch the driver");
+});
+
+test("OUTLINECPU-1: a full queue reserves room for visible frames, then retries a waiting button", async (t) => {
+	t.mock.method(performance, "now", () => 1000);
+	const { video, actor, Creature } = creature(2);
+	const { client, sent, answer, thread, logs } = outlineThread();
+	const caches = {};
+	const restore = installCreatureEdges(
+		video,
+		{ outline: true },
+		Creature,
+		() => false,
+		client,
+		caches,
+	);
+	const draw = () => actor.drawActorSprite(at, 0, [part(picture(["#"]))], LIT);
+	for (let i = 0; i < 16; i++) draw();
+	assert.equal(client.available(true), false);
+	assert.equal(client.available(false), true);
+	for (let i = 0; i < 100; i++) draw();
+	assert.equal(sent.length, 32);
+	let retries = 0;
+	assert.equal(
+		client.available(false, () => retries++),
+		false,
+	);
+	await answer(sent[0]);
+	assert.equal(retries, 1);
+	assert.equal(client.available(false), true);
+	thread.dispatchEvent(new Event("error"));
+	assert.equal(caches.outlines().pending, 0);
+	draw();
+	assert.equal(caches.outlines().items, 2, "a stopped worker falls back to local lines");
+	assert.equal(logs.length, 1);
+	assert.equal((await client.stats()).tasks.failed, 31);
+	restore();
+});
+
+test("a button with a delayed outline repaints under the icon when the answer arrives", async (t) => {
+	const { thread, answer, sent } = outlineThread();
+	for (const name of ["Worker", "document", "localStorage"]) {
+		const old = Object.getOwnPropertyDescriptor(globalThis, name);
+		t.after(() => {
+			if (old) Object.defineProperty(globalThis, name, old);
+			else delete globalThis[name];
+		});
+	}
+	globalThis.Worker = function Worker(url) {
+		assert.match(url.pathname, /outline-worker\.js$/);
+		return thread;
+	};
+	globalThis.document = {
+		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
+	};
+	globalThis.localStorage = { getItem: () => null };
+	class Button {
+		frame = new Region(0, 0, 20, 20);
+		flags = ButtonFlags.PICTURE;
+		picture = picture(["##"]);
+		pictureList = [];
+		drawSelf(video) {
+			video.blitSprite(this.picture, at);
+		}
+	}
+	const { video, log } = creature(2);
+	video.blitSprite = () => log.push(["icon"]);
+	let changed = 0;
+	const restore = bindCreatureEdges(
+		video,
+		new URLSearchParams("outline=1"),
+		{ art: false },
+		{ Button, changed: () => changed++ },
+	);
+	t.after(restore);
+	const button = new Button();
+	button.drawSelf(video);
+	assert.deepEqual(log, [["icon"]]);
+	assert.equal(sent[0].line.width, 1);
+	await answer(sent[0]);
+	assert.equal(changed, 2, "the initial choice and the arriving line");
+	log.length = 0;
+	button.drawSelf(video);
+	assert.deepEqual(
+		log.map(([what]) => what),
+		["glow", "icon"],
+	);
+});
+
+test("the overlay attributes the longest interval to its own frame and shows current cache pressure", () => {
+	const timer = frameTimings(1000 / 60);
+	timer.begin(0);
+	timer.finish(0, 8, 11, 12, 13);
+	timer.begin(17);
+	timer.finish(17, 19, 37, 42, 43);
+	timer.begin(53);
+	timer.finish(53, 54, 60, 61, 62);
+	timer.begin(70);
+	const period = timer.take();
+	assert.deepEqual(period, {
+		late: 1,
+		worst: { gap: 36, update: 2, world: 18, ui: 5, post: 1, between: 10 },
+	});
+	assert.deepEqual(timer.take(), { late: 0, worst: null });
+	const snapshot = () => ({
+		ram: Object.fromEntries(
+			["creatures", "windows", "icons", "outlines", "thickLines", "thinLines"].map((name) => [
+				name,
+				{ items: 10, bytes: 1000000, awaitingPickup: 0, hits: 21, misses: 4, evictions: 20 },
+			]),
+		),
+		tasks: { art: { pending: 3, completed: 100 }, outlines: { pending: 0, completed: 70 } },
+		memory: { estimatedHeapMB: null, pictureMB: 6, pictureLimitMB: 256 },
+		disk: { outlines: { items: 79, bytes: 200000 } },
+	});
+	const now = snapshot();
+	now.ram.icons.awaitingPickup = 2;
+	now.tasks.art.completed += 18;
+	now.ram.outlines.hits += 3;
+	now.ram.outlines.misses++;
+	now.ram.outlines.evictions += 6;
+	const summary = renderSummary(now, snapshot(), 2, period);
+	assert.match(summary, /1 late · worst 36.0 ms · 26.0 in game · 10.0 between/);
+	assert.match(summary, /world 18.0/);
+	assert.match(summary, /Enlarger +3 pending · 9 done\/s · 30 cached/);
+	assert.match(summary, /Outlines +0 pending .*75.0% hits · 3 evict\/s/);
+	assert.match(summary, /2 finished/);
+	assert.match(summary, /disk 79 saved/);
+	assert.doesNotMatch(summary, /heap|NaN|Infinity/);
+});
+
+test("ready pictures share the RAM limit, and shrinking it discards the oldest across kinds", () => {
+	const pool = createPicturePool();
+	assert.equal(pool.limit, 256_000_000);
+	const art = pool.cache();
+	const lines = pool.cache();
+	const glow = pool.cache(4);
+	const gone = [];
+	const large = (name) => ({ Frame: { w: 2000, h: 3000 }, dispose: () => gone.push(name) });
+	pool.resize(512_000_000);
+	art.put("same", large("sword"));
+	lines.put("same", large("line"));
+	glow.put("same", large("glow"));
+	const hero = large("hero");
+	art.put("hero", hero);
+	assert.equal(art.stats(0).bytes, 240_000_000);
+	assert.equal(glow.stats(0).bytes, 24_000_000);
+	assert.equal(lines.get("same").Frame.w, 2000);
+	assert.deepEqual(gone, []);
+	pool.resize(256_000_000);
+	assert.deepEqual(gone, ["sword", "glow"]);
+	assert.equal(art.get("hero"), hero);
+	assert.equal(glow.stats(0).evictions, 1);
+	assert.equal(lines.stats(0).evictions, 0);
+	lines.clear();
+	assert.deepEqual(gone, ["sword", "glow", "line"]);
+	art.put("other", large("boots"));
+	assert.equal(art.size, 12_000_000);
+	assert.equal(
+		art.put("too big", { Frame: { w: 5000, h: 5000 }, dispose: () => gone.push("too big") }),
+		null,
+	);
+	assert.equal(art.size, 12_000_000);
+	assert.equal(gone.at(-1), "too big");
 });
