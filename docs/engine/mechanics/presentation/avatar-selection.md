@@ -177,11 +177,11 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10262–10292`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10263–10293`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3795`; `:2200–2209`,
+(`services.randomFlip`, supplied at `boot.js:3796`; `:2200–2209`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by
@@ -302,7 +302,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:845–853` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:860–868` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 

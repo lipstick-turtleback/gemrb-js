@@ -492,8 +492,6 @@ The third lane audited morale, fear and breaking (251 277 points; the law is `pc
 | id  | sev | port location | oracle cite | finding | status |
 | --- | --- | ------------- | ----------- | ------- | ------ |
 
-| CBT14-4 | P4 | `plugins/FXOpcodes/handlers.js` (7 `ctx.playSound` sites) | `FXOpcodes.cpp:1453,1467,1472,934–939,4536,4602,5309–5311,3750–3756` | The same name-vs-enum hole `CBT14-2` fixed in the IWD and PST arms: `handlers.js` still passes `"spatial"`/`"screenaction"`/`"hits"`/`"actions"`/`"gui"` where `Play` takes `AudioPreset`/`SFXChannel`, so `getVolumeByChannel` returns `undefined` and every one of the seven sounds ignores its channel volume (audible, not silent). Deferred rather than fixed in r2104 because the file's line numbering is load-bearing: 58 live doc cites, `docs/engine/archive/` rows and the `S4-06` header census all address `handlers.js` by line, and the fix is +3 lines at two sites. Fix shape: import the two enums, move the sites, then re-derive every `handlers.js:N` cite in one pass (`check-bare-cites` names each one). |
-
 ## 2026-12-16T19:40Z · Round 15 — the action queue's 1000-action cap, a kept deviation
 
 [Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round15-reload-actions-areas-2026-12-16.md) · [action queue](mechanics/scripting/action-queue.md) · [decisions](decisions.md) 2026-12-16 · the ten fixed rows are in the [verification history](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/found-issues-archive.md#2026-12-16t1940z--round-15--the-reload-path-the-action-queue-and-area-scripts-moved-from-the-live-ledger-rule-18).

@@ -23,6 +23,7 @@ export class Selectable extends Scriptable {
 	constructor(type, services = {}) {
 		super(type, services);
 		this.Selected = 0; // 0x80 = unselectable
+		this.circleEllipse = 0; // Port addition (CIRCLE-1)
 		this.Over = false;
 		this.selectedColor = ColorBlack;
 		this.overColor = ColorBlack;
@@ -44,6 +45,11 @@ export class Selectable extends Scriptable {
 	}
 	circleSize2Radius() {
 		return Selectable.circleSize2Radius(this.circleSize);
+	}
+
+	/** Port addition (CIRCLE-1): the radius to draw; the animation's file knows it to the pixel, 4 of them for each step. */
+	circleRadius() {
+		return this.circleEllipse ? this.circleEllipse / 4 : this.circleSize2Radius();
 	}
 
 	/** IsOver (Selectable.cpp:69–77) — from the searchmap footprint center. */
@@ -105,7 +111,7 @@ export class Selectable extends Scriptable {
 		if (sprite) {
 			vd?.blitSprite(sprite, at, null, BlitFlags.NONE);
 		} else {
-			const baseSize = this.circleSize2Radius() * this.sizeFactor;
+			const baseSize = this.circleRadius() * this.sizeFactor;
 			// Size(int, int) truncates toward zero (Selectable.cpp:55–56), not rounds
 			const w = Math.trunc(baseSize * 8);
 			const h = Math.trunc(baseSize * 6);
@@ -114,8 +120,9 @@ export class Selectable extends Scriptable {
 	}
 
 	/** SetCircle (Selectable.cpp:105–115). */
-	setCircle(circlesize, factor, color, normalCircle = null, selectedCircle = null) {
+	setCircle(circlesize, factor, color, normalCircle = null, selectedCircle = null, ellipse = 0) {
 		this.circleSize = circlesize;
+		this.circleEllipse = ellipse;
 		this.sizeFactor = factor;
 		this.selectedColor = color;
 		this.overColor = new Color(color.r >> 1, color.g >> 1, color.b >> 1, color.a);

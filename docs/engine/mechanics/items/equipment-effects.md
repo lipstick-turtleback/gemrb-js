@@ -356,7 +356,7 @@ records (the disc carries no other regen user). As upstream, the heal clock live
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
 engine state and is consumed by the effect pass (`Actor.js:4103–4111`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
-`ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:614,:636`).
+`ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:615,:636`).
 
 ### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3126`)
 
@@ -432,7 +432,7 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1678, 7035`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5755`)
+  (`Actor.js:1678, 7035`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5762`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4552–4655`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would

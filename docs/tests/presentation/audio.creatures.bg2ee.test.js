@@ -39,4 +39,16 @@ test("stock BG2:EE gives each creature the sounds of its animation file", {
 	assert.deepEqual(voice("JELLMU", Verbal.Attack0), ["", "mustr03"], "a mustard jelly, at times");
 	// the art's table belongs to another creature
 	assert.deepEqual(voice("WOLFVA01", Verbal.Die), ["vwolf09"], "a vampiric wolf is no dread wolf");
+
+	// CIRCLE-1: the same files give the circle in pixels and the size of the ground
+	const place = (creature) => {
+		const actor = gameData.getCreature(creature);
+		return [actor.circleEllipse, actor.circleSize];
+	};
+	assert.deepEqual(place("CHARBASE"), [16, 2]);
+	assert.deepEqual(place("BASILLSU"), [32, 3], "a basilisk is no man");
+	assert.deepEqual(place("CARCRA01"), [16, 2]);
+	assert.deepEqual(place("DRAGRED"), [72, 7]);
+	assert.deepEqual(place("CAT"), [12, 1]);
+	assert.deepEqual(place("BIRD"), [0, 0]);
 });

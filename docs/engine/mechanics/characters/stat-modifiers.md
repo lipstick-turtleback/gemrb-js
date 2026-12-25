@@ -189,7 +189,7 @@ bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
 
 Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
-`fxToHit`, `handlers.js:1534–1554`):
+`fxToHit`, `handlers.js:1535–1555`):
 
 - `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2557–2560`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–294`) — transient
@@ -201,11 +201,11 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
-  out of the same math. Port identical (`handlers.js:1541–1544`).
+  out of the same math. Port identical (`handlers.js:1542–1545`).
 - `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100`. The product
   is `int * ieDword`, so it promotes to unsigned 32 bits and **wraps before
   the divide**; the port reproduces that with `((base * p1) >>> 0) / 100`
-  (`handlers.js:1545–1551`). Then the same permanent/transient pair. The
+  (`handlers.js:1546–1552`). Then the same permanent/transient pair. The
   sibling test pins that wrap with a literal vector: base 17 times p1 = 2³¹
   gives 21 474 836, not the 365 072 220 a float multiply would.
 - Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the

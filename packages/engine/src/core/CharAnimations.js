@@ -521,6 +521,8 @@ export class CharAnimations {
 		this.services = services;
 		this.AvatarsRowNum = NO_ROW;
 		this.AvatarTable = [];
+		this.ownCircleSize = 0; // CIRCLE-1
+		this.ellipse = 0;
 		this.ArmorType = 0;
 		this.WeaponType = 0;
 		this.RangedType = 0;
@@ -556,7 +558,20 @@ export class CharAnimations {
 
 	/** GetCircleSize (CharAnimations.cpp:235–239). */
 	getCircleSize() {
+		if (this.ownCircleSize) return this.ownCircleSize;
 		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].CircleSize;
+	}
+
+	/**
+	 * Port deviation (rule 25; CIRCLE-1): the animation's own file gives the circle and the ground of the creature. A size of
+	 * n takes 2n - 1 cells. 0 and 1 stay as they are in the table: these are birds, and pets that do not take a place.
+	 * @param {import("./AnimationFile.js").AnimationLook | null | undefined} look
+	 */
+	setSpace(look) {
+		this.ownCircleSize = 0;
+		this.ellipse = look?.ellipse ?? 0;
+		if (look && look.space >= 3 && look.space % 2 && this.getCircleSize() > 1)
+			this.ownCircleSize = (look.space + 1) / 2;
 	}
 
 	/** GetPaletteType (CharAnimations.cpp:242–246). */

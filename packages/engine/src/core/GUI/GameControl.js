@@ -1086,7 +1086,7 @@ export class GameControl extends View {
 	 * circle size, selected color, and the over blend from GlobalColorCycle.
 	 * JS cannot overload: the actor variant is named explicitly. */
 	drawTargetReticleForActor(target, p, offset = 0) {
-		const size = target.circleSize2Radius?.() ?? 0;
+		const size = target.circleRadius?.() ?? target.circleSize2Radius?.() ?? 0;
 		const green = target.selectedColor;
 		const color = target.Over ? globalColorCycle.blend(target.overColor, green) : green; // GameControl.cpp:401 — Selectable::Over (GCF-4)
 		this.drawTargetReticle(size, color, p, offset);

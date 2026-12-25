@@ -21,6 +21,7 @@
 // STAT_MOD/BASE_MOD/STAT_BIT_OR macros (EffectQueue.h:87–118) map to the Actor
 // methods. Handlers return FX_RESULT values.
 
+import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
 import { AV_BUFFET_IMMUNITY } from "../../core/CharAnimations.js";
 import {
 	distance,
@@ -1699,7 +1700,7 @@ function fxDeath(_o, target, fx, ctx) {
 			break;
 		case 8: // CheckOnDeath handles the actual chunking
 			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE", target?.Pos, "spatial", "hits");
+			ctx.playSound?.("GORE", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 			break;
 		case 16:
 			target.baseStateSet(IE.STATE_PETRIFIED);
@@ -1712,12 +1713,12 @@ function fxDeath(_o, target, fx, ctx) {
 		case 64:
 			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_PETRIFIED);
 			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE2", target?.Pos, "spatial", "hits");
+			ctx.playSound?.("GORE2", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 			break;
 		case 128:
 			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_FROZEN);
 			damagetype = DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_CHUNKING;
-			ctx.playSound?.("GORE2", target?.Pos, "spatial", "hits");
+			ctx.playSound?.("GORE2", target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 			break;
 		case 256:
 			damagetype = DAMAGE.DAMAGE_ELECTRICITY;
@@ -2918,7 +2919,12 @@ function fxPlaySound(_o, target, fx, ctx) {
 	if (target && target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	// FXOpcodes.cpp:5306–5311 — target ⇒ Spatial preset on the Hits channel at
 	// the target's position; no target ⇒ ScreenAction preset.
-	ctx.playSound?.(fx.Resource, target?.Pos, target ? "spatial" : "screenaction", "hits");
+	ctx.playSound?.(
+		fx.Resource,
+		target?.Pos,
+		target ? AudioPreset.SPATIAL : AudioPreset.SCREEN_ACTION,
+		SFXChannel.HITS,
+	);
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -2958,7 +2964,8 @@ function fxDisplayString(_o, target, fx, ctx) {
 				// mrttaunt.src has placeholder text but valid audio, so enable just sound
 				// (:4532–4536): the string's sound ref, Spatial, SFXChannel::Actions, target->Pos.
 				const block = ctx.getStringBlock?.(str);
-				if (block) ctx.playSound?.(block.Sound, target.Pos, "spatial", "actions");
+				if (block)
+					ctx.playSound?.(block.Sound, target.Pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
 				else
 					log(
 						LogLevel.WARNING,
@@ -3243,7 +3250,7 @@ function fxDisableOverlay(_o, target, fx) {
 // fx.Resource or the opcode's default (EFF_E02 for the spell-level ones).
 function playRemoveEffect(target, fx, ctx, defsound = "") {
 	const sound = fx.Resource || defsound;
-	if (sound) ctx.playSound?.(sound, target?.Pos, "spatial", "actions");
+	if (sound) ctx.playSound?.(sound, target?.Pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
 }
 
 // EAM_* allegiance modes (Interface.h:197–202).
@@ -4383,7 +4390,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 	}
 	// Resource holds the termination sound when used from GameScript::SpellCastEffect
 	if (fx.Duration - coreGameTime(ctx) === 1 && fx.Resource) {
-		ctx.playSound?.(fx.Resource, target?.Pos, "spatial", "actions");
+		ctx.playSound?.(fx.Resource, target?.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -5386,7 +5393,7 @@ function fxRemoveItem(_o, target, fx, ctx) {
 		// seam gets the channel too — the GUI channel is what keeps the blip out of the
 		// positional mix. An empty Resource2 (Parameter1 2 with no resref) plays nothing,
 		// exactly like GemRB's Play("") resolves to silence.
-		if (sound) ctx.playSound?.(sound, undefined, fx.Parameter1 ? "screenaction" : undefined, "gui");
+		if (sound) ctx.playSound?.(sound, undefined, AudioPreset.SCREEN_ACTION, SFXChannel.GUI);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { canDualClass, dualClass } from "../src/core/DualClass.js";
 import { Effect, FX_DURATION } from "../src/core/Effect.js";
@@ -582,7 +583,7 @@ test("r1652 W10-OPC-2: the IsVariable SRC path plays the string's sound, not the
 	const target = displayTarget();
 	desc.fn(null, target, fx({ Resource: "mrttaunt", Parameter1: 1, IsVariable: 1 }));
 	// :4534 — AudioPreset::Spatial, SFXChannel::Actions, target->Pos
-	assert.deepEqual(played, [["snd777", target.Pos, "spatial", "actions"]]);
+	assert.deepEqual(played, [["snd777", target.Pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS]]);
 	assert.deepEqual(shown, [], "mrttaunt.src is placeholder text: sound only");
 });
 

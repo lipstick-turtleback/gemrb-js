@@ -182,8 +182,10 @@ Port addition (rule 25; ANIMLOOK-1): `readAnimationLook` in `core/AnimationFile.
 | `color_blood`             | the color of its blood, else `bloodclr.2da`. 29 animations had another one there                                                                                                         |
 | `color_chunks`            | 255: never torn to pieces, whatever the blow. So it is with dragons, elementals and 100 more                                                                                             |
 
-Not used yet: `ellipse` and `personal_space`, the size of the circle and of the ground a creature takes, where about 40 animations differ
-from `avatars.2da`. Test: [`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js).
+**Circles.** `ellipse` is half the width of a creature's circle in pixels, `personal_space` the width of the ground it takes in cells of the search
+map. Upstream has one size for both, `avatars.2da`'s: size 2 means 16 pixels and 3 cells, 3 means 32 and 5. That suits most, but 24 and 72
+pixels do not exist there, and basilisks and great elementals had the size of a man. Port deviation (rule 25; CIRCLE-1): `CharAnimations.setSpace`
+takes both numbers from the file. Birds and pets keep the table's size of 0 and 1, which also tells that they take no place. Test: [`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js).
 
 ## Creature edges
 

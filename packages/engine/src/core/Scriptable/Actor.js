@@ -9920,6 +9920,7 @@ export class Actor extends Movable {
 			color,
 			getGroundCircle(csize, normalIdx),
 			getGroundCircle(csize, selectedIdx),
+			anims.ellipse ?? 0,
 		);
 	}
 

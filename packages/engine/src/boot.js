@@ -2471,6 +2471,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		if (n >= 0) {
 			anims.AvatarsRowNum = n;
 			anims.setArmourLevel(armorType);
+			anims.setSpace(services.getAnimationFile?.(id)?.look);
 			return anims;
 		}
 		// CharAnimations.cpp:641 — floor-lookup miss ({:#x} pre-rendered); SetAnimationID
@@ -3889,6 +3890,8 @@ export async function bootEngine({
 		getPalette32: (idx) => palettes32At(idx), // PST COLORCOUNT slots (CharAnimations.cpp)
 		getColorSlots,
 		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
+		getAnimationFile: (id) =>
+			hf(GFFlags.RESDATA_INI) ? null : (actorServices.gameData?.getAnimationFile?.(id) ?? null),
 		getMilliseconds,
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO

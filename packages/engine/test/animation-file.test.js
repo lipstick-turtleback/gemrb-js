@@ -10,11 +10,12 @@ import {
 } from "../src/core/AnimationFile.js";
 import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
-import { IE_ANI } from "../src/core/CharAnimations.js";
+import { CharAnimations, IE_ANI } from "../src/core/CharAnimations.js";
 import { GameData } from "../src/core/GameData.js";
 import { GFFlags } from "../src/core/globals.js";
 import { getAudioDrv, setAudioDriver } from "../src/core/Interface.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
+import { Selectable } from "../src/core/Scriptable/Selectable.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -225,6 +226,8 @@ test("ANIMLOOK-1: the file tells how a creature is drawn, bleeds and bursts", ()
 		warm: null,
 		blood: 0,
 		bursts: true,
+		ellipse: 0,
+		space: 0,
 	};
 	assert.deepEqual(readAnimationLook("[general]"), plain);
 	const jelly = ["[general]", "color_blood=51", "color_chunks=255", "[monster]", "translucent=1"];
@@ -275,4 +278,41 @@ test("ANIMLOOK-1: warmth comes from the file, and from the avatar table where it
 	};
 	assert.deepEqual([warm({ warm: false }, 0), warm({ warm: true }, 1)], [false, true]);
 	assert.deepEqual([warm({ warm: null }, 0), warm({ warm: null }, 1)], [true, false]);
+});
+
+test("CIRCLE-1: the file gives a creature its circle and its ground", () => {
+	const anims = (table, look) => {
+		const a = new CharAnimations({});
+		a.AvatarTable = [{ CircleSize: table }];
+		a.AvatarsRowNum = 0;
+		a.setSpace(look);
+		return a;
+	};
+	const size = (table, look) => anims(table, look).getCircleSize();
+	assert.equal(size(2, { ellipse: 32, space: 5 }), 3, "a basilisk");
+	assert.equal(size(3, { ellipse: 16, space: 3 }), 2, "a carrion crawler");
+	assert.equal(size(3, { ellipse: 24, space: 4 }), 3, "no size takes four cells");
+	assert.equal(size(0, { ellipse: 12, space: 3 }), 0, "a bird stays one");
+	assert.equal(size(1, { ellipse: 12, space: 3 }), 1);
+	assert.equal(size(2, undefined), 2);
+
+	const boxes = [];
+	const s = new Selectable(0);
+	s.services = { videoDriver: { drawEllipse: (box) => boxes.push([box.w, box.h]) } };
+	s.Pos = new Point(100, 100);
+	s.isPC = () => false;
+	const { ellipse } = anims(2, { ellipse: 24, space: 3 });
+	const white = new Color(255, 255, 255, 255);
+	s.setCircle(2, 1, white, null, null, ellipse);
+	s.drawCircle(new Point(0, 0));
+	s.setCircle(2, 1, white);
+	s.drawCircle(new Point(0, 0));
+	assert.deepEqual(
+		boxes,
+		[
+			[48, 36],
+			[32, 24],
+		],
+		"24 pixels to each side, not 16",
+	);
 });
