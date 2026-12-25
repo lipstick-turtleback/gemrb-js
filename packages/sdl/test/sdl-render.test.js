@@ -412,3 +412,35 @@ test("PIXELWORDS-1: whole pictures convert as SDL_GetRGBA and SDL_MapRGBA do eac
 		}
 	}
 });
+
+test("TEXFORMAT-1: a texture keeps the byte order of its surface, and new pixels in that order keep their colors", () => {
+	const { SDL, r, read } = setup();
+	const pictures = {
+		ABGR8888: [
+			[200, 100, 50, 255],
+			[1, 2, 3, 255],
+		],
+		ARGB8888: [
+			[50, 100, 200, 255],
+			[3, 2, 1, 255],
+		],
+	};
+	for (const [name, [first, then]] of Object.entries(pictures)) {
+		const format = SDL[`SDL_PIXELFORMAT_${name}`];
+		const surface = SDL.SDL_CreateRGBSurfaceWithFormat(0, 1, 1, 32, format);
+		surface.pixels.set(first);
+		const texture = SDL.SDL_CreateTextureFromSurface(r, surface);
+		assert.equal(SDL.SDL_QueryTexture(texture).format, format);
+		const shows = (color) => {
+			SDL.SDL_RenderCopy(r, texture, null, { x: 0, y: 0, w: 1, h: 1 });
+			assert.deepEqual(read(0, 0), color, name);
+		};
+		shows([200, 100, 50, 255]);
+		surface.pixels.set(then);
+		SDL.SDL_UpdateTexture(texture, null, surface.pixels, surface.pitch);
+		shows([1, 2, 3, 255]);
+	}
+	const plain = SDL.SDL_CreateRGBSurfaceWithFormat(0, 1, 1, 32, SDL.SDL_PIXELFORMAT_BGR888);
+	const texture = SDL.SDL_CreateTextureFromSurface(r, plain);
+	assert.equal(SDL.SDL_QueryTexture(texture).format, SDL.SDL_PIXELFORMAT_RGB888, "no such texture");
+});

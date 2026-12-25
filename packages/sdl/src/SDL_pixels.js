@@ -326,8 +326,13 @@ function paletteWords(palette, colorKey) {
  * SDL_ConvertColorkeyToAlpha does when converting to an alpha format.
  */
 export function decodeToRGBA(bytes, pitch, fmt, w, h, colorKey = -1) {
-	const out = new Uint8Array(w * h * 4);
 	const bpp = fmt.BytesPerPixel;
+	const length = w * h * 4;
+	// already what is asked for: a copy will do (TEXFORMAT-1)
+	if (fmt.format === SDL_PIXELFORMAT_RGBA32 && colorKey === -1 && pitch === w * 4)
+		if (LITTLE_ENDIAN && bytes instanceof Uint8Array && bytes.length >= length)
+			return Uint8Array.prototype.slice.call(bytes, 0, length);
+	const out = new Uint8Array(length);
 	// The two layouts nearly every picture has, a word at a time (PIXELWORDS-1); a table pays off
 	// once there are more pixels than entries.
 	if (

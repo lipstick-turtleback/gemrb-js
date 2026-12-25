@@ -209,6 +209,8 @@ SDL behaviour the input path keeps (round r1330):
   the page title, as SDL's Emscripten backend does.
 - Pixels are converted a 32-bit word at a time when both layouts have whole-byte channels, and through a table of
   colors when the picture has a palette (PIXELWORDS-1); any other layout goes channel by channel. The bytes are equal.
+- A texture gets the byte order of its surface when textures can have it (`ARGB8888`, `ABGR8888`, `RGB888`), as in SDL
+  (`SDL_CreateTextureFromSurface`), so new pixels need no conversion (TEXFORMAT-1). A river that is a film took 60 ms of each second without it, 6 with it.
 - `SDL_HINT_RENDER_SCALE_QUALITY` picks each texture's scale mode at creation
   (`SDL_GetScaleMode`: unset/0/nearest → nearest, 1/linear, 2/best → linear). GemRB
   sets it from `core->config.ScaleQuality` (default `best`), so `createSDLVideo`
