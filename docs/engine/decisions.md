@@ -598,3 +598,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   should subtract it. Its own comment and IESDP both name wounds as a cause, so the sum is corrected. The dying are left out: they would flee and
   report it in the moment of their death. Morale also comes back to creatures without a player class, whose files ask for it
   (MORALEBACK-1). [Morale](mechanics/combat/attack-resolution.md#morale)
+- **2026-12-25: the pages for weapon and skill points are aligned (POINTROWS-1, LEVELROOM-1).** On request. Every row takes its place from its own buttons, so level-up, dual-class
+  and character creation share one function. A class without skills reads about the weapons where the skills would be.

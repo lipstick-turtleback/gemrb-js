@@ -57,6 +57,9 @@ As draw calls (`TileOverlay.drawEEWaterOverlay`):
 2. the secondary, `BLENDED|HALFTRANS`;
 3. the primary, `BLENDED`.
 
+Some waters are nearly flat by their art. The brightness of a `WTSWAM` tile, which fills the lake of AR2500, varies by 3.3 of 255 (standard deviation), against
+4.6 for `WTLAKE`, 5.4 for `WTPOOL` and 7.3 for `WTRIV`. The drawn lake has 2.2 to 2.9, for half of it is the bed.
+
 Cells with no secondary are open water: their primary is fully opaque and the water
 draws at half over it, in the port, in GemRB and in NearInfinity alike. Classic 8-bit
 tiles and BG1's path keep GemRB's order.

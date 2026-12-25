@@ -18,7 +18,12 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { addScrollbarProxy } from "./CommonWindow.js";
+import {
+	addScrollbarProxy,
+	alignPointRows,
+	CHARGEN_BAR_MIDDLE,
+	LEVELUP_BAR_MIDDLE,
+} from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import {
 	getClassRowName,
@@ -83,6 +88,13 @@ const OFFSETS = {
 		textarea: 68,
 		scrollbar: 78,
 	},
+};
+
+/** The heading "Proficiency Slots" of the Enhanced Edition's pages. */
+const TITLES = {
+	[LUPROFS_TYPE_LEVELUP]: 38,
+	[LUPROFS_TYPE_DUALCLASS]: 39,
+	[LUPROFS_TYPE_CHARGEN]: 0,
 };
 
 function proficiencyControls(type, svc) {
@@ -311,6 +323,21 @@ export function setupProfsWindow(
 		for (let slots = 1; slots <= 5; slots++)
 			svc.SetToken?.(`DOTS${slots}`, getString(FIRST_RANK_TEXT + slots - 1));
 	}
+	if (isBG2EE(svc)) {
+		const rows = Array.from({ length: offsets.num }, (_, i) => {
+			const { plus, label, star } = rowControls(offsets, i);
+			const others = [0, 1, 2, 3, 4].map((j) => star + j);
+			return { plus, minus: plus + 1, name: [label, offsets.press + i], others };
+		});
+		alignPointRows(window, rows, {
+			title: 0x10000000 + TITLES[proftype],
+			sum: 0x10000000 + offsets.sum,
+			barMiddle:
+				{ [LUPROFS_TYPE_LEVELUP]: LEVELUP_BAR_MIDDLE, [LUPROFS_TYPE_CHARGEN]: CHARGEN_BAR_MIDDLE }[
+					proftype
+				] ?? null,
+		});
+	}
 	// Every chargen and dual-class arm opens with 9588 (LUProfsSelection.py:125–161); the port
 	// gave it to the classic dual-class pages only, so BG2's had an empty text box (DUALHINT-1).
 	if (proftype === LUPROFS_TYPE_CHARGEN || proftype === LUPROFS_TYPE_DUALCLASS) {
@@ -381,7 +408,7 @@ export function setupProfsWindow(
 	const profCount = rows.length - num - invalidCount;
 
 	let topIndex = 0;
-	const area = window.getControl(offsets.textarea);
+	let area = window.getControl(offsets.textarea);
 	/** ProfsRedraw (:339–373): disable/no-image on unusable rows, labels, stars,
 	 * the points sum label; returns the scrollbar's adjusted start value. */
 	const redraw = () => {
@@ -513,6 +540,12 @@ export function setupProfsWindow(
 			redraw();
 		},
 		redraw,
+		/** Port addition (LEVELROOM-1): the weapons are described in `other`, which opens with the first one. */
+		describeIn(other) {
+			area = other;
+			const start = rows.slice(topIndex).find((r) => r.valid && r.max > 0);
+			if (start) area.setText(getString(start.desc));
+		},
 	};
 }
 

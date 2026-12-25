@@ -164,20 +164,37 @@
 			}
 		},
 		{
+			"window": "GUIOPT 9",
+			"kind": "covers another",
+			"id": 9,
+			"type": "Slider",
+			"frame": {
+				"x": 412,
+				"y": 199,
+				"w": 262,
+				"h": 50
+			},
+			"other": 40,
+			"by": {
+				"w": 57,
+				"h": 6
+			}
+		},
+		{
 			"window": "GUIOPT 8",
 			"kind": "covers another",
 			"id": 1,
 			"type": "Slider",
 			"frame": {
 				"x": 382,
-				"y": 144,
+				"y": 142,
 				"w": 262,
 				"h": 50
 			},
 			"other": 3,
 			"by": {
 				"w": 262,
-				"h": 12
+				"h": 10
 			}
 		},
 		{
