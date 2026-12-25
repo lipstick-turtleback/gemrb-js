@@ -132,5 +132,11 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Agannazar scorcher, and draw upon holy might](spell-agannazar-scorcher.webp) · [setup](spell-agannazar-scorcher.json)
 - [Grease, and bless](spell-grease.webp) · [setup](spell-grease.json)
 - [Skull trap, and summon insects](spell-skull-trap.webp) · [setup](spell-skull-trap.json)
+- [Incendiary cloud, and storm of vengeance](spell-incendiary-cloud.webp) · [setup](spell-incendiary-cloud.json)
+- [Ice storm, and entangle](spell-ice-storm.webp) · [setup](spell-ice-storm.json)
+- [Abi dalzims horrid wilting, and globe of blades](spell-abi-dalzims-horrid-wilting.webp) · [setup](spell-abi-dalzims-horrid-wilting.json)
+- [Stinking cloud, and glyph of warding](spell-stinking-cloud.webp) · [setup](spell-stinking-cloud.json)
+- [Death fog, and blade barrier](spell-death-fog.webp) · [setup](spell-death-fog.json)
+- [Sphere of chaos, and earthquake](spell-sphere-of-chaos.webp) · [setup](spell-sphere-of-chaos.json)
 
 <!-- /pictures -->

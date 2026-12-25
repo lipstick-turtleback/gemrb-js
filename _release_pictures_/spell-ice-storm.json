@@ -1,0 +1,134 @@
+{
+	"id": "spell-ice-storm",
+	"set": "spells",
+	"title": "Ice storm, and entangle",
+	"save": "fight-4",
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 500
+		},
+		{
+			"talk": 100
+		},
+		{
+			"run": "(g, spells) => { const foe = g.nearestFoe(g.pcs[2]); const [mage, priest] = [g.pcs[2], g.pcs[1]]; foe.setScriptName(\"ReleaseFoe\"); // the one in view, not the one the script language would pick g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 }); const cast = (actor, [spell, at]) => { actor.clearActions(0); const target = at === \"me\" ? \"Myself\" : '\"ReleaseFoe\"'; g.act(actor, `ForceSpell(${target},${spell})`); }; cast(mage, spells[0]); cast(priest, spells[1]); }",
+			"with": [["WIZARD_ICE_STORM", "foe"], ["CLERIC_ENTANGLE", "foe"]]
+		}
+	],
+	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "covers another",
+			"id": 1,
+			"type": "TextArea",
+			"frame": {
+				"x": 13,
+				"y": 9,
+				"w": 790,
+				"h": 115
+			},
+			"other": 2,
+			"by": {
+				"w": 16,
+				"h": 111
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find 'CHA_MM00'... Tried CHA_MM00.acm CHA_MM00.wav CHA_MM00.ogg (×9)",
+		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 62007 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
+		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)"
+	]
+}
