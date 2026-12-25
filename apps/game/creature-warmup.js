@@ -42,7 +42,11 @@ export function filesOf(anims, move) {
 	const own = anims.getActorPartCount();
 	const stance = anims.maybeOverrideStance(move);
 	const gear = [];
+	const bodies = [anims.ResRefBase];
 	if (own > 0 && anims.getTotalPartCount() > own && anims.getSize() !== 0) {
+		// who dies drops the armor, and lies there without it
+		const bare = anims.AvatarTable?.[anims.AvatarsRowNum]?.Prefixes[0];
+		if (bare && (move === Stance.DIE || move === Stance.TWITCH)) bodies.push(bare);
 		// the second hand holds nothing beside a weapon for two, and a shield beside one for one
 		gear.push([anims.WeaponRef, false], [anims.HelmetRef, false]);
 		if (anims.WeaponType !== WeaponType.WEAPON_2H)
@@ -50,10 +54,12 @@ export function filesOf(anims, move) {
 	}
 	for (let face = 0; face < 16; face++) {
 		let last = null;
-		for (let part = 0; part < own; part++) {
-			last = anims.getAnimResRef(stance, face, anims.ResRefBase, 0, part, {});
-			files.add(last.dest);
-		}
+		// the worn body last: its names are the ones the gear goes by
+		for (const body of bodies.toReversed())
+			for (let part = 0; part < own; part++) {
+				last = anims.getAnimResRef(stance, face, body, 0, part, {});
+				files.add(last.dest);
+			}
 		for (const [ref, offhand] of gear) {
 			if (!ref) continue;
 			const { dest, cycle, equipData = {} } = last;
@@ -77,22 +83,38 @@ export function fightersNear(pcs, actors) {
 	return [...pcs, ...enemies].slice(0, MOST);
 }
 
+/** The movements of all, everyone's readiness before anybody's blow. */
+export function* movesOf(all, load) {
+	for (const move of MOVES)
+		for (const { anims } of all)
+			if (anims) for (const name of filesOf(anims, move)) yield [name, () => void load(name)];
+}
+
 /**
- * Look around every second and load what is new, while the browser promises enough time for one more file.
- * @param {object} services `fighters()`, `load(file)`, `area()` (anything that differs from area to area),
- *   `idle(callback)`, `later(callback, ms)` and `log(text)`
+ * Look around every second and do what is new, while the browser promises enough time for one more file.
+ * @param {object} services `plans`, functions that give the pieces of work for the present fighters, the most urgent
+ *   first: a name, by which each is done once, and what to do, which may return more pieces;
+ *   `area()` (anything that differs from area to area), `idle(callback)`, `later(callback, ms)` and `log(text)`
  * @returns {() => void} stops it
  */
-export function warmCreatures({ fighters, load, area, idle, later, log }) {
-	const seen = new Set(); // the files of one area; forgotten with it
-	const files = [];
+export function warmFights({ plans, area, idle, later, log }) {
+	const seen = new Set(); // the names of one area; forgotten with it
+	const pieces = [];
 	let here = null;
 	let stopped = false;
 	const attempt = (name, run) => {
 		try {
-			run();
+			return run() ?? [];
 		} catch (error) {
 			log(`${name}: ${error?.message ?? error}`); // the engine will ask again when it needs the file
+			return [];
+		}
+	};
+	const add = (found) => {
+		for (const piece of found) {
+			if (seen.has(piece[0])) continue;
+			seen.add(piece[0]);
+			pieces.push(piece);
 		}
 	};
 	const look = () => {
@@ -100,26 +122,19 @@ export function warmCreatures({ fighters, load, area, idle, later, log }) {
 			here = area();
 			seen.clear();
 		}
-		const all = fighters().filter(({ anims }) => anims);
-		for (const move of MOVES)
-			for (const { anims } of all)
-				for (const file of filesOf(anims, move)) {
-					if (seen.has(file)) continue;
-					seen.add(file);
-					files.push(file);
-				}
+		for (const plan of plans) add(plan());
 	};
 	const next = (deadline) => {
 		if (stopped) return;
 		let pause = PAUSE;
-		if (!files.length && deadline.timeRemaining() >= SPARE) {
-			attempt("creatures", look);
-			if (!files.length) pause = LOOK;
+		if (!pieces.length && deadline.timeRemaining() >= SPARE) {
+			attempt("fighters", look);
+			if (!pieces.length) pause = LOOK;
 		}
-		// bound: each round takes one file from the list
-		while (files.length && deadline.timeRemaining() >= SPARE) {
-			const file = files.shift();
-			attempt(file, () => load(file));
+		// bound: each round takes one piece. A piece adds only names not seen in this area, and those are finite.
+		while (pieces.length && deadline.timeRemaining() >= SPARE) {
+			const [name, run] = pieces.shift();
+			attempt(name, () => add(attempt(name, run)));
 		}
 		later(() => idle(next), pause);
 	};

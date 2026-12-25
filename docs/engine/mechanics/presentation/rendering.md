@@ -453,7 +453,21 @@ file held a frame for up to 31 ms. The host now asks for these files in idle mom
 - what a fight needs, the most likely first: readiness of all, then attacks, wounds, deaths, steps, shots and spells;
 - with the weapons, shields and helmets they carry. `CharAnimations` names the files itself, and nothing in a creature changes.
 
-Townspeople are left out, and so are the pictures and sounds of spells. In 20 seconds of a fight with giants, from 6 seconds after the
+Who dies drops the armor, so for deaths the body without it is read as well.
+
+After the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
+
+- the swings of their weapons, what their shots show, the four kinds of blows on their armor, and their cries;
+- for each spell they can still cast: the casting voice and glow, the projectile with its trail, explosion and sounds, and the
+  pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect).
+
+The engine names all of them by its own rules; a listener stands in for the player, so nothing is heard. Pictures go to the
+engine's store. Of sounds only the bytes are read ahead: the engine keeps 40 sounds, and these would push out others.
+Potions, scrolls, summoned creatures and spells cast by effects are not foreseen. With 25 seconds of pause before 20 seconds of
+the fight with giants, files read inside frames went from 27 (144 ms) to 1 (3 ms) and frames over 16 ms from 8 to 1, for 12 MB more
+memory (one run each).
+
+Townspeople are left out. For the movements alone, in 20 seconds of a fight with giants, from 6 seconds after the
 save opened, reading animations inside frames went from 164 to 46 ms, and frames over 16 ms from 9 to 4 (one run each). A crowded town
 went from 75 to 51 ms and gained no smoother frames: there other work is slower.
 

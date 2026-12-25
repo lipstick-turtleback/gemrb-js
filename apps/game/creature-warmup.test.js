@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE, Stance, WeaponType } from "@grb/engine";
-import { fightersNear, filesOf, warmCreatures } from "./creature-warmup.js";
+import { fightersNear, filesOf, movesOf, warmFights } from "./creature-warmup.js";
 
 /** A creature with a file for each movement and side, as many of the game's have. */
 const anims = (base, more = {}) => ({
@@ -47,6 +47,17 @@ test("weapons, helmets and what the second hand may hold come with the body", ()
 	assert.deepEqual(armed(WeaponType.WEAPON_2H), own);
 });
 
+test("who dies drops the armor, so the body without it is read too", () => {
+	const worn = { WeaponRef: "AX", AvatarsRowNum: 0, AvatarTable: [{ Prefixes: ["CHF1", "CHF2"] }] };
+	const names = (move, more = worn) => [...filesOf(anims("CHF2", more), move)];
+	for (const move of [Stance.DIE, Stance.TWITCH]) {
+		assert.ok(names(move).includes(`CHF1${move}`));
+		assert.ok(names(move).includes(`CHF2${move}`));
+	}
+	assert.ok(!names(Stance.WALK).some((name) => name.startsWith("CHF1")));
+	assert.ok(!names(Stance.DIE, { ...worn, WeaponRef: "" }).some((name) => name.startsWith("CHF1")));
+});
+
 test("the party comes first, then the enemies nearby, the nearest first; townspeople do not", () => {
 	const actor = (x, ea) => ({ Pos: { x, y: 0 }, getStat: (id) => (id === IE.IE_EA ? ea : 0) });
 	const [far, near, town, away] = [
@@ -61,16 +72,16 @@ test("the party comes first, then the enemies nearby, the nearest first; townspe
 	assert.equal(fightersNear(pcs, Array(100).fill(near)).length, 24);
 });
 
-function run({ fighters, turns, spare = () => 10, load, area = () => 1, stopAt = Infinity }) {
+function run({ fighters, turns, spare = () => 10, load, area, stopAt = Infinity, more = [] }) {
 	const [queue, pauses, logged, loaded] = [[], [], [], []];
 	let turn = 0;
-	const stop = warmCreatures({
-		fighters,
-		area: () => area(turn),
-		load: (file) => {
-			loaded.push(file);
-			load?.(file);
-		},
+	const read = (file) => {
+		loaded.push(file);
+		load?.(file);
+	};
+	const stop = warmFights({
+		plans: [() => movesOf(fighters(), read), ...more.map((plan) => () => plan(read))],
+		area: () => area?.(turn),
 		idle: (callback) => queue.push(() => callback({ timeRemaining: () => spare(turn, loaded) })),
 		later: (callback, ms) => {
 			pauses.push(ms);
@@ -124,7 +135,30 @@ test("another area is looked at anew, a broken file is logged, and stopping ends
 		},
 		turns: 4,
 	});
-	assert.deepEqual(lost.logged, ["creatures: no area", "creatures: no area"]);
+	assert.deepEqual(lost.logged, ["fighters: no area", "fighters: no area"]);
 	const stopped = run({ fighters, turns: 9, stopAt: 0 });
 	assert.deepEqual([stopped.loaded, stopped.queue], [[], []]);
+});
+
+test("other work follows the movements, and a piece may lead to more, each name once", () => {
+	const plan = (read) => [
+		[
+			"shot",
+			() => [
+				["puff", () => void read("puff")],
+				["shot", () => assert.fail("twice")],
+			],
+		],
+		["puff", () => assert.fail("already listed")],
+	];
+	const fighters = () => [{ anims: anims("A") }];
+	const only = run({ fighters: () => [], turns: 6, more: [(read) => plan(read).slice(0, 1)] });
+	assert.deepEqual(only.loaded, ["puff"]);
+	const { loaded } = run({
+		fighters,
+		turns: 6,
+		more: [(read) => [["cry", () => void read("cry")]]],
+	});
+	assert.equal(loaded.at(-1), "cry");
+	assert.ok(loaded.length > 5);
 });

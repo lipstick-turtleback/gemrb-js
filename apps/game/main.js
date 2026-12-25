@@ -171,7 +171,7 @@ import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import { bindCreatureEdges } from "./creature-edges.js";
-import { fightersNear, warmCreatures } from "./creature-warmup.js";
+import { fightersNear, movesOf, warmFights } from "./creature-warmup.js";
 import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
@@ -183,6 +183,7 @@ import {
 } from "./debug-saves.js";
 import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
+import { createFightFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
@@ -1700,17 +1701,27 @@ async function boot(gameFilesystem, label, source = {}) {
 			later,
 			log: (text) => mainLogger.warning("GUI", "Window art not ready ahead: {}", text),
 		});
-		const stopCreatures = warmCreatures({
+		const fighters = () => fightersNear(eng.game.pcs, eng.game.getCurrentArea()?.actors ?? []);
+		const loadMove = (ref) => eng.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
+		const files = createFightFiles({
+			gameData: eng.gameData,
+			projectile: (index) => eng.projectileServer.getProjectileByIndex(index),
+			read: (ref, type) => eng.scheduler.getBytesSync(ref, type),
+		});
+		const stopFights = warmFights({
+			plans: [
+				() => movesOf(fighters(), loadMove),
+				() => fighters().flatMap(files.blows),
+				() => fighters().flatMap(files.spells),
+			],
 			area: () => eng.game.getCurrentArea(),
-			fighters: () => fightersNear(eng.game.pcs, eng.game.getCurrentArea()?.actors ?? []),
-			load: (ref) => eng.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
 			idle,
 			later,
-			log: (text) => mainLogger.warning("CreatureWarmup", "Not ready ahead: {}", text),
+			log: (text) => mainLogger.warning("FightWarmup", "Not ready ahead: {}", text),
 		});
 		stopWarmup = () => {
 			stopWindows();
-			stopCreatures();
+			stopFights();
 		};
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites

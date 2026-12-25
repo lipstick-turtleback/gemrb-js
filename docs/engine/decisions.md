@@ -614,4 +614,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - A bolt strikes each creature once in its whole flight. The bounce that allowed a second hit never turns the path back (BOLTWALL-1).
 - **2026-12-25: dark lines are kept as opacity alone (OUTLINERAM-1).** On request for speed. An alpha texture reads as black, so the drawing stays the same and a line takes
   8 bytes for each pixel of the game, not 20. The disk store already held only the opacity, and its pictures stay valid.
+- **2026-12-25: a fight's effects and sounds are read before they are needed (FIRSTSPELL-1).** On request for speed. The host asks the engine's own
+  naming rules what the fighters nearby can cast, shoot, swing and shout, and reads those files in idle moments ([First blows](mechanics/presentation/rendering.md#first-blows)).
+  Sounds stay bytes, because the engine's store holds 40 of them.
 - **2026-12-25: ready pictures share 512 MB by default.** Owner decision; it was 256 MB with 512 MB as a choice. The switch in Debug stays and now halves the limit.
