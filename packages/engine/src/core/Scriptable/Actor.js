@@ -8478,7 +8478,12 @@ export class Actor extends Movable {
 			this.usedLeftHand = false;
 			if (this.attackcount === 1 && this.isDualWielding()) this.usedLeftHand = true;
 		} else {
-			this.usedLeftHand = !!((this.attacksperround - this.attackcount) & 1);
+			// Port deviation (rule 25; OFFHAND-1): `(attacksperround - attackcount) & 1` (Actor.cpp:7438)
+			// lets the off hand swing every second time. It has one attack a round, two under Improved Haste.
+			const swing = this.attacksperround - this.attackcount;
+			const improved =
+				this.getStat(IE.IE_STATE_ID) & IE.STATE_HASTED && this.getStat(IE.IE_IMPROVEDHASTE) === 1;
+			this.usedLeftHand = swing === 1 || (swing === 3 && !!improved);
 		}
 		// anything in the left hand at all?
 		if (this.usedLeftHand && !this.weaponInfo[1].extHeader) this.usedLeftHand = false;

@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T02:40Z · Off-hand attacks, and four rows that were already decided
+
+[Attack](mechanics/combat/attack-resolution.md) · [decisions](decisions.md) 2026-12-25
+
+| ID               | Sev | Subsystem · port location            | Oracle                          | Finding                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | --- | ------------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OFFHAND-1        | P3  | combat · `Actor.js` `performAttack`  | `Actor.cpp:7438`                | Port deviation (rule 25): from four attacks a round on, the off hand swung every second time, five times of ten under Whirlwind Attack. It has one attack a round, two under Improved Haste. A player's test with the original and a fixed bug of the Enhanced Edition support it. Test `OFFHAND-1` in `attack-resolution.hands.test.js`. |
+| DLG-2            | P4  | journal · `GUIJRNL.js`               | `GUIJRNL.py:15–16`              | Disproven: upstream reopens the journal on the last section too, as `LANEA-F3` found. The record and the comments were corrected then.                                                                                                                                                                                                    |
+| CGR14-4          | P4  | character creation · `CharGenEnd.js` | `CharGenEnd.py:106–110`         | Closed, deviation kept: in BG1:EE string 33347 is a placeholder and 24415 is the biography.                                                                                                                                                                                                                                               |
+| party20-F3       | P4  | party · `PartyReform.js`             | `PartyReform.py` `RemovePlayer` | Closed, deviation kept: upstream would dismiss whoever moved into the slot while the question was open. Test in `gui-partyreform.test.js`.                                                                                                                                                                                                |
+| WORLDTIME-REST-1 | P4  | rest · `Actor.js` `rest`             | `Actor.cpp:9322–9326`           | Closed, difference kept: a recovery rate of 0 divides by zero upstream. The port uses the amount upstream uses without the table. Every positive rate gives the same result.                                                                                                                                                              |
+
 ## 2026-12-25T02:20Z · What a wall did to light
 
 Found by profiling the fights with Web and Incendiary Cloud. Method: every step of the masked drawing worked out for the five ways

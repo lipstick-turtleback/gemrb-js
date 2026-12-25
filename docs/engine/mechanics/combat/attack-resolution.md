@@ -102,8 +102,9 @@ return silently after a log line:
 11. **Engagement bookkeeping.** `target->AttackedBy(this)`, then a berserk attacker
     writes `BaseStats[IE_CHECKFORBERSERK] = 3` (`:7416–7421`).
 12. **Hand choice.** Under 3rd edition only the last attack is off-hand
-    (`attackcount == 1 && IsDualWielding()`); otherwise the hand alternates on
-    `(attacksperround - attackcount) & 1`, and an empty off-hand forces the main hand
+    (`attackcount == 1 && IsDualWielding()`); otherwise it is the second attack of the
+    round, and the fourth too under Improved Haste (OFFHAND-1 below; upstream alternates on
+    `(attacksperround - attackcount) & 1`). An empty off-hand forces the main hand
     (`:7425–7443`).
     The decrement that drives the alternation is `attackcount--` at `:7484`, _before_
     the roll, and the next swing is paced by `nextAttack += round_size / attacksperround`
@@ -212,8 +213,13 @@ Port deviation (rule 25; BOWTARGET-1): a melee blow at someone holding a ranged 
 game's own hint says (string 60850). Upstream looks for that weapon with the attacker's hand index
 (`Actor.cpp:7113`), so a blow with the off hand missed it. The port looks in the target's main hand.
 
-Open (OFFHAND-1): with more than three attacks a round upstream swings with the off hand every second time.
-Players report one off-hand attack a round in the original. No shipped file settles it.
+Port deviation (rule 25; OFFHAND-1): the off hand attacks once a round, twice under Improved Haste. Upstream
+swings with it every second time (`Actor.cpp:7438`), so a fighter with ten attacks from Whirlwind Attack made five with the
+weaker hand. The difference begins at four attacks a round. In a
+[test with the original](https://forums.beamdog.com/discussion/comment/473555) no round had two off-hand attacks,
+and the extra ones of the early Enhanced Edition were filed as a bug and fixed. The exception for Improved Haste is
+what several players report there; which of its attacks is the second off-hand one is not known, so the port
+keeps upstream's order for it.
 
 ## Damage, ranged attacks, and recovery
 

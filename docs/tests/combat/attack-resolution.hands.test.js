@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/combat/attack-resolution.md, the hand limb of "Before the roll" (arm 12). The
 // law: which `WeaponInfo` a swing reads is decided by `usedLeftHand`, whose 2e form is
-// `(attacksperround - attackcount) & 1` — main hand first, alternating — and whose 3ed form
+// main, off, main, and from there on the main hand (OFFHAND-1) — and whose 3ed form
 // is "the off hand only on the last attack, and only if dual-wielding"
 // (`Actor.cpp:7425–7443`); an empty off-hand forces the main hand (`:7442–7443`). The
 // decrement that drives the alternation is `attackcount--` at `:7484`, *before* the roll, so
@@ -119,6 +119,23 @@ test("2e, odd APR 3: main, off, main — the alternation is (apr - count) & 1 (:
 	const { a, hands } = scene({ apr: 3 });
 	for (const tick of [1, 3, 5, 7]) a.performAttack(tick);
 	assert.deepEqual(hands, [false, true, false]);
+});
+
+test("OFFHAND-1: the off hand swings once a round however many attacks there are, twice under Improved Haste", () => {
+	const round = (apr, stats = {}) => {
+		const { a, hands } = scene({ apr });
+		a.services.getTime = () => ({ round_size: 60 });
+		a.services.attackRoundSize = 60;
+		a.getStat = (stat) => stats[stat] ?? 0;
+		for (let tick = 1; tick <= 60; tick++) a.performAttack(tick);
+		return hands.map((off) => (off ? "off" : "main")).join(" ");
+	};
+	const hasted = { [IE.IE_STATE_ID]: IE.STATE_HASTED };
+	assert.equal(round(4), "main off main main");
+	assert.equal(round(10), `main off${" main".repeat(8)}`, "Whirlwind Attack");
+	assert.equal(round(5, { ...hasted, [IE.IE_IMPROVEDHASTE]: 0 }), "main off main main main");
+	assert.equal(round(5, { ...hasted, [IE.IE_IMPROVEDHASTE]: 1 }), "main off main off main");
+	assert.equal(round(4, { [IE.IE_IMPROVEDHASTE]: 1 }), "main off main main", "the haste is over");
 });
 
 test("2e with an empty off hand: the off-hand turn falls back to the main hand (:7442–7443)", () => {

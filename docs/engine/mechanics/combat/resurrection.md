@@ -24,7 +24,7 @@ fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered
 registered `:6199`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
 checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8171`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
-refresh at `:3139` (port `Actor.js:9345`). The stat's only behavioural reader is the
+refresh at `:3139` (port `Actor.js:9350`). The stat's only behavioural reader is the
 `FindTraps` illusion sweep: `diSkill = target->GetStat(IE_DETECTILLUSIONS)`
 (`FXOpcodes.cpp:4857–4858`, only under `Parameter2 == 1` and without
 `GFFlags::RULES_3ED`) feeds the neighbour loop where
