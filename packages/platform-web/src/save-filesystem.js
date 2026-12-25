@@ -442,6 +442,15 @@ export class SaveFilesystem {
 		return [...names.values()];
 	}
 
+	/** The last part of the path as it is stored, in the game's own files first, as in `listSync`. */
+	realNameSync(path) {
+		const key = lower(path);
+		const { files, dirs } = this.#view();
+		const known = this.#baseVisible(key) ? this.base.realNameSync?.(path) : null;
+		if (known !== null) return known;
+		return (dirs.get(key) ?? files.get(key)?.path)?.split("/").at(-1) ?? null;
+	}
+
 	modificationTimeSync(path) {
 		const key = lower(path);
 		const file = this.#view().files.get(key);

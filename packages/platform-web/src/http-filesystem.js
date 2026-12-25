@@ -260,6 +260,11 @@ export class HttpFilesystem {
 		return [...this.#listingSync(st.path).values()].map((e) => e.name);
 	}
 
+	/** The last part of the path as it is stored; null when nothing is there. */
+	realNameSync(relPosix) {
+		return this.#statSync(relPosix)?.name ?? null;
+	}
+
 	modificationTimeSync(relPosix) {
 		const st = this.#statSync(relPosix);
 		return st && !st.dir ? (st.mtimeMs ?? null) : null;

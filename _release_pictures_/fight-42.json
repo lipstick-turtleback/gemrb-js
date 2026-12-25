@@ -1,15 +1,9 @@
 {
-	"id": "fight-fine",
+	"id": "fight-42",
 	"set": "gameplay",
-	"title": "A random fight as with everything switched on",
-	"save": "fight-1",
+	"title": "A random fight, number 42",
+	"save": "fight-42",
 	"frame": [1366, 768],
-	"query": {
-		"density": "2",
-		"fineart": "1",
-		"outline": "1",
-		"shader": "crt-aperture"
-	},
 	"steps": [
 		{
 			"run": "(g) => g.explore()"
@@ -19,6 +13,9 @@
 		},
 		{
 			"play": 5000
+		},
+		{
+			"talk": 5000
 		}
 	],
 	"windows": [1, 0, 3, 12],
@@ -101,6 +98,23 @@
 			"art": {
 				"w": 64,
 				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "covers another",
+			"id": 1,
+			"type": "TextArea",
+			"frame": {
+				"x": 13,
+				"y": 9,
+				"w": 790,
+				"h": 115
+			},
+			"other": 2,
+			"by": {
+				"w": 16,
+				"h": 111
 			}
 		}
 	],

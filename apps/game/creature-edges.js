@@ -143,8 +143,9 @@ export function glowPicture(shapes) {
 const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
 /** The line of a small icon. */
 const THIN_LINE = Object.freeze({ ...LINE, width: 1 });
-/** The same for outlines, which take up to 20 bytes for each pixel of the game. */
-const KEPT_LINES = 1_000_000;
+/** The same for outlines, which take up to 20 bytes for each pixel of the game. With a third of it a fight of
+ * twenty creatures made more than half of them again. */
+const KEPT_LINES = 3_000_000;
 
 /**
  * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
@@ -164,22 +165,34 @@ export function outlinePicture(shapes, line = LINE) {
 	/** How far each pixel is from the outline: more than 0 outside, less inside. */
 	const away = new Float32Array(W * H);
 	for (let i = 0; i < away.length; i++) away[i] = fine[i * 4 + 3] >= 128 ? -far : far;
-	for (let y = 0; y < H; y++)
-		for (let x = 0; x < W; x++) {
-			const q = y * W + x;
-			const cover = fine[q * 4 + 3] / 255;
-			if (!cover) continue; // the outer pixels of the picture are always clear
-			const inner = fine[(q - 1) * 4 + 3] && fine[(q + 1) * 4 + 3];
-			if (cover === 1 && inner && fine[(q - W) * 4 + 3] && fine[(q + W) * 4 + 3]) continue;
-			// The outline runs through this pixel or beside it: tell the pixels around.
-			for (let yy = Math.max(0, y - far); yy <= Math.min(H - 1, y + far); yy++)
-				for (let xx = Math.max(0, x - far); xx <= Math.min(W - 1, x + far); xx++) {
-					const o = yy * W + xx;
-					const apart = Math.hypot(xx - x, yy - y);
-					if (fine[o * 4 + 3] >= 128) away[o] = Math.max(away[o], 0.5 - cover - apart);
-					else away[o] = Math.min(away[o], 0.5 - cover + apart);
-				}
+	// the pixels around one, and how far each is; the clear rim is wider than that
+	const [steps, aparts] = [[], []];
+	for (let y = -far; y <= far; y++)
+		for (let x = -far; x <= far; x++) {
+			steps.push(y * W + x);
+			aparts.push(Math.hypot(x, y));
 		}
+	for (let q = far * W; q < (H - far) * W; q++) {
+		const alpha = fine[q * 4 + 3];
+		if (!alpha) continue;
+		if (
+			alpha === 255 &&
+			fine[q * 4 - 1] &&
+			fine[q * 4 + 7] &&
+			fine[(q - W) * 4 + 3] &&
+			fine[(q + W) * 4 + 3]
+		)
+			continue;
+		// The outline runs through this pixel or beside it: tell the pixels around.
+		const own = 0.5 - alpha / 255;
+		for (let i = 0; i < steps.length; i++) {
+			const o = q + steps[i];
+			const known = away[o];
+			if (known < 0) {
+				if (own - aparts[i] > known) away[o] = own - aparts[i];
+			} else if (own + aparts[i] < known) away[o] = own + aparts[i];
+		}
+	}
 	const dense = new Uint8Array(W * H * 4);
 	const pixels = new Uint8Array(w * h * 4);
 	for (let y = 1; y < H - 1; y++)

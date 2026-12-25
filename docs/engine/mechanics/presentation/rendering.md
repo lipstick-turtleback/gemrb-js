@@ -260,7 +260,7 @@ The glow is a picture, not a shader:
 - Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
   whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
-- Each outline is made once. The last four million pixels are kept, and the one not used for longest goes first.
+- Each glow is made once. The last four million pixels are kept, and the one not used for longest goes first.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
 The outline is a picture too, made at twice the size:
@@ -269,6 +269,7 @@ The outline is a picture too, made at twice the size:
 - The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
   that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
+- The last three million pixels are kept, about 60 MB: a fight of twenty creatures walks through 1,200 different outlines.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
 - One takes about half a millisecond to make, and like the glow it is made two animation frames ahead. The last million pixels are kept, about 20 MB and as much again on the

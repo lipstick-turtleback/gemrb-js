@@ -231,13 +231,6 @@ const WINDOWS = [
 		...settle(),
 	]),
 	w("dead-member", "The inventory of someone dead", "dead-member", [key("i"), ...settle()]),
-	w(
-		"record-fine",
-		"The record as on a first visit, sharp and filtered",
-		"companions",
-		[key("r"), ...settle(1500)],
-		{ query: { density: "2", fineart: "1", shader: "crt-aperture", outline: "1" } },
-	),
 ];
 
 const place = (id, title, save, steps = []) =>
@@ -403,20 +396,8 @@ const GAMEPLAY = [
 	fight(7, "A random fight, number 7"),
 	fight(11, "A random fight, number 11"),
 	fight(23, "A random fight, number 23", 9000),
-	g(
-		"fight-fine",
-		"A random fight as with everything switched on",
-		"fight-1",
-		[explore, ...settle(5000)],
-		{
-			query: {
-				density: "2",
-				fineart: "1",
-				outline: "1",
-				shader: "crt-aperture",
-			},
-		},
-	),
+	fight(31, "A random fight, number 31"),
+	fight(42, "A random fight, number 42"),
 ];
 
 /**

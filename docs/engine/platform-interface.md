@@ -49,7 +49,7 @@ The engine reads game files the way GemRB does: **synchronously, on first use**
 `VFS` (installed once with `setPlatformFilesystem`):
 
 `GameFilesystem`: `openSync(path) → RandomAccessFile`, `existsSync(path)`,
-`isDirectorySync(path)`, `listSync(dir)`; optional async `open/exists/list` for host tooling.
+`isDirectorySync(path)`, `listSync(dir)`, optional `realNameSync(path)` (the stored name, whatever the case); optional async `open/exists/list` for host tooling.
 Optional `modificationTimeSync(path) → Date | epoch milliseconds | null` supplies local file
 metadata for save-slot dates (`VFS.cpp:231–283`).
 Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,

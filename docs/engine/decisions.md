@@ -569,3 +569,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25 · One network enlarges everything.** Owner's question: why two? The largest of Anime4K is the closest for [windows](mechanics/presentation/rendering.md#window-art), icons and creatures alike.
   - It had been kept to icons for its cost, which the worker took off the game. Windows, icons and creatures share one copy of it on the graphics card. The smaller network is gone.
   - The two switches no longer overlap: icons follow theirs alone.
+- **2026-12-25 · Big fights: names, outlines.** Added up over all slow frames of two fights, not only the worst ones.
+  - Looking up one file name built a list of its whole folder, several times over. The browser hosts now answer from the map they already have ([search order](mechanics/resources/resource-search.md)).
+  - An outline takes half the time, bit for bit the same: distances come from a table, and `enlarge` passes over pixels no rule can change. Three times as many are kept.
+  - WebAssembly was considered (owner's question) and left out: enlarging runs on the graphics card, and what is left waits for files.

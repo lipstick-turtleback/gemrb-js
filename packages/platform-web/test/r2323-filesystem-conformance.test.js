@@ -14,6 +14,7 @@ import test from "node:test";
 
 import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { MemoryFilesystem } from "@grb/engine/core/Resources/memory-fs.js";
+import { resolveCase, setPlatformFilesystem } from "@grb/engine/core/System/VFS.js";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { WebFilesystem } from "../src/filesystem.js";
 import { HttpFilesystem } from "../src/http-filesystem.js";
@@ -263,6 +264,35 @@ test("every GameFilesystem host answers every query alike (UNI-1/2/3)", async (t
 				`${query} on ${host}`,
 			);
 		}
+	}
+});
+
+test("NAMELIST-1: a name is found alike with and without a listing", async (t) => {
+	const all = await hosts(t);
+	t.after(installHttpServer());
+	t.after(() => setPlatformFilesystem(null));
+	all.http = new HttpFilesystem("/game", { log: () => {} });
+	const paths = {
+		"Data/area.bif": "Data/Area.BIF",
+		"Data/Area.BIF": "Data/Area.BIF",
+		"CHITIN.key": "chitin.key",
+		"Override/SUB/x.itm": "Override/sub/X.itm",
+		"Override/sub/none.itm": "Override/sub/none.itm",
+		"Data/../chitin.KEY": "Data/../chitin.KEY",
+		"chitin.key/x": "chitin.key/x",
+		Empty: "empty",
+	};
+	for (const [host, fs] of Object.entries(all)) {
+		setPlatformFilesystem(fs);
+		for (const [asked, stored] of Object.entries(paths))
+			assert.equal(resolveCase(asked), stored, `${asked} on ${host}`);
+		if (!fs.realNameSync) continue;
+		assert.equal(fs.realNameSync("data/missing") ?? null, null, host);
+	}
+	for (const fs of [all.web, all.http]) {
+		setPlatformFilesystem(fs);
+		fs.listSync = () => assert.fail("a listing was built");
+		assert.equal(resolveCase("Data/area.bif"), "Data/Area.BIF");
 	}
 });
 

@@ -119,9 +119,22 @@ export function enlarge(rgba, w, h, piece = false) {
 		for (let x = 0; x < w; x++) {
 			const E = (y + PAD) * W + x + PAD;
 			const e = all[E];
+			// A corner is cut only between two neighbours that differ from the pixel: most clear ones are done here.
+			if (!e && (!(all[E - 1] || all[E + 1]) || !(all[E - W] || all[E + W]))) continue;
 			const o = y * 2 * line + x * 2;
 			whole[o] = whole[o + 1] = whole[o + line] = whole[o + line + 1] = e;
 			if (e) {
+				if (
+					e === all[E - 1] &&
+					e === all[E + 1] &&
+					e === all[E - W] &&
+					e === all[E + W] &&
+					e === all[E - W - 1] &&
+					e === all[E - W + 1] &&
+					e === all[E + W - 1] &&
+					e === all[E + W + 1]
+				)
+					continue;
 				shade(out, o * 4, rgba, dims, E, E - 1, E - W, E - W - 1);
 				shade(out, (o + 1) * 4, rgba, dims, E, E + 1, E - W, E - W + 1);
 				shade(out, (o + line) * 4, rgba, dims, E, E - 1, E + W, E + W - 1);
