@@ -123,6 +123,7 @@
 						<button id="start-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose game folder</span></button>
 					</div>
 					<p class="notice">This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
+					<button id="prepare" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span><span class="lbl">Prepare finer pictures first</span><small>Good for slow computers. Windows, buttons and icons are enlarged once and kept in this browser</small></span></button>
 					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded.</p>
 					<details>
 						<summary>Trouble opening the folder?</summary>
@@ -154,6 +155,19 @@
 					</nav>
 				</footer>
 			</div>
+			<dialog id="prepare-dialog" aria-labelledby="prepare-title">
+				<h2 id="prepare-title" data-prepare="title">Preparing your pictures</h2>
+				<p data-prepare="text">Each one is enlarged once and kept in this browser. You can stop at any time and go on later.</p>
+				<progress data-prepare="bar" max="1" value="0" aria-label="All pictures"></progress>
+				<p class="total" data-prepare="total">Looking for pictures…</p>
+				<ul data-prepare="kinds"></ul>
+				<h3>Latest pictures</h3>
+				<div class="recent" data-prepare="recent"></div>
+				<div class="choices">
+					<button data-prepare="play" type="button" hidden>Play now</button>
+					<button data-prepare="stop" type="button">Stop</button>
+				</div>
+			</dialog>
 			<aside id="debug-drawer" aria-label="Debug tools" hidden>
 				<div class="dd-head">
 					<strong>Debug</strong>

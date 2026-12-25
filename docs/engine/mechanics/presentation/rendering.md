@@ -446,17 +446,37 @@ the ground under a figure, the xBR outline, joining colors and opacity, and what
 ### Kept between visits
 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
-Window art has up to 96 MB, icons 32 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
+Window art has up to 256 MB, icons 128 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
 Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
 line settings and tracing version. Only the doubled opacity is stored. The worker makes the smaller
 RGBA picture from it with the same per-sample truncation as the original drawing pass, and the graphics card takes the opacity as it is.
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.
-- They are packed. The first minutes of a game took 10 MB for windows; 23 icons took 171 KB, and a creature frame takes 5 KB.
+- They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself
+  (`apps/game/pixel-planes.js`, the predictor of JPEG-LS): on eight large windows that saved 39% over packing alone, 18.8 MB in place of 30.6 MB.
+  Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.
 - The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
 - At most 200 pictures wait to be written. Any more are made again next time.
 - When the browser refuses, the log says so once and everything is made anew on each visit.
+
+### Prepared before the game
+
+The title page's "Prepare finer pictures first" enlarges what is used often before the game begins (`apps/game/prepare-pictures.js`,
+owner request 2026-12-25). It opens the game's files, but not the game, and a dialog shows how far each kind is, what it takes and the last
+five pictures.
+
+- **Windows and buttons:** the backgrounds and buttons that the CHU files name, the side buttons (`GUI…`), the parts of the clock and the cursors. Left out are the pictures between
+  chapters, which show once each, and windows that do not open here.
+- **Item and spell icons:** in both sizes of slots, 47 and 37 pixels, the large ones of descriptions, empty slots and formations.
+- **Left out:** paperdolls, armor, people and monsters. Their colours belong to each character, and there are more than a million frames. They are made during
+  play, as before.
+
+Each picture gets the very name the game asks for later, because both take it from `requestFor` in `fine-frames.js`. A second run only looks and takes about 20 seconds, so it may be stopped and gone on
+with at any time. The worker writes a picture before it answers, so none is lost to the limit of 200 waiting ones, and only about 1.6 million pixels are under way at once.
+
+On an Apple M4 all pictures, about 8,600, took 75 seconds and 333 MB. The inventory, record, both spell books, journal, map and options then opened in Full HD without one new window, button or icon; only the hero's portrait and
+paperdoll were made (`npm run probe -- made full-packs`).
 
 ### First opening
 

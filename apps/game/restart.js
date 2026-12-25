@@ -17,6 +17,7 @@ const INTO_A_GAME = [
 	"hero",
 	"campaign",
 	"chargen",
+	"prepare",
 ];
 
 /**

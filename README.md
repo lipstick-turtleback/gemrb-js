@@ -36,6 +36,7 @@ All of this is on when you first play, and every part has its own switch in **Se
 
 - **Finer windows and creatures** redraws windows, portraits, people and monsters at twice the size with [Anime4K](https://github.com/bloc97/Anime4K), a neural network made for drawn art. Each picture is made once on your graphics card and kept in the browser. The original shows until it is ready.
 - **Finer icons and paperdolls** does the same for items, spells and the figure in the inventory.
+- **Prepare finer pictures first**, on the title page, makes the windows, buttons and icons ahead in about a minute, so a slower computer has less to do while you play.
 - **Sharp text and lines** draws letters, circles and the outlines of doors and chests at twice the detail.
 - **Outlines** puts a thin dark line around creatures, paperdolls and icons, so that they stand out from the ground.
 - **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.

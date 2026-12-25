@@ -10,11 +10,11 @@ import { createIconShadows } from "./icon-shadow.js";
 import { createWorkerScale } from "./scale-client.js";
 
 /** Larger pictures, such as the map of the world, stay as they are. */
-const LARGEST = 1_200_000;
+export const LARGEST = 1_200_000;
 /** The picture on a button of at most this size is an icon; portraits have taller ones. */
 export const ICON_BUTTON = 80;
 /** Pixels of the largest part of a figure; those of the game have about 20,000. */
-const LARGEST_JOINED = 200_000;
+export const LARGEST_JOINED = 200_000;
 /** A number for what a sprite shows: a window that is opened again reads its art anew. */
 export function contentName({ pixels, Frame: { w, h } }) {
 	const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);

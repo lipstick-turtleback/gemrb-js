@@ -226,6 +226,8 @@ import {
 	showRefusal,
 } from "./page-chrome.js";
 import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
+import { openPrepareDialog } from "./prepare-dialog.js";
+import { prepareGame } from "./prepare-game.js";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
@@ -488,6 +490,24 @@ async function startOver(to, source, { label = "", again = false, quit = false }
 	location.replace(restartAddress(location.href, source, again));
 }
 
+/** Set by the title page's button: the next game that opens enlarges its pictures and does not begin. */
+let preparing = new URLSearchParams(location.search).get("prepare") === "1";
+async function preparePicturesOf(eng, label, source) {
+	const stopped = new AbortController();
+	const dialog = openPrepareDialog(document.getElementById("prepare-dialog"), {
+		stop: () => stopped.abort(),
+		close: (play) => startOver(play ? "game" : "welcome", source, { label, quit: !play }),
+	});
+	const { end } = await prepareGame(eng, video, {
+		signal: stopped.signal,
+		changed: dialog.changed,
+	}).catch((error) => {
+		mainLogger.error("Prepare", "Preparing pictures failed: {}", error?.stack ?? error);
+		return { end: "failed" };
+	});
+	dialog.end(end);
+}
+
 async function boot(gameFilesystem, label, source = {}) {
 	if (engineUsed) return startOver("game", source, { label });
 	engineUsed = true;
@@ -663,6 +683,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	// so a tool waiting on `__grbBoot` (scripts/shot.mjs) reported "boot never happened" on a
 	// perfectly healthy boot (r2208, R20-CO-04).
 	window.__grbBoot = eng;
+	if (preparing) {
+		preparing = false;
+		return preparePicturesOf(eng, label, source);
+	}
 	eng.dictionary.set("SeenIntroVideos", restarted.films); // no opening films again after a quit
 	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
 	// string that then reads like real (empty) game text.
@@ -2478,6 +2502,7 @@ async function launch(label, open, source = {}) {
 	try {
 		await open();
 	} catch (error) {
+		preparing = false;
 		if (lastOpened === attempt) reportBootFailure(error, attempt.label);
 		else mainLogger.debug("Boot", "Closed game failed: {}", error?.message ?? error);
 	}
@@ -2504,6 +2529,22 @@ function offerResume(label, open, source) {
 	button.querySelector(".lbl").textContent = `Continue with ${gameName(label)}`;
 	button.onclick = () => launch(label, open, source);
 	button.hidden = false;
+	offerPrepare(label, open, source);
+}
+
+/** The button under the choices. The game played last is the one it is for; without any the player picks a folder. */
+const prepareButton = document.getElementById("prepare");
+prepareButton.hidden = !("showDirectoryPicker" in window);
+prepareButton.onclick = () => {
+	preparing = true;
+	return chooseGameFolder();
+};
+function offerPrepare(label, open, source) {
+	prepareButton.hidden = false;
+	prepareButton.onclick = () => {
+		preparing = true;
+		return launch(label, open, source);
+	};
 }
 
 async function chooseGameFolder() {
@@ -2517,6 +2558,7 @@ async function chooseGameFolder() {
 	try {
 		dir = await window.showDirectoryPicker({ id: "game", mode: "read" });
 	} catch (error) {
+		preparing = false;
 		if (error?.name === "AbortError") mainLogger.debug("Host", "folder picker closed");
 		else reportBootFailure(error);
 		return;

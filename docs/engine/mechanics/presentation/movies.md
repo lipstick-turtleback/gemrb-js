@@ -193,7 +193,7 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5756`, `boot.js:5945`,
-`boot.js:7023`, `boot.js:7508`). The host supplies the factory: `apps/game/main.js:619` passes
+`boot.js:7023`, `boot.js:7508`). The host supplies the factory: `apps/game/main.js:639` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:144`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:125–160`) which extends the ported `MoviePlayer` — so `isPlaying`,

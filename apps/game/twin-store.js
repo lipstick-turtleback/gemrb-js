@@ -2,6 +2,8 @@
 // (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md § Kept between visits).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { fromPlanes, toPlanes } from "./pixel-planes.js";
+
 /** Pictures that may wait to be written. More come at once only when a fight begins; the rest is made again. */
 const WAITING = 200;
 /** The time of the last use is written again after this long: the oldest pictures go first. */
@@ -37,9 +39,13 @@ export function fingerprint(rgba) {
 
 const through = (bytes, stream) =>
 	new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
-const pack = (bytes) => through(bytes, new CompressionStream("deflate-raw"));
-const unpack = async (bytes) =>
-	new Uint8Array(await through(bytes, new DecompressionStream("deflate-raw")));
+/** With the width of a row the bytes are pixels; without, any bytes, as also every picture kept before 2026-12-25. */
+const pack = (bytes, width) =>
+	through(width ? toPlanes(bytes, width) : bytes, new CompressionStream("deflate-raw"));
+const unpack = async (bytes, width) => {
+	const out = new Uint8Array(await through(bytes, new DecompressionStream("deflate-raw")));
+	return width ? fromPlanes(out, width) : out;
+};
 
 // Only the fixed database names opened in this worker, one reader per kind.
 const readers = new Map();
@@ -87,8 +93,8 @@ export function openDisk(name) {
  * @param {() => {list: Function, read: Function, change: Function}} open openDisk, or a stand-in
  */
 export function createTwinStore(open, limit, log, now = Date.now) {
-	const known = new Map(); // key → { key, size, used }
-	const waiting = new Map(); // key → pixels to be written
+	const known = new Map(); // key → { key, size, used, width }
+	const waiting = new Map(); // key → { pixels, width } to be written
 	let total = 0;
 	let hits = 0;
 	let evictions = 0;
@@ -139,17 +145,27 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 		return gone;
 	};
 	const write = async () => {
-		// bound: each round takes one picture from a list that holds at most WAITING
+		// bound: each round takes one picture from a list that holds at most WAITING, and those `save` waits for
 		while (waiting.size && state === "open") {
-			const [key, pixels] = waiting.entries().next().value;
-			const bytes = await pack(pixels);
+			const [key, { pixels, width }] = waiting.entries().next().value;
+			const bytes = await pack(pixels, width);
 			waiting.delete(key);
 			if (known.has(key)) continue;
-			const entry = { key, size: bytes.byteLength, used: now() };
+			const entry = { key, size: bytes.byteLength, used: now(), width };
 			known.set(key, entry);
 			total += entry.size;
 			await disk.change({ entries: [entry], bytes: [[key, bytes]], gone: surplus() });
 		}
+	};
+	const start = () => {
+		writing ??= write()
+			.catch((error) => {
+				if (refuse()) log(reason(error));
+			})
+			.finally(() => {
+				writing = null;
+			});
+		return writing;
 	};
 	return {
 		opened,
@@ -178,7 +194,7 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 					entry.used = now();
 					await disk.change({ entries: [entry], bytes: [], gone: [] });
 				}
-				const pixels = await unpack(bytes);
+				const pixels = await unpack(bytes, entry.width);
 				hits++;
 				return pixels;
 			} catch (error) {
@@ -186,16 +202,21 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 				return null;
 			}
 		},
-		put(key, pixels) {
+		/** The packed size of a picture that is here, or 0. */
+		sizeOf: (key) => (state === "open" ? (known.get(key)?.size ?? 0) : 0),
+		/** Write a picture however many wait, for a caller that waits too. @returns {Promise<number>} its packed size; 0 when refused */
+		async save(key, pixels, width) {
+			await opened;
+			if (state === "open" && !known.has(key)) waiting.set(key, { pixels, width });
+			// bound: a round that was about to end is followed by one that takes this picture, or refuses
+			while (state === "open" && waiting.has(key)) await start();
+			return this.sizeOf(key);
+		},
+		/** @param {number} [width] of a row, when these are pixels */
+		put(key, pixels, width) {
 			if (state !== "open" || known.has(key) || waiting.size >= WAITING) return;
-			waiting.set(key, pixels);
-			writing ??= write()
-				.catch((error) => {
-					if (refuse()) log(reason(error));
-				})
-				.finally(() => {
-					writing = null;
-				});
+			waiting.set(key, { pixels, width });
+			void start();
 		},
 	};
 }
@@ -205,13 +226,16 @@ export function createTwinStore(open, limit, log, now = Date.now) {
  * @param {string} recipe names how the pictures are made; a new name forgets those made before
  */
 export function remembering(scale, recipe, store) {
-	return (rgba, w, h, ...rest) => {
-		const key = [recipe, w, h, ...rest, fingerprint(rgba)].join(",");
+	/** Of the enlarged picture: the one asked for, or twice the original's. */
+	const widthOf = (w, rest) => (rest.length > 1 ? rest[0] : 2 * w);
+	const keyOf = (rgba, w, h, rest) => [recipe, w, h, ...rest, fingerprint(rgba)].join(",");
+	const kept = (rgba, w, h, ...rest) => {
+		const key = keyOf(rgba, w, h, rest);
 		const make = () => {
 			const finish = scale(rgba, w, h, ...rest);
 			return () => {
 				const made = finish();
-				if (made) store.put(key, made);
+				if (made) store.put(key, made, widthOf(w, rest));
 				return made;
 			};
 		};
@@ -228,4 +252,37 @@ export function remembering(scale, recipe, store) {
 			return finish();
 		};
 	};
+	/**
+	 * Have a picture in the store before anybody shows it (prepare-pictures.js).
+	 * @returns {() => {size: number, fresh: boolean, pixels: Uint8Array|null}|null|undefined} null: later; undefined: it
+	 *   cannot be made; a size of 0: it could not be written
+	 */
+	kept.keep = (rgba, w, h, ...rest) => {
+		const key = keyOf(rgba, w, h, rest);
+		let answer = null;
+		let finish = null;
+		let failure = null;
+		const fail = (error) => {
+			failure = error;
+		};
+		store.opened
+			.then(() => {
+				const size = store.sizeOf(key);
+				if (size) answer = { size, fresh: false, pixels: null };
+				else finish = scale(rgba, w, h, ...rest);
+			})
+			.catch(fail);
+		return () => {
+			if (failure) throw failure;
+			const made = finish?.();
+			if (!finish || made === null) return answer;
+			finish = null;
+			if (!made) return undefined;
+			store.save(key, made, widthOf(w, rest)).then((size) => {
+				answer = { size, fresh: true, pixels: made };
+			}, fail);
+			return null;
+		};
+	};
+	return kept;
 }

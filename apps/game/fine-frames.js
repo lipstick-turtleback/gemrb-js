@@ -44,6 +44,21 @@ export function toRGBA(sprite, palette) {
 }
 
 /**
+ * What `scale` is asked for a sprite, which is also the name it is kept by; null when the engine cannot read it.
+ * @param {object} [original] the larger picture the sprite was shrunk from
+ * @returns {[Uint8Array, number, number, ...number[]] | null}
+ */
+export function requestFor(sprite, palette, original) {
+	const pixels = toRGBA(sprite, palette);
+	return pixels && requestOf(sprite, pixels, original);
+}
+function requestOf(sprite, pixels, original) {
+	const { w, h } = sprite.Frame;
+	const larger = original && toRGBA(original, original.getPalette?.());
+	return larger ? [larger, original.Frame.w, original.Frame.h, 2 * w, 2 * h] : [pixels, w, h];
+}
+
+/**
  * Enlarged frames in the colours of their owner, made when first shown or shortly before.
  * @param {(sprite: object) => string|number} [nameOf] tells pictures apart; each decoded one is its own if omitted
  * @param {(sprite: object) => object|undefined} [originalOf] the larger picture that a sprite was shrunk from; `scale`
@@ -111,12 +126,8 @@ export function createFineFrames(
 		return budget.run(() => {
 			const pixels = toRGBA(sprite, palette);
 			if (!pixels) return false;
-			const { w, h } = sprite.Frame;
-			const original = originalOf?.(sprite);
-			const larger = original && toRGBA(original, original.getPalette?.());
-			const finish = larger
-				? scale(larger, original.Frame.w, original.Frame.h, 2 * w, 2 * h)
-				: scale(pixels, w, h, ...(piece ? [piece] : []));
+			const request = requestOf(sprite, pixels, originalOf?.(sprite));
+			const finish = scale(...request, ...(piece ? [piece] : []));
 			begun.set(key, { sprite, pixels, finish });
 			return true;
 		});

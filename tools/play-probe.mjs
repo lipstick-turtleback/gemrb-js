@@ -5,6 +5,9 @@
 //   npm run probe -- reads <scenario>   files first read inside a picture, and whether the read-ahead knew them
 //   npm run probe -- dice <scenario>    who rolls the game's dice; the read-ahead never may (READDICE-1)
 //
+//   npm run probe -- made <scenario>    enlarged pictures made in seven windows after "Prepare finer pictures"; the hero's
+//                                       portrait and paperdoll are expected
+//
 //   --seconds N   how long the game plays (8)        --after N   paused seconds before that (0)
 //   --again       a second visit, with the browser's own cache filled by a first one
 //   --top N       slow pictures shown (7)            --url URL   with a server that is running
@@ -16,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { LAUNCH_ARGS, serveGame } from "./engine-gallery.mjs";
 
-const KINDS = ["slow", "reads", "dice"];
+const KINDS = ["slow", "reads", "dice", "made"];
 /** A picture at 60 a second. */
 const LATE_MS = 16;
 /** Functions between the engine and a file that name no asker. */
@@ -217,6 +220,56 @@ async function dice(page, { seconds }) {
 	if (rolls.some(([who]) => who !== "the game")) process.exitCode = 1;
 }
 
+/** In the page: the names of the pictures kept, `recipe,width,height[,to width,to height],print`. */
+const keptPictures = () =>
+	Promise.all(
+		["windows", "icons"].map(
+			(kind) =>
+				new Promise((resolve, reject) => {
+					const opening = indexedDB.open(`grb-twins-${kind}`);
+					opening.onerror = () => reject(opening.error);
+					opening.onsuccess = () => {
+						const db = opening.result;
+						const keys = db.transaction("list").objectStore("list").getAllKeys();
+						keys.onsuccess = () => {
+							db.close();
+							resolve(keys.result.map((key) => `${kind} ${key}`));
+						};
+						keys.onerror = () => reject(keys.error);
+					};
+				}),
+		),
+	).then((lists) => lists.flat());
+
+async function prepare(page, url) {
+	await page.goto(`${url}/?game=/game&prepare=1`, { waitUntil: "domcontentloaded" });
+	const play = page.locator('[data-prepare="play"]');
+	await play.waitFor({ state: "visible", timeout: 240_000 });
+	const text = (name) => page.locator(`[data-prepare="${name}"]`).textContent();
+	console.log(`${await text("title")}: ${await text("total")}`);
+}
+
+async function made(page) {
+	let before = page.keptBefore;
+	const step = async (name) => {
+		await page.waitForTimeout(3000); // the writing comes after the showing
+		const now = await page.evaluate(keptPictures);
+		const known = new Set(before);
+		const fresh = now
+			.filter((key) => !known.has(key))
+			.map((key) => key.replace(/^(\w+) [^,]*,(.*),[^,]*$/, "$1 $2"));
+		console.log(`  ${name}: ${fresh.join("; ") || "nothing made"}`);
+		before = now;
+	};
+	await step("the screen");
+	for (const key of "irwpjmo") {
+		await page.keyboard.press(key);
+		await step(`key ${key}`);
+		await page.keyboard.press("Escape");
+		await page.waitForTimeout(700);
+	}
+}
+
 async function main() {
 	const number = (value) => ({ type: "string", default: String(value) });
 	const { values, positionals } = parseArgs({
@@ -250,8 +303,12 @@ async function main() {
 			await page.waitForTimeout(8000); // the copies into the browser's cache go on in the background
 			await page.goto("about:blank");
 		}
+		if (kind === "made") {
+			await prepare(page, url);
+			page.keptBefore = await page.evaluate(keptPictures);
+		}
 		console.log(`${scenario}: opened in ${await open(page, url, scenario)} ms`);
-		await { slow, reads, dice }[kind](page, wanted);
+		await { slow, reads, dice, made }[kind](page, wanted);
 	} finally {
 		await browser.close();
 		await server?.stop();

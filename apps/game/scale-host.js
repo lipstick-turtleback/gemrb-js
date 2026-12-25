@@ -6,15 +6,15 @@ const PAUSE = 4;
 
 /**
  * Takes `{ kind, prepare: true }` to get a kind ready before its first picture, and `{ kind, id, args }` to enlarge
- * one. Each picture is answered once, with `{ id, out }`; without `out` it cannot be done. `{ kind, log }` is a line
- * for the log.
+ * one. Each picture is answered once, with `{ id, out }`; without `out` it cannot be done. With `keep: true` it is only made
+ * for the store, and answered with `{ id, kept: { size, fresh } }` once it is written, and with `out` as well for `show`. `{ kind, log }` is a line for the log.
  * @param {Record<string, (log: (why: string) => void) => Function>} kinds each makes a scale when first asked for
  * @param {(message: object, give: ArrayBuffer[]) => void} post
  * @returns {(message: object) => void}
  */
 export function createScaleHost(kinds, post, later = (work) => setTimeout(work, PAUSE)) {
 	const scales = new Map();
-	const waiting = new Map(); // id → { kind, finish }; the page asks for a limited number at once
+	const waiting = new Map(); // id → { kind, finish, how }; the page asks for a limited number at once
 	const preparing = new Set();
 	let running = false;
 	const logOf = (kind) => (log) => post({ kind, log }, []);
@@ -32,20 +32,22 @@ export function createScaleHost(kinds, post, later = (work) => setTimeout(work, 
 			return undefined;
 		}
 	};
-	const answer = (id, made) => {
-		// the store may still be writing `made`, so the page gets a copy to keep
-		const out = made?.slice();
-		post({ id, out }, out ? [out.buffer] : []);
+	const answer = (id, made, { keep = false, show = false } = {}) => {
+		const kept = keep && made ? { size: made.size, fresh: made.fresh } : undefined;
+		const pixels = !keep ? made : show ? made?.pixels : null;
+		// the store may still be writing the picture, so the page gets a copy to keep
+		const out = pixels?.slice();
+		post(kept ? { id, kept, out } : { id, out }, out ? [out.buffer] : []);
 	};
 	const turn = () => {
 		running = false;
 		for (const kind of preparing)
 			if (attempt(kind, () => scaleOf(kind).prepare?.() ?? true) !== false) preparing.delete(kind);
-		for (const [id, { kind, finish }] of waiting) {
+		for (const [id, { kind, finish, how }] of waiting) {
 			const made = attempt(kind, finish);
 			if (made === null) continue;
 			waiting.delete(id);
-			answer(id, made);
+			answer(id, made, how);
 		}
 		run();
 	};
@@ -54,11 +56,11 @@ export function createScaleHost(kinds, post, later = (work) => setTimeout(work, 
 		running = true;
 		later(turn);
 	};
-	return ({ kind, id, args, prepare }) => {
+	return ({ kind, id, args, prepare, keep, show }) => {
 		if (prepare) preparing.add(kind);
 		else {
-			const finish = attempt(kind, () => scaleOf(kind)(...args));
-			if (finish) waiting.set(id, { kind, finish });
+			const finish = attempt(kind, () => (keep ? scaleOf(kind).keep : scaleOf(kind))(...args));
+			if (finish) waiting.set(id, { kind, finish, how: { keep, show } });
 			else answer(id, undefined);
 		}
 		run();

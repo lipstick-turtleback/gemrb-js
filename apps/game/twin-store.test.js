@@ -159,3 +159,55 @@ test("a name follows every bit of a picture, in any part of memory", () => {
 	moved.set(art, 1);
 	assert.equal(fingerprint(moved.subarray(1)), fingerprint(art));
 });
+
+test("a picture is kept before anybody shows it, once, however many wait", async () => {
+	const disk = memoryDisk();
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	let made = 0;
+	const scale = remembering((rgba) => () => (made++, noise(rgba.length * 4, rgba[0])), "1", store);
+	const wait = async (finish) => {
+		for (let i = 0; i < 5000; i++) {
+			const answer = finish();
+			if (answer !== null) return answer;
+			await new Promise((done) => setTimeout(done, 1));
+		}
+		return assert.fail("no answer");
+	};
+	const art = Array.from({ length: 300 }, (_, i) => noise(16, i + 1));
+	const answers = await Promise.all(art.map((rgba) => wait(scale.keep(rgba, 2, 2))));
+	assert.ok(answers.every(({ size, fresh }) => size > 0 && fresh));
+	assert.equal(
+		disk.pictures.size,
+		new Set(art.map(fingerprint)).size,
+		"more than may wait in play",
+	);
+	const again = await wait(scale.keep(art[0], 2, 2));
+	assert.deepEqual([again.fresh, again.pixels], [false, null]);
+	const before = made;
+	const shown = scale(art[0], 2, 2);
+	assert.deepEqual(await wait(shown), noise(64, art[0][0]));
+	assert.equal(made, before, "the game takes the one that was kept");
+	const refused = createTwinStore(
+		() => ({ list: () => Promise.reject(new Error("no")) }),
+		1,
+		() => {},
+	);
+	const lost = remembering(() => () => noise(64, 1), "1", refused).keep(art[0], 2, 2);
+	assert.equal((await wait(lost)).size, 0);
+	const unable = remembering(() => () => undefined, "1", store).keep(noise(16, 999), 2, 2);
+	assert.equal(await wait(unable), undefined);
+});
+
+test("pictures kept before their rows had a width still open", async () => {
+	const disk = memoryDisk();
+	const art = noise(64, 3);
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	store.put("old", art); // the opening is not over, so nothing is kept yet
+	await store.opened;
+	store.put("old", art);
+	store.put("new", art, 4);
+	await store.written;
+	assert.equal(disk.entries.get("old").width, undefined);
+	const next = createTwinStore(() => disk, 1e6, assert.fail);
+	assert.deepEqual([await next.get("old"), await next.get("new")], [art, art]);
+});
