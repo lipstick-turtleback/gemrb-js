@@ -27,7 +27,8 @@ export function createScaleHost(kinds, post, later = (work) => setTimeout(work, 
 		try {
 			return work();
 		} catch (error) {
-			logOf(kind)(`a picture could not be enlarged: ${error.message}`);
+			const log = logOf(kind);
+			log(`a picture could not be enlarged: ${error.message}`);
 			return undefined;
 		}
 	};

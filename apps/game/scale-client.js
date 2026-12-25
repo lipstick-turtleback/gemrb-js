@@ -13,7 +13,7 @@ export function createScaleClient(start = startWorker) {
 	let worker = null;
 	let nextId = 0;
 	let broken = false;
-	const stop = (why) => {
+	const fail = (why) => {
 		if (broken) return;
 		broken = true;
 		worker?.terminate();
@@ -34,15 +34,14 @@ export function createScaleClient(start = startWorker) {
 				worker = start();
 				worker.addEventListener("message", heard);
 				worker.addEventListener("error", ({ message: why }) =>
-					stop(why || "it could not be loaded"),
+					fail(why || "it could not be loaded"),
 				);
-				worker.addEventListener("messageerror", () => stop("its answer could not be read"));
+				worker.addEventListener("messageerror", () => fail("its answer could not be read"));
 			}
 			worker.postMessage(message);
 			return true;
 		} catch (error) {
-			// rule 12: `stop` logs it for every kind of picture
-			stop(error.message);
+			fail(error.message);
 			return false;
 		}
 	};
