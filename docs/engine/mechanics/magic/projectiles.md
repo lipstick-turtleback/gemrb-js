@@ -118,6 +118,11 @@ spells, and the explosion code below draws them. The meaning of the fields is fr
 | 0x230 | ring that travels outward                                                                                 | `Spread` if there is no cloud, with `APF_SPREAD`; its pictures stand at even distances                         |
 | 0x240 | bit 2 start scattered, 3 center in the gradient, 9 the ring's pictures have directions, 10 hit dice limit | the flags of GemRB with the same meaning; all other bits are dropped, because GemRB uses them for other things |
 
+- The pieces lie on the ground (BLASTGROUND-1). Upstream wants the same (`Projectile.cpp:1570`: "target the ground
+  (ZPos 0)"), but a new projectile flies by default (`Projectile.h:228`), so `SetupZPos` lifts each piece by 50 and a web or a
+  cloud hung that far above the ground it affects. The art settles it: webs, vines, skulls and fogs are painted
+  standing on their zero line (`WEBENTD` reaches from 38 above it to 8 below), and burning hands and color spray bring their
+  height themselves. This holds for the classic rows of `areapro.2da` too.
 - A first cycle of a single frame is left out when cycles are joined. It is empty in most files.
 - Nine directions are read for a ring with bit 9, and the others are mirrored.
 - IESDP times the ring as "speed" ticks for the whole way. The port keeps upstream's front, which covers "speed" pixels in

@@ -2482,6 +2482,9 @@ export class Projectile {
 			return;
 		}
 		// not setting Caster, so we target the ground (ZPos 0)
+		// Port deviation (rule 25; BLASTGROUND-1): SetupZPos lifts it by 50 all the same, because a new
+		// projectile flies (Projectile.h:228). The art of webs, vines and clouds stands on the ground.
+		pro.SFlags &= ~PSF.FLYING;
 		pro.BAMRes1 = tmp;
 		pro.artInOrder = this.Extension.SpreadInOrder;
 		pro.setEffects?.(new EffectQueue());

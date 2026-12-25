@@ -139,6 +139,19 @@ test("clouds land inside the circle and play their cycles in order", () => {
 	assert.ok(children.every((c) => c.artInOrder && c.BAMRes1 === "SPCLOUDK"));
 });
 
+test("BLASTGROUND-1: what an explosion spreads lies on the ground it affects", () => {
+	const { pro, children } = explode({ Spread: "SPCLOUDK", APFlags: 0x54 });
+	pro.spawnChild(0, true, { x: 0, y: 0 });
+	const [child] = children;
+	child.area = { getActorByGlobalID: () => null };
+	child.setupZPos();
+	assert.equal(child.getZPos(), 0);
+	const missile = new Projectile({});
+	missile.area = child.area;
+	missile.setupZPos();
+	assert.equal(missile.getZPos(), 50, "a missile still flies");
+});
+
 test("cycles are joined without a first one of a single frame", () => {
 	const frame = (id) => ({ id, Frame: { x: 0, y: 0, w: 2, h: 2 } });
 	const joined = (...sizes) => {
