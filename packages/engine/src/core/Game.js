@@ -1999,9 +1999,11 @@ export class Game extends Scriptable {
 
 	/**
 	 * Infravision (Game.cpp:2156–2188) — set hasInfra from the party's infravision.
-	 * With the "infravision" dictionary option on, any living party member in the
-	 * current area with (state-bit or racial) infravision suffices; with it off,
-	 * every selected member must have it (and at least one be selected).
+	 * With the "infravision" dictionary option on, one selected member with (state-bit or
+	 * racial) infravision suffices; with it off, every selected member must have it (and at
+	 * least one be selected).
+	 * Port deviation (rule 25; INFRAOPT-1): with the option on, upstream asks the whole party in
+	 * the area. The game's own help says "any of the selected characters" (string 11797).
 	 */
 	infravision() {
 		this.hasInfra = false;
@@ -2018,9 +2020,9 @@ export class Game extends Scriptable {
 			// sigh, racial infravision wasn't stored as the state bit
 			hasInfravision =
 				hasInfravision || Boolean(this.services.gameData?.hasInfravision(actor.getRaceName()));
-			someoneWithInfravision = someoneWithInfravision || hasInfravision;
 			someoneSelected = someoneSelected || Boolean(actor.Selected);
 			if (actor.Selected) {
+				someoneWithInfravision = someoneWithInfravision || hasInfravision;
 				allSelectedWithInfravision = allSelectedWithInfravision && hasInfravision;
 			}
 			if ((someoneWithInfravision && tmp) || (!tmp && !allSelectedWithInfravision)) {

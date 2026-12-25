@@ -173,7 +173,7 @@ characters is not printed.
   and lands on BAM (`boot.js:2671`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3442–3448`) is pinned by
+  TTF; `Interface.js:3444–3450`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);

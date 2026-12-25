@@ -88,3 +88,41 @@ export class StringMap {
 		return this[Symbol.iterator]();
 	}
 }
+
+/**
+ * Port addition (INFRAOPT-1): the same law for callers that use a plain Map (`has`, `delete`,
+ * `keys`, undefined when absent). The spelling of the first `set` stays, as upstream's key does.
+ */
+export class CaselessMap extends Map {
+	#spelling = new Map();
+
+	/** @param {string} key */
+	#stored(key) {
+		return this.#spelling.get(String(key).toUpperCase()) ?? key;
+	}
+
+	set(key, value) {
+		const upper = String(key).toUpperCase();
+		if (!this.#spelling.has(upper)) this.#spelling.set(upper, key);
+		return super.set(this.#spelling.get(upper), value);
+	}
+
+	get(key) {
+		return super.get(this.#stored(key));
+	}
+
+	has(key) {
+		return super.has(this.#stored(key));
+	}
+
+	delete(key) {
+		const gone = super.delete(this.#stored(key));
+		this.#spelling.delete(String(key).toUpperCase());
+		return gone;
+	}
+
+	clear() {
+		this.#spelling.clear();
+		super.clear();
+	}
+}

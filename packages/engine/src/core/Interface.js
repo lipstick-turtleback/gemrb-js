@@ -91,6 +91,7 @@ import { FileStream } from "./Streams/FileStream.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import { stringToUpper } from "./Strings/String.js";
 import { EncodingStruct, mbStringFromString } from "./Strings/StringConversion.js";
+import { CaselessMap } from "./Strings/StringMap.js";
 import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
 import {
 	DirectoryIterator,
@@ -1111,8 +1112,9 @@ export function querySlotResRef(idx) {
 // GUI script, dialog and script action shares via GetDictionary (:2012–2015)
 // and GetTokenDictionary (:2016–2019). One process-wide store, like upstream.
 // It starts empty (KEYSCROLL-1): InitializeVarsWithINI skips a key that is already there.
-const varsStore = new Map();
-const tokensStore = new Map();
+// Both ignore case (variables_t, InterfaceConfig.h:35; tokens_t, Interface.h:280).
+const varsStore = new CaselessMap();
+const tokensStore = new CaselessMap();
 
 /** Interface::GetDictionary (Interface.cpp:2012–2015). */
 export function getDictionary() {

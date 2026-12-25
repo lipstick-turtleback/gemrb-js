@@ -186,6 +186,21 @@ is there. So a stored choice was never read back. It starts empty now, as upstre
 text stored before this fix holds a 64 or a 0 that nobody chose: `apps/game/stored-config.js` drops
 that line once, and marks the texts it writes from now on so that a chosen 0 stays.
 
+## Infravision (INFRAOPT-1)
+
+At night, outdoors, the bodies of the living are red for who sees warmth. The switch says for whom
+(`Game.infravision` ≡ `Game.cpp:2156–2188`): off, everybody selected must have infravision; on, one of
+them is enough. The races that have it are in `racedata.2da`, and agree with the game's own
+`racefeat.2da`. The choice takes effect at once.
+
+The switch did nothing before: the options were kept in a map that tells `Infravision` from
+`infravision`. Upstream's ignores case, and so does ours now, for options and for tokens (`CaselessMap`).
+
+**Port deviation (rule 25, INFRAOPT-1).** With the switch on, upstream asks everybody in the area,
+selected or not. The game's help for it says "any of the selected characters", so we do that. Upstream's
+default is on; ours is off, since the game calls it an option to enable. A browser that stored the 1
+nobody chose gets a 0 once.
+
 ## Feedback level, autopause and the option rows
 
 The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:243–252`) and the
@@ -196,7 +211,7 @@ inside the current level. Both are measured against the shipped CHU in `gui-opti
 
 `GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2401–2418`),
 which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is the
-oracle's `unhardcoded/shared/defaults.ini` (155 keys) with two corrected values (DIFFSTART-2, KEYSCROLL-1); a key the control wrote and
+oracle's `unhardcoded/shared/defaults.ini` (155 keys) with three corrected values (DIFFSTART-2, KEYSCROLL-1, INFRAOPT-1); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
 Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden

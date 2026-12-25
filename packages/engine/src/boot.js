@@ -8981,6 +8981,7 @@ export async function bootEngine({
 	}
 
 	function refreshActorConfig() {
+		game.infravision?.(); // Port addition (INFRAOPT-1): upstream waits for the next selection
 		updateActorConfig({
 			game,
 			gameData,

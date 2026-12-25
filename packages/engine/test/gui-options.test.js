@@ -169,7 +169,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	assert.equal(window.getControl(40).queryText(), "[18017]");
 	for (const [id, label, variable, , help, initial] of [
 		[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
-		[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+		[42, 44, "Infravision", 11795, 11797, ButtonState.UNPRESSED],
 		[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
 	]) {
 		const checkbox = window.getControl(id);
@@ -391,7 +391,7 @@ for (const [edition, install, env] of [
 		assert.equal(ref("Tooltips"), 60);
 		for (const [id, label, variable, , help, initial] of [
 			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
-			[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+			[42, 44, "Infravision", 11795, 11797, ButtonState.UNPRESSED],
 			[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
 		]) {
 			const checkbox = gameplay.getControl(id);

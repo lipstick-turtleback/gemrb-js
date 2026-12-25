@@ -111,6 +111,7 @@ const BGEE_CORRECTION = [
 // as much damage again. Core Rules, which the 3 meant, is 2.
 // And to defaults.ini:54 (KEYSCROLL-1): 64 pixels a frame is 3840 a second at 60 frames, and past the
 // end of the options slider, which then stores 0. GemRB's own demo ships 16 (demo/gem-demo.ini:13).
+// And the infravision of the group (INFRAOPT-1): a switch the player turns on, where upstream's is on.
 const CORRECTIONS = {
 	"shared/defaults.ini": [
 		[
@@ -120,6 +121,10 @@ const CORRECTIONS = {
 		[
 			"Keyboard Scroll Speed = 64",
 			"Keyboard Scroll Speed = 20   ; port correction: inside the slider's 0-50 (was 64)",
+		],
+		[
+			"Infravision = 1",
+			"Infravision = 0              ; port correction: the player turns it on (was 1)",
 		],
 	],
 };

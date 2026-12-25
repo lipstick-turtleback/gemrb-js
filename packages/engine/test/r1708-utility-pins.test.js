@@ -10,10 +10,11 @@ import { CircularBuffer } from "../src/core/CircularBuffer.js";
 import { Compressor } from "../src/core/Compressor.js";
 import { EnumArray, EnumIterator, enumIndex } from "../src/core/EnumIndex.js";
 import { ImageFactory } from "../src/core/ImageFactory.js";
+import { getDictionary, getTokenDictionary } from "../src/core/Interface.js";
 import { OccupancyBitmap } from "../src/core/OccupancyBitmap.js";
 import { PalettedImageMgr } from "../src/core/PalettedImageMgr.js";
 import { ResourceDesc } from "../src/core/ResourceDesc.js";
-import { StringMap } from "../src/core/Strings/StringMap.js";
+import { CaselessMap, StringMap } from "../src/core/Strings/StringMap.js";
 import { StringView } from "../src/core/Strings/StringView.js";
 import { utf8Stricmp } from "../src/core/Strings/UTF8Comparison.js";
 import { isBigEndian, swabConst, swabs } from "../src/core/System/swab.js";
@@ -124,4 +125,23 @@ test("abstract interfaces refuse unimplemented calls (ArchiveImporter.h, Compres
 	assert.throws(() => new ArchiveImporter().createArchive(null), /abstract/);
 	assert.throws(() => new Compressor().decompress(null, null), /abstract/);
 	assert.throws(() => new PalettedImageMgr().getSprite2D(0, null), /abstract/);
+});
+
+test("INFRAOPT-1: the options and tokens are found in any spelling, as upstream's are", () => {
+	const vars = getDictionary();
+	assert.ok(vars instanceof CaselessMap);
+	assert.ok(getTokenDictionary() instanceof CaselessMap);
+	const map = new CaselessMap();
+	map.set("Infravision", 1);
+	assert.equal(map.get("infravision"), 1);
+	map.set("INFRAVISION", 2);
+	assert.deepEqual([...map], [["Infravision", 2]], "one entry, in its first spelling");
+	assert.equal(map.has("infraVision"), true);
+	assert.equal(map.get("Darkvision"), undefined);
+	assert.equal(map.delete("infravision"), true);
+	assert.deepEqual([map.size, map.has("Infravision")], [0, false]);
+	map.set("infravision", 3);
+	assert.deepEqual([...map.keys()], ["infravision"]);
+	map.clear();
+	assert.equal(map.get("infravision"), undefined);
 });

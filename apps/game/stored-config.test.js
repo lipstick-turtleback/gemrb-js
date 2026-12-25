@@ -122,6 +122,17 @@ test("ZOOMLOCK-1: a zoom lock nobody chose is lifted once, a chosen one stays", 
 	assert.match(readStoredConfig(storage), /^Zoom Lock = 1$/mu, "locked by the player");
 });
 
+test("INFRAOPT-1: group infravision nobody turned on is off once, a chosen one stays", () => {
+	const text = "[Game Options]\nInfravision = 1\nZoom Lock = 1\n";
+	const storage = memoryStorage([["grb.config.ini", `; stored settings, version 3\n${text}`]]);
+	const read = readStoredConfig(storage);
+	assert.match(read, /^Infravision = 0$/mu);
+	assert.match(read, /^Zoom Lock = 1$/mu, "version 3 stored it by choice");
+
+	writeStoredConfig(text, storage);
+	assert.match(readStoredConfig(storage), /^Infravision = 1$/mu, "turned on by the player");
+});
+
 test("a storage that refuses is reported, not thrown", () => {
 	const refuse = () => {
 		throw new Error("denied");

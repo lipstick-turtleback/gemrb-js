@@ -29,14 +29,17 @@ Zoom Lock = 0
 
 /** First line of every stored text, an INI comment. A text without one is the oldest. */
 const stamp = (version) => `; stored settings, version ${version}\n`;
-const VERSION = 3;
+const VERSION = 4;
 
 /** Values an older version wrote without anybody choosing them, dropped or put right once. */
 function forgetUnchosen(text) {
 	if (text.startsWith(stamp(VERSION))) return text;
+	// INFRAOPT-1: every text holds GemRB's 1, which never had an effect.
+	const unseen = text.replace(/^Infravision\s*=\s*1\b/mu, "Infravision = 0");
+	if (text.startsWith(stamp(3))) return unseen;
 	// ZOOMLOCK-1: until 2026-12-24 the page started with GemRB's own lock (defaults.ini:69) and
 	// stored it with every other setting, so the wheel went on moving the view instead of zooming.
-	const unlocked = text.replace(/^Zoom Lock\s*=\s*1\b/mu, "Zoom Lock = 0");
+	const unlocked = unseen.replace(/^Zoom Lock\s*=\s*1\b/mu, "Zoom Lock = 0");
 	if (text.startsWith(stamp(2))) return unlocked;
 	// KEYSCROLL-1: the text holds 64, the old default, or 0, which opening Gameplay Options wrote by
 	// itself; the engine ignored both. Without the line it takes the default.

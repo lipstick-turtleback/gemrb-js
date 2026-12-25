@@ -52,7 +52,8 @@ export const gameplayOptionDefaults = Object.freeze({
 	"Difficulty Level": 2,
 	"Always Dither": 0,
 	Gore: 0,
-	Infravision: 1,
+	// The player turns it on; upstream's is on (INFRAOPT-1; the vendored table carries the same).
+	Infravision: 0,
 	Weather: 1,
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
