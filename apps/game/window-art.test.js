@@ -61,7 +61,7 @@ function stage() {
 			this.pictureList.push(picture);
 		}
 	}
-	const choice = { art: true, icons: false };
+	const choice = { art: true };
 	let arrived = 0;
 	const restore = installWindowArt(video, choice, () => arrived++, {
 		scale,
@@ -159,26 +159,20 @@ test("the network has all its numbers, and its shaders are written from them", (
 	);
 });
 
-test("icons have a switch of their own", async () => {
+test("icons and portraits go to their own networks, and one switch is for both", async () => {
 	const { choice, card, large, Button, show, restore } = stage();
 	const icon = paint(32, 32, [90, 80, 70, 255]);
 	const face = paint(54, 84, [90, 80, 70, 255]);
 	new Button(52, 52).setPicture(icon);
 	new Button(64, 90).setPicture(face);
-	choice.art = false;
-	assert.equal(await show(icon), "original");
-	choice.icons = true;
-	assert.equal(await show(icon), "twin");
-	assert.equal(await show(face), "original", "a portrait");
-	assert.equal(await show(paint(32, 32, [1, 2, 3, 255])), "original", "a part of the window");
-	assert.deepEqual([large.begun, card.begun], [1, 0]);
-	choice.art = true;
 	card.ready = true;
+	assert.equal(await show(icon), "twin");
+	assert.deepEqual([large.begun, card.begun], [1, 0]);
 	assert.equal(await show(face), "twin");
 	assert.deepEqual([large.begun, card.begun], [1, 1]);
-	choice.icons = false;
-	assert.equal(await show(icon), "original", "the other switch leaves icons alone");
-	choice.icons = true;
+	choice.art = false;
+	assert.deepEqual([await show(icon), await show(face)], ["original", "original"]);
+	choice.art = true;
 	assert.equal(await show(icon), "twin");
 	const before = large.begun;
 	const stacked = paint(20, 20, [5, 5, 5, 255]);
@@ -189,8 +183,7 @@ test("icons have a switch of their own", async () => {
 });
 
 test("an icon that was shrunk to fit its slot is made from all of its original", async () => {
-	const { video, choice, card, large, Button, show } = stage();
-	choice.icons = true;
+	const { video, card, large, Button, show } = stage();
 	const original = paint(64, 64, [90, 80, 70, 255]);
 	const fitted = video.spriteFit(original, 47);
 	assert.equal(await show(fitted), "original");
@@ -232,7 +225,7 @@ test("a figure and what it wears count as icons, and both halves are enlarged as
 	doll.stackPicture(high);
 	choice.art = false;
 	assert.equal(await show(low), "original");
-	choice.icons = true;
+	choice.art = true;
 	assert.equal(await show(high), "original", "alone it shows as it is");
 	assert.equal(large.begun, 0);
 	assert.equal(await show(low), "twin");

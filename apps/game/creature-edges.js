@@ -352,7 +352,7 @@ export function installCreatureEdges(
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
 		const glow = revealed();
-		const frames = choice.art && video.density > 1;
+		const frames = choice.creatures && video.density > 1;
 		const nothing = !(frames || glow || choice.outline);
 		// a shadow has no outline and nothing to glow
 		if (refused || nothing || parts === this.currentStance?.shadow)
@@ -422,13 +422,13 @@ function circleWish() {
 const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?outline=` and `?circles=` (1 or 0) set them for one visit.
- * @param {{art: boolean}} detail bindDetail's: whether to draw enlarged frames
+ * @param {{creatures: boolean}} detail bindDetail's: whether to draw enlarged frames
  * @param {{Button: Function, changed: () => void, caches?: object, workers?: object, pool?: object, shadows?: object}} [windows] for paperdolls and icons; a window is drawn
  *   again only when it is asked for */
 export function bindCreatureEdges(video, params, detail, windows) {
 	const choice = {
-		get art() {
-			return detail.art;
+		get creatures() {
+			return detail.creatures;
 		},
 	};
 	for (const [what, id, key, query] of [

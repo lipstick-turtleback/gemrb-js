@@ -351,7 +351,7 @@ async function photograph(chromium, url, scene, out) {
 			outline: "0",
 			circles: "1",
 			fineart: "0",
-			fineicons: "0",
+			finecreatures: "0",
 			...scene.params,
 		});
 		// The page builds the scenario's save and then reloads onto it, which holds two games in

@@ -167,7 +167,7 @@ const address = (url, query) =>
 		outline: "0",
 		circles: "1",
 		fineart: "0",
-		fineicons: "0",
+		finecreatures: "0",
 		...query,
 	})}`;
 

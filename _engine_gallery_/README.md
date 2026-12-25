@@ -208,7 +208,7 @@ Edition in a browser. Nothing is retouched.
 
 These are the settings of a first visit, on a 4K screen. The game lays its picture out at 1366×768, and:
 
-- **Finer windows and creatures** and **Finer icons and paperdolls** redraw the art at twice the size with the largest Anime4K network,
+- **Finer windows, icons and paperdolls** redraws that art at twice the size with the largest Anime4K network,
 - **Sharp text and lines** draws letters and circles at that size,
 - **Outlines** and **Film grain** are on, foot circles off,
 - **Snapdragon GSR** fits the result to the screen.

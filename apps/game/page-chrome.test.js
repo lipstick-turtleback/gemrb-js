@@ -342,7 +342,7 @@ test("how creatures look is a setting, in a section closed at first, not a debug
 test("a first visit starts with the owner's settings", async () => {
 	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
 	const on = [...menu.matchAll(/<input type="checkbox" id="([^"]+)" checked>/g)].map((m) => m[1]);
-	assert.deepEqual(on, ["outlines", "film-grain", "sharp-text", "fine-art", "fine-icons"]);
+	assert.deepEqual(on, ["outlines", "film-grain", "sharp-text", "fine-art"]);
 	assert.deepEqual(
 		[...menu.matchAll(/type="range"[^>]* value="(\d+)"/g)].map((m) => m[1]),
 		["50", "50"],

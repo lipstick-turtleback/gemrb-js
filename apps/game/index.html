@@ -23,15 +23,16 @@
 	</head>
 	<body data-phase="welcome">
 		<script>
-			// A page that opens a game by itself starts on the loading screen, not the welcome one.
-			// After a quit it waits for "Continue" (restart.js).
+			// A page that opens a game by itself starts on the loading screen, not the welcome one. After a quit
+			// or a reload it waits for "Continue" (restart.js, opensItself).
 			let left = null;
 			try {
 				left = sessionStorage.getItem("grb.restart");
 			} catch (error) {
 				console.warn("No session storage:", error.message);
 			}
-			if (/[?&](game|imported|save)=/.test(location.search) && !left?.includes('"welcome"'))
+			const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
+			if (left ? left.includes('"game"') : !reloaded && /[?&](game|imported|save)=/.test(location.search))
 				document.body.dataset.phase = "loading";
 		</script>
 		<svg width="0" height="0" class="symbols" aria-hidden="true">
@@ -99,8 +100,8 @@
 						</details>
 						<h3>Advanced</h3>
 						<label class="dd-check" title="Letters, circles and outlines drawn at the sharpness of your screen"><span>Sharp text and lines<small>Crisper on Retina</small></span><input type="checkbox" id="sharp-text" checked></label>
-						<label class="dd-check" title="Frames, buttons and portraits, and every movement of people and monsters, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows and creatures<small>Drawn twice as large, uses more memory</small></span><input type="checkbox" id="fine-art" checked></label>
-						<label class="dd-check" title="Items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer icons and paperdolls<small>Also drawn twice as large</small></span><input type="checkbox" id="fine-icons" checked></label>
+						<label class="dd-check" title="Frames, buttons, portraits, items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows, icons and paperdolls<small>Drawn twice as large</small></span><input type="checkbox" id="fine-art" checked></label>
+						<label class="dd-check" title="Every movement of people and monsters, enlarged once by a neural network and kept in the browser. There are very many of them, so this needs a fast computer. The original shows until that is done"><span>Finer creatures<small>Uses much more memory</small></span><input type="checkbox" id="fine-creatures"></label>
 						<label class="dd-check"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
 					</div>
 				</div>

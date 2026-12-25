@@ -332,7 +332,7 @@ test("the glow shows while Tab is held", (t) => {
 		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
 	};
 	globalThis.localStorage = { getItem: () => null };
-	const restore = bindCreatureEdges(video, new URLSearchParams(), { art: false });
+	const restore = bindCreatureEdges(video, new URLSearchParams(), { creatures: false });
 	const glows = () => {
 		log.length = 0;
 		Actor.prototype.drawActorSprite.call(actor, at, 0, anim, LIT);
@@ -355,7 +355,7 @@ test("the page starts with the owner's choice of switches", () => {
 	const ids = [
 		"sharp-text",
 		"fine-art",
-		"fine-icons",
+		"fine-creatures",
 		"highlight",
 		"highlight-creatures",
 		"outlines",
@@ -369,7 +369,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["sharp-text", "fine-art", "fine-icons", "outlines", "large-picture-cache"], // and the film grain, see page-chrome.test.js
+		["sharp-text", "fine-art", "outlines", "large-picture-cache"], // and the film grain, see page-chrome.test.js
 	);
 });
 
@@ -443,7 +443,7 @@ test("with more real pixels, the enlarged frames have a switch of their own; sha
 		if (style !== COPY_STYLE.PLAIN) styles.push(style);
 		return setCopyStyle(style);
 	};
-	const choice = { art: true, circles: true };
+	const choice = { creatures: true, circles: true };
 	const restore = installCreatureEdges(video, choice, Creature);
 	const draw = (parts) => {
 		actor.drawActorSprite(at, 0, parts, LIT);
@@ -451,9 +451,9 @@ test("with more real pixels, the enlarged frames have a switch of their own; sha
 	};
 	assert.deepEqual(draw(anim), [[4, 4], [COPY_STYLE.RIM]], "enlarged, with the rim they have");
 	assert.deepEqual(draw(shadow), [[1], []]);
-	choice.art = false;
+	choice.creatures = false;
 	assert.deepEqual(draw(anim), [[1, 1], []]);
-	choice.art = true;
+	choice.creatures = true;
 	video.density = 1;
 	assert.deepEqual(draw(anim), [[1, 1], []], "no real pixels to show them with");
 	restore();

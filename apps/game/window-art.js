@@ -117,9 +117,9 @@ function watchIcons(video, Button, shadows) {
 }
 
 /**
- * Draw window art from enlarged twins from now on, as long as the switches say so.
+ * Draw window art from enlarged twins from now on, as long as the switch says so.
  * @param {object} video the engine's driver
- * @param {{art: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
+ * @param {{art: boolean}} choice bindDetail's, read at every draw, so the switch works at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
  * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object,
  *   shadows?: object}} parts
@@ -130,8 +130,9 @@ export function installWindowArt(video, choice, arrived, parts) {
 	const log = (why) => mainLogger.warning("WindowArt", "{}", why);
 	const shadows = parts.shadows ?? createIconShadows(video, contentName, parts.pool, budget);
 	const icons = watchIcons(video, parts.Button, shadows);
-	/** One of the two kinds: its twins, and whether its switch is on. */
-	const kind = (wanted, make) => {
+	const wanted = () => choice.art && video.density > 1;
+	/** The twins of one of the two kinds. */
+	const kind = (make) => {
 		let scale = null;
 		let prepared = false;
 		const twins = createFineFrames(video, {
@@ -144,28 +145,21 @@ export function installWindowArt(video, choice, arrived, parts) {
 		});
 		return {
 			stats: twins.stats,
-			wanted: () => wanted() && video.density > 1,
 			of(sprite) {
 				scale ??= make();
 				return twins.of(sprite, sprite.getPalette?.());
 			},
 			/** Once for each drawn picture. */
 			turn() {
-				if (!this.wanted()) return twins.size ? twins.clear() : undefined;
+				if (!wanted()) return twins.size ? twins.clear() : undefined;
 				scale ??= make();
 				prepared ||= scale.prepare?.() ?? true;
 				twins.collect();
 			},
 		};
 	};
-	const windows = kind(
-		() => choice.art,
-		() => parts.scale ?? createWorkerScale("windows", log),
-	);
-	const small = kind(
-		() => choice.icons,
-		() => parts.iconScale ?? createWorkerScale("icons", log),
-	);
+	const windows = kind(() => parts.scale ?? createWorkerScale("windows", log));
+	const small = kind(() => parts.iconScale ?? createWorkerScale("icons", log));
 	if (parts.caches)
 		Object.assign(parts.caches, {
 			windows: windows.stats,
@@ -173,9 +167,9 @@ export function installWindowArt(video, choice, arrived, parts) {
 			shadows: shadows.stats,
 		});
 	const twinOf = (sprite) => {
-		if (icons.has(sprite)) return small.wanted() ? small.of(sprite) : null;
+		if (icons.has(sprite)) return wanted() ? small.of(sprite) : null;
 		const { w, h } = sprite.Frame;
-		return windows.wanted() && w * h <= LARGEST ? windows.of(sprite) : null;
+		return wanted() && w * h <= LARGEST ? windows.of(sprite) : null;
 	};
 	const blit = video.blitSprite;
 	const swap = video.swapBuffers;
@@ -188,7 +182,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 		if (first) return blit.call(this, sprite, ...rest); // the whole is not there yet
 		const whole = icons.wholeOf(sprite);
 		const shown = whole ?? sprite;
-		const parted = icons.has(shown) && small.wanted() ? shadows.of(shown) : null;
+		const parted = icons.has(shown) && wanted() ? shadows.of(shown) : null;
 		if (parted) {
 			if (whole) drawnWhole = sprite;
 			blit.call(this, parted.soft, ...rest);

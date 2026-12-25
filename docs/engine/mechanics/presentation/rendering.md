@@ -211,7 +211,7 @@ switch the player has touched keeps the player's choice:
   - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
     creatures, it made the shaft of a halberd visibly thinner. It leaves out their [shadows](#soft-shadows). It hardly shows on the nearly black slots, and
     clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
-- **Finer windows and creatures** (Settings, on at first) draws the frames of creatures at twice the size.
+- **Finer creatures** (Settings, off at first) draws the frames of creatures at twice the size.
 - **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
   enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
@@ -229,7 +229,8 @@ smooth rim of their own, and the outline covers the seam.
 A dragon is drawn in several pieces that meet edge to edge. Where the frames of a creature meet and none overlap
 (`inPieces`), the xBR rules below let each piece go on past its border, or a line would show across the body.
 
-Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Finer creatures** on (`?finecreatures=1`; `apps/game/fine-frames.js`, `apps/game/neural-frames.js`). It is
+off at first since 2026-12-25 (owner): there are far more of these frames than of all other art, and most players do not need them.
 
 - The switch (`apps/game/detail.js`) asks for two real pixels each way as **Sharp text and lines** does, and either one works
   without the other and at once. Windows and creatures had a switch each until 2026-12-25; whoever had one of them off starts with
@@ -348,7 +349,7 @@ snapshot without printing the tables. The command starts no workers and retains 
 
 ## Window art
 
-With **Finer windows and creatures** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
+With **Finer windows, icons and paperdolls** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
 windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
@@ -387,8 +388,7 @@ anything: the longest frames stayed as they were, and a new inventory is complet
 
 ### Icons
 
-**Finer icons and paperdolls** (Settings, on at first; owner request 2026-12-25; not in GemRB; `?fineicons=0`) draws item and spell icons
-at twice their size, with the same network. Without it icons stay as they are, whatever **Finer windows and creatures** says.
+The same switch draws item and spell icons at twice their size, with the same network (owner request 2026-12-25; not in GemRB).
 
 - An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
   `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
@@ -414,8 +414,8 @@ Measured on 25 item and 10 spell icons, halved and enlarged again:
 
 ### Soft shadows
 
-The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer icons and paperdolls**
-draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game/icon-shadow.js`):
+The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer windows, icons and
+paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game/icon-shadow.js`):
 
 1. The shadow is found and cut out once, and the clean picture is kept.
 2. The clean picture is enlarged by the network and kept, in memory and [in the browser](#kept-between-visits).

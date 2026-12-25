@@ -93,7 +93,7 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 	};
 	window.__grbSaves = {
 		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
-		open: (id) => location.assign(address(id)),
+		open: (id) => goTo(address(id)),
 		capture,
 		snapshot: () => snapshotGame(eng),
 	};
@@ -229,7 +229,7 @@ import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from ".
 import { openPrepareDialog } from "./prepare-dialog.js";
 import { prepareGame } from "./prepare-game.js";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
-import { noteRestart, restartAddress, takeRestart } from "./restart.js";
+import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
@@ -464,6 +464,13 @@ let engineUsed = false;
 let startingOver = false;
 /** What the page before left: where to go, and the opening films seen. */
 const restarted = takeRestart();
+/** Whether this page goes into a game by itself, or waits on the welcome screen. */
+const opens = opensItself(restarted, location.search);
+/** Another moment of the game on a new page, which goes there by itself. */
+function goTo(address, how = "assign") {
+	noteRestart({ to: "game" });
+	location[how](address.toString());
+}
 
 /**
  * End the engine and begin again on a new page, so that nothing of it is left to act twice.
@@ -491,7 +498,7 @@ async function startOver(to, source, { label = "", again = false, quit = false }
 }
 
 /** Set by the title page's button: the next game that opens enlarges its pictures and does not begin. */
-let preparing = new URLSearchParams(location.search).get("prepare") === "1";
+let preparing = opens && new URLSearchParams(location.search).get("prepare") === "1";
 async function preparePicturesOf(eng, label, source) {
 	const stopped = new AbortController();
 	const dialog = openPrepareDialog(document.getElementById("prepare-dialog"), {
@@ -729,7 +736,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.delete("hero");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areasEl.value);
-		location.assign(url.toString());
+		goTo(url);
 	};
 	// Skip the creation windows: a new campaign with a random hero (?hero=random).
 	const randomHeroButton = document.getElementById("random-hero");
@@ -738,7 +745,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const url = new URL(location.href);
 		for (const key of ["save", "debug", "area"]) url.searchParams.delete(key);
 		url.searchParams.set("hero", "random");
-		location.assign(url.toString());
+		goTo(url);
 	};
 	const getGameplayOption = (name) =>
 		name === "Difficulty Level"
@@ -1040,7 +1047,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.set("save", slot.getPath());
 		if (recipeWorldMap(findRecipe(scenario)) === "WORLDM25")
 			url.searchParams.set("saveWorldMap", "WORLDM25");
-		location.replace(url.toString());
+		goTo(url, "replace");
 		return;
 	}
 	const { debugMode, randomHero, pregame } = bootEntry({
@@ -1228,7 +1235,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areaName);
-		location.assign(url.toString());
+		goTo(url);
 	};
 	const campaignButton = document.getElementById("campaign");
 	campaignButton.hidden = !debugMode && !loadedCampaign;
@@ -1236,7 +1243,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const url = new URL(location.href);
 		for (const key of ["debug", "area", "save", "saveWorldMap", "hero"])
 			url.searchParams.delete(key);
-		location.assign(url.toString());
+		goTo(url);
 	}
 	campaignButton.onclick = returnToCampaign;
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
@@ -1882,7 +1889,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (getWorldMapNames()[0]?.toUpperCase() === "WORLDM25")
 			url.searchParams.set("saveWorldMap", "WORLDM25");
 		else url.searchParams.delete("saveWorldMap");
-		location.assign(url.toString());
+		goTo(url);
 		await new Promise(() => {}); // this page is over: nobody hears that the load is done
 	}
 	// "Load" in the game's own Options and after a death, too: a game loaded into this engine would stand
@@ -2484,8 +2491,11 @@ async function offerImported() {
 	for (const button of [playImportedButton, playCopyButton]) {
 		button.hidden = false;
 		button.title = `${latest.label}: ${about}`;
-		button.onclick = () =>
-			launch(latest.label, () => openImported(latest), { imported: latest.namespace });
+		button.onclick = () => {
+			const source = { imported: latest.namespace };
+			if (!opens) history.replaceState(null, "", restartAddress(location.href, source));
+			return launch(latest.label, () => openImported(latest), source);
+		};
 	}
 }
 const openImported = (copy) =>
@@ -2563,6 +2573,8 @@ async function chooseGameFolder() {
 		else reportBootFailure(error);
 		return;
 	}
+	// a reloaded page still has the address of the game before
+	if (!opens) history.replaceState(null, "", restartAddress(location.href, {}));
 	await launch(dir.name, async () => {
 		// Remember the folder only if it holds a game. The failure is named, never fatal: it
 		// can be picked again.
@@ -2599,9 +2611,9 @@ offerImported().catch((err) =>
 		"imported-game offer failed",
 	),
 );
-/** Open the game now, or after a quit wait on the welcome screen for "Continue". */
+/** Open the game now, or wait on the welcome screen for "Continue". */
 function openOrOffer(label, open, source) {
-	if (restarted.to === "welcome") {
+	if (!opens) {
 		offerResume(label, open, source);
 		setPhase("welcome");
 		return;
@@ -2635,10 +2647,7 @@ if (imported) {
 	loadHandle()
 		.then(async (handle) => {
 			if (!handle) return setPhase("welcome");
-			if (
-				restarted.to !== "welcome" &&
-				(await handle.queryPermission({ mode: "read" })) === "granted"
-			)
+			if (opens && (await handle.queryPermission({ mode: "read" })) === "granted")
 				return launch(handle.name, () => openFolder(handle));
 			offerResume(handle.name, () => openFolder(handle));
 			setPhase("welcome");

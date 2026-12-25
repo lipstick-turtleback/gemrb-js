@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lateReads, picturesIn } from "../tools/play-probe.mjs";
+import { lateReads, median, picturesIn } from "../tools/play-probe.mjs";
 
 test("a profile is cut into its drawn pictures, the slowest first", () => {
 	const node = (id, functionName, ...children) => ({ id, callFrame: { functionName }, children });
@@ -44,4 +44,10 @@ test("a late read is a file's first, inside a picture, after the start", () => {
 			["D", true],
 		],
 	);
+});
+
+test("the middle time is not moved by one slow picture", () => {
+	const times = [3, 900, 2, 4, 3];
+	assert.equal(median(times), 3);
+	assert.deepEqual(times, [3, 900, 2, 4, 3], "the list stays as it is");
 });

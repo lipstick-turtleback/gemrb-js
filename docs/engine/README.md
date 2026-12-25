@@ -72,8 +72,9 @@ current, and `npm run check:audit` to check the filesystem audit the same way.
 ## What the gates prove
 
 `npm run check:all` runs the gates, the tests and the web build side by side, after moving the line cites of
-edited files. `npm run probe -- slow|reads|dice|made <scenario>` looks into a playing game: slow pictures, files
-read too late, who rolls dice, and enlarged pictures that were not prepared.
+edited files. `npm run probe -- slow|reads|dice|made|filter <scenario>` looks into a playing game: slow pictures, files
+read too late, who rolls dice, and enlarged pictures that were
+not prepared, and what the filter and film grain cost at 4K.
 
 `npm run check` runs Biome and Prettier first, then the static gates below, in chain order. It runs **no
 test**: `npm test` runs every suite through the memory guard, and `npm run test:docs` runs only the

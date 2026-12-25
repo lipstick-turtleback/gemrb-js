@@ -144,7 +144,7 @@ test("a full bag is spread over a few drawn pictures", () => {
 	const shadows = createIconShadows(video, contentName, undefined, budget);
 	let again = 0;
 	const parts = { Button, iconScale: () => () => null, shadows };
-	const restore = installWindowArt(video, { art: false, icons: true }, () => again++, parts);
+	const restore = installWindowArt(video, { art: true }, () => again++, parts);
 	const slot = new Button(sprite());
 	const lined = [];
 	const line = { draw: () => lined.push(1) };
@@ -185,7 +185,7 @@ test("the soft shadow lies under the item, whose enlarged twin is made without i
 		asked.push(rgba);
 		return () => new Uint8Array(w * h * 16);
 	};
-	const choice = { art: false, icons: true };
+	const choice = { art: true };
 	const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows });
 	const slot = new Button(sprite());
 	slot.drawSelf(video);
@@ -195,7 +195,7 @@ test("the soft shadow lies under the item, whose enlarged twin is made without i
 	assert.notEqual(drawn[1], slot.picture);
 	assert.deepEqual(asked, [clean.pixels], "no black in what the network sees");
 	drawn.length = 0;
-	choice.icons = false;
+	choice.art = false;
 	slot.drawSelf(video);
 	assert.deepEqual(drawn, [slot.picture], "the switch gives the original back");
 	restore();
