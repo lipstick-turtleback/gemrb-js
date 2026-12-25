@@ -33,8 +33,8 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 ### Smooth lines and outlines, and a light around friend and foe
 
 - **Sharp text and lines** draws four real pixels for each pixel of the game. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
-- **Finer windows and creatures** redraws the frames, buttons and portraits of every window, and each movement of people and monsters, at twice the size with a small neural network: once, when they are first shown, and then from memory. The original art shows until that is done. Faces, armour and robes get clean shapes, and spears stay whole.
-- **Finer icons and paperdolls** gives items, spells and the figure in the inventory a larger network, the best of the family.
+- **Finer windows and creatures** redraws the frames, buttons and portraits of every window, and each movement of people and monsters, at twice the size with a neural network, the best of the Anime4K family: once, when they are first shown, and then from memory. The original art shows until that is done. Faces, armour and robes get clean shapes, and spears stay whole.
+- **Finer icons and paperdolls** does the same for items, spells and the figure in the inventory.
 - **Outlines** draws a thin dark line around people and monsters, around the figure in the inventory, and around items and spells in their slots.
 - **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. A small neural network trained on 3D graphics, Snapdragon GSR, 5xBRZ and two CRT screens are there too.
 - Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. The outlines of doors and chests show with it. The **Foot circles** are off at first.

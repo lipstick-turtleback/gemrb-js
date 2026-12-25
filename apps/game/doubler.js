@@ -2,12 +2,12 @@
 // time, so that the game keeps its pace (owner request 2026-12-24;
 // docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { LAYERS } from "./shaders/cnn-x2-l.js";
+import { LAYERS } from "./shaders/cnn-x2-ul.js";
 
 /** How far a network looks to each side: a pixel for each layer, and one for the smooth ground. */
 export const REACH = LAYERS.length + 1;
-/** Pixels the graphics card works on for one drawn picture: a whole window takes five of them. */
-const PIXELS_A_PICTURE = 700_000;
+/** Pixels the graphics card takes through one layer for one drawn picture: a whole window takes eight of them. */
+const PIXELS_A_PICTURE = 350_000;
 
 /**
  * A frame's colours on an opaque ground with `border` more pixels around, the colours of its rim
@@ -304,19 +304,14 @@ export function join(colours, mask) {
 	return colours;
 }
 
-const sizeOf = (network) => network.flat(2).length / network.length;
-
 /**
  * The answer starts a picture and gives a function to ask for it, which goes on with the work as far as
  * this drawn picture's share allows. When the network cannot run, `log` hears why, once.
  * @param {{picture: number}} clock a number that is new for each drawn picture (createFrameBudget)
- * @param {{network?: number[][][], create?: Function}} [parts]
+ * @param {{create?: Function}} [parts]
  * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} null: later; undefined: never
  */
-export function createDoubler(log, clock, { network = LAYERS, create = createRunner } = {}) {
-	const reach = network.length + 1;
-	/** A larger network gets through fewer pixels in the same time. */
-	const share = (PIXELS_A_PICTURE * sizeOf(LAYERS)) / sizeOf(network);
+export function createDoubler(log, clock, { create = createRunner } = {}) {
 	let runner = null;
 	let broken = false;
 	let picture = -1;
@@ -332,16 +327,16 @@ export function createDoubler(log, clock, { network = LAYERS, create = createRun
 		}
 	};
 	const may = (pixels) => {
-		if (clock.picture !== picture) [picture, left] = [clock.picture, share];
-		if (left < share && left < pixels) return false; // one that is larger goes alone
+		if (clock.picture !== picture) [picture, left] = [clock.picture, PIXELS_A_PICTURE];
+		if (left < PIXELS_A_PICTURE && left < pixels) return false; // one that is larger goes alone
 		left -= pixels;
 		return true;
 	};
 	const double = (rgba, w, h) => {
 		const jobs = attempt(() => {
-			runner ??= create(network);
+			runner ??= create(LAYERS);
 			if (isOpaque(rgba)) return [runner.begin(rgba, w, h)];
-			const ground = spread(rgba, w, h, 0, reach).pixels;
+			const ground = spread(rgba, w, h, 0).pixels;
 			return [ground, opacity(rgba)].map((pixels) => runner.begin(pixels, w, h));
 		});
 		/** Is every step of it done? */
@@ -370,7 +365,7 @@ export function createDoubler(log, clock, { network = LAYERS, create = createRun
 	/** Get the network ready before the first picture. @returns {boolean} no need to ask again */
 	double.prepare = () =>
 		attempt(() => {
-			runner ??= create(network);
+			runner ??= create(LAYERS);
 			return runner.ready();
 		}) !== false;
 	return double;

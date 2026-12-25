@@ -1,7 +1,6 @@
 // How window art and icons are enlarged (owner requests 2026-12-24 and 2026-12-25; docs/engine/mechanics/presentation/
 // rendering.md § Window art). Runs in the worker (scale-worker.js).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { createDoubler } from "./doubler.js";
 import { createTwinStore, openDisk, remembering } from "./twin-store.js";
 
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
@@ -52,15 +51,13 @@ export function fitting(double) {
 /**
  * By the network, with a memory in the browser.
  * @param {string} name of the kind, for the log and the browser's database
+ * @param {Function} double createDoubler's
  * @param {number} limit bytes in the browser, packed
  */
-export function createWindowScale(name, log, clock, limit, network = undefined) {
-	const double = createDoubler((why) => log(`${name} stay as they are: ${why}`), clock, {
-		network,
-	});
+export function createWindowScale(name, log, double, limit) {
 	const forgets = (why) => log(`enlarged ${name} are not kept in the browser: ${why}`);
 	const store = createTwinStore(() => openDisk(`grb-twins-${name}`), limit, forgets);
-	const scale = remembering(fitting(double), "1", store);
+	const scale = remembering(fitting(double), "2", store);
 	scale.prepare = double.prepare;
 	return scale;
 }

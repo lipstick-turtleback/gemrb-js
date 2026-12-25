@@ -566,3 +566,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - An icon shrunk to its slot has colors of its own and no palette. Copying such a sprite fails in the driver, here as upstream (`SDLSurfaceSprite2D.cpp:253–264` reads the missing palette). Nothing in the game copies one, so the driver stays as it is and the outline reads the pixels without a copy.
 - **2026-12-25 · Pictures are enlarged in a worker (TWINWAIT-1).** [A thread of its own](mechanics/presentation/rendering.md#a-thread-of-its-own)
   - The note that nothing held up the game for more than 4 ms was wrong: it was measured on icons alone. With the finer pictures on for everyone, reading them back made the longest frames of fights and of windows opened for the first time.
+- **2026-12-25 · One network enlarges everything.** Owner's question: why two? The largest of Anime4K is the closest for [windows](mechanics/presentation/rendering.md#window-art), icons and creatures alike.
+  - It had been kept to icons for its cost, which the worker took off the game. Windows, icons and creatures share one copy of it on the graphics card. The smaller network is gone.
+  - The two switches no longer overlap: icons follow theirs alone.

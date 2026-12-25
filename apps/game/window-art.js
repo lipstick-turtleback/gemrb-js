@@ -170,7 +170,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 		() => parts.iconScale ?? createWorkerScale("icons", log),
 	);
 	const twinOf = (sprite) => {
-		if (small.wanted() && icons.has(sprite)) return small.of(sprite);
+		if (icons.has(sprite)) return small.wanted() ? small.of(sprite) : null;
 		const { w, h } = sprite.Frame;
 		return windows.wanted() && w * h <= LARGEST ? windows.of(sprite) : null;
 	};
