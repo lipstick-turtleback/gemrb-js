@@ -7958,7 +7958,13 @@ export class Actor extends Movable {
 			return true;
 		}
 		// added CurrentAction as part of blocking action fixes
-		if (stanceID === IE_ANI.READY && !this.CurrentAction && !this.getNextAction()) {
+		// Port deviation (rule 25; IDLECYCLE-1): the weapons stay up as long as there is a fight
+		if (
+			stanceID === IE_ANI.READY &&
+			!this.CurrentAction &&
+			!this.getNextAction() &&
+			!this.services.game?.combatCounter
+		) {
 			this.setStance(IE_ANI.AWAKE);
 			return true;
 		}
@@ -10870,7 +10876,13 @@ export class Actor extends Movable {
 			return;
 		}
 		const first = anim[0].first;
-		if (first.endReached) {
+		// Port deviation (rule 25; IDLECYCLE-1): Animation::NextFrame has no end for a movement that loops (Animation.cpp:116),
+		// and the two that HandleActorStance leaves for another, AWAKE and READY, both loop. So upstream nobody but the party
+		// looks around, and whoever stood ready for a fight does so for ever.
+		const stance = this.getStance?.();
+		const circled = first.looped && (stance === IE_ANI.AWAKE || stance === IE_ANI.READY);
+		first.looped = false;
+		if (first.endReached || circled) {
 			// possible stance change
 			if (this.handleActorStance()) {
 				// restart animation for next time it is needed

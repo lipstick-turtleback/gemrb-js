@@ -84,6 +84,7 @@ export class Animation {
 		this.starttime = 0; // Animation.h:77
 		this.lastTime = 0; // Animation.h:78
 		this.endReached = false; // Animation.h:37
+		this.looped = false; // Port addition (IDLECYCLE-1): it began anew since someone asked
 		this.frameIdx = 0; // Animation.h:38
 		this.pos = null; // Animation.h:39 (Point)
 		this.fps = ANI_DEFAULT_FRAMERATE; // Animation.h:40
@@ -119,6 +120,7 @@ export class Animation {
 		if (index < this.getFrameCount()) this.frameIdx = index;
 		this.starttime = 0;
 		this.endReached = false;
+		this.looped = false;
 	}
 
 	/** GetCurrentFrameIndex (Animation.cpp:43–48). */
@@ -185,6 +187,7 @@ export class Animation {
 				} else {
 					this.frameIdx %= this.getFrameCount();
 					this.endReached = false; // looping, there is no end
+					this.looped = true;
 				}
 			} else {
 				this.frameIdx = 0;
