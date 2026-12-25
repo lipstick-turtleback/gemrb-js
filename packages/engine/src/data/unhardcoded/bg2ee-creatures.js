@@ -50,6 +50,9 @@ const ROWS = Object.freeze([
 	// the old art of the solar and the planetar has a black haze painted around it
 	"0x7F3B     MSOG       MSOG       MSOG       MSOG       4          2          1          *",
 	"0x7F3C     MASG       MASG       MASG       MASG       4          2          1          *",
+	// a ghast had the red palette of the row before it (GHAST-1)
+	"0x7701     MGHL       MGHL       MGHL       MGHL       14         2          RE         *",
+	"0x7702     MGHL       MGHL       MGHL       MGHL       14         2          GA         *",
 	"0x7604     MSPI       MSPI       MSPI       MSPI       14         2          WA         *",
 	"0x7802     MSLI       MSLI       MSLI       MSLI       14         2          BL         *",
 	"0x7F3F     MFIG       MFIG       MFIG       MFIG       4          3          G1         *",

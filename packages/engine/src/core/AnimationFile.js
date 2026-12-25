@@ -51,6 +51,39 @@ export function readAnimationSounds(text, exists) {
 	return sounds;
 }
 
+/** The names and numbers behind a key, which stand in the same order. */
+const list = (text, key) =>
+	(text.match(new RegExp(`^[ \t]*${key}[ \t]*=([^\r\n]*)`, "im"))?.[1] ?? "")
+		.split(",")
+		.map((entry) => entry.trim());
+
+/**
+ * Port addition (rule 25; SOUNDFRAME-1): the sounds that do not start with their movement but at a later picture of it.
+ * @param {string} text the INI file
+ * @returns {Map<string, number>} the number of the picture, by slot and sound: "attack:red01"
+ */
+export function readSoundFrames(text) {
+	const late = new Map();
+	for (const slot of [...SLOTS, "fall"]) {
+		const names = list(text, slot);
+		for (const [i, entry] of list(text, `${slot}_frame`).entries()) {
+			const frame = Number.parseInt(entry, 10);
+			if (names[i] && frame > 0) late.set(`${slot}:${names[i].toLowerCase()}`, frame);
+		}
+	}
+	return late;
+}
+
+/**
+ * Port addition (rule 25; FALLSOUND-1): the sounds of the body as it hits the ground, one of which is picked at random.
+ * @param {string} text the INI file
+ * @param {(ref: string) => boolean} exists whether the game has this sound
+ * @returns {string[]} empty for none
+ */
+export function readFall(text, exists) {
+	return list(text, "fall").filter((name) => name && !SILENCE.test(name) && exists(name));
+}
+
 /** The letters that may follow the name of a step: WAL_30, WAL_30A and so on (Actor.cpp:4700, 'a'-'g'). */
 const STEP_LETTERS = "ABCDEFG";
 

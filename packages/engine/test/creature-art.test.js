@@ -57,6 +57,11 @@ test("CREATUREART-1: creatures get the art the game names for them", () => {
 	assert.equal(row(0x6403)[7], "0", "a skeleton is colored");
 	assert.equal(row(0x1300)[7], "1", "Demogorgon is not");
 	assert.deepEqual([row(0x7f41)[1], row(0x7f41)[7]], ["MDJL", "E1"]);
+	assert.deepEqual(
+		[row(0x7701)[7], row(0x7702)[7]],
+		["RE", "GA"],
+		"GHAST-1: a ghast is no revenant",
+	);
 	assert.equal(row(0x8000)[7], "0", "a gnoll's art is marked for coloring");
 	// numbers past the new rows still find the rows they had
 	for (const id of [0x7f44, 0x7f56, 0x7f61])

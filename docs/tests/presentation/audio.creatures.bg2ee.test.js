@@ -40,6 +40,16 @@ test("stock BG2:EE gives each creature the sounds of its animation file", {
 	// the art's table belongs to another creature
 	assert.deepEqual(voice("WOLFVA01", Verbal.Die), ["vwolf09"], "a vampiric wolf is no dread wolf");
 
+	// FALLSOUND-1: and the sound of the body on the ground
+	const fall = (creature) => gameData.getCreature(creature).getAnimationFile().fall;
+	assert.deepEqual(fall("CHARBASE"), ["fal_02b"]);
+	assert.deepEqual(fall("BIRD"), [], "a bird makes none");
+	assert.equal(
+		gameData.getCreature("DRAGRED").getAnimationFile().frames.get("attack:red01"),
+		2,
+		"SOUNDFRAME-1",
+	);
+
 	// CIRCLE-1: the same files give the circle in pixels and the size of the ground
 	const place = (creature) => {
 		const actor = gameData.getCreature(creature);

@@ -24,7 +24,13 @@ import { SClassID } from "../includes/SClassID.js";
 import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
-import { readAnimationLook, readAnimationSounds, readFootsteps } from "./AnimationFile.js";
+import {
+	readAnimationLook,
+	readAnimationSounds,
+	readFall,
+	readFootsteps,
+	readSoundFrames,
+} from "./AnimationFile.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
@@ -1708,7 +1714,7 @@ export class GameData {
 	 * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): what the INI file of an animation says.
 	 * @param {number} id the animation, IE_ANIMATION_ID
 	 * @returns {{sounds: Map<string, string[]> | null, steps: {sound: string | null, count: number, ticks: number},
-	 * look: import("./AnimationFile.js").AnimationLook} | null}
+	 * fall: string[], frames: Map<string, number>, look: import("./AnimationFile.js").AnimationLook} | null}
 	 * null when the game has no such file
 	 */
 	getAnimationFile(id) {
@@ -1726,6 +1732,8 @@ export class GameData {
 				known = {
 					sounds: readAnimationSounds(text, exists),
 					steps: readFootsteps(text, exists),
+					fall: readFall(text, exists),
+					frames: readSoundFrames(text),
 					look: readAnimationLook(text),
 				};
 			} else

@@ -6,7 +6,9 @@ import test from "node:test";
 import {
 	readAnimationLook,
 	readAnimationSounds,
+	readFall,
 	readFootsteps,
+	readSoundFrames,
 } from "../src/core/AnimationFile.js";
 import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
@@ -315,4 +317,94 @@ test("CIRCLE-1: the file gives a creature its circle and its ground", () => {
 		],
 		"24 pixels to each side, not 16",
 	);
+});
+
+test("SOUNDFRAME-1, FALLSOUND-1: the file names the sounds of a fall, and the picture for each late sound", () => {
+	const text =
+		"[sounds]\r\nattack=red01,blank\r\nattack_frame=2,0\r\nfall=bf_md01a, BF_MD02A,blank\r\nfall_frame=8, 9,9";
+	assert.deepEqual(
+		[...readSoundFrames(text)].filter(([name]) => !name.endsWith("blank")),
+		[
+			["attack:red01", 2],
+			["fall:bf_md01a", 8],
+			["fall:bf_md02a", 9],
+		],
+	);
+	assert.deepEqual(
+		readFall(text, (ref) => ref !== "bf_md01a"),
+		["BF_MD02A"],
+	);
+	for (const none of ["fall=blank\nfall_frame=0", "fall=\nfall_frame=0", "die=x"]) {
+		assert.deepEqual(
+			readFall(none, () => true),
+			[],
+		);
+		assert.equal(readSoundFrames(none).size, 0);
+	}
+});
+
+/** A wyvern of that many pictures a movement, whose sounds wait for a picture. */
+function mover({ pictures = 8, fall = [], frames = {}, stance = IE_ANI.AWAKE }) {
+	const { a, played } = wyvern();
+	const animation = { at: -1, getFrameCount: () => pictures };
+	animation.getCurrentFrameIndex = () => animation.at;
+	animation.nextFrame = () => {
+		animation.at = Math.min(animation.at + 1, pictures - 1);
+	};
+	const change = (next) => {
+		stance = next;
+		animation.at = -1;
+	};
+	a.getStance = () => stance;
+	a.setStance = change;
+	a.getAnims = () => ({
+		ResRefBase: "MWYV",
+		getAnimation: () => [animation],
+		getTotalPartCount: () => 1,
+	});
+	a.immobile = () => false;
+	const file = a.getAnimationFile();
+	a.getAnimationFile = () => ({ ...file, fall, frames: new Map(Object.entries(frames)) });
+	/** The pictures, counted from now, that came with this sound. */
+	const heard = (sound) => {
+		const when = [];
+		for (let i = 0; i < 12; i++) {
+			const before = played.length;
+			a.advanceAnimations();
+			if (played.slice(before).includes(sound)) when.push(i);
+		}
+		return when;
+	};
+	return { a, played, change, heard };
+}
+
+test("FALLSOUND-1: a dying creature hits the ground with a sound, once and at that picture", () => {
+	const dying = (frame, pictures) => {
+		const { a, played, heard } = mover({
+			pictures,
+			fall: ["thud"],
+			frames: { "fall:thud": frame },
+		});
+		a.advanceAnimations();
+		assert.deepEqual(played, [], "nothing while it stands");
+		a.die(null);
+		return [played.includes("thud"), heard("thud")];
+	};
+	assert.deepEqual(dying(0, 8), [true, []], "at once");
+	assert.deepEqual(dying(5, 8), [false, [5]]);
+	assert.deepEqual(dying(17, 8), [false, [7]], "with the last picture when the fall is shorter");
+});
+
+test("SOUNDFRAME-1: an attack sounds at its picture, and not when it was broken off", () => {
+	const strike = () => {
+		const m = mover({ stance: IE_ANI.ATTACK_SLASH, frames: { "attack_slash:wyv05": 2 } });
+		m.a.playSwingSound({ itemtype: 0 });
+		assert.equal(m.played.includes("wyv05"), false);
+		return m;
+	};
+	assert.deepEqual(strike().heard("wyv05"), [2]);
+	const broken = strike();
+	broken.a.advanceAnimations();
+	broken.change(IE_ANI.READY);
+	assert.deepEqual(broken.heard("wyv05"), []);
 });

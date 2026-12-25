@@ -1561,6 +1561,8 @@ export class Actor extends Movable {
 		this.LastDamage = 0;
 		this.BackstabResRef = "*";
 		this.currentStance = { anim: [], shadow: [] };
+		/** @type {{sound: string, channel: number, frame: number, stance: number} | null} it waits for its picture (SOUNDFRAME-1) */
+		this.lateSound = null;
 		this.playedCommandSound = false;
 		this.AttackStance = 0;
 		this.attackProjectile = null;
@@ -5092,6 +5094,10 @@ export class Actor extends Movable {
 			chunkActor(this);
 		} else if (this.getStance() !== IE_ANI.DIE) {
 			this.setStance(IE_ANI.DIE);
+			// Port addition (rule 25; FALLSOUND-1): upstream's bodies fall in silence
+			const falls = this.getAnimationFile()?.fall ?? [];
+			if (falls.length)
+				this.playAtPicture(falls[RAND(0, falls.length - 1)], "fall", SFXChannel.HITS);
 		}
 		this.BaseStats[IE.IE_GENERAL] = IE.GEN_DEAD;
 		this.addTrigger(new TriggerEntry(TRIGGER.die));
@@ -5386,6 +5392,29 @@ export class Actor extends Movable {
 		this.vfxQueue.splice(lo, 0, vvc);
 	}
 
+	/**
+	 * Port addition (rule 25; SOUNDFRAME-1): plays a sound of the movement that has just begun, at the picture that the
+	 * file of the animation names. One can wait; a new movement brings its own.
+	 */
+	playAtPicture(sound, slot, channel) {
+		const frame = this.getAnimationFile()?.frames?.get(`${slot}:${sound.toLowerCase()}`) ?? 0;
+		if (frame) this.lateSound = { sound, channel, frame, stance: this.getStance() };
+		else this.services.playSound?.(sound, this.Pos, AudioPreset.SPATIAL, channel);
+	}
+
+	#makeLateSound(stance, animation) {
+		const { sound, channel, frame, stance: begun } = this.lateSound;
+		if (stance === begun && animation) {
+			// a shorter movement makes it with its last picture
+			const last = animation.getFrameCount() - 1;
+			if (animation.getCurrentFrameIndex() < Math.min(frame, last)) return;
+		}
+		this.lateSound = null;
+		// a blow that was broken off makes none, but whoever dies does reach the ground
+		if (stance === begun || begun === IE_ANI.DIE)
+			this.services.playSound?.(sound, this.Pos, AudioPreset.SPATIAL, channel);
+	}
+
 	/** AdvanceAnimations (Actor.cpp:8402–8473) — verified, unit-tested (r1572-actor-advanceanimations.test.js). */
 	advanceAnimations() {
 		const anims = this.getAnims?.();
@@ -5427,6 +5456,7 @@ export class Actor extends Movable {
 			first?.nextFrame?.();
 			firstShadow?.nextFrame?.();
 		}
+		if (this.lateSound) this.#makeLateSound(stanceID, first);
 		// update all other animation parts, in sync with the first part
 		for (let i = 1; i < this.currentStance.anim.length; i++) {
 			this.currentStance.anim[i].first?.getSyncedNextFrame?.(first);
@@ -6532,7 +6562,13 @@ export class Actor extends Movable {
 		// Port deviation (rule 25; BLURTRAIL-1): upstream draws the figure and its three copies equally faint
 		// (trans = 160, Actor.cpp:8696–8700), so that nobody can tell who stands there, or that he fades. The
 		// figure stays readable here, and each copy is fainter than the one before.
-		else if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
+		else {
+			// Port deviation (rule 25; INVISPULSE-1): the invisible whom one may see pulse between 160 and 240
+			// (FXOpcodes.cpp:1782–1797), where they cannot be seen, and stay so while the game is paused.
+			if (State & (this.svc().stateInvisible | IE.STATE_INVIS2) && trans <= 240)
+				trans = Math.trunc((trans * 5) / 8);
+			if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
+		}
 		let t = new Color(tint.r, tint.g, tint.b, 255 - trans);
 		// Port addition (ANIMLOOK-1): fire and celestials shine by themselves
 		if (look?.lightSource) t = new Color(255, 255, 255, t.a);
@@ -9145,7 +9181,7 @@ export class Actor extends Movable {
 		if (!this.getAnimationSounds(SWING_VERBALS.get(stance))?.length) {
 			this.getSoundFrom2DA(sound, Verbal.Attack0);
 			// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
-			this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
+			this.playAtPicture(sound.ref, "attack", SFXChannel.SWINGS);
 		}
 		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const vb = SWING_VERBALS.get(stance) ?? Verbal.count;
@@ -9167,7 +9203,7 @@ export class Actor extends Movable {
 			const sound2 = { ref: "" };
 			this.getSoundFromFile(sound2, vb);
 			if (sound.ref !== sound2.ref)
-				this.services.playSound?.(sound2.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS); // :4972
+				this.playAtPicture(sound2.ref, ANIMATION_SOUND_SLOTS[vb], SFXChannel.SWINGS); // :4972
 		}
 		// finally actual swing sounds (Actor.cpp:4978–4986)
 		const itemType = wi.itemtype;

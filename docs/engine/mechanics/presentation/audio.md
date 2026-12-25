@@ -316,7 +316,7 @@ Names of files the game does not have are left out. Where a slot has no other na
 the name of their art, among them skeletons, worgs, hell hounds, slimes, wyverns, minotaurs and some trolls. 66 more had some sounds of another
 creature: all spiders those of the giant spider, for one. Each attack slot belongs to one movement, so a swing plays that one,
 and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4934–4973`). The file
-also names the frame at which each sound starts (0 to 17, mostly 0); the port starts them all with the movement. Icewind Dale keeps the
+also names the picture at which each sound starts (SOUNDFRAME-1, below). Icewind Dale keeps the
 sounds of all creatures in one file and is not changed. Tests:
 [`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js),
 [`audio.creatures.bg2ee.test.js`](../../../tests/presentation/audio.creatures.bg2ee.test.js).
@@ -324,6 +324,19 @@ sounds of all creatures in one file and is not changed. Tests:
 **A creature dies with its sound.** Port deviation (rule 25; DEATHSOUND-1): upstream plays the death sound of these files only
 for a creature that also has a line to speak (`core/Scriptable/Actor.cpp:5625`), so most monsters died in silence. Every other place asks
 the opposite (`core/Scriptable/Actor.cpp:3786`, `:3800`, `:4121`), and so does the port.
+
+**A body hits the ground.** Port addition (rule 25; FALLSOUND-1). The slot `fall` of the same file names the sounds of a falling
+body. BG2:EE has `FAL_01B` to `FAL_03B` for
+people and most monsters, and nothing in upstream plays them, so bodies fell in silence. The port plays one when a creature dies and is not
+torn to pieces. About a hundred animations name only files
+that BG2:EE lacks (`bf_md01`), and ghosts have `blank`; these stay silent. Whether the original also plays it for a creature that falls
+asleep is not known, so the port does not.
+
+**A sound waits for its picture.** Port addition (rule 25; SOUNDFRAME-1). Beside every slot stands a second list, such as `attack_frame`, with
+the picture of the movement at which each sound starts. Most are 0. Dragons, elementals, ghouls, mist and others roar at the third picture
+of their attack, abishai at the sixth or seventh, and the bodies of the undead from Icewind Dale hit the ground at pictures 5 to 18. `Actor.playAtPicture` keeps
+the one sound that waits and `advanceAnimations` plays it, with the last picture when the movement is shorter. An attack that is
+broken off makes none. Only attacks and falls have such numbers for sounds that BG2:EE has.
 
 **The 2DA** has the name of the animation's art, or of its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
 name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
