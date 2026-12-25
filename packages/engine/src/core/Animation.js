@@ -67,6 +67,9 @@ export function setAnimationClock(fn) {
  */
 let animationFreezeProbe = () => false;
 
+/** Does the pause hold everything that moves in the world? */
+export const isAnimationFrozen = () => Boolean(animationFreezeProbe());
+
 /** Install the IsFreezed query Animation::NextFrame/LastFrame read (port DI seam). */
 export function setAnimationFreezeProbe(fn) {
 	animationFreezeProbe = fn ?? (() => false);

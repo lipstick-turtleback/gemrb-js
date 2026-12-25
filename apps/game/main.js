@@ -155,6 +155,7 @@ import { createSDL } from "@grb/sdl";
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
 
+import { createWebFilms } from "@grb/platform-web/area-film";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -599,6 +600,11 @@ async function boot(gameFilesystem, label, source = {}) {
 				languagePath: () => eng.config.GameLanguagePath,
 				readArchived: (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
 			},
+		),
+		openAreaFilm: createWebFilms(
+			(ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID),
+			document,
+			keyboard.signal,
 		),
 		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,

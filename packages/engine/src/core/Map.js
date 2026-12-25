@@ -2023,6 +2023,7 @@ export class AreaMap extends Scriptable {
 				// so a Palette-flagged animation drew without its palette (CHU-98).
 				getPalette: (ref) => this.services.gameData?.getPalette?.(ref) ?? null,
 				timeStruct: src.timeStruct,
+				films: this.services.films,
 			});
 		}
 		if (this.services.useAsLibrary) {
@@ -2422,13 +2423,16 @@ export class AreaMap extends Scriptable {
 			return r.animation;
 		};
 		const drawAreaAnimation = (anim) => {
+			if (anim.isFilm && !anim.drawingRegion().intersectsRegion(viewport)) return nextAnim(); // it can rest
 			let flags =
 				this.setDrawingStencilForAreaAnimation(anim, viewport) |
 				BlitFlags.COLOR_MOD |
 				BlitFlags.BLENDED;
 			if (timestop) flags |= BlitFlags.GREY;
 			let tint = new Color(0xff, 0xff, 0xff, 0xff);
-			if (anim.flags & AreaAnimationFlags.NoShadow) tint = this.getLighting(anim.Pos);
+			// a film has a picture for the day and one for the night (AREAFILM-1)
+			if (anim.flags & AreaAnimationFlags.NoShadow && !anim.isFilm)
+				tint = this.getLighting(anim.Pos);
 			({ tint, flags } = game.applyGlobalTint(tint, flags));
 			anim.draw(viewport, tint, flags);
 			anim.update(masterAreaAnimation);
@@ -2745,13 +2749,18 @@ export class AreaMap extends Scriptable {
 		const bbox = toRegion(anim.drawingRegion());
 		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;
 		const p = new Point(anim.Pos.x, anim.Pos.y + anim.height);
+		// a film is placed by its upper left corner; it stands on the middle of its lower edge (AREAFILM-1)
+		if (anim.isFilm) [p.x, p.y] = [bbox.x + (bbox.w >> 1), bbox.y + bbox.h];
 		const walls = this.wallsIntersectingRegion(bbox, false, p);
 		this.setDrawingStencilForObject(anim, bbox, walls, vp.origin);
 		if (walls.first.length === 0) return BlitFlags.NONE; // not behind a wall
 		// Deviation (owner product call, 2026-11-18; decisions.md): animated map parts always
 		// draw over the static art, so WF_COVERANIMS walls do not hide them. Upstream returns
 		// STENCIL_GREEN here unless the animation has NoWall.
-		if (this.services.honourCoverAnims) {
+		if (
+			this.services.honourCoverAnims ||
+			(anim.isFilm && anim.flags & AreaAnimationFlags.Stenciled)
+		) {
 			return anim.flags & AreaAnimationFlags.NoWall ? BlitFlags.NONE : BlitFlags.STENCIL_GREEN;
 		}
 		return BlitFlags.NONE;
@@ -3001,6 +3010,8 @@ export class AreaMap extends Scriptable {
 			// check drawing-region vertices (and midpoints for big ones) to avoid sudden appearances
 			let visible = false;
 			const bbox = a.drawingRegion?.();
+			// Port addition (AREAFILM-1): a river is longer than what is explored; the fog is drawn over it
+			if (a.isFilm) return { animation: a, iter: i };
 			if (bbox) {
 				const verts = [
 					bbox.origin,

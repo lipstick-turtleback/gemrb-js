@@ -108,7 +108,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2340`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2341`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
@@ -146,6 +146,12 @@ window state. A missing behaviour is fixed in the proxy, never in the driver.
 The canvas-2D and Pixi drivers that once implemented this native half directly, with a
 host-written input path of their own, were retired in r2324
 ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
+
+### area films (optional)
+
+`openAreaFilm(ref) → { read(moving) → { width, height, pixels } | null, close() } | null`: a repeating WBM film of an area. `read` gives each new
+picture once, as RGBA, and lets the film stand while `moving` is false. A host without a decoder leaves it out, and such water stays dry. The browser's is
+`@grb/platform-web/area-film`. See [map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1).
 
 ### audio
 

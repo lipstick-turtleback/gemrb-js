@@ -45,6 +45,23 @@
 			]
 		},
 		{
+			"id": "wild-forest-river",
+			"group": "Places",
+			"title": "The Wild Forest: two rivers meet, and the water moves",
+			"scenario": "wild-forest",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
 			"id": "docks-at-night",
 			"group": "Places",
 			"title": "The Docks at night: animated water, torchlight on the walls and the party",

@@ -586,6 +586,11 @@ export class Video extends Plugin {
 		this.#host("blitVideoBufferScaled", buf, src, dst, flags, tint);
 	}
 
+	/** Port addition (AREAFILM-1): the sprite `scale` times as large, from the corner of `dst` and cut to it. */
+	blitSpriteScaled(spr, scale, dst, flags, tint = NO_TINT) {
+		this.#host("blitSpriteScaled", spr, scale, dst, flags, tint);
+	}
+
 	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested (batch52-video.test.js). */
 	blitVideoBufferFully(buf, flags, tint = NO_TINT) {
 		this.#host("blitVideoBufferFully", buf, flags, tint);

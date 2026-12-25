@@ -20,6 +20,10 @@ Edition in a browser. Nothing is retouched.
 
 ![The same place at night, with its night artwork and lamps](promenade-at-night.webp)
 
+**The Wild Forest: two rivers meet, and the water moves**
+
+![The Wild Forest: two rivers meet, and the water moves](wild-forest-river.webp)
+
 **The Docks at night: animated water, torchlight on the walls and the party**
 
 ![The Docks at night: animated water, torchlight on the walls and the party](docks-at-night.webp)

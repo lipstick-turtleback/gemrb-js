@@ -14,6 +14,7 @@
 		"./save-filesystem": "./src/save-filesystem.js",
 		"./zip": "./src/zip.js",
 		"./video": "./src/video.js",
+		"./area-film": "./src/area-film.js",
 		"./time": "./src/time.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",
 		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js",

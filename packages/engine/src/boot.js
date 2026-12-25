@@ -18,6 +18,7 @@
 // still described one).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { AreaFilms } from "./core/AreaFilm.js";
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
 import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
 import {
@@ -2934,6 +2935,7 @@ export async function bootEngine({
 	config = {},
 	video,
 	makeMoviePlayer,
+	openAreaFilm,
 	audio,
 	input,
 	time,
@@ -3072,6 +3074,10 @@ export async function bootEngine({
 	});
 	// The feature table is read lazily: bootEngine fills the canonical store below, and a host may
 	// inject `hasFeature`, so the cache asks at decode time rather than at construction.
+	// Port addition (AREAFILM-1): the films of the Enhanced Edition areas, where the host can decode them
+	const areaFilms =
+		openAreaFilm &&
+		new AreaFilms(openAreaFilm, (ref) => scheduler.hasSync(ref, SClassID.IE_WBM_CLASS_ID));
 	const cache = createResourceCache(scheduler, {
 		logger,
 		compression,
@@ -5660,6 +5666,7 @@ export async function bootEngine({
 					getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 					// Particles::SetBitmap's new CharAnimations(FragAnimID, 0) (Particles.cpp:79)
 					createCharAnimations: charAnimationsFactory,
+					films: areaFilms, // AREAFILM-1
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:53)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,

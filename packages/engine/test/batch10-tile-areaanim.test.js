@@ -172,7 +172,7 @@ test("Draw applies transparency and dispatches to the video driver (AreaAnimatio
 	assert.ok(blits[0][3] & BlitFlags.ALPHA_MOD);
 });
 
-test("copyFrom copies fields, resets unknown48, re-inits (AreaAnimation.cpp:17–44)", () => {
+test("copyFrom copies fields and re-inits (AreaAnimation.cpp:17–44)", () => {
 	const opts = { getFactoryResource: () => makeFactory() };
 	const src = new AreaAnimation(null, opts);
 	src.BAM = "ANIM";
@@ -184,7 +184,7 @@ test("copyFrom copies fields, resets unknown48, re-inits (AreaAnimation.cpp:17�
 	const dst = new AreaAnimation(src, opts);
 	assert.equal(dst.BAM, "ANIM");
 	assert.equal(dst.height, 30);
-	assert.equal(dst.unknown48, 0, "unknown48 reset");
+	assert.equal(dst.unknown48, 99, "AREAFILM-1: the size of a film goes into the next save");
 	// Upstream quirk kept: operator= copies animation, then InitAnimation's
 	// non-AllCycles branch push_backs without clearing → 1 copied + 1 appended.
 	assert.equal(dst.animation.length, 2, "copied piece + re-init appended piece");

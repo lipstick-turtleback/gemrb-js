@@ -107,6 +107,13 @@ export const SAVE_RECIPE_GROUPS = {
 		},
 		{ id: "umar-hills", about: "Umar Hills: forest, wide area", area: "AR1100", party: FIVE },
 		{
+			id: "wild-forest",
+			about: "the Wild Forest: a river, a waterfall and mist, which are films",
+			area: "OH6000",
+			at: [3640, 440],
+			party: FIVE,
+		},
+		{
 			id: "trademeet",
 			about: "Trademeet: 98 creatures, many scripts",
 			area: "AR2000",

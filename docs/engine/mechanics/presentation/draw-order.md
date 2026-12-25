@@ -174,19 +174,19 @@ Magi was gone for half of the time, and for good when the game was paused then. 
   immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
   wall-time (`GetMilliseconds`) — animation advances even while scripts are
   frozen, which is why the port reads the same wall clock through the
-  `getMilliseconds` time seam (`core/Animation.js:48–81`), not sim ticks.
+  `getMilliseconds` time seam (`core/Animation.js:48–84`), not sim ticks.
 
 ## Mapping to GemRB.js (engine-owned since 2026-11-19)
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
 `@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls
-`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1868`) — the whole
+`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1874`) — the whole
 control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —
 into a driver buffer the size of the visible world rect, then scales that buffer onto the
 canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePercent`,
-`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1094–1111`),
+`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1100–1117`),
 it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
@@ -202,7 +202,7 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 
 No interim drawing seams remain: actors draw through the engine since milestone 3 and
 terrain since milestone 4 (2026-11-20), and the overhead strings by the same `drawMap`
-pass (`apps/game/main.js:1888–1890` records the retired DOM label stand-in). The host
+pass (`apps/game/main.js:1894–1896` records the retired DOM label stand-in). The host
 scales the world buffer and lets `WindowManager.drawWindows` composite the CHU windows
 into the same driver; it draws no world art and no text of its own.
 
@@ -279,9 +279,9 @@ box whose top edge sits `heightOffset` above the anchor point:
 `heightOffset = circleSize × 50` for an actor and a flat 100 for every other
 scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
-(`core/Map.js:2810`) walks info points, containers, doors and actors and calls
+(`core/Map.js:2819`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
-retired (`apps/game/main.js:1888–1890`). Tab's HP-ratio/name fill is
+retired (`apps/game/main.js:1894–1896`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:770–784`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6484`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
@@ -301,7 +301,7 @@ none. Attack results and roll math remain in the game log
 
 `Actor::Draw` (`Actor.cpp:8670–8848`) supplies the same body draw path for
 party and NPC actors, and both reach it through `Map.drawMap`'s one feet-Y
-sorted painter pass (`Map.js:2433–2531`). Facing, READY/WALK stance selection
+sorted painter pass (`Map.js:2437–2535`). Facing, READY/WALK stance selection
 and the BAM hotspot come from `Actor.draw`'s own frame choice; the port has no
 separate party-body path, and no host-side sprite pass.
 
@@ -350,7 +350,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
-  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2721`), which only
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2725`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,
