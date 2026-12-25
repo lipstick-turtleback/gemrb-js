@@ -152,6 +152,15 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `createStreamable(config, minQueueSize)` passes the size through. The web
   device pulls those bytes synchronously from the mixer, so the host never
   blocks a game frame.
+- **Output rate:** Port deviation (rule 25; MIXRATE-1): upstream opens the mixer at 22050 Hz (`SDLAudio.cpp:336`). Most sounds of BG2:EE have that
+  rate, but the voices the Enhanced Edition added have 24000 Hz, and 86 of its 546 pieces of music 44100 or 48000 Hz. The port opens 44100 Hz with a
+  buffer and a ring of the same length in time.
+- **Speed of music:** Port deviation (rule 25; MUSICSPEED-1): `Feed` takes every piece for 22050 Hz (`SDLAudio.cpp:233`), so those 86 played at half
+  their speed, an octave too low: all of the Black Pits, the themes of Neera, Rasaad and Hexxat, and the music of the areas that were added. The port
+  converts from the rate of the piece, and one `SDL_AudioStream` for all chunks leaves no seam between them.
+- **In-between samples:** SDL makes them with a windowed-sinc filter (`SDL_audiocvt.c`); `@grb/sdl` drew straight lines, which adds false high
+  tones and dulls the true ones. It now has such a filter too: 12 samples to each side, a Kaiser window, 0.94 of the band (RESAMPLE-1). It costs 2.5 ms
+  for a second of sound.
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
 RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
@@ -236,7 +245,7 @@ It is recorded here so nobody re-plans the same items.
   upstream decodes on its audio thread, the port on the calling frame. There is no async
   host decode. Port deviation (rule 25; GRADUAL-1): a sound longer than about a quarter of a second is decoded and converted a tenth of a second
   at a time (`plugins/SDLAudio/GradualSound.js`), when the mixer is about to play that part (`Mix_Chunk.fill` in `@grb/sdl`). As a whole the chant of a
-  spell took up to 17 ms, more than a frame. The parts end where both sample rates have a whole sample, so the result is the same to the last bit but one.
+  spell took up to 17 ms, more than a frame. One `SDL_AudioStream` converts all parts, so the result is the same.
 
 ## Records voice picker
 
@@ -269,8 +278,6 @@ headless run cannot prove, and it is deliberately not faked here:
   free their channels, AUTOPLAY-1;
   the `resume()` hook) and that the `ScriptProcessorNode` pulls the mixer's
   bytes at the device rate;
-- that 22050 Hz avoids the fractional-frame misalignment the file's header
-  describes at other rates;
 - that a real `Mix_SetPosition` pan sounds where the angle says it should, or
   that a 1000 ms fade is audible;
 - that the reference hardware's channel count matches `Mix_QuerySpec`, which is

@@ -42,7 +42,7 @@ function outputBuffer(frames, channels) {
 	return { length: frames, getChannelData: (c) => data[c], data };
 }
 
-test("the context runs at SDLAudio's 22050 Hz and the owner's 25% volume", () => {
+test("the context runs at SDLAudio's 44100 Hz and the owner's 25% volume", () => {
 	const { Ctx, made } = stubContext();
 	const out = createSDLAudio({ AudioContext: Ctx, log: () => {} });
 	assert.equal(made.ctxOptions.sampleRate, SDL_AUDIO_RATE);
@@ -59,14 +59,14 @@ test("Mix_OpenAudio opens a ScriptProcessorNode that pulls the mixer (S16 → fl
 	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
 	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
-	assert.equal(SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024), 0);
+	assert.equal(SDL.Mix_OpenAudio(44100, SDL.MIX_DEFAULT_FORMAT, 2, 2048), 0);
 	const node = made.processors[0];
-	assert.equal(node.size, 1024);
+	assert.equal(node.size, 2048);
 	assert.equal(node.outputs, 2);
 	const pcm = new Int16Array([16384, -16384]);
 	const chunk = SDL.Mix_QuickLoad_RAW(new Uint8Array(pcm.buffer), 4);
 	SDL.Mix_PlayChannel(-1, chunk, -1);
-	const buf = outputBuffer(1024, 2);
+	const buf = outputBuffer(2048, 2);
 	node.onaudioprocess({ outputBuffer: buf });
 	assert.equal(buf.data[0][0], 0.5);
 	assert.equal(buf.data[1][0], -0.5);
@@ -80,14 +80,14 @@ test("sounds end while the browser still blocks audio, and the real output takes
 	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
 	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
-	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
+	SDL.Mix_OpenAudio(44100, SDL.MIX_DEFAULT_FORMAT, 2, 2048);
 	const play = () => SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
 	play();
 	assert.equal(SDL.Mix_Playing(0), 1);
 	t.mock.timers.tick(200);
 	assert.equal(SDL.Mix_Playing(0), 0, "the sound ended unheard");
 
-	made.processors[0].onaudioprocess({ outputBuffer: outputBuffer(1024, 2) });
+	made.processors[0].onaudioprocess({ outputBuffer: outputBuffer(2048, 2) });
 	play();
 	t.mock.timers.tick(200);
 	assert.equal(SDL.Mix_Playing(0), 1, "only the real output advances it now");
@@ -100,22 +100,22 @@ test("closing blocked audio stops the timer", (t) => {
 	const audio = createSDLAudio({ AudioContext: Ctx, log: () => {} });
 	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
-	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
+	SDL.Mix_OpenAudio(44100, SDL.MIX_DEFAULT_FORMAT, 2, 2048);
 	SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
 	audio.close();
 	t.mock.timers.tick(1000);
 	assert.equal(SDL.Mix_Playing(0), 1, "nothing pulls a closed output");
 });
 
-test("a browser that refuses 22050 Hz falls back to its default rate; SDL converts", () => {
+test("a browser that refuses 44100 Hz falls back to its default rate; SDL converts", () => {
 	const { Ctx } = stubContext({ refuseRate: true });
 	const logs = [];
 	const audio = createSDLAudio({ AudioContext: Ctx, log: (lvl, msg) => logs.push([lvl, msg]) });
 	const { SDL } = audio;
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
-	SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024);
+	SDL.Mix_OpenAudio(44100, SDL.MIX_DEFAULT_FORMAT, 2, 2048);
 	assert.equal(SDL.Mix_QuerySpec().frequency, 48000);
-	assert.ok(logs.some(([lvl, msg]) => lvl === "warning" && /22050/.test(msg)));
+	assert.ok(logs.some(([lvl, msg]) => lvl === "warning" && /44100/.test(msg)));
 	audio.close();
 });
 
@@ -135,7 +135,7 @@ test("without Web Audio sounds are silent, end on time, and the log says so", (t
 	const { SDL } = audio;
 	assert.equal(audio.context, null);
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO);
-	assert.equal(SDL.Mix_OpenAudio(22050, SDL.MIX_DEFAULT_FORMAT, 2, 1024), 0);
+	assert.equal(SDL.Mix_OpenAudio(44100, SDL.MIX_DEFAULT_FORMAT, 2, 2048), 0);
 	assert.ok(logs.some((m) => /dummy driver/.test(m)));
 	const play = () => SDL.Mix_PlayChannel(0, SDL.Mix_QuickLoad_RAW(new Uint8Array(4096), 4096), 0);
 	play();

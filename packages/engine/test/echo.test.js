@@ -10,7 +10,7 @@ import { Table } from "../src/index.js";
 import { Reverb } from "../src/plugins/SDLAudio/Reverb.js";
 import { SDLAudioBackend } from "../src/plugins/SDLAudio/SDLAudio.js";
 
-const RATE = 22050;
+const RATE = 44100;
 const DEV = 2; // the mixer's device id on the dummy driver
 const HALL = { reverbData: roomData(2.5), reverbDisabled: false, level: 0.15 };
 

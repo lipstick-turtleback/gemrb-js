@@ -8,9 +8,14 @@ import {
 	AUDIO_U8,
 	createSDL,
 	SDL_AudioCVT,
+	SDL_AudioStreamAvailable,
+	SDL_AudioStreamFlush,
+	SDL_AudioStreamGet,
+	SDL_AudioStreamPut,
 	SDL_BuildAudioCVT,
 	SDL_ConvertAudio,
 	SDL_MixAudioFormat,
+	SDL_NewAudioStream,
 } from "../src/index.js";
 
 /** An opened mixer on the dummy driver: 22050 Hz S16 stereo, 24 channels, 1 reserved. */
@@ -206,10 +211,8 @@ test("SDL_BuildAudioCVT: no conversion → 0; mono 11025 → stereo 22050 double
 	assert.equal(SDL_ConvertAudio(cvt), 0);
 	assert.equal(cvt.len_cvt, 32);
 	const out = new Int16Array(cvt.buf.buffer, 0, 16);
-	assert.deepEqual(
-		[out[0], out[1]],
-		[Math.trunc((1000 / 32768) * 32767), Math.trunc((1000 / 32768) * 32767)],
-	);
+	assert.ok(Math.abs(out[0] - 1000) < 80, "the first sample, a little smoothed");
+	assert.equal(out[0], out[1], "both sides alike");
 	assert.equal(
 		SDL_BuildAudioCVT(new SDL_AudioCVT(), AUDIO_S16SYS, 0, 22050, AUDIO_S16SYS, 2, 22050),
 		-1,
@@ -277,4 +280,72 @@ test("Mix_UnregisterEffect and its refusals set SDL's error (mixer.c)", () => {
 	SDL.Mix_RegisterEffect(1, nothing, () => done++, null);
 	assert.equal(SDL.Mix_UnregisterAllEffects(1), 1);
 	assert.equal(done, 2);
+});
+
+test("RESAMPLE-1: a tone keeps its height and loudness, and no other tone comes with it", () => {
+	const rms = (v) => Math.sqrt(v.reduce((sum, x) => sum + x * x, 0) / v.length);
+	const convert = (from, to, hz) => {
+		const pcm = Int16Array.from({ length: from }, (_, i) =>
+			Math.round(12000 * Math.sin((2 * Math.PI * hz * i) / from)),
+		);
+		const stream = SDL_NewAudioStream(AUDIO_S16SYS, 1, from, AUDIO_S16SYS, 1, to);
+		SDL_AudioStreamPut(stream, new Uint8Array(pcm.buffer), pcm.byteLength);
+		SDL_AudioStreamFlush(stream);
+		const out = new Int16Array(to);
+		assert.equal(SDL_AudioStreamAvailable(stream), to * 2);
+		SDL_AudioStreamGet(stream, new Uint8Array(out.buffer), to * 2);
+		return out;
+	};
+	for (const [from, to, hz] of [
+		[22050, 44100, 7000],
+		[24000, 44100, 9000],
+		[48000, 44100, 9000],
+		[44100, 22050, 7000],
+	]) {
+		const out = convert(from, to, hz);
+		// what is left after the best sine of this height is taken away
+		let [a, b] = [0, 0];
+		const angle = (i) => (2 * Math.PI * hz * i) / to;
+		out.forEach((v, i) => {
+			a += (2 * v * Math.sin(angle(i))) / to;
+			b += (2 * v * Math.cos(angle(i))) / to;
+		});
+		const other = rms([...out].map((v, i) => v - a * Math.sin(angle(i)) - b * Math.cos(angle(i))));
+		assert.ok(Math.abs(Math.hypot(a, b) - 12000) < 130, `${from} to ${to}: ${Math.hypot(a, b)}`);
+		assert.ok(other < 60, `${from} to ${to}: ${other} of other tones`); // linear steps: over 1000
+	}
+	// a tone the lower rate cannot carry is gone, it does not come back as a lower one
+	assert.ok(rms([...convert(44100, 22050, 15000)].slice(100, -100)) < 60);
+});
+
+test("RESAMPLE-1: a stream in pieces gives the same as the whole, and refuses half a frame", () => {
+	const pcm = Int16Array.from({ length: 9000 }, (_, i) =>
+		Math.round(9000 * Math.sin(i * i * 1e-4)),
+	);
+	const run = (cuts) => {
+		const stream = SDL_NewAudioStream(AUDIO_S16SYS, 2, 24000, AUDIO_S16SYS, 2, 44100);
+		const bytes = new Uint8Array(pcm.buffer);
+		let at = 0;
+		const out = [];
+		const fetch = () => {
+			const part = new Uint8Array(SDL_AudioStreamAvailable(stream));
+			SDL_AudioStreamGet(stream, part, part.length);
+			out.push(...part);
+		};
+		for (const frames of cuts) {
+			const len = Math.min(frames * 4, bytes.length - at);
+			SDL_AudioStreamPut(stream, bytes.subarray(at), len);
+			at += len;
+			fetch();
+		}
+		SDL_AudioStreamFlush(stream);
+		fetch();
+		return out;
+	};
+	const whole = run([4500]);
+	assert.equal(whole.length, Math.floor((4500 * 441) / 240) * 4);
+	assert.deepEqual(run([1, 3, 700, 5, 2000, 40, 4000]), whole);
+	const stream = SDL_NewAudioStream(AUDIO_S16SYS, 2, 24000, AUDIO_S16SYS, 2, 44100);
+	assert.equal(SDL_AudioStreamPut(stream, new Uint8Array(6), 6), -1);
+	assert.equal(SDL_NewAudioStream(AUDIO_S16SYS, 0, 24000, AUDIO_S16SYS, 2, 44100), null);
 });

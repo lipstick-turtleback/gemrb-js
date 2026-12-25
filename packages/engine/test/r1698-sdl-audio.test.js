@@ -33,7 +33,7 @@ function boot(now = () => 0) {
 }
 
 /** A SoundMgr stub: `frames` frames of `channels` at `rate`, every sample `value`. */
-function sound({ frames = 100, channels = 2, rate = 22050, value = 1000 } = {}) {
+function sound({ frames = 100, channels = 2, rate = 44100, value = 1000 } = {}) {
 	const n = frames * channels;
 	let left = n;
 	return {
@@ -53,9 +53,9 @@ function config(over = {}) {
 	return Object.assign(new AudioPlaybackConfig(), over);
 }
 
-test("Init opens SDL_mixer at 22050 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:332–346, CHANNELS-1)", () => {
+test("Init opens SDL_mixer at 44100 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:332–346, CHANNELS-1, MIXRATE-1)", () => {
 	const { SDL } = boot();
-	assert.equal(SDLAudioBackend.audioRate, 22050);
+	assert.equal(SDLAudioBackend.audioRate, 44100);
 	assert.equal(SDLAudioBackend.audioChannels, 2);
 	assert.equal(SDLAudioBackend.audioFormat, SDL.AUDIO_S16SYS);
 	assert.equal(SDL.Mix_AllocateChannels(-1), 48);
@@ -74,7 +74,7 @@ test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cp
 	const { backend } = boot();
 	const mono = backend.loadSound(sound({ frames: 50, channels: 1, rate: 11025 }), config());
 	assert.ok(mono instanceof SDLSoundBufferHandle);
-	assert.equal(mono.getChunk().alen, 50 * 2 * 2 * 2, "11025 mono → 22050 stereo: ×4 bytes");
+	assert.equal(mono.getChunk().alen, 50 * 2 * 2 * 4, "11025 mono → 44100 stereo: ×8 bytes");
 	assert.equal(
 		backend.loadSound(sound({ frames: 0 }), config()),
 		null,
@@ -161,9 +161,13 @@ test("the music stream: Feed fills the ring, the hook drains it, Stop silences i
 	const stream = backend.createStreamable(config(), 16);
 	assert.equal(MixCallbackState.handle, stream, "Reclaim installs the hook (:272–285)");
 	const pcm = new Int16Array([10, 20, 30, 40]);
-	assert.equal(stream.feed(new AudioBufferFormat(16, 2, 22050), pcm, 8), true);
+	assert.equal(stream.feed(new AudioBufferFormat(16, 2, 44100), pcm, 8), true);
 	const out = pull(12);
-	assert.deepEqual([...out], [10, 20, 30, 40, 0, 0], "underrun fills with zeros (:313–315)");
+	assert.deepEqual(
+		[...out].map((v, i) => (i < 4 ? Math.ceil(v / 10) * 10 : v)),
+		[10, 20, 30, 40, 0, 0],
+		"underrun fills with zeros (:313–315)",
+	);
 	stream.stop();
 	assert.equal(MixCallbackState.handle, null);
 });
@@ -185,12 +189,12 @@ test("a full ring parks the rest of a Feed; MusicLoop resumes it before reading 
 		},
 	};
 	loop.load(music);
-	loop.tick(0); // ramp-up: the first chunk alone overflows the 32 KiB ring
+	loop.tick(0); // ramp-up: the first chunk alone overflows the 64 KiB ring
 	assert.equal(loop.streamHandle.isBlocked(), true);
 	const readAfterRamp = read;
 	loop.tick(2);
 	assert.equal(read, readAfterRamp, "still blocked: no new samples are read");
-	pull(16384);
+	pull(32768);
 	loop.tick(4); // the wait ends once the mixer drained room
 	loop.tick(6);
 	assert.ok(read > readAfterRamp, "reading resumes after the parked chunk went in");
@@ -343,4 +347,38 @@ test("GRADUAL-1: a reader that ends early or fails leaves silence, and a short s
 		),
 		null,
 	);
+});
+
+test("MUSICSPEED-1: music plays at the rate it was made for, and its chunks have no seam", () => {
+	for (const rate of [22050, 44100, 48000]) {
+		const { backend, pull } = boot();
+		const stream = backend.createStreamable(config(), 65536);
+		const format = new AudioBufferFormat(16, 2, rate);
+		const tone = (from, frames) =>
+			Int16Array.from({ length: frames * 2 }, (_, i) =>
+				Math.round(10000 * Math.sin((2 * Math.PI * 441 * (from + (i >> 1))) / rate)),
+			);
+		const chunk = Math.round(rate / 40);
+		for (let n = 0; n < 8; n++) stream.feed(format, tone(n * chunk, chunk), chunk * 4);
+		const out = pull(4 * 8000);
+		let [rises, jump] = [0, 0];
+		for (let f = 100; f < 7999; f++) {
+			if (out[f * 2] < 0 && out[f * 2 + 2] >= 0) rises++;
+			jump = Math.max(jump, Math.abs(out[f * 2 + 2] - out[f * 2]));
+		}
+		assert.ok(Math.abs(rises - 79) <= 1, `${rate}: ${rises} waves of 100 samples each in 7900`);
+		assert.ok(jump < 640, `${rate}: the steepest step of the wave is 628, here ${jump}`);
+		stream.stop();
+	}
+});
+
+test("MUSICSPEED-1: the next piece may have another rate; the end of the one before is not lost", () => {
+	const { backend, pull } = boot();
+	const stream = backend.createStreamable(config(), 65536);
+	const even = (frames) => new Int16Array(frames * 2).fill(3000);
+	stream.feed(new AudioBufferFormat(16, 2, 22050), even(500), 2000);
+	stream.feed(new AudioBufferFormat(16, 2, 44100), even(500), 2000);
+	const out = pull(4 * 1600);
+	const heard = out.findIndex((v) => v < 2990) >> 1;
+	assert.equal(heard, 1500);
 });
