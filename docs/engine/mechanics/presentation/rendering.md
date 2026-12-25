@@ -200,7 +200,9 @@ switch the player has touched keeps the player's choice:
   the outlines of doors and containers and the names over heads that the engine shows for that key
   (`GameControl.tabReveal`, [Tab](../interface/interaction.md)).
 - **Creature outline** (same place, on at first) draws a thin dark line along the edge of every creature, the dead
-  included, over the seam between the drawn frame and the ground.
+  included, over the seam between the drawn frame and the ground. The figure in the inventory and on the color pages has
+  the same line around itself and all it wears, but not around its shadow (`apps/game/figure-outline.js`; owner request 2026-12-25). It is made
+  once for each set of clothes, in 2 to 10 ms.
 - **Foot circles** (same place, off at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 
@@ -336,7 +338,11 @@ last one that looks back at five of them. Without it, **Finer windows** enlarges
 
 - An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
   `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
-  Portraits, paper dolls and the drawn symbols of the action bar are not.
+  Portraits and the drawn symbols of the action bar are not.
+- So is the figure of the inventory and the color pages, with its armor, weapon, shield and helmet, and the large picture of an item, on a
+  button of any size (owner request 2026-12-25). In BG2:EE these are BAMs; its 196 PLT files are empty.
+- The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
+  one by one, they left a step in the shading where they meet, across a shield for example.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
   (85 to 100 ms). None of it holds up the game for more than 4 ms, so there is no separate worker.
 - Its results match the original program's to 1 of 255.

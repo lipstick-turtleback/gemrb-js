@@ -16,6 +16,7 @@ import {
 	Region,
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
+import { installFigureOutline } from "./figure-outline.js";
 import { createFineFrames, enlarge } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
@@ -389,8 +390,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit.
- * @param {{frames: boolean}} detail bindDetail's: whether to draw enlarged frames */
-export function bindCreatureEdges(video, params, detail) {
+ * @param {{frames: boolean}} detail bindDetail's: whether to draw enlarged frames
+ * @param {{Button: Function, changed: () => void}} [windows] for the figure in the inventory; a window is drawn
+ *   again only when it is asked for */
+export function bindCreatureEdges(video, params, detail, windows) {
 	const choice = {
 		get frames() {
 			return detail.frames;
@@ -404,8 +407,18 @@ export function bindCreatureEdges(video, params, detail) {
 	]) {
 		const apply = (on) => {
 			choice[what] = on;
+			if (what === "outline") windows?.changed();
 		};
 		bindSwitch(id, key, apply, params.get(query));
 	}
-	return installCreatureEdges(video, choice, Actor, detailsRevealed);
+	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed);
+	if (!windows) return restore;
+	// a window that has no time for its line now would not ask again
+	const atOnce = { allows: () => true, run: (work) => work() };
+	const lines = createPictures(video, outlinePicture, KEPT_LINES, atOnce);
+	const restoreFigures = installFigureOutline(choice, lines, windows.Button);
+	return () => {
+		restoreFigures();
+		restore();
+	};
 }

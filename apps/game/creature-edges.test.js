@@ -5,6 +5,7 @@ import test from "node:test";
 import {
 	Actor,
 	BlitFlags,
+	ButtonFlags,
 	Color,
 	getGameControl,
 	IE,
@@ -474,4 +475,51 @@ test("the outline lies over its creature, with or without soft edges, and shadow
 		actor.drawActorSprite(at, 0, shadow, LIT);
 		assert.equal(log.length, 1);
 	}
+});
+
+test("the figure of the inventory has one dark line around all it wears, items have none", (t) => {
+	const real = Object.getOwnPropertyDescriptor(globalThis, "document");
+	t.after(() => {
+		if (real) Object.defineProperty(globalThis, "document", real);
+		else delete globalThis.document;
+	});
+	globalThis.document = {
+		getElementById: () => Object.assign(new EventTarget(), { checked: false }),
+	};
+	class Button {
+		constructor(flags, pictureList) {
+			Object.assign(this, { flags, pictureList });
+		}
+		drawSelf(video) {
+			for (const sprite of this.pictureList) video.blitSprite(sprite, at, null, 0);
+		}
+	}
+	const { drawSelf } = Button.prototype;
+	const { video } = creature(2);
+	const drawn = [];
+	const blitSprite = (sprite) => drawn.push(sprite);
+	Object.assign(video, {
+		blitSprite,
+		blitGameSprite: (sprite, p, flags, tint) => drawn.push([sprite.Frame, p, tint.a]),
+	});
+	const changed = [];
+	const params = new URLSearchParams("outline=1");
+	const windows = { Button, changed: () => changed.push(1) };
+	const restore = bindCreatureEdges(video, params, { frames: false }, windows);
+	assert.equal(changed.length, 1, "the windows are drawn again");
+	const parts = [picture(["##", "##"]), picture(["##"], -2)];
+	const FIGURE = ButtonFlags.PICTURE | ButtonFlags.BG1_PAPERDOLL;
+	new Button(FIGURE, parts).drawSelf(video);
+	assert.equal(drawn.length, 3);
+	assert.deepEqual(drawn.slice(0, 2), parts);
+	const [frame, p, alpha] = drawn[2];
+	assert.deepEqual([p, alpha], [at, 255]);
+	assert.ok(frame.w > 4 && frame.x > 0, "around both");
+	assert.equal(video.blitSprite, blitSprite);
+	drawn.length = 0;
+	new Button(ButtonFlags.PICTURE, parts).drawSelf(video);
+	new Button(FIGURE, []).drawSelf(video);
+	assert.equal(drawn.length, 2, "the parts of an item's picture, and an empty button");
+	restore();
+	assert.equal(Button.prototype.drawSelf, drawSelf);
 });

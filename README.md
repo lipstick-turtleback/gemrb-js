@@ -38,7 +38,7 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 - **Finer creatures** redraws each of their frames at twice the size with the same network: once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away.
 - **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. A small neural network trained on 3D graphics, Snapdragon GSR, 5xBRZ and two CRT screens are there too.
 - **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. It is off at first and shows while you hold **Tab**, together with the outlines of doors and chests. The **Foot circles** are off at first too.
-- **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground.
+- **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground. The figure in the inventory has it too.
 - **Film grain** lays fine moving noise over the picture.
 
 On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, glow, soft edges, foot circles and film grain.

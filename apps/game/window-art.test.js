@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
 import { LAYERS } from "./shaders/cnn-x2-l.js";
 import { LAYERS as LARGE } from "./shaders/cnn-x2-ul.js";
-import { contentName, fitting, installWindowArt, shrink } from "./window-art.js";
+import { contentName, fitting, installWindowArt, joinHalves, shrink } from "./window-art.js";
 
 const paint = (w, h, color, format = PixelFormat.rgba32Bit()) => {
 	const pixels = new Uint8Array(w * h * 4);
@@ -51,12 +51,13 @@ function stage() {
 	class Button {
 		constructor(w, h) {
 			this.frame = { w, h };
+			this.pictureList = [];
 		}
 		setPicture(picture) {
 			this.picture = picture;
 		}
 		stackPicture(picture) {
-			this.stacked = picture;
+			this.pictureList.push(picture);
 		}
 	}
 	const choice = { windows: true, icons: false };
@@ -204,6 +205,48 @@ test("an icon that was shrunk to fit its slot is made from all of its original",
 	assert.deepEqual(large.size, [64, 64, 94, 94]);
 	assert.equal(await show(original), "twin", "the cursor carries it");
 	assert.deepEqual(large.size, [64, 64]);
+});
+
+const PALETTE = new Palette();
+PALETTE.setColor(1, new Color(9, 9, 9, 255));
+PALETTE.setColor(2, new Color(200, 10, 10, 255));
+/** A half of a figure: "." is clear, a digit a color. `x` and `y` are the place of the point it is drawn from. */
+const half = (rows, x, y, palette = PALETTE) =>
+	new Sprite2D(
+		new Region(x, y, rows[0].length, rows.length),
+		Uint8Array.from(rows.join(""), (c) => (c === "." ? 0 : Number(c))),
+		PixelFormat.paletted8Bit(palette, true, 0),
+	);
+
+test("the halves of a figure's part are joined where the engine draws them", () => {
+	const whole = joinHalves(half(["12", ".2"], 0, -2), half(["111"], 1, -1));
+	assert.deepEqual({ ...whole.Frame }, { ...new Region(1, -1, 3, 3) });
+	assert.deepEqual([...whole.pixels], [1, 1, 1, 0, 1, 2, 0, 0, 2]);
+	const other = new Palette();
+	other.setColor(1, new Color(8, 9, 9, 255));
+	assert.equal(joinHalves(half(["1"], 0, 0), half(["1"], 0, 0, other)), null, "other colors");
+	assert.equal(joinHalves(half(["1"], 0, 0), paint(2, 2, [1, 2, 3, 255])), null, "no palette");
+});
+
+test("a figure and what it wears count as icons, and both halves are enlarged as one", async () => {
+	const { video, choice, card, large, Button, show } = stage();
+	const doll = new Button(128, 160);
+	const [low, high] = [half(["11", "11"], 0, -2), half(["22", "22"], 0, 0)];
+	doll.stackPicture(low);
+	doll.stackPicture(high);
+	choice.windows = false;
+	assert.equal(await show(low), "original");
+	choice.icons = true;
+	assert.equal(await show(high), "original", "alone it shows as it is");
+	assert.equal(large.begun, 0);
+	assert.equal(await show(low), "twin");
+	assert.deepEqual([large.size, large.begun, card.begun], [[2, 4], 1, 0]);
+	const drawn = [];
+	const { createSprite } = video;
+	video.createSprite = (...args) => (drawn.push("made"), createSprite(...args));
+	video.blitSprite(low, "here");
+	assert.equal(video.blitSprite(high, "here"), undefined, "drawn with the first");
+	assert.deepEqual(drawn, [], "both are kept");
 });
 
 test("a picture is enlarged first and then made to fit, or only made smaller", () => {

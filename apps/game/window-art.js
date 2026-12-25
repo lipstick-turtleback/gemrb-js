@@ -3,7 +3,7 @@
 // as it is: this wraps the one call that draws them (Video::BlitSprite, Video.cpp:178-202). The original
 // shows until its enlarged twin is there. Letters, creatures and the world are drawn by other calls.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mainLogger } from "@grb/engine";
+import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createDoubler } from "./doubler.js";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
@@ -16,8 +16,10 @@ const KEPT_PIXELS = 3_000_000;
 const KEPT_ICON_PIXELS = 1_000_000;
 /** Larger pictures, such as the map of the world, stay as they are. */
 const LARGEST = 1_200_000;
-/** The picture on a button of at most this size is an icon; portraits and figures have taller ones. */
+/** The picture on a button of at most this size is an icon; portraits have taller ones. */
 const ICON_BUTTON = 80;
+/** Pixels of the largest part of a figure; those of the game have about 20,000. */
+const LARGEST_JOINED = 200_000;
 /** Bytes in the browser for each kind, packed. */
 const WINDOWS_ON_DISK = 96_000_000;
 const ICONS_ON_DISK = 32_000_000;
@@ -85,13 +87,47 @@ export function fitting(double) {
 }
 
 /**
- * Remember which pictures are icons, and what they were shrunk from.
+ * Two pictures drawn from one point as one, the second over the first; null when their colors differ.
+ * @returns {Sprite2D | null}
+ */
+export function joinHalves(first, second) {
+	const halves = [first, second];
+	if (halves.some(({ format }) => format?.Bpp !== 1 || !format.HasColorKey)) return null;
+	const palette = first.getPalette();
+	const colors = palette?.colorData();
+	const others = second.getPalette()?.colorData();
+	if (!colors || !others?.every((value, i) => value === colors[i])) return null;
+	const left = Math.max(...halves.map(({ Frame }) => Frame.x));
+	const top = Math.max(...halves.map(({ Frame }) => Frame.y));
+	const w = left + Math.max(...halves.map(({ Frame }) => Frame.w - Frame.x));
+	const h = top + Math.max(...halves.map(({ Frame }) => Frame.h - Frame.y));
+	if (w * h > LARGEST_JOINED) return null;
+	const clear = first.format.ColorKey;
+	const pixels = new Uint8Array(w * h).fill(clear);
+	for (const { Frame, format, pixels: own } of halves) {
+		const from = format.RLE ? decodeRLEData(own, Frame.size, format.ColorKey) : own;
+		for (let y = 0, i = 0; y < Frame.h; y++)
+			for (let x = 0, o = (y + top - Frame.y) * w + left - Frame.x; x < Frame.w; x++, i++, o++)
+				if (from[i] !== format.ColorKey) pixels[o] = from[i];
+	}
+	return new Sprite2D(
+		new Region(left, top, w, h),
+		pixels,
+		PixelFormat.paletted8Bit(palette, true, clear),
+	);
+}
+
+/**
+ * Remember which pictures are icons, and what they were shrunk from. Figures count too, with their armor, weapon, shield and
+ * helmet (owner request 2026-12-25): these are laid over one another on a button of any size.
  * @param {object} video the engine's driver
  * @param {Function} Button the engine's class: the picture on a small button is an icon
  */
 function watchIcons(video, Button) {
 	const icons = new WeakSet();
 	const originals = new WeakMap();
+	const wholes = new WeakMap(); // the first half of a figure's part → both
+	const seconds = new WeakMap(); // the other half → the first
 	const { spriteFit } = video;
 	video.spriteFit = function (sprite, ...rest) {
 		const fitted = spriteFit.call(this, sprite, ...rest);
@@ -99,23 +135,35 @@ function watchIcons(video, Button) {
 		return fitted;
 	};
 	const { setPicture, stackPicture } = Button.prototype;
-	const note = (button, picture) => {
-		if (!picture || button.frame.w > ICON_BUTTON || button.frame.h > ICON_BUTTON) return;
+	const small = ({ frame }) => frame.w <= ICON_BUTTON && frame.h <= ICON_BUTTON;
+	const note = (picture) => {
+		if (!picture) return;
 		icons.add(picture);
 		const original = originals.get(picture); // the cursor shows it while the item is carried
 		if (original) icons.add(original);
 	};
 	Button.prototype.setPicture = function (picture) {
 		setPicture.call(this, picture);
-		note(this, this.picture);
+		if (small(this)) note(this.picture);
 	};
 	Button.prototype.stackPicture = function (picture) {
+		const before = this.pictureList?.at(-1);
 		stackPicture.call(this, picture);
-		note(this, picture);
+		note(picture);
+		// The body and each thing it wears come as two halves (CharAnimations.cpp:3001-3028). Enlarged one by one, they
+		// would leave a line where they meet.
+		if (!picture || !before || small(this) || seconds.has(before)) return;
+		const whole = joinHalves(before, picture);
+		if (!whole) return;
+		note(whole);
+		wholes.set(before, whole);
+		seconds.set(picture, before);
 	};
 	return {
 		has: (sprite) => icons.has(sprite),
 		originalOf: (sprite) => originals.get(sprite),
+		wholeOf: (sprite) => wholes.get(sprite),
+		firstOf: (sprite) => seconds.get(sprite),
 		restore() {
 			video.spriteFit = spriteFit;
 			Object.assign(Button.prototype, { setPicture, stackPicture });
@@ -190,8 +238,17 @@ export function installWindowArt(video, choice, arrived, parts) {
 	};
 	const blit = video.blitSprite;
 	const swap = video.swapBuffers;
+	let drawnWhole = null;
 	video.blitSprite = function (sprite, ...rest) {
-		return blit.call(this, twinOf(sprite) ?? sprite, ...rest);
+		const first = icons.firstOf(sprite);
+		const isDrawn = first !== undefined && first === drawnWhole;
+		drawnWhole = null;
+		if (isDrawn) return undefined; // with its other half, just before
+		if (first) return blit.call(this, sprite, ...rest); // the whole is not there yet
+		const whole = icons.wholeOf(sprite);
+		const twin = twinOf(whole ?? sprite);
+		if (whole && twin) drawnWhole = sprite;
+		return blit.call(this, twin ?? sprite, ...rest);
 	};
 	video.swapBuffers = function (...args) {
 		windows.turn();
