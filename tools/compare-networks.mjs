@@ -21,6 +21,7 @@ import { toRGBA } from "../apps/game/fine-frames.js";
 import { findShadow } from "../apps/game/icon-shadow.js";
 import { figures } from "../apps/game/prepare-figures.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
+import { openFinder } from "./icon-shadow-sheet.mjs";
 
 /** Windows, buttons, small and large icons, drawings of items, a scroll and a figure's sword. */
 const PICTURES =
@@ -51,7 +52,7 @@ function readFigures({ key, scheduler, gameData, guiScript, dictionary }, name) 
 }
 
 /** @returns {{ name: string, rgba: Uint8Array, w: number, h: number } | null} */
-function readPicture(engine, name) {
+function readPicture(engine, name, find) {
 	const { scheduler } = engine;
 	const [ref, frame] = name.split("#");
 	const type = frame ? SClassID.IE_BAM_CLASS_ID : SClassID.IE_MOS_CLASS_ID;
@@ -72,7 +73,13 @@ function readPicture(engine, name) {
 		return null;
 	}
 	const { w, h } = sprite.Frame;
-	const shadow = (frame || figure) && sprite.format?.Bpp === 1 ? findShadow(rgba, w, h) : null;
+	const painted = sprite.format?.Bpp === 1;
+	const shadow =
+		frame && painted && w <= 72 && h <= 72
+			? find({ rgba, w, h })
+			: painted && (figure || frame)
+				? findShadow(rgba, w, h)
+				: null;
 	for (let i = 0; shadow && i < shadow.length; i++) if (shadow[i]) rgba.fill(0, i * 4, i * 4 + 4);
 	return { name, rgba, w, h };
 }
@@ -257,9 +264,12 @@ async function main() {
 	);
 	await mkdir(out, { recursive: true });
 	const { engine } = await openHarness(args.root ? { root: args.root } : {});
+	const find = await openFinder(
+		resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin"),
+	);
 	const pictures = (args.pictures ?? PICTURES)
 		.split(",")
-		.flatMap((name) => readPicture(engine, name) ?? []);
+		.flatMap((name) => readPicture(engine, name, find) ?? []);
 	const { outputFiles } = await build({
 		stdin: { contents: PAGE, resolveDir: resolve(import.meta.dirname, "../apps/game") },
 		bundle: true,

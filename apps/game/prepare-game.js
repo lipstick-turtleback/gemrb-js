@@ -46,7 +46,7 @@ const RARE = new Set([
 const BUTTONS = /^(GUI|CURSORS$|CPEN$|CGEAR$|CDIAL$)/i;
 /** Backgrounds that they name: the boxes of numbers in the inventory, the page of keys, and the sizes of the message window. */
 const BACKGROUNDS = /^(INVSTATS|GKEYMAP|GUI?WBTP\d+|GUIWDMB\d?)$/i;
-const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
+export const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
 /** Files read past the engine's loaders and kept for the next question about them. */
 const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */
@@ -147,13 +147,20 @@ export function picturesOf({ key, scheduler, gameData, getString, dictionary, gu
 }
 
 /** What the game will ask the worker for when it draws `sprite` (window-art.js, `twinOf` and `blitSprite`). */
-export function createAsk(video) {
-	const shadows = createIconShadows(video, contentName, createPicturePool(POOL_BYTES), unhurried);
+export function createAsk(video, find = null) {
+	const pool = createPicturePool(POOL_BYTES);
+	const shadows = createIconShadows(video, contentName, pool, unhurried, find);
 	/** An icon in a slot of this size, made as the engine makes it. */
 	const fit = (sprite, size) => {
 		const fitted = video.spriteFit(sprite, size, size);
 		if (fitted !== sprite) shadows.note(fitted, sprite);
 		return fitted;
+	};
+	/** Done when it is known where the shadow of an icon is. */
+	const ready = async (sprite) => {
+		// bound: the worker answers each picture, also when it stops
+		while (sprite?.pixels && shadows.of(sprite) === undefined)
+			await new Promise((resolve) => setTimeout(resolve, 2));
 	};
 	const ask = (sprite, icon) => {
 		if (!sprite?.pixels || (!icon && sprite.Frame.w * sprite.Frame.h > LARGEST)) return null;
@@ -168,13 +175,13 @@ export function createAsk(video) {
 		const { x, w, h } = soft.Frame;
 		return { rgba, w: 2 * w, h: 2 * h, rim: 2 * (x - sprite.Frame.x) };
 	};
-	return { ask, fit, shadowOf };
+	return { ask, fit, ready, shadowOf };
 }
 
 /** The kinds to choose from, and `run` to enlarge those chosen. */
 export function prepareGame(eng, video) {
 	const log = (why) => mainLogger.warning("Prepare", "{}", why);
-	const { ask, fit, shadowOf } = createAsk(video);
+	const { ask, fit, ready, shadowOf } = createAsk(video, createWorkerScale("shadows", log));
 	return {
 		kinds: picturesOf(eng, fit),
 		/** @param {{quality?: "fast"|"super"}} how of all but the windows */
@@ -194,6 +201,7 @@ export function prepareGame(eng, video) {
 			);
 			return preparePictures(kinds, {
 				ask,
+				ready,
 				shadowOf,
 				keep: (kind, request, how) =>
 					kind === "windows"

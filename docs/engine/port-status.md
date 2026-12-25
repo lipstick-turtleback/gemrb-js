@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Last decision: **2026-12-25** · [beyond GemRB](./beyond-gemrb.md) · [what is left](./remaining-parts-plan.md) · [decision history](./decisions.md)
+Last decision: **2026-12-26** · [beyond GemRB](./beyond-gemrb.md) · [what is left](./remaining-parts-plan.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 

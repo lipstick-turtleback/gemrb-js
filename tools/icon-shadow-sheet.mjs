@@ -3,19 +3,22 @@
  * to those rules and look. Each tile has the icon as it is, then without its shadow, on a light ground that shows
  * what was left.
  *
- *   npm run icons:shadows -- [--only found|none|all|left] [--page N] [--names ISW1H01,…] [--out DIR]
+ *   npm run icons:shadows -- [--only found|none|all|left] [--page N] [--names ISW1H01,…] [--finder FILE.bin] [--out DIR]
  *
  * `left` shows those with the most dark pixels still at their lower right edge first; some of them are dark things.
  *
+ * `--finder` takes the network of apps/game/shadow-network.js with these numbers in place of the rules.
  * Writes icon-shadows-<only>-<page>.png and the list of names in the order of the tiles.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseBamSync, SClassID } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { toRGBA } from "../apps/game/fine-frames.js";
-import { findShadow } from "../apps/game/icon-shadow.js";
+import { findShadow, plausible } from "../apps/game/icon-shadow.js";
+import { SLOTS } from "../apps/game/prepare-game.js";
+import { markShadow, readFinder } from "../apps/game/shadow-network.js";
 import { contentName } from "../apps/game/window-art.js";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
 
@@ -24,25 +27,47 @@ const ZOOM = 2;
 const [ACROSS, DOWN] = [7, 13];
 
 /** Each different picture of the items: `{ name, rgba, w, h }`. */
-export function itemIcons({ key, scheduler, gameData }) {
+export const itemIcons = (engine) =>
+	iconsOf(engine, SClassID.IE_ITM_CLASS_ID, (name) => {
+		const item = engine.gameData.getItem(name, true);
+		if (!item) return [];
+		const refs = [item.ItemIcon, ...item.extHeaders.map(({ UseIcon }) => UseIcon)];
+		engine.gameData.freeItem(item, name, true);
+		return refs;
+	});
+/** Each different picture of the spells. */
+export const spellIcons = (engine) =>
+	iconsOf(engine, SClassID.IE_SPL_CLASS_ID, (name) => {
+		const spell = engine.gameData.getSpell(name, true);
+		if (!spell) return [];
+		const refs = [
+			spell.SpellbookIcon,
+			...spell.ext_headers.map(({ memorisedIcon }) => memorisedIcon),
+		];
+		engine.gameData.freeSpell(spell, name, true);
+		return refs;
+	});
+
+/** Each different sign on an empty slot or a small button. They are carved: dark at their upper left. */
+export const slotSigns = (engine) =>
+	iconsOf(engine, SClassID.IE_BAM_CLASS_ID, (name) => (SLOTS.test(name) ? [name] : []), 12);
+
+/** Pictures 0 to `count` - 1 of all that `refsOf` names for the files of the `wanted` type. */
+function iconsOf({ key, scheduler }, wanted, refsOf, count = 2) {
 	const seen = new Set();
 	const icons = [];
 	for (const { type, resRef } of key.resources.values()) {
-		if (type !== SClassID.IE_ITM_CLASS_ID) continue;
-		const item = gameData.getItem(resRef, true);
-		if (!item) continue;
-		const refs = [item.ItemIcon, ...item.extHeaders.map(({ UseIcon }) => UseIcon)];
-		gameData.freeItem(item, resRef, true);
-		for (const ref of refs.map((name) => name?.toUpperCase())) {
+		if (type !== wanted) continue;
+		for (const ref of refsOf(resRef).map((name) => name?.toUpperCase())) {
 			if (!ref || seen.has(ref)) continue;
 			seen.add(ref);
 			const bytes = scheduler.getBytesSync(ref, SClassID.IE_BAM_CLASS_ID);
 			const bam =
 				bytes && parseBamSync({ name: ref, bytes }, { compression: nodeCompression, scheduler });
 			const art = bam?.getAnimationFactory({ logger: console });
-			for (const n of [0, 1]) {
+			for (let n = 0; n < count; n++) {
 				const sprite = art?.getFrameWithoutCycle(n);
-				if (!sprite?.pixels) continue;
+				if (!sprite?.pixels || sprite.format?.Bpp !== 1) continue; // no other kind has a shadow
 				const { w, h } = sprite.Frame;
 				const rgba = toRGBA(sprite, sprite.getPalette?.());
 				if (!rgba || w > TILE * 1.5 || h > TILE * 1.5) continue;
@@ -56,7 +81,7 @@ export function itemIcons({ key, scheduler, gameData }) {
 	return icons;
 }
 
-const GROUND = [150, 160, 175];
+export const GROUND = [150, 160, 175];
 /** Lay `rgba` over the ground of tile `x0`, `y0`; pixels of `mask` are left out. */
 function lay(sheet, width, { rgba, w, h }, mask, x0, y0) {
 	const step = Math.max(1, w / TILE, h / TILE) / ZOOM;
@@ -92,6 +117,13 @@ function remains({ rgba, w, h, mask }) {
 	return count;
 }
 
+/** The network with the numbers of `path`, as the game uses it: `(icon) => mask`, or null without a shadow. */
+export async function openFinder(path) {
+	const file = await readFile(path);
+	const finder = readFinder(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+	return ({ rgba, w, h }) => plausible(markShadow(finder, rgba, w, h), rgba, w, h);
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		only: "all",
@@ -100,8 +132,11 @@ async function main() {
 	});
 	const { engine } = await openHarness();
 	const names = args.names?.split(",");
+	const maskOf = args.finder
+		? await openFinder(args.finder)
+		: ({ rgba, w, h }) => findShadow(rgba, w, h);
 	const icons = itemIcons(engine)
-		.map((icon) => ({ ...icon, mask: findShadow(icon.rgba, icon.w, icon.h) }))
+		.map((icon) => ({ ...icon, mask: maskOf(icon) }))
 		.filter(({ name, mask }) =>
 			names
 				? names.includes(name.split("#")[0])

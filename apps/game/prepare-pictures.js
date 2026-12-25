@@ -120,7 +120,7 @@ function pairs(parts) {
  * time and goes on where it was.
  * @param {{ id: string, title: string, entries: { name: string, title?: string|null, sprites: () => object[] }[] }[]} kinds an entry
  *   may know its `title` only after `sprites()`
- * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `shadowOf(sprite)`, the soft
+ * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `ready(sprite)`, a promise to wait for before an icon is asked for; `shadowOf(sprite)`, the soft
  *   shadow the game draws below it, or null; `keep(kind, asked, { show, about })`,
  *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `atOnce(kind)`, `{ pictures, pixels }` under way at once, if other than usual; `rest()`, lets the page draw and answer;
  *   `changed(state)`, `log(text)`, `signal` and `now()`
@@ -130,6 +130,7 @@ export async function preparePictures(
 	kinds,
 	{
 		ask,
+		ready = async () => {},
 		shadowOf = () => null,
 		keep,
 		atOnce = () => undefined,
@@ -205,8 +206,9 @@ export async function preparePictures(
 			if (finished()) break;
 			let asked = [];
 			try {
-				asked = entry
-					.sprites()
+				const sprites = entry.sprites();
+				if (id !== "windows") for (const sprite of sprites) await ready(sprite);
+				asked = sprites
 					.map((sprite) => [ask(sprite, id !== "windows"), sprite])
 					.filter(([one]) => one);
 			} catch (error) {

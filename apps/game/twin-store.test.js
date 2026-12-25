@@ -318,13 +318,14 @@ test("of two qualities one is kept, and the game shows the better", async () => 
 test("pictures made in a way that is over are deleted, the others stay", async () => {
 	const disk = memoryDisk();
 	const first = createTwinStore(() => disk, 1e6, assert.fail);
-	for (const recipe of ["2", "3", "s1", "s2"])
+	const { fast, super: best } = RECIPES.icons;
+	for (const recipe of ["2", fast, "s1", best])
 		await first.save(`${recipe},2,2,aa`, noise(64, 5), 4);
 	const store = createTwinStore(() => disk, 1e6, assert.fail);
 	await store.opened;
 	store.only(Object.values(RECIPES.icons));
 	await store.written;
-	assert.deepEqual([...disk.pictures.keys()], ["3,2,2,aa", "s2,2,2,aa"]);
+	assert.deepEqual([...disk.pictures.keys()], [`${fast},2,2,aa`, `${best},2,2,aa`]);
 	assert.equal(
 		store.size,
 		[...disk.entries.values()].reduce((sum, { size }) => sum + size, 0),

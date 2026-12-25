@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openShelf, qualityOf, search, totals } from "./picture-shelf.js";
-import { createTwinStore } from "./twin-store.js";
+import { createTwinStore, RECIPES } from "./twin-store.js";
+
+const { fast: FAST, super: SUPER } = RECIPES.icons;
 
 /** The browser's databases in memory. */
 function disks() {
@@ -37,17 +39,17 @@ test("the shelf has everything the browser keeps, by name, and the unnamed last"
 		title: null,
 		kind: "windows",
 	});
-	await icons.save("3,9,9,6,4,bb", pixels(6, 4, 2), 6, {
+	await icons.save(`${FAST},9,9,6,4,bb`, pixels(6, 4, 2), 6, {
 		name: "SW1H10",
 		title: "Long Sword +10",
 		kind: "icons",
 	});
-	await icons.save("3,9,9,6,4,cc", pixels(6, 4, 3), 6, {
+	await icons.save(`${FAST},9,9,6,4,cc`, pixels(6, 4, 3), 6, {
 		name: "SW1H04",
 		title: "Long Sword +2",
 		kind: "figures",
 	});
-	await icons.save("3,3,2,dd", pixels(6, 4, 4), 6);
+	await icons.save(`${FAST},3,2,dd`, pixels(6, 4, 4), 6);
 	await icons.save("2,3,2,ee", pixels(6, 4, 4), 6); // made in a way that is over
 	const shelf = await openShelf(open);
 	assert.deepEqual(
@@ -83,11 +85,11 @@ test("the shelf has everything the browser keeps, by name, and the unnamed last"
 test("a picture made while playing gets its name when it is prepared, and keeps the first", async () => {
 	const open = disks();
 	const icons = createTwinStore(() => open("grb-twins-icons"), 1e6, assert.fail);
-	await icons.save("3,3,2,dd", pixels(6, 4, 4), 6);
+	await icons.save(`${FAST},3,2,dd`, pixels(6, 4, 4), 6);
 	const about = { name: "RING01", title: "Ring", kind: "icons" };
-	await icons.note("3,3,2,dd", about);
-	await icons.note("3,3,2,dd", { ...about, name: "RING02" });
-	await icons.note("3,3,2,ee", about); // not there
+	await icons.note(`${FAST},3,2,dd`, about);
+	await icons.note(`${FAST},3,2,dd`, { ...about, name: "RING02" });
+	await icons.note(`${FAST},3,2,ee`, about); // not there
 	const { entries, read } = await openShelf(open);
 	assert.deepEqual(
 		entries.map(({ name, title }) => [name, title]),
@@ -100,7 +102,7 @@ test("the wizard goes on with the quality that most icons have", () => {
 	const some = (count, key, kind) => Array.from({ length: count }, () => ({ key, kind }));
 	assert.equal(qualityOf([]), "fast");
 	assert.equal(qualityOf(some(9, "2,1", "windows")), "fast");
-	const icons = [...some(3, "s2,1", "icons"), ...some(2, "3,1", "figures")];
+	const icons = [...some(3, `${SUPER},1`, "icons"), ...some(2, `${FAST},1`, "figures")];
 	assert.equal(qualityOf([...some(9, "2,1", "windows"), ...icons]), "super");
-	assert.equal(qualityOf([...icons, ...some(2, "3,1", "icons")]), "fast");
+	assert.equal(qualityOf([...icons, ...some(2, `${FAST},1`, "icons")]), "fast");
 });

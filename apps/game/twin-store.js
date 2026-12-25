@@ -75,7 +75,7 @@ export function sizeOfKey(key) {
  * How the pictures of each store are made, the first part of their names: `fast`, also while playing, and `super`. After a change in
  * how they look it has to be a new one; older pictures are then deleted (`only`).
  */
-export const RECIPES = { windows: { fast: "2" }, icons: { fast: "3", super: "s2" } };
+export const RECIPES = { windows: { fast: "2" }, icons: { fast: "4", super: "s3" } };
 const recipeOf = (key) => key.slice(0, key.indexOf(","));
 export const isSuper = ({ key }) => recipeOf(key) === RECIPES.icons.super;
 export const isCurrent = ({ key }, store) => Object.values(RECIPES[store]).includes(recipeOf(key));

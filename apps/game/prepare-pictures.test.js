@@ -2,7 +2,7 @@
 // "Prepare pictures" on the title page (docs/engine/mechanics/presentation/rendering.md § Prepared before the game).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
 import { asShown, summary, timeLeft } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";
@@ -114,7 +114,7 @@ test("an icon comes in both sizes of slots, once however many things share it, a
 	);
 });
 
-test("a prepared icon has the very name the game asks for when it draws it", () => {
+test("a prepared icon has the very name the game asks for when it draws it", async () => {
 	const { ask, fit } = createAsk(video);
 	const large = paint(64, 64, [90, 80, 70, 255]);
 	const [rgba, ...size] = ask(fit(large, 47), true);
@@ -136,6 +136,23 @@ test("a prepared icon has the very name the game asks for when it draws it", () 
 		"the game never enlarges it either",
 	);
 	assert.equal(ask(null, false), null);
+
+	let answer = null;
+	const slow = createAsk(video, () => () => answer);
+	const palette = new Palette();
+	palette.setColor(1, new Color(200, 180, 90, 255));
+	palette.setColor(2, new Color(0, 0, 0, 255));
+	const sword = new Sprite2D(
+		new Region(0, 0, 20, 10),
+		new Uint8Array(200).fill(1).fill(2, 0, 20),
+		PixelFormat.paletted8Bit(palette, true, 0),
+	);
+	const waited = slow.ready(sword).then(() => answer);
+	setTimeout(() => {
+		answer = new Uint8Array(200).fill(1, 0, 20);
+	}, 5);
+	assert.ok(await waited, "it waits for the shadow");
+	assert.equal(slow.ask(sword, true)[0][3], 0, "and asks for the icon without it");
 });
 
 test("it works through all kinds, counts them, and shows the last few", async () => {

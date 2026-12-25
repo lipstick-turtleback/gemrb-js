@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T22:25Z · Dark things cut with their shadows
+
+| ID          | Sev | Subsystem · port location                      | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | --- | ---------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SHADOWCUT-1 | P3  | host · `apps/game/icon-shadow.js` `findShadow` | n/a (host addition) | The rules took black parts of dark things for shadow: a halberd lost its handle (IHALB06), black cloaks and a black sash were torn (OHRICLK3, OHRICLK4, OHNIAML1), a mace got thin. Signs on empty slots lost their dark edges. **Fixed**: a small network finds the shadow of an icon, pinned by `shadow-network.test.js`, `icon-shadow.test.js` and `shadow-examples.test.js`. |
+
 ## 2026-12-25T23:20Z · Drawings that lost their ink
 
 | ID          | Sev | Subsystem · port location                             | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                              |

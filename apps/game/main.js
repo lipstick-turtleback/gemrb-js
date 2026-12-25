@@ -234,6 +234,7 @@ import { prepareGame } from "./prepare-game.js";
 import { openPrepareWizard } from "./prepare-wizard.jsx";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
+import { createWorkerScale } from "./scale-client.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
@@ -570,7 +571,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		const redraw = () => windowManager?.markAllDirty();
 		const caches = {};
 		const workers = {};
-		const shadows = createIconShadows(video, contentName, picturePool);
+		const shadows = createIconShadows(
+			video,
+			contentName,
+			picturePool,
+			undefined,
+			createWorkerScale("shadows", (why) => mainLogger.warning("IconShadows", "{}", why)),
+		);
 		// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
 		const lined = params.get("iconlines") !== "0";
 		const stopEdges = bindCreatureEdges(video, params, {

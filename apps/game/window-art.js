@@ -200,12 +200,9 @@ export function installWindowArt(video, choice, arrived, parts) {
 		const parted = single || (icons.has(shown) && wanted()) ? shadows.of(shown) : null;
 		if (parted === undefined) return blit.call(this, sprite, ...rest); // no time left in this picture
 		const twin = twinOf(parted?.clean ?? shown, icons.has(shown));
-		if (parted && wanted()) blit.call(this, parted.soft, ...rest);
+		// At its own size a cut edge is hard, so the original stays until the twin is there, whose edge is soft.
+		if (parted && twin) blit.call(this, parted.soft, ...rest);
 		if (single && parts.line !== null) lineUnder(parted?.clean ?? shown, twin, ...rest);
-		if (parted && wanted()) {
-			if (whole) drawnWhole = sprite;
-			return blit.call(this, twin ?? parted.clean, ...rest);
-		}
 		if (whole && twin) drawnWhole = sprite;
 		return blit.call(this, twin ?? sprite, ...rest);
 	};

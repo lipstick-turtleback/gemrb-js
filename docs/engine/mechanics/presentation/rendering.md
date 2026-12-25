@@ -439,19 +439,63 @@ paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game
 2. The clean picture is enlarged by the network and kept, in memory and [in the browser](#kept-between-visits).
 3. The shadow is blurred over 2 to 3 pixels at twice the size, kept as a picture of its own, and drawn under the thing.
 
+Three ways find it, by the kind of picture:
+
 - **The figure's** shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`).
-- **An item's** shadow is most often the item itself, moved to the right and down by up to 14 pixels and filled with one dark color: black, brown, dark green, or gray if it is
-  flat. So the finder tries each distance, and takes what has nothing behind it there and is in one color. Shadow inside a ring or a harp goes too, if the item lies where its light comes from.
-- Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
-- Then the result is checked. At least 42% of it has to be exactly one color, or 70% nearly: the dark side of a stone, an egg or a potion has twenty. It may not be more than
-  twice the item, and an item may not fall into crumbs. Else the picture stays as it is.
+- **An icon's** shadow, up to 72 pixels wide and high, is found by [a small network of our own](#the-shadow-finder).
+- **Larger pictures**, and all of them where the network cannot run, go by rules (`findShadow`). An item's shadow is most often the item itself, moved to the right and down by up to 14 pixels and filled with one dark color. So
+  the rules try each distance. Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow. Then the result is checked: nearly one color, not more than twice the item, no crumbs left.
+
+Also:
+
 - The drawings of item pages in the enhanced edition's own art have none. They have all colors and soft edges, and their ink is black and half transparent, so 481 of 884 lost some of it (INKSHADOW-1). Only pictures
   with a palette are searched.
-- Of 1,672 different item pictures 1,309 have a shadow that is found, and it was 1,129 with the black rule alone; 80 scrolls among the 259 spell pictures as well. About ten thin dark things keep small gaps (an
-  amulet on a dark cord, a staff). `npm run icons:shadows` draws every icon with and without its shadow; look at it after any change to these rules.
 - Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
 - The dark line of an icon goes around the clean picture.
-- One picture takes 1 to 2 ms, once. A bag full of new things is spread over a few drawn pictures; until then they show as they are.
+- A bag full of new things is spread over a few drawn pictures. Until its enlarged picture is there, an item shows as the game drew it, with its own shadow: cut at its own size it would have a hard edge (the owner's concern,
+  2026-12-26). The enlarged one has a [smooth edge](#smooth-edges) there too, drawn through the pixels and not around them.
+
+### The shadow finder
+
+The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
+It says for each pixel whether it is shadow. It has 51,953 numbers, 104 KB, and works in the worker, about 18 ms for an icon, once in a visit. Until it answers the icon shows as it is.
+
+**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`tools/shadow-examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
+lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
+no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
+
+**Three commands**, all of which need the player's own game:
+
+| Command                                | What it does                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run shadows:examples`             | writes the training set as pictures, to look at; the trainer makes the same ones from a number  |
+| `npm run shadows:train -- --minutes N` | teaches a network from nothing and writes its numbers; needs TensorFlow.js, once, in `grb-tmp/` |
+| `npm run shadows:check -- --finder F`  | measures one on items it never learned from, beside the rules, and draws the hard real icons    |
+
+The examples are made from the game's art, so they stay out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`).
+
+Ten minutes of training on an Apple M4 (3,629 steps of 16 examples), then 600 made-up examples from items it never learned from:
+
+| Things           | Shadow left, network | rules | Thing lost, network | rules |
+| ---------------- | -------------------- | ----- | ------------------- | ----- |
+| all              | 7.0%                 | 16.4% | 1.3%                | 7.4%  |
+| bright           | 3.7%                 | 11.3% | 1.0%                | 3.5%  |
+| dark             | 8.2%                 | 16.6% | 1.7%                | 9.3%  |
+| nearly black     | 11.2%                | 25.7% | 1.8%                | 12.4% |
+| without a shadow | –                    | –     | 0.6%                | 6.4%  |
+
+All pictures of one item are either learned from or kept for the test. Its mark was still rising at the end, so a longer training should give more.
+
+**Its answer is checked** before it is used (`plausible`), since some mistakes can be told:
+
+- A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
+- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 20 are still marked, some of them rightly; unchecked it was 323.
+- A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
+- Up to six loose dark pixels go with the shadow.
+
+Of 1,931 different icons 1,373 get a new shadow. In a few with thin black cords a part of the cord is still lost.
+
+`npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow; look at it after any change.
 
 ### A thread of its own
 

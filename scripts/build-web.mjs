@@ -73,7 +73,11 @@ export const SITE_FILES = [
 	...icons.map((icon) => icon.src.slice(2)),
 ];
 /** Fetched only when the player asks for super quality, so not a part of what works without a network connection. */
-export const SITE_EXTRAS = ["networks/real-esrgan-general-x4v3.bin", "networks/LICENSE.txt"];
+export const SITE_EXTRAS = [
+	"networks/real-esrgan-general-x4v3.bin",
+	"networks/shadow-finder.bin",
+	"networks/LICENSE.txt",
+];
 
 /** A new worker and cache for any change to the page, its bundle or the worker itself. */
 export function siteWorker(read) {

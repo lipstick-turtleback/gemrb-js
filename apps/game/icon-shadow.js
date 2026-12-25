@@ -244,7 +244,7 @@ function isWhole(mask, w, h, clear) {
 }
 
 /** Whether the marked pixels have one color, as a shadow does. */
-function isOneColor(mask, rgba) {
+function isOneColor(mask, rgba, alike = NEAR) {
 	const counts = new Map();
 	let all = 0;
 	for (let i = 0; i < mask.length; i++) {
@@ -258,8 +258,77 @@ function isOneColor(mask, rgba) {
 	if (most >= all * MOST_IN_ONE) return true;
 	const apart = (c, shift) => Math.abs(((c >> shift) & 255) - ((color >> shift) & 255));
 	let near = 0;
-	for (const [c, n] of counts) if (apart(c, 16) + apart(c, 8) + apart(c, 0) <= NEAR) near += n;
+	for (const [c, n] of counts) if (apart(c, 16) + apart(c, 8) + apart(c, 0) <= alike) near += n;
 	return near >= all * MOST_NEAR;
+}
+
+/** What the network marks is a shadow only from this share of the picture on: it nibbles at the dark edges of stones. */
+const PLAUSIBLE = 0.04;
+/** This share of it has exactly one color; less than for the rules, which mark more that is none. */
+const ENOUGH_IN_ONE = 0.28;
+/** Dark pixels apart from the thing, up to so many together, go with its shadow. */
+const LOOSE = 6;
+/** A color lighter than this, red, green and blue together, may have at most that share of the light of the thing: gems have gray
+ * shadows, but signs are of one color themselves. */
+const [ANY_THING, DARKER] = [100, 0.6];
+
+/**
+ * The network's answer without its mistakes that can be told: a part inside the thing that is not of the shadow's color is a
+ * hole in it, and what is small, of many colors or not darker than the thing is no shadow at all.
+ * @param {Uint8Array} mask
+ * @returns {Uint8Array | null}
+ */
+export function plausible(mask, rgba, w, h) {
+	const colorOf = (i) => (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2];
+	const lightOf = (i) => rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2];
+	const clear = (i) => rgba[i * 4 + 3] === 0;
+	const counts = new Map();
+	for (let i = 0; i < mask.length; i++)
+		if (mask[i]) counts.set(colorOf(i), (counts.get(colorOf(i)) ?? 0) + 1);
+	let [color, most] = [0, 0];
+	for (const [c, n] of counts) if (n > most) [color, most] = [c, n];
+	const inside = (i) => {
+		const x = i % w;
+		return (
+			x > 0 &&
+			x < w - 1 &&
+			i >= w &&
+			i < w * (h - 1) &&
+			![i - 1, i + 1, i - w, i + w].some((n) => clear(n))
+		);
+	};
+	const out = mask.slice();
+	for (const group of groups(w, h, (i) => mask[i] === 1))
+		if (group.every(inside) && group.filter((i) => colorOf(i) === color).length < group.length / 2)
+			for (const i of group) out[i] = 0;
+	let [taken, left, light] = [0, 0, 0];
+	for (let i = 0; i < out.length; i++) {
+		if (out[i]) taken++;
+		else if (!clear(i)) {
+			left++;
+			light += lightOf(i);
+		}
+	}
+	const shade = (color >> 16) + ((color >> 8) & 255) + (color & 255);
+	const isShadow =
+		taken >= (taken + left) * PLAUSIBLE &&
+		(shade <= ANY_THING || shade * left < light * DARKER) &&
+		(most >= taken * ENOUGH_IN_ONE || isOneColor(out, rgba, ALIKE)) &&
+		isWhole(out, w, h, clear);
+	if (!isShadow) return null;
+	// a few dark pixels that hang on nothing but the shadow
+	for (const group of groups(w, h, (i) => !clear(i) && !out[i]))
+		if (group.length <= LOOSE && group.length < left / 10 && group.every((i) => lightOf(i) < DARK))
+			for (const i of group) out[i] = 1;
+	return out;
+}
+
+/** Whether it is a part of a figure: its shadow is half transparent black, which nothing else in these pictures is. */
+function isFigure(rgba) {
+	for (let o = 0; o < rgba.length; o += 4)
+		if (rgba[o + 3] > 0 && rgba[o + 3] < 192 && rgba[o] + rgba[o + 1] + rgba[o + 2] < BLACK)
+			return true;
+	return false;
 }
 
 /**
@@ -328,6 +397,10 @@ export function findShadow(rgba, w, h) {
 	return isOneColor(mask, rgba) && isWhole(mask, w, h, clear) ? mask : null;
 }
 
+/** The network learned from icons of up to this size; the drawings of item pages are larger and have no shadow but for a few. */
+const LEARNED = 72;
+/** Answers kept: more than the pictures of a full screen. */
+const ASKED = 256;
 /** Pixels of the game around a soft shadow, for what the blur carries out of the picture. */
 const MARGIN = 3;
 /** Three averages over this many pixels to each side, at twice the size: the edge is soft over 2 to 3 pixels. */
@@ -389,21 +462,36 @@ function halved(dense, w, h) {
  * @param {(sprite: object) => string} nameOf
  * @param {object} [pool]
  * @param {object} [budget] a bag full of new things is spread over a few drawn pictures
+ * @param {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} [find] looks for the shadow of an item:
+ *   gives a function to ask for the mask. null: later, and the picture stays as it is; undefined: never, so `findShadow` does it
  */
 export function createIconShadows(
 	video,
 	nameOf,
 	pool = createPicturePool(),
 	budget = createFrameBudget(),
+	find = null,
 ) {
 	const cleans = pool.cache(4);
 	const softs = pool.cache(20);
 	const originals = new WeakMap();
 	let waiting = false;
+	const answers = new Map(); // name of the pixels → what gives the answer of `find`, at most `ASKED`
+	/** The mask; null without a shadow; undefined while `find` is at it. */
+	const maskOf = (source, rgba, W, H) => {
+		if (!find || W > LEARNED || H > LEARNED || isFigure(rgba)) return findShadow(rgba, W, H);
+		const name = nameOf({ pixels: rgba, Frame: source.Frame }); // the same for a slot and a small button
+		if (!answers.has(name)) {
+			if (answers.size >= ASKED) answers.delete(answers.keys().next().value);
+			answers.set(name, find(rgba, W, H));
+		}
+		const answer = answers.get(name)();
+		if (answer === null) return undefined;
+		if (!answer) return findShadow(rgba, W, H); // it cannot run
+		return plausible(answer, rgba, W, H);
+	};
 	const known = new WeakMap(); // sprite → { version, key }; the key is null without a shadow
-	const make = (key, { Frame: { x, y, w, h }, renderFlags }, rgba, W, H) => {
-		const mask = findShadow(rgba, W, H);
-		if (!mask) return null;
+	const make = (key, { Frame: { x, y, w, h }, renderFlags }, rgba, W, H, mask) => {
 		const [clean, shade] = [rgba.slice(), new Uint8Array(W * H * 4)];
 		for (let i = 0; i < mask.length; i++) {
 			if (!mask[i]) continue;
@@ -444,9 +532,11 @@ export function createIconShadows(
 			const { w: W, h: H } = source.Frame;
 			key = `${nameOf({ pixels: rgba, Frame: source.Frame })},${x},${y},${w},${h},${sprite.renderFlags}`;
 			const [clean, soft] = [cleans.get(key), softs.get(key)];
-			made = clean && soft ? { clean, soft } : make(key, sprite, rgba, W, H);
+			made = clean && soft ? { clean, soft } : maskOf(source, rgba, W, H);
+			if (made instanceof Uint8Array) made = make(key, sprite, rgba, W, H, made);
 		}
-		known.set(sprite, { version, key: made ? key : null });
+		if (made === undefined) waiting = true;
+		else known.set(sprite, { version, key: made ? key : null });
 		return made;
 	};
 	return {
