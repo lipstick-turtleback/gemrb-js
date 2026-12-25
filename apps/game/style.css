@@ -636,7 +636,8 @@ body:not([data-phase="welcome"]) #offline-status,
 	place-items: center;
 	aspect-ratio: 1;
 	padding: 6px;
-	background: var(--field);
+	/* light enough for the shadows to show */
+	background: radial-gradient(#6b7683, #3b4550);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 }

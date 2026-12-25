@@ -112,14 +112,24 @@ function pairs(parts) {
  * Work through the kinds one after the other. Nothing is made that the browser keeps already, so it can be stopped at any
  * time and goes on where it was.
  * @param {{ id: string, title: string, entries: { name: string, sprites: () => object[] }[] }[]} kinds
- * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `keep(kind, asked, show)`,
+ * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `shadowOf(sprite)`, the soft
+ *   shadow the game draws below it, or null; `keep(kind, asked, show)`,
  *   a promise for `{ size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `rest()`, lets the page draw and answer;
  *   `changed(state)`, `log(text)`, `signal` and `now()`
  * @returns {Promise<object>} the state: `end` is "done", "stopped", "unable" (no network) or "full" (no storage)
  */
 export async function preparePictures(
 	kinds,
-	{ ask, keep, rest, changed = () => {}, log, signal, now = () => performance.now() },
+	{
+		ask,
+		shadowOf = () => null,
+		keep,
+		rest,
+		changed = () => {},
+		log,
+		signal,
+		now = () => performance.now(),
+	},
 ) {
 	const state = {
 		kinds: kinds.map(({ id, title, entries }) => ({
@@ -144,7 +154,7 @@ export async function preparePictures(
 		await rest();
 		drawn = now();
 	};
-	const note = (count, name, asked, kept, show) => {
+	const note = (count, name, asked, sprite, kept) => {
 		if (!kept) {
 			count.failed++;
 			log(`${name}: this picture could not be enlarged`);
@@ -160,9 +170,9 @@ export async function preparePictures(
 		count.pictures++;
 		count.bytes += kept.size;
 		if (kept.fresh) count.fresh++;
-		if (!show) return;
-		const [rgba, w, h, W = 2 * w, H = 2 * h] = asked;
-		state.recent.unshift(kept.out ? { name, rgba: kept.out, w: W, h: H } : { name, rgba, w, h });
+		if (!kept.out) return;
+		const [, w, h, W = 2 * w, H = 2 * h] = asked;
+		state.recent.unshift({ name, rgba: kept.out, w: W, h: H, shadow: shadowOf(sprite) });
 		state.recent.length = Math.min(state.recent.length, RECENT);
 	};
 	const finished = () => {
@@ -177,15 +187,15 @@ export async function preparePictures(
 			let asked = [];
 			try {
 				asked = sprites()
-					.map((sprite) => ask(sprite, id === "icons"))
-					.filter(Boolean);
+					.map((sprite) => [ask(sprite, id === "icons"), sprite])
+					.filter(([one]) => one);
 			} catch (error) {
 				count.failed++;
 				log(`${name}: ${error?.message ?? error}`); // the game will say more when it needs it
 			}
 			let left = asked.length;
 			if (!left) count.done++;
-			for (const one of asked) {
+			for (const [one, sprite] of asked) {
 				// bound: the worker answers each one, also when it stops
 				const size = one[1] * one[2];
 				while (under.size >= UNDER_WAY || (pixels && pixels + size > PIXELS_UNDER_WAY))
@@ -196,7 +206,7 @@ export async function preparePictures(
 				const job = keep(id, one, show).then((kept) => {
 					under.delete(job);
 					pixels -= size;
-					note(count, name, one, kept, show);
+					note(count, name, one, sprite, kept);
 					if (--left === 0) count.done++;
 					changed(state);
 				});

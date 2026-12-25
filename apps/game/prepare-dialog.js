@@ -22,6 +22,27 @@ const ENDS = {
 	failed: ["Something went wrong", "What is ready stays. The game itself is not affected."],
 };
 
+/**
+ * A picture over its soft shadow, as the game shows it.
+ * @param {{rgba: Uint8Array, w: number, h: number, shadow: {rgba: Uint8Array, w: number, h: number, rim: number} | null}} picture
+ * @returns {{rgba: Uint8ClampedArray, w: number, h: number}}
+ */
+export function overShadow({ rgba, w, h, shadow }) {
+	if (!shadow) return { rgba: new Uint8ClampedArray(rgba), w, h };
+	const out = new Uint8ClampedArray(shadow.rgba);
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const [i, o] = [(y * w + x) * 4, ((y + shadow.rim) * shadow.w + x + shadow.rim) * 4];
+			const own = rgba[i + 3] / 255;
+			const below = (out[o + 3] / 255) * (1 - own);
+			const sum = own + below;
+			if (!own) continue;
+			for (let c = 0; c < 3; c++) out[o + c] = (rgba[i + c] * own) / sum; // the shadow is black
+			out[o + 3] = 255 * sum;
+		}
+	return { rgba: out, w: shadow.w, h: shadow.h };
+}
+
 const shareOf = ({ done, total }) => (total ? done / total : 1);
 
 /** The words and the bar under the title while it works. */
@@ -82,14 +103,9 @@ export function openPrepareDialog(dialog, { stop, close }, frame = requestAnimat
 			if (!picture || picture === place.shown) continue;
 			place.shown = picture;
 			place.name.textContent = picture.name;
-			place.canvas.width = picture.w;
-			place.canvas.height = picture.h;
-			const pixels = new Uint8ClampedArray(
-				picture.rgba.buffer,
-				picture.rgba.byteOffset,
-				picture.w * picture.h * 4,
-			);
-			place.canvas.getContext("2d").putImageData(new ImageData(pixels, picture.w, picture.h), 0, 0);
+			const { rgba, w, h } = overShadow(picture);
+			Object.assign(place.canvas, { width: w, height: h });
+			place.canvas.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
 		}
 	};
 	let latest = null;

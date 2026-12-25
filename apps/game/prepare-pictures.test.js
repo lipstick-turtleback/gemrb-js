@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
-import { openPrepareDialog, summary } from "./prepare-dialog.js";
+import { openPrepareDialog, overShadow, summary } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";
 import { icons, preparePictures, RECENT, windowArt } from "./prepare-pictures.js";
 
@@ -139,9 +139,10 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 		[kindOf("windows", "a", "b"), kindOf("icons", ..."cdefghi")],
 		services({
 			ask: (name) => [new Uint8Array(4), 1, 1, name],
+			shadowOf: (name) => `below ${name}`,
 			keep: async (_, [, , , name], show) => {
 				assert.ok(show);
-				return kept[name] ?? { size: 1, fresh: true };
+				return kept[name] ?? { size: 1, fresh: true, out: new Uint8Array(16) };
 			},
 			now: () => (time += 400),
 		}),
@@ -166,6 +167,7 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 		[..."ihgfe"],
 	);
 	assert.equal(state.recent.length, RECENT);
+	assert.equal(state.recent[0].shadow, "below i");
 	assert.match(summary(state).text, /^9 of 9 done, 0 to go · 9 pictures, 0\.0 MB$/);
 	assert.equal(summary(state).part, 1);
 });
@@ -264,6 +266,19 @@ function page() {
 	};
 	return { dialog, part: (name) => dialog.querySelector(`[data-prepare="${name}"]`) };
 }
+
+test("a tile shows the enlarged picture over its soft shadow", () => {
+	const rgba = Uint8Array.of(200, 100, 50, 255, 0, 0, 0, 0);
+	const soft = new Uint8Array(4 * 3 * 4); // one pixel wider on each side
+	for (let i = 3; i < soft.length; i += 4) soft[i] = 100;
+	const made = overShadow({ rgba, w: 2, h: 1, shadow: { rgba: soft, w: 4, h: 3, rim: 1 } });
+	assert.deepEqual([made.w, made.h], [4, 3]);
+	const at = (x, y) => [...made.rgba.subarray((y * 4 + x) * 4, (y * 4 + x) * 4 + 4)];
+	assert.deepEqual(at(1, 1), [200, 100, 50, 255], "the thing covers it");
+	assert.deepEqual(at(2, 1), [0, 0, 0, 100], "beside it is shadow");
+	assert.equal(soft[(1 * 4 + 1) * 4], 0, "the game's own shadow stays as it was");
+	assert.deepEqual([...overShadow({ rgba, w: 2, h: 1, shadow: null }).rgba], [...rgba]);
+});
 
 test("the dialog tells how far it is, stops once, and then offers the game", () => {
 	const { dialog, part } = page();

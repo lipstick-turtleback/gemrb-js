@@ -6,6 +6,9 @@ import { fromPlanes, toPlanes } from "./pixel-planes.js";
 
 /** Pictures that may wait to be written. More come at once only when a fight begins; the rest is made again. */
 const WAITING = 200;
+/** Pictures written in one go: half the time of one by one. Each stays a record of its own, because a pack of them would be
+ * read whole for one icon, which takes four times as long. */
+const AT_ONCE = 16;
 /** The time of the last use is written again after this long: the oldest pictures go first. */
 const DAY = 86_400_000;
 
@@ -145,16 +148,28 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 		return gone;
 	};
 	const write = async () => {
-		// bound: each round takes one picture from a list that holds at most WAITING, and those `save` waits for
+		// bound: each round takes pictures from a list that holds at most WAITING, and those `save` waits for
 		while (waiting.size && state === "open") {
-			const [key, { pixels, width }] = waiting.entries().next().value;
-			const bytes = await pack(pixels, width);
-			waiting.delete(key);
-			if (known.has(key)) continue;
-			const entry = { key, size: bytes.byteLength, used: now(), width };
-			known.set(key, entry);
-			total += entry.size;
-			await disk.change({ entries: [entry], bytes: [[key, bytes]], gone: surplus() });
+			const some = [...waiting.entries().take(AT_ONCE)];
+			const packed = await Promise.all(
+				some.map(async ([key, { pixels, width }]) => [key, await pack(pixels, width), width]),
+			);
+			const [entries, bytes] = [[], []];
+			for (const [key, data, width] of packed) {
+				if (known.has(key)) continue;
+				const entry = { key, size: data.byteLength, used: now(), width };
+				known.set(key, entry);
+				total += entry.size;
+				entries.push(entry);
+				bytes.push([key, data]);
+			}
+			const gone = new Set(surplus());
+			await disk.change({
+				entries: entries.filter(({ key }) => !gone.has(key)),
+				bytes: bytes.filter(([key]) => !gone.has(key)),
+				gone: [...gone],
+			});
+			for (const [key] of some) waiting.delete(key); // whoever waits for one finds it written
 		}
 	};
 	const start = () => {
@@ -254,10 +269,11 @@ export function remembering(scale, recipe, store) {
 	};
 	/**
 	 * Have a picture in the store before anybody shows it (prepare-pictures.js).
+	 * @param {boolean} show the pixels are wanted as well, so one that is there already has to be read
 	 * @returns {() => {size: number, fresh: boolean, pixels: Uint8Array|null}|null|undefined} null: later; undefined: it
 	 *   cannot be made; a size of 0: it could not be written
 	 */
-	kept.keep = (rgba, w, h, ...rest) => {
+	kept.keep = (show, rgba, w, h, ...rest) => {
 		const key = keyOf(rgba, w, h, rest);
 		let answer = null;
 		let finish = null;
@@ -266,9 +282,9 @@ export function remembering(scale, recipe, store) {
 			failure = error;
 		};
 		store.opened
-			.then(() => {
+			.then(async () => {
 				const size = store.sizeOf(key);
-				if (size) answer = { size, fresh: false, pixels: null };
+				if (size) answer = { size, fresh: false, pixels: show ? await store.get(key) : null };
 				else finish = scale(rgba, w, h, ...rest);
 			})
 			.catch(fail);

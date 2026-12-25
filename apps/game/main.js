@@ -50,6 +50,7 @@ import {
 	TargetMode,
 	TYPE_BY_EXT,
 	talkBackgroundNames,
+	WindowManager,
 } from "@grb/engine";
 
 // Engine log projection (docs/engine/mechanics/runtime/logging.md): every engine and host
@@ -561,7 +562,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
 		installFineShapes(video);
-		installWindowArt(video, detail, redraw, { Button, caches, pool: picturePool, shadows });
+		installWindowArt(video, detail, redraw, {
+			Button,
+			WindowManager,
+			caches,
+			pool: picturePool,
+			shadows,
+		});
 		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
 		console.info("SDL video driver active", video.getStats());
 	}

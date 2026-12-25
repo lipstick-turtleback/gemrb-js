@@ -646,3 +646,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   creatures. The switch for icons takes the windows in and keeps what the player chose for it (`grb.fineIcons`); the creatures have a new one (`grb.fineCreatures`), so nobody starts with them on.
 - **2026-12-25: a reload shows the welcome screen.** Owner directive: the game starts when the player starts it. Only a page that the game itself sent into a moment, or a link that names one, goes there at once
   ([one page, one engine](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)).
+- **2026-12-25: an item's shadow is found by its shape.** Owner request, so that the soft shadow never lies over a rest of the old one. A shadow is the item moved to the right and down in one dark
+  color, which also finds brown and gray ones, and 180 more than looking for black. When the result does not look like a shadow the picture stays whole: a nibbled item is worse than an old shadow.
+- **2026-12-25: enlarged pictures are written by 16, and read one by one.** Owner's question. Measured in the browser: batches take 40% off the writing, packs no more than that, and packs make opening a bag four
+  times slower. The preparation as a whole is no faster, about 80 seconds, because the network takes most of it.

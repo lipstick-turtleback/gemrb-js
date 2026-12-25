@@ -59,7 +59,9 @@ export function createScaleHost(kinds, post, later = (work) => setTimeout(work, 
 	return ({ kind, id, args, prepare, keep, show }) => {
 		if (prepare) preparing.add(kind);
 		else {
-			const finish = attempt(kind, () => (keep ? scaleOf(kind).keep : scaleOf(kind))(...args));
+			const finish = attempt(kind, () =>
+				keep ? scaleOf(kind).keep(show, ...args) : scaleOf(kind)(...args),
+			);
 			if (finish) waiting.set(id, { kind, finish, how: { keep, show } });
 			else answer(id, undefined);
 		}

@@ -122,7 +122,7 @@ function watchIcons(video, Button, shadows) {
  * @param {{art: boolean}} choice bindDetail's, read at every draw, so the switch works at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
  * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object,
- *   shadows?: object}} parts
+ *   shadows?: object, WindowManager?: Function}} parts the engine's classes, and what is shared with other parts
  * @returns {() => void} puts the engine's own methods back
  */
 export function installWindowArt(video, choice, arrived, parts) {
@@ -193,6 +193,21 @@ export function installWindowArt(video, choice, arrived, parts) {
 		if (whole && twin) drawnWhole = sprite;
 		return blit.call(this, twin ?? sprite, ...rest);
 	};
+	// A cursor that is gray over a disabled button goes past the call above (WindowManager.cpp:521-522).
+	const manager = parts.WindowManager?.prototype;
+	const { drawCursor } = manager ?? {};
+	const { blitGameSprite } = video;
+	if (manager)
+		manager.drawCursor = function (...args) {
+			video.blitGameSprite = function (sprite, ...rest) {
+				return blitGameSprite.call(this, twinOf(sprite) ?? sprite, ...rest);
+			};
+			try {
+				return drawCursor.apply(this, args);
+			} finally {
+				video.blitGameSprite = blitGameSprite;
+			}
+		};
 	video.swapBuffers = function (...args) {
 		windows.turn();
 		small.turn();
@@ -202,6 +217,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 	return () => {
 		video.blitSprite = blit;
 		video.swapBuffers = swap;
+		if (manager) manager.drawCursor = drawCursor;
 		icons.restore();
 	};
 }

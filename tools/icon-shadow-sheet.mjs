@@ -1,0 +1,112 @@
+/**
+ * What is taken for the shadow of an item (apps/game/icon-shadow.js), on every icon of the game: run it after any change
+ * to those rules and look. Each tile has the icon as it is, then without its shadow, on a light ground that shows
+ * what was left.
+ *
+ *   npm run icons:shadows -- [--only found|none|all] [--page N] [--names ISW1H01,…] [--out DIR]
+ *
+ * Writes icon-shadows-<only>-<page>.png and the list of names in the order of the tiles.
+ */
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { parseBamSync, SClassID } from "@grb/engine";
+import { nodeCompression } from "@grb/platform-node/compression";
+import { toRGBA } from "../apps/game/fine-frames.js";
+import { findShadow } from "../apps/game/icon-shadow.js";
+import { contentName } from "../apps/game/window-art.js";
+import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
+
+const TILE = 68;
+const ZOOM = 2;
+const [ACROSS, DOWN] = [7, 13];
+
+/** Each different picture of the items: `{ name, rgba, w, h }`. */
+export function itemIcons({ key, scheduler, gameData }) {
+	const seen = new Set();
+	const icons = [];
+	for (const { type, resRef } of key.resources.values()) {
+		if (type !== SClassID.IE_ITM_CLASS_ID) continue;
+		const item = gameData.getItem(resRef, true);
+		if (!item) continue;
+		const refs = [item.ItemIcon, ...item.extHeaders.map(({ UseIcon }) => UseIcon)];
+		gameData.freeItem(item, resRef, true);
+		for (const ref of refs.map((name) => name?.toUpperCase())) {
+			if (!ref || seen.has(ref)) continue;
+			seen.add(ref);
+			const bytes = scheduler.getBytesSync(ref, SClassID.IE_BAM_CLASS_ID);
+			const bam =
+				bytes && parseBamSync({ name: ref, bytes }, { compression: nodeCompression, scheduler });
+			const art = bam?.getAnimationFactory({ logger: console });
+			for (const n of [0, 1]) {
+				const sprite = art?.getFrameWithoutCycle(n);
+				if (!sprite?.pixels) continue;
+				const { w, h } = sprite.Frame;
+				const rgba = toRGBA(sprite, sprite.getPalette?.());
+				if (!rgba || w > TILE * 1.5 || h > TILE * 1.5) continue;
+				const content = contentName({ pixels: rgba, Frame: { w, h } });
+				if (seen.has(content)) continue;
+				seen.add(content);
+				icons.push({ name: `${ref}#${n}`, rgba, w, h });
+			}
+		}
+	}
+	return icons;
+}
+
+const GROUND = [150, 160, 175];
+/** Lay `rgba` over the ground of tile `x0`, `y0`; pixels of `mask` are left out. */
+function lay(sheet, width, { rgba, w, h }, mask, x0, y0) {
+	const step = Math.max(1, w / TILE, h / TILE) / ZOOM;
+	for (let y = 0; y < TILE * ZOOM; y++)
+		for (let x = 0; x < TILE * ZOOM; x++) {
+			const [sx, sy] = [Math.floor(x * step), Math.floor(y * step)];
+			const i = sy * w + sx;
+			const a = sx < w && sy < h && !mask?.[i] ? rgba[i * 4 + 3] / 255 : 0;
+			const o = ((y0 + y) * width + x0 + x) * 4;
+			for (let c = 0; c < 3; c++)
+				sheet[o + c] = a ? rgba[i * 4 + c] * a + GROUND[c] * (1 - a) : GROUND[c];
+			sheet[o + 3] = 255;
+		}
+}
+
+async function main() {
+	const args = parseArgs(process.argv.slice(2), {
+		only: "all",
+		page: "0",
+		out: "grb-tmp/icon-shadows",
+	});
+	const { engine } = await openHarness();
+	const names = args.names?.split(",");
+	const icons = itemIcons(engine)
+		.map((icon) => ({ ...icon, mask: findShadow(icon.rgba, icon.w, icon.h) }))
+		.filter(({ name, mask }) =>
+			names
+				? names.includes(name.split("#")[0])
+				: args.only === "all" || !mask === (args.only === "none"),
+		);
+	const shown = icons.slice(args.page * ACROSS * DOWN, (Number(args.page) + 1) * ACROSS * DOWN);
+	const [stepX, stepY] = [2 * TILE * ZOOM + 6, TILE * ZOOM + 4];
+	const [width, height] = [ACROSS * stepX, Math.ceil(shown.length / ACROSS) * stepY];
+	const sheet = new Uint8Array(width * height * 4).fill(255);
+	for (const [n, icon] of shown.entries()) {
+		const [x, y] = [(n % ACROSS) * stepX, Math.floor(n / ACROSS) * stepY];
+		lay(sheet, width, icon, null, x, y);
+		lay(sheet, width, icon, icon.mask, x + TILE * ZOOM, y);
+	}
+	await mkdir(args.out, { recursive: true });
+	const file = resolve(args.out, `icon-shadows-${args.only}-${args.page}`);
+	await writeFile(`${file}.png`, encodePng(sheet, width, height));
+	const rows = [];
+	for (let n = 0; n < shown.length; n += ACROSS)
+		rows.push(
+			shown
+				.slice(n, n + ACROSS)
+				.map(({ name }) => name)
+				.join(" "),
+		);
+	await writeFile(`${file}.txt`, `${rows.join("\n")}\n`);
+	console.log(`${icons.length} icons, ${shown.length} on ${file}.png`);
+	process.exit(0);
+}
+if (import.meta.filename === process.argv[1]) await main();

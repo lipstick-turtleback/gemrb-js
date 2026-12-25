@@ -174,14 +174,14 @@ test("a picture is kept before anybody shows it, once, however many wait", async
 		return assert.fail("no answer");
 	};
 	const art = Array.from({ length: 300 }, (_, i) => noise(16, i + 1));
-	const answers = await Promise.all(art.map((rgba) => wait(scale.keep(rgba, 2, 2))));
+	const answers = await Promise.all(art.map((rgba) => wait(scale.keep(false, rgba, 2, 2))));
 	assert.ok(answers.every(({ size, fresh }) => size > 0 && fresh));
 	assert.equal(
 		disk.pictures.size,
 		new Set(art.map(fingerprint)).size,
 		"more than may wait in play",
 	);
-	const again = await wait(scale.keep(art[0], 2, 2));
+	const again = await wait(scale.keep(false, art[0], 2, 2));
 	assert.deepEqual([again.fresh, again.pixels], [false, null]);
 	const before = made;
 	const shown = scale(art[0], 2, 2);
@@ -192,9 +192,9 @@ test("a picture is kept before anybody shows it, once, however many wait", async
 		1,
 		() => {},
 	);
-	const lost = remembering(() => () => noise(64, 1), "1", refused).keep(art[0], 2, 2);
+	const lost = remembering(() => () => noise(64, 1), "1", refused).keep(false, art[0], 2, 2);
 	assert.equal((await wait(lost)).size, 0);
-	const unable = remembering(() => () => undefined, "1", store).keep(noise(16, 999), 2, 2);
+	const unable = remembering(() => () => undefined, "1", store).keep(false, noise(16, 999), 2, 2);
 	assert.equal(await wait(unable), undefined);
 });
 
@@ -210,4 +210,26 @@ test("pictures kept before their rows had a width still open", async () => {
 	assert.equal(disk.entries.get("old").width, undefined);
 	const next = createTwinStore(() => disk, 1e6, assert.fail);
 	assert.deepEqual([await next.get("old"), await next.get("new")], [art, art]);
+});
+
+test("pictures are written in batches, and one that does not fit is not written at all", async () => {
+	const disk = memoryDisk();
+	const batches = [];
+	const { change } = disk;
+	disk.change = async (what) => {
+		batches.push([what.entries.length, what.gone.length]);
+		return change(what);
+	};
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	await store.opened;
+	for (let i = 0; i < 40; i++) store.put(`k${i}`, noise(64, i + 1));
+	await store.written;
+	assert.ok(batches.length <= 4, `${batches.length} writes for 40 pictures`);
+	assert.equal(disk.pictures.size, 40);
+	assert.equal(disk.entries.size, 40, "each can be read by itself");
+	const small = createTwinStore(memoryDisk, 1000, assert.fail);
+	await small.opened;
+	for (let i = 0; i < 40; i++) small.put(`k${i}`, noise(400, i + 1));
+	await small.written;
+	assert.ok(small.sizeOf("k39") > 0 && small.sizeOf("k0") === 0, "the oldest make room");
 });

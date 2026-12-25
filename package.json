@@ -68,6 +68,7 @@
 		"gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label gallery --limit 4G -- node --max-old-space-size=1024 tools/engine-gallery.mjs",
 		"gallery:collage": "node --max-old-space-size=64 scripts/mem-guard.mjs --label collage --limit 2G -- node --max-old-space-size=1024 tools/gallery-collage.mjs",
 		"release:check": "node --max-old-space-size=64 scripts/mem-guard.mjs --label release:check --limit 4G -- node --max-old-space-size=1024 tools/release-check.mjs",
+		"icons:shadows": "node --max-old-space-size=64 scripts/mem-guard.mjs --label icons:shadows --limit 2G -- node --max-old-space-size=1024 tools/icon-shadow-sheet.mjs",
 		"chu:gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
 		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
 		"chu:live": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:live --limit 4G -- node --max-old-space-size=1024 tools/chu-live.mjs",

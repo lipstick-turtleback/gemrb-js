@@ -21,6 +21,7 @@ function stage() {
 	const video = {
 		density: 2,
 		blitSprite: (sprite, at) => drawn.push([sprite, at]),
+		blitGameSprite: (sprite, at) => drawn.push([sprite, at]),
 		swapBuffers: () => 7,
 		setDensePixels: () => {},
 		spriteFit: (sprite, w) =>
@@ -61,12 +62,19 @@ function stage() {
 			this.pictureList.push(picture);
 		}
 	}
+	/** Its cursor over a disabled button. */
+	class WindowManager {
+		drawCursor(driver, sprite) {
+			driver.blitGameSprite(sprite, "cursor", "gray");
+		}
+	}
 	const choice = { art: true };
 	let arrived = 0;
 	const restore = installWindowArt(video, choice, () => arrived++, {
 		scale,
 		iconScale,
 		Button,
+		WindowManager,
 		// looking for shadows takes nothing from the time for twins here
 		shadows: createIconShadows(video, contentName, undefined, {
 			allows: () => true,
@@ -82,7 +90,19 @@ function stage() {
 		assert.equal(at, "here");
 		return shown === sprite ? "original" : "twin";
 	};
-	return { video, card, large, Button, choice, twins, show, restore, arrived: () => arrived };
+	return {
+		video,
+		card,
+		large,
+		drawn,
+		WindowManager,
+		Button,
+		choice,
+		twins,
+		show,
+		restore,
+		arrived: () => arrived,
+	};
 }
 
 test("the original shows until its twin is there, which asks for the windows to be drawn again", async () => {
@@ -355,4 +375,22 @@ test("without a graphics card for it the art stays as it is, and it is said once
 	assert.equal(scale(art, 2, 2)(), undefined);
 	assert.equal(scale(art, 2, 2)(), undefined);
 	assert.deepEqual(said, ["no card"]);
+});
+
+test("the gray cursor over a disabled button is as fine as the others, and nothing else changes", async () => {
+	const { video, card, drawn, WindowManager, show, restore } = stage();
+	card.ready = true;
+	const cursor = paint(20, 10, [90, 80, 70, 255]);
+	const manager = new WindowManager();
+	manager.drawCursor(video, cursor);
+	await show(cursor);
+	manager.drawCursor(video, cursor);
+	const [shown, at] = drawn.at(-1);
+	assert.ok(shown !== cursor, "its twin");
+	assert.equal(at, "cursor");
+	video.blitGameSprite(cursor, "a creature");
+	assert.equal(drawn.at(-1)[0], cursor, "the world's own drawing goes on as it was");
+	restore();
+	manager.drawCursor(video, cursor);
+	assert.equal(drawn.at(-1)[0], cursor);
 });

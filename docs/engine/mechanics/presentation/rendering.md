@@ -350,7 +350,8 @@ snapshot without printing the tables. The command starts no workers and retains 
 ## Window art
 
 With **Finer windows, icons and paperdolls** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
-windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
+windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor, also the gray one
+over a disabled button (`WindowManager.cpp:521–522`).
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
   the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
@@ -421,11 +422,14 @@ paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game
 2. The clean picture is enlarged by the network and kept, in memory and [in the browser](#kept-between-visits).
 3. The shadow is blurred over 2 to 3 pixels at twice the size, kept as a picture of its own, and drawn under the thing.
 
-- The figure's shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`). That of an item is solid black. The light comes from
-  the upper left, so what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
-  Black robes, dark metal and the stones behind spells stay whole.
-- Checked by eye on all 1,190 different item pictures and 1,037 of spells and scrolls: 826 items have such a shadow. Those drawn in dark gray
-  or in a color of their own (potions, some rings and gems) are left as they are.
+- **The figure's** shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`).
+- **An item's** shadow is most often the item itself, moved to the right and down by up to 14 pixels and filled with one dark color: black, brown, dark green, or gray if it is
+  flat. So the finder tries each distance, and takes what has nothing behind it there and is in one color. Shadow inside a ring or a harp goes too, if the item lies where its light comes from.
+- Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
+- Then the result is checked. At least 42% of it has to be exactly one color, or 70% nearly: the dark side of a stone, an egg or a potion has twenty. It may not be more than
+  twice the item, and an item may not fall into crumbs. Else the picture stays as it is.
+- Of 1,672 different item pictures 1,309 have a shadow that is found, and it was 1,129 with the black rule alone; 80 scrolls among the 259 spell pictures as well. About ten thin dark things keep small gaps (an
+  amulet on a dark cord, a staff). `npm run icons:shadows` draws every icon with and without its shadow; look at it after any change to these rules.
 - Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
 - The dark line of an icon goes around the clean picture. It went around the shadow before.
 - One picture takes 1 to 2 ms, once. A bag full of new things is spread over a few drawn pictures; until then they show as they are.
@@ -456,6 +460,8 @@ RGBA picture from it with the same per-sample truncation as the original drawing
 - They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself
   (`apps/game/pixel-planes.js`, the predictor of JPEG-LS): on eight large windows that saved 39% over packing alone, 18.8 MB in place of 30.6 MB.
   Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.
+- Up to 16 pictures are packed side by side and written in one go, so 8,600 pictures take about 540 writes. Each stays a record of its own: 2,048 records took 253 ms one by one and
+  148 ms by 16, and as packs of 16 no less (140 ms); but 60 icons out of packs took 8 to 10 ms to read, and 2 ms as single records.
 - The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
 - At most 200 pictures wait to be written. Any more are made again next time.
 - When the browser refuses, the log says so once and everything is made anew on each visit.
@@ -464,7 +470,7 @@ RGBA picture from it with the same per-sample truncation as the original drawing
 
 The title page's "Prepare finer pictures first" enlarges what is used often before the game begins (`apps/game/prepare-pictures.js`,
 owner request 2026-12-25). It opens the game's files, but not the game, and a dialog shows how far each kind is, what it takes and the last
-five pictures.
+five pictures, enlarged and over their soft shadows as in the game.
 
 - **Windows and buttons:** the backgrounds and buttons that the CHU files name, the side buttons (`GUI…`), the parts of the clock and the cursors. Left out are the pictures between
   chapters, which show once each, and windows that do not open here.

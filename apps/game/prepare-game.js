@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger, parseBamSync, parseChu, parseMosSync, SClassID } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
+import { densePixelsOf } from "@grb/sdl";
 import { requestFor } from "./fine-frames.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { createPicturePool } from "./picture-cache.js";
@@ -114,7 +115,15 @@ export function createAsk(video) {
 		const drawn = (icon && shadows.of(sprite)?.clean) || sprite;
 		return requestFor(drawn, drawn.getPalette?.(), shadows.originalOf(drawn));
 	};
-	return { ask, fit };
+	/** The soft shadow of a picture just asked for, as the game draws it: at twice the size, `rim` pixels wider on each side. */
+	const shadowOf = (sprite) => {
+		const soft = shadows.of(sprite)?.soft;
+		const rgba = densePixelsOf(soft?.pixels)?.pixels;
+		if (!rgba) return null;
+		const { x, w, h } = soft.Frame;
+		return { rgba, w: 2 * w, h: 2 * h, rim: 2 * (x - sprite.Frame.x) };
+	};
+	return { ask, fit, shadowOf };
 }
 
 export async function prepareGame(eng, video, { signal, changed }) {
@@ -129,9 +138,10 @@ export async function prepareGame(eng, video, { signal, changed }) {
 		lasting ? "for good" : "as long as it has room",
 	);
 	const scales = new Map(["windows", "icons"].map((kind) => [kind, createWorkerScale(kind, log)]));
-	const { ask, fit } = createAsk(video);
+	const { ask, fit, shadowOf } = createAsk(video);
 	return preparePictures(picturesOf(eng, fit), {
 		ask,
+		shadowOf,
 		keep: (kind, request, show) => scales.get(kind).keep(show, ...request),
 		rest: () => new Promise((resolve) => setTimeout(resolve)),
 		changed,

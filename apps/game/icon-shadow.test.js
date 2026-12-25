@@ -216,3 +216,81 @@ test("the dark line goes around the item, not around its shadow", () => {
 	assert.deepEqual(lined, [shadows.of(slot.picture).clean]);
 	restore();
 });
+
+/** A picture of a thing over its own shadow, which is thrown `by` to the right and down. */
+function thrown(rows, by, shadow, colors) {
+	const [w, h] = [rows[0].length + by[0], rows.length + by[1]];
+	const rgba = new Uint8Array(w * h * 4);
+	const own = new Uint8Array(w * h);
+	for (const [dx, dy, over] of [
+		[...by, false],
+		[0, 0, true],
+	])
+		rows.forEach((row, y) => {
+			[...row].forEach((c, x) => {
+				if (c === ".") return;
+				const at = (y + dy) * w + x + dx;
+				rgba.set([...(over ? colors(x, y) : shadow), 255], at * 4);
+				own[at] = over ? 1 : 0;
+			});
+		});
+	const expected = own.map((is, i) => (rgba[i * 4 + 3] && !is ? 1 : 0));
+	return { rgba, w, h, expected };
+}
+const RING = [
+	"..oooooo..",
+	".oooooooo.",
+	"ooo....ooo",
+	"oo......oo",
+	"oo......oo",
+	"ooo....ooo",
+	".oooooooo.",
+	"..oooooo..",
+];
+const gold = (x, y) => [180 + 4 * x, 150 + 5 * y, 40 + 3 * x];
+
+test("a shadow is the thing itself, moved, in any one dark color, also inside a ring", () => {
+	for (const color of [
+		[0, 0, 0],
+		[43, 22, 10],
+		[60, 60, 60],
+	]) {
+		const { rgba, w, h, expected } = thrown(RING, [4, 3], color, gold);
+		assert.deepEqual([...findShadow(rgba, w, h)], [...expected], String(color));
+	}
+});
+
+test("a lighter shadow has to be gray and flat, and a thing of one color has none", () => {
+	const light = thrown(RING, [4, 3], [100, 100, 105], gold);
+	assert.deepEqual([...findShadow(light.rgba, light.w, light.h)], [...light.expected]);
+	const blue = thrown(RING, [4, 3], [10, 100, 180], gold);
+	assert.equal(findShadow(blue.rgba, blue.w, blue.h), null, "that is a second thing");
+	assert.equal(findShadow(paint(Array(12).fill("+".repeat(12))), 12, 12), null);
+	assert.equal(findShadow(new Uint8Array(400), 10, 10), null, "an empty picture");
+});
+
+test("the dark side of a stone, in many colors, is not a shadow", () => {
+	const side = 24;
+	const rgba = new Uint8Array(side * side * 4);
+	for (let y = 0; y < side; y++)
+		for (let x = 0; x < side; x++) {
+			const lit = x + y < 34;
+			const n = (x * 7 + y * 13) % 23;
+			rgba.set(
+				lit ? [90 + n, 110 + n, 90] : [n % 9, (n * 5) % 24, (n * 3) % 19, 255],
+				(y * side + x) * 4,
+			);
+			rgba[(y * side + x) * 4 + 3] = 255;
+		}
+	assert.equal(findShadow(rgba, side, side), null);
+});
+
+test("a thin dark thing is not taken apart", () => {
+	const row = (end) => `${"o".repeat(12)}${end}`;
+	const arms = (tip) =>
+		Array(4)
+			.fill([row(`${"#".repeat(8)}${tip}`), row(".".repeat(9))])
+			.flat();
+	assert.equal(marked(arms("o")), null, "its hands would hang in the air");
+	assert.match(marked(arms(".")), /xxxx/);
+});
