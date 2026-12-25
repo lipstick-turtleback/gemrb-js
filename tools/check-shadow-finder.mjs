@@ -18,7 +18,7 @@ import { openFinder, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
 import { createExamples, readIcons, SIDE, sheetOf } from "./shadow-examples.mjs";
 
 /** Black things, thin things, and a few easy ones that must not get worse. */
-const HARD =
+export const HARD =
 	"OHRICLK3,OHRICLK4,ICLCK11,IHALB06,IBLUN23,IBDBLN16,ISCALEB,ISLNG01,IMISC3E,IHAMM10,IHELM14,IKEY21,IMISC4R,OHRIBLT2,FAMIMP,IDDUST01,IDPLAT01,IBOW01,ISHLD01,OHNIROB3,OHHICLK,OHNIAML1,IBELTTY,ICLCK31,IBOW19B,IMISC8G,ISW1H01,IPOTN08,ISTAF19,ICLCK28,ICLCK17,IBELTSH,IXBOW08,IHARM,IGEM01,IAMUL01".split(
 		",",
 	);

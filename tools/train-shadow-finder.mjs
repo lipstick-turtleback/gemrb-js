@@ -7,7 +7,8 @@
  *
  * It starts from nothing: `--minutes 60` for an hour, `--minutes 1440` for a day (on a Mac put `caffeinate -i` before it, or the machine
  * falls asleep). `--size 2` is a network with four times the numbers, for long runs. As it gets better it writes `shadow-finder.json`,
- * and `shadow-finder.bin` for the game, so it may be stopped at any time; `--from` goes on from such a .json, of the same size.
+ * and `shadow-finder.bin` for the game, so it may be stopped at any time (Ctrl+C). `--from` goes on from such a .json, of the same
+ * size, and writes only what is better than it.
  *
  * To use a new one, measure it (`npm run shadows:check -- --finder FILE.bin`), copy it to apps/game/networks/shadow-finder.bin and give
  * the icons new names in `RECIPES` (apps/game/twin-store.js), so that pictures made with the old one are made again.
@@ -18,15 +19,15 @@
  * Real icons have no answers, so look at `shadow-finder.png`: hard ones as they are, by the rules, by the network, unchecked.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { hardOnes } from "./check-shadow-finder.mjs";
+import { HARD, hardOnes } from "./check-shadow-finder.mjs";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
 import { createExamples, readIcons, readPlain, SIDE, sheetOf } from "./shadow-examples.mjs";
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
-function lesson({ icons, spells, side, minutes, size, from, shown }) {
+function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 	const tf = window.tf;
 	const unpack = ({ data, mask, ...icon }) => ({
 		...icon,
@@ -35,7 +36,7 @@ function lesson({ icons, spells, side, minutes, size, from, shown }) {
 	});
 	const pool = icons.map(unpack);
 	const { known, kept, example } = window.createExamples(pool, side, spells.map(unpack));
-	const real = pool.filter(({ w, h }) => w <= side && h <= side);
+	const real = pool.filter(({ name, w, h }) => hard.includes(name) && w <= side && h <= side);
 	const CHANNELS = 6;
 	/** What the network sees: is it there, its colors with the dark ones spread out, and how many pixels beside it have exactly its color. */
 	const look = (rgba, w, h, out, base, x0, y0) => {
@@ -123,7 +124,7 @@ function lesson({ icons, spells, side, minutes, size, from, shown }) {
 		}
 		return both / either;
 	};
-	/** Its answers for the real icons, its numbers, and a few of the examples. */
+	/** Its answers for the hard real icons, its numbers, and a few of the examples. */
 	const marked = async () => {
 		const examples = Array.from({ length: shown }, (_, n) => example(known, n)).map(
 			({ rgba, label }) => [rgba, label].map((one) => btoa(String.fromCharCode(...one))),
@@ -152,7 +153,8 @@ function lesson({ icons, spells, side, minutes, size, from, shown }) {
 		);
 		const until = performance.now() + minutes * 60_000;
 		const start = from ? Date.now() % 1e9 : 0; // going on, it gets new examples
-		let [step, best, saved] = [0, 0, performance.now()];
+		// going on, only what is better than the start is written
+		let [step, best] = [0, from ? await score(128) : 0];
 		// bound: the clock
 		for (let last = performance.now(); performance.now() < until; step++) {
 			const left = (until - performance.now()) / minutes / 60_000;
@@ -166,8 +168,8 @@ function lesson({ icons, spells, side, minutes, size, from, shown }) {
 				console.log(
 					`step ${step}: loss ${(await loss.data())[0].toFixed(4)}, test ${good.toFixed(3)}, ${minute} minutes to go`,
 				);
-				if (good > best && last - saved > 100_000) {
-					[best, saved] = [good, last];
+				if (good > best) {
+					best = good;
 					await window.save(await marked());
 				}
 			}
@@ -175,7 +177,8 @@ function lesson({ icons, spells, side, minutes, size, from, shown }) {
 			if (step % 10 === 0) await tf.nextFrame();
 		}
 		console.log(`${step} steps, test ${(await score(256)).toFixed(4)}`);
-		return marked();
+		// a long run may end worse than it once was, and what was best is written already
+		return (await score(128)) >= best ? marked() : null;
 	})();
 }
 
@@ -222,9 +225,16 @@ async function main() {
 		await page.addScriptTag({ content: `window.createExamples = ${createExamples}` });
 		await mkdir(args.out, { recursive: true });
 		const save = async (made) => {
-			await writeFile(resolve(args.out, "shadow-finder.json"), JSON.stringify(made));
+			// first beside the old one, so that a stop in between leaves no half of a file
+			const write = async (name, content) => {
+				const path = resolve(args.out, name);
+				await writeFile(`${path}.new`, content);
+				await rename(`${path}.new`, path);
+			};
+			await write("shadow-finder.json", JSON.stringify(made));
 			const half = globalThis.Float16Array.from(made.numbers.flatMap(({ values }) => values));
-			await writeFile(resolve(args.out, "shadow-finder.bin"), new Uint8Array(half.buffer));
+			await write("shadow-finder.bin", new Uint8Array(half.buffer));
+			console.log("written: the best so far");
 			const by = new Map(made.names.map((name, i) => [name, bytesOf(made.masks[i])]));
 			await writeFile(
 				resolve(args.out, "shadow-finder.png"),
@@ -234,17 +244,17 @@ async function main() {
 		};
 		await page.exposeFunction("save", save);
 		const minutes = Number(args.minutes);
-		await save(
-			await page.evaluate(lesson, {
-				icons,
-				spells,
-				side: SIDE,
-				minutes,
-				size: Number(args.size),
-				from,
-				shown: Number(args.examples),
-			}),
-		);
+		const last = await page.evaluate(lesson, {
+			icons,
+			spells,
+			side: SIDE,
+			minutes,
+			size: Number(args.size),
+			from,
+			shown: Number(args.examples),
+			hard: HARD.map((ref) => `${ref}#0`),
+		});
+		if (last) await save(last);
 		console.log(`in ${resolve(args.out)}`);
 	} finally {
 		await browser.close();
