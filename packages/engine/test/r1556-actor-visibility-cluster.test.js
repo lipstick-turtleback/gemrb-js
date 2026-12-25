@@ -1,6 +1,6 @@
 // r1556 — verify AttackedBy/StopAttack/IsInvisibleTo in Actor.js against upstream
-// Actor.cpp: AttackedBy (:6633–6642, attackedby trigger, LastAttacker unless either side
-// is EA_PC, InParty → Autopause(ATTACKED)), StopAttack (:6651–6659, READY stance,
+// Actor.cpp: AttackedBy (:6633–6642, attackedby trigger, LastAttacker also for the party
+// (LASTATTACKER-1), InParty → Autopause(ATTACKED)), StopAttack (:6651–6659, READY stance,
 // lastAttack=0, secondround=false, InParty → Autopause(NOTARGET)), IsInvisibleTo
 // (:11482–11512, 3ed MC_SEENPARTY + InDialog short-circuits, ankheg full invisibility,
 // SEEINVISIBLE only from an Actor checker (:11494–11497 — port fix), flags 1/2/4 =
@@ -22,7 +22,7 @@ function mkActor(services = {}, stats = {}) {
 	return a;
 }
 
-test("r1556: AttackedBy — trigger, LastAttacker EA law, autopause (:6633–6642)", () => {
+test("r1556: AttackedBy — trigger, LastAttacker, autopause (:6633–6642)", () => {
 	const triggers = [];
 	const pauses = [];
 	const a = mkActor({});
@@ -30,22 +30,22 @@ test("r1556: AttackedBy — trigger, LastAttacker EA law, autopause (:6633–664
 	a.svc = () => ({ autopause: (...args) => pauses.push(args) });
 	const attacker = { getGlobalID: () => "ATK1", getStat: (id) => (id === IE.IE_EA ? 30 : 0) };
 
-	a.Modified[IE.IE_EA] = 30; // neither is PC
+	a.Modified[IE.IE_EA] = 30;
 	a.InParty = 1;
 	a.attackedBy(attacker);
 	assert.equal(triggers[0].triggerID, TRIGGER.attackedby);
 	assert.equal(triggers[0].param1, "ATK1");
-	assert.equal(a.objects.LastAttacker, "ATK1", "both non-PC → LastAttacker set (:6637–6639)");
+	assert.equal(triggers[0].param2, 0, "no style told: only DEFAULT matches");
+	assert.equal(a.objects.LastAttacker, "ATK1", "(:6637)");
 	assert.deepEqual(pauses, [[AUTOPAUSE.ATTACKED, a]], "InParty → Autopause(ATTACKED) (:6640–6641)");
 
-	// attacker is PC → no LastAttacker
+	// LASTATTACKER-1: a party member counts on either side
 	a.objects.LastAttacker = null;
 	a.attackedBy({ getGlobalID: () => "PC1", getStat: (id) => (id === IE.IE_EA ? IE.EA_PC : 0) });
-	assert.equal(a.objects.LastAttacker, null, "attacker EA_PC → skip (:6637)");
-	// self is PC → no LastAttacker
+	assert.equal(a.objects.LastAttacker, "PC1", "a party member attacked");
 	a.Modified[IE.IE_EA] = IE.EA_PC;
 	a.attackedBy(attacker);
-	assert.equal(a.objects.LastAttacker, null, "self EA_PC → skip (:6637)");
+	assert.equal(a.objects.LastAttacker, "ATK1", "a party member was attacked");
 
 	// not InParty → no autopause
 	pauses.length = 0;

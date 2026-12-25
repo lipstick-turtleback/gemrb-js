@@ -23,13 +23,30 @@ Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger
 | ---------------------- | ---------------------------------------------- | --------------------------------------------- |
 | Base construction      | 0x36, 0, 0                                     | OnCreation()                                  |
 | SendTrigger(target, n) | 0x24, n, 0                                     | Trigger(n)                                    |
-| AttackedBy event       | 0x02, attacker ID, 0                           | AttackedBy(object, style)                     |
+| AttackedBy event       | 0x02, attacker ID, style                       | AttackedBy(object, style)                     |
 | HitBy event            | 0x20, LastHitter, damage type                  | HitBy(object, value)                          |
 | Spell broadcast        | 0x91, 0xA6 or 0xA7 with caster ID and spell ID | SpellCast, SpellCastPriest or SpellCastInnate |
 
 SendTrigger resolves one target using GA_NO_DEAD. A miss returns without delivery. The sender ID is absent from the message. Trigger(0) accepts any pending message of kind 0x24. The saved table in the installations below does not include that kind. This agrees with IESDP `scripting/triggers/bgeetriggers.htm:248–251` on LastTrigger. See GemRB `core/GameScript/Actions.cpp:5131–5138`, `core/GameScript/Triggers.cpp:854–857,1694–1697,3395–3413,4216–4219` and `core/Scriptable/Scriptable.cpp:1000–1007,1077–1084`. For [numeric timers](script-timers.md) the script handler queries a map directly despite the low trigger number.
 
-**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument. A nonzero style filter cannot match that record. LastAttacker updates separately only when neither participant has EA_PC. At `core/Scriptable/Actor.cpp:4488–4501`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
+**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument; the port does ([below](#who-attacked-last-and-how)). LastAttacker updates separately. At `core/Scriptable/Actor.cpp:4488–4501`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
+
+### Who attacked last, and how
+
+Port deviation (rule 25; LASTATTACKER-1): every attack records its attacker for `LastAttackerOf`. Upstream records it only
+when neither side is a party member (`Actor.cpp:6636`). So nobody struck back at the party member who hit them, and a
+charm did not break when the party attacked (`Actor.cpp:2780–2801` reads the same record). 162 of the 4358 scripts of
+BG2:EE act on `LastAttackerOf`, 117 of them after `AttackedBy`. They include WTASIGHT, BEAR, SKELETON and VVVAMP for
+creatures, DPLAYER for player characters, and the scripts of party members such as MINSC and KORGANX. None of them could
+work as written.
+
+Port deviation (rule 25; ATTACKSTYLE-1): the event says how the attack was made, as ASTYLES.IDS counts: 1 melee, 2 ranged.
+Upstream sends 0, which matches only `DEFAULT`. The scripts AMLICH02 and OHHKORK raise a mantle after
+`AttackedBy([GOODCUTOFF],MELEE)`. A spell sends no style.
+
+Port deviation (rule 25; LASTHITTER-1): each damage with a source writes `LastHitter`, before `HitBy` is sent with it.
+Upstream writes it only while it is empty (`Actor.cpp:4433`) and nothing empties it, so the first creature that ever did damage
+was named for every later blow. `HitBy` stands in 236 scripts, and contingencies aim at `LastHitter`.
 
 ### Broadcast geometry
 

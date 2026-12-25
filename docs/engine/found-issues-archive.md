@@ -8,6 +8,19 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T03:20Z · Enemies did not know who attacked them
+
+[Events](mechanics/scripting/events.md#who-attacked-last-and-how) · [decisions](decisions.md) 2026-12-25
+
+Found through a warning in 24 fights of the release check: an attack on a target nobody could name. Method: every object selector and
+event of the 4358 scripts counted, then each record they read traced to the places that write it.
+
+| ID             | Sev | Subsystem · port location                          | Oracle           | Finding                                                                                                                                                                                                                                                                         |
+| -------------- | --- | -------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LASTATTACKER-1 | P2  | scripts · `Actor.js` `attackedBy`                  | `Actor.cpp:6636` | Port deviation (rule 25): an attack by or on a party member did not record the attacker. 162 scripts act on `LastAttackerOf`, and a charm breaks through the same record. Test in `r1556-actor-visibility-cluster.test.js`; the warnings are gone from the two fights replayed. |
+| LASTHITTER-1   | P2  | scripts · `Actor.js` `damage`                      | `Actor.cpp:4433` | Port deviation (rule 25): the first creature that did damage stayed the last hitter for ever. `HitBy` (236 scripts), contingencies and the credit for a death without a killer read it. Test in `actor-damage.test.js`.                                                         |
+| ATTACKSTYLE-1  | P3  | scripts · `Actor.js` `attackedBy`, `performAttack` | `Actor.cpp:6635` | Port deviation (rule 25): the event did not say melee or ranged, so two liches never raised their mantle against melee. Test `ATTACKSTYLE-1` in `attack-resolution.hands.test.js`.                                                                                              |
+
 ## 2026-12-25T02:40Z · Off-hand attacks, and four rows that were already decided
 
 [Attack](mechanics/combat/attack-resolution.md) · [decisions](decisions.md) 2026-12-25

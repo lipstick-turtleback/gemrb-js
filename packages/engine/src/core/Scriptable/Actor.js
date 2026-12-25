@@ -1077,6 +1077,8 @@ const WEAPON_FIST = 0;
 const WEAPON_MELEE = 1;
 const WEAPON_RANGED = 2;
 const WEAPON_STYLEMASK = 15;
+/** ASTYLES.IDS of BG2:EE, the second argument of AttackedBy. */
+const ATTACK_STYLE = Object.freeze({ DEFAULT: 0, MELEE: 1, RANGED: 2 });
 const WEAPON_LEFTHAND = 16;
 const WEAPON_USESTRENGTH = 32;
 const WEAPON_USESTRENGTH_HIT = 128;
@@ -4547,9 +4549,9 @@ export class Actor extends Movable {
 				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
 			}
 			// mark LastHitter for repeating damage effects, e.g. melfing trolls (:4455–4458)
-			if (damager && this.objects.LastHitter === 0) {
-				this.objects.LastHitter = damager.getGlobalID();
-			}
+			// Port deviation (rule 25; LASTHITTER-1): upstream writes it only while it is empty and never
+			// empties it, so HitBy and LastHitter named the first one for ever.
+			if (damager) this.objects.LastHitter = damager.getGlobalID();
 		}
 
 		// stunning damage on a zero-min-hp target sleeps instead of killing
@@ -5535,11 +5537,13 @@ export class Actor extends Movable {
 	}
 
 	/** AttackedBy (Actor.cpp:6633–6642) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
-	attackedBy(attacker) {
-		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
-		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
-			this.objects.LastAttacker = attacker.getGlobalID();
-		}
+	attackedBy(attacker, style = ATTACK_STYLE.DEFAULT) {
+		// Port deviation (rule 25; ATTACKSTYLE-1): upstream sends no style, so AttackedBy(…, MELEE)
+		// never matched (Actor.cpp:6635).
+		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID(), style));
+		// Port deviation (rule 25; LASTATTACKER-1): Actor.cpp:6636 leaves out every attack by or on a
+		// party member, so LastAttackerOf found nobody in a fight with the party.
+		this.objects.LastAttacker = attacker.getGlobalID();
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.ATTACKED, this);
 	}
 
@@ -8462,7 +8466,8 @@ export class Actor extends Movable {
 				game.lastPartyAttack = partyAttackRecord(this, gameTime, target);
 			}
 		}
-		target.attackedBy(this);
+		const ranged = (this.weaponInfo[0]?.wflags & WEAPON_STYLEMASK) === WEAPON_RANGED;
+		target.attackedBy(this, ranged ? ATTACK_STYLE.RANGED : ATTACK_STYLE.MELEE);
 		const state = this.getStat(IE.IE_STATE_ID);
 		if (state & IE.STATE_BERSERK) this.BaseStats[IE.IE_CHECKFORBERSERK] = 3;
 		// Actor.cpp:7423

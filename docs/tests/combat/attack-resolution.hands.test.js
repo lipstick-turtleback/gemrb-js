@@ -31,6 +31,7 @@ const slot = (name, off = false) => ({
  */
 function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 	const hands = [];
+	const styles = [];
 	const area = {}; // one object: the range gate compares area identity
 	const target = {
 		Pos: pos,
@@ -47,7 +48,7 @@ function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 		immobile: () => false,
 		isInvisibleTo: () => false,
 		isInExtendedParty: () => false,
-		attackedBy: () => {},
+		attackedBy: (_attacker, style) => styles.push(style),
 	};
 	const a = Object.create(Actor.prototype);
 	a.Modified = new Array(256).fill(0);
@@ -104,7 +105,7 @@ function scene({ third = false, apr = 2, offHand = true, count = null } = {}) {
 			displayMsgAtLocation: () => {},
 		},
 	};
-	return { a, hands };
+	return { a, hands, styles };
 }
 
 test("2e, APR 2: the first swing is the main hand, the second the off hand, and there is no third (:7430–7431)", () => {
@@ -168,4 +169,13 @@ test("the swing interval is round_size / APR, so a 2e round paces its two swings
 	assert.equal(a.Timers.lastAttack, 2);
 	a.performAttack(4);
 	assert.deepEqual(hands, [false, true], "and the off hand swings once the interval has passed");
+});
+
+test("ATTACKSTYLE-1: the attacked one learns whether it was melee (1) or a shot (2), as ASTYLES.IDS counts", () => {
+	const { a, styles } = scene();
+	a.weaponInfo[0].wflags = 1; // WEAPON_MELEE
+	a.performAttack(1);
+	a.weaponInfo[0].wflags = 2; // WEAPON_RANGED
+	a.performAttack(4);
+	assert.deepEqual(styles, [1, 2]);
 });
