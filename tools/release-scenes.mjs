@@ -82,6 +82,8 @@ const DUAL_CLASS = [
 	play(300),
 ];
 const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
+/** The question mark on the left panel. */
+const HELP = [39, 592];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];
 
 const WINDOWS = [
@@ -248,6 +250,18 @@ const WINDOWS = [
 		key("m"),
 		play(300),
 		{ click: [1043, 88] },
+		...settle(),
+	]),
+	w("help", "Help: the buttons of the side panels", "promenade-day", [
+		{ click: HELP },
+		...settle(),
+	]),
+	w("help-actions", "Help: the action bar of a thief", "promenade-day", [
+		select(3),
+		play(200),
+		{ click: HELP },
+		play(200),
+		{ click: [1065, 203] },
 		...settle(),
 	]),
 	w("options", "Options", "promenade-day", options()),
@@ -420,11 +434,11 @@ const GAMEPLAY = [
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)",
 	),
-	cast("cast-web", "A web", "sewer-ambush", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
+	cast("cast-web", "A web", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
 	cast(
 		"cast-cloudkill",
 		"A cloud of poison",
-		"sewer-ambush",
+		"keep-trolls",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)",
 	),

@@ -64,6 +64,10 @@ const EXPECTED = new RegExp(
 );
 /** Art that is another size than its control in the game's own data: `window control`. */
 const KNOWN_ART = new Set([
+	"GUIHELP 2 12",
+	"GUIHELP 2 13",
+	"GUIHELP 2 14",
+	"GUIHELP 2 15",
 	"GUIW10 0 10",
 	"GUIW10 1 6",
 	"GUIW10 1 7",

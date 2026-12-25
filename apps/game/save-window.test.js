@@ -9,7 +9,9 @@ test("save-window writes and deletes run only inside the storage transaction", a
 	const preview = { Frame: { w: 1, h: 1 } };
 	const calls = [];
 	let inTransaction = false;
+	let reported = 0;
 	const eng = {
+		reportSaved: () => reported++,
 		saveGame(...args) {
 			assert.equal(inTransaction, true);
 			calls.push(["save", ...args]);
@@ -21,11 +23,13 @@ test("save-window writes and deletes run only inside the storage transaction", a
 			return true;
 		},
 	};
-	const runSave = async (write) => {
+	const runSave = async (write, _success, _failure, saved) => {
 		assert.equal(inTransaction, false);
 		inTransaction = true;
 		try {
-			return (await write()) === 0;
+			const stored = (await write()) === 0;
+			if (stored) saved?.();
+			return stored;
 		} finally {
 			inTransaction = false;
 		}
@@ -36,6 +40,7 @@ test("save-window writes and deletes run only inside the storage transaction", a
 	assert.deepEqual(calls.pop(), ["save", "Auto-Save", slot, preview, { displaySuccess: false }]);
 	assert.equal(await services.deleteSaveGame(slot), true);
 	assert.deepEqual(calls.pop(), ["delete", slot]);
+	assert.equal(reported, 1); // the game says so for a save, not for a deletion
 	assert.deepEqual(calls, []);
 });
 

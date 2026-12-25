@@ -107,7 +107,7 @@
 		}
 	],
 	"log": [
-		"warning: [script:GameScript] Aborted action due to death!",
-		"warning: [script:GameScript] Invalid variable  ar3025numofcreatures in SetVariable"
+		"warning: [travel:Movable] Stance overridden by death (×14)",
+		"error: [state:Inventory] Invalid item equipped... (×7)"
 	]
 }

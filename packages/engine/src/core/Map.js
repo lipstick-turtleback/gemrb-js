@@ -2467,8 +2467,8 @@ export class AreaMap extends Scriptable {
 		let pile = nextPile();
 		let sca = this.getNextScriptedAnimation(scaidx);
 		const layers = projectileLayers(this.projectiles ?? []);
-		/** The wall mask of a projectile, which its pieces share: [flags, buffer]. */
-		const masks = new Map();
+		/** The pieces of explosions in this picture. */
+		const pieces = new Set();
 		let pro = layers[proidx];
 		let spark = this.getNextSpark(spaidx);
 		this.vvcCells ??= [];
@@ -2556,16 +2556,13 @@ export class AreaMap extends Scriptable {
 				}
 				case ObjectType.PROJECTILE: {
 					const { pro: whole, piece } = pro;
-					let mask = masks.get(whole);
-					if (mask) {
-						vd.setStencilBuffer(mask[1]);
-					} else {
-						const flags = this.setDrawingStencilForProjectile(whole, viewport);
-						mask = [flags, this.currentStencil];
-						masks.set(whole, mask);
-					}
-					if (piece) piece.drawTravel(viewport, mask[0]);
-					else whole.drawView(viewport, mask[0], false);
+					// Port deviation (rule 25; PIECEWALL-1): each piece asks for the walls in front of its own place.
+					// Upstream asks once, for the center (Map.cpp:1449–1462), so a table behind a cloud cut into it.
+					const flags = this.setDrawingStencilForProjectile(piece ?? whole, viewport);
+					if (piece) {
+						pieces.add(piece);
+						piece.drawTravel(viewport, flags);
+					} else whole.drawView(viewport, flags, false);
 					pro = layers[++proidx];
 					break;
 				}
@@ -2587,6 +2584,9 @@ export class AreaMap extends Scriptable {
 		}
 
 		vd.setStencilBuffer(null);
+		// a mask lives as long as its piece is shown
+		for (const piece of this.maskedPieces ?? []) if (!pieces.has(piece)) this.forgetStencil(piece);
+		this.maskedPieces = pieces;
 
 		// 6. weather, debug overlays, fog (Map.cpp:1145–1170)
 		const updateScripts = ((gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS) === 0;
@@ -2702,7 +2702,6 @@ export class AreaMap extends Scriptable {
 			if (behindWall) debugColor = new Color(0, 0, 0xff, 0xff);
 			else if (inFrontOfWall) debugColor = new Color(0xff, 0, 0xff, 0xff);
 		}
-		this.currentStencil = stencil;
 		vd.setStencilBuffer(stencil);
 		if (this.debugFlags & DEBUG_SHOW_WALLS) {
 			const r = new Region(

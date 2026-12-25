@@ -128,6 +128,6 @@
 		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 62007 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)"
+		"warning: [spell:Scriptable] Tried to cast while silenced! (×2)"
 	]
 }

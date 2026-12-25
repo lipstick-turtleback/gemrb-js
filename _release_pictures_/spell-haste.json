@@ -123,5 +123,5 @@
 			}
 		}
 	],
-	"log": ["warning: [spell:Scriptable] Tried to cast while silenced! (×2)"]
+	"log": ["warning: [spell:Scriptable] Tried to cast while silenced!"]
 }

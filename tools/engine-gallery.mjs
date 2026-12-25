@@ -25,7 +25,7 @@ export const GALLERY = join(repo, "_engine_gallery_");
 /** Git keeps every version of a film for good: commit a new take only when it is clearly better. */
 const FILMS = join(repo, "_gameplay_videos_");
 export const STEPS = new Set(
-	"act center click close explore reveal hold key mouse pause press select set shoot wait".split(
+	"act center click close explore hush reveal hold key mouse pause press select set shoot wait".split(
 		" ",
 	),
 );
@@ -200,10 +200,19 @@ async function runStep(page, step) {
 					game.selectActor(null, false, 0);
 					for (const pc of pcs) game.selectActor(pc, true, 0);
 				} else if (name === "close") window.__grbHud.manager.modalWindow()?.close();
-				else if (name === "act") {
+				else if (name === "hush") {
+					gc.services.dialogHandler.endDialog();
+					for (const actor of area.actors) actor.clearActions(0);
+				} else if (name === "act") {
 					const action = window.__grbBoot.guiScriptSvc().gs.generateAction(arg.do);
 					if (!action) throw new Error(`the script action does not parse: ${arg.do}`);
-					game.pcs[arg.by ?? 0].addAction(action);
+					const { by = 0 } = arg;
+					const actor = Number.isInteger(by)
+						? game.pcs[by]
+						: area.actors.find((a) => a.getScriptName().toLowerCase() === by);
+					if (!actor) throw new Error(`nobody here is '${by}'`);
+					if (arg.now) actor.clearActions(0);
+					actor.addAction(action);
 				}
 			},
 			[verb, value],

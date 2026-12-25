@@ -112,6 +112,6 @@
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find BCS 'SUELLE.BCS'.",
 		"warning: [script:GameScript] Script file \"SUELLE\" not found",
-		"warning: [resource:ResourceManager] Couldn't find 'TRA_BEH'... Tried TRA_BEH.acm TRA_BEH.wav TRA_BEH.ogg"
+		"warning: [resource:ResourceManager] Couldn't find 'TRA_BEH'... Tried TRA_BEH.acm TRA_BEH.wav TRA_BEH.ogg (×3)"
 	]
 }

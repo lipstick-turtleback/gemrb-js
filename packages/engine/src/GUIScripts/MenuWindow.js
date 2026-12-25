@@ -11,9 +11,10 @@ import { Point, Region, Size } from "../core/Region.js";
 import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
-import { isIWD2, isPST } from "./GameCheck.js";
+import { isBG2EE, isIWD2, isPST } from "./GameCheck.js";
 import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
+import { toggleHelpWindow } from "./GUIHELP.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -420,8 +421,31 @@ export function setupMenuWindowControls(win, svc, gears = false) {
 		rest.setAction(ControlAction.Click, () => restPress(svc));
 	}
 
+	if (isBG2EE(svc)) bindEnhancedButtons(win, svc);
+
 	updateMenuWindowControls(svc);
 	return win;
+}
+
+/**
+ * Port addition (LEFTPANEL-1): the two buttons only the Enhanced Edition's panel has, which
+ * MenuWindow.py leaves without an action or a name. GUIHELP.CHU names the first icon, and the
+ * manual describes both (Amn Survival Guide, page 47).
+ */
+function bindEnhancedButtons(win, svc) {
+	const quickSave = win.getControl(12);
+	if (quickSave) {
+		setViewTooltip(svc.gs, quickSave, 74261); // "Quick Save"
+		quickSave.setAction(ControlAction.Click, () => {
+			closeTopWindow(svc); // as Rest does: the save's picture shows the game
+			svc.gs.runKeymapFunction?.("GUISAVE", "QuickSavePressed", quickSave);
+		});
+	}
+	const help = win.getControl(13);
+	if (help) {
+		setViewTooltip(svc.gs, help, 74270); // "Help"
+		help.setAction(ControlAction.Click, () => toggleHelpWindow(svc, help));
+	}
 }
 
 /**

@@ -12,7 +12,7 @@ Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as a
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: a market by day, the docks at night, a red dragon, a siege and the Tree of Life](docs/media/gallery-places.webp)
+![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](docs/media/gallery-places.webp)
 
 Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
@@ -49,7 +49,7 @@ _One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ## Fights, talk and everything between
 
-![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
+![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
 
 The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
 

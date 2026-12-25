@@ -16,15 +16,15 @@ const picture = (id) =>
 	`data:image/webp;base64,${readFileSync(join(repo, "_engine_gallery_", `${id}.webp`)).toString("base64")}`;
 
 const PLACES = [
-	{ id: "promenade-by-day", at: [945, 440], zoom: 1.12 },
-	{ id: "docks-at-night", at: [900, 440], zoom: 1.1 },
-	{ id: "firkraag-the-red-dragon", at: [1130, 270], zoom: 1.4 },
-	{ id: "saradush-siege-battle", at: [960, 440], zoom: 1.15 },
+	{ id: "suldanessellar", at: [1130, 455], zoom: 1.02 },
+	{ id: "firkraag-in-an-ice-storm", at: [960, 400], zoom: 1.02 },
+	{ id: "saradush-meteor-swarm", at: [770, 420], zoom: 1.1 },
+	{ id: "planar-sphere-ice-room", at: [960, 500], zoom: 1.25 },
 	{ id: "tree-of-life", at: [830, 440], zoom: 1.15 },
 ];
 const WINDOW = [350, 38, 1220, 1004];
 const WINDOWS = [
-	{ id: "saradush-siege-battle", box: [345, 70, 1220, 1004] },
+	{ id: "saradush-meteor-swarm", box: [345, 70, 1220, 1004] },
 	{ id: "firkraag-the-red-dragon", box: [345, 0, 1220, 1004] },
 	{ id: "character-record", box: WINDOW },
 	{ id: "inventory", box: WINDOW },

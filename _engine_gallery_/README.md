@@ -52,6 +52,10 @@ Edition in a browser. Nothing is retouched.
 
 ![The Graveyard District at night](graveyard-at-night.webp)
 
+**Suldanessellar, the elven city in the trees**
+
+![Suldanessellar, the elven city in the trees](suldanessellar.webp)
+
 **The Tree of Life, under Suldanessellar**
 
 ![The Tree of Life, under Suldanessellar](tree-of-life.webp)
@@ -65,6 +69,14 @@ Edition in a browser. Nothing is retouched.
 **The siege of Saradush: spells, giants and soldiers, each on their own script**
 
 ![The siege of Saradush: spells, giants and soldiers, each on their own script](saradush-siege-battle.webp)
+
+**A Meteor Swarm falls on the siege of Saradush**
+
+![A Meteor Swarm falls on the siege of Saradush](saradush-meteor-swarm.webp)
+
+**Firkraag fights: an Ice Storm, a wizard's wards and a dragon's magic**
+
+![Firkraag fights: an Ice Storm, a wizard's wards and a dragon's magic](firkraag-in-an-ice-storm.webp)
 
 **A beholder and its young answer with rays and fire**
 
@@ -152,9 +164,9 @@ Edition in a browser. Nothing is retouched.
 
 ![The party at 200% zoom with doors highlighted, without sharp lines](lines-stepped.webp)
 
-**The same with sharp text and lines**
+**The same moment with sharp text and lines**
 
-![The same with sharp text and lines](lines-sharp.webp)
+![The same moment with sharp text and lines](lines-sharp.webp)
 
 **The party at 200% zoom, without outlines**
 
@@ -225,23 +237,24 @@ A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`sc
 (`shader`), the browser window (`window`), the greatest `width` to save, address options
 (`params`) and its `steps`, each with one entry:
 
-| Step                              | Does                                                         |
-| --------------------------------- | ------------------------------------------------------------ |
-| `{ "wait": 3000 }`                | lets the game run, in milliseconds                           |
-| `{ "key": "i" }`                  | presses a key                                                |
-| `{ "press": "Level Up" }`         | clicks the visible button with this text                     |
-| `{ "click": [x, y] }`             | clicks a point of the 1366×768 picture                       |
-| `{ "mouse": [x, y] }`             | moves the pointer there                                      |
-| `{ "select": 2 }` or `"all"`      | selects a party member, counted from 0                       |
-| `{ "center": [x, y] }`            | moves the camera, counted from the first party member        |
-| `{ "explore": true }`             | uncovers the area's map                                      |
-| `{ "act": { "by": 0, "do": … } }` | has a member run a script action                             |
-| `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original) |
-| `{ "hold": true }`                | stops the game as it is, in colour                           |
-| `{ "set": { "zoom": "200" } }`    | uses a switch or a list of the page, by its id               |
-| `{ "reveal": true }`              | shows what holding Tab shows                                 |
-| `{ "shoot": "edges-hard" }`       | takes one of the scene's `shots` on the way                  |
-| `{ "close": true }`               | closes the window in front                                   |
+| Step                              | Does                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `{ "wait": 3000 }`                | lets the game run, in milliseconds                                                                           |
+| `{ "key": "i" }`                  | presses a key                                                                                                |
+| `{ "press": "Level Up" }`         | clicks the visible button with this text                                                                     |
+| `{ "click": [x, y] }`             | clicks a point of the 1366×768 picture                                                                       |
+| `{ "mouse": [x, y] }`             | moves the pointer there                                                                                      |
+| `{ "select": 2 }` or `"all"`      | selects a party member, counted from 0                                                                       |
+| `{ "center": [x, y] }`            | moves the camera, counted from the first party member                                                        |
+| `{ "explore": true }`             | uncovers the area's map                                                                                      |
+| `{ "act": { "by": 0, "do": … } }` | has a member, or whoever has this script name, run a script action; `"now": true` drops what they were doing |
+| `{ "hush": true }`                | ends a conversation and what everybody was about to do                                                       |
+| `{ "pause": true }`               | pauses the game (the picture turns grey, as in the original)                                                 |
+| `{ "hold": true }`                | stops the game as it is, in colour                                                                           |
+| `{ "set": { "zoom": "200" } }`    | uses a switch or a list of the page, by its id                                                               |
+| `{ "reveal": true }`              | shows what holding Tab shows                                                                                 |
+| `{ "shoot": "edges-hard" }`       | takes one of the scene's `shots` on the way                                                                  |
+| `{ "close": true }`               | closes the window in front                                                                                   |
 
 `"opensWithText": true` marks a place that greets the party with a chapter's text.
 

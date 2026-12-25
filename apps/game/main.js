@@ -1605,7 +1605,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			}
 		}
 	};
-	const saveOperation = async (write, success, failure) => {
+	const saveOperation = async (write, success, failure, saved = null) => {
 		try {
 			const result = await withSaveGate(() => saves.commitNow(write));
 			if (result === null) return false;
@@ -1617,8 +1617,10 @@ async function boot(gameFilesystem, label, source = {}) {
 				result === GEM_OK ? success : `${failure} (engine result ${result})`,
 			);
 			if (saveButton.onclick === openSaveScreen) {
-				if (result === GEM_OK) setStatus(success);
-				else showRefusal(explainSaveRefusal(result, failure));
+				if (result === GEM_OK) {
+					setStatus(success);
+					saved?.();
+				} else showRefusal(explainSaveRefusal(result, failure));
 			}
 			return result === GEM_OK;
 		} catch (error) {
@@ -1772,6 +1774,7 @@ async function boot(gameFilesystem, label, source = {}) {
 					() => write(screenshotPreview(), { displaySuccess: false }),
 					"Quick-Save stored in browser storage",
 					"The game could not be quicksaved",
+					() => eng.reportSaved(true),
 				);
 				return;
 			}
