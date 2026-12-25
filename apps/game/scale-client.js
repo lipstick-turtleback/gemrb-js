@@ -75,12 +75,12 @@ export function createScaleClient(start = startWorker) {
 			finish.ready = () => picture.answer != null;
 			return finish;
 		};
-		/** Have it made and written for later, under the name `about`. @returns {Promise<{size: number, fresh: boolean, out?: Uint8Array}|undefined>} */
-		scale.keep = ({ show, about }, ...args) =>
+		/** Have it made and written for later, under the name `about`, by the slower network for the quality "super". @returns {Promise<{size: number, fresh: boolean, out?: Uint8Array}|undefined>} */
+		scale.keep = ({ show, about, quality }, ...args) =>
 			new Promise((settle) => {
 				const id = nextId++;
 				asked.set(id, { answer: null, start: meter.start(asked.size + 1), settle });
-				if (!send({ kind, id, args, keep: true, show, about })) {
+				if (!send({ kind, id, args, keep: true, show, about, quality })) {
 					asked.delete(id);
 					settle(undefined);
 				}

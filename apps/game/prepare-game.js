@@ -51,6 +51,8 @@ const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
 const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */
 const POOL_BYTES = 8_000_000;
+/** With the slower network: enough for two sheets (compact-network.js), one under way and one that fills. */
+const SUPER_AT_ONCE = { pictures: 64, pixels: 100_000 };
 /** No picture is drawn meanwhile, so none has to be spared. */
 const unhurried = { allows: () => true, run: (work) => work() };
 
@@ -175,7 +177,8 @@ export function prepareGame(eng, video) {
 	const { ask, fit, shadowOf } = createAsk(video);
 	return {
 		kinds: picturesOf(eng, fit),
-		async run(kinds, { signal, changed }) {
+		/** @param {{quality?: "fast"|"super"}} how of all but the windows */
+		async run(kinds, { signal, changed, quality }) {
 			// without this the browser may clear the pictures when the disk is nearly full
 			const lasting = await navigator.storage
 				?.persist?.()
@@ -193,7 +196,10 @@ export function prepareGame(eng, video) {
 				ask,
 				shadowOf,
 				keep: (kind, request, how) =>
-					scales.get(kind === "windows" ? kind : "icons").keep(how, ...request),
+					kind === "windows"
+						? scales.get(kind).keep(how, ...request)
+						: scales.get("icons").keep({ ...how, quality }, ...request),
+				atOnce: (kind) => (kind !== "windows" && quality === "super" ? SUPER_AT_ONCE : undefined),
 				rest: () => new Promise((resolve) => setTimeout(resolve)),
 				changed,
 				log,

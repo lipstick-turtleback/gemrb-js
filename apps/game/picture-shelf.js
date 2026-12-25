@@ -2,7 +2,7 @@
 // docs/engine/mechanics/presentation/rendering.md § Kept between visits). It reads the two databases itself: the worker that fills
 // them belongs to an opened game.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { openDisk, readKept, sizeOfKey } from "./twin-store.js";
+import { isCurrent, isSuper, openDisk, readKept, sizeOfKey } from "./twin-store.js";
 
 const STORES = ["windows", "icons"];
 /** Groups in the viewer; a picture made while playing has no kind, and goes by its store. */
@@ -20,12 +20,14 @@ export async function openShelf(open = openDisk) {
 	const disks = new Map(STORES.map((name) => [name, open(`grb-twins-${name}`)]));
 	const lists = await Promise.all(
 		Array.from(disks, async ([store, disk]) =>
-			(await disk.list()).map((entry) => ({
-				...entry,
-				...sizeOfKey(entry.key),
-				kind: entry.kind ?? store,
-				store,
-			})),
+			(await disk.list())
+				.filter((entry) => isCurrent(entry, store))
+				.map((entry) => ({
+					...entry,
+					...sizeOfKey(entry.key),
+					kind: entry.kind ?? store,
+					store,
+				})),
 		),
 	);
 	// those without a name come last
@@ -57,6 +59,12 @@ export function totals(entries) {
 		sum.bytes += size;
 	}
 	return all;
+}
+
+/** The quality of most icons that are there: the wizard goes on with it. */
+export function qualityOf(entries) {
+	const icons = entries.filter(({ kind }) => kind !== "windows");
+	return icons.filter(isSuper).length > icons.length / 2 ? "super" : "fast";
 }
 
 /** Those of one kind, or of all for "", whose name or file has all the words of `query`. */

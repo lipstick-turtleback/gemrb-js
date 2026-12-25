@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTwinStore, fingerprint, forgetOldStores, remembering } from "./twin-store.js";
+import {
+	createTwinStore,
+	fingerprint,
+	forgetOldStores,
+	isSuper,
+	RECIPES,
+	remembering,
+} from "./twin-store.js";
 
 /** The browser's database, as a map. */
 function memoryDisk() {
@@ -262,4 +269,64 @@ test("the space of what is no longer kept goes back to the player", () => {
 	gone[0].onerror();
 	assert.deepEqual(said, ["grb-twins-creatures stays on the disk: locked"]);
 	forgetOldStores(assert.fail, undefined);
+});
+
+test("of two qualities one is kept, and the game shows the better", async () => {
+	const disk = memoryDisk();
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	const made = [];
+	const way = (id) => () => () => {
+		made.push(id);
+		return new Uint8Array(64).fill(id);
+	};
+	const better = { scale: way(9), recipe: RECIPES.icons.super };
+	const scale = remembering(way(2), "2", store, better);
+	const wait = async (finish) => {
+		for (let i = 0; i < 2000; i++) {
+			const answer = finish();
+			if (answer !== null) return answer;
+			await new Promise((done) => setTimeout(done, 1));
+		}
+		return assert.fail("no answer");
+	};
+	const art = noise(16, 3);
+	const names = () => [...disk.entries.keys()].map((key) => key.split(",")[0]);
+	assert.equal((await wait(scale(art, 2, 2)))[0], 2, "in play the fast one makes it");
+	const prepared = await wait(scale.keep({ show: true, quality: "super" }, art, 2, 2));
+	assert.deepEqual([prepared.fresh, prepared.pixels[0]], [true, 9]);
+	await store.written;
+	assert.deepEqual(names(), [RECIPES.icons.super], "the other is off the disk");
+	assert.equal(store.size, disk.entries.values().next().value.size);
+	assert.equal(isSuper(prepared), true);
+	assert.equal((await wait(scale(art, 2, 2)))[0], 9);
+	const next = remembering(
+		way(2),
+		"2",
+		createTwinStore(() => disk, 1e6, assert.fail),
+		better,
+	);
+	assert.equal((await wait(next(art, 2, 2)))[0], 9, "on the next visit, before the list is read");
+	assert.deepEqual(made, [2, 9], "each made once");
+	const again = await wait(scale.keep({ show: false, quality: "super" }, art, 2, 2));
+	assert.equal(again.fresh, false);
+	await wait(scale.keep({ show: false, quality: "fast" }, art, 2, 2));
+	await store.written;
+	assert.deepEqual(names(), ["2"], "and back, when the player asks for it");
+	assert.equal((await wait(scale(art, 2, 2)))[0], 2);
+});
+
+test("pictures made in a way that is over are deleted, the others stay", async () => {
+	const disk = memoryDisk();
+	const first = createTwinStore(() => disk, 1e6, assert.fail);
+	for (const recipe of ["2", "3", "s1", "s2"])
+		await first.save(`${recipe},2,2,aa`, noise(64, 5), 4);
+	const store = createTwinStore(() => disk, 1e6, assert.fail);
+	await store.opened;
+	store.only(Object.values(RECIPES.icons));
+	await store.written;
+	assert.deepEqual([...disk.pictures.keys()], ["3,2,2,aa", "s2,2,2,aa"]);
+	assert.equal(
+		store.size,
+		[...disk.entries.values()].reduce((sum, { size }) => sum + size, 0),
+	);
 });

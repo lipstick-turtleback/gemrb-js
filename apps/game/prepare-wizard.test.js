@@ -91,7 +91,7 @@ test("the player chooses the kinds, and sees what is there already", async () =>
 	assert.match(text(), /Not made yet/);
 	assert.match(text(), /From 3 game files/);
 	assert.match(text(), /1,200 kept/);
-	const boxes = () => all().filter(({ type }) => type === "input");
+	const boxes = () => all().filter(({ props }) => props.type === "checkbox");
 	assert.deepEqual(
 		boxes().map(({ props }) => props.checked),
 		[true, true],
@@ -108,6 +108,34 @@ test("the player chooses the kinds, and sees what is there already", async () =>
 		(await wizard.chosen).map(({ id }) => id),
 		["icons"],
 	);
+});
+
+test("icons have two qualities, windows one", async () => {
+	const { wizard, all, button, draw } = open();
+	const radio = (id) => all().find(({ props }) => props["data-prepare"] === id);
+	assert.equal(radio("fast").props.checked, true);
+	radio("super").props.onChange();
+	draw();
+	assert.equal(radio("super").props.checked, true);
+	const icons = all().filter(({ props }) => props.type === "checkbox")[1];
+	const field = () => all().find(({ type }) => type === "fieldset");
+	assert.equal(field().props.disabled, false);
+	icons.props.onChange();
+	draw();
+	assert.equal(field().props.disabled, true, "there is nothing to choose for windows alone");
+	button("Start").props.onClick();
+	await wizard.chosen;
+	assert.equal(wizard.quality, "super");
+	const text = () =>
+		all()
+			.map(({ props }) => words(props.children))
+			.join("|");
+	wizard.changed({ ...work, at: 0 });
+	wizard.end("unable");
+	assert.match(text(), /Super quality does not work here/);
+	wizard.changed({ kinds: [{ ...work.kinds[0], id: "windows" }], recent: [], at: 0 });
+	wizard.end("unable");
+	assert.match(text(), /This computer can’t enlarge pictures/);
 });
 
 test("it tells how far it is, stops once, and then offers the pictures and the game", () => {

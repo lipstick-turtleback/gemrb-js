@@ -126,7 +126,7 @@ export const PORT_ROOTS = [
 /**
  * Directories never worth walking: `node_modules` and `.git` are huge, and `dist`/`build`/
  * `coverage` hold *generated copies* whose line numbers have nothing to do with the source a
- * spec cites — before this prune, `main.js:989–995` in `runtime/boot-order.md` "resolved"
+ * spec cites — before this prune, `main.js:991–997` in `runtime/boot-order.md` "resolved"
  * against `apps/game/dist/main.js`, a 272 767-line bundle, while the page means
  * `apps/game/main.js`.
  */

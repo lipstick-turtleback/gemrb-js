@@ -3,7 +3,9 @@
  * to those rules and look. Each tile has the icon as it is, then without its shadow, on a light ground that shows
  * what was left.
  *
- *   npm run icons:shadows -- [--only found|none|all] [--page N] [--names ISW1H01,…] [--out DIR]
+ *   npm run icons:shadows -- [--only found|none|all|left] [--page N] [--names ISW1H01,…] [--out DIR]
+ *
+ * `left` shows those with the most dark pixels still at their lower right edge first; some of them are dark things.
  *
  * Writes icon-shadows-<only>-<page>.png and the list of names in the order of the tiles.
  */
@@ -70,6 +72,26 @@ function lay(sheet, width, { rgba, w, h }, mask, x0, y0) {
 		}
 }
 
+/** How many pixels without a shadow are nearly black and have at most two such between them and the outside, to the right and below. */
+function remains({ rgba, w, h, mask }) {
+	const clear = (x, y) => {
+		const i = y * w + x;
+		return x >= w || y >= h || mask?.[i] || rgba[i * 4 + 3] < 128;
+	};
+	const dark = (x, y) => {
+		const i = (y * w + x) * 4;
+		return !clear(x, y) && Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 48;
+	};
+	let count = 0;
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			let n = 0;
+			while (n < 3 && dark(x + n, y + n)) n++;
+			if (n && n < 3 && clear(x + n, y + n)) count++;
+		}
+	return count;
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		only: "all",
@@ -83,8 +105,15 @@ async function main() {
 		.filter(({ name, mask }) =>
 			names
 				? names.includes(name.split("#")[0])
-				: args.only === "all" || !mask === (args.only === "none"),
+				: ["all", "left"].includes(args.only) || !mask === (args.only === "none"),
 		);
+	if (args.only === "left") {
+		const left = new Map(icons.map((icon) => [icon, remains(icon)]));
+		icons.sort((a, b) => left.get(b) - left.get(a));
+		console.log(
+			`${[...left.values()].filter((n) => n > 12).length} icons with more than 12 such pixels`,
+		);
+	}
 	const shown = icons.slice(args.page * ACROSS * DOWN, (Number(args.page) + 1) * ACROSS * DOWN);
 	const [stepX, stepY] = [2 * TILE * ZOOM + 6, TILE * ZOOM + 4];
 	const [width, height] = [ACROSS * stepX, Math.ceil(shown.length / ACROSS) * stepY];

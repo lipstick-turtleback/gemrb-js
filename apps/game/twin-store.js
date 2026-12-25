@@ -71,6 +71,15 @@ export function sizeOfKey(key) {
 	return parts.length > 4 ? { w, h } : { w: 2 * w, h: 2 * h };
 }
 
+/**
+ * How the pictures of each store are made, the first part of their names: `fast`, also while playing, and `super`. After a change in
+ * how they look it has to be a new one; older pictures are then deleted (`only`).
+ */
+export const RECIPES = { windows: { fast: "2" }, icons: { fast: "3", super: "s2" } };
+const recipeOf = (key) => key.slice(0, key.indexOf(","));
+export const isSuper = ({ key }) => recipeOf(key) === RECIPES.icons.super;
+export const isCurrent = ({ key }, store) => Object.values(RECIPES[store]).includes(recipeOf(key));
+
 /** The pixels of a kept picture, or null when it is gone. */
 export async function readKept(disk, { key, width }) {
 	const bytes = await disk.read(key);
@@ -124,6 +133,7 @@ export function openDisk(name) {
 export function createTwinStore(open, limit, log, now = Date.now) {
 	const known = new Map(); // key → { key, size, used, width, and about: name, title, kind }
 	const waiting = new Map(); // key → { pixels, width, about } to be written; no pixels when only its name is new
+	const dropped = new Set(); // keys to be taken off the disk
 	let total = 0;
 	let hits = 0;
 	let evictions = 0;
@@ -135,6 +145,7 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 		const first = state !== "refused";
 		state = "refused";
 		waiting.clear();
+		dropped.clear();
 		return first;
 	};
 	const reason = (error) => error?.message ?? String(error);
@@ -174,8 +185,8 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 		return gone;
 	};
 	const write = async () => {
-		// bound: each round takes pictures from a list that holds at most WAITING, and those `save` waits for
-		while (waiting.size && state === "open") {
+		// bound: each round takes pictures from a list that holds at most WAITING, and those `save` waits for, and all of `dropped`
+		while ((waiting.size || dropped.size) && state === "open") {
 			const some = [...waiting.entries().take(AT_ONCE)];
 			const packed = await Promise.all(
 				some
@@ -196,7 +207,8 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 				entries.push(entry);
 				bytes.push([key, data]);
 			}
-			const gone = new Set(surplus());
+			const gone = new Set([...surplus(), ...dropped]);
+			dropped.clear();
 			await disk.change({
 				entries: entries.filter(({ key }) => !gone.has(key)),
 				bytes: bytes.filter(([key]) => !gone.has(key)),
@@ -274,6 +286,19 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 			while (state === "open" && waiting.has(key)) await start();
 			return this.sizeOf(key);
 		},
+		/** Another one has taken its place. */
+		drop(key) {
+			const entry = known.get(key);
+			if (state !== "open" || !entry) return;
+			known.delete(key);
+			total -= entry.size;
+			dropped.add(key);
+			void start();
+		},
+		/** Pictures made in any other way are of no more use, and take the room of new ones. */
+		only(recipes) {
+			for (const key of [...known.keys()]) if (!recipes.includes(recipeOf(key))) this.drop(key);
+		},
 		/** @param {number} [width] of a row, when these are pixels */
 		put(key, pixels, width) {
 			if (state !== "open" || known.has(key) || waiting.size >= WAITING) return;
@@ -286,13 +311,16 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 /**
  * `scale` with a memory: a picture made on an earlier visit is read, any other is made and written.
  * @param {string} recipe names how the pictures are made; a new name forgets those made before
+ * @param {{scale: Function, recipe: string}} [better] a slower way, only for `keep`. Of each picture one of the two is kept,
+ *   and it is the one shown.
  */
-export function remembering(scale, recipe, store) {
+export function remembering(scale, recipe, store, better) {
 	/** Of the enlarged picture: the one asked for, or twice the original's. */
 	const widthOf = (w, rest) => (rest.length > 1 ? rest[0] : 2 * w);
-	const keyOf = (rgba, w, h, rest) => [recipe, w, h, ...rest, fingerprint(rgba)].join(",");
+	const nameOf = (rgba, w, h, rest) => [w, h, ...rest, fingerprint(rgba)].join(",");
 	const kept = (rgba, w, h, ...rest) => {
-		const key = keyOf(rgba, w, h, rest);
+		const name = nameOf(rgba, w, h, rest);
+		const key = `${recipe},${name}`;
 		const make = () => {
 			const finish = scale(rgba, w, h, ...rest);
 			return () => {
@@ -301,9 +329,19 @@ export function remembering(scale, recipe, store) {
 				return made;
 			};
 		};
-		if (!store.has(key)) return make();
+		const there = [better && `${better.recipe},${name}`, key].filter(
+			(one) => one && store.has(one),
+		);
+		if (!there.length) return make();
 		let found;
-		store.get(key).then((pixels) => {
+		const look = async () => {
+			for (const one of there) {
+				const pixels = await store.get(one);
+				if (pixels) return pixels;
+			}
+			return null;
+		};
+		look().then((pixels) => {
 			found = pixels;
 		});
 		let finish = null;
@@ -316,13 +354,16 @@ export function remembering(scale, recipe, store) {
 	};
 	/**
 	 * Have a picture in the store before anybody shows it (prepare-pictures.js).
-	 * @param {{show: boolean, about?: object}} how `show`: the pixels are wanted as well, so one that is there already has to
+	 * @param {{show: boolean, about?: object, quality?: string}} how `quality`: "super" for the better way; `show`: the pixels are wanted as well, so one that is there already has to
 	 *   be read; `about`: its name (createTwinStore, save)
 	 * @returns {() => {key: string, size: number, fresh: boolean, pixels: Uint8Array|null}|null|undefined} null: later; undefined: it
 	 *   cannot be made; a size of 0: it could not be written
 	 */
-	kept.keep = ({ show, about }, rgba, w, h, ...rest) => {
-		const key = keyOf(rgba, w, h, rest);
+	kept.keep = ({ show, about, quality }, rgba, w, h, ...rest) => {
+		const name = nameOf(rgba, w, h, rest);
+		const usual = { scale, recipe };
+		const [mine, other] = quality === "super" && better ? [better, usual] : [usual, better];
+		const key = `${mine.recipe},${name}`;
 		let answer = null;
 		let finish = null;
 		let failure = null;
@@ -335,7 +376,7 @@ export function remembering(scale, recipe, store) {
 				if (size) {
 					await store.note(key, about);
 					answer = { key, size, fresh: false, pixels: show ? await store.get(key) : null };
-				} else finish = scale(rgba, w, h, ...rest);
+				} else finish = mine.scale(rgba, w, h, ...rest);
 			})
 			.catch(fail);
 		return () => {
@@ -345,6 +386,7 @@ export function remembering(scale, recipe, store) {
 			finish = null;
 			if (!made) return undefined;
 			store.save(key, made, widthOf(w, rest), about).then((size) => {
+				if (size && other) store.drop(`${other.recipe},${name}`);
 				answer = { key, size, fresh: true, pixels: made };
 			}, fail);
 			return null;

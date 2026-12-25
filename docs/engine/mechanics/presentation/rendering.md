@@ -397,9 +397,38 @@ that invent nothing. The last column is the least time for all 8,900 pictures, 8
 
 - On **windows** today's network is the best by eye too. Both Real-ESRGAN networks take the leather and stone for noise and smooth them away; `2xAoMR_mosr` covers them with grain.
 - On **icons** `general-x4v3` draws straighter edges and clearer shapes, most of all at three times the size, with a little more contrast than the original. `x4plus` is no better than it.
-- The common runtime for such networks, onnxruntime-web, adds 28 MB. `general-x4v3` is plain convolutions, so it could run on the shaders that are here already.
+- The common runtime for such networks, onnxruntime-web, adds 28 MB. `general-x4v3` is plain convolutions, so it runs without it, and is now the [super quality](#super-quality) of icons. The other two are not a part of the game.
+- [WebSR](https://github.com/sb2702/websr) (MIT) was looked at, not run. Its `realesrgan/x4v3` is this same network, and its `gan-s` and `gan-m` are taught by it. Its `cnn-l` has the design of today's network with five times the numbers (364 KB).
 
-None is a part of the game.
+Without `--models` the tool compares the game's own two, and `SW1H01@L` stands for what a figure holds.
+
+### Super quality
+
+The wizard of [prepared pictures](#prepared-before-the-game) offers two qualities for icons, weapons, shields and helmets (owner request 2026-12-25). **Fast** is the network that also works while playing. **Super** is Real-ESRGAN
+`general-x4v3` (`apps/game/compact-network.js`). Windows have Fast only, since Super smooths their leather and stone away.
+
+- **The numbers** are 2.4 MB of half floats in `apps/game/networks/`, with their license. `tools/pack-network.mjs` reads them from the ONNX file. The page fetches them from its own place, and only when Super is chosen.
+- **The shader** does one of 34 layers at a time: 64 values a pixel in 16 layers of a texture array, four of them written at once. On a picture of harsh noise it differs from onnxruntime by 0.4 of 255 on average and 3.3 at most.
+- **Small pictures go together.** Alone, one of 64×64 took 41 ms, most of it getting ready. Side by side on a sheet of about 100,000 pixels it takes 10 ms. Each looks no further than its own edges, so it comes out the same as alone.
+- **Four times is made smaller to twice**, since that is what the game draws. An icon for several sizes of slots goes through the network once.
+- **One of the two is kept** for each picture. Making the other one takes the first off the disk. The game shows the one that is there, and makes what is missing with Fast.
+- On an Apple M4 all icons and equipment, 7,238 pictures, took 2 minutes 50 seconds and 109 MB, and the dialog never waited 100 ms. In the inventory and the spell books only what has the wearer's colors is then made.
+- If the network cannot run, the wizard says that Fast works without it, and the log says why.
+
+### Smooth edges
+
+A picture with a palette is there or not at each pixel. The networks took the steps of that for a part of the drawing and kept them (owner's finding, 2026-12-25). So the shape of icons, weapons, shields and helmets no longer
+goes through a network; `apps/game/smooth-edge.js` draws it:
+
+1. The shape is blurred over one pixel, and its edge is where the blurred shape has half its height. On a slanted line that strays 0.22 of a pixel from the true one, where the steps stray over half a pixel.
+2. A thin line is low as a whole once blurred, so its edge is lower too, by a table for its width; a thin gap the same the other way round. Without this, strings vanish and rings close.
+3. Where that still loses a pixel that was drawn, such as fingers with gaps of one pixel, the edge comes from a blur half as wide.
+
+- Colors come from the network as before. Beyond the old steps they are those of the rim, carried outwards.
+- The dark line and the soft shadow follow the new shape by themselves.
+- The network works once for each picture, not twice. The edge of an icon of 64×64 takes about 1 ms, or 4 ms at four times the size.
+- Pictures that have soft edges of their own keep them, and go through the network with their opacity. So do windows and buttons, whose corners have to meet.
+- `npm run networks:compare -- --steps` shows both networks with and without it.
 
 ### Soft shadows
 
@@ -442,8 +471,8 @@ the ground under a figure, joining colors and opacity, and what is [kept in the 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
 Window art has up to 256 MB, and icons with what figures wear 192 MB, each in its own database (`grb-twins-…`).
 
-- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
-  given to `remembering` goes up, and older pictures are no longer found.
+- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, `RECIPES`
+  in `twin-store.js` gets a new name for it, and older pictures are deleted when the game or the wizard next opens.
 - They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself
   (`apps/game/pixel-planes.js`, the predictor of JPEG-LS): on eight large windows that saved 39% over packing alone, 18.8 MB in place of 30.6 MB.
   Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.

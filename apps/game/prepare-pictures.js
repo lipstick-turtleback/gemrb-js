@@ -122,7 +122,7 @@ function pairs(parts) {
  *   may know its `title` only after `sprites()`
  * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `shadowOf(sprite)`, the soft
  *   shadow the game draws below it, or null; `keep(kind, asked, { show, about })`,
- *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `rest()`, lets the page draw and answer;
+ *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `atOnce(kind)`, `{ pictures, pixels }` under way at once, if other than usual; `rest()`, lets the page draw and answer;
  *   `changed(state)`, `log(text)`, `signal` and `now()`
  * @returns {Promise<object>} the state: `end` is "done", "stopped", "unable" (no network) or "full" (no storage)
  */
@@ -132,6 +132,7 @@ export async function preparePictures(
 		ask,
 		shadowOf = () => null,
 		keep,
+		atOnce = () => undefined,
 		rest,
 		changed = () => {},
 		log,
@@ -168,9 +169,8 @@ export async function preparePictures(
 		if (!kept) {
 			count.failed++;
 			log(`${name}: this picture could not be enlarged`);
-			// no single one was ever made, so it is not the picture
-			if (count.failed >= 5 && !state.kinds.some(({ pictures }) => pictures))
-				state.end ??= "unable";
+			// no single one of this kind was ever made, so it is not the picture
+			if (count.failed >= 5 && !count.pictures) state.end ??= "unable";
 			return;
 		}
 		if (!kept.size) {
@@ -195,6 +195,10 @@ export async function preparePictures(
 	};
 	for (const [i, { id, entries }] of kinds.entries()) {
 		const count = state.kinds[i];
+		const { pictures: many, pixels: most } = atOnce(id) ?? {
+			pictures: UNDER_WAY,
+			pixels: PIXELS_UNDER_WAY,
+		};
 		state.at = i;
 		for (const entry of entries) {
 			const { name } = entry;
@@ -214,8 +218,7 @@ export async function preparePictures(
 			for (const [one, sprite] of asked) {
 				// bound: the worker answers each one, also when it stops
 				const size = one[1] * one[2];
-				while (under.size >= UNDER_WAY || (pixels && pixels + size > PIXELS_UNDER_WAY))
-					await Promise.race(under);
+				while (under.size >= many || (pixels && pixels + size > most)) await Promise.race(under);
 				const show = now() - shown > LOOK_MS;
 				if (show) shown = now();
 				pixels += size;

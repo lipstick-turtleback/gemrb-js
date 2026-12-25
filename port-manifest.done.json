@@ -5215,14 +5215,16 @@
 		{
 			"id": "host-prepared-pictures",
 			"source": "Browser host preparation and viewer of enlarged pictures",
-			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + apps/game/compact-network.js + apps/game/smooth-edge.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
 			"status": "verified",
-			"notes": "INKSHADOW-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps.",
+			"notes": "INKSHADOW-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps. Icons and equipment may be made by a larger network, and have smooth edges.",
 			"tests": [
 				"apps/game/prepare-pictures.test.js",
 				"apps/game/prepare-figures.test.js",
 				"apps/game/prepare-wizard.test.js",
 				"apps/game/picture-shelf.test.js",
+				"apps/game/compact-network.test.js",
+				"apps/game/smooth-edge.test.js",
 				"apps/game/twin-store.test.js"
 			]
 		},

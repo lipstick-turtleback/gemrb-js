@@ -270,9 +270,21 @@ test("a picture is enlarged first and then made to fit, or only made smaller", (
 	assert.equal(fitted.length, 12 * 10 * 4);
 	assert.ok(fitted.every((v) => v === 200));
 	assert.equal(fit(new Uint8Array(4), 1, 1)(), null, "not ready");
-	assert.equal(doubled, 3);
+	assert.equal(doubled, 2);
 	assert.equal(fit(art, 8, 8, 8, 6)().length, 8 * 6 * 4);
-	assert.equal(doubled, 3, "it has pixels enough");
+	assert.equal(
+		doubled,
+		2,
+		"one of them has pixels enough, and one picture is enlarged once for all sizes",
+	);
+	const four = Object.assign((_rgba, w, h) => () => new Uint8Array(w * h * 64).fill(90), {
+		times: 4,
+	});
+	assert.equal(
+		fitting(four)(art, 8, 8)().length,
+		16 * 16 * 4,
+		"also from a network for four times",
+	);
 });
 
 test("shrinking mixes light, and clear pixels have no colour", () => {

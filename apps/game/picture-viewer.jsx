@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { GROUPS, search, totals } from "./picture-shelf.js";
 import { asShown, count, megabytes } from "./prepare-dialog.js";
 import { Picture } from "./prepare-wizard.jsx";
+import { isSuper } from "./twin-store.js";
 
 /** Tiles added at a time. */
 const PAGE = 120;
@@ -69,6 +70,7 @@ function Large({ shelf, entry, back }) {
 		entry.name && ["File", entry.name],
 		["Size", `${entry.w} × ${entry.h} pixels`],
 		["Takes", kilobytes(entry.size)],
+		["Quality", isSuper(entry) ? "Super" : "Fast"],
 		["Last used", new Date(entry.used).toLocaleDateString("en-US", { dateStyle: "medium" })],
 	].filter(Boolean);
 	return (

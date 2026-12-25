@@ -14,6 +14,10 @@ export const ENDS = {
 		"This computer can’t enlarge pictures",
 		"The browser gave no access to the graphics card. The game plays as well with the original art.",
 	],
+	unableSuper: [
+		"Super quality does not work here",
+		"The browser could not run the larger network. Fast quality works without it.",
+	],
 	full: [
 		"The browser has no room left",
 		"What is ready stays. Free some disk space, or allow this page to store files, then go on.",

@@ -17,7 +17,35 @@ export function Picture({ picture, label }) {
 	return <canvas ref={canvas} width="1" height="1" role="img" aria-label={label} />;
 }
 
-function Choose({ kinds, does }) {
+/** Windows have one network only: the better one for icons takes leather and stone for noise and smooths it away. */
+const QUALITIES = [
+	["fast", "Fast", "As while playing"],
+	["super", "Super", "Clearer shapes and smoother metal. Takes about three minutes, once"],
+];
+
+function Quality({ quality, kinds, does }) {
+	const off = !kinds.some(({ id, wanted }) => wanted && id !== "windows");
+	return (
+		<fieldset class="quality" disabled={off}>
+			<legend>Quality of icons, weapons, shields and helmets</legend>
+			{QUALITIES.map(([id, title, text]) => (
+				<label key={id}>
+					<input
+						type="radio"
+						name="quality"
+						data-prepare={id}
+						checked={quality === id}
+						onChange={() => does.pick(id)}
+					/>
+					<strong>{title}</strong>
+					<small>{text}</small>
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
+function Choose({ kinds, quality, does }) {
 	const none = !kinds.some(({ wanted }) => wanted);
 	return (
 		<>
@@ -43,9 +71,10 @@ function Choose({ kinds, does }) {
 					</li>
 				))}
 			</ul>
+			<Quality quality={quality} kinds={kinds} does={does} />
 			<p class="hint">
-				You can stop at any time and go on later. Nothing is made twice, and nothing leaves this
-				computer.
+				You can stop at any time and go on later. What is kept in the chosen quality is not made
+				again, and nothing leaves this computer.
 			</p>
 			<div class="choices">
 				<button type="button" onClick={does.leave}>
@@ -120,8 +149,9 @@ function Shown({ picture }) {
 	return <Picture picture={made.current} label={picture.name} />;
 }
 
-function End({ end, work, does }) {
-	const [title, text] = ENDS[end];
+function End({ end, work, quality, does }) {
+	const larger = quality === "super" && work?.kinds[work.at]?.id !== "windows";
+	const [title, text] = ENDS[end === "unable" && larger ? "unableSuper" : end];
 	const some = work?.kinds.some(({ pictures }) => pictures);
 	return (
 		<>
@@ -158,7 +188,7 @@ function End({ end, work, does }) {
 
 export function Wizard({ state, does }) {
 	const { step } = state;
-	if (step === "choose") return <Choose kinds={state.kinds} does={does} />;
+	if (step === "choose") return <Choose {...state} does={does} />;
 	if (step === "work" && state.work) return <Work {...state} does={does} />;
 	if (step === "end") return <End {...state} does={does} />;
 	return <h2 id="prepare-title">Looking for pictures…</h2>;
@@ -168,17 +198,19 @@ export function Wizard({ state, does }) {
  * @param {HTMLDialogElement} dialog of index.html
  * @param {object[]} kinds prepare-game.js, picturesOf, each with `ready`: what the browser keeps already
  * @param {{ close: (play: boolean) => void, look: () => void }} does
- * @param {{ show?: typeof render, frame?: (draw: () => void) => void }} [page] stand-ins for tests
+ * @param {{ quality?: "fast"|"super", show?: typeof render, frame?: (draw: () => void) => void }} [more] the quality chosen at first;
+ *   the others are stand-ins for tests
  */
 export function openPrepareWizard(
 	dialog,
 	kinds,
 	{ close, look },
-	{ show = render, frame = requestAnimationFrame } = {},
+	{ quality = "fast", show = render, frame = requestAnimationFrame } = {},
 ) {
 	const stopped = new AbortController();
 	const state = {
 		step: "choose",
+		quality,
 		kinds: kinds.map((kind) => ({ ...kind, wanted: true })),
 		work: null,
 		end: null,
@@ -204,6 +236,10 @@ export function openPrepareWizard(
 		toggle(id) {
 			const kind = state.kinds.find((one) => one.id === id);
 			kind.wanted = !kind.wanted;
+			redraw();
+		},
+		pick(id) {
+			state.quality = id;
 			redraw();
 		},
 		start() {
@@ -233,6 +269,9 @@ export function openPrepareWizard(
 		/** Resolves with the kinds to prepare. */
 		chosen,
 		signal: stopped.signal,
+		get quality() {
+			return state.quality;
+		},
 		changed(work) {
 			state.work = work;
 			state.took = performance.now() - from;

@@ -227,7 +227,7 @@ import {
 	showRefusal,
 } from "./page-chrome.js";
 import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
-import { openShelf, totals } from "./picture-shelf.js";
+import { openShelf, qualityOf, totals } from "./picture-shelf.js";
 import { openPictureViewer } from "./picture-viewer.jsx";
 import { count, megabytes } from "./prepare-dialog.js";
 import { prepareGame } from "./prepare-game.js";
@@ -517,7 +517,8 @@ async function showPictures() {
 }
 async function preparePicturesOf(eng, label, source) {
 	const { kinds, run } = prepareGame(eng, video);
-	const kept = totals((await shelfOfPictures())?.entries ?? []);
+	const entries = (await shelfOfPictures())?.entries ?? [];
+	const kept = totals(entries);
 	const wizard = openPrepareWizard(
 		document.getElementById("prepare-dialog"),
 		kinds.map((kind) => ({ ...kind, ready: kept.get(kind.id) })),
@@ -525,6 +526,7 @@ async function preparePicturesOf(eng, label, source) {
 			close: (play) => startOver(play ? "game" : "welcome", source, { label, quit: !play }),
 			look: showPictures,
 		},
+		{ quality: qualityOf(entries) },
 	);
 	const { end } = await run(await wizard.chosen, wizard).catch((error) => {
 		mainLogger.error("Prepare", "Preparing pictures failed: {}", error?.stack ?? error);

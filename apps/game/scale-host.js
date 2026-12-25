@@ -7,7 +7,7 @@ const PAUSE = 4;
 /**
  * Takes `{ kind, prepare: true }` to get a kind ready before its first picture, and `{ kind, id, args }` to enlarge
  * one. Each picture is answered once, with `{ id, out }`; without `out` it cannot be done. With `keep: true` it is only made
- * for the store, and answered with `{ id, kept: { key, size, fresh } }` once it is written, and with `out` as well for `show`; `about` is its name in the store. `{ kind, log }` is a line for the log.
+ * for the store, and answered with `{ id, kept: { key, size, fresh } }` once it is written, and with `out` as well for `show`; `about` is its name in the store, `quality` "super" for the slower network. `{ kind, log }` is a line for the log.
  * @param {Record<string, (log: (why: string) => void) => Function>} kinds each makes a scale when first asked for
  * @param {(message: object, give: ArrayBuffer[]) => void} post
  * @returns {(message: object) => void}
@@ -56,11 +56,11 @@ export function createScaleHost(kinds, post, later = (work) => setTimeout(work, 
 		running = true;
 		later(turn);
 	};
-	return ({ kind, id, args, prepare, keep, show, about }) => {
+	return ({ kind, id, args, prepare, keep, show, about, quality }) => {
 		if (prepare) preparing.add(kind);
 		else {
 			const finish = attempt(kind, () =>
-				keep ? scaleOf(kind).keep({ show, about }, ...args) : scaleOf(kind)(...args),
+				keep ? scaleOf(kind).keep({ show, about, quality }, ...args) : scaleOf(kind)(...args),
 			);
 			if (finish) waiting.set(id, { kind, finish, how: { keep, show } });
 			else answer(id, undefined);

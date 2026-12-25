@@ -1,62 +1,98 @@
 /**
  * Compares networks that enlarge pictures, on the game's own art: how they look, how close they come to art that was
- * halved first, and how long they take. The first one is always the network the game uses (apps/game/doubler.js).
+ * halved first, and how long they take. The first two are always the game's own, Fast (apps/game/doubler.js) and Super (compact-network.js).
  *
- *   npm run networks:compare -- --runtime DIR --models a.onnx,b.onnx [--pictures INVSTATS,ISW1H01#0,…] [--times 3] [--out DIR]
+ *   npm run networks:compare -- [--pictures INVSTATS,ISW1H01#0,…] [--times 3] [--out DIR] [--steps] [--runtime DIR --models a.onnx,b.onnx]
  *
  * DIR is the `dist` folder of the npm package onnxruntime-web; neither it nor any network is a part of this project. A network
- * takes [1, 3, h, w] with colors from 0 to 1. Writes networks-<picture>.png with a column for each network, at "times" the size (2 at first; today's
+ * takes [1, 3, h, w] with colors from 0 to 1. Shadows are cut off first and the dark
+ * line drawn, as in the game; `--steps` adds both networks as they were before edges became smooth (smooth-edge.js). `SW1H01@L` is a weapon, shield or helmet as a figure of that size shows it. Writes networks-all.png with all pictures but windows, and
+ * networks-<picture>.png with a column for each network, at "times" the size (2 at first; today's
  * network runs twice for more), and prints the numbers. Closeness is always that of twice the size. The runs go through the graphics card (WebGPU).
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { parseBamSync, parseMosSync, SClassID } from "@grb/engine";
+import { getPaperdollImages, parseBamSync, parseMosSync, SClassID } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { toRGBA } from "../apps/game/fine-frames.js";
+import { findShadow } from "../apps/game/icon-shadow.js";
+import { figures } from "../apps/game/prepare-figures.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
 
 /** Windows, buttons, small and large icons, drawings of items, a scroll and a figure's sword. */
 const PICTURES =
 	"INVSTATS,GUIWDMB9,GUIBTBUT#0,STONSLOT#0,ISW1H01#0,ISW2H06#0,IHELM05#0,IAMUL01#0,IPOTN08#0,IMISC47#0,SPWI304C#0,CSW1H04#0,OHDCS2HA#0,CPLAT01#0,WPSQSINV#0";
 
+/** What a figure of this size holds or wears of an item, in the item's colors: `SW1H01@L`. */
+function readFigures({ key, scheduler, gameData, guiScript, dictionary }, name) {
+	const [item, size] = name.split("@");
+	const names = new Set([...key.resources.values()].map(({ resRef }) => resRef.toUpperCase()));
+	const factory = (ref) =>
+		parseBamSync(
+			{ name: ref, bytes: scheduler.getBytesSync(ref, SClassID.IE_BAM_CLASS_ID) },
+			{ compression: nodeCompression, scheduler },
+		).getAnimationFactory({ logger: console });
+	const shadows = dictionary?.get("Translucent Shadows") ?? 0;
+	const [entry] = figures({
+		items: [item],
+		getItem: (ref) => gameData.getItem(ref, true),
+		freeItem: (loaded, ref) => gameData.freeItem(loaded, ref, true),
+		titleOf: () => null,
+		has: (ref) => ref.startsWith(`WP${size}`) && names.has(ref.toUpperCase()),
+		halves: (ref, colors, type) =>
+			getPaperdollImages(factory(ref), colors, type, guiScript.getPalette16, shadows, ref),
+	});
+	const [sprite] = entry.sprites();
+	if (!sprite) console.warn(`${name}: shows nothing in colors of its own`);
+	return sprite ?? null;
+}
+
 /** @returns {{ name: string, rgba: Uint8Array, w: number, h: number } | null} */
-function readPicture({ scheduler }, name) {
+function readPicture(engine, name) {
+	const { scheduler } = engine;
 	const [ref, frame] = name.split("#");
 	const type = frame ? SClassID.IE_BAM_CLASS_ID : SClassID.IE_MOS_CLASS_ID;
-	const bytes = scheduler.getBytesSync(ref, type);
+	const figure = name.includes("@");
+	const bytes = figure ? null : scheduler.getBytesSync(ref, type);
 	const from = { compression: nodeCompression, scheduler };
-	const sprite =
-		bytes &&
-		(frame
-			? parseBamSync({ name: ref, bytes }, from)
-					.getAnimationFactory({ logger: console })
-					.getFrameWithoutCycle(Number(frame))
-			: parseMosSync({ name: ref, bytes }, from).getSprite2D());
+	const sprite = figure
+		? readFigures(engine, name)
+		: bytes &&
+			(frame
+				? parseBamSync({ name: ref, bytes }, from)
+						.getAnimationFactory({ logger: console })
+						.getFrameWithoutCycle(Number(frame))
+				: parseMosSync({ name: ref, bytes }, from).getSprite2D());
 	const rgba = sprite && toRGBA(sprite, sprite.getPalette?.());
 	if (!rgba) {
 		console.warn(`${name}: this game has no such picture`);
 		return null;
 	}
-	return { name, rgba, w: sprite.Frame.w, h: sprite.Frame.h };
+	const { w, h } = sprite.Frame;
+	const shadow = (frame || figure) && sprite.format?.Bpp === 1 ? findShadow(rgba, w, h) : null;
+	for (let i = 0; shadow && i < shadow.length; i++) if (shadow[i]) rgba.fill(0, i * 4, i * 4 + 4);
+	return { name, rgba, w, h };
 }
 
 /** What runs in the page. */
 const PAGE = `
 import { createDoubler, isOpaque, join, opacity, spread } from "./doubler.js";
+import { asShown } from "./prepare-dialog.js";
 import { shrink } from "./window-scale.js";
-import * as ort from "/runtime/ort.webgpu.min.mjs";
+window.asShown = asShown;
+import { createCompact, REACH, TIMES } from "./compact-network.js";
 const [TILE, EDGE] = [256, 16];
 const later = () => new Promise((done) => setTimeout(done));
 
 window.tiles = 0;
-window.today = async () => {
+const runs = (network, smooth) => {
 	const clock = { picture: 0 };
-	const double = createDoubler((why) => { throw new Error(why); }, clock);
+	const double = createDoubler((why) => { throw new Error(why); }, clock, network);
 	const once = async (rgba, w, h) => {
-		const finish = double(rgba, w, h);
+		const finish = double(rgba, w, h, smooth);
 		for (let i = 0; i < 1e5; i++) {
 			clock.picture++;
 			const out = finish();
@@ -66,12 +102,24 @@ window.today = async () => {
 		}
 		throw new Error("no answer");
 	};
+	return once;
+};
+window.own = {
+	async Super(smooth) {
+		const numbers = await (await fetch("/super.bin")).arrayBuffer();
+		const once = runs({ create: () => createCompact(async () => numbers), reach: REACH, times: TIMES, pixels: 1e6 }, smooth);
+		return async (rgba, w, h, times = 2) => shrink(await once(rgba, w, h), TIMES * w, TIMES * h, times * w, times * h);
+	},
+	async Fast(smooth) {
+	const once = runs(undefined, smooth);
 	return async (rgba, w, h, times = 2) => {
 		const twice = await once(rgba, w, h);
 		return times === 2 ? twice : shrink(await once(twice, 2 * w, 2 * h), 4 * w, 4 * h, times * w, times * h);
 	};
+	},
 };
 window.load = async (url) => {
+	const ort = await import("/runtime/ort.webgpu.min.mjs");
 	ort.env.wasm.wasmPaths = "/runtime/";
 	ort.env.wasm.numThreads = 1;
 	let session = null;
@@ -132,15 +180,77 @@ window.closeness = async (double, { rgba, w, h }) => {
 window.ready = true;
 `;
 
+const SUPER = resolve(import.meta.dirname, "../apps/game/networks/real-esrgan-general-x4v3.bin");
 const toBase64 = (bytes) => Buffer.from(bytes).toString("base64");
+
+/** Runs in the page: all pictures but windows on one sheet, cut to what they show, two or three groups across. */
+function sheet({ times, titles }) {
+	const [zoom, gap, head, across] = [2 * times, 10, 22, titles.length > 3 ? 2 : 3];
+	const small = window.pictures.filter(({ w, h }) => Math.max(w, h) <= 256);
+	if (!small.length) return null;
+	const cuts = small.map(({ rgba, w, h }) => {
+		const box = { left: w, top: h, right: 0, bottom: 0 };
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				if (rgba[(y * w + x) * 4 + 3] < 8) continue;
+				box.left = Math.min(box.left, Math.max(0, x - 1));
+				box.top = Math.min(box.top, Math.max(0, y - 1));
+				box.right = Math.max(box.right, Math.min(w, x + 2));
+				box.bottom = Math.max(box.bottom, Math.min(h, y + 2));
+			}
+		return box;
+	});
+	const cell = zoom * (4 + Math.max(...cuts.map(({ left, right }) => right - left)));
+	const rows = [];
+	for (let i = 0; i < small.length; i += across) rows.push(cuts.slice(i, i + across));
+	const highs = rows.map(
+		(row) => zoom * (4 + Math.max(...row.map(({ top, bottom }) => bottom - top))),
+	);
+	const group = titles.length * (cell + gap) + 2 * gap;
+	const canvas = document.createElement("canvas");
+	canvas.width = across * group;
+	canvas.height = highs.reduce((sum, high) => sum + high + head + 2 * gap, 0);
+	const c = canvas.getContext("2d");
+	c.fillStyle = "#4d5863";
+	c.fillRect(0, 0, canvas.width, canvas.height);
+	c.font = "14px sans-serif";
+	c.imageSmoothingEnabled = false;
+	let y = 0;
+	for (const [r, high] of highs.entries()) {
+		for (const [g, box] of rows[r].entries()) {
+			const { name, rgba, w, h, made } = small[r * across + g];
+			for (const [i, pixels] of [rgba, ...made].entries()) {
+				const s = i ? times : 1;
+				// the line of an icon is that of twice the size
+				const icon = s === 2 && !name.includes("@");
+				const seen = window.asShown({ rgba: pixels, w: w * s, h: h * s, icon, shadow: null });
+				const rim = (seen.w - w * s) / 2;
+				const one = document.createElement("canvas");
+				[one.width, one.height] = [seen.w, seen.h];
+				one.getContext("2d").putImageData(new ImageData(seen.rgba, seen.w, seen.h), 0, 0);
+				const x = g * group + gap + i * (cell + gap);
+				c.fillStyle = "#6b7683";
+				c.fillRect(x, y + head, cell, high);
+				const size = zoom / s; // of its pixels
+				const left = x + (cell - zoom * (box.right - box.left)) / 2 - (box.left * s + rim) * size;
+				const top =
+					y + head + (high - zoom * (box.bottom - box.top)) / 2 - (box.top * s + rim) * size;
+				c.drawImage(one, left, top, seen.w * size, seen.h * size);
+				c.fillStyle = "#fff";
+				c.fillText(titles[i].slice(0, 26), x + 2, y + 16);
+			}
+		}
+		y += high + head + 2 * gap;
+	}
+	return canvas.toDataURL().split(",")[1];
+}
 
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
 	const models = String(args.models ?? "")
 		.split(",")
 		.filter(Boolean);
-	if (!args.runtime || !models.length)
-		throw new Error("usage: --runtime DIR --models a.onnx,b.onnx");
+	if (models.length && !args.runtime) throw new Error("--models needs --runtime DIR");
 	const times = Number(args.times ?? 2);
 	const out = resolve(
 		args.out ?? `grb-tmp/${new Date().toISOString().slice(0, 10)}/networks-compared`,
@@ -172,6 +282,11 @@ async function main() {
 			if (pathname === "/") return route.fulfill({ contentType: "text/html", body: "<body>" });
 			if (pathname === "/page.js")
 				return route.fulfill({ contentType: type, body: outputFiles[0].text });
+			if (pathname === "/super.bin")
+				return route.fulfill({
+					contentType: "application/octet-stream",
+					body: await readFile(SUPER),
+				});
 			if (pathname.startsWith("/runtime/"))
 				return route.fulfill({
 					contentType: type,
@@ -186,7 +301,8 @@ async function main() {
 		await page.goto("http://localhost/");
 		await page.addScriptTag({ type: "module", url: "/page.js" });
 		await page.waitForFunction(() => window.ready);
-		const names = ["today", ...models.map((path) => basename(path, ".onnx"))];
+		const own = args.steps ? ["Fast, steps", "Fast", "Super, steps", "Super"] : ["Fast", "Super"];
+		const names = [...own, ...models.map((path) => basename(path, ".onnx"))];
 		const given = pictures.map(({ rgba, ...rest }) => ({ ...rest, data: toBase64(rgba) }));
 		await page.evaluate((list) => {
 			window.pictures = list.map(({ data, ...rest }) => ({
@@ -199,9 +315,11 @@ async function main() {
 		for (const [i, name] of names.entries()) {
 			const told = await page
 				.evaluate(
-					async ({ n, times }) => {
+					async ({ n, own, times }) => {
 						const from = performance.now();
-						const double = n < 0 ? await window.today() : await window.load(`/model/${n}`);
+						const double = own
+							? await window.own[own.split(",")[0]](!own.includes("steps"))
+							: await window.load(`/model/${n}`);
 						const { rgba, w, h } = window.pictures[0];
 						await double(rgba, w, h); // the first one also waits for the programs of the graphics card
 						const begun = performance.now() - from;
@@ -218,7 +336,7 @@ async function main() {
 							close.push(await window.closeness(double, picture));
 						return { begun, time, pixels, tiles, close };
 					},
-					{ n: i - 1, times },
+					{ n: i - own.length, own: i < own.length ? name : null, times },
 				)
 				.catch((error) => {
 					console.error(`${name}: left out, ${error.message.split("\n")[0]}`);
@@ -262,8 +380,10 @@ async function main() {
 				},
 				{ n: i, times, titles: ["original", ...ran] },
 			);
-			await writeFile(resolve(out, `networks-${name.replace("#", "-")}.png`), png, "base64");
+			await writeFile(resolve(out, `networks-${name.replace(/[#@]/, "-")}.png`), png, "base64");
 		}
+		const all = await page.evaluate(sheet, { times, titles: ["Original", ...ran] });
+		if (all) await writeFile(resolve(out, "networks-all.png"), all, "base64");
 		console.log(`pictures in ${out}`);
 	} finally {
 		await browser.close();
