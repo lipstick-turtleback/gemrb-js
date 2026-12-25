@@ -663,3 +663,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: weapons, shields and helmets on the figure are prepared, bodies are not.** Owner request, as a third batch. Only items that color all they show look the same on everyone, 380 of 819; the rest would need a picture
   for each choice of colors ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
 - **2026-12-25: a picture with all colors has no shadow to cut out (INKSHADOW-1).** The viewer showed drawings of items as scraps of ink. Half transparent black is a shadow only where a palette makes it.
+- **2026-12-25: today's network stays for windows; a stronger one could only serve icons.** Owner's question about a slower, better quality. Three were compared on the game's own art: all lose the texture of windows or add
+  grain, and take 4 to 60 times as long. One of them, Real-ESRGAN `general-x4v3`, draws icons more clearly ([Stronger networks](mechanics/presentation/rendering.md#stronger-networks-compared)).

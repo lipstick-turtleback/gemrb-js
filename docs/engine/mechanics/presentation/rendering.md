@@ -383,6 +383,24 @@ Measured on 25 item and 10 spell icons, halved and enlarged again:
 | Anime4K CNN L      | 27.68          | 15.06      | 83%         |
 | **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
 
+### Stronger networks, compared
+
+Three networks were tried for a "super quality" (owner request 2026-12-25; `npm run networks:compare`), on 15 pictures of the game, Apple M4 with WebGPU. Closeness is that of halved and enlarged pictures; it favors networks
+that invent nothing. The last column is the least time for all 8,900 pictures, 86 million pixels, most of them twice for their opacity.
+
+| Network                         | License      | File    | Closeness (dB) | A tile of 256×256 | Everything |
+| ------------------------------- | ------------ | ------- | -------------- | ----------------- | ---------- |
+| **Anime4K CNN UL**, used today  | MIT          | in code | **24.96**      | not measured      | 1.5 min    |
+| Real-ESRGAN `general-x4v3`      | BSD-3-Clause | 4.9 MB  | 22.35          | 0.15 s            | 6 min      |
+| `2xAoMR_mosr`, of game textures | CC-BY-4.0    | 17 MB   | 22.90          | 0.66 s            | 26 min     |
+| Real-ESRGAN `x4plus`            | BSD-3-Clause | 67 MB   | 22.15          | 2.2 s             | 87 min     |
+
+- On **windows** today's network is the best by eye too. Both Real-ESRGAN networks take the leather and stone for noise and smooth them away; `2xAoMR_mosr` covers them with grain.
+- On **icons** `general-x4v3` draws straighter edges and clearer shapes, most of all at three times the size, with a little more contrast than the original. `x4plus` is no better than it.
+- The common runtime for such networks, onnxruntime-web, adds 28 MB. `general-x4v3` is plain convolutions, so it could run on the shaders that are here already.
+
+None is a part of the game.
+
 ### Soft shadows
 
 The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer windows, icons and
