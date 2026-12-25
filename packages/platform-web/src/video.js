@@ -2,11 +2,19 @@
 
 import { MoviePlayer } from "@grb/engine";
 
-/** Fit a fixed game video mode into the stage without changing its backing surface. */
-export function fitCanvasToStage(canvas, stage, frame) {
+/**
+ * Fit a fixed game video mode into the stage without changing its backing surface, which has `density`
+ * pixels for each of the game's, each way. Enlarged pixels stay hard. When the surface has more pixels
+ * than the screen shows there, it is shrunk smoothly: skipping rows took the crossbar out of an H
+ * (SHARPSHRINK-1).
+ */
+export function fitCanvasToStage(canvas, stage, frame, density = 1) {
 	const scale = Math.min(stage.clientWidth / frame.w, stage.clientHeight / frame.h);
-	canvas.style.width = `${Math.max(1, Math.floor(frame.w * scale))}px`;
+	const width = Math.max(1, Math.floor(frame.w * scale));
+	canvas.style.width = `${width}px`;
 	canvas.style.height = `${Math.max(1, Math.floor(frame.h * scale))}px`;
+	const ratio = canvas.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
+	canvas.style.imageRendering = frame.w * density > Math.ceil(width * ratio) ? "auto" : "pixelated";
 }
 
 /** Can the page keep the Esc key while it fills the screen? Chrome and Edge can, on https and localhost. */

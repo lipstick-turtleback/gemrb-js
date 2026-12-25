@@ -232,6 +232,7 @@ const canvas = document.getElementById("view");
 // start of boot(), before anything could take a 2d context on the canvas. The older
 // canvas-2D and Pixi drivers are retired (audit-host-input-drivers HIN-2, rule 13).
 let video = null;
+let refitCanvas = null;
 
 // --- GLSL post-processing over the rendered game canvas (host-only) ---
 // A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
@@ -258,6 +259,7 @@ const detail = bindDetail(new URLSearchParams(location.search), () => {
 	if (!video) return; // the next game starts with it
 	if (!video.setDetail(detail))
 		mainLogger.warning("Host", "The sharpness of the picture could not be changed");
+	refitCanvas?.(); // the canvas has other pixels now
 	// windows keep their picture until something in them changes
 	windowManager?.markAllDirty();
 });
@@ -509,9 +511,9 @@ async function boot(gameFilesystem, label, source = {}) {
 				frameHeight,
 			);
 	}
-	canvas.style.imageRendering = "pixelated";
 	// Fit the video mode, not the canvas: boot resizes the canvas only when it creates the display.
-	const fitCanvas = () => fitCanvasToStage(canvas, stage, videoMode);
+	const fitCanvas = () => fitCanvasToStage(canvas, stage, videoMode, video.density);
+	refitCanvas = fitCanvas;
 	fitCanvas();
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon

@@ -157,10 +157,26 @@ test("the canvas fits the video mode into the stage, whatever its own size is ye
 	const canvas = { width: 640, height: 480, style: {} };
 	const frame = { w: 1366, h: 768 };
 	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 384 }, frame);
-	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	const { width, height } = canvas.style;
+	assert.deepEqual([width, height], ["683px", "384px"]);
 	fitCanvasToStage(canvas, { clientWidth: 683, clientHeight: 600 }, frame);
-	assert.deepEqual(canvas.style, { width: "683px", height: "384px" });
+	assert.deepEqual(canvas.style, { width: "683px", height: "384px", imageRendering: "auto" });
 	assert.deepEqual([canvas.width, canvas.height], [640, 480], "the backing surface is not touched");
+});
+
+test("a canvas with more pixels than the screen is shrunk smoothly (SHARPSHRINK-1)", () => {
+	const frame = { w: 1000, h: 500 };
+	const rendering = (density, stageWidth, devicePixelRatio) => {
+		const ownerDocument = { defaultView: { devicePixelRatio } };
+		const canvas = { style: {}, ownerDocument };
+		fitCanvasToStage(canvas, { clientWidth: stageWidth, clientHeight: 900 }, frame, density);
+		return canvas.style.imageRendering;
+	};
+	assert.equal(rendering(1, 1000, 1), "pixelated");
+	assert.equal(rendering(1, 1500, 1), "pixelated", "enlarged pixels stay hard");
+	assert.equal(rendering(2, 1000, 1), "auto", "doubled text on a plain screen");
+	assert.equal(rendering(2, 1000, 2), "pixelated", "one to one on a Retina screen");
+	assert.equal(rendering(2, 1000, 1.5), "auto");
 });
 
 test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {
