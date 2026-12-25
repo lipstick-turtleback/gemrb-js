@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T12:20Z · The first blows of a fight
+
+[First blows](mechanics/presentation/rendering.md#first-blows)
+
+| ID          | Sev | Subsystem · port location             | Oracle                   | Finding                                                                                                       | Status                                                |
+| ----------- | --- | ------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| FIRSTBLOW-1 | P3  | host · `apps/game/creature-warmup.js` | `CharAnimations.cpp:914` | Each fighter's first blow, wound and death read its file inside a frame, up to 31 ms for one file of a giant. | fixed 2026-12-25, `apps/game/creature-warmup.test.js` |
+
 ## 2026-12-25T11:28Z · 4K outline cost
 
 [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Measurements](archive/audits/audit-outlines-2026-12-25.md)

@@ -171,6 +171,7 @@ import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import { bindCreatureEdges } from "./creature-edges.js";
+import { fightersNear, warmCreatures } from "./creature-warmup.js";
 import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
@@ -482,7 +483,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
-	let stopWarmup = () => {}; // the art of the windows, loaded in idle time
+	let stopWarmup = () => {}; // the art of the windows and the movements of creatures, loaded in idle time
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	const videoMode = gameFrame(params.get("frame"));
@@ -1674,7 +1675,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
-		stopWarmup = warmWindows({
+		// a browser without idle callbacks (Safari) loads all this when it is needed
+		const idle = window.requestIdleCallback?.bind(window) ?? (() => {});
+		const later = (callback, ms) => setTimeout(callback, ms);
+		const stopWindows = warmWindows({
 			readChu: (ref) => {
 				const bytes = eng.scheduler.getBytesSync(ref, SClassID.IE_CHU_CLASS_ID);
 				return bytes ? parseChu(bytes, ref) : null;
@@ -1692,11 +1696,22 @@ async function boot(gameFilesystem, label, source = {}) {
 				if (eng.isEE) art.backgrounds.push("INVSTATS"); // StatDetails.js puts it over the window
 				return art;
 			},
-			// a browser without idle callbacks (Safari) loads each window's art when it is opened
-			idle: window.requestIdleCallback?.bind(window) ?? (() => {}),
-			later: (callback, ms) => setTimeout(callback, ms),
+			idle,
+			later,
 			log: (text) => mainLogger.warning("GUI", "Window art not ready ahead: {}", text),
 		});
+		const stopCreatures = warmCreatures({
+			area: () => eng.game.getCurrentArea(),
+			fighters: () => fightersNear(eng.game.pcs, eng.game.getCurrentArea()?.actors ?? []),
+			load: (ref) => eng.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+			idle,
+			later,
+			log: (text) => mainLogger.warning("CreatureWarmup", "Not ready ahead: {}", text),
+		});
+		stopWarmup = () => {
+			stopWindows();
+			stopCreatures();
+		};
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {

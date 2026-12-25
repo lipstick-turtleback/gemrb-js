@@ -441,6 +441,20 @@ The longest frame on the first press, in ms (Apple M4, 1366×768 at double densi
 | Map       | 50     | 17    |
 | Mage book | 36     | 11    |
 
+### First blows
+
+Port addition, host only (`apps/game/creature-warmup.js`, FIRSTBLOW-1). The engine reads a movement of a creature when it is
+first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
+file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
+
+- the party and the enemies within 1500 pixels, 24 creatures at most, looked for again every second;
+- what a fight needs, the most likely first: readiness of all, then attacks, wounds, deaths, steps, shots and spells;
+- with the weapons, shields and helmets they carry. `CharAnimations` names the files itself, and nothing in a creature changes.
+
+Townspeople are left out, and so are the pictures and sounds of spells. In 20 seconds of a fight with giants, from 6 seconds after the
+save opened, reading animations inside frames went from 164 to 46 ms, and frames over 16 ms from 9 to 4 (one run each). A crowded town
+went from 75 to 51 ms and gained no smoother frames: there other work is slower.
+
 ## Fine circles and outlines
 
 With **Sharp text and lines** on (owner request; not in GemRB), `apps/game/fine-shapes.js` draws these as smooth
