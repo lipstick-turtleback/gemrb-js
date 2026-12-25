@@ -3475,6 +3475,8 @@ export class Actor extends Movable {
 		const roll = ret;
 		const save = this.getStat(SAVING_THROWS[type]) | 0; // Actor.cpp:3316 — int save
 		ret = roll + save + modifier;
+		// Port deviation (UE-CB-4): upstream asserts that there is an effect (Actor.cpp:3319). A save without one is
+		// against 10 here.
 		const spellLevel = fx ? fx.SpellLevel | 0 : 0;
 		const saveBonus = fx ? fx.SavingThrowBonus | 0 : 0;
 		let saveDC = 10 + spellLevel + saveBonus;

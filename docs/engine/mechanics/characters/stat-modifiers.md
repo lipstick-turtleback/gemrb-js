@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5343–5362`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5345–5364`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1398–1409`; called at `Actor.js:8741`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1398–1409`; called at `Actor.js:8743`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -346,7 +346,7 @@ resistance = 0` (`:7857–7861`) — defends against out-of-range values in
 (999999)` (`:7868`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
-   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4420+`, never `Heal()`).
+   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4422+`, never `Heal()`).
 6. The COMBAT log prints the **original** damage value (`:7877`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
@@ -512,7 +512,7 @@ fumble handling (`Actor.cpp:7512–7542,7577–7583`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8698–8709`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8700–8711`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
 raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the

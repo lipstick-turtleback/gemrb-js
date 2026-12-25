@@ -6030,10 +6030,7 @@ function fxMoveToArea(_owner, target, fx, ctx) {
 
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
- * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
- *        inCutSceneMode, powerWordStunIwd2, idAllegiance,
- *        getActiveClass, getClassMask, useAsLibrary, resurrect,
- *        getSpecialHealAmount, getCasterObject }.
+ * ctx: the services of the handlers; `c` below lists them with what each is without a host.
  * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
  */
 export function buildFxOpcodes(ctx = {}) {
@@ -6043,10 +6040,6 @@ export function buildFxOpcodes(ctx = {}) {
 		getSpellAbilityDie: () => 6,
 		resolveEffect: () => -1,
 		inCutSceneMode: () => false,
-		powerWordStunIwd2: null,
-		idAllegiance: () => false,
-		getActiveClass: () => 0,
-		getClassMask: () => 0,
 		useAsLibrary: false,
 		getCasterObject: () => null,
 		getResRefFrom2DA: (ref) => {

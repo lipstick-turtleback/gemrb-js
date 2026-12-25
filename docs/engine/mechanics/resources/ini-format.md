@@ -39,7 +39,7 @@ GemRB `core/DataFileMgr.h:97–149`. Defaults apply to missing keys or sections.
 | Float   | C atof followed by conversion to float                                    | 1.25e2 → 125, invalid text → 0                                          |
 | Boolean | Case-insensitive whole word true or false, otherwise atoi unequal to zero | TRUE → true, yes → false, -2 → true, true followed by a comment → false |
 
-Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../../packages/engine/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter retains double precision. For `16777217` a binary32 result rounded to nearest is 16777216, while the JavaScript result is 16777217. The narrowing also bites below 2^24, where it is easy to miss: `CharAnimations.cpp:89–92` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double — one animation tick on the walk scale the [port](../../../../packages/engine/src/core/Avatars.js) reads at `core/Avatars.js:172–175`.
+Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../../packages/engine/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter rounds to binary32, as `static_cast<float>` does (`DataFileMgr.h:124`): `16777217` reads as 16777216. That matters below 2^24 too: `CharAnimations.cpp:89–92` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double. The [port](../../../../packages/engine/src/core/Avatars.js) reads that scale at `core/Avatars.js:172–175`.
 
 ### Executable section example
 

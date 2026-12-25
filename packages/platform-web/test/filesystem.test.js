@@ -302,3 +302,17 @@ test("HttpFilesystem's asynchronous reads stay out of the browser's cache (HTTPL
 	);
 	for (const [, url, , cache] of asked) assert.equal(cache, "no-store", url);
 });
+
+test("RV59-4: without a log of the host's own, warnings and errors go to the console", (t) => {
+	const seen = [];
+	t.mock.method(console, "warn", (...args) => seen.push(["warn", ...args]));
+	t.mock.method(console, "error", (...args) => seen.push(["error", ...args]));
+	const { log } = new WebFilesystem({});
+	log("debug", "a probe missed");
+	log("warning", "a listing failed", { path: "data" });
+	log("error", "no access");
+	assert.deepEqual(seen, [
+		["warn", "grb: a listing failed", { path: "data" }],
+		["error", "grb: no access"],
+	]);
+});

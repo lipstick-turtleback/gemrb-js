@@ -318,7 +318,11 @@ export function parse2da(text, name = "<memory>") {
 		}
 	};
 
-	const line = nextLine() ?? "";
+	const found = nextLine();
+	// Port deviation (TBLR-4): upstream takes the labels from the line before, which its buffer still holds.
+	if (found === null)
+		Log(LogLevel.WARNING, "2DAImporter", "{} ends before its column names; it has none", name);
+	const line = found ?? "";
 	// :44–46 — column names: leading whitespace skipped, Explode on ' '.
 	let end = 0;
 	while (end < line.length && WS_CHAR(line[end])) end++;
@@ -337,7 +341,7 @@ export function parse2da(text, name = "<memory>") {
 		const l = nextLine();
 		if (l === null) break;
 		// :55–73 — row name is the raw line up to the first space; values are
-		// Explode(rest, ' ', max(1, colNames-1)) with one trailing empty popped.
+		// Explode(rest, ' ', max<size_t>(1, colNames-1)), without a limit (0) when there are no names, with one trailing empty popped.
 		const pos = l.indexOf(" ");
 		let rowName;
 		let values;
@@ -347,7 +351,7 @@ export function parse2da(text, name = "<memory>") {
 			values = [];
 		} else {
 			rowName = l.slice(0, pos);
-			values = explodeSpace(l.slice(pos + 1), Math.max(1, columns.length - 1));
+			values = explodeSpace(l.slice(pos + 1), columns.length && Math.max(1, columns.length - 1));
 			if (values.length > 0 && values[values.length - 1] === "") values.pop();
 		}
 		// 2DAImporter.cpp:61,66 keeps the authored row name verbatim (only the

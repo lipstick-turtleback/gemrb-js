@@ -14,6 +14,7 @@
 
 import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
+import { consoleLog } from "./console-log.js";
 
 /**
  * @implements {import("@grb/engine").RandomAccessFile}
@@ -69,7 +70,7 @@ export class WebFilesystem {
 	 */
 	constructor(root, options = {}) {
 		this.root = root;
-		this.log = options.log ?? (() => {});
+		this.log = options.log ?? consoleLog;
 		/** @type {Map<string, Map<string, string>>} */
 		this.listingCache = new Map();
 	}

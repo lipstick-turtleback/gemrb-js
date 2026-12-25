@@ -16,8 +16,8 @@
 // clicks reach it during playback. DecodeFrame (codec) and SubtitleSet buffer rendering
 // are the host video seam, injected.
 //
-// Deviations: get_current_time is injected (services.getMicroseconds, default
-// performance.now*1000); timer_wait's sleep is injected (services.sleep, default
+// Deviations: get_current_time is injected (services.getMicroseconds; without it the refusal is
+// logged and the time is 0); timer_wait's sleep is injected (services.sleep, default
 // no-op for headless). The Play loop's drawing/subtitle buffers come from the video seam
 // instead of VideoDriver->CreateBuffer; a caller that passes no window gets the missing
 // controls logged (rule 12) rather than an assert.
@@ -129,8 +129,7 @@ export class MoviePlayer {
 	/** get_current_time (MoviePlayer.cpp:103–106) — `steady_clock::now()` upstream, i.e.
 	 * the host's monotonic clock; here that is the injected `getMicroseconds` seam
 	 * (platform-interface.md "time"). A missing seam must not fall back to a host global:
-	 * r1683 W10-SVC-10 — it read `performance.now()`, which is exactly the class of leak
-	 * the engine-purity gate rejects. The refusal is logged once (rule 12) and returns 0,
+	 * r1683 W10-SVC-10. The refusal is logged once (rule 12) and returns 0,
 	 * which makes `timerWait` sleep the whole frame instead of skipping frames. */
 	getCurrentTime() {
 		const clock = this.services.getMicroseconds;

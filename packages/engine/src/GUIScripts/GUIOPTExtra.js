@@ -703,7 +703,7 @@ export function prepareINIKeyList(svc = {}) {
 
 	const iniFile = svc.getSystemVariable?.(SV_INICONF) ?? "";
 	// Upstream saves the config and reads the file back (:119–122), so the window shows the live
-	// settings. The port takes that text without the round trip through a file: a browser host
+	// settings. The port takes that text without the round trip through a file: a host
 	// has none, and the values stayed blank (CONFLIST-1).
 	const text = svc.getConfigText?.() ?? svc.getIniText?.(`gem-${iniFile}`) ?? null;
 	if (text == null) {

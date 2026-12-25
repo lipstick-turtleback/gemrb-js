@@ -102,7 +102,7 @@ export class KeyValueGroup {
 		const actual = this.actualKey(key);
 		if (actual === undefined) return def;
 		const n = Number.parseFloat(this.kvMap.get(actual));
-		return Number.isNaN(n) ? 0 : n;
+		return Number.isNaN(n) ? 0 : Math.fround(n); // DataFileMgr.h:124 — static_cast<float>
 	}
 
 	/** GetAs<bool> (DataFileMgr.h:131–146) — true/false/atoi. */

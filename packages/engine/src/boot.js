@@ -9119,7 +9119,7 @@ export async function bootEngine({
 		 * their facade for, so the CHU loader and the GUIScripts cannot disagree (WP28-1, r2118). */
 		getWindowPack: () => GUICommonGui.windowPack(guiScriptSvc()),
 		/** The whole teardown a re-boot performs (`~Interface` + the resource cache), for a host that
-		 * closes the game without booting another one — a browser tab that goes back to the picker.
+		 * closes the game without booting another one — a host that goes back to the picker.
 		 * Upstream never needs it (the process ends); before this accessor the only way to release a
 		 * boot's graph was to start another boot (CACHE28-6, r2118). Idempotent. */
 		dispose() {

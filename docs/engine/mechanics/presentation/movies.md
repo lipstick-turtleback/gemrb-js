@@ -138,7 +138,7 @@ the movie's file extension. `PLUGIN_RESOURCE(VLCPlayer, "mov")` and `"wbm"`
 (`plugins/BIKPlayer/BIKPlayer.cpp:1467`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
 ships Bink streams under the MVE extension (`packages/engine/src/plugins/BIKPlayer/BIKPlayer.js`
 records the reason from NearInfinity's `MveDecoder`), so the container is what tells the two decoders
-apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:338–344`) keeps
+apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:337–343`) keeps
 those **four** registrations and adds one: `"bik"` → `BIKPlayer`, the extension Bink files carry
 outside IWD2 — five rows in all (a marked port addition, pinned in
 `docs/tests/presentation/movies.player.test.js`).

@@ -359,8 +359,7 @@ export function createLogger({
 		? Math.min(MAX_LOG_HISTORY, Math.trunc(history))
 		: 500;
 	// GRB_LOG_LEVEL is an **injected** value (r1702 J1): the engine must not read a host
-	// global (rule 14), and `globalThis.process?.env` was also invisible to the purity
-	// gate. Hosts call `applyLogLevelEnv(process.env)` at startup instead.
+	// global (rule 14). Hosts call `applyLogLevelEnv` with their environment at startup instead.
 	const envValue = env?.GRB_LOG_LEVEL;
 	/** @type {Map<string, number>} category → threshold override (LOG_OFF = muted) */
 	const categoryLevels = new Map();
@@ -604,8 +603,8 @@ export function routeGemRBLog(logger) {
 	return gemrbWriter;
 }
 
-/** The `GRB_LOG_LEVEL` bootstrap the engine used to read out of the host global
- * (`globalThis.process.env`). A host applies it once at startup — the CLI does, and the
+/** The `GRB_LOG_LEVEL` bootstrap the engine used to read out of a host global.
+ * A host applies it once at startup — the CLI does, and the
  * web host sets its level from `?grbLog=` — so the engine stays host-free (rule 14,
  * r1702 J1). */
 export function applyLogLevelEnv(env, logger = mainLogger) {

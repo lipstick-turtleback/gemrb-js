@@ -167,7 +167,7 @@ checks that mobile, living party members are in the area and within
 `MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
 (`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
-(`core/Map.js:1206`) and `Map.addActor` (`:1272`), preserving inventory and
+(`core/Map.js:1204`) and `Map.addActor` (`:1272`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,

@@ -12,11 +12,11 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **206 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **207 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (138,602 / 142,448 must-port LOC).
 - **Remaining structural work:** **3,846 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
-- **Open verification findings:** **60 rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 36 P4 · 5 P5) across 40 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **46 rows** (0 P0 · 0 P1 · 5 P2 · 13 P3 · 24 P4 · 4 P5) across 33 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -153,7 +153,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    968 test-pinned); **0 (0.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
-   **Third gap — known divergences:** 60 open row(s) in [`found-issues.md`](found-issues.md)
+   **Third gap — known divergences:** 46 open row(s) in [`found-issues.md`](found-issues.md)
    (5 of them P2) are proven differences against the oracle in code this table counts as
    verified. A marker records that a test exists, never that the law is right, so the proven
    figure above is an upper bound: treat it as "no unchecked transcription", not "no bug".
@@ -374,7 +374,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**60 open rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 36 P4 · 5 P5) across 40 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**46 open rows** (0 P0 · 0 P1 · 5 P2 · 13 P3 · 24 P4 · 4 P5) across 33 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

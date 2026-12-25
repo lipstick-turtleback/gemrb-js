@@ -210,8 +210,8 @@ Pinned by `r2168-getitem-dict-callers.test.js`, `r1885-bag-deposit.test.js` and
 Two slot-index notes. `Inventory::Init` leaves every slot static at `-1`
 (`core/Inventory.cpp:76–81`), so an engine without a slot table reads sentinels such as
 `SLOT_FIST`; upstream's `GetSlotItem(ieDword)` then aborts through `InvalidSlot` (`:46–49`),
-which is why the port cannot make its own negative-index guard fatal before the slot table is
-guaranteed (`found-issues` INV-6, open). And a ground pile is _looked up_, never created, by
+which is why the port's `getSlotItem` and `removeItem` answer nothing for a negative slot, with a
+warning. `setSlotItem` refuses one as upstream does, since the item would be lost (INV-6). And a ground pile is _looked up_, never created, by
 `GemRB.ChangeContainerItem` — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)`
 (`plugins/GUIScript/GUIScript.cpp:6929`, refusal at `:6937–6939`); `Map::GetPile` is the
 creating form and belongs only where a pile is _meant_ to appear (`core/Map.cpp:3237–3254`).

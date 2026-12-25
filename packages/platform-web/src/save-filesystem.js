@@ -4,6 +4,7 @@
 // finishes writing a slot. A copy of the same installation shares the save store.
 
 import { normalizeGamePath } from "@grb/engine/core/Resources/game-path.js";
+import { consoleLog } from "./console-log.js";
 
 const MANIFEST = "__saves.json";
 
@@ -50,7 +51,7 @@ export class SaveFilesystem {
 	 */
 	constructor(base, { root = () => navigator.storage.getDirectory(), log = null } = {}) {
 		this.base = base;
-		this.log = log ?? (() => {});
+		this.log = log ?? consoleLog;
 		this.rootProvider = root;
 		this.overlay = emptyOverlay();
 		this.draft = null;

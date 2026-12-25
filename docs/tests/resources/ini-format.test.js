@@ -107,9 +107,9 @@ test("typed lookups follow atoi, atof and the whole-word boolean", () => {
 		[ini.getKeyAsString("S", "q"), ini.getKeyAsString("S", "empty", "dflt")],
 		['"hi"', "dflt"],
 	);
-	// The port's float getter keeps double precision; C++'s float would round to 16777216.
+	// The getter rounds as C++'s float does (PRST-3).
 	assert.equal(ini.getKeyAsFloat("S", "f", 0), 125);
-	assert.equal(parseIni("[S]\nf=16777217\n").getKeyAsFloat("S", "f", 0), 16777217);
+	assert.equal(parseIni("[S]\nf=16777217\n").getKeyAsFloat("S", "f", 0), 16777216);
 });
 
 test("why tools disagree: GemRB keeps the inline comment and the last assignment", () => {

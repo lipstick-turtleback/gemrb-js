@@ -92,20 +92,19 @@ test("a label-less table keeps its cells by index and sends every name lookup to
 	assert.notDeepEqual(truncated.columns, ["-1"], "the port never borrows the neighbour line");
 
 	// (b) A blank *accepted* column line (TBLR-3): the header is zero names, the rows exist, and
-	// the wrapped limit of one permits exactly one split, so a three-token row arrives as two
-	// cells where the oracle's SIZE_MAX limit gives three. Cells stay addressable by index.
+	// the limit wraps to SIZE_MAX, so every token is a cell of its own. Cells stay addressable by index.
 	const blank = parse2da("2DA V1.0\n-1\n\nA 1 2 3\nB 4 5 6\n", "T");
 	assert.deepEqual([blank.columnCountHeader, blank.rowNames], [0, ["A", "B"]]);
 	assert.deepEqual(
 		blank.rowValues,
 		[
-			["1", "2 3"],
-			["4", "5 6"],
+			["1", "2", "3"],
+			["4", "5", "6"],
 		],
-		"one split, then the tail",
+		"no limit",
 	);
-	assert.deepEqual([blank.queryField(0, 0), blank.queryField(1, 1)], ["1", "5 6"]);
-	assert.equal(blank.queryField(0, 2), "-1", "a cell past the stored width is the default");
+	assert.deepEqual([blank.queryField(0, 0), blank.queryField(1, 1)], ["1", "5"]);
+	assert.equal(blank.queryField(0, 3), "-1", "a cell past the stored width is the default");
 	assert.deepEqual([blank.columnIndex("A"), blank.columnIndex("")], [-1, -1]);
 	assert.equal(blank.queryField("A", "A"), "-1");
 	assert.equal(blank.findTableValue("A", "1 2", 0), -1, "an unknown column name misses at once");

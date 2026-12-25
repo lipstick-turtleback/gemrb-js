@@ -629,3 +629,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   approved picture changes. A new texture also counts as up to date: each picture went to the graphics card twice.
 - **2026-12-25: an enlarged picture is kept once, on the graphics card (TWINCOPY-1).** The page kept its own copy only for the moment when the density changes, and no enlarged
   picture is drawn at density 1. The limit of 512 MB stays, and now it is what the pictures really take.
+- **2026-12-25: fifteen small open findings settled.** Eleven were fixed or turned out to be fixed or wrong, and four stay as they are, for a reason now written down: a table that ends
+  before its column names has none (TBLR-4), a 3rd edition save without an effect is against 10 (UE-CB-4), two script actions are the port's own (UE-SCR-4), and a player's own journal
+  entry can be deleted (LANEA-F2), which is a TODO upstream.

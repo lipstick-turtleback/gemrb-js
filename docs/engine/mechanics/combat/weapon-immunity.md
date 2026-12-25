@@ -9,7 +9,7 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `AdjustEnchantment` was verified and pinned where it belongs: the engine test
 `actor-verify.test.js` ("adjustEnchantment: creature-type override respects IDS,
 item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
-`adjustEnchantment` (`Actor.js:1274`), called from `Actor.js:8423`.
+`adjustEnchantment` (`Actor.js:1274`), called from `Actor.js:8425`.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
@@ -33,7 +33,7 @@ item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
 
   The engine applies the same shift when it sanitizes a slot
   (`packages/engine/src/core/Inventory.js:167–170`) and reads it back as
-  `wi.itemflags = weapon.Flags` (`Inventory.js:1484`).
+  `wi.itemflags = weapon.Flags` (`Inventory.js:1490`).
 
 ## Effective enchantment — `Actor.cpp:9552–9615`
 

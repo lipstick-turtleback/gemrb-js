@@ -1815,7 +1815,7 @@ function configText(whitelist, dictionary) {
 
 /**
  * Port addition (CONFLIST-1): the text of `gem-<INIConfig>` as SaveConfig would leave it, without
- * writing. Upstream saves the file and reads it back; a browser host keeps its settings elsewhere.
+ * writing. Upstream saves the file and reads it back; a host may keep its settings elsewhere.
  * @returns {string | null} null when the whitelist is unavailable (logged)
  */
 export function currentConfigText({ dictionary = getGuiDictionary(), gamedata = null } = {}) {

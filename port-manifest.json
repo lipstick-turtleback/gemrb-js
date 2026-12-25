@@ -1238,7 +1238,7 @@
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
-			"target": "packages/engine/src/core/Paperdoll.js + _archive_/sim/src/area-boot.js (actor.colors)",
+			"target": "packages/engine/src/core/Paperdoll.js + packages/engine/src/core/CharAnimations.js",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/paperdoll.test.js"
@@ -1271,7 +1271,7 @@
 		},
 		{
 			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
-			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js + packages/engine/src/plugins/EFFImporter/EFFImporter.js (48-byte classic effect record, shared with spl.js) + _archive_/sim/src/inventory.js (stack model) + chest windows)",
+			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js + packages/engine/src/plugins/EFFImporter/EFFImporter.js (48-byte classic effect record, shared with spl.js) + packages/engine/src/core/Inventory.js (stacks)",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/itm-real-disc.test.js"
@@ -1280,7 +1280,7 @@
 		},
 		{
 			"source": "core/Interface.cpp:2676–2790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5; :2740–2743 rowname = slot index, :2761–2780 EFFECT band dispatch) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + core/Interface.h:220–227 (SLOT_EFFECT_*) + core/Inventory.cpp:610–652 (AddSlotItem AUTOEQUIP walk: skip MAGIC-effect rows + inventory-band rows)/:2002–2015 (CanUseShieldSlot)/:2017–2062 (WhyCantEquip two-handed↔LEFT limb)/:2108 (col5 FLAGS bit0 = stealability only) + core/Item.h:30/45 (IE_ITEM_TWO_HANDED/IE_ITEM_NOT_OFFHAND ITM header bits) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328–401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173–200 (AddEffect on equip)/:205–214 (RemoveEquippingEffects) + core/Item.cpp:59–62 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979–1035 (AC, opcode 0)/:3477–3535  + FXOpcodes.cpp:1022–1033 (per-type bits)/:876–890 (HandleBonus) + core/Scriptable/Actor.cpp:7219–7300 (GetDefense)/:4729–4779 (ConvertDamageType)(regen 98)",
-			"target": "_archive_/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + _archive_/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/engine/src/data/unhardcoded/bg2.js + packages/engine/src/core/Resources/game-sources.js (mount)",
+			"target": "packages/engine/src/core/Interface.js (the slot matrix) + packages/engine/src/core/Inventory.js (equipping and its effects) + packages/engine/src/data/unhardcoded/bg2.js + packages/engine/src/core/Resources/game-sources.js (mount)",
 			"status": "in-progress",
 			"tests": [
 				"packages/engine/test/boot.test.js",

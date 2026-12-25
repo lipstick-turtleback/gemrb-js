@@ -77,8 +77,8 @@ test("line endings, signature warning, default line and the raw comment test", (
 test("column labels, split limits and ragged rows", () => {
 	// A blank header line leaves NO column names (the C++ `end == npos` branch).
 	const blank = COMPLETE("", "A 1 2 3 4");
-	assert.deepEqual([blank.columnCountHeader, blank.getRowByIndex(0)], [0, ["1", "2 3 4"]]);
-	// N = 1 permits two cells; N = 0 lets the JS limit fall to one (the page's TBLR-3 note).
+	assert.deepEqual([blank.columnCountHeader, blank.getRowByIndex(0)], [0, ["1", "2", "3", "4"]]);
+	// N = 1 permits two cells; N = 0 has no limit (TBLR-3).
 	const one = COMPLETE("Only", "A 1 2 3 4");
 	assert.deepEqual([one.columnCountHeader, one.getRowByIndex(0)], [1, ["1", "2 3 4"]]);
 	// Header labels keep the authored case and a trailing separator can add an empty one.

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
 import {
+	CREItem,
 	EQUIP,
 	IE_INV_ITEM,
 	Inventory,
@@ -419,4 +420,12 @@ test("killSlot: MAGIC/MELEE limbs incl. SLOT_MAGIC special (:417–456)", () => 
 	calls.length = 0;
 	mkMagic(SLOT_EFFECT.MELEE, 0, -1, 1, null);
 	assert.deepEqual(calls, ["anim", "cache"], ":437–440");
+});
+
+test("INV-6: a negative slot neither takes an item nor gives one", () => {
+	const inv = new Inventory();
+	inv.setSlotCount(4);
+	assert.throws(() => inv.setSlotItem(new CREItem(), -1), /Invalid slot: -1/);
+	assert.equal(inv.Slots[-1], undefined);
+	assert.equal(inv.removeItem(-1), null);
 });
