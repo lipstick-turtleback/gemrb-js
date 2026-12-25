@@ -3,10 +3,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
-import { Video } from "../src/core/Video/Video.js";
+import { pixelsOf, Video } from "../src/core/Video/Video.js";
 
 function makeVideo() {
 	const fmt = PixelFormat.rgba32Bit();
@@ -144,4 +145,38 @@ test("SpriteFit weights colour by opacity and halves an edge that is half covere
 		const { r, g, b, a } = small.getPixel(new Point(x, 0));
 		assert.deepEqual([r, g, b, a], [255, 0, 0, 170], "clear green adds no colour, only air");
 	}
+});
+
+test("a picture read as a whole is what getPixel gives one by one, turned over or not", () => {
+	const palette = new Palette();
+	for (let i = 0; i < 256; i++) palette.rgba.set([i, 255 - i, i ^ 90, i % 7 ? 255 : 40], i * 4);
+	const [w, h] = [7, 5];
+	const indexed = () =>
+		new Sprite2D(
+			new Region(3, 2, w, h),
+			Uint8Array.from({ length: w * h }, (_, i) => (i * 37) & 255),
+			PixelFormat.paletted8Bit(palette, true, 0),
+			w,
+		);
+	const wide = makeSprite(w, h, { r: 9, g: 8, b: 7, a: 200 });
+	wide.pixels.forEach((_, i) => {
+		wide.pixels[i] = (i * 13) & 255;
+	});
+	for (const flags of [
+		0,
+		BlitFlags.MIRRORX,
+		BlitFlags.MIRRORY,
+		BlitFlags.MIRRORX | BlitFlags.MIRRORY,
+	])
+		for (const sprite of [indexed(), wide]) {
+			sprite.renderFlags = flags;
+			const one = [];
+			for (let y = 0; y < h; y++)
+				for (let x = 0; x < w; x++) {
+					const c = sprite.getPixel(new Point(x, y));
+					one.push(c.r, c.g, c.b, c.a);
+				}
+			assert.deepEqual([...pixelsOf(sprite)], one, String(flags));
+		}
+	assert.equal(new Set(pixelsOf(indexed())).size > 20, true, "the picture is not empty");
 });

@@ -217,7 +217,7 @@ override for item drags and scroll arrows takes precedence over the hover
 cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
 the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
-`SDLVideo.js:219` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
+`SDLVideo.js:236` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/platform-web/src/sdl-video.js:168–169`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
@@ -377,7 +377,7 @@ stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window
 `WindowManager.drawTooltip` (`core/GUI/WindowManager.js:635`, reached from `drawWindows`
 `:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
-`SDLVideo.js:219` disables the browser cursor so it cannot double the engine arrow.
+`SDLVideo.js:236` disables the browser cursor so it cannot double the engine arrow.
 
 The last interim seam on the cursor path is **gone too** (wave 34, SEAM-CURSOR-1):
 `boot.js getGameCursor` — the "interim host seam" for chrome panes that no longer exist —

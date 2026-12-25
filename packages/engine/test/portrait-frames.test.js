@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { labelCase } from "../src/core/GUI/Label.js";
 import { Region } from "../src/core/Region.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import {
@@ -82,11 +83,16 @@ test("other games keep upstream's way: the picture as it is, in the frame of the
 	assert.deepEqual(asked, []);
 });
 
-/** A picture that is darker on the left than on the right. */
-const slope = (w, h) => ({
-	Frame: new Region(0, 0, w, h),
-	getPixel: ({ x }) => ({ r: 20 + x * 4, g: 100, b: 250, a: 255 }),
-});
+/** A picture whose colour depends on the column. */
+const columns = (w, h, colour) =>
+	new Sprite2D(
+		new Region(0, 0, w, h),
+		Uint8Array.from({ length: w * h * 4 }, (_, i) => colour(Math.floor(i / 4) % w)[i % 4]),
+		PixelFormat.rgba32Bit(),
+		w * 4,
+	);
+/** Darker on the left than on the right. */
+const slope = (w, h) => columns(w, h, (x) => [20 + x * 4, 100, 250, 255]);
 
 test("SpriteCover fills the room, keeps the middle and one colour one colour", () => {
 	const video = new Video();
@@ -116,10 +122,7 @@ test("SpriteCover fills the room, keeps the middle and one colour one colour", (
 test("SpriteCover keeps what is clear and mixes no colour from it", () => {
 	const video = new Video();
 	video.createSprite = (frame, pixels) => ({ Frame: frame, pixels });
-	const half = {
-		Frame: new Region(0, 0, 8, 8),
-		getPixel: ({ x }) => (x < 4 ? { r: 0, g: 255, b: 0, a: 0 } : { r: 200, g: 0, b: 9, a: 255 }),
-	};
+	const half = columns(8, 8, (x) => (x < 4 ? [0, 255, 0, 0] : [200, 0, 9, 255]));
 	const { pixels } = video.spriteCover(half, 12, 12);
 	assert.deepEqual([...pixels.subarray(0, 4)], [0, 0, 0, 0]);
 	for (let i = 0; i < pixels.length; i += 4)

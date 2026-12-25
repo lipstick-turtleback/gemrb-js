@@ -345,6 +345,25 @@ once: window art up to 96 MB, icons 32 MB, creature frames 128 MB, each in a dat
 - At most 200 pictures wait to be written. Any more are made again next time.
 - When the browser refuses, the log says so once and everything is made anew on each visit.
 
+### First opening
+
+Port addition, host only (`apps/game/window-warmup.js`). The engine loads a window's art when the window
+opens, as upstream does, and keeps it. In the browser the first opening waited for about 25 blocks of the game's
+files and their decoding. After a game has started, the host asks the same loaders for the art of the seven windows
+behind the keys, for the slot pictures and for the icons of what the party carries: one piece per idle moment, only when
+the browser promises 6 ms, 150 ms apart. The names come from the CHU files and the slot table. A window opened before its
+turn loads as ever. Safari has no idle callbacks and keeps the old way.
+
+The longest frame on the first press, in ms (Apple M4, 1366×768 at double density):
+
+| Window    | Before | After |
+| --------- | ------ | ----- |
+| Inventory | 206    | 56    |
+| Record    | 147    | 55    |
+| Journal   | 70     | 24    |
+| Map       | 50     | 17    |
+| Mage book | 36     | 11    |
+
 ## Fine circles and outlines
 
 With **Sharp text and lines** on (owner request; not in GemRB), `apps/game/fine-shapes.js` draws these as smooth

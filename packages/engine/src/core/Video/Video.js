@@ -61,6 +61,23 @@ export function applyFlagsForColor(inCol, flags) {
 	return { color: outC, flags: f };
 }
 
+/** Every pixel of a sprite, r g b a each, as `getPixel` gives them, with one reader for all. */
+export function pixelsOf(sprite) {
+	const { w, h } = sprite.Frame;
+	const out = new Uint8Array(w * h * 4);
+	const reader = sprite.getIterator();
+	if (!reader) return out;
+	for (let at = 0; at < out.length; at += 4) {
+		const c = reader.readRGBA();
+		out[at] = c.r;
+		out[at + 1] = c.g;
+		out[at + 2] = c.b;
+		out[at + 3] = c.a;
+		reader.advance(1);
+	}
+	return out;
+}
+
 /**
  * VideoBuffer (Video.h:32–52) — a drawing target with its own origin. Drivers subclass
  * it and implement clear(rgn), copyPixels and renderOnDisplay.
@@ -727,6 +744,7 @@ export class Video extends Plugin {
 		const columns = coveredPixels(srcW, w);
 		const rows = coveredPixels(srcH, h);
 		const area = (srcW / w) * (srcH / h);
+		const source = pixelsOf(sprite);
 		const pixels = new Uint8Array(w * h * 4);
 		let i = 0;
 		for (const row of rows) {
@@ -737,11 +755,11 @@ export class Video extends Plugin {
 				let a = 0;
 				for (const [y, partY] of row) {
 					for (const [x, partX] of column) {
-						const c = sprite.getPixel(new Point(x, y));
-						const weight = c.a * partX * partY;
-						r += this.Gamma22toGamma10[c.r] * weight;
-						g += this.Gamma22toGamma10[c.g] * weight;
-						b += this.Gamma22toGamma10[c.b] * weight;
+						const from = (y * srcW + x) * 4;
+						const weight = source[from + 3] * partX * partY;
+						r += this.Gamma22toGamma10[source[from]] * weight;
+						g += this.Gamma22toGamma10[source[from + 1]] * weight;
+						b += this.Gamma22toGamma10[source[from + 2]] * weight;
 						a += weight;
 					}
 				}
@@ -785,16 +803,16 @@ export class Video extends Plugin {
 		const columns = cubicTaps(srcW, w, scale);
 		const rows = cubicTaps(srcH, h, scale);
 		const across = new Float32Array(w * srcH * 4);
+		const source = pixelsOf(sprite);
 		for (let y = 0; y < srcH; y++) {
-			const line = Array.from({ length: srcW }, (_, x) => sprite.getPixel(new Point(x, y)));
 			for (let x = 0; x < w; x++) {
 				const at = (y * w + x) * 4;
 				for (const [p, weight] of columns[x]) {
-					const { r, g, b, a } = line[p];
-					const share = (weight * a) / 255; // clear pixels lend no colour
-					across[at] += r * share;
-					across[at + 1] += g * share;
-					across[at + 2] += b * share;
+					const from = (y * srcW + p) * 4;
+					const share = (weight * source[from + 3]) / 255; // clear pixels lend no colour
+					across[at] += source[from] * share;
+					across[at + 1] += source[from + 1] * share;
+					across[at + 2] += source[from + 2] * share;
 					across[at + 3] += share;
 				}
 			}
