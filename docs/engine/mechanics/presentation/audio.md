@@ -126,7 +126,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2617`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2618`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
@@ -333,11 +333,26 @@ first sound is ever heard. The port looked for the whole cell and played nothing
 (owner directive, SNDROW-1): every name of the row can be picked. `nosound` and an empty name are
 silence, not a missing file.
 
+### Footsteps
+
+The avatar table names the sound of a creature's steps and the ground may replace it (`core/Scriptable/Actor.cpp:4682–4715`). Port deviation
+(rule 25; FOOTSTEP-1), from the same INI file, read by `readFootsteps`:
+
+- **`walk_sound`** is filled in for the 23 animations that came from Icewind Dale, which upstream all gives the footsteps of a large
+  man (`WAL_09`). `*` and `-` are a creature without steps, such as a shadow, a banshee or a salamander. The variants are the files with
+  a letter behind the name.
+- **`sound_freq`** is the time from one step to the next in ticks of 1/15 second. For people it is 5, half of their ten-picture walk, so that every
+  foot is heard. Upstream waits until the last step's sound ends, which is up to twice as long for people and much shorter for giants. For
+  the long sounds both agree: that of the wolf lasts 9.8 seconds and the file asks for 10. -1 stands with creatures that do not walk, but also
+  with a few that do; the port then keeps upstream's rule.
+- **Steps give way.** Sounds of quicker steps overlap, and the mixer has 23 channels for all. Already with upstream's rhythm 15 walkers took every one,
+  and a blow was then refused. A step is left out when fewer than 8 channels are free (`AudioPlayback.playAt`).
+
 ## 7. The handle a sound returns (r2197)
 
 `Play` returns a handle, and three rules read its length:
 
-- a footstep waits for the one before it (`Actor.cpp:4685`, `Actor.cpp:4708–4714`);
+- a footstep waits for the one before it (`Actor.cpp:4685`, `Actor.cpp:4708–4714`), where the animation's file gives no rhythm;
 - an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
 - `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
 

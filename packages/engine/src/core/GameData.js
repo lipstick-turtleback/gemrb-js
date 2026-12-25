@@ -24,7 +24,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
-import { readAnimationSounds } from "./AnimationSounds.js";
+import { readAnimationSounds, readFootsteps } from "./AnimationSounds.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
@@ -1705,27 +1705,29 @@ export class GameData {
 	}
 
 	/**
-	 * Port addition (rule 25; ANIMSOUND-1): the sounds that the INI file of an animation lists.
+	 * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1): what the INI file of an animation says about sounds.
 	 * @param {number} id the animation, IE_ANIMATION_ID
-	 * @returns {Map<string, string[]> | null} null when the game has no such file
+	 * @returns {{sounds: Map<string, string[]> | null, steps: {sound: string | null, count: number, ticks: number}} | null}
+	 * null when the game has no such file
 	 */
 	getAnimationSounds(id) {
-		let sounds = this.animationSounds.get(id);
-		if (sounds !== undefined) return sounds;
-		sounds = null;
+		let known = this.animationSounds.get(id);
+		if (known !== undefined) return known;
+		known = null;
 		const name = id.toString(16).toUpperCase().padStart(4, "0");
 		if (this.exists(name, SClassID.IE_INI_CLASS_ID, true)) {
 			const stream = this.getResourceStream(name, SClassID.IE_INI_CLASS_ID, true);
-			if (stream)
-				sounds = readAnimationSounds(
-					// every name in it is plain ASCII
-					Array.from(stream.read(stream.size), (byte) => String.fromCharCode(byte)).join(""),
-					(ref) => this.exists(ref, SClassID.IE_WAV_CLASS_ID, true),
-				);
-			else Log(LogLevel.ERROR, "GameData", "Cannot read {}.ini for the sounds of a creature", name);
+			if (stream) {
+				// every name in it is plain ASCII
+				const bytes = stream.read(stream.size);
+				const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+				const exists = (ref) => this.exists(ref, SClassID.IE_WAV_CLASS_ID, true);
+				known = { sounds: readAnimationSounds(text, exists), steps: readFootsteps(text, exists) };
+			} else
+				Log(LogLevel.ERROR, "GameData", "Cannot read {}.ini for the sounds of a creature", name);
 		}
-		this.animationSounds.set(id, sounds);
-		return sounds;
+		this.animationSounds.set(id, known);
+		return known;
 	}
 
 	/** GetVEFObject (GameData.cpp:259–280) — verified (2026-11-20 sweep). */

@@ -168,9 +168,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2701` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2702` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2669`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2670`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3442–3448`) is pinned by

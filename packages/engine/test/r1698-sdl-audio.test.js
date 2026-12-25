@@ -60,6 +60,15 @@ test("Init opens SDL_mixer at 22050 Hz S16 stereo with 24 channels, 1 reserved (
 	assert.equal(SDL.Mix_AllocateChannels(-1), 24);
 });
 
+test("FOOTSTEP-1: the driver counts the free channels, without the reserved one", () => {
+	const { backend } = boot();
+	assert.equal(backend.getFreeChannels(), 23);
+	const buffer = backend.loadSound(sound(), config());
+	backend.createPlaybackSource(config()).enqueue(buffer);
+	backend.createPlaybackSource(config(), true).enqueue(buffer);
+	assert.equal(backend.getFreeChannels(), 22);
+});
+
 test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cpp:372–400)", () => {
 	const { backend } = boot();
 	const mono = backend.loadSound(sound({ frames: 50, channels: 1, rate: 11025 }), config());

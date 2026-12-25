@@ -3,10 +3,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readAnimationSounds } from "../src/core/AnimationSounds.js";
+import { readAnimationSounds, readFootsteps } from "../src/core/AnimationSounds.js";
+import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { IE_ANI } from "../src/core/CharAnimations.js";
 import { GameData } from "../src/core/GameData.js";
 import { GFFlags } from "../src/core/globals.js";
+import { getAudioDrv, setAudioDriver } from "../src/core/Interface.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
 import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -61,7 +64,7 @@ test("ANIMSOUND-1: GameData reads the file named after the animation once", () =
 	});
 	for (const again of [1, 2])
 		assert.deepEqual(
-			gameData.getAnimationSounds(0xa000).get("attack_slash"),
+			gameData.getAnimationSounds(0xa000).sounds.get("attack_slash"),
 			["wyv05"],
 			`${again}`,
 		);
@@ -73,14 +76,14 @@ test("ANIMSOUND-1: GameData reads the file named after the animation once", () =
 });
 
 /** A wyvern whose 2DA answers with the name of the row's number. */
-function wyvern({ features = [], stance = IE_ANI.ATTACK_SLASH } = {}) {
+function wyvern({ features = [], stance = IE_ANI.ATTACK_SLASH, steps = undefined } = {}) {
 	const played = [];
 	const sounds = readAnimationSounds(WYVERN.replace(",blank", ""), (ref) => HAVE.includes(ref));
 	const a = new Actor({
 		hasFeature: (flag) => features.includes(flag),
 		playSound: (ref) => played.push(ref),
 		gameData: {
-			getAnimationSounds: (id) => (id === 0xa000 ? sounds : null),
+			getAnimationSounds: (id) => (id === 0xa000 ? { sounds, steps } : null),
 			loadTable: (name) =>
 				name === "MWYV"
 					? { getColumnCount: () => 1, queryField: (row) => `TABLE${row}`, getRowName: () => "" }
@@ -132,4 +135,78 @@ test("DEATHSOUND-1: a creature without last words makes its death sound, and one
 	};
 	assert.deepEqual(dies(false), ["wyv09"], "upstream: silence (Actor.cpp:5625)");
 	assert.deepEqual(dies(true), []);
+});
+
+test("FOOTSTEP-1: the file names the steps, their variants and their rhythm", () => {
+	const have = ["WAL_30", "WAL_30A", "WAL_30B", "WAL_30D"];
+	const read = (...lines) =>
+		readFootsteps(["[sounds]", ...lines].join("\r\n"), (ref) => have.includes(ref));
+	assert.deepEqual(read("walk_sound=WAL_30", "sound_freq=8"), {
+		sound: "WAL_30",
+		count: 3,
+		ticks: 8,
+	});
+	assert.deepEqual(
+		read("walk_sound=*", "sound_freq=9"),
+		{ sound: "", count: 0, ticks: 9 },
+		"a ghost",
+	);
+	assert.deepEqual(read("walk_sound=-"), { sound: "", count: 0, ticks: 0 });
+	const byGround = { sound: null, count: 0, ticks: 5 };
+	assert.deepEqual(read("walk_sound=", "sound_freq=5"), byGround, "empty: the avatar table tells");
+	assert.deepEqual(read("walk_sound=GONE", "sound_freq=5"), byGround);
+	assert.equal(read("sound_freq=-1").ticks, 0);
+});
+
+test("FOOTSTEP-1: a walker steps in that rhythm, with those sounds, and a ghost makes none", () => {
+	const walk = (steps, ticks) => {
+		const { a, played } = wyvern({ steps });
+		let time = 0;
+		Object.assign(a.services, {
+			getMilliseconds: () => time,
+			roll: () => 0,
+			defaultTicksPerSec: 15,
+			playSound: (ref) => {
+				played.push(ref);
+				return { getLengthMs: () => 690 };
+			},
+		});
+		a.getAnims = () => ({ getWalkSoundCount: () => 4, getWalkSound: () => "WAL_09" });
+		for (let tick = 0; tick < ticks; tick++) {
+			a.playWalkSound();
+			time += 1000 / 15;
+		}
+		return played;
+	};
+	assert.deepEqual(
+		walk({ sound: null, count: 0, ticks: 5 }, 15),
+		Array(3).fill("WAL_09"),
+		"every fifth tick",
+	);
+	assert.deepEqual(walk({ sound: "WAL_30", count: 4, ticks: 8 }, 16), Array(2).fill("WAL_30"));
+	assert.deepEqual(walk({ sound: "", count: 0, ticks: 9 }, 30), []);
+	assert.equal(
+		walk({ sound: null, count: 0, ticks: 0 }, 22).length,
+		2,
+		"no rhythm: upstream's, the sound's length",
+	);
+});
+
+test("FOOTSTEP-1: steps leave the last channels to blows and spells", (t) => {
+	const before = getAudioDrv();
+	t.after(() => setAudioDriver(before));
+	let free = 8;
+	setAudioDriver({
+		getFreeChannels: () => free,
+		createPlaybackSource: () => ({ enqueue() {}, hasFinishedPlaying: () => true }),
+		loadSound: () => ({ disposable: () => true }),
+	});
+	const playback = new AudioPlayback([], { loadSoundResource: () => ({ getLengthMs: () => 10 }) });
+	const play = (channel) =>
+		Boolean(playback.playAt("WAL_04", AudioPreset.SPATIAL, channel, { x: 0, y: 0 }));
+	assert.equal(play(SFXChannel.WALK_CHAR), true);
+	free = 7;
+	assert.equal(play(SFXChannel.WALK_CHAR), false);
+	assert.equal(play(SFXChannel.WALK_MONSTER), false);
+	assert.equal(play(SFXChannel.SWINGS), true);
 });

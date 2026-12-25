@@ -7538,17 +7538,20 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
+	/** Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1): what the INI file of the animation says about sounds, or null. */
+	getAnimationFileSounds() {
+		// these games have one file with the sounds of all creatures (GetSoundFromINI)
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return null;
+		return this.services.gameData?.getAnimationSounds?.(this.Modified[IE.IE_ANIMATION_ID]) ?? null;
+	}
+
 	/**
-	 * Port addition (rule 25; ANIMSOUND-1): what the INI file of the animation lists for this verbal constant.
+	 * Port addition (rule 25; ANIMSOUND-1): what that file lists for this verbal constant.
 	 * @returns {string[] | null} null when the 2DA has to tell
 	 */
 	getAnimationSounds(index) {
-		// these games have one file with the sounds of all creatures (GetSoundFromINI)
-		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return null;
 		const slot = ANIMATION_SOUND_SLOTS[index];
-		if (!slot) return null;
-		const id = this.Modified[IE.IE_ANIMATION_ID];
-		return this.services.gameData?.getAnimationSounds?.(id)?.get(slot) ?? null;
+		return (slot && this.getAnimationFileSounds()?.sounds?.get(slot)) ?? null;
 	}
 
 	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
@@ -9168,10 +9171,13 @@ export class Actor extends Movable {
 	playWalkSound() {
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
-		let chosenWalkSnd = this.getAnims?.()?.getWalkSoundCount?.() ?? 0;
+		// Port deviation (rule 25; FOOTSTEP-1): the animation's own file names the steps of some creatures, and times all
+		const own = this.getAnimationFileSounds()?.steps;
+		const named = typeof own?.sound === "string";
+		let chosenWalkSnd = named ? own.count : (this.getAnims?.()?.getWalkSoundCount?.() ?? 0);
 		if (!chosenWalkSnd) return;
 		chosenWalkSnd = (this.services.roll ?? coreRoll)(1, chosenWalkSnd, -1);
-		const walkSound = this.getAnims?.()?.getWalkSound?.() ?? "";
+		const walkSound = named ? own.sound : (this.getAnims?.()?.getWalkSound?.() ?? "");
 		let Sound = this.area?.resolveTerrainSound?.(walkSound, this.Pos) ?? "";
 		if (!Sound) Sound = walkSound;
 		if (!Sound || isStar(Sound)) return;
@@ -9190,7 +9196,11 @@ export class Actor extends Movable {
 		// Play(Sound, Spatial, InParty ? WalkChar : WalkMonster, Pos) (Actor.cpp:4708–4709)
 		const walkChannel = this.InParty ? SFXChannel.WALK_CHAR : SFXChannel.WALK_MONSTER;
 		const handle = this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, walkChannel);
-		const length = handle?.getLengthMs?.() ?? 0;
+		// half a tick less, so that the tick itself is not missed; a sound that did not play is tried again at once, as upstream
+		const length =
+			handle && own?.ticks
+				? ((own.ticks - 0.5) * 1000) / (this.services.defaultTicksPerSec ?? 15)
+				: (handle?.getLengthMs?.() ?? 0);
 		// Port deviation (WALKSOUND-1): Actor.cpp:4714 narrows to ieDword. Upstream's steady_clock
 		// (globals.h:161–165) fits it; the host's calendar time does not, so the narrowed value was
 		// always in the past and a walker played a step on every tick, filling all channels.

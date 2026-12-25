@@ -38,6 +38,7 @@ import { ChannelManager } from "./ChannelManager.js";
 import { RingBuffer } from "./RingBuffer.js";
 
 const RESERVED_CHANNELS = 1; // SDLAudio.cpp:17
+const MIX_CHANNELS = 24; // SDLAudio.cpp:340
 
 /** The linked SDL library (SDLAudioBackend's constructor installs it). */
 let SDL = null;
@@ -415,7 +416,7 @@ export class SDLAudioBackend extends AudioBackend {
 			return false;
 		}
 
-		ChannelManager.init(SDL, 24, RESERVED_CHANNELS); // :340
+		ChannelManager.init(SDL, MIX_CHANNELS, RESERVED_CHANNELS); // :340
 		const spec = SDL.Mix_QuerySpec(); // :341
 		SDLAudioBackend.audioRate = spec.frequency;
 		SDLAudioBackend.audioFormat = spec.format;
@@ -425,6 +426,14 @@ export class SDLAudioBackend extends AudioBackend {
 
 	hasOcclusionFeature() {
 		return false; // SDLAudio.h:112
+	}
+
+	/** Port addition (FOOTSTEP-1): the channels nothing plays on, without the one reserved for speech. */
+	getFreeChannels() {
+		let free = 0;
+		for (let channel = RESERVED_CHANNELS; channel < MIX_CHANNELS; channel++)
+			if (!SDL.Mix_Playing(channel)) free++;
+		return free;
 	}
 
 	/** CreatePlaybackSource (:348–365). */

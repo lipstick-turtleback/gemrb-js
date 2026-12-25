@@ -2507,14 +2507,15 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * is the resref lookup over them.
  */
 /**
- * IWE-8: Actor.cpp:399–429 notes EE per-animation INIs, but upstream has no
- * IWD:EE profile. Its general.move_scale is a movement rate, not the inverse
- * PST walkscale. Only replace the inherited stock table, never a mod's table.
+ * IWE-8, WALKRATE-1 (port deviation, rule 25): Actor.cpp:399–429 notes EE per-animation INIs, but upstream takes
+ * the rates of the older games, or the number of pictures in a walk. general.move_scale is a movement
+ * rate, not the inverse PST walkscale. Only replace the inherited stock table, never a mod's table.
  */
 export function createAnimationRateLookup(gameType, scheduler) {
-	if (gameType !== "iwdee") return null;
+	const stock = { iwdee: UNHARDCODED_IWDEE, bg2ee: UNHARDCODED_BG2EE }[gameType];
+	if (!stock) return null;
 	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
-	if (table !== UNHARDCODED_IWDEE["moverate.2da"]) return null;
+	if (table !== stock["moverate.2da"]) return null;
 	const rates = new Map();
 	return (id) => {
 		if (!Number.isInteger(id) || id < 0 || id > 0xffff) return null;

@@ -50,3 +50,32 @@ export function readAnimationSounds(text, exists) {
 	}
 	return sounds;
 }
+
+/** The letters that may follow the name of a step: WAL_30, WAL_30A and so on (Actor.cpp:4700, 'a'-'g'). */
+const STEP_LETTERS = "ABCDEFG";
+
+/**
+ * Port addition (rule 25; FOOTSTEP-1): how the creature sounds when it walks. Most files give no name; the
+ * steps then come from the avatar table and the ground. "*" and "-" stand for a creature that makes none.
+ * @param {string} text the INI file
+ * @param {(ref: string) => boolean} exists whether the game has this sound
+ * @returns {{sound: string | null, count: number, ticks: number}} no name: null; the number of its variants; the
+ * ticks from one step to the next, 0 when the file does not say
+ */
+export function readFootsteps(text, exists) {
+	const value = (key) =>
+		text.match(new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(\\S+)`, "im"))?.[1] ?? "";
+	const ticks = Number.parseInt(value("sound_freq"), 10);
+	const steps = { sound: null, count: 0, ticks: ticks > 0 ? ticks : 0 };
+	const name = value("walk_sound");
+	if (/^[-*]+$/.test(name)) steps.sound = "";
+	else if (name && exists(name)) {
+		steps.sound = name;
+		steps.count = 1;
+		for (const letter of STEP_LETTERS) {
+			if (!exists(name + letter)) break;
+			steps.count++;
+		}
+	}
+	return steps;
+}
