@@ -98,6 +98,8 @@ export class View {
 		this.eventProxy = null;
 		this.background = null;
 		this.backgroundColor = null;
+		/** Port addition (DEADOPT-1): this one control is drawn gray while it is disabled, in every game. */
+		this.greyWhenDisabled = false;
 		this.tooltip = ""; // View.h:250–251
 		// View.h `cursor` — the per-view override sprite. Named cursorSprite
 		// because a JS `cursor` field would shadow the Cursor() accessor.
@@ -490,8 +492,13 @@ export class View {
 			sprite,
 			new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y),
 			frame,
-			BlitFlags.NONE,
+			this.disabledBlit(),
 		);
+	}
+
+	/** The blit flags of a control's own pictures (DEADOPT-1). */
+	disabledBlit() {
+		return this.greyWhenDisabled && this.isDisabled() ? BlitFlags.GREY : BlitFlags.NONE;
 	}
 
 	/** IsOpaque (View.cpp:491–498). */

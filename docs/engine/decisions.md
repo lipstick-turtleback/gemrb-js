@@ -580,7 +580,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: Snapdragon GSR stays the default, not FSR.** Both were compared on one frozen fight at 4K, on a laptop and at Full HD: with
   text, windows and creatures already doubled, the filter only touches the ground, and there FSR draws bright rims on the stones. GSR was also
   closer to the art (28.52 against 26.44 dB) and takes 3.5 ms instead of 4.9 ms.
-- **2026-12-25: every option shown does something.** Owner request. Leftovers without a reader are hidden rather than greyed; what can spoil a
+- **2026-12-25: every option shown does something.** Owner request. Leftovers without a reader are gray and out of use, with the reason under them; what can spoil a
   game stays visible under "Better left alone". Where the game's own text says what a dead control should do, it was built (locator
   arrows, colored markers, confirmation). First settings: Normal, and a pause for enemy, trap, serious wound and death only. Whoever has stored
   settings keeps them.

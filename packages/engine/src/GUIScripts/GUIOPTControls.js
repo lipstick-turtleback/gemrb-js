@@ -6,10 +6,14 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { LabelFlags } from "../core/GUI/Label.js";
+import { Slider } from "../core/GUI/Slider.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Point } from "../core/Region.js";
+import { Color, ColorBlack } from "../core/RGBAColor.js";
 import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 
@@ -106,6 +110,56 @@ export function optCheckbox(
 	return button; // GUIOPTControls.py:99
 }
 
+/** The gray of a setting that has no meaning here. */
+export const UNUSED_COLOR = new Color(140, 140, 140, 255);
+
+/** Take a control out of use and draw it gray, with the state it has. A caption only changes its color. */
+export function greyOut(control, caption = null) {
+	control.setDisabled(true);
+	control.greyWhenDisabled = true;
+	caption?.setFlags(LabelFlags.UseColor, BitOp.OR);
+	caption?.setColors(UNUSED_COLOR, ColorBlack);
+}
+
+/**
+ * Port addition (owner request, rule 25; DEADOPT-1): a setting with no meaning here stays in its place, gray
+ * and out of use. A slider stands in the middle, a check box is empty. `buddy` is the button over the
+ * caption `label`; pressing it still tells what the setting is and why it is not used.
+ */
+export function optUnused(window, svc, { id, label, buddy, help }) {
+	const control = window.getControl(id);
+	if (!control) {
+		Log(LogLevel.ERROR, "GUIOPTControls", "OptUnused: control {} is missing", id);
+		return;
+	}
+	if (control instanceof Slider) control.setPosition(control.knobStepsCount >> 1);
+	else {
+		if (isBG2OrEE(svc)) setSprites(svc.gs, control, "ROUNDBUT", 0, 0, 1, 2, 3);
+		control.setState(ButtonState.UNPRESSED);
+	}
+	greyOut(control, window.getControl(label));
+	optBuddyLabel(window, svc, buddy, null, help);
+}
+
+/**
+ * Port deviation (owner request, rule 25; OPTROWS-1): in the Enhanced Edition's file some rows and columns of
+ * the option pages stand a few pixels apart. `places` gives a control its new x and y; null keeps one.
+ */
+export function placeControls(window, places) {
+	for (const [id, x, y] of places) {
+		const control = window.getControl(id);
+		if (control) control.setFrameOrigin(new Point(x ?? control.frame.x, y ?? control.frame.y));
+	}
+}
+
+/** The two columns of the auto-pause page and of the enhancements, which borrow it. */
+export const PAUSE_PLACES = [
+	[0x10000006, null, 183],
+	[0x10000008, null, 238],
+	[0x1000000b, null, 293],
+	[0x1000001b, null, 348],
+	[0x1000001f, 451, null],
+];
 /** OptRadio (GUIOPTControls.py:51–66) + PreselectRadioGroup (GUIOPT.py:116–125):
  * a radio group sets the variable to the chosen button's value. */
 export function optRadio(

@@ -43,7 +43,7 @@ import {
 	setAudioDriver,
 	setMusicLoop,
 } from "../src/core/Interface.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
 // Mouse release toggles the bound variable in Button::OnMouseUp (Button.cpp:481–506).
@@ -423,6 +423,10 @@ for (const [edition, install, env] of [
 		pressOption(gameplay.getControl(6));
 		const autopause = manager.modalWindow();
 		assert.equal(autopause.windowId, 10);
+		if (edition === "EE") {
+			const y = (id) => autopause.getControl(0x10000000 + id).frame.y;
+			assert.deepEqual([y(5), y(7), y(9), y(22)], [y(6), y(8), y(11), y(27)], "OPTROWS-1");
+		}
 		pressOption(autopause.getControl(1));
 		pressOption(autopause.getControl(2));
 		pressOption(autopause.getControl(34));
@@ -761,6 +765,7 @@ for (const [edition, install, env, isEE] of [
 		openVideoOptions({
 			loadWindow,
 			gs: eng.guiScript,
+			gameType: isEE ? "bg2ee" : "bg2",
 			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			isEE,
 			getString: eng.getString,
@@ -772,6 +777,25 @@ for (const [edition, install, env, isEE] of [
 		const fullscreen = video.getControl(9);
 		pressOption(fullscreen);
 		assert.equal(eng.dictionary.get("Full Screen"), 1, "Full Screen toggles on");
+		if (isEE) {
+			// DEADOPT-1: brightness, font size, hardware cursor and interface scale, gray and out of use
+			for (const [id, buddy, about] of [
+				[3, 35, 17203],
+				[22, 36, 17204],
+				[13, 16, 93703],
+				[14, 17, null],
+			]) {
+				const control = video.getControl(id);
+				assert.ok(control.isDisabled() && control.disabledBlit() === BlitFlags.GREY, String(id));
+				video.getControl(buddy).performAction(ControlAction.Click);
+				const help = video.getControl(33).queryText();
+				assert.match(help, /Not used here: /u);
+				if (about) assert.ok(help.startsWith(eng.getString(about)), "the game's own description");
+			}
+			const brightness = video.getControl(3);
+			assert.ok(Math.abs(brightness.getPosition() - brightness.knobStepsCount / 2) < 1, "at 50%");
+			assert.equal(eng.dictionary.get("Brightness Correction") ?? 0, 0, "nothing is stored");
+		}
 		if (!isEE) {
 			pressOption(video.getControl(6)); // 24 bpp
 			assert.equal(eng.dictionary.get("BitsPerPixel"), 24, "BPP radio sets value");

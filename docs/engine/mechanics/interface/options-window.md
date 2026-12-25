@@ -103,8 +103,12 @@ visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`
   hit points and a scroll is always learned. The engine's own start stays Core Rules.
 - **Always Dither**, so that whoever stands behind a wall can be seen; **Cheats** off, since one ctrl and a
   letter would be enough to spoil a game.
+- **Gore**, as the original game starts (owner request).
 - Subtitles in movies and for spoken lines, an idle remark after 100 seconds, tooltips after half a second,
-  zoom with the wheel, music and effects at 50%.
+  zoom with the wheel. Music, effects and ambient sounds at 50%, movies at 70%, voices at 100%, so that nothing drowns
+  speech and a movie is not twice as loud as the music before it.
+- Looked at and left as they are: to-hit rolls (a line for every blow), Rest Until Healed (it can take days, and some
+  quests do not wait), hit points over heads, group infravision, colored markers and foot circles.
 
 Whoever has stored settings keeps them, but for what nobody chose. Until 2026-12-24 the page started with
 `Zoom Lock` on, as `defaults.ini:69` has it, and stored that with everything else, so the wheel went on
@@ -122,18 +126,25 @@ nobody described goes to "Other settings in the file", so none is lost. **Better
 across both columns: what can spoil a game or make it hard to follow (game speed, cheats, the numbers of
 texts, nightmare mode).
 
-**No switch without an effect (DEADOPT-1).** What nothing reads is left out: `3D Acceleration`, `Debug Mode`,
-and in the Enhanced Editions the blitting, gamma and sound processing keys of the older games and
-`Translucent Shadows`, which every start turns on again. On the other pages of BG2:EE:
+**No live switch without an effect (DEADOPT-1).** A setting with no meaning here stays in its place, gray and out of use, and
+pressing its name tells what it is and why it is not used (owner request; `optUnused`, `greyOut`):
 
-- _Graphics:_ Font Size, Hardware Cursor and Scale User Interface are hidden. Upstream answers none of them, and
-  here the page around the game does that work.
-- _Enhancements:_ "Stop scrolling on focus loss" is gone, as the port always stops, and so is the seventh switch of the
-  borrowed autopause page. "New color for empty containers" works now: `Map.cpp:744` reads the command line's
-  value, which no switch changes (EMPTYCOLOR-1).
+- _Graphics:_ Brightness (shown in the middle), Font Size, Hardware Cursor and Scale User Interface. Upstream answers none
+  of them on BG2:EE.
+- _Hidden options:_ the last group, **Not used here**: `3D Acceleration`, `Debug Mode`, `Always Run`, and in the Enhanced
+  Editions the drawing and sound keys of the older games and `Translucent Shadows`, which every start turns on again.
+- _Enhancements:_ "Stop scrolling on focus loss" is shown as on, since the port always stops. "New color for empty containers"
+  works now: `Map.cpp:744` reads the command line's value, which no switch changes (EMPTYCOLOR-1).
 - _Feedback:_ three controls that upstream leaves dead do what their help says, see [below](#feedback-level-autopause-and-the-option-rows).
 
-A test looks through the engine for a reader of every option shown.
+A control is drawn gray by `View.greyWhenDisabled`; upstream has only a switch for all controls of a game
+(`GREY_DISABLED_CONTROLS`, `Button.cpp:112–118`), which BG2 leaves off.
+
+**Rows and columns (OPTROWS-1).** The file sets some rows and columns of these pages a few pixels apart. `placeControls` puts them on one
+line: the two groups of Character Sounds, which also move to the middle of the box; the right column of Auto-Pause; the sliders
+of Gameplay and Feedback. The version text of the menu stands above the ring, not on the picture.
+
+A test looks through the engine for a reader of every option that can be changed.
 
 Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
 
