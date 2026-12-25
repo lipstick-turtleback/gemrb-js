@@ -38,7 +38,7 @@ Four gates live there, and each one changes what the renderer is asked to play:
 
 `SetStanceDirect` (`:44–47`) is the plain byte assignment behind them, and
 `GetStance` (`core/Scriptable/Movable.h:159–162`) reads that byte. The port
-mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–263`);
+mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–265`);
 [the stance-entry test](../../../tests/presentation/animation-stances.setstance.test.js)
 pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
 The view itself no longer picks a stance: the retired host's

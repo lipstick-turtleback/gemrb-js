@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { bootEngine } from "../../../packages/engine/src/boot.js";
+import { IE_ANI } from "../../../packages/engine/src/core/CharAnimations.js";
 import { Verbal } from "../../../packages/engine/src/core/Scriptable/Actor.js";
 
 test("stock BG2:EE gives each creature the sounds of its animation file", {
@@ -49,6 +50,30 @@ test("stock BG2:EE gives each creature the sounds of its animation file", {
 		2,
 		"SOUNDFRAME-1",
 	);
+
+	// STANCESOUND-1: and those of looking around, casting and digging
+	const moves = (creature, stance) => {
+		const actor = gameData.getCreature(creature);
+		const heard = new Set();
+		actor.services = Object.create(actor.services, {
+			playSound: { value: (ref) => heard.add(ref.toLowerCase()) },
+		});
+		for (let i = 0; i < 120; i++) {
+			actor.setStance(IE_ANI.AWAKE);
+			actor.setStance(stance);
+		}
+		return [...heard].filter(Boolean).sort();
+	};
+	assert.deepEqual(moves("COW", IE_ANI.HEAD_TURN), ["amb_e42a", "amb_e42b"], "a cow lows");
+	assert.deepEqual(moves("ROGTRO01", IE_ANI.HEAD_TURN), ["troll11"]);
+	assert.deepEqual(moves("DRAGBLUE", IE_ANI.CAST), ["red03"], "a dragon over its spell");
+	// SOUNDNAME-1: the files say black03a, bf_md01, orcbw07
+	assert.deepEqual(moves("DRAGBLAC", IE_ANI.CONJURE), ["black03"], "a black dragon");
+	assert.deepEqual(voice("DRAGBLAC", Verbal.BattleCry), ["black01", "black02"]);
+	assert.deepEqual(voice("SEWARC01", Verbal.Damage), ["orcbw07a", "orcbw07b"]);
+	assert.deepEqual(fall("ICMIN01"), ["bf_md01A", "bf_md02A", "bf_md03A"], "a minotaur falls");
+	assert.deepEqual(moves("ANKHEG01", IE_ANI.EMERGE), ["ankhg11"]);
+	assert.deepEqual(moves("CHARBASE", IE_ANI.HEAD_TURN), [], "people are silent");
 
 	// CIRCLE-1: the same files give the circle in pixels and the size of the ground
 	const place = (creature) => {

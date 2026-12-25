@@ -1733,7 +1733,7 @@ export class GameData {
 					sounds: readAnimationSounds(text, exists),
 					steps: readFootsteps(text, exists),
 					fall: readFall(text, exists),
-					frames: readSoundFrames(text),
+					frames: readSoundFrames(text, exists),
 					look: readAnimationLook(text),
 				};
 			} else

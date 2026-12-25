@@ -21,9 +21,28 @@ const SLOTS = Object.freeze([
 	"die",
 	"battle_cry",
 	"selection",
+	"cast",
+	"conjure",
+	"head_turn",
+	"emerge",
+	"hide",
 ]);
 /** Listed as one of several sounds, these are the times when the creature makes none. */
 const SILENCE = /^(blank|nosound|\*+)$/i;
+/** The letters that tell the variants of a sound apart: WAL_30, WAL_30A and so on (Actor.cpp:4700, 'a'-'g'). */
+const LETTERS = "ABCDEFG";
+
+/**
+ * Port addition (rule 25; SOUNDNAME-1): the files a name stands for. Some lists of BG2:EE have a variant letter too many
+ * (black01a for BLACK01) or too few (bf_md01 for BF_MD01A).
+ * @returns {string[]} empty when the game has none of them
+ */
+function filesOf(name, exists) {
+	if (exists(name)) return [name];
+	const plain = name.replace(/[a-g]$/i, "");
+	if (plain !== name && exists(plain)) return [plain];
+	return [...LETTERS].map((letter) => name + letter).filter(exists);
+}
 
 /**
  * The sounds of each slot: one is picked at random, "" is silence, and so is an empty list. A slot that names only files
@@ -42,10 +61,9 @@ export function readAnimationSounds(text, exists) {
 			.getKeyAsString("sounds", slot)
 			.split(",")
 			.map((name) => name.trim())
-			.filter(Boolean)
-			.map((name) => (SILENCE.test(name) ? "" : name));
-		const there = names.filter((name) => !name || exists(name));
-		if (names.some(Boolean) && !there.some(Boolean)) continue;
+			.filter(Boolean);
+		const there = names.flatMap((name) => (SILENCE.test(name) ? [""] : filesOf(name, exists)));
+		if (names.some((name) => !SILENCE.test(name)) && !there.some(Boolean)) continue;
 		sounds.set(slot, there);
 	}
 	return sounds;
@@ -60,15 +78,19 @@ const list = (text, key) =>
 /**
  * Port addition (rule 25; SOUNDFRAME-1): the sounds that do not start with their movement but at a later picture of it.
  * @param {string} text the INI file
+ * @param {(ref: string) => boolean} exists whether the game has this sound
  * @returns {Map<string, number>} the number of the picture, by slot and sound: "attack:red01"
  */
-export function readSoundFrames(text) {
+export function readSoundFrames(text, exists) {
 	const late = new Map();
+	const own = text.slice(Math.max(0, text.search(/^[ \t]*\[sounds\]/im))); // [general] has another cast_frame
 	for (const slot of [...SLOTS, "fall"]) {
-		const names = list(text, slot);
-		for (const [i, entry] of list(text, `${slot}_frame`).entries()) {
+		const names = list(own, slot);
+		for (const [i, entry] of list(own, `${slot}_frame`).entries()) {
 			const frame = Number.parseInt(entry, 10);
-			if (names[i] && frame > 0) late.set(`${slot}:${names[i].toLowerCase()}`, frame);
+			if (!names[i] || !(frame > 0)) continue;
+			for (const file of filesOf(names[i], exists))
+				late.set(`${slot}:${file.toLowerCase()}`, frame);
 		}
 	}
 	return late;
@@ -81,11 +103,10 @@ export function readSoundFrames(text) {
  * @returns {string[]} empty for none
  */
 export function readFall(text, exists) {
-	return list(text, "fall").filter((name) => name && !SILENCE.test(name) && exists(name));
+	return list(text, "fall").flatMap((name) =>
+		name && !SILENCE.test(name) ? filesOf(name, exists) : [],
+	);
 }
-
-/** The letters that may follow the name of a step: WAL_30, WAL_30A and so on (Actor.cpp:4700, 'a'-'g'). */
-const STEP_LETTERS = "ABCDEFG";
 
 /**
  * Port addition (rule 25; FOOTSTEP-1): how the creature sounds when it walks. Most files give no name; the
@@ -105,7 +126,7 @@ export function readFootsteps(text, exists) {
 	else if (name && exists(name)) {
 		steps.sound = name;
 		steps.count = 1;
-		for (const letter of STEP_LETTERS) {
+		for (const letter of LETTERS) {
 			if (!exists(name + letter)) break;
 			steps.count++;
 		}

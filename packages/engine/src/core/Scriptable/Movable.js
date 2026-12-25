@@ -232,6 +232,7 @@ export class Movable extends Selectable {
 	/** SetStance (Movable.cpp:49–93) — death override gate, invalid→AWAKE, conjure sound release, random attack ladder, armor sound. — verified, unit-tested (movable-verify.test.js). */
 	setStance(arg) {
 		const { rand } = this.svc();
+		const before = this.StanceID;
 		if (
 			(this.StanceID === IE_ANI.TWITCH || this.StanceID === IE_ANI.DIE) &&
 			arg !== IE_ANI.TWITCH
@@ -260,6 +261,7 @@ export class Movable extends Selectable {
 			else this.setStanceDirect(IE_ANI.ATTACK_JAB);
 		}
 		if (actor) this.playArmorSound();
+		if (actor && this.StanceID !== before) this.playStanceSound?.(); // Port addition (STANCESOUND-1)
 	}
 
 	/** SetOrientation (Movable.cpp:95–105) — actors announce orientation changes; slow keeps the old facing until movement. — verified, unit-tested (movable-verify.test.js). */

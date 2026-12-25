@@ -775,6 +775,15 @@ const ANIMATION_SOUND_SLOTS = Object.freeze({
 	[Verbal.Select7]: "selection",
 });
 
+/** STANCESOUND-1: the sounds that belong to a movement: the slot of the INI file, and the row of the 2DA. */
+const STANCE_SOUNDS = new Map([
+	[IE_ANI.CAST, { slot: "cast", row: 4 }],
+	[IE_ANI.CONJURE, { slot: "conjure", row: 6 }],
+	[IE_ANI.HEAD_TURN, { slot: "head_turn", row: 12 }],
+	[IE_ANI.EMERGE, { slot: "emerge", row: 28 }],
+	[IE_ANI.HIDE, { slot: "hide", row: 30 }],
+]);
+
 // --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
 // featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
 export const featStats = new Array(Feat.count).fill(0);
@@ -7599,16 +7608,10 @@ export class Actor extends Movable {
 		return (slot && this.getAnimationFile()?.sounds?.get(slot)) ?? null;
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
-	getSoundFrom2DA(sound, index) {
-		// Port deviation (rule 25; ANIMSOUND-1): the animation's own list comes first
-		const own = this.getAnimationSounds(index);
-		if (own) {
-			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
-			return true;
-		}
+	/** The table with the sounds of the creature's art (GetSoundFrom2DA, Actor.cpp:8900–8916). */
+	getSoundTable(quiet = false) {
 		const anims = this.getAnims?.();
-		if (!anims) return false;
+		if (!anims) return { prefix: "", tab: null };
 		// check if there is an override (ToBExAL), otherwise use the base animation prefix
 		let prefix = anims.ResRefBase;
 		const aniSndOverride = this.services.gameData?.loadTable?.("anisndex", true);
@@ -7619,7 +7622,18 @@ export class Actor extends Movable {
 		// (A missing anisndex table itself is UB upstream (assert); keep the base prefix there.)
 		const file = aniSndOverride ? (aniSndOverride.queryField?.(row, "File") ?? "") : "*";
 		if (!isStar(file)) prefix = file;
-		const tab = this.services.gameData?.loadTable?.(prefix);
+		return { prefix, tab: this.services.gameData?.loadTable?.(prefix, quiet) ?? null };
+	}
+
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
+	getSoundFrom2DA(sound, index) {
+		// Port deviation (rule 25; ANIMSOUND-1): the animation's own list comes first
+		const own = this.getAnimationSounds(index);
+		if (own) {
+			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
+			return true;
+		}
+		const { tab, prefix } = this.getSoundTable();
 		if (!tab) return false;
 		let idx = 0;
 		const V = Verbal;
@@ -7675,6 +7689,12 @@ export class Actor extends Movable {
 			prefix,
 			tab.getRowName?.(idx) ?? "",
 		); // Actor.cpp:8955
+		sound.ref = this.pickSound(tab, idx);
+		return true;
+	}
+
+	/** One name of a row, or "" for silence (Actor.cpp:8957–8962). */
+	pickSound(tab, idx) {
 		// Port deviation (owner directive, rule 25; SNDROW-1): 414 cells of BG2:EE's creature tables hold
 		// several names, because the header names fewer columns than the row has. Upstream's ResRef
 		// cuts such a cell to its first eight letters; here every name of the row can be picked.
@@ -7683,8 +7703,24 @@ export class Actor extends Movable {
 			names.push(...tab.queryField(idx, i).split(" ").filter(Boolean));
 		let s = names.length ? names[RAND(0, names.length - 1)] : "";
 		if (isStar(s) || s.toLowerCase() === "nosound") s = "";
-		sound.ref = s;
-		return true;
+		return s;
+	}
+
+	/**
+	 * Port addition (rule 25; STANCESOUND-1): a cow lows and a troll grunts as it looks around, a dragon growls over its
+	 * spells, an ankheg digs. Upstream names the slot ("fidget (on IE_ANI_HEAD_TURN?)", Actor.cpp:8986) and plays none.
+	 */
+	playStanceSound() {
+		const own = STANCE_SOUNDS.get(this.getStance());
+		if (!own || this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return;
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return;
+		const names = this.getAnimationFile()?.sounds?.get(own.slot);
+		let sound = names?.length ? names[RAND(0, names.length - 1)] : "";
+		if (!names?.length) {
+			const { tab } = this.getSoundTable(true);
+			if (tab) sound = this.pickSound(tab, own.row);
+		}
+		if (sound) this.playAtPicture(sound, own.slot, SFXChannel.MONSTER);
 	}
 
 	/** GetSoundFromFile (Actor.cpp:8883–8895) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */

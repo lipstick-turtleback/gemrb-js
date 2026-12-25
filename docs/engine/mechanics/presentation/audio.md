@@ -328,9 +328,19 @@ the opposite (`core/Scriptable/Actor.cpp:3786`, `:3800`, `:4121`), and so does t
 **A body hits the ground.** Port addition (rule 25; FALLSOUND-1). The slot `fall` of the same file names the sounds of a falling
 body. BG2:EE has `FAL_01B` to `FAL_03B` for
 people and most monsters, and nothing in upstream plays them, so bodies fell in silence. The port plays one when a creature dies and is not
-torn to pieces. About a hundred animations name only files
-that BG2:EE lacks (`bf_md01`), and ghosts have `blank`; these stay silent. Whether the original also plays it for a creature that falls
+torn to pieces. Of the 277 animations in use 36 have no such sound, or name only files that BG2:EE lacks (`bf_sm01`); these stay silent. Whether the original also plays it for a creature that falls
 asleep is not known, so the port does not.
+
+**Names with a wrong letter.** Port addition (rule 25; SOUNDNAME-1). Files of one sound differ in a last letter, and some lists of BG2:EE have one too many
+or too few: `black01a` for `BLACK01`, `bf_md01` for `BF_MD01A`. `filesOf` in `core/AnimationFile.js` takes the file without the letter, or else
+all that have one. Without it 24 kinds of creatures, trolls and minotaurs among them, fell in silence, and black dragons roared like red ones.
+
+**A creature sounds as it moves.** Port addition (rule 25; STANCESOUND-1). Five more slots belong to a movement and sound when it begins (`Actor.playStanceSound`):
+`head_turn`, when an idle creature looks around, and `cast`, `conjure`, `emerge` and `hide`. Cows, horses, chickens and rats, trolls, mummies, goblins and orcs
+have the first; dragons growl over their spells; an ankheg digs. Upstream only guesses at the first (`core/Scriptable/Actor.cpp:8986`) and plays none. How often
+it is heard is up to the list, such as one name and four `blank`, for a movement that follows one idle circle in 25. Where the file has no name the game knows, the 2DA is
+asked (rows 4, 6, 12, 28, 30). A creature that is asleep, held or stunned makes none. `[general]` has another `cast_frame`, 4 or 9, whose meaning is not
+known (IESDP guesses at a delay of the sound); it is not read.
 
 **A sound waits for its picture.** Port addition (rule 25; SOUNDFRAME-1). Beside every slot stands a second list, such as `attack_frame`, with
 the picture of the movement at which each sound starts. Most are 0. Dragons, elementals, ghouls, mist and others roar at the third picture

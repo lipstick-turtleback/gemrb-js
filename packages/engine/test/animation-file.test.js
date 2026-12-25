@@ -324,7 +324,7 @@ test("SOUNDFRAME-1, FALLSOUND-1: the file names the sounds of a fall, and the pi
 	const text =
 		"[sounds]\r\nattack=red01,blank\r\nattack_frame=2,0\r\nfall=bf_md01a, BF_MD02A,blank\r\nfall_frame=8, 9,9";
 	assert.deepEqual(
-		[...readSoundFrames(text)].filter(([name]) => !name.endsWith("blank")),
+		[...readSoundFrames(text, () => true)].filter(([name]) => !name.endsWith("blank")),
 		[
 			["attack:red01", 2],
 			["fall:bf_md01a", 8],
@@ -332,7 +332,7 @@ test("SOUNDFRAME-1, FALLSOUND-1: the file names the sounds of a fall, and the pi
 		],
 	);
 	assert.deepEqual(
-		readFall(text, (ref) => ref !== "bf_md01a"),
+		readFall(text, (ref) => ref === "BF_MD02A"),
 		["BF_MD02A"],
 	);
 	for (const none of ["fall=blank\nfall_frame=0", "fall=\nfall_frame=0", "die=x"]) {
@@ -340,7 +340,7 @@ test("SOUNDFRAME-1, FALLSOUND-1: the file names the sounds of a fall, and the pi
 			readFall(none, () => true),
 			[],
 		);
-		assert.equal(readSoundFrames(none).size, 0);
+		assert.equal(readSoundFrames(none, () => true).size, 0);
 	}
 });
 
@@ -423,4 +423,50 @@ test("HOOD-1: a helmet is not drawn over a hood", () => {
 		false,
 		false,
 	]);
+});
+
+test("STANCESOUND-1: a creature that looks around, casts or digs makes the sound of that movement", () => {
+	const text =
+		"[general]\ncast_frame=4\n[sounds]\nhead_turn=moo\ncast=roar\ncast_frame=3\nconjure=\nhide=blank\n";
+	assert.equal(
+		readSoundFrames(text, () => true).get("cast:roar"),
+		3,
+		"the first cast_frame is no sound's",
+	);
+	const { a, played } = wyvern();
+	delete a.getStance;
+	const file = { sounds: readAnimationSounds(text, () => true), frames: new Map() };
+	a.getAnimationFile = () => file;
+	const take = (...stances) => {
+		played.length = 0;
+		for (const stance of stances) a.setStance(stance);
+		return played.filter(Boolean);
+	};
+	assert.deepEqual(take(IE_ANI.HEAD_TURN), ["moo"]);
+	assert.deepEqual(take(IE_ANI.HEAD_TURN), [], "once for each movement");
+	assert.deepEqual(take(IE_ANI.AWAKE, IE_ANI.HEAD_TURN), ["moo"]);
+	assert.deepEqual(take(IE_ANI.CAST, IE_ANI.CONJURE), ["roar", "TABLE6"], "the 2DA has the rest");
+	assert.deepEqual(take(IE_ANI.HIDE, IE_ANI.EMERGE), ["TABLE28"], "blank is silence");
+	a.Modified[IE.IE_STATE_ID] = IE.STATE_SLEEP;
+	assert.deepEqual(take(IE_ANI.HEAD_TURN), [], "asleep");
+});
+
+test("SOUNDNAME-1: a name with a variant letter too many or too few still finds its files", () => {
+	const have = ["black01", "bf_md01A", "bf_md01B", "red01a"];
+	const exists = (ref) => have.includes(ref);
+	const text =
+		"[sounds]\nattack=black01a,blank\nattack_frame=2,0\ndie=gone1a\ndamage=red01a\nfall=bf_md01,bf_md02\nfall_frame=8,9";
+	const sounds = readAnimationSounds(text, exists);
+	assert.deepEqual(sounds.get("attack"), ["black01", ""]);
+	assert.deepEqual(sounds.get("damage"), ["red01a"], "a right name stays");
+	assert.equal(sounds.has("die"), false, "the 2DA has to tell");
+	assert.deepEqual(readFall(text, exists), ["bf_md01A", "bf_md01B"]);
+	assert.deepEqual(
+		[...readSoundFrames(text, exists)],
+		[
+			["attack:black01", 2],
+			["fall:bf_md01a", 8],
+			["fall:bf_md01b", 8],
+		],
+	);
 });
