@@ -5,7 +5,8 @@ import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
 import { LAYERS } from "./shaders/cnn-x2-l.js";
 import { LAYERS as LARGE } from "./shaders/cnn-x2-ul.js";
-import { contentName, fitting, installWindowArt, joinHalves, shrink } from "./window-art.js";
+import { contentName, installWindowArt, joinHalves } from "./window-art.js";
+import { fitting, shrink } from "./window-scale.js";
 
 const paint = (w, h, color, format = PixelFormat.rgba32Bit()) => {
 	const pixels = new Uint8Array(w * h * 4);

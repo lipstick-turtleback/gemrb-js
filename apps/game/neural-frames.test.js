@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spread } from "./doubler.js";
-import { enlarge } from "./fine-frames.js";
+import { enlarge } from "./enlarge.js";
 import { createNeuralScale, recolour } from "./neural-frames.js";
 
 const RED = [200, 40, 30, 255];

@@ -4,11 +4,9 @@
 // shows until its enlarged twin is there. Letters, creatures and the world are drawn by other calls.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { createDoubler } from "./doubler.js";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
-import { LAYERS as LARGE_NETWORK } from "./shaders/cnn-x2-ul.js";
-import { createTwinStore, openDisk, remembering } from "./twin-store.js";
+import { createWorkerScale } from "./scale-client.js";
 
 /** Pixels of the originals kept, about five whole windows; each takes 36 bytes with its twin. */
 const KEPT_PIXELS = 3_000_000;
@@ -20,10 +18,6 @@ const LARGEST = 1_200_000;
 export const ICON_BUTTON = 80;
 /** Pixels of the largest part of a figure; those of the game have about 20,000. */
 const LARGEST_JOINED = 200_000;
-/** Bytes in the browser for each kind, packed. */
-const WINDOWS_ON_DISK = 96_000_000;
-const ICONS_ON_DISK = 32_000_000;
-
 /** A number for what a sprite shows: a window that is opened again reads its art anew. */
 export function contentName({ pixels, Frame: { w, h } }) {
 	const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
@@ -39,51 +33,6 @@ export function contentName({ pixels, Frame: { w, h } }) {
 		b = (Math.imul(b, 33) + bytes[i]) | 0;
 	}
 	return `${w}x${h}.${a}.${b}`;
-}
-
-const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
-
-/**
- * A picture made smaller, each new pixel the average of what it covers, in linear light and weighted by
- * opacity (as Video.spriteFit does it, but to a given size).
- */
-export function shrink(rgba, w, h, W, H) {
-	if (w === W && h === H) return rgba;
-	const out = new Uint8Array(W * H * 4);
-	for (let Y = 0; Y < H; Y++)
-		for (let X = 0; X < W; X++) {
-			const [left, right] = [(X * w) / W, ((X + 1) * w) / W];
-			const [top, bottom] = [(Y * h) / H, ((Y + 1) * h) / H];
-			const sum = [0, 0, 0];
-			let covered = 0;
-			for (let y = Math.floor(top); y < Math.min(h, bottom); y++)
-				for (let x = Math.floor(left); x < Math.min(w, right); x++) {
-					const part =
-						(Math.min(x + 1, right) - Math.max(x, left)) *
-						(Math.min(y + 1, bottom) - Math.max(y, top));
-					const i = (y * w + x) * 4;
-					const weight = part * rgba[i + 3];
-					covered += weight;
-					for (let c = 0; c < 3; c++) sum[c] += LINEAR[rgba[i + c]] * weight;
-				}
-			const o = (Y * W + X) * 4;
-			if (covered <= 0) continue;
-			for (let c = 0; c < 3; c++) out[o + c] = Math.round(255 * (sum[c] / covered) ** (1 / 2.2));
-			out[o + 3] = Math.round((covered * W * H) / (w * h));
-		}
-	return out;
-}
-
-/** `double` for pictures that were shrunk to fit their slot too: `W`x`H` is made from all of the original. */
-export function fitting(double) {
-	return (rgba, w, h, W = 2 * w, H = 2 * h) => {
-		if (W <= w && H <= h) return () => shrink(rgba, w, h, W, H);
-		const finish = double(rgba, w, h);
-		return () => {
-			const twice = finish();
-			return twice && shrink(twice, 2 * w, 2 * h, W, H);
-		};
-	};
 }
 
 /**
@@ -171,18 +120,6 @@ function watchIcons(video, Button) {
 	};
 }
 
-/** What to enlarge with, made when a switch first asks for it. */
-function makeScale(name, budget, network, limit) {
-	const log = (why) => mainLogger.warning("WindowArt", "{} stay as they are: {}", name, why);
-	const forgets = (why) =>
-		mainLogger.warning("WindowArt", "enlarged {} are not kept in the browser: {}", name, why);
-	const double = createDoubler(log, budget, { network });
-	const store = createTwinStore(() => openDisk(`grb-twins-${name}`), limit, forgets);
-	const scale = remembering(fitting(double), "1", store);
-	scale.prepare = double.prepare;
-	return scale;
-}
-
 /**
  * Draw window art from enlarged twins from now on, as long as the switches say so.
  * @param {object} video the engine's driver
@@ -193,6 +130,7 @@ function makeScale(name, budget, network, limit) {
  */
 export function installWindowArt(video, choice, arrived, parts) {
 	const budget = createFrameBudget();
+	const log = (why) => mainLogger.warning("WindowArt", "{}", why);
 	const icons = watchIcons(video, parts.Button);
 	/** One of the two kinds: its twins, and whether its switch is on. */
 	const kind = (wanted, keptPixels, make) => {
@@ -224,12 +162,12 @@ export function installWindowArt(video, choice, arrived, parts) {
 	const windows = kind(
 		() => choice.art,
 		KEPT_PIXELS,
-		() => parts.scale ?? makeScale("windows", budget, undefined, WINDOWS_ON_DISK),
+		() => parts.scale ?? createWorkerScale("windows", log),
 	);
 	const small = kind(
 		() => choice.icons,
 		KEPT_ICON_PIXELS,
-		() => parts.iconScale ?? makeScale("icons", budget, LARGE_NETWORK, ICONS_ON_DISK),
+		() => parts.iconScale ?? createWorkerScale("icons", log),
 	);
 	const twinOf = (sprite) => {
 		if (small.wanted() && icons.has(sprite)) return small.of(sprite);

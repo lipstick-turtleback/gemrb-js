@@ -2,7 +2,7 @@
 // (owner requests 2026-12-23 and 2026-12-24; docs/engine/mechanics/presentation/rendering.md § Creature edges).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { createDoubler, REACH, spread } from "./doubler.js";
-import { enlarge } from "./fine-frames.js";
+import { enlarge } from "./enlarge.js";
 import { createTwinStore, openDisk, remembering } from "./twin-store.js";
 
 /** Bytes in the browser for creature frames, packed. */

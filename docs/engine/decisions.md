@@ -564,3 +564,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **Finer windows and creatures** replaces two switches. Whoever had one of them off starts with the new one off. **Finer icons and paperdolls** and **Sharp text and lines** stay switches of their own. All three are on at first.
   - The switch for the glow is gone; Tab shows it. **Soft edges** is gone with its shader (`COPY_STYLE.SOFT`, `PIECE`): enlarged frames have a smooth rim of their own.
   - An icon shrunk to its slot has colors of its own and no palette. Copying such a sprite fails in the driver, here as upstream (`SDLSurfaceSprite2D.cpp:253–264` reads the missing palette). Nothing in the game copies one, so the driver stays as it is and the outline reads the pixels without a copy.
+- **2026-12-25 · Pictures are enlarged in a worker (TWINWAIT-1).** [A thread of its own](mechanics/presentation/rendering.md#a-thread-of-its-own)
+  - The note that nothing held up the game for more than 4 ms was wrong: it was measured on icons alone. With the finer pictures on for everyone, reading them back made the longest frames of fights and of windows opened for the first time.

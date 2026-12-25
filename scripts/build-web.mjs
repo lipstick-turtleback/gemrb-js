@@ -14,12 +14,15 @@ import esbuild from "esbuild";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const GAME = join(ROOT, "apps", "game");
+/** The scripts of the game page: its own, and the worker that enlarges pictures. */
+const PAGE_SCRIPTS = ["main.js", "scale-worker.js"];
+export const SITE_SCRIPTS = PAGE_SCRIPTS.map((name) => `dist/${name}`);
 
 /** @param {{ dev?: boolean }} [opts] */
 export function gameOptions({ dev = false } = {}) {
 	return {
 		entryPoints: [
-			join(GAME, "main.js"),
+			...PAGE_SCRIPTS.map((name) => join(GAME, name)),
 			// Minimal Preact test harnesses (owner: isolated mechanics/asset testing before the
 			// real game UI — no background scripts/ticks). Each has a sibling .html page.
 			join(GAME, "harness", "sprites.jsx"),
@@ -48,7 +51,7 @@ export function siteOptions(outdir) {
 	return {
 		...gameOptions(),
 		define: { __GRB_DEV__: "false", "import.meta.GRB_SITE": "true" },
-		entryPoints: [join(GAME, "main.js")],
+		entryPoints: PAGE_SCRIPTS.map((name) => join(GAME, name)),
 		sourcemap: false,
 		minifyWhitespace: true,
 		minifySyntax: true,
@@ -74,7 +77,7 @@ export const SITE_FILES = [
 export function siteWorker(read) {
 	const source = readFileSync(join(GAME, "service-worker.js"), "utf8");
 	const assets = {};
-	for (const file of [...SITE_FILES, "dist/main.js"]) {
+	for (const file of [...SITE_FILES, ...SITE_SCRIPTS]) {
 		if (file === "social.jpg") continue; // link previews only
 		assets[file] = `sha256-${createHash("sha256").update(read(file)).digest("base64")}`;
 	}

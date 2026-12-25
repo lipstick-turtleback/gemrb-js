@@ -240,11 +240,11 @@ Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fi
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
-- The game never waits for the graphics card. A frame is handed over, and its result is taken in one to three
-  drawn pictures later. Reading it back at once used to hold up a tenth of all frames in a fight.
+- The game never waits for the graphics card: [a thread of its own](#a-thread-of-its-own) does. A frame is handed over, and its
+  result is taken in one to three drawn pictures later.
 - So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
   until its twin arrives, for about a twentieth of a second.
-- Twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
+- Taking in twins, glows and outlines share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
   only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
   comes into view does not stop the game.
 - With one real pixel for each of the game's there is no room for a twin, and none is made.
@@ -336,7 +336,7 @@ last one that looks back at five of them. Without it, **Finer windows and creatu
 - The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
   one by one, they left a step in the shading where they meet, across a shield for example.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
-  (85 to 100 ms). None of it holds up the game for more than 4 ms, so there is no separate worker.
+  (85 to 100 ms). All of it happens in [a thread of its own](#a-thread-of-its-own).
 - Its results match the original program's to 1 of 255.
 
 Measured on 25 item and 10 spell icons, halved and enlarged again:
@@ -349,6 +349,19 @@ Measured on 25 item and 10 spell icons, halved and enlarged again:
 | Anime4K GAN M      | 26.91          | 16.83      | 104%        |
 | Anime4K CNN L      | 27.68          | 15.06      | 83%         |
 | **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
+
+### A thread of its own
+
+Creature frames, window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
+the ground under a figure, the xBR outline, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
+
+- Reading a finished picture back is the reason (TWINWAIT-1). It asks the browser's graphics process, which first does all that is
+  queued there, the game's own frame included. That held up the game for 7 to 16 ms even when the picture was long ready.
+- The page (`scale-client.js`) sends the pixels and asks the answer for a picture each time it draws; until then it shows the
+  original. The worker (`scale-host.js`) looks every 4 ms at what is ready.
+- Without a worker creatures are enlarged by the xBR rules on the page, and windows and icons stay as they are. The log says why.
+- Longest frame when a window is opened for the first time (Apple M4, 2732×1608): inventory 165 to 77 ms, spell book 149 to 28 ms.
+  In 40 seconds of the red dragon's fight, frames over 8 ms went from nine to one, and over 16 ms from three to none.
 
 ### Kept between visits
 

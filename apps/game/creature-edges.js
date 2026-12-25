@@ -18,10 +18,11 @@ import {
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
 import { installButtonOutline } from "./button-outline.js";
-import { createFineFrames, enlarge } from "./fine-frames.js";
+import { enlarge } from "./enlarge.js";
+import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
-import { createNeuralScale } from "./neural-frames.js";
 import { bindSwitch } from "./page-chrome.js";
+import { createWorkerScale } from "./scale-client.js";
 
 export const GLOW = Object.freeze({
 	friend: Object.freeze([70, 255, 90]),
@@ -311,7 +312,14 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	let refused = false;
 	// With more than one real pixel for each of the game's, enlarged frames can use them.
 	const log = (msg) => mainLogger.warning("CreatureEdges", "{}", msg);
-	const scale = createNeuralScale(log, budget);
+	const inWorker = createWorkerScale("creatures", log);
+	const scale = (...picture) => {
+		const finish = inWorker(...picture);
+		return () => {
+			const fine = finish();
+			return fine === undefined ? enlarge(...picture) : fine;
+		};
+	};
 	const fine = createFineFrames(video, { scale, budget });
 	const blit = video.blitGameSpriteWithPalette;
 	let refine = false;
