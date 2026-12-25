@@ -118,8 +118,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [resource:ResourceManager] Couldn't find 'CHA_MM00'... Tried CHA_MM00.acm CHA_MM00.wav CHA_MM00.ogg (×7)",
-		"warning: [resource:ResourceManager] Couldn't find 'CHA_FM00'... Tried CHA_FM00.acm CHA_FM00.wav CHA_FM00.ogg"
-	]
+	"log": []
 }
