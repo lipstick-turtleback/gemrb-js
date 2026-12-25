@@ -311,6 +311,10 @@ the twin's own `shown` agrees, else with the plain pixels. Letters follow **Shar
 while enlarged creature frames follow the density alone. `presented` counts the pictures shown, so that a
 filter does not work on the same one twice.
 
+`SDL_SetTextureShade` is another host seam: a texture that is drawn grey or brown, by the shader, in all three
+backends. The driver uses it for the grey of a pause
+([rendering.md](../presentation/rendering.md#grey-and-sepia-pause-time-stop-dreams)).
+
 The software and Pixi backends have density 1 only. Pinned
 by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` and `sdl-input.test.js`.
 

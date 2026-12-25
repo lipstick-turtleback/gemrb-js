@@ -154,12 +154,21 @@ surface path with no shader, and that build does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),
 and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478–485`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations
-grey. The port's `SDLTextureSprite2D` draws a 32-bit sprite from a twin texture shaded
-with the same formula while the effect is on, and drops the twin as soon as the effect
-ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
+grey. The port shades a 32-bit sprite while it is drawn, as the GL build does: the driver sets
+the shade of its texture (`SDL_SetTextureShade`, a host seam of `@grb/sdl`), and each backend's
+shader applies the whole numbers above to the texel, before the tint. The GL build tints first
+and averages in floats. All 65,536 colours of a check on the graphics card came out as
+`Pixels.h` has them. Until 2026-12-25 every tile in view got a grey copy at each pause, which
+took 14 to 18 ms (SHADEDRAW-1). Alpha is kept, so transparent pixels stay transparent. Pinned by
 `packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
 [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
+
+**One upload for each picture (TWICESENT-1).** A texture is made from the pixels as they are, so it is not
+marked as changed. Upstream leaves the mark of a sprite that was shaded before its first draw
+(`SDLSurfaceSprite2D.cpp:205`, `:271`), and the port left it on every sprite, because the constructor of a
+JavaScript class reaches the method of its subclass. The second draw then sent the same pixels again. Moving the view
+over the Promenade sends 8.6 MB now, and sent 16.3 MB.
 
 ## Creature shadows
 

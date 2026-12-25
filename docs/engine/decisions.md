@@ -624,3 +624,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   What they are comes from the game: `GUIHELP.CHU` labels the book with the arrow "Quick Save", and its manual describes both. Quick Save leaves an open screen first, as Rest does.
 - **2026-12-25: items and the paperdoll have soft shadows (SOFTSHADOW-1).** Owner's idea. The shadow is cut out of the picture first, so the network enlarges a clean one, and
   the blur is a picture of its own that can change without enlarging anything again. It comes with the switch for finer icons, not with one more.
+- **2026-12-25: a pause no longer holds up the picture (SHADEDRAW-1, TWICESENT-1).** The grey of a pause is made by the shader, as in GemRB's GL build, and not by a second
+  copy of every tile. The shade is a property of the texture in `@grb/sdl`, so the driver keeps its one path for all backends. The order stays as it was, shade before tint, so no
+  approved picture changes. A new texture also counts as up to date: each picture went to the graphics card twice.

@@ -182,6 +182,9 @@ const intersect = (a, b) => {
 	return { x, y, w: Math.max(0, x2 - x), h: Math.max(0, y2 - y) };
 };
 
+/** What SDL_SetTextureShade does to a texture's colors. */
+export const TEXTURE_SHADE = Object.freeze({ NONE: 0, GREY: 1, SEPIA: 2 });
+
 /** SDL_Texture */
 export class SDL_Texture {
 	constructor(renderer, format, access, w, h) {
@@ -195,6 +198,7 @@ export class SDL_Texture {
 		this.g = 255;
 		this.b = 255;
 		this.a = 255;
+		this.shade = TEXTURE_SHADE.NONE;
 		this.scaleMode = scaleModeFromHint(renderer.window?.getHint?.("SDL_RENDER_SCALE_QUALITY"));
 		this.handle = renderer.backend.createTexture(
 			w,
@@ -450,6 +454,19 @@ export function SDL_SetTextureColorMod(texture, r, g, b) {
 	texture.r = r & 0xff;
 	texture.g = g & 0xff;
 	texture.b = b & 0xff;
+	return 0;
+}
+
+/**
+ * Host seam (not SDL API): copies of `texture` are grey or brown from now on, as GemRB's GL build
+ * draws them (`u_greyMode`, BlitRGBA.glsl). The colour mod is applied to the shaded colour.
+ * @param {number} shade TEXTURE_SHADE
+ */
+export function SDL_SetTextureShade(texture, shade) {
+	if (!texture) return SDL_SetError("Invalid texture");
+	if (!(shade >= TEXTURE_SHADE.NONE && shade <= TEXTURE_SHADE.SEPIA))
+		return SDL_SetError(`Invalid texture shade ${shade}`);
+	texture.shade = shade;
 	return 0;
 }
 
@@ -738,6 +755,7 @@ export function SDL_RenderCopyEx(renderer, texture, srcrect, dstrect, angle, _ce
 		mod,
 		blendModeFactors(texture.blendMode),
 		renderer.pixelClip(),
+		texture.shade,
 	);
 	return 0;
 }

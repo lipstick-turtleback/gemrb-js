@@ -8,6 +8,13 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T16:40Z · Pictures that came late at a pause and while scrolling
+
+| ID          | Sev | Subsystem · port location                                                         | Oracle                               | Finding                                                                                                                                                                             | Status                                                                            |
+| ----------- | --- | --------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| SHADEDRAW-1 | P3  | video · `SDLSurfaceSprite2D.js` `prepareForRendering`, `packages/sdl/src/render/` | `SDL20Video.cpp:478–485`             | Each pause made a grey copy of every tile in view: 14 to 18 ms in one picture, and again at the next pause. The shader does it now; the slowest picture of a pause takes 2 to 4 ms. | fixed 2026-12-25, `r2334-ee-water-grey.test.js`, `r2181-webgl-queue-perf.test.js` |
+| TWICESENT-1 | P3  | video · `SDLSurfaceSprite2D.js` `getTexture`                                      | `SDLSurfaceSprite2D.cpp:205`, `:271` | Every picture went to the graphics card twice, at its first and at its second draw. Moving the view over the Promenade sent 16.3 MB instead of 8.6 MB.                              | fixed 2026-12-25, `r2334-ee-water-grey.test.js`                                   |
+
 ## 2026-12-25T11:59Z · Fixes from GemRB's master
 
 [The commits our copy of GemRB lacks](archive/audits/audit-upstream-commits-2026-12-25.md): the ones whose fault was measured in this port. The oracle

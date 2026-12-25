@@ -280,3 +280,20 @@ test("r2181 PERF-1/2: SDL_RenderCopy hands the backend reused scratch rects, rea
 	assert.deepEqual(JSON.parse(seen[1].vals)[1], { x: 0, y: 0, w: 16, h: 8 });
 	assert.equal(JSON.parse(seen[1].vals)[3].a, 7);
 });
+
+test("SHADEDRAW-1: a grey copy is a draw of its own, and the next one is in colour again", () => {
+	const { SDL, r, tex, gl } = setup();
+	const { NONE, GREY, SEPIA } = SDL.TEXTURE_SHADE;
+	gl.calls.length = 0;
+	for (const shade of [NONE, GREY, GREY, SEPIA, NONE]) {
+		assert.equal(SDL.SDL_SetTextureShade(tex, shade), 0);
+		SDL.SDL_RenderCopy(r, tex, null, { x: 0, y: 0, w: 16, h: 8 });
+	}
+	SDL.SDL_RenderFlush(r);
+	const seen = gl.calls
+		.filter(([name, loc]) => name === "drawArrays" || loc?.name === "u_shade")
+		.map(([name, , , count], i, all) => (name === "drawArrays" ? count : ["shade", all[i][2]]));
+	assert.deepEqual(seen, [["shade", 0], 6, ["shade", 1], 12, ["shade", 2], 6, ["shade", 0], 6]);
+	assert.equal(SDL.SDL_SetTextureShade(tex, 3), -1);
+	assert.equal(SDL.SDL_SetTextureShade(null, 1), -1);
+});

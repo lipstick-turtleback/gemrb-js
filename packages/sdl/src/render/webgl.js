@@ -45,10 +45,21 @@ void main() {
 	v_color = a_color;
 }`;
 
+/** TEXTURE_SHADE in a fragment shader, with the whole numbers of GemRB's Pixels.h:127–145. In floats,
+ * as the Pixi backend's shader is GLSL 1.00. */
+export const SHADE_GLSL = `vec4 shaded(vec4 c, int shade) {
+	if (shade == 0) return c;
+	vec3 q = floor((c.rgb * 255.0 + 0.5) / 4.0);
+	float avg = q.r + q.g + q.b;
+	vec3 s = shade == 1 ? vec3(avg) : vec3(avg + 21.0, avg, max(avg - 32.0, 0.0));
+	return vec4(s / 255.0, c.a);
+}`;
+
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
 uniform int u_style; // COPY_STYLE
+uniform int u_shade; // TEXTURE_SHADE
 in vec2 v_uv;
 in vec4 v_color;
 out vec4 o_color;
@@ -67,9 +78,10 @@ vec4 blended() {
 	);
 }
 
+${SHADE_GLSL}
 void main() {
-	if (u_style == 1) o_color = blended() * v_color;
-	else o_color = texture(u_tex, v_uv) * v_color;
+	vec4 texel = u_style == 1 ? blended() : texture(u_tex, v_uv);
+	o_color = shaded(texel, u_shade) * v_color;
 }`;
 
 /** How a copy shows a picture: as it is, without steps between its pixels, or as it is with a half clear rim. */
@@ -203,6 +215,7 @@ export function createWebGLBackend(opts) {
 		flipY: gl.getUniformLocation(prog, "u_flipY"),
 		tex: gl.getUniformLocation(prog, "u_tex"),
 		style: gl.getUniformLocation(prog, "u_style"),
+		shade: gl.getUniformLocation(prog, "u_shade"),
 	};
 	const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 	gl.useProgram(prog);
@@ -264,13 +277,14 @@ export function createWebGLBackend(opts) {
 		sh: -1,
 		active: false,
 		style: undefined,
+		shade: undefined,
 	};
 	// setCopyStyle: what the next copies of loaded pictures use (never those of render targets)
 	let copyStyle = COPY_STYLE.PLAIN;
 	/** The part of a target that was just cleared to nothing, until something is drawn there. */
 	const empty = { target: null, x: 0, y: 0, w: 0, h: 0 };
 	const invalidate = () => {
-		st.style = undefined;
+		st.style = st.shade = undefined;
 		st.fbo = st.prog = st.vao = st.tex = st.blendOn = st.bf = st.scissorOn = undefined;
 		st.vw = st.vh = st.uw = st.uh = st.sw = st.sh = -1;
 		st.flip = 0;
@@ -346,7 +360,7 @@ export function createWebGLBackend(opts) {
 	let qVerts = 0;
 	// Command objects are pooled and reused flush after flush (PERF-2): opening a command
 	// copies the clip into the pooled object instead of allocating one.
-	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, style:number, clip:{x:number,y:number,w:number,h:number}}[]} */
+	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, style:number, shade:number, clip:{x:number,y:number,w:number,h:number}}[]} */
 	const cmdPool = [];
 	let cmdCount = 0;
 	const reserve = (n) => {
@@ -362,7 +376,7 @@ export function createWebGLBackend(opts) {
 	};
 	const sameClip = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 	/** Open (or extend) the command for `n` vertices; returns the first vertex index. */
-	const begin = (n, tex, bf, clip, style = COPY_STYLE.PLAIN) => {
+	const begin = (n, tex, bf, clip, style = COPY_STYLE.PLAIN, shade = 0) => {
 		reserve(n);
 		const last = cmdCount ? cmdPool[cmdCount - 1] : null;
 		if (
@@ -370,6 +384,7 @@ export function createWebGLBackend(opts) {
 			last.tex === tex &&
 			last.bf === bf &&
 			last.style === style &&
+			last.shade === shade &&
 			sameClip(last.clip, clip)
 		) {
 			last.count += n;
@@ -382,6 +397,7 @@ export function createWebGLBackend(opts) {
 					tex: null,
 					bf: null,
 					style: 0,
+					shade: 0,
 					clip: { x: 0, y: 0, w: 0, h: 0 },
 				};
 				cmdPool.push(c);
@@ -391,6 +407,7 @@ export function createWebGLBackend(opts) {
 			c.tex = tex;
 			c.bf = bf;
 			c.style = style;
+			c.shade = shade;
 			c.clip.x = clip.x;
 			c.clip.y = clip.y;
 			c.clip.w = clip.w;
@@ -481,6 +498,10 @@ export function createWebGLBackend(opts) {
 			if (st.style !== c.style) {
 				st.style = c.style;
 				gl.uniform1i(loc.style, c.style);
+			}
+			if (st.shade !== c.shade) {
+				st.shade = c.shade;
+				gl.uniform1i(loc.shade, c.shade);
 			}
 			scissor(c.clip);
 			gl.drawArrays(gl.TRIANGLES, c.first, c.count);
@@ -682,7 +703,7 @@ export function createWebGLBackend(opts) {
 			zeroUV(first, n * 6);
 			setColor(first, n * 6, color);
 		},
-		copy(h, size, src, dst, flip, mod, bf, clip) {
+		copy(h, size, src, dst, flip, mod, bf, clip, shade = 0) {
 			// A picture drawn at its own size is copied as it is: smoothing would give each of its
 			// pixels' real ones a part of the neighbours, and the world a blur (DENSEBLUR-1).
 			const ownSize = src.w === dst.w && src.h === dst.h;
@@ -699,7 +720,7 @@ export function createWebGLBackend(opts) {
 				dst.x + dst.w <= empty.x + empty.w &&
 				dst.y + dst.h <= empty.y + empty.h;
 			empty.target = null;
-			const first = begin(6, h.tex, onNothing ? REPLACE : bf, clip, style);
+			const first = begin(6, h.tex, onNothing ? REPLACE : bf, clip, style, shade);
 			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, 0);
 			let u0 = src.x / size.w;
 			let u1 = (src.x + src.w) / size.w;

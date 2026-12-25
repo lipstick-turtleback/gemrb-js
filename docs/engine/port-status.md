@@ -12,7 +12,7 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **205 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **206 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (138,602 / 142,448 must-port LOC).
 - **Remaining structural work:** **3,846 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).

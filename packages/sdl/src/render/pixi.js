@@ -22,7 +22,7 @@
 // renderer.resetState() so Pixi's cached state stays valid.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { glBlendEquation, glBlendFactor } from "./webgl.js";
+import { glBlendEquation, glBlendFactor, SHADE_GLSL } from "./webgl.js";
 
 const VERTEX = `in vec2 aPosition;
 in vec2 aUV;
@@ -43,11 +43,13 @@ const FRAGMENT = `in vec2 vUV;
 in vec4 vColor;
 uniform sampler2D uTexture;
 uniform vec4 uClip;
+uniform int uShade;
 out vec4 finalColor;
+${SHADE_GLSL}
 void main() {
 	vec2 p = gl_FragCoord.xy;
 	if (p.x < uClip.x || p.y < uClip.y || p.x >= uClip.z || p.y >= uClip.w) discard;
-	finalColor = texture(uTexture, vUV) * vColor;
+	finalColor = shaded(texture(uTexture, vUV), uShade) * vColor;
 }`;
 
 /**
@@ -160,6 +162,7 @@ export async function createPixiBackend(PIXI, opts) {
 		});
 		slot.clipUniforms = new PIXI.UniformGroup({
 			uClip: { value: slot.clip, type: "vec4<f32>" },
+			uShade: { value: 0, type: "i32" },
 		});
 		slot.shader = new PIXI.Shader({
 			glProgram,
@@ -210,7 +213,7 @@ export async function createPixiBackend(PIXI, opts) {
 	};
 
 	/** Queue triangles (pos x,y; uv; rgba bytes per vertex) under `clip`. */
-	const push = (pos, uv, col, count, h, bf, clip) => {
+	const push = (pos, uv, col, count, h, bf, clip, shade = 0) => {
 		if (!count) return;
 		const source = h ? h.source : white;
 		const blend = blendName(bf);
@@ -223,6 +226,7 @@ export async function createPixiBackend(PIXI, opts) {
 			!slot ||
 			slot.source !== source ||
 			slot.blend !== blend ||
+			slot.clipUniforms.uniforms.uShade !== shade ||
 			slot.clip[0] !== cb.x0 ||
 			slot.clip[1] !== y0 ||
 			slot.clip[2] !== cb.x1 ||
@@ -233,6 +237,7 @@ export async function createPixiBackend(PIXI, opts) {
 			slot.count = 0;
 			slot.source = source;
 			slot.blend = blend;
+			slot.clipUniforms.uniforms.uShade = shade;
 			slot.clip[0] = cb.x0;
 			slot.clip[1] = y0;
 			slot.clip[2] = cb.x1;
@@ -368,7 +373,7 @@ export async function createPixiBackend(PIXI, opts) {
 			for (let v = 0; v < n * 6; v++) col.set([color.r, color.g, color.b, color.a], v * 4);
 			push(pos, null, col, n * 6, null, bf, clip);
 		},
-		copy(h, size, src, dst, flip, mod, bf, clip) {
+		copy(h, size, src, dst, flip, mod, bf, clip, shade) {
 			const pos = new Float32Array(12);
 			quad(pos, 0, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h);
 			let u0 = src.x / size.w;
@@ -380,7 +385,7 @@ export async function createPixiBackend(PIXI, opts) {
 			const uv = new Float32Array([u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1]);
 			const col = new Uint8Array(24);
 			for (let i = 0; i < 6; i++) col.set([mod.r, mod.g, mod.b, mod.a], i * 4);
-			push(pos, uv, col, 6, h, bf, clip);
+			push(pos, uv, col, 6, h, bf, clip, shade);
 		},
 		geometry(pos, col, count, bf, clip) {
 			push(pos, null, col, count, null, bf, clip);
