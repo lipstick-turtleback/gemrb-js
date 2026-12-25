@@ -17,8 +17,13 @@ import { Region } from "../core/Region.js";
 import { IE } from "../includes/ie_stats.js";
 import { getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
+import {
+	addScrollbarProxy,
+	alignPointRows,
+	CHARGEN_BAR_MIDDLE,
+	LEVELUP_BAR_MIDDLE,
+} from "./CommonWindow.js";
+import { isAnyEE, isBG2, isBG2EE, isIWD2, isPST } from "./GameCheck.js";
 import { createView, ViewType } from "./GUIClasses.js";
 import {
 	getClassRowName,
@@ -266,6 +271,28 @@ export function setupSkillsWindow(
 	if (offsets.scrollbar) {
 		offsets.scrollbar.setAction(ControlAction.ValueChange, null);
 		offsets.scrollbar.bindDictVariable("SkillsTopIndex", 0, [0, 0]); // :149–150
+	}
+
+	if (isBG2EE(services)) {
+		const rows = Array.from({ length: offsets.num }, (_, i) => {
+			const [plus, minus] = offsets.pairs?.[i] ?? [
+				offsets.button1 + i * 2,
+				offsets.button1 + i * 2 + 1,
+			];
+			const name = [0x10000000 + offsets.name + i, offsets.press + i];
+			return { plus, minus, name, others: [0x10000000 + offsets.points + i] };
+		});
+		alignPointRows(window, rows, {
+			title: { [LUSKILLS_TYPE_LEVELUP]: 0x10000027, [LUSKILLS_TYPE_CHARGEN]: 0x10000000 }[
+				skilltype
+			],
+			sum: 0x10000000 + offsets.sum,
+			barMiddle:
+				{
+					[LUSKILLS_TYPE_LEVELUP]: LEVELUP_BAR_MIDDLE,
+					[LUSKILLS_TYPE_CHARGEN]: CHARGEN_BAR_MIDDLE,
+				}[skilltype] ?? null,
+		});
 	}
 
 	const skillsTable = services.gameData.loadTable?.("skills", true) ?? null;

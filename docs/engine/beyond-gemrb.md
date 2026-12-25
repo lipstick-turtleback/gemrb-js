@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**201 differences**: 165 corrections and 36 additions.
+**202 differences**: 166 corrections and 36 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -250,6 +250,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | LABEL-BG-1         | correction | 51 labels without a colour were black with a white fringe and could not be read.                                                                                                                                                                                             | `stat-details.test.js`         |
 | PALTURN-1          | correction | A paladin turned undead four levels lower than a cleric, from level 5. The game's class text and manual say two levels lower, from level 3.                                                                                                                                  | `class-skills.test.js`         |
 | PIECEORDER-1       | correction | An explosion was drawn as one thing at its center, so flames and clouds far behind a creature covered it, and those in front could lie beneath.                                                                                                                              | `draw-order.test.js`           |
+| POINTROWS-1        | correction | On the pages where weapon and skill points are spent, names, dots and values stood up to 7 pixels off their buttons, the rows were uneven, and the headings low and beside their columns.                                                                                    | `point-rows.test.js`           |
 | PORTRAIT-CASE-1    | correction | The appearance page opened on a stranger, because only a lowercase size letter was stripped.                                                                                                                                                                                 | `gui-portrait-window.test.js`  |
 | RENT-REFUND-1      | correction | A room was paid even when the rest was refused ("your party is scattered"). Upstream does the same; the price is now given back.                                                                                                                                             | `gui-inventory.test.js`        |
 | SHADOW-1           | addition   | Creatures cast solid black shadows. "Translucent Shadows" was read under a name nobody supplied, and it is off by default while the Enhanced Editions have no switch for it.                                                                                                 | `actor-drawsprite.test.js`     |

@@ -51,6 +51,18 @@ const GENDER = [click("GENDER"), click(1, 3), click(1, 0), play(200)];
 const PORTRAIT = [click(11, 0), play(200)];
 const RACE = [...clicks("RACE", "HALF-ELF", "DONE"), play(200)];
 const CLASS = [...clicks("CLASS", "MAGE"), play(200)];
+const THIEF = [
+	...GENDER,
+	...PORTRAIT,
+	...RACE,
+	...clicks("CLASS", "THIEF", "THIEF", "DONE"),
+	play(200),
+	...clicks("ALIGNMENT", "TRUE NEUTRAL", "DONE"),
+	play(200),
+	...clicks("ABILITIES", "DONE"),
+	play(200),
+	click("SKILLS"),
+];
 const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];
 
@@ -116,6 +128,7 @@ const WINDOWS = [
 		...CLASS,
 		...settle(),
 	]),
+	w("create-skills", "The skills of a thief", null, [...NEW_GAME, ...THIEF, ...settle()]),
 	w("record", "Character record", "companions", [key("r"), ...settle()]),
 	w("record-mage", "The record of a mage", "companions", [select(4), key("r"), ...settle()]),
 	w("record-information", "What a character has done", "companions", [
@@ -181,6 +194,13 @@ const WINDOWS = [
 		...settle(),
 	]),
 	w("level-up", "A level gained: points to spend", "level-up", [
+		key("r"),
+		play(200),
+		click("LEVEL UP"),
+		...settle(),
+	]),
+	w("level-up-skills", "A thief's level: skills and weapons", "level-up", [
+		select(3),
 		key("r"),
 		play(200),
 		click("LEVEL UP"),

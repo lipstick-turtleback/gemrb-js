@@ -3,11 +3,13 @@
 // Hide_Interface/Right_Interface keymap rows call, and the scrollbar input
 // proxy that spans a list column so the mouse wheel scrolls its bar.
 
+import { Label } from "../core/GUI/Label.js";
+import { IE_FONT_ALIGN_MIDDLE, IE_FONT_ALIGN_RIGHT } from "../core/GUI/TextSystem/Font.js";
 import { View } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Point, Region } from "../core/Region.js";
 import { GS } from "./MessageWindow.js";
 
 /** SetGameGUIHidden (CommonWindow.py:9–11). */
@@ -56,4 +58,66 @@ export function addScrollbarProxy(win, sbar, leftctl) {
 	win.addSubviewInFrontOfView(proxy, back);
 	proxy.setEventProxy(sbar);
 	return proxy;
+}
+
+/** The middle of the black bar over the lists of the level-up page (GUIREC 3). */
+export const LEVELUP_BAR_MIDDLE = 195;
+/** The same bar on the pages of character creation (GUICG 6 and 9), which start 156 pixels lower. */
+export const CHARGEN_BAR_MIDDLE = 39;
+
+/** The letters of these labels stand this many pixels above the middle of their frame. */
+const TEXT_RISE = 3;
+
+/**
+ * Port deviation (owner request, rule 25; POINTROWS-1): the Enhanced Edition's file sets the rows of the pages
+ * where points are spent 58 to 66 pixels apart, with names, dots and values up to 7 pixels off their buttons.
+ * Here the rows are evenly spaced, everything in one stands on the middle of its buttons, and the headings
+ * stand over their columns. A row is `{ plus, minus, name, others }`, control ids all.
+ */
+export function alignPointRows(window, rows, { title = null, sum = null, barMiddle = null } = {}) {
+	const get = (id) => (id == null ? null : window.getControl(id));
+	const pairs = rows.map(({ plus }) => get(plus)).filter((button) => button?.frame);
+	if (pairs.length !== rows.length || !rows.length) {
+		Log(LogLevel.ERROR, "CommonWindow", "AlignPointRows: window {} lacks buttons", window.windowId);
+		return;
+	}
+	const first = pairs[0].frame.y;
+	const pitch = rows.length > 1 ? (pairs.at(-1).frame.y - first) / (rows.length - 1) : 0;
+	const middleAt = (control, x, middle) => {
+		if (!control) return;
+		const rise = control instanceof Label ? TEXT_RISE : 0;
+		control.setFrameOrigin(new Point(x, Math.round(middle + rise - control.frame.h / 2)));
+	};
+	const last = rows.at(-1).others ?? [];
+	rows.forEach(({ plus, minus, name, others = [] }, row) => {
+		const middle = Math.round(first + pitch * row) + pairs[0].frame.h / 2;
+		for (const id of [plus, minus, ...[name].flat()]) middleAt(get(id), get(id)?.frame.x, middle);
+		// the last row's columns are straight; the first one's are not
+		others.forEach((id, column) => {
+			const control = get(id);
+			const model = get(last[column]);
+			if (control && model)
+				middleAt(control, model.frame.x + ((model.frame.w - control.frame.w) >> 1), middle);
+		});
+	});
+	const [left, right, names] = [
+		get(rows[0].plus),
+		get(rows[0].minus),
+		get([rows[0].name].flat()[0]),
+	];
+	const number = get(sum);
+	if (number && left && right) {
+		const center = (left.frame.x + right.frame.x + right.frame.w) / 2;
+		const middle = barMiddle ?? number.frame.y + number.frame.h / 2 - TEXT_RISE;
+		middleAt(number, Math.round(center - number.frame.w / 2), middle);
+	}
+	const heading = get(title);
+	if (heading && names) {
+		const { h } = heading.frame;
+		const end = names.frame.x + names.frame.w;
+		const w = Math.min(end, 256); // the longest of the twelve languages takes 225
+		const y = barMiddle === null ? heading.frame.y : Math.round(barMiddle + TEXT_RISE - h / 2);
+		heading.setFrame(new Region(end - w, y, w, h));
+		heading.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
+	}
 }

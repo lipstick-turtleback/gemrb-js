@@ -9,7 +9,9 @@
 
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
+import { getScriptingView, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { COLOR_TYPE } from "../core/GUI/TextArea.js";
+import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_MIDDLE } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import {
@@ -18,6 +20,7 @@ import {
 } from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import {
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
@@ -38,7 +41,7 @@ import {
 	isIWDEE,
 	usesBG2GUI,
 } from "./GameCheck.js";
-import { deleteControl } from "./GUIClasses.js";
+import { createView, deleteControl, ViewType } from "./GUIClasses.js";
 import { getActorClassTitle, getKitIndex, shareFont } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -201,6 +204,39 @@ export function hideSkills(window, i) {
 	window.getControl(0x10000000 + 43 + i)?.setText("");
 }
 
+/** An id the page's file does not use. */
+const PROFS_TEXT = 201;
+
+/**
+ * Port addition (owner question, rule 25; LEVELROOM-1): a class without skills left the place of the skills
+ * empty, under the heading "Skills" and beside a scrollbar, while a pressed weapon took the place of the
+ * results. The weapons are described there now, and the results stay.
+ */
+function fillSkillRoom(window, profs, services) {
+	const results = window.getControl(110);
+	const bar = window.getControl(109);
+	const place = window.getControl(120)?.frame;
+	if (!results || !bar || !place) {
+		Log(LogLevel.ERROR, "LevelUp", "the place of the skills lacks a control");
+		return;
+	}
+	const frame = new Region(place.x, bar.frame.y, bar.frame.x - place.x - 6, bar.frame.h);
+	const area = createView(PROFS_TEXT, ViewType.TEXTAREA, frame, services, { font: results.font });
+	for (let i = 0; i < 4; i++) deleteControl(window, 120 + i, "LevelUp");
+	area.setColor(results.colors.normal, COLOR_TYPE.NORMAL);
+	area.setMargins(results.getMargins());
+	window.addSubview(area);
+	registerScriptableControl(area, PROFS_TEXT);
+	area.setScrollbar(bar);
+	const heading = window.getControl(0x10000027);
+	if (heading) {
+		heading.setFrame(new Region(place.x + 3, heading.frame.y, frame.w, heading.frame.h));
+		heading.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
+		heading.setText(services.getString(9466).toUpperCase()); // "Weapon Proficiencies"
+	}
+	profs.describeIn(area);
+}
+
 /**
  * RedrawSkills (LevelUp.py:294–316): the HLA button is disabled when no HLA picks are left,
  * and Done unlocks only when the proficiency, skill and HLA budgets are all spent.
@@ -344,6 +380,8 @@ export function openLevelUpWindow(pc, services) {
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services, {
 		scroll: bg2OrEE,
 	});
+	if (isBG2EE(services) && sel && skills && !skills.indices.length)
+		fillSkillRoom(window, sel, services);
 	const gains = {
 		classes,
 		reactivatedClass: result.reactivatedClass,

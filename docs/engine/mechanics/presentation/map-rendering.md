@@ -300,6 +300,7 @@ beds of rivers and pools are dry ground.
   name must exist too. The size is saved with the area; upstream resets the dword when it copies an animation (`AreaAnimation.cpp:27`).
 - **Blending:** the films have a black ground and no transparency (no `BlockAdditional` in the files, no second resource), so black must vanish by the
   blending: `ONE_MINUS_DST`, as for `BlendBlack`. The white of the foam is in the films. No picture of the original was compared.
+- **Color** is the films' own: in OH6000 a white stream meets a violet river, by day and by night.
 - **Light:** each has one film for the day and one for the night, chosen by the schedule. The light map is not applied, also where `NoShadow` is set.
 - **Fog:** a river is longer than what is explored, so the test of the corners is skipped; the fog is drawn over it.
 - **Order and walls:** a film is placed by its upper left corner and stands on its lower edge: it is sorted by that, and hidden by the walls in front of

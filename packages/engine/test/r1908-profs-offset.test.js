@@ -37,6 +37,9 @@ function control(id) {
 		id,
 		value: 0,
 		frame: { x: 0, y: 0, w: 10, h: 10 },
+		setFrameOrigin() {},
+		setFrame() {},
+		setAlignment() {},
 		setText(value) {
 			c.text = value;
 		},

@@ -47,6 +47,23 @@
 	"windows": [3, 2, 1, 0],
 	"issues": [
 		{
+			"window": "GUIREC 3",
+			"kind": "covers another",
+			"id": 111,
+			"type": "_ScrollBar",
+			"frame": {
+				"x": 391,
+				"y": 0,
+				"w": 16,
+				"h": 192
+			},
+			"other": 109,
+			"by": {
+				"w": 15,
+				"h": 192
+			}
+		},
+		{
 			"window": "GUIREC 2",
 			"kind": "text taller than its box",
 			"id": 268435495,

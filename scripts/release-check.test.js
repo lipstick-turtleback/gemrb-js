@@ -30,8 +30,8 @@ const VERBS = [
 	"wheel",
 ];
 
-test("the release check has up to 150 scenes in its three sets, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 50 && SCENES.length <= 150, String(SCENES.length));
+test("the release check has up to 160 scenes in its three sets, each from a save that can be made", () => {
+	assert.ok(SCENES.length >= 50 && SCENES.length <= 160, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
 	const recipes = new Set(SAVE_RECIPES.map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
