@@ -72,7 +72,7 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
      thing at its center (`Projectile.cpp:1455–1461`), so flames and clouds far behind a creature
      covered it. In the port each piece takes the place of its own `Pos.y` in the merge
      (`projectileLayers`, `Map.js`), and all projectiles are put in order again for each picture, because they
-     move. The pieces share the wall mask of the whole;
+     move. Each piece asks for the walls in front of its own place (PIECEWALL-1, [walls](map-rendering.md));
    - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:87–142`): the
      function first returns `ACTOR` whenever the _candidate_ actor is `STATE_DEAD`, otherwise returns
      `PILE` whenever any pile remains, and only then compares heights. So piles paint **after the
@@ -279,7 +279,7 @@ box whose top edge sits `heightOffset` above the anchor point:
 `heightOffset = circleSize × 50` for an actor and a flat 100 for every other
 scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
-(`core/Map.js:2819`) walks info points, containers, doors and actors and calls
+(`core/Map.js:2818`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired (`apps/game/main.js:1908–1910`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:773–787`, pinned by
@@ -353,7 +353,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
-  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2725`), which only
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2724`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,

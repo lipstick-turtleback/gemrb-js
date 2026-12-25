@@ -420,11 +420,11 @@ const GAMEPLAY = [
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)",
 	),
-	cast("cast-web", "A web", "sewer-ambush", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
+	cast("cast-web", "A web", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
 	cast(
 		"cast-cloudkill",
 		"A cloud of poison",
-		"sewer-ambush",
+		"keep-trolls",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)",
 	),

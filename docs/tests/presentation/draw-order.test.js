@@ -239,18 +239,23 @@ test("PIECEORDER-1: the pieces of an explosion are drawn among the creatures, ea
 	};
 	let actors = [creature];
 	area.getNextActor = () => ({ q: RUN_SCRIPTS, index: 0, actor: actors.pop() ?? null });
-	let masks = 0;
-	area.setDrawingStencilForProjectile = () => {
-		masks++;
-		return BlitFlags.NONE;
+	const masks = [];
+	area.setDrawingStencilForProjectile = (it) => {
+		masks.push(it.getHeight());
+		return it.getHeight() === 40 ? BlitFlags.STENCIL_BLUE : BlitFlags.NONE;
 	};
+	const given = [];
 	const pieceAt = (y) => ({
 		getHeight: () => y,
-		drawTravel: () => trace.push(`piece ${y}`),
+		drawTravel: (_viewport, flags) => {
+			trace.push(`piece ${y}`);
+			given.push([y, flags]);
+		},
 	});
+	const pieces = [pieceAt(150), pieceAt(40)];
 	const blast = {
 		getHeight: () => 90,
-		shownPieces: () => [pieceAt(150), pieceAt(40)],
+		shownPieces: () => pieces,
 		drawView: (_viewport, _flags, pieces) => trace.push(`center${pieces ? " with all" : ""}`),
 	};
 	const missile = { getHeight: () => 120, drawView: () => trace.push("missile") };
@@ -258,7 +263,21 @@ test("PIECEORDER-1: the pieces of an explosion are drawn among the creatures, ea
 	area.drawMap(new Region(0, 0, 640, 480), { drawFog() {} }, 0);
 	const drawn = trace.filter((step) => /piece|center|creature|missile/.test(step));
 	assert.deepEqual(drawn, ["piece 40", "center", "creature", "missile", "piece 150"]);
-	assert.equal(masks, 2, "one wall mask for each projectile, not for each piece");
+	assert.deepEqual(masks, [40, 90, 120, 150], "each asks for the walls before its own place");
+	assert.deepEqual(given, [
+		[40, BlitFlags.STENCIL_BLUE],
+		[150, BlitFlags.NONE],
+	]);
+	const freed = [];
+	area.forgetStencil = (it) => freed.push(it);
+	const view = () => area.drawMap(new Region(0, 0, 640, 480), { drawFog() {} }, 0);
+	view();
+	assert.deepEqual(freed, [], "a mask stays while its piece is shown");
+	const [gone] = pieces.splice(0, 1);
+	view();
+	assert.deepEqual(freed, [gone]);
+	view();
+	assert.deepEqual(freed, [gone], "and is given back once");
 	actors = [];
 });
 

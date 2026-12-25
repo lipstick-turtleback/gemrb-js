@@ -2,13 +2,14 @@
 	"id": "cast-web",
 	"set": "gameplay",
 	"title": "A web",
-	"save": "sewer-ambush",
+	"save": "keep-trolls",
 	"recipe": {
-		"id": "sewer-ambush",
-		"about": "a kobold band in the sewers: archers, a shaman, a witch doctor",
-		"area": "AR0701",
-		"at": [1600, 1840],
+		"id": "keep-trolls",
+		"about": "the de'Arnise Keep's cellar: trolls and umber hulks, which only fire finishes",
+		"area": "AR1301",
+		"at": [1420, 700],
 		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 9,
 		"globals": {
 			"CHAPTER": 2
 		}
@@ -118,14 +119,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [resource:ResourceManager] Couldn't find BCS 'KBLEAD01.BCS'.",
-		"warning: [script:GameScript] Script file \"KBLEAD01\" not found",
-		"warning: [resource:ResourceManager] Couldn't find BCS 'KBWARR01.BCS'.",
-		"warning: [script:GameScript] Script file \"KBWARR01\" not found (×4)",
-		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
-		"warning: [script:GameScript] Script file \"KBARCH01\" not found (×3)",
-		"warning: [script:GameScript] attackoneround(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
-		"warning: [script:GameScript] Aborted action due to death! (×10)"
-	]
+	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×20)"]
 }
