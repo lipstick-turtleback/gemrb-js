@@ -229,6 +229,7 @@ test("ANIMLOOK-1: the file tells how a creature is drawn, bleeds and bursts", ()
 		blood: 0,
 		bursts: true,
 		helmet: true,
+		weapons: true,
 		ellipse: 0,
 		space: 0,
 	};
@@ -419,6 +420,21 @@ test("HOOD-1: a helmet is not drawn over a hood", () => {
 		return anims.hooded;
 	};
 	assert.deepEqual([{ helmet: false }, { helmet: true }, undefined].map(hooded), [
+		true,
+		false,
+		false,
+	]);
+});
+
+test("HIDEWEAPON-1: no weapon is drawn on a figure whose art has it", () => {
+	assert.equal(readAnimationLook("hide_weapons=1").weapons, false);
+	assert.equal(readAnimationLook("resref=MSKL").weapons, true);
+	const anims = new CharAnimations({});
+	const armed = (look) => {
+		anims.setSpace(look);
+		return anims.armed;
+	};
+	assert.deepEqual([{ weapons: false }, { weapons: true }, undefined].map(armed), [
 		true,
 		false,
 		false,

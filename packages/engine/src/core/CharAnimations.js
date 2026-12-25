@@ -550,6 +550,7 @@ export class CharAnimations {
 		this.OffhandRef = "";
 		this.HelmetRef = "";
 		this.hooded = false;
+		this.armed = false;
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -572,6 +573,7 @@ export class CharAnimations {
 		this.ownCircleSize = 0;
 		this.ellipse = look?.ellipse ?? 0;
 		this.hooded = look?.helmet === false; // Port deviation (rule 25; HOOD-1)
+		this.armed = look?.weapons === false; // Port deviation (rule 25; HIDEWEAPON-1): in the art itself
 		if (look && look.space >= 3 && look.space % 2 && this.getCircleSize() > 1)
 			this.ownCircleSize = (look.space + 1) / 2;
 	}
@@ -838,10 +840,10 @@ export class CharAnimations {
 				if (this.getSize() === 0) continue;
 				let r = null;
 				if (part === actorPartCount) {
-					if (!this.WeaponRef) continue;
+					if (!this.WeaponRef || this.armed) continue;
 					r = this.getEquipmentResRef(this.WeaponRef, false, newResRef, cycle, equipment); // weapon
 				} else if (part === actorPartCount + 1) {
-					if (!this.OffhandRef) continue;
+					if (!this.OffhandRef || this.armed) continue;
 					if (this.WeaponType === WeaponType.WEAPON_2H) continue;
 					// off-hand: a shield (1H) or the second weapon (2W)
 					r = this.getEquipmentResRef(

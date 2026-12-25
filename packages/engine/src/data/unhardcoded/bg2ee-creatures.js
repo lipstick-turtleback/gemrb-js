@@ -137,3 +137,12 @@ export function correctHits(table) {
 		table,
 	);
 }
+
+/**
+ * Port deviation (rule 25; DOOMSHADOW-1): the art of the old characters has no shadow in it, and upstream's
+ * shared/shadows.2da gives them one. It leaves out the two doom guards, which BG2:EE also uses for living statues.
+ * @param {string} table upstream's shadows.2da
+ */
+export function correctShadows(table) {
+	return correctCreatures(table, ["0x6405  CSHD", "0x6406  CSHD"]);
+}

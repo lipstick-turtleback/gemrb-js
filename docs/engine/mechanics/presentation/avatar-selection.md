@@ -66,7 +66,7 @@ contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (
 `…T4`), the numbers above `0x7F3E`, and a few more. `resref`, `resref_armor_base` and `resref_armor_specific` decide the art.
 `new_palette` decides the special palette: ghasts have `MGHL_GA`, where upstream's row names that of the revenants (GHAST-1). The test
 [`avatar-selection.dolls.bg2ee.test.js`](../../../tests/presentation/avatar-selection.dolls.bg2ee.test.js) compares the figures of the inventory with the files.
-`equip_helmet` is 0 for thieves and bards, whose art wears a hood, and for a few others: no helmet is drawn on them in the world (HOOD-1).
+`equip_helmet` is 0 for thieves and bards, whose art wears a hood, and for a few others: no helmet is drawn on them in the world (HOOD-1). `hide_weapons` is 1 for Drizzt, Elminster and Sarevok, whose art has the weapon in it: no weapon and shield are drawn, or Elminster would hold a second staff (HIDEWEAPON-1).
 `false_color` does not decide the coloring, because it is wrong for gnolls, hobgoblins and kobolds: art in the marker colors
 (yellow, magenta, cyan) is colored, other art is not.
 
@@ -97,7 +97,7 @@ first row every time (AVT-1).
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
   (identity default). Applied by `avatarStance(row, stance)` **before** the
   suffix law (`GetStance`-side equivalent, `:275`). Ported.
-- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does.
+- **shadows.2da** and **wingbuff.2da** (`:183–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does. The table gives a shadow to the characters whose art has none; upstream leaves out the two doom guards (0x6405, 0x6406), which BG2:EE also uses for living statues, and the port adds them (DOOMSHADOW-1).
 - walkscale/runscale/bestiary columns from GemRB's `resdata.ini` are desktop
   config; **not modeled** (deviation).
 
@@ -305,7 +305,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:862–870` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:864–872` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 
