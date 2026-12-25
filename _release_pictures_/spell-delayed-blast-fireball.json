@@ -22,7 +22,7 @@
 			"with": [["WIZARD_DELAYED_BLAST_FIREBALL", "foe"], ["CLERIC_FIRE_STORM", "foe"]]
 		}
 	],
-	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
+	"moments": [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -129,8 +129,8 @@
 		"warning: [travel:Movable] Stance overridden by death (×2)",
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [script:GameScript] Aborted action due to death! (×3)",
 		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)",
+		"warning: [script:GameScript] Aborted action due to death! (×5)",
 		"warning: [resource:TLK] missing text strref 12567 (dialog.tlk)"
 	]
 }

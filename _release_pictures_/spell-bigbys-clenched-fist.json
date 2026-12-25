@@ -22,7 +22,7 @@
 			"with": [["WIZARD_BIGBYS_CLENCHED_FIST", "foe"], ["CLERIC_AURA_OF_FLAMING_DEATH", "me"]]
 		}
 	],
-	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
+	"moments": [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -106,7 +106,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [resource:ResourceManager] Couldn't find 'NONE'... Tried NONE.acm NONE.wav NONE.ogg"
-	]
+	"log": []
 }

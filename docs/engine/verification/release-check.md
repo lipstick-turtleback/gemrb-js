@@ -15,7 +15,7 @@ There are three sets:
   (`cast-*`) are strips of twelve moments, like the set below: one picture at a fixed time can miss the spell.
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
-  fight, 0.3 to 7.5 seconds after the order.
+  fight, 0.4 to 7.5 seconds after the order.
 
 ## Use
 

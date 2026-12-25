@@ -252,7 +252,8 @@ const fight = (number, title, ms = 5000) =>
 	]);
 /** The member casts at the nearest enemy, or at themself. */
 /** Close together for casting, flight and impact, then what stays; the last one shows what has gone away again. */
-const MOMENTS = [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500];
+// Close together around the impact: the flames of a fireball need only 300 of them to run out.
+const MOMENTS = [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500];
 
 /** One picture would miss the moment, so a cast is a strip, begun halfway between caster and target. */
 const cast = (id, title, save, member, text) => ({

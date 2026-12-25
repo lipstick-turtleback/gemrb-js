@@ -22,7 +22,7 @@
 			"with": [["WIZARD_DRAGONS_BREATH", "foe"], ["CLERIC_SHIELD_OF_THE_ARCHONS", "me"]]
 		}
 	],
-	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
+	"moments": [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -106,5 +106,8 @@
 			}
 		}
 	],
-	"log": ["warning: [travel:Movable] Stance overridden by death (×2)"]
+	"log": [
+		"warning: [script:GameScript] Aborted action due to death!",
+		"warning: [script:GameScript] Invalid variable  ar3025numofcreatures in SetVariable"
+	]
 }

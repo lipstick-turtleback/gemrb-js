@@ -22,7 +22,7 @@
 			"with": [["WIZARD_ICE_STORM", "foe"], ["CLERIC_ENTANGLE", "foe"]]
 		}
 	],
-	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
+	"moments": [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -124,11 +124,10 @@
 		}
 	],
 	"log": [
-		"warning: [resource:ResourceManager] Couldn't find 'CHA_MM00'... Tried CHA_MM00.acm CHA_MM00.wav CHA_MM00.ogg (×9)",
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 62007 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)"
+		"warning: [spell:Scriptable] Tried to cast while silenced! (×2)"
 	]
 }
