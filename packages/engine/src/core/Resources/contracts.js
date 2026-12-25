@@ -18,6 +18,9 @@
  *   `RangeError` when the window exceeds the file. The engine reads only through this.
  * @property {(offset: number, length: number) => Promise<Uint8Array>} [read]
  *   Optional async form for host-side tooling.
+ * @property {(offset: number, length: number) => Promise<void> | null} [willNeed]
+ *   Optional hint that this range will be read soon, as POSIX_FADV_WILLNEED: the host may bring it into memory in the
+ *   background. The promise is for the host's own use; null when there is nothing to wait for (READAHEAD-1).
  * @property {() => (void|Promise<void>)} close
  */
 

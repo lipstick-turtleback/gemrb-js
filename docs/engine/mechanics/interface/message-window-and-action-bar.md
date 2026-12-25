@@ -86,7 +86,7 @@ the video mode the host set) and probes with the facade's own `hasResource(ref,
 IE_CHU_CLASS_ID, 1)`, so a demo disc lacking `GUIW13/19/20` lawfully falls to
 `GUIW10` and PST:EE — which ships neither `GUIW10` nor `GUIW13/19/20` — falls to
 its own `GUIWORLD` (`WP28-2`, r2118). Both engine facades and the host ask that
-one function (`eng.getWindowPack()`, `apps/game/main.js:936`), so the CHU loader
+one function (`eng.getWindowPack()`, `apps/game/main.js:951`), so the CHU loader
 and the GUIScripts cannot disagree.
 
 **Port deviation (rule 25; HUDPACK-1).** Where `GUIW10` is installed, the port takes it at every size
@@ -211,7 +211,7 @@ the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, 
 `ScrollToY(−bottom, 500)` when positive.
 
 The port keeps the whole state machine (`core/GUI/TextArea.js:566–662`,
-`GUIScripts/MessageWindow.js:268`). The timer half is pinned by
+`GUIScripts/MessageWindow.js:272`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
@@ -378,7 +378,7 @@ install without it logs and still gets six defaulted modal states.
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
   (`platform-web/src/sdl-video.js:216` sets `screenSize`; nothing resizes it), which is why
-  `apps/game/main.js:507` asks `if (video.resize)` before calling one. So a grown pane cannot
+  `apps/game/main.js:522` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
   engine call, not a host-supplied resize.

@@ -75,7 +75,8 @@ one is fetched whole under a 256 MiB LRU byte budget — `maxCacheBytes`, `block
 a `blob:` URL made from `file.slice(a, b)` (Chromium: ~26 MB of random reads in ~180 ms). Their
 async `prepareSync()` (awaited once by `createGameSources`) indexes the picked folder's / cache
 namespace's `File` objects; every read after that is synchronous. Cache misses read the source
-synchronously and are copied into OPFS in the background (async `open`), so a second session
+synchronously and are copied into OPFS in the background (async `open`), one file at a time so that
+the game's own reads get a connection (COPYQUEUE-1), so a second session
 reads from OPFS. (Synchronous XHR bypasses Service Workers in Chromium — verified — so a SW cannot
 serve these reads; the engine stays on the page.)
 All synchronous web reads go through one page-wide in-memory block cache of the **original files**
@@ -83,6 +84,10 @@ All synchronous web reads go through one page-wide in-memory block cache of the 
 open). A synchronous read holds the frame, so a BIF is read only where its resources are needed:
 missing blocks side by side come in one request, and a file read in order is read ahead, twice as far
 each time, up to 1 MiB (READBLOCK-1).
+An open file may offer `willNeed(offset, length)`, a hint as `POSIX_FADV_WILLNEED`: the engine will read this range soon. Both web
+readers then bring its blocks into the block cache with an asynchronous read, and a read that comes sooner reads for itself.
+The engine passes the hint from a resource name to the bytes of its archive (`ResourceManager.willNeed`, READAHEAD-1), never waits
+for it, and works the same on a host without it.
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
 `ImportedFilesystem`

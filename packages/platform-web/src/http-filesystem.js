@@ -73,6 +73,15 @@ class HttpSyncFile {
 		return this.readSync(offset, length);
 	}
 
+	/** Bring a range into memory in the background (READAHEAD-1). */
+	willNeed(offset, length) {
+		return blockCache.fill(this.url, this.size, offset, length, async (start, end) => {
+			const res = await fetchFile(this.url, { headers: { Range: `bytes=${start}-${end - 1}` } });
+			if (res.status !== 206) throw new Error(`HTTP ${res.status} for ${this.name}`);
+			return new Uint8Array(await res.arrayBuffer());
+		});
+	}
+
 	close() {}
 }
 

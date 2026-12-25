@@ -632,3 +632,9 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: fifteen small open findings settled.** Eleven were fixed or turned out to be fixed or wrong, and four stay as they are, for a reason now written down: a table that ends
   before its column names has none (TBLR-4), a 3rd edition save without an effect is against 10 (UE-CB-4), two script actions are the port's own (UE-SCR-4), and a player's own journal
   entry can be deleted (LANEA-F2), which is a TODO upstream.
+- **2026-12-25: a fight's files come in the background, and the clock waits for the first of them (READAHEAD-1, FIGHTHOLD-1).** On request for speed. Enemies that attack as a save opens
+  left no idle moment to read in. The clock now stands still for up to 0.7 seconds, only with enemies near, and the platform may be told which bytes come next. The engine still reads
+  at first use (rule 11): the hint brings nothing into the engine, only into the platform's memory. Conversations are foreseen too ([First blows](mechanics/presentation/rendering.md#first-blows)).
+- **2026-12-25: archives are copied into the browser one at a time (COPYQUEUE-1).** All at once they took every connection the browser gives a server, and the game's own reads waited behind them.
+- **2026-12-25: reading ahead rolls no dice (READDICE-1).** The release pictures showed it: the same scene fell out differently when more was read. What only looks may not change what happens, so these pictures
+  were drawn again once.

@@ -66,7 +66,7 @@ let mwTries = 0;
 /** The MOS MWinBG picks for (size, pack) (MessageWindow.py:90–110). Where
  * upstream raises ValueError for an unexpected non-EE pack, this seam logs and
  * returns null (interpreter-free, rule 12). */
-function mwBackgroundName(size, pack, isAnyEE) {
+export function mwBackgroundName(size, pack, isAnyEE) {
 	// GUIW uses guiwbtp2/3; the resolution packs use guwbtp2/3 (MessageWindow.py:90–104).
 	const guiw = pack === "GUIW";
 	const base = {
@@ -82,6 +82,10 @@ function mwBackgroundName(size, pack, isAnyEE) {
 	Log(LogLevel.ERROR, "GUI", "MWinBG: unexpected window pack {}", pack);
 	return null;
 }
+
+/** Port addition (READAHEAD-1): the backgrounds a conversation changes to, so a host can read them early. */
+export const talkBackgroundNames = (pack, isAnyEE) =>
+	[GS.MEDIUMDIALOG, GS.LARGEDIALOG].map((size) => mwBackgroundName(size, pack, isAnyEE));
 
 /** MWinBG (MessageWindow.py:85–122) — resolve the background MOS name, filling
  * WinSizes[size] with the sprite height on first use. The demo lacks the GUIW10

@@ -55,6 +55,8 @@ export class CachedFilesystem {
 		this.log = options.log ?? consoleLog;
 		/** @type {Map<string, Promise<void>>} in-flight stores by key */
 		this.inflight = new Map();
+		/** The last copy in the queue. One at a time: a browser gives a server six connections, and the game reads too. */
+		this.lastCopy = Promise.resolve();
 		this.stats = { hits: 0, misses: 0, storedFiles: 0, storedBytes: 0, skipped: 0 };
 		/** @type {Promise<FileSystemDirectoryHandle|null>|null} */
 		this._dir = null;
@@ -125,8 +127,8 @@ export class CachedFilesystem {
 		this.stats.misses++;
 		const file = this.inner.openSync(relPosix);
 		if (file.size <= this.maxFileBytes && !this.inflight.has(key)) {
-			const task = this.inner
-				.open(relPosix)
+			const task = this.lastCopy
+				.then(() => this.inner.open(relPosix))
 				.then((src) => this.#store(key, src))
 				.then(() => this.#indexStored(key))
 				.catch((err) =>
@@ -137,6 +139,7 @@ export class CachedFilesystem {
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
+			this.lastCopy = task;
 		} else if (file.size > this.maxFileBytes) {
 			this.stats.skipped++;
 		}

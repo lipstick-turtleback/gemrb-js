@@ -241,7 +241,7 @@ test("a compressed MOSCV1 opens through the installed zlib codec, with no servic
 	new DataView(container.buffer).setUint32(8, plain.length, true);
 	container.set(deflated, 12);
 
-	// boot installs the platform codec (game-sources.js:125 setZLibCodec)
+	// boot installs the platform codec (game-sources.js:131 setZLibCodec)
 	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
 	const mos = await parseMos({ name: "mos-cv1", bytes: container });
 	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 255, 0, 255, 20, 41, 107, 255]);

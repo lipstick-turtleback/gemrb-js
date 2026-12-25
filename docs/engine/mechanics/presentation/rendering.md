@@ -483,27 +483,45 @@ Port addition, host only (`apps/game/creature-warmup.js`, FIRSTBLOW-1). The engi
 first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
 file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
 
-- the party and the enemies within 1500 pixels, 24 creatures at most, looked for again every second;
-- what a fight needs, the most likely first: readiness of all, then attacks, wounds, deaths, steps, shots and spells;
+- the party and the enemies within 1500 pixels, looked for again every second. With enemies about, also those who stand between
+  them: soldiers, guards and allies. 24 creatures at most;
 - with the weapons, shields and helmets they carry. `CharAnimations` names the files itself, and nothing in a creature changes.
 
 Who dies drops the armor, so for deaths the body without it is read as well.
 
-After the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
+With the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
 
-- the swings of their weapons, what their shots show, the four kinds of blows on their armor, and their cries;
-- for each spell they can still cast: the casting voice and glow, the projectile with its trail, explosion and sounds, and the
-  pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect).
+- the swings of their weapons, what their shots show, the four kinds of blows on their armor and its clanking, their cries, and
+  their steps on the ground they stand on;
+- for each spell they can still cast, and each one their scripts force: the casting voice and glow, the projectile with its trail,
+  explosion and sounds, and the pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect). A picture made
+  of several (`VEF`, `2DA`) brings all of them;
+- what somebody nearby would say (the text of the conversation, not its voices) and the art of the conversation window.
+
+The order is by urgency: conversations, then readiness, steps and attacks, blows, the spells of those who act by themselves,
+wounds and deaths, the party's spells, and standing about. What a piece leads to is done right after it.
 
 The engine names all of them by its own rules; a listener stands in for the player, so nothing is heard. Pictures go to the
 engine's store. Of sounds only the bytes are read ahead: the engine keeps 40 sounds, and these would push out others.
-Potions, scrolls, summoned creatures and spells cast by effects are not foreseen. With 25 seconds of pause before 20 seconds of
-the fight with giants, files read inside frames went from 27 (144 ms) to 1 (3 ms) and frames over 16 ms from 8 to 1, for 12 MB more
-memory (one run each).
+No die of the game is rolled either (READDICE-1): where the engine throws for one of two files, as for a turn of the head, both are read.
 
-Townspeople are left out. For the movements alone, in 20 seconds of a fight with giants, from 6 seconds after the
-save opened, reading animations inside frames went from 164 to 46 ms, and frames over 16 ms from 9 to 4 (one run each). A crowded town
-went from 75 to 51 ms and gained no smoother frames: there other work is slower.
+**Before the clock starts (FIGHTHOLD-1).** Enemies that see the party at once leave no idle moments. After a save opens or the party
+enters an area, and only if enemies are near, the clock stands still while the same work is done, for 0.7 seconds at most.
+
+**Files come in the background (READAHEAD-1).** Half of the work was waiting for bytes. The host now tells the engine which 48 files
+it wants next, the engine finds where they lie, and the platform brings those bytes into its memory, several at once
+([files](../../platform-interface.md#filesystem-synchronous--gemrbs-read-path)). It is a hint alone: whatever has not come is read at first use, as before.
+
+Longest frame, and frames over 16 ms, in the first 6 seconds of play right after a save opens (one or two runs each; "again" is a second
+visit, when the browser has its own copy of the archives):
+
+| Place                 | Before           | Now               | Now, again  |
+| --------------------- | ---------------- | ----------------- | ----------- |
+| Saradush, 24 fighters | 64–94 ms, 13     | 26–39 ms, 6 to 10 | 23 ms, 1    |
+| Red dragon, 4 seconds | 38–43 ms, 3 to 5 | 34 ms, 2          | 14 ms, none |
+
+Not foreseen: potions, scrolls, summoned creatures, spells cast by effects, the voices of a conversation, the shops searched by scripts,
+and the things a new game of Throne of Bhaal gives the party in its first moments.
 
 ## Fine circles and outlines
 

@@ -58,6 +58,19 @@ export class BlobRandomAccessFile {
 		);
 	}
 
+	/** Bring a range into memory in the background (READAHEAD-1). */
+	willNeed(offset, length) {
+		return blockCache.fill(
+			blobSourceId(this.blob),
+			this.size,
+			offset,
+			length,
+			async (start, end) => {
+				return new Uint8Array(await this.blob.slice(start, end).arrayBuffer());
+			},
+		);
+	}
+
 	async read(offset, length) {
 		this.#check(offset, length);
 		return new Uint8Array(await this.blob.slice(offset, offset + length).arrayBuffer());

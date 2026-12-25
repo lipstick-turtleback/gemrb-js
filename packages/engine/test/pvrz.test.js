@@ -156,7 +156,7 @@ test("a deflated PVRZ page decodes through the installed zlib codec (Plugin.h:46
 	new DataView(sized.buffer).setUint32(0, pvr.length, true);
 	sized.set(deflated, 4);
 
-	// boot installs the platform codec (game-sources.js:125 setZLibCodec); with no
+	// boot installs the platform codec (game-sources.js:131 setZLibCodec); with no
 	// `compression` / `inflate` option at all the engine's own ZLibManager must handle the page
 	setZLibCodec({ inflateSync: nodeInflate });
 	const parsed = parsePvrz(sized);

@@ -65,6 +65,12 @@ export class DirectoryImporter extends ResourceSource {
 	getResource(resname, type) {
 		return searchIn(this.path, resname, extOf(type));
 	}
+
+	/** Port addition (READAHEAD-1): the hint for a whole file. What is not a file on disk needs none. */
+	willNeed(resname, type) {
+		const stream = this.getResource(resname, type);
+		return stream?.str?.willNeed?.(0, stream.size) ?? null;
+	}
 }
 
 /** ConstructFilename (DirectoryImporter.cpp:85–91). */

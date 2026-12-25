@@ -512,6 +512,12 @@ export class BIFImporter {
 		return null;
 	}
 
+	/** Port addition (READAHEAD-1): the bytes GetStream would read. A decompressed archive is in memory already. */
+	willNeed(resource) {
+		const entry = this.fentries.find((f) => (f.resLocator & 0x3fff) === (resource & 0x3fff));
+		return entry ? (this.stream.str?.willNeed?.(entry.dataOffset, entry.fileSize) ?? null) : null;
+	}
+
 	/** ReadBIF (BIFImporter.cpp:159–188). */
 	readBIF() {
 		const s = this.stream;

@@ -1324,7 +1324,12 @@ export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
 export { getNextLevelExp } from "./GUIScripts/LUCommon.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
-export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
+export {
+	bindMessageWindow,
+	GS,
+	talkBackgroundNames,
+	toggleMenuWindow,
+} from "./GUIScripts/MessageWindow.js";
 export { colorStatsFromPortrait, saveStats } from "./GUIScripts/PaperDoll.js";
 export {
 	openReformPartyWindow,

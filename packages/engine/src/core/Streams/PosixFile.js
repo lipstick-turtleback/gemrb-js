@@ -92,6 +92,11 @@ export class PosixFile {
 		return true;
 	}
 
+	/** Port addition (READAHEAD-1): tell the platform that this range will be read soon. */
+	willNeed(offset, length) {
+		return this.file?.willNeed?.(offset, length) ?? null;
+	}
+
 	/** Read (fread) — returns the bytes read (short at EOF). */
 	read(length) {
 		if (this.out?.writeOnly) {
