@@ -12,12 +12,18 @@
 			"mouse": [1272, 745]
 		},
 		{
-			"run": "(g, spells) => { const foe = g.nearestFoe(g.pcs[2]); const [mage, priest] = [g.pcs[2], g.pcs[1]]; g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 }); const cast = (actor, [spell, at]) => { actor.clearActions(0); const target = at === \"me\" ? \"Myself\" : \"[EVILCUTOFF]\"; g.act(actor, `ForceSpell(${target},${spell})`); }; cast(mage, spells[0]); cast(priest, spells[1]); }",
+			"play": 500
+		},
+		{
+			"talk": 100
+		},
+		{
+			"run": "(g, spells) => { const foe = g.nearestFoe(g.pcs[2]); const [mage, priest] = [g.pcs[2], g.pcs[1]]; foe.setScriptName(\"ReleaseFoe\"); // the one in view, not the one the script language would pick g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 }); const cast = (actor, [spell, at]) => { actor.clearActions(0); const target = at === \"me\" ? \"Myself\" : '\"ReleaseFoe\"'; g.act(actor, `ForceSpell(${target},${spell})`); }; cast(mage, spells[0]); cast(priest, spells[1]); }",
 			"with": [["WIZARD_SKULL_TRAP", "foe"], ["CLERIC_SUMMON_INSECTS", "foe"]]
 		}
 	],
 	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
-	"windows": [9, 1, 0, 3, 12],
+	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
 			"window": "GUIW10 1",
@@ -108,14 +114,23 @@
 				"x": 13,
 				"y": 9,
 				"w": 790,
-				"h": 275
+				"h": 115
 			},
 			"other": 2,
 			"by": {
 				"w": 16,
-				"h": 271
+				"h": 111
 			}
 		}
 	],
-	"log": []
+	"log": [
+		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×3)",
+		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
+		"warning: [travel:Movable] Stance overridden by death",
+		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
+		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
+		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0",
+		"warning: [script:GameScript] Aborted action due to death!"
+	]
 }

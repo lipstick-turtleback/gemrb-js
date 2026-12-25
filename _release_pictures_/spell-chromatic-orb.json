@@ -12,7 +12,13 @@
 			"mouse": [1272, 745]
 		},
 		{
-			"run": "(g, spells) => { const foe = g.nearestFoe(g.pcs[2]); const [mage, priest] = [g.pcs[2], g.pcs[1]]; g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 }); const cast = (actor, [spell, at]) => { actor.clearActions(0); const target = at === \"me\" ? \"Myself\" : \"[EVILCUTOFF]\"; g.act(actor, `ForceSpell(${target},${spell})`); }; cast(mage, spells[0]); cast(priest, spells[1]); }",
+			"play": 500
+		},
+		{
+			"talk": 100
+		},
+		{
+			"run": "(g, spells) => { const foe = g.nearestFoe(g.pcs[2]); const [mage, priest] = [g.pcs[2], g.pcs[1]]; foe.setScriptName(\"ReleaseFoe\"); // the one in view, not the one the script language would pick g.center({ x: (mage.Pos.x + foe.Pos.x) / 2, y: (mage.Pos.y + foe.Pos.y) / 2 }); const cast = (actor, [spell, at]) => { actor.clearActions(0); const target = at === \"me\" ? \"Myself\" : '\"ReleaseFoe\"'; g.act(actor, `ForceSpell(${target},${spell})`); }; cast(mage, spells[0]); cast(priest, spells[1]); }",
 			"with": [["WIZARD_CHROMATIC_ORB", "foe"], ["CLERIC_HOLD_PERSON", "foe"]]
 		}
 	],
@@ -100,5 +106,5 @@
 			}
 		}
 	],
-	"log": []
+	"log": ["error: [script:GameScript] SpellCore: Action (31) lost target somewhere!"]
 }

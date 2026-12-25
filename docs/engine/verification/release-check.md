@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 149 named moments of BG2:EE and draws each one into
+`npm run release:check` sets up 150 named moments of BG2:EE and draws each one into
 [`_release_pictures_/`](../../../_release_pictures_/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
