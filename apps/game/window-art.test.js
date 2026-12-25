@@ -60,7 +60,7 @@ function stage() {
 			this.pictureList.push(picture);
 		}
 	}
-	const choice = { windows: true, icons: false };
+	const choice = { art: true, icons: false };
 	let arrived = 0;
 	const restore = installWindowArt(video, choice, () => arrived++, {
 		scale,
@@ -101,10 +101,10 @@ test("the switch works at once, and gives the memory back", async () => {
 	card.ready = true;
 	const art = paint(20, 10, [90, 80, 70, 255]);
 	assert.equal(await show(art), "twin");
-	choice.windows = false;
+	choice.art = false;
 	assert.equal(await show(art), "original");
 	assert.equal(twins[0].gone, true);
-	choice.windows = true;
+	choice.art = true;
 	video.density = 1;
 	assert.equal(await show(art), "original", "no room for more detail");
 	video.density = 2;
@@ -174,14 +174,14 @@ test("icons have a switch and a network of their own", async () => {
 	const face = paint(54, 84, [90, 80, 70, 255]);
 	new Button(52, 52).setPicture(icon);
 	new Button(64, 90).setPicture(face);
-	choice.windows = false;
+	choice.art = false;
 	assert.equal(await show(icon), "original");
 	choice.icons = true;
 	assert.equal(await show(icon), "twin");
 	assert.equal(await show(face), "original", "a portrait");
 	assert.equal(await show(paint(32, 32, [1, 2, 3, 255])), "original", "a part of the window");
 	assert.deepEqual([large.begun, card.begun], [1, 0]);
-	choice.windows = true;
+	choice.art = true;
 	card.ready = true;
 	assert.equal(await show(face), "twin");
 	assert.deepEqual([large.begun, card.begun], [1, 1]);
@@ -234,7 +234,7 @@ test("a figure and what it wears count as icons, and both halves are enlarged as
 	const [low, high] = [half(["11", "11"], 0, -2), half(["22", "22"], 0, 0)];
 	doll.stackPicture(low);
 	doll.stackPicture(high);
-	choice.windows = false;
+	choice.art = false;
 	assert.equal(await show(low), "original");
 	choice.icons = true;
 	assert.equal(await show(high), "original", "alone it shows as it is");

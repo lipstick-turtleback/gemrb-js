@@ -567,7 +567,7 @@ test("InitPriestWindow arms seven level radios, twelve slots and the EE bottom r
 		);
 	}
 	assert.equal(win.getControl(3).frame.x, 66, "the row is centred on the paper (BOOKROOM-1)");
-	assert.equal(win.getControl(3).frame.y, 644);
+	assert.equal(win.getControl(3).frame.y, 647);
 	assert.equal(win.getControl(7).frame.x, 314, "the second four-slot row starts after 248px");
 	assert.equal(win.getControl(50).state, ButtonState.LOCKED, "BG2:EE carries 24 book buttons");
 });
@@ -947,7 +947,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(book.getControl(61).value, 0, "EE level-radio offset");
 		assert.equal(book.getControl(3).frame.x, 66, "EE memorized-slot layout");
 		assert.equal(book.getControl(0x10000033).frame.y, 600, "the word over the row (BOOKLABEL-1)");
-		assert.equal(book.getControl(3).frame.y, 644);
+		assert.equal(book.getControl(3).frame.y, 647);
 		assert.equal(
 			book.getControl(27).supportsAction(ControlAction.Click),
 			true,
@@ -1100,7 +1100,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(priestBook.getControl(55).value, 0, "seven level radios start at 55");
 		assert.equal(priestBook.getControl(3).frame.x, 66, "EE memorized-slot layout");
 		assert.equal(priestBook.getControl(0x10000033).frame.y, 600);
-		assert.equal(priestBook.getControl(3).frame.y, 644);
+		assert.equal(priestBook.getControl(3).frame.y, 647);
 		assert.equal(
 			priestBook.getControl(27).supportsAction(ControlAction.Click),
 			true,

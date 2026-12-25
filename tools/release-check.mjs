@@ -150,13 +150,10 @@ const address = (url, query) =>
 		shader: "off",
 		density: "1",
 		grain: "0",
-		softedges: "0",
-		glow: "0",
 		outline: "0",
 		circles: "1",
-		finewindows: "0",
+		fineart: "0",
 		fineicons: "0",
-		fineframes: "0",
 		...query,
 	})}`;
 

@@ -28,20 +28,19 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 
 ![The same moments twice: the plain look of 2000 at 1024×768, and everything switched on at 4K](docs/media/gallery-then-and-now.webp)
 
-_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: drawn for a 4K screen with everything switched on: **Sharp text and lines**, **Finer creatures**, **Soft edges**, **Creature glow**, **Creature outline** and **FSR**. This engine draws both sides from the same files._
+_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: drawn for a 4K screen with everything switched on: **Sharp text and lines**, **Finer windows and creatures**, **Outlines**, the glow of the **Tab** key and **FSR**. This engine draws both sides from the same files._
 
 ### Smooth lines and outlines, and a light around friend and foe
 
 - **Sharp text and lines** draws four real pixels for each pixel of the game. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
-- **Soft edges** follows the outline of people and monsters between the pixels, so a staircase becomes a slope.
-- **Finer windows** redraws the frames, buttons, icons and portraits of every window at twice the size with another small network: once, when a window is first opened. The original art shows until that is done, about a third of a second.
-- **Finer creatures** redraws each of their frames at twice the size with the same network: once, when the frame is first shown, and then from memory. Faces, armour and robes get clean shapes, spears stay whole, and the dark fringe around figures goes away.
+- **Finer windows and creatures** redraws the frames, buttons and portraits of every window, and each movement of people and monsters, at twice the size with a small neural network: once, when they are first shown, and then from memory. The original art shows until that is done. Faces, armour and robes get clean shapes, and spears stay whole.
+- **Finer icons and paperdolls** gives items, spells and the figure in the inventory a larger network, the best of the family.
+- **Outlines** draws a thin dark line around people and monsters, around the figure in the inventory, and around items and spells in their slots.
 - **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. A small neural network trained on 3D graphics, Snapdragon GSR, 5xBRZ and two CRT screens are there too.
-- **Creature glow** puts a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. It is off at first and shows while you hold **Tab**, together with the outlines of doors and chests. The **Foot circles** are off at first too.
-- **Creature outline** draws a thin dark line around each figure, soft on both sides, that hides the seam between the figure and the ground. The figure in the inventory has it too.
+- Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. The outlines of doors and chests show with it. The **Foot circles** are off at first.
 - **Film grain** lays fine moving noise over the picture.
 
-On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows**, **Creature outline** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, glow, soft edges, foot circles and film grain.
+On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows and creatures**, **Finer icons and paperdolls**, **Outlines** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, foot circles and film grain.
 
 ## Fights, talk and everything between
 

@@ -316,15 +316,15 @@ test("a switch starts as the page has it, keeps what is chosen, and works withou
 
 	kept.set("grb.sharp-text", "1");
 	assert.deepEqual(bind("sharp-text", false).seen, [true], "the kept choice");
-	kept.set("grb.soft-edges", "1");
-	assert.deepEqual(bind("soft-edges", true, "0").seen, [false], "the address wins");
-	assert.equal(kept.get("grb.soft-edges"), "1", "for this visit only");
+	kept.set("grb.outlines", "1");
+	assert.deepEqual(bind("outlines", true, "0").seen, [false], "the address wins");
+	assert.equal(kept.get("grb.outlines"), "1", "for this visit only");
 
 	const refuse = () => {
 		throw new Error("storage is off");
 	};
 	Object.assign(localStorage, { getItem: refuse, setItem: refuse });
-	const alone = bind("creature-glow", false);
+	const alone = bind("creature-circles", false);
 	alone.turn(true);
 	assert.deepEqual(alone.seen, [false, true]);
 });
@@ -335,14 +335,14 @@ test("how creatures look is a setting, in a section closed at first, not a debug
 	assert.match(tweaks, /<summary>GUI tweaks<\/summary>/);
 	assert.deepEqual(
 		[...tweaks.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]),
-		["creature-glow", "creature-outline", "soft-edges", "creature-circles", "film-grain"],
+		["outlines", "creature-circles", "film-grain"],
 	);
 });
 
 test("a first visit starts with the owner's settings", async () => {
 	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
 	const on = [...menu.matchAll(/<input type="checkbox" id="([^"]+)" checked>/g)].map((m) => m[1]);
-	assert.deepEqual(on, ["creature-outline", "film-grain", "sharp-text", "fine-windows"]);
+	assert.deepEqual(on, ["outlines", "film-grain", "sharp-text", "fine-art", "fine-icons"]);
 	assert.deepEqual(
 		[...menu.matchAll(/type="range"[^>]* value="(\d+)"/g)].map((m) => m[1]),
 		["50", "50"],

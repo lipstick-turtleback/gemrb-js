@@ -442,7 +442,7 @@ Pinned by `r2096-spellbook-chargen.test.js`, `gui-chargen-spells.test.js`, `gui-
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:610`, `GUIPR.js:351`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:612`, `GUIPR.js:351`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
@@ -474,6 +474,9 @@ On a shared (sorcerer) book, the GUIMG 8 known-spell buttons have no click actio
 prepared slots. BG2:EE has 25 mage spells of level 3, and a cleric of level 20 with a wisdom of 23 has
 thirteen slots of level 4. Upstream leaves the rest out. The port continues the known spells under the third
 row, up to 40, and sets the prepared slots closer, up to 24. The row is centred on its paper.
+
+**Port deviation (owner request, rule 25; BOOKROW-1):** upstream sets the row at 644. The paper runs from 649 to 699, so the slots, 54 high,
+stand at 647 here, their middle on the middle of the paper.
 
 **Port deviation (owner directive, rule 25; BOOKLABEL-1):** "Memorized" stands in the dark band over the
 prepared row on both pages. Upstream deletes it from the mage's and leaves it pale on pale paper on the priest's.

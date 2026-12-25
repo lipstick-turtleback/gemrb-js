@@ -189,47 +189,39 @@ takes both numbers from the file. Birds and pets keep the table's size of 0 and 
 
 ## Creature edges
 
-Five switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a
+Outlines and a glow (owner request; not in GemRB). `apps/game/index.html` says how each switch starts; a
 switch the player has touched keeps the player's choice:
 
-- **Soft edges** (Settings › GUI tweaks, off at first) smooths the outline of people and monsters.
-- **Finer creatures** (Settings, off at first) draws their frames at twice the size, with or without soft edges.
-- **Creature glow** (same place, off at first) puts a soft light around the living: green for
-  friends, grey for neutrals, red for enemies. A party member who is not selected glows less, as `DrawCircle`
-  dims that circle (`Selectable.cpp:48`). While Tab is held the glow shows with the switch off too, together with
+- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line in three places (merged into one switch 2026-12-25):
+  - along the edge of every creature, the dead included, over the seam between the drawn frame and the ground;
+  - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
+    set of clothes in 2 to 10 ms;
+  - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
+    creatures, it made the shaft of a halberd visibly thinner. It hardly shows on the nearly black slots, and
+    clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
+- **Finer windows and creatures** (Settings, on at first) draws the frames of creatures at twice the size.
+- **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
+  enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
-  (`GameControl.tabReveal`, [Tab](../interface/interaction.md)).
-- **Creature outline** (same place, on at first) draws a thin dark line along the edge of every creature, the dead
-  included, over the seam between the drawn frame and the ground. The figure in the inventory and on the color pages has
-  the same line around itself and all it wears, but not around its shadow (`apps/game/figure-outline.js`; owner request 2026-12-25). It is made
-  once for each set of clothes, in 2 to 10 ms.
-- **Foot circles** (same place, off at first) shows or hides the circles on the ground. The mark on whoever is
+  (`GameControl.tabReveal`, [Tab](../interface/interaction.md)). It had a switch until 2026-12-25.
+- **Foot circles** (Settings › GUI tweaks, off at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 
 `apps/game/creature-edges.js` wraps `Actor.drawActorSprite` and `Actor.drawCircle`, and names a `COPY_STYLE`
 for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
 Everything else on the screen is drawn as before.
 
-Soft edges, in the shader (`COPY_STYLE.SOFT`):
+A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: finer creatures have a
+smooth rim of their own, and the outline covers the seam.
 
-- It weighs the 25 texels around a point, near ones most. The share that belongs to the creature is a half on
-  its outline, so following that half turns a staircase into a slope. The rim is about one screen pixel soft.
-- An outline has the creature on one side only. A spear or a chain has nothing on both sides and would fade
-  away. The shader compares how far the share leans to one side and leaves thin parts as they are.
-- Colors are mixed from the creature's own texels only. Plain smoothing mixes in the black behind transparent
-  texels, which draws a dark fringe.
-- Dragons are drawn in several pieces that meet edge to edge, and a piece that fades at its border leaves a line
-  across the body. So where the frames of a creature meet and none overlap (`inPieces`), each goes on past its border like its
-  outermost texels (`COPY_STYLE.PIECE`). The xBR rules below do the same.
-- With **Sharp text and lines** or **Finer creatures** on there are four real pixels for each texel and the outline
-  becomes truly smooth. Without them there is one, so the steps get softer but stay; the difference is slight.
+A dragon is drawn in several pieces that meet edge to edge. Where the frames of a creature meet and none overlap
+(`inPieces`), the xBR rules below let each piece go on past its border, or a line would show across the body.
 
-Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
 
-- The switch is its own (`apps/game/detail.js`; owner request 2026-12-24). It asks for two real pixels each way as
-  **Sharp text and lines** does, and either one works without the other and at once. Whoever had the enlarged frames
-  before, through soft edges and sharp text together, keeps them.
-
+- The switch (`apps/game/detail.js`) asks for two real pixels each way as **Sharp text and lines** does, and either one works
+  without the other and at once. Windows and creatures had a switch each until 2026-12-25; whoever had one of them off starts with
+  both off.
 - Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
   enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
 - The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried five
@@ -243,8 +235,8 @@ Frames at twice the size, with **Finer creatures** on (`apps/game/fine-frames.js
 - Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
   alike it lets the shading flow on instead of breaking into bands.
 - The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
-  and clicks stay the engine's. The soft rim above is then drawn from the twin.
-  Without soft edges the twin shows its own half clear rim (`COPY_STYLE.RIM`).
+  and clicks stay the engine's.
+  The twin shows its own half clear rim (`COPY_STYLE.RIM`).
 - A twin has its owner's colors, so the same frame in other colors is another twin. Two million original pixels
   are kept, about 70 MB with the twins and as much again on the graphics card, and the one not used for longest
   goes first. Not at load: one creature has hundreds of frames, and most are never seen.
@@ -296,7 +288,7 @@ draw as usual.
 
 ## Window art
 
-With **Finer windows** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?finewindows=0`) the art of the
+With **Finer windows and creatures** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
 windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
@@ -332,9 +324,9 @@ better when lower:
 
 ### Icons
 
-**Finer icons** (Settings, off at first; owner request 2026-12-25; not in GemRB; `?fineicons=1`) draws item and spell icons
+**Finer icons and paperdolls** (Settings, on at first; owner request 2026-12-25; not in GemRB; `?fineicons=0`) draws item and spell icons
 with the largest network, `Anime4K_Upscale_CNN_x2_UL` (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve values, and a
-last one that looks back at five of them. Without it, **Finer windows** enlarges icons with the smaller network.
+last one that looks back at five of them. Without it, **Finer windows and creatures** enlarges icons with the smaller network.
 
 - An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
   `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
@@ -343,7 +335,6 @@ last one that looks back at five of them. Without it, **Finer windows** enlarges
   button of any size (owner request 2026-12-25). In BG2:EE these are BAMs; its 196 PLT files are empty.
 - The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
   one by one, they left a step in the shading where they meet, across a shield for example.
-- Items in their slots have no dark line as the figure has. It was tried: on the nearly black slots it does not show, and thin shafts and hilts lose width.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
   (85 to 100 ms). None of it holds up the game for more than 4 ms, so there is no separate worker.
 - Its results match the original program's to 1 of 255.
@@ -439,7 +430,7 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
   initializers. WebGL1 is not supported.
 - **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
-  With sharp text or finer creatures on, each game pixel is a block of four, and a filter that looks for edges
+  With one of the three finer switches on, each game pixel is a block of four, and a filter that looks for edges
   found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and a neural network took four
   times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
   differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game

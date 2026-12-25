@@ -17,7 +17,7 @@ const KEPT_ICON_PIXELS = 1_000_000;
 /** Larger pictures, such as the map of the world, stay as they are. */
 const LARGEST = 1_200_000;
 /** The picture on a button of at most this size is an icon; portraits have taller ones. */
-const ICON_BUTTON = 80;
+export const ICON_BUTTON = 80;
 /** Pixels of the largest part of a figure; those of the game have about 20,000. */
 const LARGEST_JOINED = 200_000;
 /** Bytes in the browser for each kind, packed. */
@@ -186,7 +186,7 @@ function makeScale(name, budget, network, limit) {
 /**
  * Draw window art from enlarged twins from now on, as long as the switches say so.
  * @param {object} video the engine's driver
- * @param {{windows: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
+ * @param {{art: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
  * @param {{Button: Function, scale?: Function, iconScale?: Function}} parts
  * @returns {() => void} puts the engine's own methods back
@@ -222,7 +222,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 		};
 	};
 	const windows = kind(
-		() => choice.windows,
+		() => choice.art,
 		KEPT_PIXELS,
 		() => parts.scale ?? makeScale("windows", budget, undefined, WINDOWS_ON_DISK),
 	);

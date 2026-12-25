@@ -1,8 +1,8 @@
-// Soft edges and a coloured glow for creatures (owner request 2026-12-23;
-// docs/engine/mechanics/presentation/rendering.md § Creature edges). The ported engine stays as it
-// is: this wraps the one method that draws a creature's frames (Actor::DrawActorSprite,
-// Actor.cpp:8325-8352) and tells the drawing layer how to show them (COPY_STYLE in
-// packages/sdl/src/render/webgl.js). With both switches off every call goes straight through.
+// A dark outline for creatures, paperdolls and items, and a coloured glow for creatures while Tab is held (owner
+// request 2026-12-23; docs/engine/mechanics/presentation/rendering.md § Outlines and glow). The ported engine stays as
+// it is: this wraps the one method that draws a creature's frames (Actor::DrawActorSprite, Actor.cpp:8325-8352) and
+// tells the drawing layer how to show them (COPY_STYLE in packages/sdl/src/render/webgl.js). With nothing to add
+// every call goes straight through.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {
 	Actor,
@@ -14,9 +14,10 @@ import {
 	mainLogger,
 	PixelFormat,
 	Region,
+	Sprite2D,
 } from "@grb/engine";
 import { COPY_STYLE } from "@grb/sdl/webgl";
-import { installFigureOutline } from "./figure-outline.js";
+import { installButtonOutline } from "./button-outline.js";
 import { createFineFrames, enlarge } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createNeuralScale } from "./neural-frames.js";
@@ -91,9 +92,8 @@ function stamp(mask, width, box, { sprite, palette, mirror }) {
 			}
 		return;
 	}
-	const flat = sprite.copy();
-	flat.renderFlags = BlitFlags.NONE;
-	const it = flat.getIterator();
+	// the same pixels without the sprite's own mirroring
+	const it = new Sprite2D(sprite.Frame, sprite.pixels, format, sprite.pitch).getIterator();
 	for (let y = 0; it && y < h; y++)
 		for (let x = 0; x < w; x++, it.advance(1)) if (it.readRGBA().a >= 192) mask[at(x, y)] = 1;
 }
@@ -140,16 +140,19 @@ export function glowPicture(shapes) {
 /** The dark line, in half pixels of the game: where its middle runs outside the creature's edge, how
  * wide it is, how soft on each side, and how dark. */
 const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
+/** The line of a small icon. */
+const THIN_LINE = Object.freeze({ ...LINE, width: 1 });
 /** The same for outlines, which take up to 20 bytes for each pixel of the game. */
 const KEPT_LINES = 1_000_000;
 
 /**
  * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
  * creature and the ground. It follows the smooth outline of `enlarge`, by the distance to it.
+ * @param {object[]} shapes
+ * @param {typeof LINE} [line]
  * @returns {{frame: Region, pixels: Uint8Array, dense: Uint8Array}} at the game's size and at twice that
  */
-export function outlinePicture(shapes) {
-	const line = LINE;
+export function outlinePicture(shapes, line = LINE) {
 	const far = Math.ceil(line.middle + line.width / 2 + line.soft) + 1;
 	const { mask, w, h, frame } = wholeShape(shapes, Math.ceil(far / 2) + 1);
 	const flat = new Uint32Array(w * h);
@@ -294,9 +297,9 @@ export const createGlows = (video, keptPixels = KEPT_PIXELS, budget = undefined)
 /**
  * Draw creatures in the chosen style from now on.
  * @param {{setCopyStyle: (style: number) => boolean}} video
- * @param {{soft: boolean, frames: boolean, glow: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
+ * @param {{art: boolean, outline: boolean, circles: boolean}} choice read at every draw, so a switch works at once
  * @param {{prototype: any}} [ActorClass]
- * @param {() => boolean} [revealed] true while the glow shows whatever its switch says
+ * @param {() => boolean} [revealed] true while the glow shows
  * @returns {() => void} puts the engine's own method back
  */
 export function installCreatureEdges(video, choice, ActorClass = Actor, revealed = () => false) {
@@ -339,10 +342,10 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	};
 	proto.drawActorSprite = function (p, flags, parts, tint) {
 		const setStyle = video.setCopyStyle;
-		const glow = choice.glow || revealed();
-		const frames = choice.frames && video.density > 1;
-		const nothing = !(choice.soft || frames || glow || choice.outline);
-		// a shadow has no edge to soften and nothing to glow
+		const glow = revealed();
+		const frames = choice.art && video.density > 1;
+		const nothing = !(frames || glow || choice.outline);
+		// a shadow has no outline and nothing to glow
 		if (refused || nothing || parts === this.currentStance?.shadow)
 			return plain.call(this, p, flags, parts, tint);
 		try {
@@ -351,15 +354,12 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 				const faded = tint.a < 255 ? BlitFlags.ALPHA_MOD : 0;
 				glows.draw(p, flags | faded, parts, tint, color);
 			}
-			piece =
-				(choice.soft || frames) &&
-				inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
-			const soft = piece ? COPY_STYLE.PIECE : COPY_STYLE.SOFT;
-			if (!setStyle(choice.soft ? soft : frames ? COPY_STYLE.RIM : COPY_STYLE.PLAIN)) {
+			piece = frames && inPieces((parts ?? []).map((part) => part.first?.currentFrame?.()?.Frame));
+			if (!setStyle(frames ? COPY_STYLE.RIM : COPY_STYLE.PLAIN)) {
 				refused = true;
 				mainLogger.warning(
 					"CreatureEdges",
-					"This renderer cannot draw soft edges, glows or outlines",
+					"This renderer cannot draw finer creatures, glows or outlines",
 				);
 			}
 			refine = frames && !refused;
@@ -389,20 +389,18 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 /** Tab is held: the engine outlines doors and containers and names people (GameControl.dispatchEvent). */
 const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
-/** The page's switches. `?softedges=`, `?glow=`, `?outline=` and `?circles=` (1 or 0) set them for one visit.
- * @param {{frames: boolean}} detail bindDetail's: whether to draw enlarged frames
- * @param {{Button: Function, changed: () => void}} [windows] for the figure in the inventory; a window is drawn
+/** The page's switches. `?outline=` and `?circles=` (1 or 0) set them for one visit.
+ * @param {{art: boolean}} detail bindDetail's: whether to draw enlarged frames
+ * @param {{Button: Function, changed: () => void}} [windows] for paperdolls and icons; a window is drawn
  *   again only when it is asked for */
 export function bindCreatureEdges(video, params, detail, windows) {
 	const choice = {
-		get frames() {
-			return detail.frames;
+		get art() {
+			return detail.art;
 		},
 	};
 	for (const [what, id, key, query] of [
-		["soft", "soft-edges", "grb.softEdges", "softedges"],
-		["glow", "creature-glow", "grb.creatureGlow", "glow"],
-		["outline", "creature-outline", "grb.creatureOutline", "outline"],
+		["outline", "outlines", "grb.creatureOutline", "outline"],
 		["circles", "creature-circles", "grb.creatureCircles", "circles"],
 	]) {
 		const apply = (on) => {
@@ -415,10 +413,12 @@ export function bindCreatureEdges(video, params, detail, windows) {
 	if (!windows) return restore;
 	// a window that has no time for its line now would not ask again
 	const atOnce = { allows: () => true, run: (work) => work() };
-	const lines = createPictures(video, outlinePicture, KEPT_LINES, atOnce);
-	const restoreFigures = installFigureOutline(choice, lines, windows.Button);
+	const pictures = (line) =>
+		createPictures(video, (shapes) => outlinePicture(shapes, line), KEPT_LINES, atOnce);
+	const lines = { thick: pictures(LINE), thin: pictures(THIN_LINE) };
+	const restoreButtons = installButtonOutline(choice, lines, windows.Button);
 	return () => {
-		restoreFigures();
+		restoreButtons();
 		restore();
 	};
 }

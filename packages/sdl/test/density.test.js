@@ -121,10 +121,10 @@ test("a copy style is for loaded pictures, and a soft rim is not blended onto no
 	SDL.SDL_SetRenderTarget(r, scratch);
 	clear();
 	assert.equal(drawn(sprite)[1], "SRC_ALPHA", "without a style SDL's blending stays");
-	r.backend.setCopyStyle(COPY_STYLE.SOFT);
+	r.backend.setCopyStyle(COPY_STYLE.RIM);
 	clear();
-	assert.deepEqual(drawn(sprite), [COPY_STYLE.SOFT, "ONE"]);
-	assert.deepEqual(drawn(sprite), [COPY_STYLE.SOFT, "SRC_ALPHA"], "now something is there");
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.RIM, "ONE"]);
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.RIM, "SRC_ALPHA"], "now something is there");
 	SDL.SDL_SetRenderTarget(r, null);
 	SDL.SDL_SetTextureBlendMode(scratch, SDL.SDL_BLENDMODE_BLEND);
 	assert.deepEqual(drawn(scratch), [COPY_STYLE.PLAIN, "SRC_ALPHA"], "a target is not a picture");

@@ -236,7 +236,7 @@ const WINDOWS = [
 		"The record as on a first visit, sharp and filtered",
 		"companions",
 		[key("r"), ...settle(1500)],
-		{ query: { density: "2", finewindows: "1", shader: "crt-aperture", outline: "1" } },
+		{ query: { density: "2", fineart: "1", shader: "crt-aperture", outline: "1" } },
 	),
 ];
 
@@ -411,11 +411,8 @@ const GAMEPLAY = [
 		{
 			query: {
 				density: "2",
-				finewindows: "1",
-				fineframes: "1",
-				softedges: "1",
+				fineart: "1",
 				outline: "1",
-				glow: "1",
 				shader: "crt-aperture",
 			},
 		},
