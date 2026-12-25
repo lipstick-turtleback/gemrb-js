@@ -119,5 +119,5 @@
 			}
 		}
 	],
-	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×18)"]
+	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×20)"]
 }

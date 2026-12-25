@@ -108,8 +108,5 @@
 			}
 		}
 	],
-	"log": [
-		"error: [script:GameScript] Target for dialog couldn't be found (Sender: None, Type: 0).",
-		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0"
-	]
+	"log": []
 }

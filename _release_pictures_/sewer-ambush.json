@@ -120,7 +120,6 @@
 		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
 		"warning: [script:GameScript] Script file \"KBARCH01\" not found (×3)",
 		"warning: [script:GameScript] attackoneround(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
-		"warning: [resource:ResourceManager] Couldn't find 'WAL_26B'... Tried WAL_26B.acm WAL_26B.wav WAL_26B.ogg (×17)",
-		"warning: [resource:ResourceManager] Couldn't find 'WAL_26C'... Tried WAL_26C.acm WAL_26C.wav WAL_26C.ogg (×14)"
+		"warning: [script:GameScript] Aborted action due to death!"
 	]
 }
