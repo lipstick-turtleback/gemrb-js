@@ -3494,6 +3494,7 @@ export async function bootEngine({
 		},
 		// ProjectileServer::GetProjectileByIndex (fx_alter_animation's spell hit)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
+		getProjectileByName: (name) => projectileServer.getProjectileByName(name),
 		// core->SetCutSceneMode and a GameScript(resRef, game)->EvaluateAllBlocks() (fx_cutscene2)
 		setCutSceneMode: (mode) =>
 			interfaceSetCutSceneMode(mode, {

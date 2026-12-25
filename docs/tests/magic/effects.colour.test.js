@@ -195,7 +195,11 @@ test("op 141: no map, an out-of-range type and a missing animation are silent dr
 	);
 	// A row whose animation cannot be built.
 	const noAnim = handlers({
-		gameData: { spellHits: ["SPWIHIT"], getScriptedAnimation: () => null },
+		gameData: {
+			spellHits: ["SPWIHIT"],
+			exists: () => false,
+			getScriptedAnimation: () => null,
+		},
 	});
 	assert.equal(noAnim.get("VisualSpellHit")(null, home, fx), FX_RESULT.NOT_APPLIED);
 	assert.deepEqual(spawned, []);

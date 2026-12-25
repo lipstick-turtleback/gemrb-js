@@ -250,11 +250,11 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fx_set_panic_state
 (op 24, declared `FXOpcodes.cpp:71`, registered as `State:Panic` at `:737`; port
-`fxSetPanic`, `handlers.js:3456`, registered at `handlers.js:6339`). ControlCreature (op 241, effects.ids 0xf1)
+`fxSetPanic`, `handlers.js:3468`, registered at `handlers.js:6351`). ControlCreature (op 241, effects.ids 0xf1)
 maps to the same fx_set_charmed_state handler as op 5: `ControlCreature` is
 registered at `FXOpcodes.cpp:476` with the comment "same as charm" and
 `State:Charmed` at `:720` — the port registers both on `fxSetCharmed`
-(`handlers.js:6202–6203`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
+(`handlers.js:6214–6215`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
 `actor-verify.test.js` pins its gates.
 
 [The turn test](../../../tests/characters/modal-states.turn.test.js) drives

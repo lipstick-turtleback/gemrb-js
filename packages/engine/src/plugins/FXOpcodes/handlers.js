@@ -3108,17 +3108,29 @@ function fxVisualSpellHit(_o, target, fx, ctx) {
 	if (!map) return FX_RESULT.NOT_APPLIED;
 	const spellHits = gameData?.spellHits ?? [];
 	if (fx.Parameter2 < spellHits.length) {
-		const sca = gameData.getScriptedAnimation(spellHits[fx.Parameter2], false);
+		const art = spellHits[fx.Parameter2];
+		if (!art) return FX_RESULT.NOT_APPLIED; // a kind without a picture
+		// Port addition (rule 25; HITPUFF-1): the original draws every kind with a projectile (IESDP, op141-bgee). Where
+		// only the record knows the colors, as for the puffs, the port does as well. It carries no effects.
+		if (!gameData.exists(art, SClassID.IE_BAM_CLASS_ID, true)) {
+			const pro = gameData.exists(art, SClassID.IE_PRO_CLASS_ID, true)
+				? ctx.getProjectileByName?.(art)
+				: null;
+			if (pro) {
+				const at = fx.Parameter1 ? target.Pos : fx.Pos;
+				pro.setCaster(target.getGlobalID(), 0); // for the height of a dragon
+				map.addProjectile(pro, at, at);
+				return FX_RESULT.NOT_APPLIED;
+			}
+		}
+		const sca = gameData.getScriptedAnimation(art, false);
 		// remove effect if animation doesn't exist
 		if (!sca) return FX_RESULT.NOT_APPLIED;
 		sca.setPos(fx.Parameter1 ? target.Pos : fx.Pos);
 		// Port deviation (rule 25; SPELLHIT-1). FXOpcodes.cpp:4632 adds 45 to all of them, "empirical value to match
 		// original". It fits the plain pictures of the elements. A record brings its own height (SHAIR: 32), and
 		// the pictures after them stand on the ground, such as Flame Strike.
-		if (
-			fx.Parameter2 < 32 &&
-			!gameData.exists(spellHits[fx.Parameter2], SClassID.IE_VVC_CLASS_ID, true)
-		)
+		if (fx.Parameter2 < 32 && !gameData.exists(art, SClassID.IE_VVC_CLASS_ID, true))
 			sca.ZOffset += 45;
 		if (fx.Parameter2 < 32) {
 			const tmp = fx.Parameter2 >> 2;

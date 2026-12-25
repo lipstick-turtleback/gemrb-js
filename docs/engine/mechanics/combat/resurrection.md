@@ -20,7 +20,7 @@ return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
 "True seeing" has **no separate opcode** — it is a spell bundling op 193
 see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
 fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered as
-`InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3342–3345`,
+`InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3354–3357`,
 registered `:6199`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
 checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8175`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
@@ -31,7 +31,7 @@ refresh at `:3139` (port `Actor.js:9355`). The stat's only behavioural reader is
 `diSkill < neighbour->LuckyRoll(1,100,0,LR_NEGATIVE)` skips the target and otherwise
 `CureInvisibility()` plus `RemoveLevelEffects(level, RL_MATCHSCHOOL, 5, …)` strip
 every illusion school-5 effect (`:4890–4912`; port `fxFindTraps`,
-`handlers.js:5163–5234`, `diSkill` at `:5112`, the test at `:5159`). Op 150
+`handlers.js:5175–5246`, `diSkill` at `:5183`, the test at `:5230`). Op 150
 `FindTraps` with Parameter2 = 1 is therefore the "see through illusions" mechanic,
 and the see-invisible limb is pinned by the chapter test above.
 

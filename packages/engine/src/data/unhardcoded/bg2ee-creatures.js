@@ -96,3 +96,21 @@ export function correctSteps(table) {
 		.replace(/^(KOBOLD\s.*\s)4[ \t]*$/m, "$12")
 		.replace(/^(FAMILIAR\s.*\s)4[ \t]*$/m, "$11");
 }
+
+/**
+ * Port deviation (rule 25; HITPUFF-1): upstream's bg2ee/shtable.2da leaves four kinds of hit without a picture. The
+ * Enhanced Edition draws a puff of gold, dark grey or green, from three projectile records, and a white
+ * swirl (IESDP, op141-bgee: types 32 to 34 and 37).
+ * @param {string} table upstream's shtable.2da
+ */
+export function correctHits(table) {
+	return [
+		[32, "SPBOOM1"],
+		[33, "SPBOOM2"],
+		[34, "SPBOOM3"],
+		[37, "SHAIR"],
+	].reduce(
+		(text, [row, art]) => text.replace(new RegExp(`^${row}[ \\t]*$`, "m"), `${row}    ${art}`),
+		table,
+	);
+}

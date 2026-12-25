@@ -432,7 +432,7 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1651, 7035`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5743`)
+  (`Actor.js:1651, 7035`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5755`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2063`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4525–4628`, `Rest.js:39`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would

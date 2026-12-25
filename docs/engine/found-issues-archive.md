@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T12:10Z · Every player spell, cast once
+
+[Effects](mechanics/magic/effects.md#dimension-door-visuals-and-playsound) · [decisions](decisions.md) 2026-12-25
+
+All 432 spells of the player's lists in `SPELL.IDS` were cast at an orc or at the caster, as far as they have a file. The 29 that changed
+nothing came after a spell that had disabled the caster; in a fresh game all 29 work. The death window was checked too: its movie, Load and
+Quit work, and "missing default scrollbar template" is the movie's own window, which needs none.
+
+| ID        | Sev | Subsystem · port location                                                      | Oracle                                             | Finding                                                                                                                                                                                                               |
+| --------- | --- | ------------------------------------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HITPUFF-1 | P3  | effects · `handlers.js` `fxVisualSpellHit`, `bg2ee-creatures.js` `correctHits` | `unhardcoded/bg2ee/shtable.2da`, rows 32–34 and 37 | 41 spells and items showed nothing where the original draws a puff of gold, dark grey or green, or a white swirl. IESDP names the pictures (`op141-bgee`) and the game has the records. Tests in `fxopcodes.test.js`. |
+
 ## 2026-12-25T10:30Z · Call Lightning
 
 [Projectiles](mechanics/magic/projectiles.md#how-a-projectile-is-found) · [decisions](decisions.md) 2026-12-25
