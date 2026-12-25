@@ -139,3 +139,18 @@ test("an actor already in the DIE stance is not written again", () => {
 	assert.equal(actor.getStance(), IE_ANI.DIE);
 	assert.equal(actor.BaseStats[IE.IE_GENERAL], IE.GEN_DEAD);
 });
+
+test("a creature whose animation file has no chunks falls like any other (ANIMLOOK-1)", () => {
+	withGore(1);
+	const { actor } = dying({ damageType: CHUNKING });
+	const chunks = [];
+	actor.getCurrentArea = () => {
+		chunks.push("asked where to burst");
+		return null;
+	};
+	actor.getAnimationFile = () => ({ look: { bursts: false } });
+	actor.die(null, false);
+	assert.equal(actor.getStance(), IE_ANI.DIE);
+	assert.deepEqual(chunks, []);
+	withGore(0);
+});

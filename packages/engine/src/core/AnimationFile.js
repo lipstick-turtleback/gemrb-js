@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Port addition: the sounds of a creature, from the INI file of its animation
+// Port addition: what the INI file of a creature's animation says of its sounds, steps and looks
 
 /**
- * Port addition (rule 25; ANIMSOUND-1): the Enhanced Edition describes every animation in an INI file named after
- * its number, and lists the creature's sounds there (IESDP, ini_anim, section [sounds]). Upstream looks
- * for a 2DA named after the art instead, which many creatures do not have, and others share.
+ * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): the Enhanced Edition describes every animation in an INI
+ * file named after its number (IESDP, ini_anim). Upstream reads none of it: it knows the creatures by the tables of the
+ * older games, and what those lack is missing or guessed.
  *
- * @module core/AnimationSounds
+ * @module core/AnimationFile
  */
 
 import { parseIni } from "../plugins/INIImporter/INIImporter.js";
@@ -78,4 +78,33 @@ export function readFootsteps(text, exists) {
 		}
 	}
 	return steps;
+}
+
+/**
+ * Port addition (rule 25; ANIMLOOK-1): how the creature is drawn, and what is left of it.
+ * @typedef {object} AnimationLook
+ * @property {boolean} translucent half can be seen through it
+ * @property {boolean} lightSource day, night and shadows do not change its colors
+ * @property {boolean} brightest it adds its light to what is behind it
+ * @property {boolean | null} warm infravision sees it; null when the file does not say
+ * @property {number} blood the color of its blood, a row of the palette table; 0 when the file does not say
+ * @property {boolean} bursts a mighty blow may tear it to pieces
+ */
+
+/** @param {string} text the INI file @returns {AnimationLook} */
+export function readAnimationLook(text) {
+	const value = (key) =>
+		Number.parseInt(
+			text.match(new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(\\d+)`, "im"))?.[1] ?? "",
+			10,
+		);
+	const warm = value("detected_by_infravision");
+	return {
+		translucent: value("translucent") > 0,
+		lightSource: value("light_source") > 0,
+		brightest: value("brightest") > 0,
+		warm: Number.isNaN(warm) ? null : warm > 0,
+		blood: value("color_blood") || 0,
+		bursts: value("color_chunks") !== 255,
+	};
 }

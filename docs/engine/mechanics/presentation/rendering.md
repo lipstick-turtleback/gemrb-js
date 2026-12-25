@@ -168,6 +168,23 @@ their shadows let the ground through, as
 [this screenshot of the original](../../../../_original_game_screenshots_/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
 shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration can still set it.
 
+## Creature looks from the animation's file
+
+Port addition (rule 25; ANIMLOOK-1): `readAnimationLook` in `core/AnimationFile.js` takes from the INI file of a creature's animation
+(IESDP, `ini_anim`) what upstream does not know or guesses from the tables of the older games:
+
+| Key                       | Use                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `translucent`             | half of what is behind shows through: air elementals, mists, ghosts, jellies. NearInfinity shows the same half (`CreatureInfo.java`, 128), and there as here a creature's own value wins |
+| `light_source`            | day, night and shadows leave the colors alone: fire elementals and some golems, celestials                                                                                               |
+| `brightest`               | the picture adds its light (`ONE_MINUS_DST`): a vampire's mist                                                                                                                           |
+| `detected_by_infravision` | whether infravision colors it red; without the key, the flag of `avatars.2da` tells                                                                                                      |
+| `color_blood`             | the color of its blood, else `bloodclr.2da`. 29 animations had another one there                                                                                                         |
+| `color_chunks`            | 255: never torn to pieces, whatever the blow. So it is with dragons, elementals and 100 more                                                                                             |
+
+Not used yet: `ellipse` and `personal_space`, the size of the circle and of the ground a creature takes, where about 40 animations differ
+from `avatars.2da`. Test: [`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js).
+
 ## Creature edges
 
 Five switches of the page (owner request; not in GemRB). `apps/game/index.html` says how each one starts; a

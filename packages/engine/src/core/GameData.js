@@ -24,7 +24,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
-import { readAnimationSounds, readFootsteps } from "./AnimationSounds.js";
+import { readAnimationLook, readAnimationSounds, readFootsteps } from "./AnimationFile.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
@@ -381,7 +381,7 @@ export class GameData {
 			getResourceStream: (ref, type, silent) => this.getResourceStream(ref, type, silent),
 		});
 		this.GoldResRef = "";
-		this.animationSounds = new Map(); // ANIMSOUND-1: animation number → sounds, at most one entry for each
+		this.animationFiles = new Map(); // ANIMSOUND-1: animation number → sounds, at most one entry for each
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
@@ -1705,13 +1705,14 @@ export class GameData {
 	}
 
 	/**
-	 * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1): what the INI file of an animation says about sounds.
+	 * Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): what the INI file of an animation says.
 	 * @param {number} id the animation, IE_ANIMATION_ID
-	 * @returns {{sounds: Map<string, string[]> | null, steps: {sound: string | null, count: number, ticks: number}} | null}
+	 * @returns {{sounds: Map<string, string[]> | null, steps: {sound: string | null, count: number, ticks: number},
+	 * look: import("./AnimationFile.js").AnimationLook} | null}
 	 * null when the game has no such file
 	 */
-	getAnimationSounds(id) {
-		let known = this.animationSounds.get(id);
+	getAnimationFile(id) {
+		let known = this.animationFiles.get(id);
 		if (known !== undefined) return known;
 		known = null;
 		const name = id.toString(16).toUpperCase().padStart(4, "0");
@@ -1722,11 +1723,20 @@ export class GameData {
 				const bytes = stream.read(stream.size);
 				const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
 				const exists = (ref) => this.exists(ref, SClassID.IE_WAV_CLASS_ID, true);
-				known = { sounds: readAnimationSounds(text, exists), steps: readFootsteps(text, exists) };
+				known = {
+					sounds: readAnimationSounds(text, exists),
+					steps: readFootsteps(text, exists),
+					look: readAnimationLook(text),
+				};
 			} else
-				Log(LogLevel.ERROR, "GameData", "Cannot read {}.ini for the sounds of a creature", name);
+				Log(
+					LogLevel.ERROR,
+					"GameData",
+					"Cannot read {}.ini, the description of an animation",
+					name,
+				);
 		}
-		this.animationSounds.set(id, known);
+		this.animationFiles.set(id, known);
 		return known;
 	}
 

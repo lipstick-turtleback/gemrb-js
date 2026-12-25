@@ -165,6 +165,15 @@ test("playDamageAnimation uses the statics + DL_* spark levels (Actor.cpp:2432â€
 	added.length = 0;
 	Actor.prototype.playDamageAnimation.call(ctx, 1, true);
 	assert.deepEqual(added, [["BLOODS", 19, 22, 1]]);
+	// ANIMLOOK-1: the animation's own file comes before bloodclr.2da
+	added.length = 0;
+	const jelly = {
+		...ctx,
+		getAnims: () => ({ getBloodColor: () => 47 }),
+		getAnimationFile: () => ({ look: { blood: 51 } }),
+	};
+	Actor.prototype.playDamageAnimation.call(jelly, 1, true);
+	assert.deepEqual(added, [["BLOODS", 51, 22, 1]]);
 	// unknown type logs and returns (Actor.cpp:2493â€“2494)
 	added.length = 0;
 	const { lines, result } = captureLogs(() =>

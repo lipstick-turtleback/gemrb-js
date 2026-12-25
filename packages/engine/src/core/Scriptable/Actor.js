@@ -5084,7 +5084,10 @@ export class Actor extends Movable {
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
 		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
-		const gore = interfaceGetDictionary().get("Gore") ?? 0;
+		// Port addition (ANIMLOOK-1): some creatures, dragons for one, never burst
+		const gore =
+			(this.getAnimationFile()?.look?.bursts ?? true) &&
+			(interfaceGetDictionary().get("Gore") ?? 0);
 		if (this.lastDamageType & DAMAGE.DAMAGE_CHUNKING && gore) {
 			chunkActor(this);
 		} else if (this.getStance() !== IE_ANI.DIE) {
@@ -6520,6 +6523,9 @@ export class Actor extends Movable {
 		// (300 → 44 → alpha 211); a plain clamp made 300 invisible (RND-2).
 		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT] & 0xff, 255);
 		const State = this.Modified[IE.IE_STATE_ID];
+		// Port addition (rule 25; ANIMLOOK-1): air elementals, mists and jellies; a creature's own value wins
+		const look = this.getAnimationFile()?.look;
+		if (look?.translucent && !trans) trans = 127;
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
 			trans = 255;
@@ -6528,6 +6534,8 @@ export class Actor extends Movable {
 		// figure stays readable here, and each copy is fainter than the one before.
 		else if (State & IE.STATE_BLUR) trans = Math.max(trans, 80);
 		let t = new Color(tint.r, tint.g, tint.b, 255 - trans);
+		// Port addition (ANIMLOOK-1): fire and celestials shine by themselves
+		if (look?.lightSource) t = new Color(255, 255, 255, t.a);
 
 		// videocells under the actor, not dithered (Actor.cpp:8704–8722)
 		let vvcFlags = flags & (BlitFlags.STENCIL_MASK | BlitFlags.ALPHA_MOD);
@@ -6559,6 +6567,7 @@ export class Actor extends Movable {
 		const face = this.getOrientation();
 		let f = flags;
 		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= BlitFlags.HALFTRANS;
+		if (look?.brightest) f |= BlitFlags.ONE_MINUS_DST; // Port addition (ANIMLOOK-1): a vampire's mist
 		const drawPos = new Point(this.Pos.x - vp.x, this.Pos.y - vp.y - this.getElevation());
 		const mirrors = this.Modified[IE.IE_MIRRORIMAGES];
 		const area = this.getCurrentArea?.();
@@ -7538,11 +7547,11 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
-	/** Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1): what the INI file of the animation says about sounds, or null. */
-	getAnimationFileSounds() {
+	/** Port addition (rule 25; ANIMSOUND-1, FOOTSTEP-1, ANIMLOOK-1): what the INI file of the animation says, or null. */
+	getAnimationFile() {
 		// these games have one file with the sounds of all creatures (GetSoundFromINI)
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return null;
-		return this.services.gameData?.getAnimationSounds?.(this.Modified[IE.IE_ANIMATION_ID]) ?? null;
+		return this.services.gameData?.getAnimationFile?.(this.Modified[IE.IE_ANIMATION_ID]) ?? null;
 	}
 
 	/**
@@ -7551,7 +7560,7 @@ export class Actor extends Movable {
 	 */
 	getAnimationSounds(index) {
 		const slot = ANIMATION_SOUND_SLOTS[index];
-		return (slot && this.getAnimationFileSounds()?.sounds?.get(slot)) ?? null;
+		return (slot && this.getAnimationFile()?.sounds?.get(slot)) ?? null;
 	}
 
 	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
@@ -7908,6 +7917,9 @@ export class Actor extends Movable {
 		if (fx) return Boolean(fx.Parameter1);
 		if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_DEAD | IE.STATE_FROZEN | IE.STATE_PETRIFIED))
 			return false;
+		// Port deviation (rule 25; ANIMLOOK-1): the animation's own file, then avatars.2da
+		const warm = this.getAnimationFile()?.look?.warm;
+		if (typeof warm === "boolean") return warm;
 		if ((this.getAnims?.()?.getFlags?.() ?? 0) & 1 /* AV_NO_BODY_HEAT */) return false;
 		return true;
 	}
@@ -8869,7 +8881,12 @@ export class Actor extends Movable {
 			case 2:
 			case 3: {
 				// blood
-				gradientType = anims.getBloodColor?.() || damageGradients[type] || 0;
+				// Port deviation (rule 25; ANIMLOOK-1): the animation's own file, then bloodclr.2da
+				gradientType =
+					this.getAnimationFile?.()?.look?.blood ||
+					anims.getBloodColor?.() ||
+					damageGradients[type] ||
+					0;
 				const fx = this.fxqueue.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 2);
 				if (fx) gradientType = fx.Parameter1;
 				break;
@@ -9172,7 +9189,7 @@ export class Actor extends Movable {
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
 		// Port deviation (rule 25; FOOTSTEP-1): the animation's own file names the steps of some creatures, and times all
-		const own = this.getAnimationFileSounds()?.steps;
+		const own = this.getAnimationFile()?.steps;
 		const named = typeof own?.sound === "string";
 		let chosenWalkSnd = named ? own.count : (this.getAnims?.()?.getWalkSoundCount?.() ?? 0);
 		if (!chosenWalkSnd) return;

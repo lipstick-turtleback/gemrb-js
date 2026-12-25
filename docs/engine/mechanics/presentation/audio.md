@@ -309,7 +309,7 @@ A creature without a sound set takes its attack, damage, death, battle and selec
 
 **The animation's INI file comes first.** Port deviation (rule 25; ANIMSOUND-1). The Enhanced Edition describes each
 animation in an INI file named after its number, such as `A000.INI`, and lists the creature's sounds in the section
-`[sounds]` (IESDP, `ini_anim`). `readAnimationSounds` in `core/AnimationSounds.js` reads it and `GameData.getAnimationSounds` keeps one
+`[sounds]` (IESDP, `ini_anim`). `readAnimationSounds` in `core/AnimationFile.js` reads it and `GameData.getAnimationFile` keeps one
 entry for each animation. One name of a slot is picked at random; `blank` is a time without a sound, and an empty slot is silence.
 Names of files the game does not have are left out. Where a slot has no other names, as with the tanar'ri and the umber hulk, the
 2DA below still tells. Upstream knows only the 2DA. In BG2:EE that left the creatures of 29 animations without any sound, because no table has
@@ -318,7 +318,7 @@ creature: all spiders those of the giant spider, for one. Each attack slot belon
 and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4934–4973`). The file
 also names the frame at which each sound starts (0 to 17, mostly 0); the port starts them all with the movement. Icewind Dale keeps the
 sounds of all creatures in one file and is not changed. Tests:
-[`animation-sounds.test.js`](../../../../packages/engine/test/animation-sounds.test.js),
+[`animation-file.test.js`](../../../../packages/engine/test/animation-file.test.js),
 [`audio.creatures.bg2ee.test.js`](../../../tests/presentation/audio.creatures.bg2ee.test.js).
 
 **A creature dies with its sound.** Port deviation (rule 25; DEATHSOUND-1): upstream plays the death sound of these files only

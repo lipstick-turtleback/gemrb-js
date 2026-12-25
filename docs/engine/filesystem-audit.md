@@ -25,7 +25,7 @@ _None._
 
 ## Core — extra engine .js (no GemRB .cpp/.h by name)
 
-- `core/AnimationSounds.js`
+- `core/AnimationFile.js`
 - `core/Avatars.js`
 - `core/CharGen.js`
 - `core/CombatDetails.js`

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ANIMSOUND-1: the INI file of an animation lists the creature's sounds; the 2DA is asked where it does not.
+// What the INI file of an animation says: sounds (ANIMSOUND-1), steps (FOOTSTEP-1), looks (ANIMLOOK-1).
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readAnimationSounds, readFootsteps } from "../src/core/AnimationSounds.js";
+import {
+	readAnimationLook,
+	readAnimationSounds,
+	readFootsteps,
+} from "../src/core/AnimationFile.js";
 import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { IE_ANI } from "../src/core/CharAnimations.js";
@@ -11,9 +15,11 @@ import { GameData } from "../src/core/GameData.js";
 import { GFFlags } from "../src/core/globals.js";
 import { getAudioDrv, setAudioDriver } from "../src/core/Interface.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
+import { BlitFlags } from "../src/core/Sprite2D.js";
 import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { SClassID } from "../src/includes/SClassID.js";
+import { Color, Point, Region } from "../src/index.js";
 
 const WYVERN = [
 	"// a comment",
@@ -64,15 +70,15 @@ test("ANIMSOUND-1: GameData reads the file named after the animation once", () =
 	});
 	for (const again of [1, 2])
 		assert.deepEqual(
-			gameData.getAnimationSounds(0xa000).sounds.get("attack_slash"),
+			gameData.getAnimationFile(0xa000).sounds.get("attack_slash"),
 			["wyv05"],
 			`${again}`,
 		);
-	assert.equal(gameData.getAnimationSounds(0x7b01), null, "no such file");
-	assert.equal(gameData.getAnimationSounds(0x101), null, "one that cannot be read");
-	assert.equal(gameData.getAnimationSounds(0x101), null);
+	assert.equal(gameData.getAnimationFile(0x7b01), null, "no such file");
+	assert.equal(gameData.getAnimationFile(0x101), null, "one that cannot be read");
+	assert.equal(gameData.getAnimationFile(0x101), null);
 	assert.deepEqual(asked, ["A000", "0101"]);
-	assert.equal(gameData.animationSounds.size, 3, "one entry for each animation");
+	assert.equal(gameData.animationFiles.size, 3, "one entry for each animation");
 });
 
 /** A wyvern whose 2DA answers with the name of the row's number. */
@@ -83,7 +89,7 @@ function wyvern({ features = [], stance = IE_ANI.ATTACK_SLASH, steps = undefined
 		hasFeature: (flag) => features.includes(flag),
 		playSound: (ref) => played.push(ref),
 		gameData: {
-			getAnimationSounds: (id) => (id === 0xa000 ? { sounds, steps } : null),
+			getAnimationFile: (id) => (id === 0xa000 ? { sounds, steps } : null),
 			loadTable: (name) =>
 				name === "MWYV"
 					? { getColumnCount: () => 1, queryField: (row) => `TABLE${row}`, getRowName: () => "" }
@@ -209,4 +215,64 @@ test("FOOTSTEP-1: steps leave the last channels to blows and spells", (t) => {
 	assert.equal(play(SFXChannel.WALK_CHAR), false);
 	assert.equal(play(SFXChannel.WALK_MONSTER), false);
 	assert.equal(play(SFXChannel.SWINGS), true);
+});
+
+test("ANIMLOOK-1: the file tells how a creature is drawn, bleeds and bursts", () => {
+	const plain = {
+		translucent: false,
+		lightSource: false,
+		brightest: false,
+		warm: null,
+		blood: 0,
+		bursts: true,
+	};
+	assert.deepEqual(readAnimationLook("[general]"), plain);
+	const jelly = ["[general]", "color_blood=51", "color_chunks=255", "[monster]", "translucent=1"];
+	assert.deepEqual(readAnimationLook([...jelly, "detected_by_infravision=0"].join("\r\n")), {
+		...plain,
+		translucent: true,
+		warm: false,
+		blood: 51,
+		bursts: false,
+	});
+	const mist = readAnimationLook(
+		"light_source=1\nbrightest=1\ndetected_by_infravision=1\ntranslucent=0",
+	);
+	assert.deepEqual(mist, { ...plain, lightSource: true, brightest: true, warm: true });
+});
+
+/** A creature with these looks; `draw` tells the color and the flags its picture is drawn with. */
+function seen(look, translucency = 0) {
+	const a = new Actor({ gameData: { getAnimationFile: () => ({ look }) } });
+	a.Pos = new Point(100, 200);
+	a.Modified[IE.IE_TRANSLUCENT] = translucency;
+	a.currentStance = { anim: [{}], shadow: [] };
+	a.drawingRegion = () => new Region(0, 0, 500, 500);
+	a.shouldDrawCircle = () => false;
+	const drawn = [];
+	a.drawActorSprite = (_at, flags, _parts, tint) => drawn.push([tint.r, tint.a, flags]);
+	a.draw(new Region(0, 0, 800, 600), new Color(90, 90, 90, 255), new Color(90, 90, 90, 255), 0);
+	return { a, drawn: drawn.at(-1) };
+}
+
+test("ANIMLOOK-1: air is half seen through, fire keeps its light, and mist adds its own", () => {
+	assert.deepEqual(seen({}).drawn, [90, 255, 0]);
+	assert.deepEqual(seen({ translucent: true }).drawn, [90, 128, 0]);
+	assert.deepEqual(
+		seen({ translucent: true }, 200).drawn,
+		[90, 55, 0],
+		"the creature's own value wins",
+	);
+	assert.deepEqual(seen({ lightSource: true }).drawn, [255, 255, 0]);
+	assert.deepEqual(seen({ brightest: true }).drawn, [90, 255, BlitFlags.ONE_MINUS_DST]);
+});
+
+test("ANIMLOOK-1: warmth comes from the file, and from the avatar table where it does not say", () => {
+	const warm = (look, flags) => {
+		const { a } = seen(look);
+		a.getAnims = () => ({ getFlags: () => flags });
+		return a.hasBodyHeat();
+	};
+	assert.deepEqual([warm({ warm: false }, 0), warm({ warm: true }, 1)], [false, true]);
+	assert.deepEqual([warm({ warm: null }, 0), warm({ warm: null }, 1)], [true, false]);
 });
