@@ -188,7 +188,7 @@ Owner redirected the goal: stop polishing the ledger for its own sake and get th
 start gameplay. The mechanical copy continues but is now **ordered by what boot needs**.
 Explicitly skipped for now: **movies** (entirely), **sounds** (no-op proxy seam now, must
 be implementable later), and rare/high-level spells / non-essential gameplay. New active
-plan: [boot-plan.md](../../plans/boot-plan.md) (supersedes full-port-roadmap as the priority). Owner
+plan: [boot-plan.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md) (supersedes full-port-roadmap as the priority). Owner
 authorized archiving the old web UI + plans as reference; the web-UI archive lands once
 the new host foundation exists (so the build is never left without a host).
 
@@ -1201,7 +1201,7 @@ branches — to be cleared as those paths are reached.)
 The active game host was starting an invented three-character sandbox; the
 user directed that original new-game state and the opening scene become the
 normal path, with a separately invoked debug-party/area mode. The detailed
-work and acceptance criteria are in [authored-start-plan.md](../../plans/authored-start-plan.md).
+work and acceptance criteria are in [authored-start-plan.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/authored-start-plan.md).
 The archived web UI and `packages/sim` supply scenarios and hints, not proof
 that the active engine host runs the campaign.
 
@@ -1240,7 +1240,7 @@ for statically named cutscenes and creature resources because the engine's
 demo-disc run, AR0602 creates CSJon, runs `NEWGAME.bcs`, and reaches `IMOEN10`
 with a dialogue line and controls. It does not establish complete presentation,
 choice handling, or post-rescue gameplay; the host still has provisional doors,
-missing scene VFX and other gaps in [authored-start-plan.md](../../plans/authored-start-plan.md).
+missing scene VFX and other gaps in [authored-start-plan.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/authored-start-plan.md).
 
 ### Event-oriented developer diagnostics
 

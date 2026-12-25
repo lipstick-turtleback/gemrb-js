@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: no upstream counterpart — the composition root that wires the ported
-// engine to injected platform services (docs/engine/plans/boot-plan.md); GemRB's equivalent is
+// engine to injected platform services (docs/engine/mechanics/runtime/boot-order.md); GemRB's equivalent is
 // the C++ main/Interface construction, which is a host concern here.
 // Boot wiring — connects the ported GemRB engine to the platform proxies and the
-// resource pipeline so the game can actually start (docs/engine/plans/boot-plan.md,
+// resource pipeline so the game can actually start (docs/engine/mechanics/runtime/boot-order.md,
 // docs/engine/platform-interface.md). The engine stays platform-free: this module
 // receives injected services (filesystem/compression/video/audio/input/time/ui) and
 // assembles a bootable engine. Audio is wired end to end (AudioBackend + the preset/SFX

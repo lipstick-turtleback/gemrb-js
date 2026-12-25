@@ -6429,7 +6429,7 @@ give the project ONE source of truth for done/left, and commit to a plan that po
 new e2e → then refactor". Decision: adopt that pipeline with a strangler-pattern
 architecture, and make completeness mechanical instead of rhetorical.
 
-- **The contract** ([`full-port-roadmap.md`](../full-port-roadmap.md)): every oracle
+- **The contract** ([`full-port-roadmap.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/full-port-roadmap.md)): every oracle
   source file is accounted for; done = zero `not-started`/`partial` among must-port
   files, every seam/replaced file justified. Measured scale: **492 .cpp/.h files,
   192,072 LOC** (core 132 cpp / plugins 70 cpp). Honest starting point: 10.1% of

@@ -586,3 +586,11 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   settings keeps them.
 - **2026-12-25: numbers explain themselves.** Owner request. The hints of armor class, hit points, THAC0 and damage show the sum and its
   meaning. The game's paper holds three lines, so a longer text gets a plain plate instead of a stretched scroll.
+- **2026-12-25: status docs say where the port stands now.** Owner request. The report counted only how much of GemRB is here, which says nothing about
+  what is better than GemRB. A generated page lists every difference that has a marker in the source, a closed ledger row and a test, and
+  `npm run check` fails when it is stale. [Beyond GemRB](beyond-gemrb.md)
+- **2026-12-25: four percentages were a counting mistake.** The opcode files stood at 51 to 57 because functions were counted by declaration, prototypes included,
+  though every opcode has a body and the flagged ones had been read (r1810, r2050). They and `VFS.cpp` stand at 99 like the other files read in full. The creature
+  importer goes from 40 to 60, since three of its five formats are read. Headers keep their hand estimates.
+- **2026-12-25: finished plans are removed, not archived.** Owner request. Six plans and reviews went, and the plan for the remaining parts was cut from 3,000 lines to one page.
+  Git keeps them; links point to that version. The decision archive stays, because comments cite it. [Archive index](archive/README.md)

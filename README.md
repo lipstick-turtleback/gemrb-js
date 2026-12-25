@@ -115,7 +115,7 @@ Play it in desktop Chrome or Edge. Phones and tablets are part of the goal but h
 | Planescape: Torment: Enhanced Edition | Experimental startup support. Review [open issues](docs/engine/found-issues.md) before testing.                                 |
 | Classic editions                      | Selected releases and the classic BG2 demo serve as compatibility references. Coverage varies by game.                          |
 
-A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
+A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. Where GemRB itself is wrong or stops short, the port follows the game: [some 200 tested differences](docs/engine/beyond-gemrb.md) are listed. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
 
 ## Why this exists — preservation
 

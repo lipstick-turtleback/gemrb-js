@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
+import { readDifferences } from "./beyond-gemrb.mjs";
 import { disposition, LIVE, parseRows } from "./check-found-issues.mjs";
 import { loadManifest } from "./manifest-io.mjs";
 import { censusMethods } from "./port-methods.mjs";
@@ -78,6 +79,20 @@ function latestRound() {
 	return Math.max(fromLog, Number(meta.round ?? 0)) || null;
 }
 const round = latestRound();
+
+/** The date of the newest entry of the decision log; rounds stopped being numbered on 2026-12-23. */
+function latestDay() {
+	try {
+		const text = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
+		return [...text.matchAll(/^- \*\*(\d{4}-\d\d-\d\d)/gmu)]
+			.map(([, day]) => day)
+			.sort()
+			.at(-1);
+	} catch (error) {
+		console.error(`port-status: cannot read the decision log: ${error.message}`);
+		return null;
+	}
+}
 // P5 is a real severity in this ledger — a latent difference with no player-visible state
 // (round 54's OPT53-7/OPT53-9 are the first two open rows to carry it; the archive has more).
 // Only P0–P3 print when they are zero; every deeper bucket prints when a row landed in it, so
@@ -385,7 +400,7 @@ L.push(``);
 L.push(`# Port status — single source of truth`);
 L.push(``);
 L.push(
-	`Round **${round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)`,
+	`Last decision: **${latestDay() ?? "?"}** · [beyond GemRB](./beyond-gemrb.md) · [what is left](./remaining-parts-plan.md) · [decision history](./decisions.md)`,
 );
 L.push(``);
 L.push(
@@ -396,8 +411,15 @@ L.push(
 	`Every GemRB core/plugin source file is accounted for in the split \`port-manifest*.json\` ledger. This page is the generated progress report; other docs link here instead of duplicating status.`,
 );
 L.push(``);
+L.push(
+	`The percentages say how much of GemRB's structure is here. They do not say how well the game plays or looks: where GemRB itself is wrong or stops short, the port follows the game's own data and art, and no upstream line counts that.`,
+);
+L.push(``);
 L.push(`## At a glance`);
 L.push(``);
+L.push(
+	`- **Beyond GemRB:** **${readDifferences(ROOT).length} differences**, each with a ledger row and a test: see [\`beyond-gemrb.md\`](beyond-gemrb.md).`,
+);
 L.push(
 	`- **Realistic structural coverage:** **${pct(realisticDoneLoc, mustPortLoc)}%** (${Math.round(realisticDoneLoc).toLocaleString("en-US")} / ${mustPortLoc.toLocaleString("en-US")} must-port LOC).`,
 );
@@ -669,14 +691,14 @@ if (broken.length) {
 }
 L.push(`## Where everything lives`);
 L.push(``);
-L.push(`- **Plan to 100%:** [remaining-parts-plan.md](./remaining-parts-plan.md)`);
+L.push(`- **What is left:** [remaining-parts-plan.md](./remaining-parts-plan.md)`);
+L.push(`- **Where the port goes further than GemRB:** [beyond-gemrb.md](./beyond-gemrb.md)`);
 L.push(`- **Why a port was made:** [decisions.md](./decisions.md) (append-only history)`);
 L.push(
 	`- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)`,
 );
 L.push(`- **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)`);
 L.push(`- **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)`);
-L.push(`- **Format parser coverage:** [archive/format-coverage.md](./archive/format-coverage.md)`);
 L.push(``);
 
 const out = join(ROOT, "docs/engine/port-status.md");

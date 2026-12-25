@@ -332,7 +332,7 @@ for (const [rel, rec] of Object.entries(files)) {
 				: 100;
 }
 
-// Measured function-body depth (docs/engine/remaining-parts-plan.md §3.1.4): the
+// Measured function-body depth (scripts/port-depth.mjs): the
 // census lives in scripts/port-depth.mjs and is the only producer of this field.
 // A C++ header is declarations, so it gets no ratio; opcode plugins and partial
 // .cpp files do. A census failure is logged and leaves the stored figure alone

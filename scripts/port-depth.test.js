@@ -1,6 +1,6 @@
 // port-depth.test.js — pins the depth census (scripts/port-depth.mjs), the tool
 // that re-baselines `portPercent` on measured function depth
-// (docs/engine/remaining-parts-plan.md §3.1).
+// (the census of 2026-12-06).
 //
 // The census is a *measuring instrument*: if it miscounts braces, branches or
 // features, every later phase is sized on a wrong number and a shallow body can

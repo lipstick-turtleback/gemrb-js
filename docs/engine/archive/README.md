@@ -1,6 +1,6 @@
 # Historical engine documents
 
-Older decisions, and the few old plans that current pages still use. Current work lives in
+Older decisions, and audit reports whose findings are recent. Current work lives in
 [port status](../port-status.md); the living decision log is [decisions.md](../decisions.md).
 
 ## Cleared on 2026-12-23
@@ -14,12 +14,11 @@ or read one with `git show eb7337ec3:docs/engine/archive/audits/<name>.md`. A co
 A new audit still starts as a file, `audits/audit-<topic>-<date>.md` (rule 20). Remove it once its findings are
 fixed or have a row in [open findings](../found-issues.md).
 
-## Plans still in use
+## Cleared on 2026-12-25
 
-- [Full-port roadmap](full-port-roadmap.md): the per-file loop and what counts as complete
-- [Finish the port one slice at a time](remaining-port-plan.md): the procedure the [remaining-parts plan](../remaining-parts-plan.md) follows
-- [Desktop gameplay gap review](gameplay-gap-review.md)
-- [Format and fixture coverage](format-coverage.md)
+The plans for booting the game and its opening, the roadmap and the procedure for finishing the port, the gap review and the format audit were
+removed: their work is done or listed in [what is left](../remaining-parts-plan.md), which was cut from 3,000 lines to one page. The same
+version in git has them all, under `docs/engine/plans/` and `docs/engine/archive/`.
 
 ## Decision logs
 
