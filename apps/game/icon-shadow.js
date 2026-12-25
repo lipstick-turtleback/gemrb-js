@@ -433,7 +433,10 @@ export function createIconShadows(
 		return { clean: own, soft };
 	};
 	const part = (sprite, source, palette, version) => {
-		const rgba = source.pixels ? toRGBA(source, palette) : null;
+		// The drawings of the enhanced edition's item pages have all colors and soft edges. They have no shadow, but their ink is
+		// black and half transparent, as only a shadow is in a picture with a palette.
+		const mayHaveOne = source.pixels && source.format?.Bpp === 1;
+		const rgba = mayHaveOne ? toRGBA(source, palette) : null;
 		let made = null;
 		let key = null;
 		if (rgba) {

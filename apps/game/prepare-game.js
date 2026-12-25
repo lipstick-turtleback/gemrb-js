@@ -1,12 +1,20 @@
-// "Prepare pictures" on an opened game: which pictures there are, by the engine's own loaders, and who enlarges them
+// "Prepare finer pictures" on an opened game: which pictures there are, by the engine's own loaders, and who enlarges them
 // (docs/engine/mechanics/presentation/rendering.md § Prepared before the game).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mainLogger, parseBamSync, parseChu, parseMosSync, SClassID } from "@grb/engine";
+import {
+	getPaperdollImages,
+	mainLogger,
+	parseBamSync,
+	parseChu,
+	parseMosSync,
+	SClassID,
+} from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { densePixelsOf } from "@grb/sdl";
 import { requestFor } from "./fine-frames.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { createPicturePool } from "./picture-cache.js";
+import { figures } from "./prepare-figures.js";
 import { icons, preparePictures, windowArt } from "./prepare-pictures.js";
 import { createWorkerScale } from "./scale-client.js";
 import { contentName, LARGEST } from "./window-art.js";
@@ -36,34 +44,46 @@ const RARE = new Set([
  * formations. The dial is a picture on a small button, so it counts as an icon.
  */
 const BUTTONS = /^(GUI|CURSORS$|CPEN$|CGEAR$|CDIAL$)/i;
+/** Backgrounds that they name: the boxes of numbers in the inventory, the page of keys, and the sizes of the message window. */
+const BACKGROUNDS = /^(INVSTATS|GKEYMAP|GUI?WBTP\d+|GUIWDMB\d?)$/i;
 const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
+/** Files read past the engine's loaders and kept for the next question about them. */
+const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */
 const POOL_BYTES = 8_000_000;
 /** No picture is drawn meanwhile, so none has to be spared. */
 const unhurried = { allows: () => true, run: (work) => work() };
 
-/** @returns {{ id: string, title: string, entries: object[] }[]} */
-export function picturesOf({ key, scheduler, gameData }, fit) {
+/** @returns {{ id: string, title: string, text: string, entries: object[] }[]} */
+export function picturesOf({ key, scheduler, gameData, getString, dictionary, guiScript }, fit) {
 	const names = (wanted) =>
 		[...key.resources.values()].filter(({ type }) => type === wanted).map(({ resRef }) => resRef);
 	// Icons and backgrounds go past the engine's loaders, which keep all they have read.
-	let last = { ref: null, art: null };
-	const frame = (ref, n) => {
-		if (last.ref !== ref) {
+	const arts = new Map();
+	const artOf = (ref) => {
+		if (!arts.has(ref)) {
+			if (arts.size >= ARTS_AT_HAND) arts.clear();
 			const bytes = scheduler.getBytesSync(ref, BAM);
 			const bam =
 				bytes && parseBamSync({ name: ref, bytes }, { compression: webCompression, scheduler });
-			last = { ref, art: bam?.getAnimationFactory({ logger: mainLogger }) ?? null };
+			arts.set(ref, bam?.getAnimationFactory({ logger: mainLogger }) ?? null);
 		}
-		return last.art?.getFrameWithoutCycle(n) ?? null;
+		return arts.get(ref);
 	};
+	const frame = (ref, n) => artOf(ref)?.getFrameWithoutCycle(n) ?? null;
+	const titleOf = (strref) => getString(strref)?.trim() || null;
+	const getItem = (ref) => gameData.getItem(ref, true);
+	const freeItem = (item, ref) => gameData.freeItem(item, ref, true);
+	const pictures = new Set(names(BAM).map((name) => name.toUpperCase()));
 	const frames = (ref) => gameData.getFactoryResource(ref, BAM, true)?.frames ?? [];
 	return [
 		{
 			id: "windows",
 			title: "Windows and buttons",
+			text: "Frames, backgrounds and controls",
 			entries: windowArt({
 				buttons: names(BAM).filter((name) => BUTTONS.test(name)),
+				backgrounds: names(SClassID.IE_MOS_CLASS_ID).filter((name) => BACKGROUNDS.test(name)),
 				packs: names(CHU).filter((name) => !RARE.has(name.toUpperCase())),
 				readChu(ref) {
 					const bytes = scheduler.getBytesSync(ref, CHU);
@@ -85,17 +105,40 @@ export function picturesOf({ key, scheduler, gameData }, fit) {
 		{
 			id: "icons",
 			title: "Item and spell icons",
+			text: "In slots, books and descriptions",
 			entries: icons({
 				slots: names(BAM).filter((name) => SLOTS.test(name)),
 				items: names(ITM),
 				spells: names(SPL),
-				getItem: (ref) => gameData.getItem(ref, true),
-				freeItem: (item, ref) => gameData.freeItem(item, ref, true),
+				getItem,
+				freeItem,
 				getSpell: (ref) => gameData.getSpell(ref, true),
 				freeSpell: (spell, ref) => gameData.freeSpell(spell, ref, true),
+				titleOf,
 				frame,
 				fit,
 				frames,
+			}),
+		},
+		{
+			id: "figures",
+			title: "Weapons, shields and helmets",
+			text: "On the figure in the inventory. Its body, and clothes in its own colors, are made when first seen",
+			entries: figures({
+				items: names(ITM),
+				getItem,
+				freeItem,
+				titleOf: (item) => titleOf(item.getItemName(true)),
+				has: (ref) => pictures.has(ref.toUpperCase()),
+				halves: (ref, colors, type) =>
+					getPaperdollImages(
+						artOf(ref),
+						colors,
+						type,
+						guiScript.getPalette16,
+						dictionary.get("Translucent Shadows") ?? 0,
+						ref,
+					),
 			}),
 		},
 	];
@@ -126,26 +169,36 @@ export function createAsk(video) {
 	return { ask, fit, shadowOf };
 }
 
-export async function prepareGame(eng, video, { signal, changed }) {
+/** The kinds to choose from, and `run` to enlarge those chosen. */
+export function prepareGame(eng, video) {
 	const log = (why) => mainLogger.warning("Prepare", "{}", why);
-	// without this the browser may clear the pictures when the disk is nearly full
-	const lasting = await navigator.storage
-		?.persist?.()
-		.catch((error) => log(`lasting storage: ${error.message}`));
-	mainLogger.message(
-		"Prepare",
-		"The browser keeps the pictures {}",
-		lasting ? "for good" : "as long as it has room",
-	);
-	const scales = new Map(["windows", "icons"].map((kind) => [kind, createWorkerScale(kind, log)]));
 	const { ask, fit, shadowOf } = createAsk(video);
-	return preparePictures(picturesOf(eng, fit), {
-		ask,
-		shadowOf,
-		keep: (kind, request, show) => scales.get(kind).keep(show, ...request),
-		rest: () => new Promise((resolve) => setTimeout(resolve)),
-		changed,
-		log,
-		signal,
-	});
+	return {
+		kinds: picturesOf(eng, fit),
+		async run(kinds, { signal, changed }) {
+			// without this the browser may clear the pictures when the disk is nearly full
+			const lasting = await navigator.storage
+				?.persist?.()
+				.catch((error) => log(`lasting storage: ${error.message}`));
+			mainLogger.message(
+				"Prepare",
+				"The browser keeps the pictures {}",
+				lasting ? "for good" : "as long as it has room",
+			);
+			// the game asks for the parts of a figure as for icons (window-art.js, twinOf)
+			const scales = new Map(
+				["windows", "icons"].map((name) => [name, createWorkerScale(name, log)]),
+			);
+			return preparePictures(kinds, {
+				ask,
+				shadowOf,
+				keep: (kind, request, how) =>
+					scales.get(kind === "windows" ? kind : "icons").keep(how, ...request),
+				rest: () => new Promise((resolve) => setTimeout(resolve)),
+				changed,
+				log,
+				signal,
+			});
+		},
+	};
 }

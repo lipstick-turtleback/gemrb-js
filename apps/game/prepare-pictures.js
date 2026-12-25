@@ -1,7 +1,8 @@
-// The title page's "Prepare pictures": window art, buttons and the icons of items and spells, enlarged once before the
+// The title page's "Prepare finer pictures": window art, buttons and the icons of items and spells, enlarged once before the
 // game begins and kept in the browser (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md
 // § Prepared before the game). Each picture gets the very name the game asks for later, so nothing is made twice.
-// Paperdolls, armor and creatures stay out: their colours belong to each character, so there is no full set of them.
+// What figures hold and wear is in prepare-figures.js. Bodies and creatures stay out: their colors belong to each character, so
+// there is no full set of them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { joinHalves } from "./window-art.js";
 
@@ -16,29 +17,30 @@ export const RECENT = 5;
 const SLOTS = [47, 37];
 
 /**
- * Every picture that the windows of the game name: backgrounds, and the buttons with all their states. `buttons` are
- * those that only the game's scripts name.
+ * Every picture that the windows of the game name: backgrounds, and the buttons with all their states. `buttons` and
+ * `backgrounds` are those that only the game's scripts name.
  */
-export function windowArt({ packs, buttons, readChu, background, frames }) {
+export function windowArt({ packs, buttons, backgrounds, readChu, background, frames }) {
 	const seen = new Set();
 	const once = (kind, name) => {
 		const key = `${kind} ${name.toUpperCase()}`;
 		return name && !seen.has(key) && seen.add(key) !== undefined;
 	};
 	const [large, small] = [[], []];
+	const back = (name) => {
+		if (name && once("mos", name))
+			large.push({ name, sprites: () => [background(name)].filter(Boolean) });
+	};
 	for (const pack of packs) {
 		const chu = readChu(pack);
 		if (!chu) continue;
 		for (const { backgroundFlag, backgroundMos } of chu.windows)
-			if (backgroundFlag === 1 && backgroundMos && once("mos", backgroundMos))
-				large.push({
-					name: backgroundMos,
-					sprites: () => [background(backgroundMos)].filter(Boolean),
-				});
+			if (backgroundFlag === 1) back(backgroundMos);
 		for (const control of chu.controls)
 			if (control?.image && once("bam", control.image))
 				small.push({ name: control.image, sprites: () => frames(control.image) });
 	}
+	for (const name of backgrounds) back(name);
 	for (const name of buttons)
 		if (once("bam", name)) small.push({ name, sprites: () => frames(name) });
 	return [...large, ...small];
@@ -46,7 +48,7 @@ export function windowArt({ packs, buttons, readChu, background, frames }) {
 
 /**
  * The icons of items and spells, one entry for each of them, as the game shows them: in slots, books and descriptions.
- * `slots` are the pictures on empty slots and small buttons, which are drawn as they are.
+ * `slots` are the pictures on empty slots and small buttons, which are drawn as they are. `titleOf(strref)` reads a name for people.
  */
 export function icons({
 	slots,
@@ -56,6 +58,7 @@ export function icons({
 	freeItem,
 	getSpell,
 	freeSpell,
+	titleOf,
 	frame,
 	fit,
 	frames,
@@ -72,9 +75,11 @@ export function icons({
 	const whole = (ref) => [0, 1, 2, 3].flatMap((n) => frame(ref, n) ?? []);
 	const item = (name) => ({
 		name,
+		title: null,
 		sprites() {
 			const it = getItem(name);
 			if (!it) return [];
+			this.title = titleOf(it.getItemName(true));
 			const small = [it.ItemIcon, ...it.extHeaders.map(({ UseIcon }) => UseIcon)].flatMap(fresh);
 			const large = [it.DescriptionIcon].flatMap(fresh);
 			freeItem(it, name);
@@ -83,9 +88,11 @@ export function icons({
 	});
 	const spell = (name) => ({
 		name,
+		title: null,
 		sprites() {
 			const it = getSpell(name);
 			if (!it) return [];
+			this.title = titleOf(it.SpellName);
 			const refs = [
 				it.SpellbookIcon,
 				...it.ext_headers.map(({ memorisedIcon }) => memorisedIcon),
@@ -111,10 +118,11 @@ function pairs(parts) {
 /**
  * Work through the kinds one after the other. Nothing is made that the browser keeps already, so it can be stopped at any
  * time and goes on where it was.
- * @param {{ id: string, title: string, entries: { name: string, sprites: () => object[] }[] }[]} kinds
+ * @param {{ id: string, title: string, entries: { name: string, title?: string|null, sprites: () => object[] }[] }[]} kinds an entry
+ *   may know its `title` only after `sprites()`
  * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `shadowOf(sprite)`, the soft
- *   shadow the game draws below it, or null; `keep(kind, asked, show)`,
- *   a promise for `{ size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `rest()`, lets the page draw and answer;
+ *   shadow the game draws below it, or null; `keep(kind, asked, { show, about })`,
+ *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `rest()`, lets the page draw and answer;
  *   `changed(state)`, `log(text)`, `signal` and `now()`
  * @returns {Promise<object>} the state: `end` is "done", "stopped", "unable" (no network) or "full" (no storage)
  */
@@ -154,7 +162,9 @@ export async function preparePictures(
 		await rest();
 		drawn = now();
 	};
-	const note = (count, name, asked, sprite, icon, kept) => {
+	const counted = new Set(); // several things may share one picture
+	let pictureId = 0;
+	const note = (count, { name, title }, asked, sprite, kept) => {
 		if (!kept) {
 			count.failed++;
 			log(`${name}: this picture could not be enlarged`);
@@ -167,12 +177,16 @@ export async function preparePictures(
 			state.end ??= "full";
 			return;
 		}
-		count.pictures++;
-		count.bytes += kept.size;
-		if (kept.fresh) count.fresh++;
+		if (!counted.has(kept.key)) {
+			counted.add(kept.key);
+			count.pictures++;
+			count.bytes += kept.size;
+			if (kept.fresh) count.fresh++;
+		}
 		if (!kept.out) return;
 		const [, w, h, W = 2 * w, H = 2 * h] = asked;
-		state.recent.unshift({ name, rgba: kept.out, w: W, h: H, shadow: shadowOf(sprite), icon });
+		const [shadow, icon, id] = [shadowOf(sprite), count.id === "icons", pictureId++];
+		state.recent.unshift({ id, name, title, rgba: kept.out, w: W, h: H, shadow, icon });
 		state.recent.length = Math.min(state.recent.length, RECENT);
 	};
 	const finished = () => {
@@ -182,12 +196,14 @@ export async function preparePictures(
 	for (const [i, { id, entries }] of kinds.entries()) {
 		const count = state.kinds[i];
 		state.at = i;
-		for (const { name, sprites } of entries) {
+		for (const entry of entries) {
+			const { name } = entry;
 			if (finished()) break;
 			let asked = [];
 			try {
-				asked = sprites()
-					.map((sprite) => [ask(sprite, id === "icons"), sprite])
+				asked = entry
+					.sprites()
+					.map((sprite) => [ask(sprite, id !== "windows"), sprite])
 					.filter(([one]) => one);
 			} catch (error) {
 				count.failed++;
@@ -203,10 +219,11 @@ export async function preparePictures(
 				const show = now() - shown > LOOK_MS;
 				if (show) shown = now();
 				pixels += size;
-				const job = keep(id, one, show).then((kept) => {
+				const about = { name, title: entry.title ?? null, kind: id };
+				const job = keep(id, one, { show, about }).then((kept) => {
 					under.delete(job);
 					pixels -= size;
-					note(count, name, one, sprite, id === "icons", kept);
+					note(count, about, one, sprite, kept);
 					if (--left === 0) count.done++;
 					changed(state);
 				});

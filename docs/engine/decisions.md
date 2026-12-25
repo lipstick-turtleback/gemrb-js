@@ -658,3 +658,8 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   icons; the one chosen is dark for one pixel and fades over the next, which also covers what an old shadow left behind. It is made with the twin, so the browser stores nothing more and nothing has to be prepared again.
 - **2026-12-25: a filter's last pass lays the letters down itself.** Owner request, to make the filter faster at 4K. One pass less and one place for the detail in place of five samples a pixel: Snapdragon GSR 2.9 to 2.3 ms a picture at
   3840×2160, FSR 4.4 to 3.7, 5xBRZ 7.0 to 6.4, CNN-3D 3.9 to 3.0 (Apple M4). At most 0.4% of the pixels differ by more than 8 of 255, all at the edges of letters.
+- **2026-12-25: the page's own dialogs are made with Preact.** Owner's question. It was in the harness pages already, is small, and needs no build step but the esbuild there is. It draws only what lies around the
+  game: first the preparation wizard and the viewer of kept pictures. The engine stays free of it (rule 14).
+- **2026-12-25: weapons, shields and helmets on the figure are prepared, bodies are not.** Owner request, as a third batch. Only items that color all they show look the same on everyone, 380 of 819; the rest would need a picture
+  for each choice of colors ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
+- **2026-12-25: a picture with all colors has no shadow to cut out (INKSHADOW-1).** The viewer showed drawings of items as scraps of ink. Half transparent black is a shadow only where a palette makes it.

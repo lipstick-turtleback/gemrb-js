@@ -398,8 +398,9 @@ windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
   Chromium-first, ESM.
 - **Language:** plain JS ES2022 + JSDoc; Biome for lint+format (tabs, double
   quotes — `biome.json`), Prettier for Markdown.
-- **Web host:** `apps/game` — plain-canvas, engine-driven, no component
-  framework (Preact only in its harness pages). Bundled by esbuild
+- **Web host:** `apps/game` — plain-canvas, engine-driven. Preact draws its
+  harness pages and the page's own dialogs around the game (`.jsx`; so far the
+  preparation wizard and the picture viewer), never the game. Bundled by esbuild
   (`npm run build:web` → `scripts/build-web.mjs`); it has no `package.json`,
   so it is not a workspace.
 - **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
@@ -451,8 +452,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:607`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:614`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:623`,
+`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:630`).
 
 ## Doc map
 

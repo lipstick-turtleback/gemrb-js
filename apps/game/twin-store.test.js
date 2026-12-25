@@ -174,14 +174,16 @@ test("a picture is kept before anybody shows it, once, however many wait", async
 		return assert.fail("no answer");
 	};
 	const art = Array.from({ length: 300 }, (_, i) => noise(16, i + 1));
-	const answers = await Promise.all(art.map((rgba) => wait(scale.keep(false, rgba, 2, 2))));
+	const answers = await Promise.all(
+		art.map((rgba) => wait(scale.keep({ show: false }, rgba, 2, 2))),
+	);
 	assert.ok(answers.every(({ size, fresh }) => size > 0 && fresh));
 	assert.equal(
 		disk.pictures.size,
 		new Set(art.map(fingerprint)).size,
 		"more than may wait in play",
 	);
-	const again = await wait(scale.keep(false, art[0], 2, 2));
+	const again = await wait(scale.keep({ show: false }, art[0], 2, 2));
 	assert.deepEqual([again.fresh, again.pixels], [false, null]);
 	const before = made;
 	const shown = scale(art[0], 2, 2);
@@ -192,9 +194,19 @@ test("a picture is kept before anybody shows it, once, however many wait", async
 		1,
 		() => {},
 	);
-	const lost = remembering(() => () => noise(64, 1), "1", refused).keep(false, art[0], 2, 2);
+	const lost = remembering(() => () => noise(64, 1), "1", refused).keep(
+		{ show: false },
+		art[0],
+		2,
+		2,
+	);
 	assert.equal((await wait(lost)).size, 0);
-	const unable = remembering(() => () => undefined, "1", store).keep(false, noise(16, 999), 2, 2);
+	const unable = remembering(() => () => undefined, "1", store).keep(
+		{ show: false },
+		noise(16, 999),
+		2,
+		2,
+	);
 	assert.equal(await wait(unable), undefined);
 });
 

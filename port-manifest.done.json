@@ -5213,6 +5213,20 @@
 			]
 		},
 		{
+			"id": "host-prepared-pictures",
+			"source": "Browser host preparation and viewer of enlarged pictures",
+			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"status": "verified",
+			"notes": "INKSHADOW-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps.",
+			"tests": [
+				"apps/game/prepare-pictures.test.js",
+				"apps/game/prepare-figures.test.js",
+				"apps/game/prepare-wizard.test.js",
+				"apps/game/picture-shelf.test.js",
+				"apps/game/twin-store.test.js"
+			]
+		},
+		{
 			"id": "host-filter-default",
 			"source": "Browser host filter preference",
 			"target": "apps/game/shaders/index.js + apps/game/main.js + apps/game/harness/shader.js",

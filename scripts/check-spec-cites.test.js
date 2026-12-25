@@ -264,7 +264,7 @@ test("the C++ path is unchanged: an oracle extension only answers to the oracle 
 });
 
 test("a generated copy is not a cite target: dist/ is pruned from the port index", () => {
-	// The wave-14 shape: `main.js:973–979` resolved against a 272 767-line bundle while the
+	// The wave-14 shape: `main.js:989–995` resolved against a 272 767-line bundle while the
 	// page means the 2 194-line source. A bundle's line numbers are not the source's.
 	const { root, cleanup } = fixture({
 		"apps/game/main.js": 12,

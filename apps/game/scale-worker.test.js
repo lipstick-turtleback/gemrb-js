@@ -102,26 +102,35 @@ test("without its worker nothing waits for ever, and it is said once", () => {
 });
 
 test("a picture to keep is answered when it is written, and comes back only to be shown", async () => {
-	const made = { size: 7, fresh: true, pixels: Uint8Array.of(1, 2, 3, 4) };
+	const made = { key: "k", size: 7, fresh: true, pixels: Uint8Array.of(1, 2, 3, 4) };
+	const about = { name: "A", title: null, kind: "windows" };
+	const told = [];
 	let ready = false;
 	const { scaleOf, worker, turn } = pair({
-		windows: () => Object.assign(() => assert.fail(), { keep: () => () => (ready ? made : null) }),
+		windows: () =>
+			Object.assign(() => assert.fail(), {
+				keep: (options) => {
+					told.push(options.about);
+					return () => (ready ? made : null);
+				},
+			}),
 	});
 	const scale = scaleOf("windows", assert.fail);
 	const pixels = new Uint8Array(4);
-	const [quiet, shown] = [scale.keep(false, pixels, 1, 1), scale.keep(true, pixels, 1, 1)];
+	const [quiet, shown] = [false, true].map((show) => scale.keep({ show, about }, pixels, 1, 1));
 	turn();
 	ready = true;
 	turn();
-	assert.deepEqual(await quiet, { size: 7, fresh: true, out: undefined });
-	assert.deepEqual(await shown, { size: 7, fresh: true, out: made.pixels });
+	assert.deepEqual(await quiet, { key: "k", size: 7, fresh: true, out: undefined });
+	assert.deepEqual(await shown, { key: "k", size: 7, fresh: true, out: made.pixels });
+	assert.deepEqual(told, [about, about], "its name goes along");
 	assert.equal(made.pixels.length, 4, "the worker's own stays");
 	const { scaleOf: other, worker: lost } = pair({
 		windows: (log) => Object.assign(() => assert.fail(), { keep: () => () => null, log }),
 	});
-	const never = other("windows", () => {}).keep(false, pixels, 1, 1);
+	const never = other("windows", () => {}).keep({ show: false }, pixels, 1, 1);
 	lost.dispatchEvent(Object.assign(new Event("error"), { message: "lost" }));
 	assert.equal(await never, undefined, "nobody waits for ever");
-	assert.equal(await other("windows", () => {}).keep(false, pixels, 1, 1), undefined);
+	assert.equal(await other("windows", () => {}).keep({ show: false }, pixels, 1, 1), undefined);
 	assert.equal(worker.gone, undefined);
 });

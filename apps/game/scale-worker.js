@@ -6,9 +6,9 @@ import { createScaleHost } from "./scale-host.js";
 import { diskStats } from "./twin-store.js";
 import { createWindowScale } from "./window-scale.js";
 
-/** Bytes in the browser for each kind, packed. What prepare-pictures.js makes of BG2:EE takes 214 MB and 116 MB. */
+/** Bytes in the browser for each kind, packed. */
 const WINDOWS_ON_DISK = 256_000_000;
-const ICONS_ON_DISK = 128_000_000;
+const ICONS_ON_DISK = 192_000_000; // with what figures wear
 
 /** One network for everything. The kind that asks first says so when it cannot run. */
 let doubler = null;

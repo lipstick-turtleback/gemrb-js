@@ -248,6 +248,7 @@ const keptPictures = () =>
 
 async function prepare(page, url) {
 	await page.goto(`${url}/?game=/game&prepare=1`, { waitUntil: "domcontentloaded" });
+	await page.locator('[data-prepare="start"]').click({ timeout: 60_000 });
 	const play = page.locator('[data-prepare="play"]');
 	await play.waitFor({ state: "visible", timeout: 240_000 });
 	const text = (name) => page.locator(`[data-prepare="${name}"]`).textContent();

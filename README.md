@@ -35,7 +35,7 @@ _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filte
 All of this is on when you first play, and every part has its own switch in **Settings**, some of them under **GUI tweaks**. Changes take effect at once, and GemRB.js remembers them. The coloured **Foot circles** of the original are there too, off at first.
 
 - **Finer windows, icons and paperdolls** redraws windows, portraits, items, spells and the figure in the inventory at twice the size with [Anime4K](https://github.com/bloc97/Anime4K), a neural network made for drawn art. Each picture is made once on your graphics card and kept in the browser. The original shows until it is ready.
-- **Prepare finer pictures first**, on the title page, makes the windows, buttons and icons ahead in about a minute, so a slower computer has less to do while you play.
+- **Prepare finer pictures first**, on the title page, makes the windows, buttons, icons and the weapons on your figure ahead in about a minute, so a slower computer has less to do while you play.
 - **Sharp text and lines** draws letters, circles and the outlines of doors and chests at twice the detail.
 - **Outlines** puts a thin dark line around people and monsters, so that they stand out from the ground. Paperdolls and icons always have one.
 - **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.

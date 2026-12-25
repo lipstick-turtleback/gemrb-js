@@ -398,6 +398,8 @@ paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game
 - Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
 - Then the result is checked. At least 42% of it has to be exactly one color, or 70% nearly: the dark side of a stone, an egg or a potion has twenty. It may not be more than
   twice the item, and an item may not fall into crumbs. Else the picture stays as it is.
+- The drawings of item pages in the enhanced edition's own art have none. They have all colors and soft edges, and their ink is black and half transparent, so 481 of 884 lost some of it (INKSHADOW-1). Only pictures
+  with a palette are searched.
 - Of 1,672 different item pictures 1,309 have a shadow that is found, and it was 1,129 with the black rule alone; 80 scrolls among the 259 spell pictures as well. About ten thin dark things keep small gaps (an
   amulet on a dark cord, a staff). `npm run icons:shadows` draws every icon with and without its shadow; look at it after any change to these rules.
 - Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
@@ -420,7 +422,7 @@ the ground under a figure, joining colors and opacity, and what is [kept in the 
 ### Kept between visits
 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
-Window art has up to 256 MB and icons 128 MB, each in its own database (`grb-twins-…`).
+Window art has up to 256 MB, and icons with what figures wear 192 MB, each in its own database (`grb-twins-…`).
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.
@@ -429,6 +431,7 @@ Window art has up to 256 MB and icons 128 MB, each in its own database (`grb-twi
   Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.
 - Up to 16 pictures are packed side by side and written in one go, so 8,600 pictures take about 540 writes. Each stays a record of its own: 2,048 records took 253 ms one by one and
   148 ms by 16, and as packs of 16 no less (140 ms); but 60 icons out of packs took 8 to 10 ms to read, and 2 ms as single records.
+- Each has the name of its file, the name of the thing in the game, and its kind, for [the viewer](#seeing-the-kept-pictures). One made while playing gets them when it is prepared.
 - The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
 - At most 200 pictures wait to be written. Any more are made again next time.
 - When the browser refuses, the log says so once and everything is made anew on each visit.
@@ -436,20 +439,29 @@ Window art has up to 256 MB and icons 128 MB, each in its own database (`grb-twi
 ### Prepared before the game
 
 The title page's "Prepare finer pictures first" enlarges what is used often before the game begins (`apps/game/prepare-pictures.js`,
-owner request 2026-12-25). It opens the game's files, but not the game, and a dialog shows how far each kind is, what it takes and the last
-five pictures, enlarged and over their soft shadows as in the game.
+owner request 2026-12-25). It opens the game's files, but not the game. A wizard (`prepare-wizard.jsx`) goes through three pages: the player chooses the kinds and sees how much of each is there; then it shows how far each
+is, the time that is left and the last five pictures over their soft shadows; and at the end it offers the game and the kept pictures.
 
-- **Windows and buttons:** the backgrounds and buttons that the CHU files name, the side buttons (`GUI…`), the parts of the clock and the cursors. Left out are the pictures between
+- **Windows and buttons:** the backgrounds and buttons that the CHU files name, and what only the scripts name: the side buttons (`GUI…`), the boxes of numbers in the inventory, the page of keys, the sizes of the message window, the parts of the clock and the cursors. Left out are the pictures between
   chapters, which show once each, and windows that do not open here.
 - **Item and spell icons:** in both sizes of slots, 47 and 37 pixels, the large ones of descriptions, empty slots and formations.
-- **Left out:** paperdolls, armor, people and monsters. Their colours belong to each character, and there are more than a million frames. They are made during
-  play, as before.
+- **Weapons, shields and helmets** on the figure of the inventory (`prepare-figures.js`), in all sizes and for both hands. An item colors the parts it names (opcode 7, `Actor.cpp:8083–8118`) and leaves the others to
+  its wearer. So each is made up for two wearers in different colors, and prepared if it looks the same on both: 380 items are, and 439 show a color of the wearer.
+- **Left out:** those 439, bodies, armor, people and monsters. Their colors belong to each character, so there is no full set. The figure's are made when first seen.
 
-Each picture gets the very name the game asks for later, because both take it from `requestFor` in `fine-frames.js`. A second run only looks and takes about 20 seconds, so it may be stopped and gone on
+Each picture gets the very name the game asks for later, because both take it from `requestFor` in `fine-frames.js`. Nothing is made twice, so it may be stopped and gone on
 with at any time. The worker writes a picture before it answers, so none is lost to the limit of 200 waiting ones, and only about 1.6 million pixels are under way at once.
 
-On an Apple M4 all pictures, about 8,600, took 75 seconds and 333 MB. The inventory, record, both spell books, journal, map and options then opened in Full HD without one new window, button or icon; only the hero's portrait and
-paperdoll were made (`npm run probe -- made full-packs`).
+On an Apple M4 all pictures, 8,881, took 89 seconds and 334 MB. The inventory, record, both spell books, journal, map and options then open in Full HD without one new window, button or icon; only portraits, bodies and what shows
+colors of its wearer are made (`npm run probe -- made full-packs`).
+
+### Seeing the kept pictures
+
+"See your finer pictures" on the title page, and the wizard's last page, open a viewer (`picture-viewer.jsx`, `picture-shelf.js`; owner request 2026-12-25) for all that the browser keeps, also what was made while playing. It finds a
+picture by the name of its thing or file, or by kind, and shows it large with its size. A picture is read when its tile comes into view, and 120 tiles are added at a time. "Delete all…" asks once more, then empties
+both databases.
+
+Both dialogs are made with Preact, as the first parts of the page outside of the game. The engine knows nothing of them.
 
 ### First opening
 

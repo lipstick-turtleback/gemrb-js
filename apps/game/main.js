@@ -227,8 +227,11 @@ import {
 	showRefusal,
 } from "./page-chrome.js";
 import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
-import { openPrepareDialog } from "./prepare-dialog.js";
+import { openShelf, totals } from "./picture-shelf.js";
+import { openPictureViewer } from "./picture-viewer.jsx";
+import { count, megabytes } from "./prepare-dialog.js";
 import { prepareGame } from "./prepare-game.js";
+import { openPrepareWizard } from "./prepare-wizard.jsx";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
@@ -501,20 +504,33 @@ async function startOver(to, source, { label = "", again = false, quit = false }
 
 /** Set by the title page's button: the next game that opens enlarges its pictures and does not begin. */
 let preparing = opens && new URLSearchParams(location.search).get("prepare") === "1";
-async function preparePicturesOf(eng, label, source) {
-	const stopped = new AbortController();
-	const dialog = openPrepareDialog(document.getElementById("prepare-dialog"), {
-		stop: () => stopped.abort(),
-		close: (play) => startOver(play ? "game" : "welcome", source, { label, quit: !play }),
+/** What the browser keeps already; null when it refuses. */
+const shelfOfPictures = () =>
+	openShelf().catch((error) => {
+		mainLogger.warning("Pictures", "The kept pictures cannot be read: {}", error?.message ?? error);
+		return null;
 	});
-	const { end } = await prepareGame(eng, video, {
-		signal: stopped.signal,
-		changed: dialog.changed,
-	}).catch((error) => {
+async function showPictures() {
+	const shelf = await shelfOfPictures();
+	if (shelf) openPictureViewer(document.getElementById("pictures-dialog"), shelf);
+	else setStatus("The kept pictures cannot be read.");
+}
+async function preparePicturesOf(eng, label, source) {
+	const { kinds, run } = prepareGame(eng, video);
+	const kept = totals((await shelfOfPictures())?.entries ?? []);
+	const wizard = openPrepareWizard(
+		document.getElementById("prepare-dialog"),
+		kinds.map((kind) => ({ ...kind, ready: kept.get(kind.id) })),
+		{
+			close: (play) => startOver(play ? "game" : "welcome", source, { label, quit: !play }),
+			look: showPictures,
+		},
+	);
+	const { end } = await run(await wizard.chosen, wizard).catch((error) => {
 		mainLogger.error("Prepare", "Preparing pictures failed: {}", error?.stack ?? error);
 		return { end: "failed" };
 	});
-	dialog.end(end);
+	wizard.end(end);
 }
 
 async function boot(gameFilesystem, label, source = {}) {
@@ -2552,6 +2568,15 @@ function offerResume(label, open, source) {
 }
 
 /** The button under the choices. The game played last is the one it is for; without any the player picks a folder. */
+const picturesButton = document.getElementById("pictures");
+picturesButton.onclick = showPictures;
+void shelfOfPictures().then((shelf) => {
+	if (!shelf?.entries.length) return;
+	const bytes = shelf.entries.reduce((sum, { size }) => sum + size, 0);
+	picturesButton.querySelector("small").textContent =
+		`${count(shelf.entries.length)} windows, icons and other art, ${megabytes(bytes)} in this browser`;
+	picturesButton.hidden = false;
+});
 const prepareButton = document.getElementById("prepare");
 prepareButton.hidden = !("showDirectoryPicker" in window);
 prepareButton.onclick = () => {

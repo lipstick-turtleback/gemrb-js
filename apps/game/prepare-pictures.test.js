@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
-import { asShown, openPrepareDialog, summary } from "./prepare-dialog.js";
+import { asShown, summary, timeLeft } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";
 import { icons, preparePictures, RECENT, windowArt } from "./prepare-pictures.js";
 
@@ -55,14 +55,16 @@ test("each window's background comes once and first, then the buttons, also thos
 	const art = windowArt({
 		packs: ["A", "B", "LOST"],
 		buttons: ["GUIBUT", "CURSORS"],
+		backgrounds: ["BACK", "STATS"],
 		readChu: (name) => packs[name] ?? null,
-		background: (name) => (name === "BACK" ? "picture" : null),
+		background: (name) => (name === "BACK" || name === "STATS" ? "picture" : null),
 		frames: (name) => [`${name} 0`, `${name} 1`],
 	});
 	assert.deepEqual(
 		art.map(({ name, sprites }) => [name, sprites()]),
 		[
 			["BACK", ["picture"]],
+			["STATS", ["picture"]],
 			["GUIBUT", ["GUIBUT 0", "GUIBUT 1"]],
 			["CURSORS", ["CURSORS 0", "CURSORS 1"]],
 		],
@@ -73,12 +75,13 @@ test("an icon comes in both sizes of slots, once however many things share it, a
 	const freed = [];
 	const things = {
 		SWORD: {
+			getItemName: () => 7,
 			ItemIcon: "ISW",
 			DescriptionIcon: "",
 			extHeaders: [{ UseIcon: "ISW" }, { UseIcon: "IUSE" }],
 		},
-		COPY: { ItemIcon: "isw", DescriptionIcon: "", extHeaders: [] },
-		SPELL: { SpellbookIcon: "SBOOK", ext_headers: [{ memorisedIcon: "SMEM" }] },
+		COPY: { getItemName: () => 8, ItemIcon: "isw", DescriptionIcon: "", extHeaders: [] },
+		SPELL: { SpellName: 9, SpellbookIcon: "SBOOK", ext_headers: [{ memorisedIcon: "SMEM" }] },
 	};
 	const list = icons({
 		slots: ["CDIAL"],
@@ -88,12 +91,13 @@ test("an icon comes in both sizes of slots, once however many things share it, a
 		freeItem: (_, name) => freed.push(name),
 		getSpell: (name) => things[name] ?? null,
 		freeSpell: (_, name) => freed.push(name),
+		titleOf: (strref) => `text ${strref}`,
 		frame: (ref, n) => (n < 1 ? ref : null),
 		fit: (icon, size) => `${icon} ${size}`,
 		frames: (ref) => [0, 1, 2, 3, 4].map((n) => `${ref} ${n}`),
 	});
 	assert.deepEqual(
-		list.map(({ sprites }) => sprites()),
+		list.map((entry) => entry.sprites()),
 		[
 			["CDIAL 0", "CDIAL 1", "CDIAL 2", "CDIAL 3", "CDIAL 4"],
 			["ISW 47", "ISW 37", "IUSE 47", "IUSE 37"],
@@ -103,6 +107,11 @@ test("an icon comes in both sizes of slots, once however many things share it, a
 		],
 	);
 	assert.deepEqual(freed, ["SWORD", "COPY", "SPELL"]);
+	assert.deepEqual(
+		list.map(({ title }) => title),
+		[undefined, "text 7", "text 8", null, "text 9"],
+		"known once a thing is read",
+	);
 });
 
 test("a prepared icon has the very name the game asks for when it draws it", () => {
@@ -131,8 +140,9 @@ test("a prepared icon has the very name the game asks for when it draws it", () 
 
 test("it works through all kinds, counts them, and shows the last few", async () => {
 	const kept = {
-		a: { size: 100, fresh: true, out: new Uint8Array(16) },
-		b: { size: 50, fresh: false },
+		a: { key: "a", size: 100, fresh: true, out: new Uint8Array(16) },
+		b: { key: "b", size: 50, fresh: false },
+		d: { key: "c", size: 1, fresh: false }, // the same picture as c
 	};
 	let time = 0;
 	const state = await preparePictures(
@@ -140,9 +150,10 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 		services({
 			ask: (name) => [new Uint8Array(4), 1, 1, name],
 			shadowOf: (name) => `below ${name}`,
-			keep: async (_, [, , , name], show) => {
+			keep: async (kind, [, , , name], { show, about }) => {
 				assert.ok(show);
-				return kept[name] ?? { size: 1, fresh: true, out: new Uint8Array(16) };
+				assert.deepEqual(about, { name, title: null, kind });
+				return kept[name] ?? { key: name, size: 1, fresh: true, out: new Uint8Array(16) };
 			},
 			now: () => (time += 400),
 		}),
@@ -159,7 +170,7 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 		]),
 		[
 			[2, 2, 2, 1, 0, 150],
-			[7, 7, 7, 7, 0, 7],
+			[7, 7, 6, 6, 0, 6], // one that two things share counts once
 		],
 	);
 	assert.deepEqual(
@@ -168,7 +179,7 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 	);
 	assert.equal(state.recent.length, RECENT);
 	assert.equal(state.recent[0].shadow, "below i");
-	assert.match(summary(state).text, /^9 of 9 done, 0 to go · 9 pictures, 0\.0 MB$/);
+	assert.match(summary(state).text, /^9 of 9 done, 0 to go · 8 pictures, 0\.0 MB$/);
 	assert.equal(summary(state).part, 1);
 });
 
@@ -204,7 +215,7 @@ test("stop ends it after the pictures under way; the rest is for the next time",
 			signal: stop.signal,
 			keep: async () => {
 				if (++made === 5) stop.abort();
-				return { size: 1, fresh: true };
+				return { key: made, size: 1, fresh: true };
 			},
 		}),
 	);
@@ -237,36 +248,6 @@ test("a broken file is logged and left out", async () => {
 	assert.deepEqual(said, ["BAD: no such cycle"]);
 });
 
-/** As much of a page as the dialog needs. */
-function page() {
-	const node = (tag) => ({
-		tag,
-		children: [],
-		append(...more) {
-			this.children.push(...more);
-		},
-		replaceChildren(...more) {
-			this.children = more;
-		},
-		focus() {
-			this.focused = true;
-		},
-		getContext: () => ({ putImageData() {} }),
-	});
-	const parts = new Map();
-	const dialog = node("dialog");
-	dialog.ownerDocument = { createElement: node };
-	dialog.querySelector = (which) => {
-		const name = /"(.+)"/.exec(which)[1];
-		if (!parts.has(name)) parts.set(name, node(name));
-		return parts.get(name);
-	};
-	dialog.showModal = () => {
-		dialog.shown = true;
-	};
-	return { dialog, part: (name) => dialog.querySelector(`[data-prepare="${name}"]`) };
-}
-
 test("a tile shows the enlarged picture over its soft shadow", () => {
 	const rgba = Uint8Array.of(200, 100, 50, 255, 0, 0, 0, 0);
 	const soft = new Uint8Array(4 * 3 * 4); // one pixel wider on each side
@@ -297,45 +278,13 @@ test("a tile shows the dark line of an icon, which fades out around it", () => {
 	assert.equal(page.w, 400, "a large picture has none");
 });
 
-test("the dialog tells how far it is, stops once, and then offers the game", () => {
-	const { dialog, part } = page();
-	const [stops, closes, draws] = [[], [], []];
-	const open = openPrepareDialog(
-		dialog,
-		{ stop: () => stops.push(1), close: (play) => closes.push(play) },
-		(draw) => draws.push(draw),
-	);
-	assert.ok(dialog.shown && part("play").hidden);
-	const kind = {
-		id: "windows",
-		title: "Windows",
-		total: 4,
-		done: 1,
-		pictures: 1,
-		failed: 1,
-		bytes: 2e6,
-	};
-	const state = {
-		kinds: [kind, { ...kind, id: "icons", total: 0, done: 0, bytes: 0, failed: 0 }],
-		recent: [],
-	};
-	open.changed(state);
-	open.changed(state);
-	assert.equal(draws.length, 1, "once for each picture of the screen");
-	draws.pop()();
-	assert.equal(part("total").textContent, "1 of 4 done, 3 to go · 2 pictures, 2.0 MB");
-	assert.equal(part("bar").value, 0.625, "each kind counts the same");
-	const [, figures, bar] = part("kinds").children[0].children;
-	assert.deepEqual([figures.textContent, bar.value], ["1 of 4 · 2.0 MB, 1 left out", 0.25]);
-	let kept = false;
-	dialog.oncancel({ preventDefault: () => (kept = true) });
-	assert.ok(kept && part("stop").disabled, "Escape stops and does not close");
-	assert.deepEqual([stops.length, closes.length], [1, 0]);
-	open.end("stopped");
-	assert.equal(part("title").textContent, "Stopped");
-	assert.ok(part("play").focused && !part("play").hidden && !part("stop").disabled);
-	part("play").onclick();
-	part("stop").onclick();
-	assert.deepEqual(closes, [true, false]);
-	for (const end of ["done", "unable", "full", "failed"]) open.end(end);
+test("the time that is left is said in round numbers, and not before it can be known", () => {
+	const at = (seconds, part) => timeLeft(seconds * 1000, part);
+	assert.match(at(2, 0.5), /^Working out/);
+	assert.match(at(10, 0), /^Working out/);
+	assert.equal(at(10, 0.5), "About 10 seconds to go");
+	assert.equal(at(30, 0.5), "About 30 seconds to go");
+	assert.equal(at(30, 0.33), "About 1 minute to go");
+	assert.equal(at(60, 0.3), "About 2 minutes to go");
+	assert.match(at(60, 1), /^Writing/);
 });

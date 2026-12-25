@@ -100,6 +100,15 @@ function stage({ rows = ITEM, iconScale = () => () => null } = {}) {
 	return { video, drawn, made, Button, sprite, shadows, iconScale };
 }
 
+test("a drawing with colors of its own keeps its ink, which is black and half transparent", () => {
+	const ink = Uint8Array.from({ length: 30 * 30 * 4 }, (_, i) =>
+		i % 4 === 3 ? (i >> 4) % 200 : 0,
+	);
+	assert.ok(findShadow(ink, 30, 30), "in a picture with a palette it would be a shadow");
+	const drawing = new Sprite2D(new Region(0, 0, 30, 30), ink, PixelFormat.rgba32Bit());
+	assert.equal(createIconShadows({}, contentName).of(drawing), null);
+});
+
 test("the thing keeps its place and colors, and the shadow comes back with soft edges", () => {
 	const { sprite, shadows, made } = stage();
 	const { clean, soft } = shadows.of(sprite(5));

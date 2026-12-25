@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T23:20Z · Drawings that lost their ink
+
+| ID          | Sev | Subsystem · port location                             | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | --- | ----------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INKSHADOW-1 | P3  | host · `apps/game/icon-shadow.js` `createIconShadows` | n/a (host addition) | The finder of shadows took black, half transparent ink for the shadow of a figure. Of the 884 drawings of item pages with all colors, 481 lost some of it and 86 about half or more, such as Acid Arrow and Carsomyr. Found with the viewer of kept pictures. **Fixed**: only pictures with a palette are searched, pinned by `icon-shadow.test.js`. |
+
 ## 2026-12-25T21:10Z · Two false alarms in the log
 
 | ID            | Sev | Subsystem · port location                                   | Oracle                            | Finding                                                                                                                                                                                                                                                                               |

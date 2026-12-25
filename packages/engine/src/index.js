@@ -74,6 +74,7 @@ export {
 	CharAnimations,
 	CycleOffset,
 	CyclePrefix,
+	getPaperdollImages,
 	PaletteType,
 	PSTCode,
 	RangedType,
