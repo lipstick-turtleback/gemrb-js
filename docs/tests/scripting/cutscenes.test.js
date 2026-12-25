@@ -15,16 +15,24 @@ import {
 import {
 	Actor,
 	GameScript,
+	Point,
 	Region,
 	Scriptable,
 	ScriptableType,
 	ScriptRuntime,
 } from "../../../packages/engine/src/index.js";
 
+const someone = (name) => ({
+	name,
+	objectFields: [],
+	objectFilters: [],
+	objectRect: new Region(0, 0, 0, 0),
+});
 const action = (actionID, selector = null) => ({
 	actionID,
 	flags: 0,
-	objects: [null, selector, null],
+	objects: [null, selector && someone(selector), null],
+	pointParameter: new Point(0, 0),
 });
 const response = (weight, ...actions) => ({ weight, actions });
 const block = (triggerID, ...responses) => ({
@@ -50,7 +58,7 @@ test("default routing skips unresolved and empty blocks, selects the first respo
 		matching: {
 			getScriptableFromObject: (source, selector) => {
 				assert.equal(source === sender, true);
-				return { a, b }[selector] ?? null;
+				return { a, b }[selector?.name] ?? null;
 			},
 		},
 		setCutSceneRunner: (target) => runners.push(target === a ? "a" : "b"),
@@ -137,8 +145,8 @@ test("a non-actor wrapper changes the next lookup on the same response", () => {
 	const runtime = new ScriptRuntime({
 		matching: {
 			getScriptableFromObject: (_, selector) => {
-				selectors.push(selector);
-				return selector === "area" ? area : sender;
+				selectors.push(selector?.name ?? null);
+				return selector?.name === "area" ? area : sender;
 			},
 		},
 		generateAction: (text) => action(text === "SetInterrupt(FALSE)" ? 7 : 8),

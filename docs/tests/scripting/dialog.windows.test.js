@@ -25,11 +25,18 @@ import {
 	DialogHandler,
 	GFFlags,
 	Journal,
+	Point,
 	Region,
 	ScriptRuntime,
 	setBits,
 } from "../../../packages/engine/src/index.js";
 
+const queuedAction = (actionID) => ({
+	actionID,
+	flags: 0,
+	objects: [null, null, null],
+	pointParameter: new Point(0, 0),
+});
 const reply = (Flags, textStrRef = 0xffffffff, condition = null, actions = []) => ({
 	Flags,
 	textStrRef,
@@ -201,7 +208,7 @@ test("an unbreakable dialog refuses EndDialog(true) but a plain end still closes
 
 test("a final reply with actions queues interrupt(F) … reallow … interrupt(T), then postpones and ends", () => {
 	const { handler, queued, flags, flagCalls, trace } = open([
-		reply(0x18, 0xffffffff, null, [{ actionID: 41 }, { actionID: 42 }]),
+		reply(0x18, 0xffffffff, null, [queuedAction(41), queuedAction(42)]),
 	]);
 	assert.equal(handler.dialogChoose(0), false);
 	assert.deepEqual(queued, [
@@ -223,7 +230,7 @@ test("a final reply with actions queues interrupt(F) … reallow … interrupt(T
 });
 
 test("TR_IMMEDIATE drops BreakInstants; TR_JOURNAL gates the write", () => {
-	const immediate = open([reply(0x18 | 0x200, 0xffffffff, null, [{ actionID: 41 }])]);
+	const immediate = open([reply(0x18 | 0x200, 0xffffffff, null, [queuedAction(41)])]);
 	immediate.handler.dialogChoose(0);
 	assert.deepEqual(immediate.queued, ["SetInterrupt(FALSE)", "action#41", "SetInterrupt(TRUE)"]);
 

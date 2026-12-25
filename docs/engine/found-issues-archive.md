@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T01:10Z · Creatures shared one action
+
+Found through an error line of the release check, in 10 of its fights. Method: the action, its state and the stack at the moment of the
+line, in the fight of Comet; then every place of the engine that writes to the parameters of a running action (28).
+
+| ID             | Sev | Subsystem · port location                                                                 | Oracle                                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------- | --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SHAREDACTION-1 | P2  | scripts · `GameScript.js` `executeResponse`, `DialogHandler.js`, `GSUtils.js` `ownAction` | `GameScript.cpp:2156–2165`, `GSUtils.cpp:2266`, `Actions.cpp:6097` | Port deviation (rule 25): the queued action was the one in the cached script, so creatures with one script overwrote each other's progress and spells were lost; a counted action kept its used-up count for the next run. Each queued action is now a copy. Test `creatures with one script each get their own action, and the script keeps its values`; the fight of Comet runs without the line. |
+
 ## 2026-12-24T23:10Z · Light multiplied by itself
 
 Found in the strip of Sphere of Chaos: hard-edged red and white where the art is soft. Method: the art blended by hand over the same

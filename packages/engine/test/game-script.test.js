@@ -68,6 +68,11 @@ const makeAction = (actionID, flags = 0, objects = [null, null, null]) => ({
 	pointParameter: new Point(4, 5),
 	int0Parameter: 12,
 });
+const anyone = () => ({
+	objectFields: [],
+	objectFilters: [],
+	objectRect: new Region(0, 0, 0, 0),
+});
 const trigger = (triggerID, flags = 0) => ({ triggerID, flags });
 const response = (...actions) => ({ actions });
 const weighted = (weight, actionID) => ({ weight, actions: [makeAction(actionID)] });
@@ -322,6 +327,25 @@ test("response flow honors last-action Continue and the IWD2 instant rule with a
 		);
 		assert.equal(runtime.executeResponse(response(makeAction(3), makeAction(1)), sender), 0);
 	}
+});
+
+test("creatures with one script each get their own action, and the script keeps its values (SHAREDACTION-1)", () => {
+	const runtime = new ScriptRuntime({ actions: {}, actionFlags: {} });
+	const scripted = makeAction(31);
+	scripted.int0Parameter = 3;
+	scripted.flags = 4;
+	const kept = structuredClone({ int0: scripted.int0Parameter, int2: scripted.int2Parameter });
+	const [first, second] = [area(), area()];
+	for (const sender of [first, second]) runtime.executeResponse(response(scripted), sender);
+	const [one, two] = [first.popNextAction(), second.popNextAction()];
+	assert.equal(one.flags, 4, "the flags of the parsed script stay");
+	one.int0Parameter--;
+	one.int2Parameter = 1;
+	assert.equal(two.int0Parameter, 3);
+	assert.equal(two.int2Parameter, kept.int2);
+	assert.deepEqual({ int0: scripted.int0Parameter, int2: scripted.int2Parameter }, kept);
+	runtime.executeResponse(response(scripted), first);
+	assert.equal(first.popNextAction().int0Parameter, 3, "the next run starts anew");
 });
 
 test("GameScript update draws once and carries Continue into the next script slot", () => {
@@ -665,7 +689,7 @@ test("cutscene runs first response on the resolved runner, or evaluates normal c
 		matching: { getScriptableFromObject: (_sender, object) => (object ? runner : null) },
 		setCutSceneRunner: (target) => runners.push(target),
 	});
-	const cutscene = block(1, makeAction(4, 0, [null, {}, null]), makeAction(5));
+	const cutscene = block(1, makeAction(4, 0, [null, anyone(), null]), makeAction(5));
 	cutscene.responseSet.responses.push(weighted(255, 6));
 	const conditional = block(2, makeAction(9));
 	const script = new GameScript(

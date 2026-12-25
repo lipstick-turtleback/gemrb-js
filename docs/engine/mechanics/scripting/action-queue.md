@@ -52,6 +52,14 @@ GemRB `core/GameScript/GameScript.cpp:2095–2173`, `core/Scriptable/Scriptable.
 4. AddAction rejects a null argument with a warning. Set IF_ACTIVE, clear IF_IDLE when START_ACTIVE and substitute the slot number for SCRIPTLEVEL. Peek at the queue front. Allow instant insertion only if there is an area, no current action and either no queued action or RULES_3ED with an override selector in the first queued record’s object slot zero.
 5. Under those conditions, select DLG_INSTANT when in dialogue and SCR_INSTANT otherwise. If selected, install the action as current, execute immediately and return. Otherwise append it. WaitCounter is absent from this test. AddActionInFront instead warns on null, sets IF_ACTIVE and prepends directly. It skips instant dispatch, idle clearing and slot substitution.
 
+**Each creature gets its own action (SHAREDACTION-1).** Port deviation (rule 25). Upstream queues the
+action of the cached script itself (`GameScript.cpp:2156–2165`), so every creature with that script,
+and every later run, holds the same record. Actions keep their progress in it: a cast its start in
+the third number (`GSUtils.cpp:2266`, `:2295`), `RandomTurn` its count (`Actions.cpp:6097`), the walk to
+a container its tries (`Actions.cpp:5819–5833`). Two orc priests with one script therefore lost a spell
+whenever one began while the other waited for its aura ("lost target somewhere"), and a count that had
+run out stayed at its end. The port queues a copy (`ownAction`) from scripts and from dialog replies.
+
 **There is no queue maximum.** `AddAction` ends in `actionQueue.push_back` (`Scriptable.cpp:410`)
 and `AddActionInFront` in `push_front` (`:420`); neither tests a length, and no other member
 grows or trims the deque, so a script can enqueue without bound and the only limit on how

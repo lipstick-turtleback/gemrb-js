@@ -37,7 +37,12 @@ import {
 } from "../src/plugins/DLGImporter/DLGImporter.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
-const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] });
+const action = (actionID) => ({
+	actionID,
+	flags: 0,
+	objects: [null, null, null],
+	pointParameter: new Point(0, 0),
+});
 const transition = (overrides = {}) => ({
 	Flags: 0,
 	textStrRef: ieStrRef.INVALID,
@@ -294,7 +299,8 @@ test("final transitions drain prior work, queue dialogue actions, write the jour
 		target.actionQueue.map((a) => a.actionID),
 		[1, 2, 8, 3],
 	);
-	assert.ok(payload.flags & ACF_REALLOW_SCRIPTS);
+	assert.ok(target.actionQueue[2].flags & ACF_REALLOW_SCRIPTS);
+	assert.equal(payload.flags, 0, "the cached dialog stays as it was (SHAREDACTION-1)");
 	assert.ok(events.some((e) => e.type === "prior"));
 	assert.ok(events.some((e) => e.reply && e.strRef === 0 && e.allowZero));
 	assert.equal(handler.dlg, null);

@@ -784,6 +784,19 @@ export function paramCopy(action) {
 	});
 }
 
+/**
+ * Port deviation (rule 25; SHAREDACTION-1): upstream queues the action of the cached script itself
+ * (GameScript.cpp:2156–2165), so all creatures with one script share it. Actions keep their progress in
+ * their parameters (a cast its start in int2, GSUtils.cpp:2266; RandomTurn its count in int0,
+ * Actions.cpp:6097), so one creature's progress became another's, and stayed for the next run.
+ * Each queued action is a copy of its own, with the flags of the parsed script.
+ */
+export function ownAction(action) {
+	const copy = paramCopy(action);
+	copy.flags = action.flags ?? 0;
+	return copy;
+}
+
 /** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested (gsutils-cores.test.js). */
 export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
 	if (!effect) return null;
