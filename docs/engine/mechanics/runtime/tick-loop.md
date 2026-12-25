@@ -28,7 +28,9 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
    (`:1041–1043`). Upstream relies on every pass clearing what it handled. The port stops the
    drain after a pass that changes neither `QuitFlag` nor the suspended load, logs an ERROR, and
    retries on the next frame, so an unhandled bit cannot freeze the host without a word
-   (rule-21 bound, UE-LOOP-1, r2186).
+   (rule-21 bound, UE-LOOP-1, r2186). A script may ask for another one while it loads, as the pages of the
+   character creation with nothing to choose do. All of them run in the same frame, as upstream; one that comes round
+   again waits for the next frame (SCRIPTCHAIN-1).
 3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
    `HandleGUIBehaviour(gamectrl)` on every gamectrl frame regardless of
    `EventFlag` (`:1045–1051`).

@@ -8,6 +8,13 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T21:10Z · Two false alarms in the log
+
+| ID            | Sev | Subsystem · port location                                   | Oracle                            | Finding                                                                                                                                                                                                                                                                               |
+| ------------- | --- | ----------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VOICELOG-1    | P5  | text · `packages/engine/src/boot.js` `createTlkStringCache` | n/a (port addition: the log line) | Each voice line without words, such as the grunts of ruffians, was logged as a missing text. BG2:EE has 1,545 of them, so the line hid the entries that are really empty. **Fixed**, pinned by `wave17-tlk-memo-bound.test.js`.                                                       |
+| SCRIPTCHAIN-1 | P4  | runtime · `core/Interface.js` `mainLoopFrame`               | `Interface.cpp:1040–1043`         | A page of the character creation with nothing to choose asks for the next script while it loads. The bound of UE-LOOP-1 took that for a pass without progress: it logged an error and drew one frame without a window in between. **Fixed**, pinned by `interface-mainframe.test.js`. |
+
 ## 2026-12-25T17:36Z · Pictures that came late at the start of a fight
 
 | ID          | Sev | Subsystem · port location                                                                                                      | Oracle                                                       | Finding                                                                                                                                                                                                                                          | Status                                                                                                       |

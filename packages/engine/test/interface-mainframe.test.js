@@ -120,6 +120,34 @@ test("r1740 S1-18: the timer sweep uses the previous frame's sample, not a fresh
 	timer.invalidate();
 });
 
+test("SCRIPTCHAIN-1: scripts that hand on while they load all run in one frame (Interface.cpp:1040–1043)", {
+	timeout: 5000,
+}, () => {
+	const next = { Skills: "Proficiencies", Proficiencies: "Name" };
+	const run = (first, chain) => {
+		const loaded = [];
+		const guiscript = {
+			loadScript() {},
+			runFunction(name) {
+				loaded.push(name);
+				if (chain[name]) setNextScript(chain[name]);
+			},
+		};
+		setQuitFlag(QuitFlags.NORMAL); // an earlier test leaves KILL
+		setNextScript(first);
+		try {
+			mainLoopFrame({ flagsSeams: { guiscript } });
+			return [loaded, getQuitFlag()];
+		} finally {
+			setQuitFlag(QuitFlags.NORMAL);
+		}
+	};
+	assert.deepEqual(run("Skills", next), [["Skills", "Proficiencies", "Name"], QuitFlags.NORMAL]);
+	// two that ask for each other would hold upstream for ever; here the next frame goes on
+	assert.deepEqual(run("A", { A: "B", B: "A" }), [["A", "B"], QuitFlags.CHANGESCRIPT]);
+	assert.deepEqual(run("A", { A: "A" }), [["A"], QuitFlags.CHANGESCRIPT]);
+});
+
 test("UE-LOOP-1: a HandleFlags pass that clears nothing ends the drain with a log", {
 	timeout: 5000,
 }, () => {

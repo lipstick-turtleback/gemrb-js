@@ -8,7 +8,7 @@
 // different law).
 //
 // TT30-5: `Interface.cpp:1532` builds the tooltip background only `if (!tooltipBG.IsEmpty() &&
-// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2848`) and the fog renderer
+// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2849`) and the fog renderer
 // (`:3056`) already follow. The port ignored the flag: latent, since no shipped caller sets it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

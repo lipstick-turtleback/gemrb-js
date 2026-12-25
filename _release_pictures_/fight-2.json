@@ -99,27 +99,7 @@
 				"w": 64,
 				"h": 14
 			}
-		},
-		{
-			"window": "GUIW10 12",
-			"kind": "covers another",
-			"id": 1,
-			"type": "TextArea",
-			"frame": {
-				"x": 13,
-				"y": 9,
-				"w": 790,
-				"h": 115
-			},
-			"other": 2,
-			"by": {
-				"w": 16,
-				"h": 111
-			}
 		}
 	],
-	"log": [
-		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!",
-		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)"
-	]
+	"log": ["warning: [state:Actor] Unhandled SPL type 0, using average casting level!"]
 }

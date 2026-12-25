@@ -1361,7 +1361,8 @@ export function createTlkStringCache(
 			if (entry) remember(entryFlags, strref, entry.flags);
 			text = t.getStringSync(strref) ?? "";
 		}
-		if (!text && strref > 0 && strref < 0xffffffff) {
+		// a voice line without words, such as a grunt, misses nothing (BG2:EE has 1,545)
+		if (!text && !soundRef && strref > 0 && strref < 0xffffffff) {
 			logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
 		}
 		remember(strings, strref, text);
@@ -1433,7 +1434,7 @@ export function createTlkStringCache(
 		let text = "";
 		const t = loadAltTlk();
 		if (t) text = t.getStringSync(strref) ?? "";
-		if (!text && strref > 0 && strref < 0xffffffff) {
+		if (!text && strref > 0 && strref < 0xffffffff && !t?.getEntrySync(strref)?.soundRef) {
 			logger.warning("TLK", "missing text strref {} (dialogf.tlk)", strref);
 		}
 		remember(altStrings, strref, text);
@@ -3902,7 +3903,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3699), so the seam resolves through the same
+		// is built after this factory (boot.js:3700), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -9030,7 +9031,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2848`, `boot.js:3057`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2849`, `boot.js:3058`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

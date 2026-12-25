@@ -110,7 +110,7 @@ test("r1963 the three IWD summon opcodes are registered once, with their upstrea
 
 test("r1963 every IWD2 effects.ids name resolves to a handler somewhere", () => {
 	// The boot installs the FX, IWD and PST tables into one registry and then resolves names from
-	// the game's effects.ids (boot.js:4662–4671). Measured here over the three builders, so a
+	// the game's effects.ids (boot.js:4663–4672). Measured here over the three builders, so a
 	// future rename in one of them cannot silently orphan an opcode the game ships.
 	const have = new Set(descs().map((d) => d.name.toUpperCase()));
 	const missing = IWD2_EFFECT_NAMES.filter((n) => !have.has(n.toUpperCase()));
