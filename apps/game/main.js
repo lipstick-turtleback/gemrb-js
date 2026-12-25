@@ -1,4 +1,4 @@
-// GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
+// GemRB.js boot host (docs/engine/mechanics/runtime/boot-order.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area — the ENGINE draws it.
 // Movies play through the web movie factory (`createWebMovieFactory`) and audio through
 // `createSDLAudio` (:360); the silent device is `NullSound`, not this host. Actors draw through

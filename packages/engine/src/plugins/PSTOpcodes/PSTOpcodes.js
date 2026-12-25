@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 57% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

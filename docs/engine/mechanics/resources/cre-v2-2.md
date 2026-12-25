@@ -3,7 +3,7 @@
 [Offset chain + decode test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [Every row against the oracle's read stream](../../../tests/resources/cre-v2-2.strides.test.js) · [Slot-count law](../../../tests/resources/cre-v2-2.inventory.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
 
 **Status: 2a (this spec), 2b (the reader) and 2c (the writer) are done, but unverified against real IWD2 files: no install is available.** Phase 7 item 2
-splits into three sub-items (see [`../remaining-parts-plan.md`](../../remaining-parts-plan.md) §10):
+splits into three sub-items (see [the older plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/remaining-parts-plan.md) §10):
 2a this document, 2b the reader (stat block + section tables + `importCreature` wiring), 2c the
 writer. §6 describes the port's reader and §7 its writer.
 

@@ -1,4 +1,4 @@
-// Boot spell pins (docs/engine/plans/boot-plan.md "spellcasting"): the ported cast
+// Boot spell pins (docs/engine/mechanics/runtime/boot-order.md "spellcasting"): the ported cast
 // chain (Spell action → castSpell → spellCast → projectile → payload) driven on
 // the real demo disc — Magic Missile damages and depletes, Bless buffs the party
 // through an area projectile, and the chargen spellbook/slots are rule-derived.

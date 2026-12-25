@@ -145,7 +145,7 @@ running game's objects in place, all or none (`Interface.cpp:2507–2519`). The 
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
 a quick-load with no restart — meets the refusal. Ledger BO-7.
 
-The one genuine platform constraint is unchanged ([boot-plan.md](../../plans/boot-plan.md)
+The one genuine platform constraint is unchanged ([older boot plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be
 prefetched before the synchronous `ChangeMap`. That is the **only** reason the
 host may sit between `QF_ENTERGAME` and the map: it is a resource-readiness seam,

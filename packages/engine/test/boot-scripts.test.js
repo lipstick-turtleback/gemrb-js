@@ -1,4 +1,4 @@
-// Boot script/AI pins (docs/engine/plans/boot-plan.md "creature AI / scripts"): the BCS
+// Boot script/AI pins (docs/engine/mechanics/runtime/boot-order.md "creature AI / scripts"): the BCS
 // pipeline end-to-end on the real demo disc — CRE script slots + combat stats +
 // items import, area script attachment, and authored creature AI that attacks the
 // party WITHOUT any host command (the interim retaliate-AI is not involved).

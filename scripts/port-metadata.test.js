@@ -163,13 +163,11 @@ test("the open-findings line's severity buckets sum to its row count", () => {
 	);
 });
 
-test("the status page reports the newest round the decision log names", () => {
+test("the status page names the newest day of the decision log", () => {
 	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
-	let newest = 0;
-	for (const m of decisions.matchAll(/\br(\d{3,5})\b/gu)) newest = Math.max(newest, Number(m[1]));
+	const days = [...decisions.matchAll(/^- \*\*(\d{4}-\d\d-\d\d)/gmu)].map(([, day]) => day).sort();
 	const text = readFileSync(join(ROOT, "docs/engine/port-status.md"), "utf8");
-	const reported = Number(text.match(/^Round \*\*(\d+)\*\*/mu)?.[1]);
-	assert.ok(reported >= newest, `page says round ${reported}, the decision log reaches ${newest}`);
+	assert.equal(text.match(/^Last decision: \*\*([\d-]+)\*\*/mu)?.[1], days.at(-1));
 });
 
 // r2209 — the manifest's hand-kept `meta.round` is the *fallback* the status page uses when the

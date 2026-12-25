@@ -28,14 +28,14 @@ covers yet.
 
 ### Relationship to the sibling audits
 
-| Doc                                                                                                                             | Axis                                          | This plan's use                                  |
-| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| [full-port-plan.md](plans/full-port-plan.md)                                                                                    | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
-| [Archived format audit](archive/format-coverage.md)                                                                             | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
-| [correctness-audit.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
-| [Port status](port-status.md)                                                                                                   | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
-| [mechanics-verification-checklist.md](mechanics/verification/checklist.md)                                                      | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
-| [port-manifest.json](../../port-manifest.json)                                                                                  | machine-readable source→target status         | every pass updates it; it is the progress ledger |
+| Doc                                                                                                                             | Axis                                  | This plan's use                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------ |
+| [full-port-plan.md](plans/full-port-plan.md)                                                                                    | C++→JS conventions                    | how a branch is carried over                     |
+| [Archived format audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/format-coverage.md)  | per-format **byte** audit (parsers)   | historical audit evidence for format consumers   |
+| [correctness-audit.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) | constant **tables** vs oracle headers | every table found in a pass gets a row there     |
+| [Port status](port-status.md)                                                                                                   | Current feature gaps and priorities   | Record findings in the ledger pending queue      |
+| [mechanics-verification-checklist.md](mechanics/verification/checklist.md)                                                      | gameplay **rules** evidence format    | reuse its evidence format for behavior pins      |
+| [port-manifest.json](../../port-manifest.json)                                                                                  | machine-readable source→target status | every pass updates it; it is the progress ledger |
 
 ## 2. The recursion
 
@@ -44,7 +44,7 @@ criteria hold; closing a child never closes the parent automatically — the par
 re-checks its own cross-child contract (call order, shared state) before closing.
 
 ```
-L0 subsystem   (e.g. "effects")          — one full-port-plan map row
+L0 subsystem   (e.g. "effects")          — one row of the pass order (§5)
  └ L1 module   (e.g. sim/effects.js)     — one JS file ↔ one-or-more GemRB files
     └ L2 function (e.g. refreshEffects)  — one exported behavior ↔ one C++ method
        └ L3 branch/quirk                 — every if/switch limb, mask, compare
@@ -107,7 +107,7 @@ add it from the spec (or dig once, then document).
 
 ## 5. Pass order (L0 queue)
 
-Priority follows full-port-plan §"Priority order" — the update-order spine first,
+The update-order spine comes first,
 because that is where selective-port gaps hide. Each pass = one or more rounds;
 each round ends with the rule-8 verify chain and a `Totals:` commit.
 
@@ -186,10 +186,6 @@ of what pass 1 closed; new findings go to [found issues](found-issues.md):
   Pass 1 normalizes the vocabulary to the manifest's own `$comment`
   (`not-started | in-progress | ported | verified`) and adds one entry per L1
   module with its GemRB source(s), spec, and tests.
-- **full-port-plan map freshness:** rows still say "to verify" for limbs landed in
-  rounds 207–231 (RefreshPCStats lore/morale/fatigue/intoxication, EffectQueue
-  chance quirk, full MR check, the protection/immunity family, platform services).
-  Update the row statuses as each pass closes.
 - **Round pins in prose:** mechanics pages pinned "round 176"; prefer round-less
   law statements + a single "current as of round N" line per page (fixed in this
   housekeeping; keep the convention).

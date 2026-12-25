@@ -1,4 +1,4 @@
-// Boot combat pins (docs/engine/plans/boot-plan.md "combat / interaction loop"): the
+// Boot combat pins (docs/engine/mechanics/runtime/boot-order.md "combat / interaction loop"): the
 // faithful attack chain end-to-end on the real demo disc — PerformAttack's hit
 // resolution (Actor.cpp:7548–7666) → UseItem attack projectile → Projectile
 // travel/payload (Projectile.cpp:411–493,681–792) → fx_damage → Actor.damage →

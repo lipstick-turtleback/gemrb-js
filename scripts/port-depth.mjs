@@ -4,7 +4,7 @@
 // *shape* the JS port carries. The name census (`port-methods.mjs`) proved that
 // every upstream name has a JS counterpart; this tool answers the next question
 // — does the counterpart have the same branches? It is the measuring instrument
-// for docs/engine/remaining-parts-plan.md §3.1, so later phases rank files by
+// for the depth census of 2026-12-06, so later phases rank files by
 // measured depth instead of a hand-judged `portPercent`.
 //
 // Upstream side (a must-port `.cpp`):
@@ -33,7 +33,7 @@
 //   STUB         the body only logs/returns a constant, or says TODO /
 //                "not implemented".
 // A flag is cleared by a human/agent read plus a pinning test, never by
-// loosening the threshold (docs/engine/remaining-parts-plan.md §14).
+// loosening the threshold.
 //
 // Known bias, measured rather than assumed (r1952): an upstream `for` loop with
 // an `if` inside counts two branch points, while the idiomatic JS spelling —

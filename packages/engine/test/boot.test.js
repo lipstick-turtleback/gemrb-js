@@ -1,4 +1,4 @@
-// Boot wiring tests (docs/engine/plans/boot-plan.md): the resource cache bridges async file
+// Boot wiring tests (docs/engine/mechanics/runtime/boot-order.md): the resource cache bridges async file
 // reads to the engine's sync importers, and bootEngine reads a real game folder.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

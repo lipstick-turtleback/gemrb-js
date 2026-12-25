@@ -5,8 +5,8 @@ A behavioral description of the engine, reverse-anchored to the GemRB source
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
 has a concrete page in [`mechanics/`](mechanics/index.md) and a slot in the
-[remaining-parts plan](remaining-parts-plan.md) — the ordering contract this page
-was first written against, the [full-port roadmap](archive/full-port-roadmap.md),
+[older remaining-parts plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/remaining-parts-plan.md) — the ordering contract this page
+was first written against, the [full-port roadmap](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/full-port-roadmap.md),
 is archived and marked superseded.
 
 Where GemRB knowingly deviates from the original BG2 engine (Pathfinder

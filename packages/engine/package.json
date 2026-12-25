@@ -1,7 +1,7 @@
 {
 	"name": "@grb/engine",
 	"version": "1.0.0",
-	"description": "GemRB.js faithful engine core — structural 1:1 port of GemRB core/plugins (see docs/engine/full-port-roadmap.md); no renderer, no host APIs",
+	"description": "GemRB.js faithful engine core — structural 1:1 port of GemRB core/plugins (see docs/engine/port-status.md); no renderer, no host APIs",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
 	"exports": {
