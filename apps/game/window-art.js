@@ -6,6 +6,7 @@
 import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { createIconShadows } from "./icon-shadow.js";
 import { createWorkerScale } from "./scale-client.js";
 
 /** Larger pictures, such as the map of the world, stay as they are. */
@@ -67,16 +68,16 @@ export function joinHalves(first, second) {
  * helmet (owner request 2026-12-25): these are laid over one another on a button of any size.
  * @param {object} video the engine's driver
  * @param {Function} Button the engine's class: the picture on a small button is an icon
+ * @param {object} shadows createIconShadows'
  */
-function watchIcons(video, Button) {
+function watchIcons(video, Button, shadows) {
 	const icons = new WeakSet();
-	const originals = new WeakMap();
 	const wholes = new WeakMap(); // the first half of a figure's part → both
 	const seconds = new WeakMap(); // the other half → the first
 	const { spriteFit } = video;
 	video.spriteFit = function (sprite, ...rest) {
 		const fitted = spriteFit.call(this, sprite, ...rest);
-		if (fitted !== sprite) originals.set(fitted, sprite);
+		if (fitted !== sprite) shadows.note(fitted, sprite);
 		return fitted;
 	};
 	const { setPicture, stackPicture } = Button.prototype;
@@ -84,7 +85,7 @@ function watchIcons(video, Button) {
 	const note = (picture) => {
 		if (!picture) return;
 		icons.add(picture);
-		const original = originals.get(picture); // the cursor shows it while the item is carried
+		const original = shadows.originalOf(picture); // the cursor shows it while the item is carried
 		if (original) icons.add(original);
 	};
 	Button.prototype.setPicture = function (picture) {
@@ -106,7 +107,6 @@ function watchIcons(video, Button) {
 	};
 	return {
 		has: (sprite) => icons.has(sprite),
-		originalOf: (sprite) => originals.get(sprite),
 		wholeOf: (sprite) => wholes.get(sprite),
 		firstOf: (sprite) => seconds.get(sprite),
 		restore() {
@@ -121,13 +121,15 @@ function watchIcons(video, Button) {
  * @param {object} video the engine's driver
  * @param {{art: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
- * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object}} parts
+ * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object,
+ *   shadows?: object}} parts
  * @returns {() => void} puts the engine's own methods back
  */
 export function installWindowArt(video, choice, arrived, parts) {
 	const budget = createFrameBudget();
 	const log = (why) => mainLogger.warning("WindowArt", "{}", why);
-	const icons = watchIcons(video, parts.Button);
+	const shadows = parts.shadows ?? createIconShadows(video, contentName, parts.pool, budget);
+	const icons = watchIcons(video, parts.Button, shadows);
 	/** One of the two kinds: its twins, and whether its switch is on. */
 	const kind = (wanted, make) => {
 		let scale = null;
@@ -137,7 +139,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 			budget,
 			pool: parts.pool,
 			nameOf: contentName,
-			originalOf: icons.originalOf,
+			originalOf: shadows.originalOf,
 			arrived,
 		});
 		return {
@@ -164,7 +166,12 @@ export function installWindowArt(video, choice, arrived, parts) {
 		() => choice.icons,
 		() => parts.iconScale ?? createWorkerScale("icons", log),
 	);
-	if (parts.caches) Object.assign(parts.caches, { windows: windows.stats, icons: small.stats });
+	if (parts.caches)
+		Object.assign(parts.caches, {
+			windows: windows.stats,
+			icons: small.stats,
+			shadows: shadows.stats,
+		});
 	const twinOf = (sprite) => {
 		if (icons.has(sprite)) return small.wanted() ? small.of(sprite) : null;
 		const { w, h } = sprite.Frame;
@@ -180,13 +187,22 @@ export function installWindowArt(video, choice, arrived, parts) {
 		if (isDrawn) return undefined; // with its other half, just before
 		if (first) return blit.call(this, sprite, ...rest); // the whole is not there yet
 		const whole = icons.wholeOf(sprite);
-		const twin = twinOf(whole ?? sprite);
+		const shown = whole ?? sprite;
+		const parted = icons.has(shown) && small.wanted() ? shadows.of(shown) : null;
+		if (parted) {
+			if (whole) drawnWhole = sprite;
+			blit.call(this, parted.soft, ...rest);
+			return blit.call(this, small.of(parted.clean) ?? parted.clean, ...rest);
+		}
+		if (parted === undefined) return blit.call(this, sprite, ...rest); // no time left in this picture
+		const twin = twinOf(shown);
 		if (whole && twin) drawnWhole = sprite;
 		return blit.call(this, twin ?? sprite, ...rest);
 	};
 	video.swapBuffers = function (...args) {
 		windows.turn();
 		small.turn();
+		if (shadows.turn()) arrived();
 		return swap.apply(this, args);
 	};
 	return () => {

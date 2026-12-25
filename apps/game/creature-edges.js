@@ -423,7 +423,7 @@ const detailsRevealed = () => getGameControl()?.tabReveal === true;
 
 /** The page's switches. `?outline=` and `?circles=` (1 or 0) set them for one visit.
  * @param {{art: boolean}} detail bindDetail's: whether to draw enlarged frames
- * @param {{Button: Function, changed: () => void, caches?: object, workers?: object, pool?: object}} [windows] for paperdolls and icons; a window is drawn
+ * @param {{Button: Function, changed: () => void, caches?: object, workers?: object, pool?: object, shadows?: object}} [windows] for paperdolls and icons; a window is drawn
  *   again only when it is asked for */
 export function bindCreatureEdges(video, params, detail, windows) {
 	const choice = {
@@ -469,7 +469,7 @@ export function bindCreatureEdges(video, params, detail, windows) {
 	const lines = { thick: pictures(LINE), thin: pictures(THIN_LINE) };
 	caches.thickLines = lines.thick.stats;
 	caches.thinLines = lines.thin.stats;
-	const restoreButtons = installButtonOutline(choice, lines, windows.Button);
+	const restoreButtons = installButtonOutline(choice, lines, windows.Button, windows.shadows);
 	return () => {
 		restoreButtons();
 		restore();

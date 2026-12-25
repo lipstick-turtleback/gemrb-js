@@ -622,3 +622,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: each piece of an explosion has its own wall test (PIECEWALL-1).** Found in the release picture of Cloudkill. Upstream masks all pieces for the walls before the center.
 - **2026-12-25: Quick Save and Help on the left panel work (LEFTPANEL-1).** Owner request. GemRB leaves both buttons of the Enhanced Edition's panel unbound.
   What they are comes from the game: `GUIHELP.CHU` labels the book with the arrow "Quick Save", and its manual describes both. Quick Save leaves an open screen first, as Rest does.
+- **2026-12-25: items and the paperdoll have soft shadows (SOFTSHADOW-1).** Owner's idea. The shadow is cut out of the picture first, so the network enlarges a clean one, and
+  the blur is a picture of its own that can change without enlarging anything again. It comes with the switch for finer icons, not with one more.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
+import { createIconShadows } from "./icon-shadow.js";
 import { LAYERS } from "./shaders/cnn-x2-ul.js";
 import { contentName, installWindowArt, joinHalves } from "./window-art.js";
 import { fitting, shrink } from "./window-scale.js";
@@ -66,6 +67,11 @@ function stage() {
 		scale,
 		iconScale,
 		Button,
+		// looking for shadows takes nothing from the time for twins here
+		shadows: createIconShadows(video, contentName, undefined, {
+			allows: () => true,
+			run: (work) => work(),
+		}),
 	});
 	/** Draw `sprite` in the next picture; which one was it? Two pictures are told apart by time. */
 	const show = async (sprite) => {

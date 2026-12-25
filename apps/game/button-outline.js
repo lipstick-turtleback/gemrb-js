@@ -22,16 +22,20 @@ function outlined({ flags, picture, pictureList, frame }) {
  * @param {{outline: boolean}} choice read at every draw
  * @param {{thick: {draw: Function}, thin: {draw: Function}}} lines each draws one line around all the parts it gets
  * @param {{prototype: any}} Button the engine's class
+ * @param {{of: Function}} shadows createIconShadows': the line goes around the thing, not around its shadow
  * @returns {() => void} puts the engine's own method back
  */
-export function installButtonOutline(choice, lines, Button) {
+export function installButtonOutline(choice, lines, Button, shadows) {
 	const { drawSelf } = Button.prototype;
 	Button.prototype.drawSelf = function (video, ...rest) {
 		const pictures = choice.outline ? outlined(this) : NONE;
 		if (!pictures.length) return drawSelf.call(this, video, ...rest);
-		const parts = pictures.map((sprite) => ({ first: { currentFrame: () => sprite } }));
 		// The line of an icon lies under it: over it, it would take width from thin shafts and hilts.
 		const under = pictures !== this.pictureList;
+		const alone = under ? shadows?.of(pictures[0]) : null;
+		if (alone === undefined && shadows) return drawSelf.call(this, video, ...rest); // the next picture has it
+		const shapes = alone ? [alone.clean] : pictures;
+		const parts = shapes.map((sprite) => ({ first: { currentFrame: () => sprite } }));
 		const { w, h } = pictures[0].Frame;
 		const { draw } = under && Math.max(w, h) <= SMALL_ICON ? lines.thin : lines.thick;
 		const line = ({ p, flags }) => draw(p, flags ?? 0, parts, { a: 255 }, [0, 0, 0]);

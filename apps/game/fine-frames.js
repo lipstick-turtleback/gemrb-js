@@ -23,7 +23,7 @@ function wholeColours({ format, pixels, Frame: { w, h }, pitch }) {
 }
 
 /** The colours of a sprite as RGBA; null when the engine cannot read them. */
-function toRGBA(sprite, palette) {
+export function toRGBA(sprite, palette) {
 	const { format, pixels } = sprite;
 	const { w, h } = sprite.Frame;
 	if (format?.Bpp === 4 && !palette) return wholeColours(sprite);
