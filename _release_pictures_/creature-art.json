@@ -126,6 +126,7 @@
 	],
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find BCS 'DOPISL.BCS'.",
-		"warning: [script:GameScript] Script file \"DOPISL\" not found"
+		"warning: [script:GameScript] Script file \"DOPISL\" not found",
+		"warning: [resource:TLK] missing text strref 61897 (dialog.tlk)"
 	]
 }

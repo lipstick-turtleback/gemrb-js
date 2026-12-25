@@ -124,6 +124,7 @@
 		}
 	],
 	"log": [
+		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!",
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)",
 		"warning: [script:GameScript] Aborted action due to death!"

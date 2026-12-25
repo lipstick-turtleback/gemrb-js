@@ -127,9 +127,8 @@
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 62007 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
-		"warning: [travel:Movable] Stance overridden by death",
+		"warning: [travel:Movable] Stance overridden by death (×7)",
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
-		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [script:GameScript] Aborted action due to death!"
+		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)"
 	]
 }

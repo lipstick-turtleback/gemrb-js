@@ -114,6 +114,7 @@
 		}
 	],
 	"log": [
+		"warning: [resource:ResourceManager] Couldn't find spl 'SPIT000'.",
 		"warning: [resource:ResourceManager] Couldn't find 'TRA_BEH'... Tried TRA_BEH.acm TRA_BEH.wav TRA_BEH.ogg (×16)"
 	]
 }

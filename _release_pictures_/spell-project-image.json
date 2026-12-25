@@ -124,9 +124,11 @@
 		}
 	],
 	"log": [
+		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!",
 		"warning: [resource:ResourceManager] Couldn't find spl 'PROJIMG'.",
 		"error: [boot:Core] Could not load spell 'projimg'",
 		"warning: [resource:TLK] missing text strref 61620 (dialog.tlk)",
-		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)"
+		"warning: [resource:TLK] missing text strref 61907 (dialog.tlk)",
+		"warning: [travel:Movable] Stance overridden by death (×7)"
 	]
 }
