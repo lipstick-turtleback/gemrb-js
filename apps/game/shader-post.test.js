@@ -395,7 +395,7 @@ test("a filter for pixel art gets the game's own pixels, and letters go back ove
 		post.render();
 		return sizes(state);
 	};
-	assert.deepEqual(passes(), [game, dense, out, out], "gather, the two passes, detail on top");
+	assert.deepEqual(passes(), [game, game, dense, out], "gather, where detail is, the two passes");
 	post.setShader(chain, {}, "only");
 	assert.deepEqual(passes(), [game, dense, out], "a tube screen covers the letters too");
 	post.setShader(chain);

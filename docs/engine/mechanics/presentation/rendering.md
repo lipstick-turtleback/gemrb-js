@@ -545,7 +545,8 @@ The browser lays a 256×256 tile of noise over the finished picture and moves it
 second.
 
 - Neither the engine nor the filters know of it, so it goes with every filter or none and takes no time from the
-  frame loop.
+  frame loop. Blending it in the filter's last pass instead was tried (2026-12-25): 2 points less of the graphics
+  card's time at 4K, which is within the measuring error, so it stays as it is.
 - The blending is `overlay`: strongest in the middle tones, nothing on black and white. Letters stay clean and the
   picture keeps its brightness.
 - One grain is one real pixel and shares some light with its neighbors. It strays from the middle gray by 9 of 255
@@ -570,7 +571,9 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
   differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
   pixel wider than the detail, because a filter carries a letter's color that far. Letters and
-  lines are therefore never filtered. The two CRT screens cover everything, as a screen does. A zoomed world has
+  lines are therefore never filtered. Where detail is, and how much, is found once for each game pixel (`SPREAD`), and
+  the filter's last pass lays it down itself (`filterMain` in `shader-lib.js`), so a pixel that is all detail is not
+  filtered at all. The two CRT screens cover everything, as a screen does. A zoomed world has
   no such blocks and shows as before.
 - **Nothing is drawn twice.** A picture the overlay already shows is skipped (`presented`), which on a 120 Hz screen
   is every second one.

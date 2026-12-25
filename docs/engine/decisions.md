@@ -656,3 +656,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   place of 0.5 ms in a worker. This replaces the worker, its queue and its database (OUTLINECPU-1), and the opacity textures (OUTLINERAM-1): there is no second copy to save any more.
 - **2026-12-25: icons and paperdolls always have their line, and that of an icon follows its enlarged edge.** Owner directive. The switch **Outlines** is for the animated frames in the world. Four widths were compared on 16 real
   icons; the one chosen is dark for one pixel and fades over the next, which also covers what an old shadow left behind. It is made with the twin, so the browser stores nothing more and nothing has to be prepared again.
+- **2026-12-25: a filter's last pass lays the letters down itself.** Owner request, to make the filter faster at 4K. One pass less and one place for the detail in place of five samples a pixel: Snapdragon GSR 2.9 to 2.3 ms a picture at
+  3840×2160, FSR 4.4 to 3.7, 5xBRZ 7.0 to 6.4, CNN-3D 3.9 to 3.0 (Apple M4). At most 0.4% of the pixels differ by more than 8 of 255, all at the edges of letters.

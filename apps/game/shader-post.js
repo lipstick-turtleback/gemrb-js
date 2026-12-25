@@ -8,7 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parseLibretroShader } from "./shader-lib.js";
-import { GATHER, LAY_DETAIL } from "./shaders/game-pixels.glsl.js";
+import { GATHER, LAY_DETAIL, SPREAD } from "./shaders/game-pixels.glsl.js";
 
 const IDENTITY_MVP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
@@ -90,7 +90,7 @@ export function compileShader(gl, type, src, name, log) {
 /** Sampler names the vendored libretro shaders read their input from. */
 const SAMPLER_NAMES = ["decal", "Texture", "s_p"];
 /** What some steps read besides, by texture unit: LAY_DETAIL the first two, DOUBLE what the chain began with. */
-const MORE_INPUTS = { Fine: 1, Gathered: 2, First: 3 };
+const MORE_INPUTS = { Fine: 1, Spread: 2, First: 3 };
 
 /**
  * Compile+link one libretro shader pass and collect its active attribute/uniform
@@ -98,8 +98,8 @@ const MORE_INPUTS = { Fine: 1, Gathered: 2, First: 3 };
  * newer ones, `s_p` in Hyllian's).
  */
 function compilePass(gl, spec, log) {
-	const { source, name } = spec;
-	const parsed = parseLibretroShader(source);
+	const { source, name, after } = spec;
+	const parsed = parseLibretroShader(source, after);
 	const vs = compileShader(gl, gl.VERTEX_SHADER, parsed.vertexSource, `${name}#vertex`, log);
 	const fs = compileShader(gl, gl.FRAGMENT_SHADER, parsed.fragmentSource, `${name}#fragment`, log);
 	if (!vs || !fs) return null;
@@ -134,6 +134,7 @@ function compilePass(gl, spec, log) {
 		...Object.keys(MORE_INPUTS),
 		"MVPMatrix",
 		"OutputSize",
+		"ShownSize",
 		"TextureSize",
 		"InputSize",
 		"FrameCount",
@@ -188,7 +189,7 @@ function drawPass(gl, pass, input, output, values, frameCount = 1) {
 	const u = pass.uniforms;
 	for (const [name, unit] of Object.entries(MORE_INPUTS)) if (u[name]) gl.uniform1i(u[name], unit);
 	if (u.MVPMatrix) gl.uniformMatrix4fv(u.MVPMatrix, false, IDENTITY_MVP);
-	if (u.OutputSize) gl.uniform2f(u.OutputSize, output.w, output.h);
+	for (const size of [u.OutputSize, u.ShownSize]) if (size) gl.uniform2f(size, output.w, output.h);
 	// TextureSize/InputSize describe the texture this pass samples: the original
 	// game frame for pass 0, the previous pass's output for later chain passes
 	// (RCAS after FSR-EASU must use its own input's texel size).
@@ -341,15 +342,21 @@ export function createShaderPost({
 	let paramValues = { ...paramOverrides };
 	/** @type {Array<NonNullable<ReturnType<typeof compilePass>>>} */
 	let passes = [];
-	/** What the chain in use wants, and the two steps around it; built when first needed. */
+	/** What the chain in use wants, the two steps before it, and its last one with the detail; built when first needed. */
 	let wants = gamePixels;
 	let around = null;
+	let specs = []; // of the passes
 	const aroundPasses = () => {
 		around ??= [
 			{ name: "gather", source: GATHER },
-			{ name: "lay-detail", source: LAY_DETAIL },
+			{ name: "spread", source: SPREAD },
 		].map((spec) => compilePass(gl, spec, log));
 		return around;
+	};
+	let laid; // null when it does not compile, which is said once
+	const laidPass = () => {
+		if (laid === undefined) laid = compilePass(gl, { ...specs.at(-1), after: LAY_DETAIL }, log);
+		return laid;
 	};
 	let shown = ""; // the picture, size and settings the overlay shows
 	let changes = 0; // of the settings
@@ -358,8 +365,10 @@ export function createShaderPost({
 
 	function buildPasses(list) {
 		changes++;
-		for (const p of passes) gl.deleteProgram(p.program);
+		for (const p of laid ? [...passes, laid] : passes) gl.deleteProgram(p.program);
 		passes = [];
+		specs = [];
+		laid = undefined;
 		lastError = null;
 		for (const s of list) {
 			// a network's values are below zero and above one
@@ -369,8 +378,10 @@ export function createShaderPost({
 				break;
 			}
 			const pass = compilePass(gl, s, log);
-			if (pass) passes.push(pass);
-			else lastError = `shader "${s.name}" failed to compile — dropped from chain`;
+			if (pass) {
+				passes.push(pass);
+				specs.push(s);
+			} else lastError = `shader "${s.name}" failed to compile — dropped from chain`;
 		}
 		if (!passes.length) {
 			lastError = lastError ?? "shader-post: no usable passes";
@@ -402,7 +413,7 @@ export function createShaderPost({
 		Object.assign(t, { w, h, float });
 	};
 	const gathered = newTarget(); // the game's own pixels
-	const filtered = newTarget(); // the chain's result, when detail still goes over it
+	const spread = newTarget(); // where detail goes over the chain's result
 
 	/**
 	 * Size the intermediate targets: target i holds pass i's output, sized per that
@@ -483,7 +494,7 @@ export function createShaderPost({
 		let tex = sourceTex;
 		let input = { w: width, h: height };
 		const d = wants ? density() : 1;
-		const [gather, lay] = d > 1 ? aroundPasses() : [];
+		const [gather, spreading] = d > 1 ? aroundPasses() : [];
 		if (gather) {
 			const size = { w: Math.round(width / d), h: Math.round(height / d) };
 			sizeTarget(gathered, size.w, size.h);
@@ -491,21 +502,23 @@ export function createShaderPost({
 			tex = gathered.tex;
 			input = size;
 		}
-		const over = gather && lay && wants === "detail";
+		const lay = gather && spreading && wants === "detail" ? laidPass() : null;
+		if (lay) {
+			sizeTarget(spread, input.w, input.h);
+			run(spreading, tex, input, spread, input);
+		}
 		const sizes = ensureTargets(input.w, input.h, out.w, out.h);
-		if (over) sizeTarget(filtered, out.w, out.h);
 		if (passes.some((pass) => pass.uniforms.First)) smooth(MORE_INPUTS.First, tex);
 		passes.forEach((pass, i) => {
-			const target = i < passes.length - 1 ? targets[i] : over ? filtered : null;
-			run(pass, tex, input, target, sizes[i]);
+			const target = i < passes.length - 1 ? targets[i] : null;
+			if (lay && !target) {
+				smooth(MORE_INPUTS.Fine, sourceTex);
+				smooth(MORE_INPUTS.Spread, spread.tex);
+			}
+			run(target ? pass : (lay ?? pass), tex, input, target, sizes[i]);
 			tex = target?.tex;
 			input = sizes[i];
 		});
-		if (over) {
-			smooth(MORE_INPUTS.Fine, sourceTex);
-			smooth(MORE_INPUTS.Gathered, gathered.tex);
-			run(lay, filtered.tex, input, null, out);
-		}
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
@@ -575,7 +588,7 @@ export function createShaderPost({
 		dispose() {
 			unschedule();
 			rectObserver.disconnect();
-			for (const p of [...passes, ...(around ?? [])]) if (p) gl.deleteProgram(p.program);
+			for (const p of [...passes, ...(around ?? []), laid]) if (p) gl.deleteProgram(p.program);
 			overlay.remove();
 		},
 	};
