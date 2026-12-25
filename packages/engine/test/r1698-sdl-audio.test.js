@@ -382,3 +382,43 @@ test("MUSICSPEED-1: the next piece may have another rate; the end of the one bef
 	const heard = out.findIndex((v) => v < 2990) >> 1;
 	assert.equal(heard, 1500);
 });
+
+test("AMBIPITCH-1: a pitch changes the speed of the sounds that follow, and leaves the original alone", () => {
+	const crossings = (samples) => {
+		let n = 0;
+		for (let i = 2; i < samples.length; i += 2) if (samples[i - 2] < 0 && samples[i] >= 0) n++;
+		return n;
+	};
+	for (const seconds of [0.1, 1]) {
+		const { backend, pull } = boot();
+		const frames = 44100 * seconds;
+		const tone = Int16Array.from({ length: frames }, (_, i) =>
+			Math.round(9000 * Math.sin((2 * Math.PI * 1000 * (i + 0.5)) / 44100)),
+		);
+		let at = 0;
+		const handle = backend.loadSound({
+			getNumSamples: () => frames,
+			getChannels: () => 1,
+			getSampleRate: () => 44100,
+			readSamples(buf, n) {
+				const part = tone.subarray(at, at + n);
+				buf.set(part);
+				at += part.length;
+				return part.length;
+			},
+		});
+		const lasts = (pitch) => {
+			const source = backend.createPlaybackSource({ masterVolume: 100, channelVolume: 100 });
+			source.setPitch(pitch);
+			assert.equal(source.enqueue(handle), true);
+			const out = pull(4 * 44100 * 2);
+			const end = out.findLastIndex((v) => v !== 0) + 1;
+			return [end / 2 / 44100 / seconds, crossings(out) / seconds];
+		};
+		for (const pitch of [125, 80, 100]) {
+			const [length, waves] = lasts(pitch);
+			assert.ok(Math.abs(length - 100 / pitch) < 0.01, `${pitch}%: ${length} of its length`);
+			assert.ok(Math.abs(waves - 1000) <= 10, `${pitch}%: every wave is there, ${waves}`);
+		}
+	}
+});

@@ -22,14 +22,15 @@ export class GradualSound {
 	 * @param {{getNumSamples(): number, getChannels(): number, getSampleRate(): number,
 	 *   readSamples(buf: Int16Array, n: number): number}} resource a SoundMgr
 	 * @param {{format: number, channels: number, rate: number}} to the format of the audio device
+	 * @param {boolean} [anyLength] whether a short sound is taken too
 	 * @returns {GradualSound | null} null for a sound that is short, or that SDL cannot convert
 	 */
-	static open(SDL, resource, to) {
+	static open(SDL, resource, to, anyLength = false) {
 		const channels = resource.getChannels();
 		const rate = resource.getSampleRate();
 		const part = Math.max(SHORTEST_PART, Math.ceil(rate / PARTS_PER_SECOND));
 		const frames = Math.floor(resource.getNumSamples() / channels);
-		if (!(frames > 2 * part)) return null;
+		if (!(frames > (anyLength ? 0 : 2 * part))) return null;
 		const stream = SDL.SDL_NewAudioStream(
 			SDL.AUDIO_S16SYS,
 			channels,

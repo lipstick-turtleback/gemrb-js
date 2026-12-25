@@ -119,6 +119,56 @@ export class SDLSoundBufferHandle extends SoundBufferHandle {
 	}
 }
 
+const deviceFormat = () => ({
+	format: SDLAudioBackend.audioFormat,
+	channels: SDLAudioBackend.audioChannels,
+	rate: SDLAudioBackend.audioRate,
+});
+
+/** The handle of a sound that is decoded while it plays (GRADUAL-1), or null. */
+function gradualHandle(gradual) {
+	gradual.fill(1);
+	if (!gradual.ready) return null; // :382–384
+	const chunk = SDL.Mix_QuickLoad_RAW(gradual.buffer, gradual.buffer.length);
+	if (!chunk) {
+		Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :398
+		return null;
+	}
+	chunk.fill = (end) => gradual.fill(end);
+	return new SDLSoundBufferHandle(chunk, gradual.buffer);
+}
+
+/** The bytes of a chunk, read again as a sound of another sample rate. */
+function rereadChunk(chunk, rate) {
+	const samples = new Int16Array(chunk.abuf.buffer, chunk.abuf.byteOffset, chunk.abuf.length >> 1);
+	let at = 0;
+	return {
+		getNumSamples: () => samples.length,
+		getChannels: () => SDLAudioBackend.audioChannels,
+		getSampleRate: () => rate,
+		readSamples(buf, count) {
+			const part = samples.subarray(at, at + count);
+			at += part.length;
+			chunk.fill?.(at * 2);
+			buf.set(part);
+			return part.length;
+		},
+	};
+}
+
+/** Port addition (AMBIPITCH-1): the same sound at `pitch` percent of its speed. The original stays as it is, for other sources. */
+function pitched(handle, pitch) {
+	const to = deviceFormat();
+	const rate = Math.round((to.rate * pitch) / 100);
+	const other =
+		rate > 0 && to.format === SDL.AUDIO_S16SYS
+			? GradualSound.open(SDL, rereadChunk(handle.getChunk(), rate), to, true)
+			: null;
+	const result = other && gradualHandle(other);
+	if (!result) Log(LogLevel.WARNING, "SDLAudio", "Cannot play a sound at {}% of its speed", pitch);
+	return result ?? handle;
+}
+
 /** SDLSoundSourceHandle (SDLAudio.h:35–69, SDLAudio.cpp:69–200). */
 export class SDLSoundSourceHandle extends SoundSourceHandle {
 	static nextId = 0; // SDLAudio.cpp:19
@@ -133,6 +183,7 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 		this.config = copyConfig(config);
 		this.positionGetter = positionGetter;
 		this.channel = channel;
+		this.pitch = 100;
 		this.reserved = false;
 		if (channel !== -1) this.reserved = true; // :75–77
 	}
@@ -151,7 +202,8 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	enqueue(handle) {
 		if (!(handle instanceof SDLSoundBufferHandle)) return false; // :102–105
 
-		const chunk = handle.getChunk(); // :107
+		const heard = this.pitch === 100 ? handle : pitched(handle, this.pitch); // Port addition (AMBIPITCH-1)
+		const chunk = heard.getChunk(); // :107
 		SDL.Mix_VolumeChunk(chunk, Math.trunc((SDL.MIX_MAX_VOLUME * this.config.channelVolume) / 100)); // :108
 
 		if (!this.reserved && !SDL.Mix_Playing(this.channel) && this.canOperateOnChannel()) {
@@ -167,7 +219,7 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 		}
 
 		this.configChannel(); // :122
-		handle.assignChannel(this.channel); // :123
+		heard.assignChannel(this.channel); // :123
 		return true;
 	}
 
@@ -223,8 +275,13 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 	/** SetOccluded (SDLAudio.h:52) — nop upstream. */
 	setOccluded(_state) {}
 
-	/** SetPitch (SDLAudio.h:53) — "no known implementation yet". */
-	setPitch(_pitch) {}
+	/**
+	 * SetPitch (SDLAudio.h:53) — "no known implementation yet". Port addition (rule 25; AMBIPITCH-1): the sounds enqueued from
+	 * now on play at this percentage of their speed, as with OpenAL (OpenALAudio.cpp:319–326).
+	 */
+	setPitch(pitch) {
+		this.pitch = pitch;
+	}
 
 	getPosition() {
 		return this.config.position; // :180–183
@@ -530,12 +587,8 @@ export class SDLAudioBackend extends AudioBackend {
 	 *   readSamples(buf: Int16Array, n: number): number }} resource a SoundMgr
 	 */
 	loadSound(resource, _config) {
-		const gradual = GradualSound.open(SDL, resource, {
-			format: SDLAudioBackend.audioFormat,
-			channels: SDLAudioBackend.audioChannels,
-			rate: SDLAudioBackend.audioRate,
-		}); // Port deviation (rule 25; GRADUAL-1)
-		if (gradual) return this.loadGradually(gradual);
+		const gradual = GradualSound.open(SDL, resource, deviceFormat()); // Port deviation (rule 25; GRADUAL-1)
+		if (gradual) return gradualHandle(gradual);
 		const numSamples = resource.getNumSamples(); // :375
 		const riffChans = resource.getChannels(); // :376
 		const sampleRate = resource.getSampleRate(); // :377
@@ -586,19 +639,6 @@ export class SDLAudioBackend extends AudioBackend {
 		}
 
 		return new SDLSoundBufferHandle(chunk, buffer); // :402
-	}
-
-	/** Port addition (rule 25; GRADUAL-1): the mixer asks for the bytes it is about to play. */
-	loadGradually(gradual) {
-		gradual.fill(1);
-		if (!gradual.ready) return null; // :382–384
-		const chunk = SDL.Mix_QuickLoad_RAW(gradual.buffer, gradual.buffer.length);
-		if (!chunk) {
-			Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :398
-			return null;
-		}
-		chunk.fill = (end) => gradual.fill(end);
-		return new SDLSoundBufferHandle(chunk, gradual.buffer);
 	}
 
 	getListenerPosition() {

@@ -64,7 +64,11 @@ returns the idle **60 000 ms** wait (`:171–177`). With the gate open:
   interval is 0 (`:234–239`);
 - a point ambient out of earshot is not played, while `IE_AMBI_MAIN` never checks hearing
   (`:241–247`); main ambients get `ConfigPresetMainAmbient(gain, loop)`, point ambients
-  `ConfigPresetPointAmbient(gain, origin, radius, loop)` (`:258–259`).
+  `ConfigPresetPointAmbient(gain, origin, radius, loop)` (`:258–259`);
+- 43 sounds in 20 areas vary in pitch each time they play, by 1 to 6 percent: ropes and wood that creak, gurgling sewers, voices. Port addition
+  (rule 25; AMBIPITCH-1): upstream does that with OpenAL only (`OpenALAudio.cpp:319–326`; `SDLAudio.h:53` is empty). The port plays the
+  sound at another speed, converted while it plays. The variances of pitch and volume are signed in the data, where `-1` and `-2` are common;
+  upstream reads them as unsigned (`AREImporter.cpp:1236–1237`), so that five sounds lost or gained up to half their volume.
 
 Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deactivate()`
 before the picture and `Activate()` after it (`core/Interface.cpp:2132`, `:2242`).
@@ -199,7 +203,7 @@ It is recorded here so nobody re-plans the same items.
 
 - **A9** — `core/Audio/Ambient.js` `getTotalGain`/`getTotalPitch` apply the C++
   unsigned wraps (`return g & 0xffff` for the `ieWord` law, `Ambient.cpp:13–21`;
-  `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval.
+  `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval. The variances themselves are signed (AMBIPITCH-1).
 - **A8** — `plugins/WAVReader/WAVReader.js` zero-fills the `fmt` struct and
   reads at most `fmtLen` bytes into it, then seeks past any extra fmt bytes —
   the oracle's `memset` + length-bounded read (`WAVReader.cpp:147–148`).
