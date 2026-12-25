@@ -8,6 +8,16 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T02:20Z · What a wall did to light
+
+Found by profiling the fights with Web and Incendiary Cloud. Method: every step of the masked drawing worked out for the five ways
+to blend, then drawn with and without a mask by the software renderer; wall flags of all 337 areas.
+
+| ID         | Sev | Subsystem · port location                                                                      | Oracle                   | Finding                                                                                                                                                                                                                                                                                                        |
+| ---------- | --- | ---------------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WALLMASK-1 | P2  | video · `SDL20Video.js` `blitSpriteNativeClipped`, `Video.js` `covers`, `Map.js` `drawStencil` | `SDL20Video.cpp:400–432` | Port deviation (rule 25): near a wall, art was blended twice (see-through art too dark, `DST` light gone, `SRC` light too weak) and light was not hidden by the wall. It is now masked first and blended once, and a sprite that meets no wall skips the mask. Tests `WALLMASK-1` ×2 in `sdl20-video.test.js`. |
+| ONECOLOR-1 | P4  | video · `Palette.js` `getColorAt`                                                              | `Palette.h:64`           | Every paletted blit built the views of 256 colors to read one: 3.3 ms of a frame in the Web fight. One entry is made for one question.                                                                                                                                                                         |
+
 ## 2026-12-25T01:10Z · Creatures shared one action
 
 Found through an error line of the release check, in 10 of its fights. Method: the action, its state and the stack at the moment of the

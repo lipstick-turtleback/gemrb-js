@@ -183,6 +183,22 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    (`:341–343`), so there all area animations are covered by walls — the per-game
    dispatch behind §4.5.
 
+**Port deviation (the mask and the blend, WALLMASK-1).** Upstream's path without shaders
+(`SDL20Video.cpp:400–432`) blends the sprite into a cleared scratchpad and the scratchpad onto the
+screen. Near a wall that made see-through art weaker by its own alpha twice, `SRC` light squared
+twice and `DST` light invisible, since it takes the color of what it lands on; and light that
+blends by color was not hidden, because the mask took only alpha. The port copies the sprite as
+it is, masks alpha, and for the three color blends the color too, and blends once, onto the screen.
+A mask knows where its walls are (`VideoBuffer.covers`, filled by `drawStencil`), so a sprite that
+meets none is drawn directly and looks the same. An explosion is one object with one wall test,
+so all its pieces took the long way when one wall stood in its circle: a frame of the Web fight cost
+13.2 ms and now costs 4.3, with Incendiary Cloud 11.8 and 7.3.
+
+Behind a wall everything shows at half strength, creatures and effects alike. For creatures that is
+upstream's checkerboard (`BlitRGBA.glsl:54–56`) without the pattern. Upstream's shader hides effects
+fully (`STENCIL_BLUE`); the port keeps them at half, like the creature they are on. None of the 337
+areas of BG2:EE has a see-through wall (polygon flag 2).
+
 **Port deviation (area-animation stencils).** `core/Map.js`
 `setDrawingStencilForAreaAnimation` returns `NONE` by default even behind a wall
 ("animated map parts always draw over the static art", `decisions.md`); the upstream

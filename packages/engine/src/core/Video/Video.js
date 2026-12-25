@@ -91,6 +91,25 @@ export class VideoBuffer {
 		this.rect.y = p.y;
 	}
 
+	/**
+	 * Port addition (WALLMASK-1): the parts of a wall mask that hold walls, in the buffer's own pixels;
+	 * null when nobody said, and then every place counts as covered.
+	 * @type {Region[]|null}
+	 */
+	covered = null;
+
+	/** Whether something drawn at `rect` (screen pixels) can meet what this mask holds. */
+	covers(rect) {
+		if (!this.covered) return true;
+		const x = rect.x - this.rect.x;
+		const y = rect.y - this.rect.y;
+		// a pixel more on each side: the edges of a polygon are smoothed
+		return this.covered.some(
+			(r) =>
+				x <= r.x + r.w + 1 && x + rect.w >= r.x - 1 && y <= r.y + r.h + 1 && y + rect.h >= r.y - 1,
+		);
+	}
+
 	/** Clear (Video.h:41–42) — no region clears the whole buffer. */
 	clear(rgn = new Region(0, 0, this.rect.w, this.rect.h)) {
 		this.clearRegion(rgn);

@@ -277,3 +277,48 @@ test("MASKALPHA-1: one half-transparent sprite behind a mask leaves the next one
 	video.blitGameSprite(white, new Point(1, 0), masked);
 	assert.deepEqual(pixel(1, 0), [255, 255, 255], "upstream: as transparent as the one before");
 });
+
+test("WALLMASK-1: light and see-through art look the same through a mask as without, and a wall hides them", () => {
+	const ground = [40, 80, 160];
+	const draw = (flags, wall) => {
+		const { video, pixel } = driver();
+		video.drawRect(new Region(0, 0, 16, 8), new Color(...ground, 255), true);
+		const stencil = video.createBuffer(new Region(0, 0, 16, 8), BufferFormat.DISPLAY_ALPHA);
+		if (wall) {
+			video.pushDrawingBuffer(stencil);
+			video.drawRect(new Region(0, 0, 2, 8), new Color(0, 0, 255, 255), true);
+			video.popDrawingBuffer();
+		}
+		video.setStencilBuffer(stencil);
+		video.blitGameSprite(rgbaSprite(4, 1, [200, 100, 50, 128]), new Point(0, 0), flags);
+		return [pixel(0, 0), pixel(3, 0)];
+	};
+	for (const name of ["BLENDED", "ADD", "SRC", "DST", "ONE_MINUS_DST"]) {
+		const flag = name === "BLENDED" || name === "ADD" ? F[name] : F.BLENDED | F[name];
+		const [plain] = draw(flag, false);
+		assert.notDeepEqual(plain, ground, name);
+		const [behind, beside] = draw(flag | F.STENCIL_BLUE, true);
+		assert.deepEqual(beside, plain, `${name} beside the wall`);
+		assert.deepEqual(behind, ground, `${name} behind the wall`);
+	}
+});
+
+test("WALLMASK-1: a sprite that meets no wall of the mask goes straight to the screen", () => {
+	const { video, pixel } = driver();
+	const stencil = video.createBuffer(new Region(2, 1, 12, 6), BufferFormat.DISPLAY_ALPHA);
+	stencil.covered = [new Region(6, 0, 4, 4)]; // on the screen from column 8 on
+	video.setStencilBuffer(stencil);
+	const targets = [];
+	const scratch = video.ScratchBuffer.bind(video);
+	video.ScratchBuffer = () => targets.push(1) && scratch();
+	const white = rgbaSprite(1, 1, [255, 255, 255, 255]);
+	video.blitGameSprite(white, new Point(1, 1), F.BLENDED | F.STENCIL_BLUE);
+	assert.equal(targets.length, 0);
+	assert.deepEqual(pixel(1, 1), [255, 255, 255]);
+	video.blitGameSprite(white, new Point(8, 1), F.BLENDED | F.STENCIL_BLUE);
+	assert.ok(targets.length > 0, "at the wall");
+	assert.equal(stencil.covers(new Region(5, 1, 1, 1)), false);
+	assert.equal(stencil.covers(new Region(7, 1, 1, 1)), true, "the smoothed edge counts");
+	stencil.covered = null;
+	assert.equal(stencil.covers(new Region(0, 0, 1, 1)), true, "nobody said: covered");
+});

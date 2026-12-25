@@ -2777,8 +2777,10 @@ export class AreaMap extends Scriptable {
 		const vd = this.videoDriver();
 		const stencilcol = new Color(0, 0, 0xff, 0x80);
 		vd.pushDrawingBuffer(stencilBuffer);
+		stencilBuffer.covered = [];
 		for (const wp of walls) {
 			const origin = new Point(wp.BBox.x - vp.x, wp.BBox.y - vp.y);
+			stencilBuffer.covered.push(new Region(origin.x, origin.y, wp.BBox.w, wp.BBox.h)); // WALLMASK-1
 			stencilcol.r = wp.wallFlag & WF_DITHER ? 0x80 : 0xff;
 			stencilcol.g = wp.wallFlag & WF_COVERANIMS ? stencilcol.r : 0;
 			vd.drawPolygon(

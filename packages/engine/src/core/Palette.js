@@ -148,6 +148,8 @@ export class Palette {
 
 	/** operator[] / GetColorAt (Palette.cpp:53–56, 76–79). */
 	getColorAt(pos) {
+		// one entry does not need the views of all 256: every paletted blit asks a fresh copy for its first
+		if (!this.#entries && pos >= 0 && pos < PALETTE_SIZE) return paletteEntry(this.rgba, pos * 4);
 		return this.colors[pos];
 	}
 
