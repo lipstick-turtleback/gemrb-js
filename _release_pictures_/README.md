@@ -55,6 +55,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Journal](journal.webp) · [setup](journal.json)
 - [Area map](area-map.webp) · [setup](area-map.json)
 - [World map](world-map.webp) · [setup](world-map.json)
+- [Help: the buttons of the side panels](help.webp) · [setup](help.json)
+- [Help: the action bar of a thief](help-actions.webp) · [setup](help-actions.json)
 - [Options](options.webp) · [setup](options.json)
 - [Graphics options](options-graphics.webp) · [setup](options-graphics.json)
 - [Sound options](options-sound.webp) · [setup](options-sound.json)

@@ -111,6 +111,7 @@ export function createSaveWindowServices(eng, saves, runSave) {
 				() => eng.saveGame(name, slot ?? null, preview, { displaySuccess: false }),
 				"Save stored in browser storage",
 				"The game could not be saved",
+				() => eng.reportSaved(),
 			);
 		},
 		deleteSaveGame(slot) {

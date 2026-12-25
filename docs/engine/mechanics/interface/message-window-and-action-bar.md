@@ -497,6 +497,19 @@ control-status bit — there is no per-window visibility API in play.
   (`WindowManager.js:400` ≡ `View.cpp:136–143`), and the pane appears on the HUD
   canvas only through that draw.
 
+## Quick Save and Help on the left panel
+
+Port addition (LEFTPANEL-1): the panel of the Enhanced Edition (`GUIW10`, `GUIW12` and `GUIW13`, window 0) has two
+buttons that `MenuWindow.py` does not bind. The game itself says what they are.
+
+- **Control 12, the book with an arrow, is Quick Save** (strref 74261; `GUIHELP.CHU` puts that label beside the same icon). It closes
+  an open screen, as Rest does, and runs the keymap row `Quick_Save`. When the files are stored, the
+  message window says "Quick save successful." (`reportSaved`); a save from the Save screen is confirmed the same way.
+- **Control 13, the question mark, is Help** (strref 74270). It opens `GUIHELP.CHU` (`GUIHELP.js`) and pauses, like the options.
+  Window 2 is the frame, with a button at each side to turn the page. The controls of windows 3 and 4 are laid into it: the
+  buttons of both side panels, and the action bar as it is now, with the name of each button. Pressing the
+  question mark again or Escape closes it.
+
 ## Host seams (platform)
 
 - SV dimensions = the video mode the host states (1366×768 here, the

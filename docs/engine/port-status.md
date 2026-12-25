@@ -12,7 +12,7 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **204 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **205 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (138,602 / 142,448 must-port LOC).
 - **Remaining structural work:** **3,846 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
@@ -368,7 +368,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-448 source→target mappings: 323 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+449 source→target mappings: 324 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

@@ -9192,6 +9192,14 @@ export async function bootEngine({
 			{ displaySuccess = true, force = false } = {},
 		) => saveGames.createSaveGame(save, slotname, preview, force, displaySuccess),
 		saveGameSlot,
+		/** Port addition (LEFTPANEL-1): the game's own words for a save that is stored. A host that
+		 * stores files later writes with `displaySuccess: false` and calls this when they are safe. */
+		reportSaved: (quick = false) =>
+			displaymsg.displayMsgCentered(
+				quick ? HCStrings.QSaveSuccess : HCStrings.SaveSuccess,
+				FT.ANY,
+				GUIColors.XPCHANGE,
+			),
 		quickSaveKey,
 		/** core->GetKeyMap (Interface.h:490) — the GUIScripts resolve SetHotKey
 		 * row names and the host checks authored key bindings through it. */

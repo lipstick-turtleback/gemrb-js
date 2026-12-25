@@ -181,7 +181,7 @@ Magi was gone for half of the time, and for good when the game was paused then. 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
 `@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls
-`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1888`) — the whole
+`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1891`) — the whole
 control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —
 into a driver buffer the size of the visible world rect, then scales that buffer onto the
@@ -202,7 +202,7 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 
 No interim drawing seams remain: actors draw through the engine since milestone 3 and
 terrain since milestone 4 (2026-11-20), and the overhead strings by the same `drawMap`
-pass (`apps/game/main.js:1908–1910` records the retired DOM label stand-in). The host
+pass (`apps/game/main.js:1911–1913` records the retired DOM label stand-in). The host
 scales the world buffer and lets `WindowManager.drawWindows` composite the CHU windows
 into the same driver; it draws no world art and no text of its own.
 
@@ -281,7 +281,7 @@ scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2818`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
-retired (`apps/game/main.js:1908–1910`). Tab's HP-ratio/name fill is
+retired (`apps/game/main.js:1911–1913`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:773–787`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6506`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,

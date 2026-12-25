@@ -5305,6 +5305,17 @@
 			]
 		},
 		{
+			"id": "r2280-left-panel-help",
+			"source": "GUIScripts/MenuWindow.py",
+			"target": "packages/engine/src/GUIScripts/GUIHELP.js",
+			"status": "verified",
+			"round": 2280,
+			"notes": "LEFTPANEL-1",
+			"tests": [
+				"packages/engine/test/left-panel-buttons.test.js"
+			]
+		},
+		{
 			"id": "r2214-assign-keys-page",
 			"source": "GUIScripts/GUIOPT.py + GUIScripts/GUIPortraitCommon.py",
 			"target": "packages/engine/src/GUIScripts/GUIOPTKeys.js",

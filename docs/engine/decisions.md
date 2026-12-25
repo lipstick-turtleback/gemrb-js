@@ -620,3 +620,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: ready pictures share 512 MB by default.** Owner decision; it was 256 MB with 512 MB as a choice. The switch in Debug stays and now halves the limit.
 - **2026-12-25: texts over heads make room for each other (OVERHEAD-1).** Found in the release pictures. The one that would cover another goes up, by 60 pixels at most.
 - **2026-12-25: each piece of an explosion has its own wall test (PIECEWALL-1).** Found in the release picture of Cloudkill. Upstream masks all pieces for the walls before the center.
+- **2026-12-25: Quick Save and Help on the left panel work (LEFTPANEL-1).** Owner request. GemRB leaves both buttons of the Enhanced Edition's panel unbound.
+  What they are comes from the game: `GUIHELP.CHU` labels the book with the arrow "Quick Save", and its manual describes both. Quick Save leaves an open screen first, as Rest does.
