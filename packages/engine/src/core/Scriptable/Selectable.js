@@ -30,6 +30,7 @@ export class Selectable extends Scriptable {
 		this.circleBitmap = [null, null];
 		this.circleSize = 0;
 		this.sizeFactor = 1.0;
+		this.dimUnselected = false; // the circle has a color of its own (DEADOPT-1)
 	}
 
 	/** SetBBox (Selectable.cpp:12–15). */
@@ -103,7 +104,12 @@ export class Selectable extends Scriptable {
 			col = globalColorCycle.blend(this.overColor, this.selectedColor); // :45
 		} else if (this.isPC?.()) {
 			// only dim base EA colors (:48 — Color::operator== includes alpha)
-			if (col.equals(ColorGreen) || col.equals(ColorBlue) || col.equals(ColorRed))
+			if (
+				this.dimUnselected ||
+				col.equals(ColorGreen) ||
+				col.equals(ColorBlue) ||
+				col.equals(ColorRed)
+			)
 				col = this.overColor;
 		}
 		const vd = this.services?.videoDriver ?? VideoDriver;

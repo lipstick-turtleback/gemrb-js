@@ -271,6 +271,9 @@ const VIEW_SCROLL = {
 	MAX_FRAME_MS: 100, // a frame that hung must not throw the view across the area
 };
 
+/** How long a locator arrow points at who was hurt: three seconds of the game's clock (LOCATOR-1). */
+const LOCATOR_TICKS = 45;
+
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
 	/** Where onMouseOver looked last (HOVER-TAP-1). */
@@ -892,18 +895,91 @@ export class GameControl extends View {
 			return;
 		}
 		using _hudLock = wm.drawHUD(this.services.video); // HUDLock pushes HUDBuf (WindowManager.h:50–63)
-		const bounds = this.viewport;
-		if (bounds.pointInside(p)) return;
-		const dir = getOrient(bounds.center(), p);
+		const dp = this.#edgeTowards(p);
+		if (!dp) return;
+		const dir = getOrient(this.viewport.center(), p);
 		const arrow = getScrollCursorSprite(dir, 0, this.services.gameData ?? null);
 		if (!arrow) return; // GetScrollCursorSprite already logged (rule 12)
-		const dp = bounds.intercept(p).add(new Point(-bounds.origin.x, -bounds.origin.y));
 		this.services.video?.blitGameSprite?.(
 			arrow,
 			dp,
 			BlitFlags.COLOR_MOD | BlitFlags.BLENDED,
 			color,
 		);
+	}
+
+	/**
+	 * The part of the screen that shows the world: without the bars at the left and right edge and
+	 * the windows in the lower half: the action bar and the messages above it (LOCATOR-1).
+	 */
+	#openView() {
+		const { x, y, w, h } = this.frame;
+		let [left, right, bottom] = [x, x + w, y + h];
+		const wm = this.services.windowManager ?? getWindowManager();
+		for (const win of wm?.windows ?? []) {
+			if (win === this.window || !win.isVisible()) continue;
+			const f = win.frame;
+			if (f.h > h / 2 && f.w < w / 4) {
+				if (f.x <= x) left = Math.max(left, f.x + f.w);
+				else if (f.x + f.w >= x + w) right = Math.min(right, f.x);
+			} else if (f.w > w / 4 && f.y > y + h / 2) {
+				bottom = Math.min(bottom, f.y);
+			}
+		}
+		return new Region(left, y, right - left, bottom - y);
+	}
+
+	/**
+	 * Where the edge of the open view meets the way to a place in the area, on the screen; null while the
+	 * place itself is to be seen. Port deviation (LOCATOR-1): upstream takes the edge of the viewport
+	 * (GameControl.cpp:255–268), which lies under the bars, and knows no zoom.
+	 */
+	#edgeTowards(p) {
+		const view = this.#openView();
+		const scale = this.frame.w / this.viewport.w || 1; // below 1 while the view is zoomed out
+		const at = new Point(
+			Math.round(this.frame.x + (p.x - this.viewport.x) * scale),
+			Math.round(this.frame.y + (p.y - this.viewport.y) * scale),
+		);
+		return view.pointInside(at) ? null : view.intercept(at);
+	}
+
+	/**
+	 * Port addition (rule 25, LOCATOR-1): the arrows towards party members off the screen. Upstream has
+	 * the slider "Locator Feedback Level" (GUIOPT.py:357) and nothing that reads it. The game explains the
+	 * levels in string 18025 (0 never, 1 who takes damage, 2 also who is picked, 3 and more always), and
+	 * its LOCATER.BAM holds eight arrows, east first and then counterclockwise, anchored at their tips.
+	 */
+	drawLocators() {
+		const level = getDictionary().get("Locator Feedback Level", 0) ?? 0;
+		const game = this.services.game ?? null;
+		if (level < 1 || !game || this.screenFlags & (1 << ScreenFlags.Cutscene)) return;
+		const wanted = (pc) =>
+			level > 2 ||
+			(level > 1 && pc.getGlobalID() === this.lastActorID) ||
+			(pc.hurtAt !== undefined && (game.gameTime - pc.hurtAt) >>> 0 < LOCATOR_TICKS);
+		const area = game.getCurrentArea?.() ?? null;
+		const away = game.pcs.filter((pc) => pc.getCurrentArea?.() === area && wanted(pc));
+		if (away.length === 0) return;
+		const wm = this.services.windowManager ?? getWindowManager();
+		if (!wm) {
+			Log(LogLevel.ERROR, "GUI", "DrawLocators: no WindowManager instance");
+			return;
+		}
+		using _hudLock = wm.drawHUD(this.services.video);
+		for (const pc of away) {
+			const tip = this.#edgeTowards(pc.Pos);
+			if (!tip) continue;
+			const { x, y } = this.viewport.center();
+			const turn = Math.round(Math.atan2(y - pc.Pos.y, pc.Pos.x - x) / (Math.PI / 4)) & 7;
+			const arrow = this.services.gameData?.getBAMSprite?.("LOCATER", turn, 0, true) ?? null;
+			if (!arrow) {
+				Log(LogLevel.DEBUG, "GUI", "DrawLocators: LOCATER.BAM has no arrow {}", turn);
+				return;
+			}
+			const flags = BlitFlags.COLOR_MOD | BlitFlags.BLENDED; // the art is a white outline
+			this.services.video?.blitGameSprite?.(arrow, tip, flags, ColorGreen);
+		}
 	}
 
 	/** DrawFormation (GameControl.cpp:241–247): every member gets a reticle at its
@@ -969,8 +1045,10 @@ export class GameControl extends View {
 
 		if (this.lastActorID && !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
 			const actor = this.getLastActor();
-			if (actor) this.drawArrowMarker(actor.Pos, ColorGreen); // :581–585
+			// :581–585; who is in the party has an arrow of the game's own (LOCATOR-1)
+			if (actor && !actor.InParty) this.drawArrowMarker(actor.Pos, ColorGreen);
 		}
+		this.drawLocators();
 
 		if (this.isSelectionRect) {
 			const r = this.selectionRect();

@@ -6,13 +6,16 @@ import test from "node:test";
 import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { GFFlags } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import { getACStyleBonus } from "../src/GUIScripts/GUICommon.js";
 import {
 	addInventoryStatsPicture,
+	centreEmblems,
 	INVENTORY_DETAILS,
 	levelLabels,
+	RECORD_DETAILS,
 	statDetails,
+	statHints,
 	updateStatDetails,
 } from "../src/GUIScripts/StatDetails.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -101,7 +104,14 @@ test("RECBOX-1: two weapons give two values, and a dead character keeps only hit
 test("RECBOX-1: the window's controls are filled only in an Enhanced Edition", () => {
 	const { pc, svc } = fixture();
 	const text = new Map();
-	const control = (id) => ({ setText: (t) => text.set(id, t), setColor() {} });
+	const control = (id) => ({
+		frame: new Region(0, 0, 54, 16),
+		setFrameOrigin() {},
+		setFlags() {},
+		setTooltip() {},
+		setText: (t) => text.set(id, t),
+		setColor() {},
+	});
 	const window = { getControl: control };
 	updateStatDetails(window, pc, { ...svc, isEE: false }, INVENTORY_DETAILS);
 	assert.equal(text.size, 0);
@@ -116,6 +126,50 @@ test("RECBOX-1: the window's controls are filled only in an Enhanced Edition", (
 	};
 	addInventoryStatsPicture(layer, { ...svc, gs: {}, getImage: () => null });
 	assert.equal(added.length, 0, "a missing picture is logged and adds nothing");
+});
+
+test("EMBLEM-1: each number stands in the middle of its painted emblem", () => {
+	for (const ids of [INVENTORY_DETAILS, RECORD_DETAILS]) {
+		const labels = new Map();
+		for (const id of [ids.ac, ...ids.hp, ids.thac0, ids.damage])
+			labels.set(id, new Label(new Region(500, 70, 54, 16), null, ""));
+		const window = { getControl: (id) => labels.get(id) ?? null };
+		for (let i = 0; i < 2; i++) centreEmblems(window, ids); // and stays there
+		const middle = (id) => {
+			const { x, y, w, h } = labels.get(id).frame;
+			return [x + w / 2, y + h / 2 - ids.sink];
+		};
+		for (const what of ["ac", "thac0", "damage"])
+			for (const axis of [0, 1])
+				assert.ok(Math.abs(middle(ids[what])[axis] - ids.holes[what][axis]) <= 1.5, what);
+		const [now, most] = ids.hp.map((id) => middle(id)[1]);
+		assert.ok(Math.abs((now + most) / 2 - ids.holes.hp[1]) <= 1.5);
+		assert.ok(most - now >= 16 && most - now <= 18, "two lines, close together");
+	}
+});
+
+test("STATWHY-1: a hint's lines add up to the number, and say what it means", () => {
+	const { pc, svc } = fixture({ dual: true });
+	const real = pc.getStat;
+	pc.getStat = (id) => (id === IE.IE_ARMORCLASS ? 1 : real(id));
+	const hints = statHints(pc, svc);
+	const sum = (text) =>
+		text
+			.split("\n")
+			.map((line) => /^([+-]?\d+) {2}/u.exec(line)?.[1])
+			.filter(Boolean)
+			.reduce((a, b) => a + Number(b), 0);
+	assert.match(hints.ac, /^#17183: 1\n10 {2}without armor\n-5 {2}Armor\n/u);
+	assert.equal(sum(hints.ac), 1, "a rest nobody names included");
+	assert.equal(sum(hints.hp), 60);
+	const [first, second] = hints.thac0.split(/\n\n(?=#9457)/u);
+	assert.equal(sum(first), 15);
+	assert.match(first, /Armor Class 5 takes 10 or more/u, "roll + 5 >= 15 (TIEHITS-1)");
+	assert.equal(sum(second), 19);
+	assert.match(hints.damage, /^Damage, Long Sword: 9-16\n1d8\+2 {2}Long Sword\n\+3 {2}Strength/u);
+	assert.match(hints.damage, /12\.5 on average/u);
+	const dead = fixture({ dead: true });
+	assert.deepEqual(statHints(dead.pc, dead.svc).thac0, "");
 });
 
 test("STYLEAC-1: the style bonus is read from AC_BASE", () => {
@@ -146,6 +200,10 @@ test("RECBOX-2, HEADLINE-1: boxes get their insets, and a label moves to its nei
 	const { pc, svc } = fixture();
 	const margins = new Map();
 	const area = (id) => ({
+		frame: new Region(0, 0, 54, 16),
+		setFrameOrigin() {},
+		setFlags() {},
+		setTooltip() {},
 		getMargins: () => ({ top: 0, right: 17, bottom: 0, left: 3 }),
 		setMargins: (m) => margins.set(id, m),
 		setText() {},

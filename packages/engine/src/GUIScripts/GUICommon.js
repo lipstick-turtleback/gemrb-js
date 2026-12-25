@@ -26,6 +26,7 @@ import {
 	hasWideScreenMod,
 	isAnyEE,
 	isBG1,
+	isBG2EE,
 	isBG2OrEE,
 	isHOW,
 	isIWD1,
@@ -63,6 +64,13 @@ export function setSaveDir(svc) {
 		svc.SetToken("SaveDir", "save");
 	}
 }
+
+/**
+ * Port addition (rule 25, DEADOPT-1): BG2:EE's switch "Enable Confirmation" (string 102477). Off, no
+ * window asks before a memorized spell is removed or a room is rented. A game without it always asks.
+ */
+export const asksToConfirm = (svc) =>
+	!isBG2EE(svc) || (svc.getVar?.("Enable Confirmation") ?? 1) !== 0;
 
 /**
  * GetWindowPack's pure core (GUICommon.py:21–71) — pick the GUIW* CHU window pack from a screen

@@ -9,6 +9,7 @@ import {
 	BlitFlags,
 	Color,
 	decodeRLEData,
+	getDictionary,
 	getGameControl,
 	IE,
 	mainLogger,
@@ -397,13 +398,35 @@ export function installCreatureEdges(video, choice, ActorClass = Actor, revealed
 	};
 	// The mark on whoever is attacked, cast at or talked to is drawn elsewhere and stays.
 	const circle = proto.drawCircle;
+	const wish = circleWish();
 	proto.drawCircle = function (p) {
+		if (!choice.circles && wish.changed()) choice.wantCircles?.();
 		if (choice.circles) circle.call(this, p);
 	};
 	return () => {
 		proto.drawActorSprite = plain;
 		proto.drawCircle = circle;
 		video.blitGameSpriteWithPalette = blit;
+	};
+}
+
+/**
+ * Whoever moves the slider "Marker Feedback" or turns on "Colored Markers" on the game's own page wants to
+ * see circles, which are off at first on this page. Asked only while a circle would be drawn.
+ */
+function circleWish() {
+	const now = () =>
+		["GUI Feedback Level", "Colored Markers"].map((name) => getDictionary().get(name));
+	let last = now();
+	return {
+		changed() {
+			const [level, colored] = now();
+			// a game that has not read its settings yet has none
+			const moved = last[0] !== undefined && level !== undefined && level !== last[0];
+			const turnedOn = last[1] === 0 && colored === 1;
+			last = [level, colored];
+			return moved || turnedOn;
+		},
 	};
 }
 
@@ -430,6 +453,11 @@ export function bindCreatureEdges(video, params, detail, windows) {
 		};
 		bindSwitch(id, key, apply, params.get(query));
 	}
+	choice.wantCircles = () => {
+		const el = document.getElementById("creature-circles");
+		el.checked = true;
+		el.dispatchEvent(new Event("change"));
+	};
 	const restore = installCreatureEdges(video, choice, Actor, detailsRevealed);
 	if (!windows) return restore;
 	// a window that has no time for its line now would not ask again

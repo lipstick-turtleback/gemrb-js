@@ -143,10 +143,10 @@ Upstream converts once, at the hit test: `HIT_TEST` is
 `w->HitTest(w->ConvertPointFromScreen(...))` (`WindowManager.cpp:360–361`) and
 `Window::HitTest` takes a window-local point, converting only for its controls
 (`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:326–338`). The port does the same:
-`WindowManager` converts before `win.hitTest` (`WindowManager.js:281`, and the
+`WindowManager` converts before `win.hitTest` (`WindowManager.js:282`, and the
 hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
 `#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
-handler-point adapters (`View.js:255`, `:322`, `:336`) convert `event.pos` once
+handler-point adapters (`View.js:256`, `:322`, `:336`) convert `event.pos` once
 per view. `Window`'s `SubviewAt` calls mirror `:515` and `:548`.
 
 This was **WPC-1**, an open port bug until 2026-12-14: the root branch ended the
@@ -370,7 +370,7 @@ classic sprite inside a 71×48 frame.
    steps. Upstream draws it inside the visible-game-window branch, straight after
    `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
    that position, and additionally applies the fade when the host composites the world itself
-   (`WindowManager.js:376–383` — a marked port addition, since the fade must cover the host
+   (`WindowManager.js:384–391` — a marked port addition, since the fade must cover the host
    raster too). Order and flags are pinned by
    [the fade test](../../../tests/interface/window-drawing.fade.test.js).
 3. The two debug overlays are ported and headless: `DebugMode::VIEWS`
@@ -426,3 +426,10 @@ are pinned: the derivation from synthetic header gaps in
 [the executable test](../../../tests/interface/window-drawing.test.js), and the retail census
 (35 packs: 34 × 28 bytes, `WORLD` = 36) in
 [the BG2:EE one](../../../tests/interface/window-drawing.bg2ee.test.js).
+
+## Frames are whole pixels (FRACFRAME-1)
+
+`Region` holds ints upstream, so a script's `SetPos` cannot place a control at y 575.4. The port's numbers can.
+There a button was drawn, but `Button::HitTest` asked its picture about a pixel in the wrong row, found it
+transparent and let the click through. `View` now cuts every frame to whole pixels, as the C++ types do. Pinned by
+`r1460-guioptextra.test.js`.

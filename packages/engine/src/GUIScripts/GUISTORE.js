@@ -59,7 +59,7 @@ import {
 	SV_HEIGHT,
 } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
-import { getPlayerName } from "./GUICommon.js";
+import { asksToConfirm, getPlayerName } from "./GUICommon.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
@@ -2468,6 +2468,13 @@ export function bindStoreRentWindow(win, footer, svc) {
 			return;
 		}
 
+		if (!asksToConfirm(svcInner)) {
+			rentBtn?.setDisabled(true); // as RT-3 below; no second night while the first one passes
+			await rentConfirm(svcInner, null, index);
+			rentBtn?.setDisabled(false);
+			update();
+			return;
+		}
 		// RentRoom (GUISTORE.py:1975–1994): the GUISTORE:11 confirm modal.
 		const confirm = svcInner.loadWindow?.(storeWindowIDs(svcInner).rentconfirm, "GUISTORE");
 		if (!confirm) {
@@ -2486,7 +2493,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		// Port guard (deviation RT-3): upstream's RestParty is synchronous (:1935–1963), so the
 		// confirm button cannot be pressed twice; the port's rest seam returns a promise, so the
 		// button is disabled before the payment to keep a double click from charging twice.
-		confirm.getControl(0).setDisabled(true);
+		confirm?.getControl(0).setDisabled(true);
 		const result = session.rentRoom(index);
 		if (!result.ok) {
 			Log(
@@ -2497,7 +2504,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 				session.store.Name,
 				result.reason,
 			);
-			confirm.close();
+			confirm?.close();
 			if (result.reason === "gold")
 				showStoreError(svcInner, getString(storeStrrefs(svcInner).roomtoocostly));
 			return;
@@ -2515,7 +2522,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 			ErrorMsg: -1,
 			Cutscene: false,
 		};
-		confirm.close();
+		confirm?.close();
 		if (info.Error) {
 			// Port deviation (rule 25; RENT-REFUND-1): GUISTORE.py:1939 pays before RestParty and keeps
 			// the gold when the rest is refused, so a scattered party paid for no night at all.

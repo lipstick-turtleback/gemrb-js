@@ -84,7 +84,9 @@ export class DragOp {
 export class View {
 	/** View (View.cpp:35–37) — a frame, no flags, no parent. */
 	constructor(frame = new Region()) {
-		this.frame = new Region(frame);
+		const { x, y, w, h } = new Region(frame);
+		const whole = Math.trunc; // ints, as in setFrameOrigin (FRACFRAME-1)
+		this.frame = new Region(whole(x), whole(y), whole(w), whole(h));
 		this.flags = 0;
 		this.autoResizeFlags = AutoresizeFlags.ResizeNone;
 		this.subViews = [];
@@ -731,9 +733,12 @@ export class View {
 	 * MarkDirty, no OriginChanged); otherwise move, MarkDirty, then the
 	 * OriginChanged hook. */
 	setFrameOrigin(p) {
-		if (this.frame.x === p.x && this.frame.y === p.y) return; // :612
+		// Upstream's Point holds ints. A fraction here made the picture under the pointer unreadable
+		// (`getPixel` counts in whole rows), so a button at y 575.4 took no click (FRACFRAME-1).
+		const [x, y] = [Math.trunc(p.x), Math.trunc(p.y)];
+		if (this.frame.x === x && this.frame.y === y) return; // :612
 		const oldP = new Point(this.frame.x, this.frame.y);
-		this.frame = new Region(p.x, p.y, this.frame.w, this.frame.h); // :615
+		this.frame = new Region(x, y, this.frame.w, this.frame.h); // :615
 		this.markDirty(); // :617
 		this.originChanged(oldP); // :618
 	}
@@ -746,7 +751,8 @@ export class View {
 	setFrameSize(s) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
 		if (oldSize.equals(s)) return; // :623
-		this.frame = new Region(this.frame.x, this.frame.y, Math.max(0, s.w), Math.max(0, s.h)); // :626–627
+		const [w, h] = [Math.max(0, Math.trunc(s.w)), Math.max(0, Math.trunc(s.h))]; // ints, as above
+		this.frame = new Region(this.frame.x, this.frame.y, w, h); // :626–627
 		this.resizeSubviews(oldSize); // :629 (ends with MarkDirty, :601)
 		// View::SizeChanged (View.cpp:631): subclasses relayout content their
 		// autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).

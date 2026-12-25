@@ -43,3 +43,11 @@ test("SnapPortraitWindow: snaps beside WIN_TOP, then restores to the right borde
 	snapPortraitWindow(false, svc(v, 63));
 	assert.deepEqual(frameOf(v.port), [1280 - 80, Math.trunc((720 - 500) / 2), 80, 500]);
 });
+
+test("SNAPLOW-1: a bar as high as the screen does not go down with the top window", () => {
+	const v = views();
+	v.port.setFrame(new Region(1200, 0, 80, 720));
+	snapPortraitWindow(true, svc(v, 63 | 64));
+	assert.deepEqual(frameOf(v.port), [800, 0, 80, 720]);
+	snapPortraitWindow(false, svc(v, 63));
+});

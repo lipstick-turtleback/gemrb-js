@@ -2307,6 +2307,9 @@ export class AreaMap extends Scriptable {
 	 */
 	drawHighlightables(viewport) {
 		const color = (c) => this.services.displaymsg?.getColor?.(c) ?? null;
+		// Port deviation (rule 25, EMPTYCOLOR-1): upstream asks core->config.GUIEnhancements (Map.cpp:744),
+		// which the switch of the options window never changes, and leaves the last color while it is off.
+		const emptyInGrey = (this.services?.getDictionaryValue?.("GUIEnhancements", 1) ?? 1) & 1;
 		for (const c of this.tileMap?.getContainers?.() ?? []) {
 			if (c.containerType === IE_CONTAINER_PILE) continue;
 			// how's ar9103 chest has a Pos outside itself, so check the bounding box
@@ -2315,12 +2318,9 @@ export class AreaMap extends Scriptable {
 			if (c.Highlight) {
 				c.drawOutline?.(viewport.origin);
 			} else if (this.debugFlags & DEBUG_SHOW_CONTAINERS) {
-				if (c.inventory.getSlotCount()) {
-					c.outlineColor = color(GUIColors.ALTCONTAINER) ?? c.outlineColor;
-				} else if ((getConfig()?.GUIEnhancements ?? 23) & 1) {
-					// core->config.GUIEnhancements (Map.cpp:744)
-					c.outlineColor = color(GUIColors.EMPTYCONTAINER) ?? c.outlineColor;
-				}
+				const grey = emptyInGrey && !c.inventory.getSlotCount();
+				const which = grey ? GUIColors.EMPTYCONTAINER : GUIColors.ALTCONTAINER;
+				c.outlineColor = color(which) ?? c.outlineColor;
 				c.drawOutline?.(viewport.origin);
 			}
 		}

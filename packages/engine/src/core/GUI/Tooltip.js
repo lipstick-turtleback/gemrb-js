@@ -10,7 +10,14 @@
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
+import { Color, ColorBlack } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	PrintColors,
+} from "./TextSystem/Font.js";
 
 /** TooltipBackground (Tooltip.h:14–33) — the animated TOOLSCRL-style paper
  * behind tooltip text: one center piece unrolled between two curled ends. */
@@ -125,6 +132,22 @@ export class TooltipBackground {
 	}
 }
 
+const PLATE = Object.freeze({
+	WIDTH: 330,
+	PAD: 10,
+	AWAY: 22, // from the pointer
+	GROUND: new Color(12, 10, 8, 250),
+	EDGE: new Color(146, 118, 72, 255),
+	TEXT: new PrintColors(new Color(232, 224, 204, 255), ColorBlack),
+});
+/** The measure of a text in lines of this width, however many there are. */
+const room = (width) => ({
+	size: new Size(width, 2000),
+	numChars: 0,
+	numLines: 0,
+	forceBreak: true,
+});
+
 /** Tooltip (Tooltip.cpp:83–128) — text plus background, centered at a point. */
 export class Tooltip {
 	/**
@@ -132,13 +155,16 @@ export class Tooltip {
 	 * @param {object} fnt Font
 	 * @param {{fg: object, bg: object}} cols PrintColors
 	 * @param {TooltipBackground|null} bg background
+	 * @param {object} [plateFont] the lettering of the plate (STATWHY-1)
 	 */
-	constructor(s, fnt, cols, bg) {
+	constructor(s, fnt, cols, bg, plateFont = fnt) {
 		this.font = fnt;
+		this.plateFont = plateFont ?? fnt;
 		this.background = bg;
 		this.colors = cols;
 		this.text = "";
 		this.textSize = new Size(0, 0);
+		this.plate = false;
 		this.setText(s);
 	}
 
@@ -168,7 +194,29 @@ export class Tooltip {
 			this.textSize = new Size(0, 0);
 		}
 
+		// Port addition (rule 25, STATWHY-1): what does not fit on the paper gets a plate instead.
+		const paper = this.background?.maxTextSize();
+		const whole = paper && this.font ? this.font.stringSize(this.text, room(paper.w)) : null;
+		this.plate = whole !== null && whole.h > paper.h;
+		if (this.plate) this.textSize = this.plateFont.stringSize(this.text, room(PLATE.WIDTH));
+
 		if (this.background) this.background.reset();
+	}
+
+	/**
+	 * Port addition (STATWHY-1): the text on a dark plate beside the pointer, all of it on the screen.
+	 * The game's paper is as high as two lines, and an explanation has more.
+	 */
+	drawPlate(video, pos, screen) {
+		const [w, h] = [this.textSize.w + 2 * PLATE.PAD, this.textSize.h + 2 * PLATE.PAD];
+		let x = pos.x + PLATE.AWAY;
+		if (x + w > screen.w) x = pos.x - PLATE.AWAY - w; // the other side
+		const y = Math.max(0, Math.min(pos.y + PLATE.AWAY, screen.h - h));
+		const plate = new Region(Math.max(0, x), y, w, h);
+		video.drawRect(plate, PLATE.GROUND, true, BlitFlags.BLENDED);
+		video.drawRect(plate, PLATE.EDGE, false);
+		const inside = new Region(plate.x + PLATE.PAD, y + PLATE.PAD, this.textSize.w, this.textSize.h);
+		this.plateFont.print(inside, this.text, IE_FONT_ALIGN_LEFT, PLATE.TEXT, video);
 	}
 
 	/** TextSize (Tooltip.cpp:102–105) — returns the `textSize` Size field. Upstream's PascalCase

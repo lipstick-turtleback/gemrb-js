@@ -12,6 +12,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getDictionary, setPaletteRows } from "../src/core/Interface.js";
+import { Color } from "../src/core/RGBAColor.js";
 import { Actor, IE } from "../src/index.js";
 
 const EA = {
@@ -174,4 +176,27 @@ test("r1574: SetColor — gradient byte packing (:8085–8117)", () => {
 	d.getAnims = () => ({ paletteLocked: true });
 	d.setColor((15 << 4) | 0, 0x99);
 	assert.equal(d.Modified[IE.IE_COLORS + 0], 0x66, "lockPalette → return (:8097–8099)");
+});
+
+test("DEADOPT-1: Colored Markers gives a party member the color of the clothes, at full strength", (t) => {
+	const cloth = [new Color(4, 6, 20, 255), new Color(20, 40, 100, 255)];
+	setPaletteRows(16, [{ colors: [] }, { colors: cloth }]);
+	getDictionary().set("Colored Markers", 1);
+	t.after(() => {
+		getDictionary().delete("Colored Markers");
+		setPaletteRows(16, []);
+	});
+	const { a, circles } = mkActor({ ea: EA.PC });
+	a.Modified[IE.IE_MAJOR_COLOR] = 0x01010101;
+	a.setCircleSize();
+	assert.equal(circles.at(-1)[2], "GREEN", "not in the party");
+	assert.equal(a.dimUnselected, false);
+	a.InParty = 1;
+	a.setCircleSize();
+	const { r, g, b } = circles.at(-1)[2];
+	assert.deepEqual([r, g, b], [47, 94, 235]);
+	assert.equal(a.dimUnselected, true, "whoever is not selected is still dimmer");
+	getDictionary().set("Colored Markers", 0);
+	a.setCircleSize();
+	assert.equal(circles.at(-1)[2], "GREEN");
 });

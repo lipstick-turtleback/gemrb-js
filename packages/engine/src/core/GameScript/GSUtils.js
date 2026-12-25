@@ -1884,7 +1884,8 @@ export function spellCore(sender, action, flags, runtime) {
 			sender.releaseCurrentAction();
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
 			runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // GSUtils.cpp:2314
-			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
+			// Port deviation (rule 25, TARGETPAUSE-1): GSUtils.cpp:2315 pauses for enemies, too
+			if (sender.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
 			return;
 		}

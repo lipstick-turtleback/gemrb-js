@@ -393,6 +393,17 @@ export function setGfxCorrection(svc) {
 	svc.SetGamma(brightness, gamma);
 }
 
+/**
+ * Port deviation (rule 25, DEADOPT-1): controls of BG2:EE's Graphics page that nothing answers, upstream
+ * neither, and that have no meaning here. The page around the game scales the picture and smooths the
+ * text, and the engine draws the cursor. Font Size, Hardware Cursor, Scale User Interface.
+ */
+const VIDEO_WITHOUT_EFFECT = [22, 0x10000016, 13, 16, 12, 14, 17, 0x10000017];
+
+function hideControls(window, ids) {
+	for (const id of ids) window.getControl(id)?.setVisible(false);
+}
+
 /** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
@@ -500,6 +511,7 @@ export function openVideoOptions(svc) {
 		});
 	}
 	// GUIOPT.py:127–141 — either button persists the live changes.
+	if (isBG2EE(svc)) hideControls(window, VIDEO_WITHOUT_EFFECT);
 	showOptionsDialog(window, controls, {
 		done: 21,
 		cancel: 32,
@@ -667,6 +679,23 @@ export function openFeedbackOptions(svc) {
 	}
 	// GUIOPT.py:365–366 — PST's bit 64 is forced on ("let's just ensure it is set"): the
 	// display code reads it as a capability gate, not a user choice.
+	// Port addition (rule 25, DEADOPT-1): two switches of the Enhanced Edition that upstream leaves dead.
+	if (isBG2EE(svc)) {
+		optCheckbox(window, controls, {
+			id: 38,
+			label: 39,
+			name: 77524,
+			help: 77525,
+			variable: "Colored Markers",
+		});
+		optCheckbox(window, controls, {
+			id: 41,
+			label: 40,
+			name: 102476,
+			help: 102477,
+			variable: "Enable Confirmation",
+		});
+	}
 	svc.setOption("Effect Text Level", (Number(svc.getOption("Effect Text Level") ?? 0) | 64) >>> 0);
 	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }

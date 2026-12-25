@@ -105,13 +105,20 @@ Armour class counts down, so the lines add up with their signs as shown: a buckl
 says "Miscellaneous: -1, Missile: +1, Piercing: +1", because it does not help against those two
 (`Actor.cpp:7219–7278`, `FXOpcodes.cpp:1022–1033`).
 
+**Hints with the arithmetic** (port addition, owner request, STATWHY-1). Pointing at one of the four numbers
+shows its parts, line by line up to the total, and what the number means: which roll hits Armor Class 5, for
+instance, by the rule that a tie hits (TIEHITS-1). Parts that no report names stand together as
+"Miscellaneous". Upstream sets hints on the first three labels, too, but a label lets the mouse through
+(`Label.cpp:20`), so they never appear there.
+
 ## Where the text sits in BG2:EE windows
 
 The window files give every control a place, and some of those places look wrong with the game's
 own font and pictures. Port deviations (rule 25), all in the script of the window concerned:
 
-- **The statistics boxes** start 7 px under their frame and 10 px from its side (RECBOX-2), and the
-  numbers stand 4 px further left, in the middle of their emblems.
+- **The statistics boxes** start 7 px under their frame and 10 px from its side (RECBOX-2).
+- **The numbers in the four emblems** stand in the middle of the painted holes, within a pixel on both pages, and
+  the two hit points close together (EMBLEM-1). `StatDetails.js` keeps the measured middles.
 - **Headings** on one line stand level: the class beside the name, the rows of the Information page,
   "Known" beside "Level 1" on the priest page (HEADLINE-1). The four slider captions of the Gameplay
   page end at one edge.

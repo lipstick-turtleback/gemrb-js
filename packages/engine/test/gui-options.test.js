@@ -456,9 +456,13 @@ for (const [edition, install, env] of [
 		assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
 		assert.equal(eng.isPaused(), true);
 		eng.setPause(false, { forced: true, quiet: true });
-		pc.setBase(IE.IE_HITPOINTS, 3);
+		// WOUNDPAUSE-1: the hit that takes a member below 30% pauses, and the ones after it do not
+		pc.setBase(IE.IE_HITPOINTS, Math.ceil(pc.getStat(IE.IE_MAXHITPOINTS) * 0.3));
 		pc.damage(1, 0, null, 0, 0, 0);
 		assert.equal(said.at(-1), HCStrings.ApUnusable + AUTOPAUSE.WOUNDED);
+		eng.setPause(false, { forced: true, quiet: true });
+		pc.damage(1, 0, null, 0, 0, 0);
+		assert.equal(said.at(-1), HCStrings.ApUnusable + AUTOPAUSE.HIT);
 		eng.setPause(false, { forced: true, quiet: true });
 		await eng.cache.prefetchArea("AR0601");
 		const map = eng.game.getMap("AR0601", true);

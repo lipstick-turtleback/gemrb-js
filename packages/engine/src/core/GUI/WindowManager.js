@@ -92,6 +92,7 @@ export class WindowManager {
 		// and the tooltip; upstream allocates it in the ctor, this port on the
 		// first DrawWindows (the Video arrives with the draw call).
 		this.hudBuf = null;
+		this.hudDrawnEarly = false; // see drawHUD
 		// winframes (WindowManager.h:83) — the STON* window-frame edge sprites live in the
 		// #winFrames field declared below (upstream keeps them non-static so they are
 		// released before the video driver is unloaded).
@@ -296,6 +297,12 @@ export class WindowManager {
 			Log(LogLevel.ERROR, "GUI", "DrawHUD: HUD buffer is not allocated");
 			return { [Symbol.dispose]: () => {} };
 		}
+		// A host that draws the world itself does so before DrawWindows, which starts by clearing this
+		// buffer: the arrows of the "Tracking" ability were wiped before anybody saw them (HUDLOST-1).
+		if (this.services.gameWindowDrawnExternally && !this.hudDrawnEarly) {
+			this.hudBuf.clear();
+			this.hudDrawnEarly = true;
+		}
 		video?.pushDrawingBuffer?.(this.hudBuf);
 		let popped = false;
 		return {
@@ -345,7 +352,8 @@ export class WindowManager {
 			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
 			return;
 		}
-		this.hudBuf.clear();
+		if (!this.hudDrawnEarly) this.hudBuf.clear();
+		this.hudDrawnEarly = false;
 
 		// WindowManager.cpp:629–631 — upstream bails before anything (game window
 		// included) when the window stack is empty. The interim host composites its
@@ -480,7 +488,13 @@ export class WindowManager {
 		}
 
 		const tt = this.tooltip?.tt;
-		if (!tt || tt.textSize.isZero() || this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+		// beside a plate the arrow stays (STATWHY-1)
+		if (
+			!tt ||
+			tt.plate ||
+			tt.textSize.isZero() ||
+			this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)
+		) {
 			this.drawCursor(video, cursorPos);
 		}
 		this.drawTooltip(video, tooltipPos);
@@ -683,6 +697,11 @@ export class WindowManager {
 			}
 			if (tt.getText().length === 0) {
 				// nothing to draw
+				return;
+			}
+
+			if (tt.plate) {
+				tt.drawPlate(video, pos, this.screen); // port addition (STATWHY-1)
 				return;
 			}
 

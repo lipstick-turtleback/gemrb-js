@@ -270,6 +270,19 @@ test("r1924: RentConfirm pays, rests and reports the healed HP (GUISTORE.py:1935
 	assert.equal(win.getControl(4).state, ButtonState.ENABLED, "the room icon is re-enabled (:1961)");
 });
 
+test("DEADOPT-1: with Enable Confirmation off a room is rented without a question", async (t) => {
+	getGuiDictionary().set("Enable Confirmation", 0);
+	t.after(() => getGuiDictionary().delete("Enable Confirmation"));
+	const { svc, confirmCount, thrown } = mkSvc({ gold: 100, prices: [5, 0, 0, 0] });
+	const win = mkRentWindow();
+	bindStoreRentWindow(win, null, svc);
+	await win.getControl(11).performAction(ControlAction.Click);
+	await new Promise(setImmediate); // the night passes
+	assert.equal(confirmCount(), 0);
+	assert.equal(svc.game.partyGold, 95, "once");
+	assert.deepEqual(thrown.at(-1), [18, 1, 0]);
+});
+
 test("r1924: a refused rest gives the gold back (RENT-REFUND-1)", async () => {
 	const { svc } = mkSvc({ gold: 100, prices: [5, 0, 0, 0], rest: { Error: true, ErrorMsg: 4242 } });
 	const win = mkRentWindow();

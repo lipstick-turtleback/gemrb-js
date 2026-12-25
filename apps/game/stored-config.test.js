@@ -46,15 +46,17 @@ test("a setting changed on the settings page is still changed after a reload", {
 		Tooltips: 20,
 		"Bored Timeout": 3000,
 		"Zoom Lock": 0,
+		"Always Dither": 1,
+		Cheats: 0,
 	};
 	for (const [key, value] of Object.entries(firstSettings))
 		assert.equal(first.dictionary.get(key), value, key);
 	const paused = first.dictionary.get("Auto Pause State");
 	const reasons = Object.keys(AUTOPAUSE).filter((name) => paused & (1 << AUTOPAUSE[name]));
-	assert.deepEqual(reasons, ["DEAD", "ENEMY", "TRAP"]);
+	assert.deepEqual(reasons, ["WOUNDED", "DEAD", "ENEMY", "TRAP"]);
 	assert.equal(first.dictionary.get("Maximum HP"), 0);
-	// DIFFSTART-1: a game nobody has configured starts at Core Rules, not at the easiest level.
-	assert.equal(first.game.difficulty, 2);
+	// FIRSTSET-1: on this page a new player starts at Normal; the engine's own start is Core Rules.
+	assert.equal(first.game.difficulty, 1);
 	// KEYSCROLL-1: a value the options slider can hold (0 to 50 in steps of 5).
 	assert.equal(first.dictionary.get("Keyboard Scroll Speed"), 20);
 	first.dictionary.set("Maximum HP", 1);

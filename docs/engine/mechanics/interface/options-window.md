@@ -94,9 +94,18 @@ wheel keeps its speed. The step also counts for a span of time rather than a dra
 ## The first settings of the page
 
 The engine's defaults are upstream's `defaults.ini`. The browser page lays its own choice over them for a
-visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request): subtitles
-in movies and for spoken lines, a pause when an enemy appears, a trap is found or somebody dies, an idle
-remark after 100 seconds, tooltips after half a second, zoom with the wheel, music and effects at 50%.
+visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request, FIRSTSET-1):
+
+- **A pause** when an enemy appears, a trap is found, a member is seriously wounded or dies. In 20 seconds of
+  two fights "attacked" would have stopped the game 14 and 28 times, "hit" 13 and 14, "end of round" 4 and 10,
+  "weapon unusable" 0 and 5 times; those stay off.
+- **Difficulty Normal.** Enemies do a quarter less damage, nobody is lost for good, a new level gives the most
+  hit points and a scroll is always learned. The engine's own start stays Core Rules.
+- **Always Dither**, so that whoever stands behind a wall can be seen; **Cheats** off, since one ctrl and a
+  letter would be enough to spoil a game.
+- Subtitles in movies and for spoken lines, an idle remark after 100 seconds, tooltips after half a second,
+  zoom with the wheel, music and effects at 50%.
+
 Whoever has stored settings keeps them, but for what nobody chose. Until 2026-12-24 the page started with
 `Zoom Lock` on, as `defaults.ini:69` has it, and stored that with everything else, so the wheel went on
 moving the view for returning visitors. A text of that time is unlocked once (ZOOMLOCK-1); lock it again in
@@ -110,7 +119,21 @@ name, 40 and more in one column (`GUIOPTExtra.py:107–284`). **Port deviation (
 list stands in groups (`groupINIKeys`, `GUIOPTExtra.js`): Game rules, View, Text, Sound. A row has a
 readable name, and pointing at it shows what it does. Keys with a page of their own are left out. A key
 nobody described goes to "Other settings in the file", so none is lost. **Better left alone** comes last,
-across both columns: what can spoil a game or make it hard to follow, and, in grey, what does nothing here.
+across both columns: what can spoil a game or make it hard to follow (game speed, cheats, the numbers of
+texts, nightmare mode).
+
+**No switch without an effect (DEADOPT-1).** What nothing reads is left out: `3D Acceleration`, `Debug Mode`,
+and in the Enhanced Editions the blitting, gamma and sound processing keys of the older games and
+`Translucent Shadows`, which every start turns on again. On the other pages of BG2:EE:
+
+- _Graphics:_ Font Size, Hardware Cursor and Scale User Interface are hidden. Upstream answers none of them, and
+  here the page around the game does that work.
+- _Enhancements:_ "Stop scrolling on focus loss" is gone, as the port always stops, and so is the seventh switch of the
+  borrowed autopause page. "New color for empty containers" works now: `Map.cpp:744` reads the command line's
+  value, which no switch changes (EMPTYCOLOR-1).
+- _Feedback:_ three controls that upstream leaves dead do what their help says, see [below](#feedback-level-autopause-and-the-option-rows).
+
+A test looks through the engine for a reader of every option shown.
 
 Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
 
@@ -120,6 +143,8 @@ Two more deviations (rule 25):
   at the next start. An empty text, a word or a number below the smallest useful one now changes nothing.
 - **HIDDENOPT-3.** Every click counts at once, as on the other pages, and upstream's Cancel only closes the
   window (`GUIOPTExtra.py:90`). Cancel now puts back the values the window opened with.
+- **HIDDENBTN-1.** Done stands left of Cancel, as on every other page and as their pictures are drawn. Both
+  took no click for a while: they stood at a fraction of a pixel (FRACFRAME-1, [window drawing](window-drawing.md)).
 
 Pinned by `r1460-guioptextra.test.js`.
 
@@ -207,11 +232,34 @@ The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:2
 autopause rows, each one `1 << AUTOPAUSE` (`GameControl.h`); the feedback sub-page toggles the bits
 inside the current level. Both are measured against the shipped CHU in `gui-options.test.js`.
 
+Three controls of BG2:EE's Feedback page have no reader upstream. **Port additions (rule 25):**
+
+- **Locator Feedback (LOCATOR-1).** Arrows (`LOCATER.BAM`, eight directions) at the edge of the view point at party
+  members who are out of it: never, for three seconds after damage, also while the member is picked, always
+  (string 18025). The edge is that of the open view, beside the bars and above the messages, also while zoomed; the
+  arrows of the Tracking ability (`GameControl.cpp:557–574`) use the same edge. The page draws the world
+  before the windows, which began by clearing the layer of these arrows, so none was ever seen (HUDLOST-1).
+- **Colored Markers (DEADOPT-1).** The foot circle of a party member takes the primary color of the clothes
+  (string 77525), raised to full strength. Whoever is not selected has a dimmer one, as with green.
+- **Enable Confirmation (DEADOPT-1).** On at first. Off, a memorized spell is removed and a room rented without a question
+  (string 102477).
+
+The foot circles have a switch of their own on the page, off at first. Moving "Marker Feedback" or turning on
+"Colored Markers" turns it on, or the slider would seem dead (MARKERWISH-1). At the default level all party
+members have a circle while the game runs, the selected ones a bright one (`Actor.cpp:8517–8541`).
+
+Two pauses came at the wrong time. **Port deviations (rule 25):** "wounded" pauses once, at the hit that takes a
+member below 30% (string 18033); upstream compared the points before the hit with a tenth, so it came one
+hit late and again at every further hit (`Actor.cpp:4571–4578`, WOUNDPAUSE-1). "Target gone" is about a party
+member's opponent (string 18037); two of the three places also paused for strangers (`Actions.cpp:6878`,
+`GSUtils.cpp:2315`, TARGETPAUSE-1).
+
 ## Persistence
 
 `GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2401–2418`),
 which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is the
-oracle's `unhardcoded/shared/defaults.ini` (155 keys) with three corrected values (DIFFSTART-2, KEYSCROLL-1, INFRAOPT-1); a key the control wrote and
+oracle's `unhardcoded/shared/defaults.ini` (155 keys) with three corrected values (DIFFSTART-2, KEYSCROLL-1, INFRAOPT-1) and two
+keys of BG2:EE's Feedback page (DEADOPT-1); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
 Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden

@@ -7,6 +7,7 @@ import {
 	BlitFlags,
 	ButtonFlags,
 	Color,
+	getDictionary,
 	getGameControl,
 	IE,
 	Palette,
@@ -107,6 +108,28 @@ test("the circles have a switch of their own", () => {
 	restore();
 	actor.drawCircle(at);
 	assert.equal(log.length, 2);
+});
+
+test("moving the game's own marker slider asks for circles (MARKERWISH-1)", (t) => {
+	const settings = getDictionary();
+	settings.set("GUI Feedback Level", 5);
+	settings.set("Colored Markers", 0);
+	t.after(() => settings.clear());
+	const { Creature, video, actor, log } = creature(2);
+	const choice = { circles: false, wantCircles: () => (choice.circles = true) };
+	const restore = installCreatureEdges(video, choice, Creature);
+	actor.drawCircle(at);
+	assert.equal(log.length, 0, "off until somebody asks");
+	settings.set("GUI Feedback Level", 3);
+	actor.drawCircle(at);
+	assert.equal(log.length, 1);
+	choice.circles = false; // turned off on the page again
+	actor.drawCircle(at);
+	assert.equal(log.length, 1);
+	settings.set("Colored Markers", 1);
+	actor.drawCircle(at);
+	assert.equal(log.length, 2);
+	restore();
 });
 
 test("a switch starts as the page has it, then as the player left it; the address wins", (t) => {

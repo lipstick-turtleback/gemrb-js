@@ -442,7 +442,7 @@ Pinned by `r2096-spellbook-chargen.test.js`, `gui-chargen-spells.test.js`, `gui-
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
 is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
-and says nothing, while the only callers (`GUIMG.js:612`, `GUIPR.js:351`) act on `true` and show
+and says nothing, while the only callers (`GUIMG.js:613`, `GUIPR.js:352`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact
 in round 24: 120/120 memorisation cases (innate and sorcerer exclusions included), the rest
