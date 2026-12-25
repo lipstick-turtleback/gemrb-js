@@ -9,6 +9,17 @@ import { joinHalves } from "./window-art.js";
 /** Pictures the worker has at once, and their pixels: an enlarged window alone takes 12 MB, several times over. */
 const UNDER_WAY = 12;
 const PIXELS_UNDER_WAY = 1_600_000;
+/** Pictures of icons read ahead of the one that is enlarged, so that several workers can look for their shadows. */
+const AHEAD = 32;
+/** Milliseconds for one of each, Fast and Super, on an Apple M4. The bars and the time that is left need only how they compare. */
+export const COST = {
+	background: [420, 420],
+	button: [80, 80],
+	slot: [40, 70],
+	item: [9, 44],
+	spell: [1, 2],
+	figure: [3, 11],
+};
 /** Milliseconds between two pictures shown; more often nobody could look, and each has to be brought to the page. */
 const LOOK_MS = 300;
 /** Pictures shown in the dialog. */
@@ -29,7 +40,11 @@ export function windowArt({ packs, buttons, backgrounds, readChu, background, fr
 	const [large, small] = [[], []];
 	const back = (name) => {
 		if (name && once("mos", name))
-			large.push({ name, sprites: () => [background(name)].filter(Boolean) });
+			large.push({
+				name,
+				cost: COST.background,
+				sprites: () => [background(name)].filter(Boolean),
+			});
 	};
 	for (const pack of packs) {
 		const chu = readChu(pack);
@@ -38,11 +53,15 @@ export function windowArt({ packs, buttons, backgrounds, readChu, background, fr
 			if (backgroundFlag === 1) back(backgroundMos);
 		for (const control of chu.controls)
 			if (control?.image && once("bam", control.image))
-				small.push({ name: control.image, sprites: () => frames(control.image) });
+				small.push({
+					name: control.image,
+					cost: COST.button,
+					sprites: () => frames(control.image),
+				});
 	}
 	for (const name of backgrounds) back(name);
 	for (const name of buttons)
-		if (once("bam", name)) small.push({ name, sprites: () => frames(name) });
+		if (once("bam", name)) small.push({ name, cost: COST.button, sprites: () => frames(name) });
 	return [...large, ...small];
 }
 
@@ -75,6 +94,7 @@ export function icons({
 	const whole = (ref) => [0, 1, 2, 3].flatMap((n) => frame(ref, n) ?? []);
 	const item = (name) => ({
 		name,
+		cost: COST.item,
 		title: null,
 		sprites() {
 			const it = getItem(name);
@@ -88,6 +108,7 @@ export function icons({
 	});
 	const spell = (name) => ({
 		name,
+		cost: COST.spell,
 		title: null,
 		sprites() {
 			const it = getSpell(name);
@@ -101,7 +122,11 @@ export function icons({
 			return refs.flatMap((ref) => frame(ref, 0) ?? []);
 		},
 	});
-	const plain = (name) => ({ name, sprites: () => (fresh(name).length ? frames(name) : []) });
+	const plain = (name) => ({
+		name,
+		cost: COST.slot,
+		sprites: () => (fresh(name).length ? frames(name) : []),
+	});
 	return [...slots.map(plain), ...items.map(item), ...spells.map(spell)];
 }
 
@@ -118,12 +143,12 @@ function pairs(parts) {
 /**
  * Work through the kinds one after the other. Nothing is made that the browser keeps already, so it can be stopped at any
  * time and goes on where it was.
- * @param {{ id: string, title: string, entries: { name: string, title?: string|null, sprites: () => object[] }[] }[]} kinds an entry
+ * @param {{ id: string, title: string, entries: { name: string, title?: string|null, cost?: number[], sprites: () => object[] }[] }[]} kinds an entry
  *   may know its `title` only after `sprites()`
  * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `ready(sprite)`, a promise to wait for before an icon is asked for; `shadowOf(sprite)`, the soft
  *   shadow the game draws below it, or null; `keep(kind, asked, { show, about })`,
  *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `atOnce(kind)`, `{ pictures, pixels }` under way at once, if other than usual; `rest()`, lets the page draw and answer;
- *   `changed(state)`, `log(text)`, `signal` and `now()`
+ *   `changed(state)`, `log(text)`, `signal`, `now()` and `quality`, which only tells how long each takes
  * @returns {Promise<object>} the state: `end` is "done", "stopped", "unable" (no network) or "full" (no storage)
  */
 export async function preparePictures(
@@ -139,14 +164,22 @@ export async function preparePictures(
 		log,
 		signal,
 		now = () => performance.now(),
+		quality = "fast",
 	},
 ) {
+	const costOf = ({ cost = [1, 1] }) => cost[quality === "super" ? 1 : 0];
+	const finish = (count, entry) => {
+		count.done++;
+		count.worked += costOf(entry);
+	};
 	const state = {
 		kinds: kinds.map(({ id, title, entries }) => ({
 			id,
 			title,
 			total: entries.length,
 			done: 0,
+			work: entries.reduce((sum, entry) => sum + costOf(entry), 0),
+			worked: 0,
 			pictures: 0,
 			fresh: 0,
 			failed: 0,
@@ -201,22 +234,54 @@ export async function preparePictures(
 			pixels: PIXELS_UNDER_WAY,
 		};
 		state.at = i;
-		for (const entry of entries) {
-			const { name } = entry;
+		const icon = id !== "windows";
+		const fail = ({ name }, error) => {
+			count.failed++;
+			log(`${name}: ${error?.message ?? error}`); // the game will say more when it needs it
+			return [];
+		};
+		/** Waits for all of them, `AHEAD` at a time: some buttons have hundreds. */
+		const whenReady = async (entry, sprites) => {
+			try {
+				for (let n = 0; n < sprites.length; n += AHEAD)
+					await Promise.all(sprites.slice(n, n + AHEAD).map((sprite) => ready(sprite)));
+				return sprites;
+			} catch (error) {
+				return fail(entry, error);
+			}
+		};
+		const read = (entry) => {
+			let sprites = [];
+			try {
+				sprites = entry.sprites();
+			} catch (error) {
+				fail(entry, error);
+			}
+			const many = Math.max(1, sprites.length);
+			return { entry, many, known: icon ? whenReady(entry, sprites) : sprites };
+		};
+		const coming = []; // read already; no window, they are too large for it
+		let ahead = 0; // their pictures, less than `AHEAD` and those of one entry
+		let next = 0;
+		// bound: each turn takes one entry
+		while (next < entries.length || coming.length) {
 			if (finished()) break;
+			do {
+				if (next === entries.length) break;
+				coming.push(read(entries[next++]));
+				ahead += coming.at(-1).many;
+			} while (icon && ahead < AHEAD);
+			const { entry, many: its, known } = coming.shift();
+			ahead -= its;
+			const { name } = entry;
 			let asked = [];
 			try {
-				const sprites = entry.sprites();
-				if (id !== "windows") for (const sprite of sprites) await ready(sprite);
-				asked = sprites
-					.map((sprite) => [ask(sprite, id !== "windows"), sprite])
-					.filter(([one]) => one);
+				asked = (await known).map((sprite) => [ask(sprite, icon), sprite]).filter(([one]) => one);
 			} catch (error) {
-				count.failed++;
-				log(`${name}: ${error?.message ?? error}`); // the game will say more when it needs it
+				fail(entry, error);
 			}
 			let left = asked.length;
-			if (!left) count.done++;
+			if (!left) finish(count, entry);
 			for (const [one, sprite] of asked) {
 				// bound: the worker answers each one, also when it stops
 				const size = one[1] * one[2];
@@ -229,7 +294,7 @@ export async function preparePictures(
 					under.delete(job);
 					pixels -= size;
 					note(count, about, one, sprite, kept);
-					if (--left === 0) count.done++;
+					if (--left === 0) finish(count, entry);
 					changed(state);
 				});
 				under.add(job);

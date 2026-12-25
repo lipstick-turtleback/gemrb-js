@@ -542,8 +542,11 @@ is, the time that is left and the last five pictures over their soft shadows; an
 
 Each picture gets the very name the game asks for later, because both take it from `requestFor` in `fine-frames.js`. Nothing is made twice, so it may be stopped and gone on
 with at any time. The worker writes a picture before it answers, so none is lost to the limit of 200 waiting ones, and only about 1.6 million pixels are under way at once.
+Up to four more workers look for [the shadows of icons](#the-shadow-finder) meanwhile, on up to 32 pictures ahead, and end with it.
 
-On an Apple M4 all pictures, 8,881, took 89 seconds and 334 MB. The inventory, record, both spell books, journal, map and options then open in Full HD without one new window, button or icon; only portraits, bodies and what shows
+The bars and the time that is left count what things cost and not how many they are (`COST`): the background of a window takes 420 ms, an item 9 or, in Super, 44, and a spell 1 or 2.
+
+On an Apple M4 all pictures take 82 seconds in Fast. In Super the icons and equipment alone take 163. Together they are about 330 MB. The inventory, record, both spell books, journal, map and options then open in Full HD without one new window, button or icon; only portraits, bodies and what shows
 colors of its wearer are made (`npm run probe -- made full-packs`).
 
 ### Seeing the kept pictures

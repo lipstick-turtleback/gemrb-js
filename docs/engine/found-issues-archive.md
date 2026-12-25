@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T23:10Z · Icons that asked for their shadows without end
+
+| ID        | Sev | Subsystem · port location                             | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------- | --- | ----------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ASKLOOP-1 | P3  | host · `apps/game/icon-shadow.js` `createIconShadows` | n/a (host addition) | At most 256 questions to the shadow finder are remembered, and a new one pushed out the oldest, answered or not. With more icons than that waiting at once each was asked for again and pushed out another, without end. Seen when the preparation read ahead over buttons with hundreds of pictures; no window of the game shows as many. **Fixed**: only an answered one is dropped, and the rest wait for room, pinned by `icon-shadow.test.js`. |
+
 ## 2026-12-25T22:25Z · Dark things cut with their shadows
 
 | ID          | Sev | Subsystem · port location                      | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                          |

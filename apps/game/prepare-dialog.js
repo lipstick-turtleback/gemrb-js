@@ -59,15 +59,19 @@ export function asShown({ rgba, w, h, icon, shadow }) {
 	return { rgba: out, w: wide, h: high };
 }
 
-export const shareOf = ({ done, total }) => (total ? done / total : 1);
+/** How far a kind is, by the time its things take (`COST` in prepare-pictures.js) where that is known. */
+export const shareOf = ({ done, total, worked = done, work = total }) => (work ? worked / work : 1);
 
 /** The words and the bar under the title while it works. */
 export function summary({ kinds }) {
 	const sum = (key) => kinds.reduce((all, kind) => all + kind[key], 0);
 	const [total, done] = [sum("total"), sum("done")];
 	return {
-		// each kind counts the same: one window takes as long as a hundred icons
-		part: kinds.reduce((all, kind) => all + shareOf(kind), 0) / (kinds.length || 1),
+		// one window takes as long as a hundred icons
+		part: shareOf({
+			worked: kinds.reduce((all, { done, worked = done }) => all + worked, 0),
+			work: kinds.reduce((all, { total: things, work = things }) => all + work, 0),
+		}),
 		text: `${count(done)} of ${count(total)} done, ${count(total - done)} to go · ${count(sum("pictures"))} pictures, ${megabytes(sum("bytes"))}`,
 	};
 }

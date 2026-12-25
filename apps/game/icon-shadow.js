@@ -482,7 +482,12 @@ export function createIconShadows(
 		if (!find || W > LEARNED || H > LEARNED || isFigure(rgba)) return findShadow(rgba, W, H);
 		const name = nameOf({ pixels: rgba, Frame: source.Frame }); // the same for a slot and a small button
 		if (!answers.has(name)) {
-			if (answers.size >= ASKED) answers.delete(answers.keys().next().value);
+			if (answers.size >= ASKED) {
+				// one still worked on would be asked for again, and push out another: that never ends
+				const old = [...answers].find(([, answer]) => answer() !== null);
+				if (!old) return undefined;
+				answers.delete(old[0]);
+			}
 			answers.set(name, find(rgba, W, H));
 		}
 		const answer = answers.get(name)();

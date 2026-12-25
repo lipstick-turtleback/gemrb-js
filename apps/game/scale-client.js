@@ -18,13 +18,7 @@ export function createScaleClient(start = startWorker) {
 	let broken = false;
 	const fail = (why) => {
 		if (broken) return;
-		broken = true;
-		worker?.terminate();
-		for (const picture of asked.values()) {
-			picture.answer = undefined;
-			picture.settle?.(undefined);
-		}
-		asked.clear();
+		client.close();
 		for (const log of logs.values()) log(`the worker that enlarges pictures stopped: ${why}`);
 	};
 	const heard = ({ data: { kind, log, id, out, kept } }) => {
@@ -91,6 +85,16 @@ export function createScaleClient(start = startWorker) {
 			return true;
 		};
 		return scale;
+	};
+	/** Not needed any more: what it still works on is never answered. */
+	client.close = () => {
+		broken = true;
+		worker?.terminate();
+		for (const picture of asked.values()) {
+			picture.answer = undefined;
+			picture.settle?.(undefined);
+		}
+		asked.clear();
 	};
 	client.stats = () => meter.stats(worker, broken, nextId, asked.size);
 	return client;

@@ -2,6 +2,7 @@
 // docs/engine/mechanics/presentation/rendering.md § Prepared before the game). A weapon, shield or helmet brings the color of
 // every material it shows, so it looks the same on everybody. The body has the colors of its owner, and is made when first shown.
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { COST } from "./prepare-pictures.js";
 import { joinHalves } from "./window-art.js";
 
 /** The sizes of figures, by the letter in the names of their pictures (PDOLLS.2DA, SIZE). */
@@ -59,6 +60,7 @@ export function figures({ items, getItem, freeItem, titleOf, has, halves }) {
 		});
 	return items.map((name) => ({
 		name,
+		cost: COST.figure,
 		title: null,
 		sprites() {
 			const item = getItem(name);

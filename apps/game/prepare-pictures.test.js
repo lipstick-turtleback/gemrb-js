@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
-import { asShown, summary, timeLeft } from "./prepare-dialog.js";
+import { asShown, shareOf, summary, timeLeft } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";
-import { icons, preparePictures, RECENT, windowArt } from "./prepare-pictures.js";
+import { COST, icons, preparePictures, RECENT, windowArt } from "./prepare-pictures.js";
 
 const paint = (w, h, color) => {
 	const pixels = new Uint8Array(w * h * 4);
@@ -221,6 +221,75 @@ test("few large pictures are under way at once, and a picture too large for the 
 		);
 		assert.equal(peak, most, `${w}x${h}`);
 	}
+});
+
+test("icons are read a little ahead, so that several workers can look for their shadows, and windows are not", async () => {
+	for (const [id, each, most] of [
+		["icons", 1, 32],
+		["icons", 300, 32], // a button may have hundreds of pictures, which wait for each other
+		["windows", 1, 0],
+	]) {
+		let [asking, peak, read, ended] = [0, 0, 0, 0];
+		const entries = Array.from({ length: 100 }, (_, i) => ({
+			name: String(i),
+			sprites: () => {
+				read++;
+				assert.ok(read - ended <= 45, "not all at once");
+				return Array(each).fill(`${i}`);
+			},
+		}));
+		const state = await preparePictures(
+			[{ id, title: id, entries: each > 1 ? entries.slice(0, 2) : entries }],
+			services({
+				ready: async () => {
+					peak = Math.max(peak, ++asking);
+					await new Promise((done) => setImmediate(done));
+					asking--;
+				},
+				keep: async (_kind, _asked, { about: { name } }) => {
+					ended = Number(name);
+					return { key: name, size: 1, fresh: true };
+				},
+			}),
+		);
+		assert.equal(state.end, "done");
+		assert.equal(state.kinds[0].done, state.kinds[0].total);
+		assert.equal(peak, most, `${id} of ${each}`);
+	}
+});
+
+test("the bar counts the time that things take, in the chosen quality", async () => {
+	const kinds = [
+		{
+			id: "windows",
+			title: "",
+			entries: [{ name: "w", cost: COST.background, sprites: () => [] }],
+		},
+		{
+			id: "icons",
+			title: "",
+			entries: Array.from({ length: 10 }, () => ({
+				name: "i",
+				cost: COST.item,
+				sprites: () => [],
+			})),
+		},
+	];
+	for (const [quality, icon] of [
+		["fast", 9],
+		["super", 44],
+	]) {
+		const parts = [];
+		await preparePictures(
+			kinds,
+			services({ quality, changed: (now) => parts.push(summary(now).part) }),
+		);
+		assert.equal(parts[0], 420 / (420 + 10 * icon), "one window outweighs ten icons");
+		assert.equal(parts.at(-1), 1);
+		assert.ok(parts.every((part, i) => !i || part >= parts[i - 1]));
+	}
+	assert.equal(shareOf({ done: 1, total: 4 }), 0.25, "without a known cost each counts the same");
+	assert.equal(shareOf({ done: 0, total: 0 }), 1);
 });
 
 test("stop ends it after the pictures under way; the rest is for the next time", async () => {

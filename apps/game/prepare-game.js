@@ -16,7 +16,7 @@ import { createIconShadows } from "./icon-shadow.js";
 import { createPicturePool } from "./picture-cache.js";
 import { figures } from "./prepare-figures.js";
 import { icons, preparePictures, windowArt } from "./prepare-pictures.js";
-import { createWorkerScale } from "./scale-client.js";
+import { createScaleClient, createWorkerScale } from "./scale-client.js";
 import { contentName, LARGEST } from "./window-art.js";
 
 const {
@@ -50,9 +50,11 @@ export const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
 /** Files read past the engine's loaders and kept for the next question about them. */
 const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */
-const POOL_BYTES = 8_000_000;
+const POOL_BYTES = 32_000_000;
 /** With the slower network: enough for two sheets (compact-network.js), one under way and one that fills. */
 const SUPER_AT_ONCE = { pictures: 64, pixels: 100_000 };
+/** Workers that look for the shadows of icons, at most: one takes about 20 ms for each of 1,900. */
+const FINDERS = 4;
 /** No picture is drawn meanwhile, so none has to be spared. */
 const unhurried = { allows: () => true, run: (work) => work() };
 
@@ -181,7 +183,10 @@ export function createAsk(video, find = null) {
 /** The kinds to choose from, and `run` to enlarge those chosen. */
 export function prepareGame(eng, video) {
 	const log = (why) => mainLogger.warning("Prepare", "{}", why);
-	const { ask, fit, ready, shadowOf } = createAsk(video, createWorkerScale("shadows", log));
+	let finders = []; // workers of their own while it runs, asked in turn
+	let turn = 0;
+	const find = (...icon) => finders[turn++ % finders.length].find(...icon);
+	const { ask, fit, ready, shadowOf } = createAsk(video, find);
 	return {
 		kinds: picturesOf(eng, fit),
 		/** @param {{quality?: "fast"|"super"}} how of all but the windows */
@@ -199,7 +204,13 @@ export function prepareGame(eng, video) {
 			const scales = new Map(
 				["windows", "icons"].map((name) => [name, createWorkerScale(name, log)]),
 			);
-			return preparePictures(kinds, {
+			// half of the machine at most; the worker that enlarges needs its own time
+			const many = Math.max(1, Math.min(FINDERS, (navigator.hardwareConcurrency ?? 2) >> 1));
+			finders = Array.from({ length: many }, () => {
+				const client = createScaleClient();
+				return { find: client("shadows", log), close: client.close };
+			});
+			const work = preparePictures(kinds, {
 				ask,
 				ready,
 				shadowOf,
@@ -212,6 +223,10 @@ export function prepareGame(eng, video) {
 				changed,
 				log,
 				signal,
+				quality,
+			});
+			return work.finally(() => {
+				for (const { close } of finders) close();
 			});
 		},
 	};

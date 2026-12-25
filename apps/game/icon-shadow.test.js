@@ -58,7 +58,7 @@ test("half transparent black is always the shadow of a figure, however wide", ()
 });
 
 /** A driver that notes what is drawn, and a slot with this picture. */
-function stage({ rows = ITEM, iconScale = () => () => null, find } = {}) {
+function stage({ rows = ITEM, iconScale = () => () => null, find, budget } = {}) {
 	const drawn = [];
 	const made = [];
 	const video = {
@@ -96,7 +96,7 @@ function stage({ rows = ITEM, iconScale = () => () => null, find } = {}) {
 			Uint8Array.from(rows.join(""), (c) => Object.keys(INK).indexOf(c)),
 			PixelFormat.paletted8Bit(palette, true, 0),
 		);
-	const shadows = createIconShadows(video, contentName, undefined, undefined, find);
+	const shadows = createIconShadows(video, contentName, undefined, budget, find);
 	return { video, drawn, made, Button, sprite, shadows, iconScale };
 }
 
@@ -127,6 +127,28 @@ test("an item waits for the finder's answer, a figure does not, and the rules he
 	assert.ok(figure.shadows.of(figure.sprite()));
 	const large = stage({ rows: ["o".repeat(73)], find: () => assert.fail("not asked") });
 	assert.equal(large.shadows.of(large.sprite()), null);
+});
+
+test("more icons than are remembered do not push each other out while they wait", () => {
+	let [answer, times] = [null, 0];
+	const find = () => {
+		times++;
+		return () => answer;
+	};
+	const budget = { allows: () => true, run: (work) => work() };
+	const { sprite, shadows } = stage({ find, budget });
+	const many = Array.from({ length: 300 }, (_, n) => {
+		const one = sprite();
+		for (let bit = 0; bit < 9; bit++) if ((n >> bit) & 1) one.pixels[bit < 6 ? bit : bit + 4] = 2;
+		return one;
+	});
+	for (let round = 0; round < 3; round++)
+		for (const one of many) assert.equal(shadows.of(one), undefined);
+	assert.equal(times, 256, "each is asked for once, and the others wait for room");
+	answer = new Uint8Array(70);
+	for (const one of many) shadows.of(one);
+	assert.ok(many.every((one) => shadows.of(one) === null));
+	assert.equal(times, 300);
 });
 
 test("of what the network marks only that is taken which can be a shadow", () => {
