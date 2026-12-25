@@ -59,17 +59,16 @@ export function traceOutline({ mask, w, h, line }) {
 	return alpha;
 }
 
-/** Expand black ink for the driver. As before, each addition to the smaller picture truncates. */
+/** The line at the game's size beside the dense one, which stays opacity alone (OUTLINERAM-1): the graphics card
+ * takes black ink that way. Each addition to the smaller picture truncates. */
 export function outlinePixels(alpha, w, h) {
-	const dense = new Uint8Array(alpha.length * 4);
 	const pixels = new Uint8Array(w * h * 4);
 	for (let y = 0, i = 0; y < 2 * h; y++)
 		for (let x = 0; x < 2 * w; x++, i++) {
 			if (!alpha[i]) continue;
-			dense[i * 4 + 3] = alpha[i];
 			pixels[((y >> 1) * w + (x >> 1)) * 4 + 3] += alpha[i] >> 2;
 		}
-	return { pixels, dense };
+	return { pixels, dense: alpha };
 }
 
 /** The mask already includes the palette, arrangement and reflections. Bump the recipe if tracing changes. */
@@ -86,7 +85,7 @@ export async function storedOutline(store, input) {
 	let alpha = store.has(key) ? await store.get(key) : null;
 	if (!alpha) {
 		alpha = traceOutline(input);
-		store.put(key, alpha);
+		store.put(key, alpha.slice()); // it waits to be packed, and the page takes the other
 	}
 	return outlinePixels(alpha, w, h);
 }

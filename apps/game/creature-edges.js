@@ -144,6 +144,8 @@ export function glowPicture(shapes) {
 const LINE = Object.freeze({ middle: 0.5, width: 2, soft: 1, dark: 0.8 });
 /** The line of a small icon. */
 const THIN_LINE = Object.freeze({ ...LINE, width: 1 });
+/** A line takes 4 bytes for each pixel of the game and one for each of its four doubled ones. */
+const LINE_BYTES = 8;
 /**
  * A dark line along the edge of a whole creature, drawn at twice the size over the seam between the
  * creature and the ground. It follows the smooth outline of `enlarge`, by the distance to it.
@@ -299,7 +301,10 @@ export function installCreatureEdges(
 	const plain = proto.drawActorSprite;
 	const budget = createFrameBudget();
 	const glows = createPictures(video, glowPicture, pool.cache(4), budget);
-	const lines = createPictures(video, outlinePicture, pool.cache(), budget, { worker, line: LINE });
+	const lines = createPictures(video, outlinePicture, pool.cache(LINE_BYTES), budget, {
+		worker,
+		line: LINE,
+	});
 	let refused = false;
 	// With more than one real pixel for each of the game's, enlarged frames can use them.
 	const log = (msg) => mainLogger.warning("CreatureEdges", "{}", msg);
@@ -450,11 +455,17 @@ export function bindCreatureEdges(video, params, detail, windows) {
 	// Buttons redraw on completion. They can ask even when the creature budget is spent.
 	const atOnce = { allows: () => true, run: (work) => work() };
 	const pictures = (line) =>
-		createPictures(video, (shapes) => outlinePicture(shapes, line), pool.cache(), atOnce, {
-			worker,
-			line,
-			redraw: windows.changed,
-		});
+		createPictures(
+			video,
+			(shapes) => outlinePicture(shapes, line),
+			pool.cache(LINE_BYTES),
+			atOnce,
+			{
+				worker,
+				line,
+				redraw: windows.changed,
+			},
+		);
 	const lines = { thick: pictures(LINE), thin: pictures(THIN_LINE) };
 	caches.thickLines = lines.thick.stats;
 	caches.thinLines = lines.thin.stats;

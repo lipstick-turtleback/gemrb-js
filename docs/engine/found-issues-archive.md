@@ -32,9 +32,10 @@ column names upstream commits, which are newer than the pinned copy.
 
 [First blows](mechanics/presentation/rendering.md#first-blows)
 
-| ID          | Sev | Subsystem · port location             | Oracle                   | Finding                                                                                                       | Status                                                |
-| ----------- | --- | ------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| FIRSTBLOW-1 | P3  | host · `apps/game/creature-warmup.js` | `CharAnimations.cpp:914` | Each fighter's first blow, wound and death read its file inside a frame, up to 31 ms for one file of a giant. | fixed 2026-12-25, `apps/game/creature-warmup.test.js` |
+| ID           | Sev | Subsystem · port location                                         | Oracle                   | Finding                                                                                                                                                                       | Status                                                                                    |
+| ------------ | --- | ----------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| OUTLINERAM-1 | P3  | host · `apps/game/outline.js`, `packages/sdl/src/render/webgl.js` | host addition            | Black lines were kept in four channels and took half of the 256 MB for ready pictures: a fight with giants filled it, and 558 pictures were removed and had to be made again. | fixed 2026-12-25, `packages/sdl/test/density.test.js`, `apps/game/creature-edges.test.js` |
+| FIRSTBLOW-1  | P3  | host · `apps/game/creature-warmup.js`                             | `CharAnimations.cpp:914` | Each fighter's first blow, wound and death read its file inside a frame, up to 31 ms for one file of a giant.                                                                 | fixed 2026-12-25, `apps/game/creature-warmup.test.js`                                     |
 
 ## 2026-12-25T11:28Z · 4K outline cost
 

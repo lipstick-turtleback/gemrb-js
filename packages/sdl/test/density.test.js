@@ -94,6 +94,23 @@ test("a texture shows the denser twin of its pixels, also after a refresh throug
 	assert.equal(last("texImage2D").at(-1), dense);
 });
 
+test("a black picture may bring its opacity alone (OUTLINERAM-1)", () => {
+	const { SDL, r, last, calls } = setup(2);
+	const pixels = new Uint8Array(3 * 1 * 4);
+	const dense = new Uint8Array(6 * 2).fill(9); // rows of six bytes: not a multiple of four
+	setDensePixels(pixels, 2, dense);
+	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
+	calls.length = 0;
+	SDL.SDL_CreateTextureFromSurface(r, SDL.SDL_CreateRGBSurfaceFrom(pixels, 3, 1, 32, 12, ...masks));
+	const sent = last("texImage2D");
+	assert.deepEqual([sent[3], sent[4], sent[5], sent[7]], ["ALPHA", 6, 2, "ALPHA"]);
+	assert.equal(sent.at(-1), dense);
+	const rows = calls.filter(([name]) => name === "pixelStorei").map((call) => call[2]);
+	assert.deepEqual(rows, [1, 4], "and the next picture is read as ever");
+	assert.equal(SDL.SDL_RefreshDensity(r, 1), 0);
+	assert.equal(last("texImage2D")[3], "RGBA8", "the plain picture keeps its four channels");
+});
+
 test("averaging a repeated picture gives it back", () => {
 	const picture = Uint8Array.from({ length: 3 * 2 * 4 }, (_, i) => i * 7);
 	assert.deepEqual(averagePixels(repeatPixels(picture, 3, 2, 2), 3, 2, 2), picture);

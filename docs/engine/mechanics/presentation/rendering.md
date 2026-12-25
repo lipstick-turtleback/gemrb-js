@@ -298,7 +298,9 @@ pixel comparison (OUTLINECPU-1).
 
 Ready pictures share **256 MB** by default. In Debug → World, **512 MB picture cache** doubles that limit.
 The setting persists. Switching back trims immediately. The least recently used picture goes first across
-creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together.
+creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together. A line
+is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the limit had
+removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
 Disk caches and graphics memory are separate.
 
 Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
@@ -412,8 +414,8 @@ the ground under a figure, the xBR outline, joining colors and opacity, and what
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
 Window art has up to 96 MB, icons 32 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
 Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
-line settings and tracing version. Only the doubled opacity is stored. The worker reconstructs both RGBA buffers
-with the same per-sample truncation as the original drawing pass.
+line settings and tracing version. Only the doubled opacity is stored. The worker makes the smaller
+RGBA picture from it with the same per-sample truncation as the original drawing pass, and the graphics card takes the opacity as it is.
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.

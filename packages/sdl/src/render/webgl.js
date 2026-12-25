@@ -624,14 +624,21 @@ export function createWebGLBackend(opts) {
 			const [x, y, w, height] = [r.x * d, r.y * d, r.w * d, r.h * d];
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
 		},
-		/** The whole texture from a denser picture of the same thing. */
-		updateDense(h, d, rgba) {
+		/** The whole texture from a denser picture of the same thing. One byte for each pixel is the opacity of a
+		 * black picture: an alpha texture reads as (0, 0, 0, a). */
+		updateDense(h, d, bytes) {
 			runQueue();
 			enter();
 			bindTex(h.tex);
 			h.density = d;
 			const [w, height] = [h.w * d, h.h * d];
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+			if (bytes.length === w * height) {
+				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // rows of any width
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, w, height, 0, gl.ALPHA, gl.UNSIGNED_BYTE, bytes);
+				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+				return;
+			}
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
 		},
 		/** SDL_SetWindowSize: `w`×`h` window pixels. */
 		resize(w, h) {

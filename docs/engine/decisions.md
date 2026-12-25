@@ -612,3 +612,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Several of these faults had been ported on purpose and pinned by tests, because the oracle did the same (r1694, r1775, r2099). Those tests now hold the corrected rule.
   - Port addition: a rest until healed ends after a night that heals nobody. Upstream has no such end.
   - A bolt strikes each creature once in its whole flight. The bounce that allowed a second hit never turns the path back (BOLTWALL-1).
+- **2026-12-25: dark lines are kept as opacity alone (OUTLINERAM-1).** On request for speed. An alpha texture reads as black, so the drawing stays the same and a line takes
+  8 bytes for each pixel of the game, not 20. The disk store already held only the opacity, and its pictures stay valid.
