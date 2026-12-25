@@ -248,13 +248,13 @@ export function refreshInventoryWindow(window, svc) {
 	if (portrait) updatePaperDoll(svc, pc, portrait);
 	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
-	updateStatDetails(window, pc, svc, INVENTORY_DETAILS); // port addition (RECBOX-1)
 	set(0x10000039, getPlayerStat(pc, IE.IE_HITPOINTS));
 	set(0x1000003a, getPlayerStat(pc, IE.IE_MAXHITPOINTS)); // :173 — GetPlayerStat narrows
 	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow
 	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.
 	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
 	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
+	updateStatDetails(window, pc, svc, INVENTORY_DETAILS); // port addition (RECBOX-1, STATWHY-1)
 	set(0x10000040, gameGetPartyGold({ game: svc.gs.getGame() })); // GemRB.GameGetPartyGold (:180)
 	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
 	for (const [id, stat] of [

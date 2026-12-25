@@ -345,7 +345,6 @@ export function updateRecordsWindow(window, svc) {
 	}
 
 	displayAC(pc, window, 0x10000028, svc);
-	updateStatDetails(window, pc, svc, RECORD_DETAILS); // port addition (RECBOX-1)
 
 	const hpNow = window.getControl(0x10000029);
 	if (hpNow) {
@@ -357,6 +356,7 @@ export function updateRecordsWindow(window, svc) {
 		hpMax.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));
 		hpMax.setTooltip(svc.getString(17378));
 	}
+	updateStatDetails(window, pc, svc, RECORD_DETAILS); // port addition (RECBOX-1, STATWHY-1)
 
 	// the stats block (GUIREC.py:142–184): the 18/xx strength form (:146–147),
 	// coloured by base delta.

@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5321–5340`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5327–5346`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1395–1406`; called at `Actor.js:8719`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1398–1409`; called at `Actor.js:8725`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:668`). `Actor.getToHit` (`Actor.js:2544–2623`) ends with the
+`CREImporter.js:668`). `Actor.getToHit` (`Actor.js:2547–2626`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7070`, fold at `Actor.cpp:7138–7140`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -346,7 +346,7 @@ resistance = 0` (`:7857–7861`) — defends against out-of-range values in
 (999999)` (`:7868`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
-   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4404+`, never `Heal()`).
+   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4407+`, never `Heal()`).
 6. The COMBAT log prints the **original** damage value (`:7877`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
@@ -456,7 +456,7 @@ is parsed as a header count `fix`, the first `fix` slots of every column get
 (strmod 26 rows, strmodex 101, dexmod 26, xpbonus named rows).
 
 `MaximumAbility` is `ini["resources"]/MaximumAbility`, default **25**
-(`Interface.cpp:1581`) — `MAXIMUM_VALUES` (`Actor.js:1028`, filled by `setMaximumAbility`, `:650–657`) already uses it;
+(`Interface.cpp:1581`) — `MAXIMUM_VALUES` (`Actor.js:1031`, filled by `setMaximumAbility`, `:650–657`) already uses it;
 `prepareThievingTables`'s old 18 default was wrong for BG2 and now defaults
 to 25 too (its tests pass 18 explicitly where the shape is checked).
 
@@ -512,7 +512,7 @@ fumble handling (`Actor.cpp:7512–7542,7577–7583`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8676–8687`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8682–8693`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
 raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the

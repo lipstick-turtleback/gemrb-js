@@ -374,6 +374,8 @@ Subtitles = 0			; not identical to the above; used for displaying verbal constan
 Suppress Extra Difficulty Damage = 0
 Story Mode = 0
 Weather = 1
+Colored Markers = 0          ; port addition: BG2:EE's feedback page
+Enable Confirmation = 1      ; port addition: BG2:EE's feedback page
 
 [Graphics]
 Zoom Lock = 1

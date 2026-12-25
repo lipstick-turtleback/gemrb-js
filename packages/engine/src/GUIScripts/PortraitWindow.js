@@ -785,6 +785,9 @@ export function snapPortraitWindow(snap, svc) {
 		const pb = win.getControl(0)?.frame ?? { h: 0 };
 		const space = port.h - 10 - (pb.h + 5) * Math.max(6, svc.getPartySize?.() ?? 0);
 		if (space > port.y - top.y) newY -= port.y - top.y;
+		// Port deviation (rule 25, SNAPLOW-1): :436 moves the bar down as far as the top window, and the
+		// buttons at its foot off the screen.
+		newY = Math.max(0, Math.min(newY, screenH - newH));
 		win.setFrame(new Region(newX, newY, port.w, newH));
 	} else {
 		// restore to right border (:437–443)

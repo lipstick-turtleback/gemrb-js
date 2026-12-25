@@ -142,7 +142,7 @@ another spell.
   through `DirectlyCastSpell(Point)`, which passes `instant = true, noInterrupt = true`
   (`:1231`, `:1253`), so op 146 and the other internal casts never dirty the aura.
 - Item use arms the same cooldown (`Actor::UseItemPoint` `:9513,9525`, `Actor::UseItem`
-  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:11198,11194,11271,11285`).
+  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:11223,11219,11296,11310`).
 - `Scriptable::Update` decrements it once per tick while it is non-zero (`:165`), so the recovery
   is 100 ticks — a different number from the 90-tick round the casting time uses.
 - `Scriptable::AuraPolluted` (`:1626–1642`) reports `false` for a non-actor and for a clean aura;
@@ -158,7 +158,7 @@ another spell.
   real `spellCore` with the same aura on both sides of the marker.
 
 Port: `Scriptable.js:1914,1956` (assignment), `:478` (decrement), `:1037–1048`
-(`auraPolluted`), `GSUtils.js:1899,2014` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
+(`auraPolluted`), `GSUtils.js:1900,2015` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
 chain, including that the assignment reads `attack_round_size` and not `round_size`.
 
 ## Port mapping

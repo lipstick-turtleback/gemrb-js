@@ -5829,7 +5829,9 @@ export const actionLinksBatch = [
 						GUIColors.RED,
 						sender,
 					); // :6877
-					runtime.autopause?.(AUTOPAUSE.NOTARGET, sender); // :6878 (no InParty gate here, unlike GSUtils.cpp:2227)
+					// Port deviation (rule 25, TARGETPAUSE-1): the option speaks of "a party member's
+					// opponent" (string 18037); upstream asks for the party in GSUtils.cpp:2227, not here (:6878)
+					if (sender.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 					return;
 				}
 				const ability = itm.getExtHeader(header);

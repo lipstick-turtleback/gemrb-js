@@ -10,8 +10,17 @@ const CONFIG_KEY = "grb.config.ini";
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
 
 /**
- * What the page starts with when nothing was saved yet (owner, 2026-12-24). The engine takes every
- * other value from GemRB's `defaults.ini`.
+ * An enemy, a trap, a serious wound, a death. In twenty seconds of a fight "attacked" and "hit" would
+ * stop the game 13 to 28 times each, "end of round" up to 10 and "weapon unusable" up to 5 times.
+ */
+const FIRST_PAUSES = [AUTOPAUSE.ENEMY, AUTOPAUSE.TRAP, AUTOPAUSE.WOUNDED, AUTOPAUSE.DEAD].reduce(
+	(bits, flag) => bits | (1 << flag),
+	0,
+);
+
+/**
+ * What the page starts with when nothing was saved yet (owner, 2026-12-24 and 25). The engine takes every
+ * other value from GemRB's `defaults.ini`. Why each was chosen: docs/engine/mechanics/interface/options-window.md
  */
 export const FIRST_CONFIG = `[Program Options]
 Display Movie Subtitles = 1
@@ -20,8 +29,11 @@ Tooltips = 20 ; half a second
 Volume Music = 50
 Volume SFX = 50
 [Game Options]
-Auto Pause State = ${(1 << AUTOPAUSE.DEAD) | (1 << AUTOPAUSE.ENEMY) | (1 << AUTOPAUSE.TRAP)}
+Always Dither = 1 ; who stands behind a wall stays visible
+Auto Pause State = ${FIRST_PAUSES}
 Bored Timeout = 3000 ; GemRB's own value when the key is missing
+Cheats = 0 ; one ctrl and a letter would be enough to spoil a game
+Difficulty Level = 1 ; Normal
 Subtitles = 1
 [Graphics]
 Zoom Lock = 0

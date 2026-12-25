@@ -50,6 +50,7 @@ import {
 	hasFeature as coreHasFeature,
 	EventFlags,
 	getGroundCircle,
+	getPalette16,
 	applySpellPoint as interfaceApplySpellPoint,
 	getConfig as interfaceGetConfig,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
@@ -336,6 +337,8 @@ export function updateActorConfig(services = {}) {
 	CFGCache.noExtraDifficultyDmg = get("Suppress Extra Difficulty Damage", 0);
 	CFGCache.translucentShadows = get("Translucent Shadows", 0);
 }
+/** The strongest channel of a colored marker (DEADOPT-1). */
+const MARKER_STRENGTH = 235;
 const defaultScheduleTime = bg2TimeStruct();
 
 // mcwasflags and levelslotsbg (Actor.cpp:127–144). The 23-element BG table ends with
@@ -4751,12 +4754,15 @@ export class Actor extends Movable {
 			this.playDamageAnimation(DAMAGE.DL_BLOOD + damagelevel);
 		}
 
-		// Actor.cpp:4571–4578 — party autopause, using the base HP before the hit
+		// Actor.cpp:4571–4578 — party autopause. Port deviation (rule 25, WOUNDPAUSE-1): upstream looks at
+		// the points before the hit and a tenth of the maximum, so it paused one hit late and then at
+		// every hit. The game promises "reduced to fewer than 30% Hit Points" (string 18033).
 		if (this.InParty) {
-			if (chp < Math.trunc((this.Modified[IE.IE_MAXHITPOINTS] | 0) / 10)) {
-				s.autopause?.(AUTOPAUSE.WOUNDED, this);
-			}
+			const serious = Math.imul(this.Modified[IE.IE_MAXHITPOINTS] | 0, 3);
+			const left = this.getBase(IE.IE_HITPOINTS) | 0;
+			if (chp * 10 >= serious && left * 10 < serious) s.autopause?.(AUTOPAUSE.WOUNDED, this);
 			if (damage > 0) {
+				this.hurtAt = this.services.game?.gameTime ?? 0; // for the locator arrows (LOCATOR-1)
 				s.autopause?.(AUTOPAUSE.HIT, this);
 				s.setEventFlag?.(4); // EventFlags.PORTRAIT (Interface.h:156)
 			}
@@ -9930,6 +9936,22 @@ export class Actor extends Movable {
 		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
+	/**
+	 * Port addition (rule 25, DEADOPT-1): BG2:EE's switch "Colored Markers" (string 77525) gives the
+	 * circle of a party member the primary color of the clothes. The gradients are the dark cloth
+	 * colors of the figures, so their lightest tone is raised to full strength.
+	 * @returns {Color | null} null for the usual green
+	 */
+	#ownMarkerColor() {
+		if (!this.InParty || !interfaceGetDictionary().get("Colored Markers")) return null;
+		const tones = getPalette16(this.Modified[IE.IE_MAJOR_COLOR] & 0xff)?.colors ?? [];
+		const strength = (tone) => Math.max(tone.r, tone.g, tone.b);
+		const tone = tones.reduce((a, b) => (strength(b) > strength(a) ? b : a), ColorBlack);
+		if (strength(tone) === 0) return null;
+		const raise = (part) => Math.round((part * MARKER_STRENGTH) / strength(tone));
+		return new Color(raise(tone.r), raise(tone.g), raise(tone.b), 255);
+	}
+
 	/** SetCircleSize (Actor.cpp:470–528) — verified, unit-tested (r1574-actor-circle-color.test.js). */
 	setCircleSize() {
 		const anims = this.getAnims?.();
@@ -9937,6 +9959,7 @@ export class Actor extends Movable {
 		const gc = this.services.gameControl;
 		let oscillationFactor = 1.0;
 		let color;
+		let ownColor = null;
 		let normalIdx;
 		const EA = this.services.ea ?? {};
 		if (this.UnselectableTimer) {
@@ -9969,7 +9992,8 @@ export class Actor extends Movable {
 				case EA.CHARMED:
 				case EA.EVILBUTGREEN:
 				case EA.GOODCUTOFF:
-					color = this.services.colorGreen;
+					ownColor = this.#ownMarkerColor();
+					color = ownColor ?? this.services.colorGreen;
 					normalIdx = 0;
 					break;
 				case EA.EVILCUTOFF:
@@ -10000,6 +10024,7 @@ export class Actor extends Movable {
 			getGroundCircle(csize, selectedIdx),
 			anims.ellipse ?? 0,
 		);
+		this.dimUnselected = ownColor !== null; // as the usual green (Selectable.cpp:48)
 	}
 
 	/** SetColor (Actor.cpp:8083–8118) — verified, unit-tested (r1574-actor-circle-color.test.js). */

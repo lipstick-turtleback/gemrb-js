@@ -232,7 +232,7 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:2907–2923`), which queues `PickLock([-1])` or
+(`GameControl.js:2985–3001`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2875`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
@@ -336,7 +336,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
   (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
-  (`core/GUI/GameControl.js:578`) and the click handler `mouseDown` (`:73`),
+  (`core/GUI/GameControl.js:581`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
   `Door::GetCursor` (`:330–353`) is ported (r1223): concealed secret doors
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
@@ -353,7 +353,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1231`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6473,8064`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6475,8066`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
@@ -370,8 +370,8 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2571`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4825`), not a sim concept (rule 5: sim is model).
+  `core/GUI/GameControl.js:2649`, raised as `EventFlags.TARGETMODE`,
+  `core/Interface.js:4826`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 

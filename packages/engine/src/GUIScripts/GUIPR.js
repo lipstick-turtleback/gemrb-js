@@ -53,6 +53,7 @@ import {
 import { isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
 import {
 	adjustWindowVisibility,
+	asksToConfirm,
 	cantUseSpellbookWindow,
 	getGuiSpellButtonCount,
 	getPlayerName,
@@ -174,7 +175,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 			const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);
 			if (ms) setSpellIcon(gs, slot, ms.SpellResRef, 0);
 			if (!isBG2EE(svc)) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-			if (ms?.Flags) {
+			if (ms?.Flags && asksToConfirm(svc)) {
 				slot.setAction(ControlAction.Click, () => openPriestSpellUnmemorizeWindow(slot, svc));
 			} else {
 				slot.setAction(ControlAction.Click, () => onPriestUnmemorizeSpell(slot, svc));

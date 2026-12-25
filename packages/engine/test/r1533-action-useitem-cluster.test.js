@@ -199,11 +199,10 @@ test("r1533: invisible target — release + targetunreachable + NoSeeNoCast + Au
 	assert.equal(r.rec.msgs[0][0], HCStrings.NoSeeNoCast, "NoSeeNoCast (:6877)");
 	assert.equal(r.rec.msgs[0][1], GUIColors.RED);
 	assert.equal(r.rec.msgs[0][2], sender);
-	assert.deepEqual(
-		r.rec.paused,
-		[[AUTOPAUSE.NOTARGET, sender]],
-		"Autopause(NOTARGET, Sender) at :6878 — NO InParty gate (unlike GSUtils.cpp:2227)",
-	);
+	assert.deepEqual(r.rec.paused, [[AUTOPAUSE.NOTARGET, sender]]);
+	sender.InParty = 0;
+	h.useitem(sender, act({ resref0Parameter: "ITEM1" }), r);
+	assert.equal(r.rec.paused.length, 1, "TARGETPAUSE-1: not for a stranger; :6878 has no such gate");
 
 	// item WITH NO_INVIS skips the branch entirely
 	const s2 = mkSender();

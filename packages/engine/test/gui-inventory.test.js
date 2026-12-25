@@ -728,7 +728,8 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 	const armorClass = page.getControl(0x10000038);
 	const equippedAC = String(fighter.getStat(IE.IE_ARMORCLASS));
 	assert.equal(armorClass.text, equippedAC);
-	assert.equal(armorClass.tooltipText(), eng.getString(17183));
+	assert.ok(armorClass.tooltipText().startsWith(`${eng.getString(17183)}: ${equippedAC}\n`));
+	assert.ok(armorClass.hitTest(new Point(5, 5)), "the label takes the pointer for its hint");
 	assert.ok(page.getControl(0x10000032)?.text.length > 0, "name label filled");
 
 	const clickControl = (

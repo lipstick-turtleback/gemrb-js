@@ -111,6 +111,7 @@ const BGEE_CORRECTION = [
 // as much damage again. Core Rules, which the 3 meant, is 2.
 // And to defaults.ini:54 (KEYSCROLL-1): 64 pixels a frame is 3840 a second at 60 frames, and past the
 // end of the options slider, which then stores 0. GemRB's own demo ships 16 (demo/gem-demo.ini:13).
+// And two switches that only BG2:EE's feedback page has (DEADOPT-1), so that the choice is saved.
 // And the infravision of the group (INFRAOPT-1): a switch the player turns on, where upstream's is on.
 const CORRECTIONS = {
 	"shared/defaults.ini": [
@@ -125,6 +126,10 @@ const CORRECTIONS = {
 		[
 			"Infravision = 1",
 			"Infravision = 0              ; port correction: the player turns it on (was 1)",
+		],
+		[
+			"Weather = 1\n",
+			"Weather = 1\nColored Markers = 0          ; port addition: BG2:EE's feedback page\nEnable Confirmation = 1      ; port addition: BG2:EE's feedback page\n",
 		],
 	],
 };

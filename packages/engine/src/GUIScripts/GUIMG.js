@@ -61,6 +61,7 @@ import { isAnyEE, isBG2, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
+	asksToConfirm,
 	cantUseSpellbookWindow,
 	getClassRowName,
 	getGuiSpellButtonCount,
@@ -360,7 +361,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 				const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);
 				if (ms) setSpellIcon(gs, slot, ms.SpellResRef, 0);
 				if (!isBG2EE(svc)) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-				if (ms?.Flags) {
+				if (ms?.Flags && asksToConfirm(svc)) {
 					slot.setAction(ControlAction.Click, () => openMageSpellUnmemorizeWindow(slot, svc));
 				} else {
 					slot.setAction(ControlAction.Click, () => onMageUnmemorizeSpell(slot, svc));

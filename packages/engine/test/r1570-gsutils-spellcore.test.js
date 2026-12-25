@@ -260,6 +260,9 @@ test("r1570: target not seeable → release + targetunreachable + NoSeeNoCast + 
 	assert.equal(w.calls.triggers[0].param1, "T9");
 	assert.deepEqual(w.calls.msgs[0], [HCStrings.NoSeeNoCast, GUIColors.RED, w.sender]);
 	assert.deepEqual(w.calls.pauses, [[AUTOPAUSE.NOTARGET, w.sender]]);
+	w.sender.InParty = 0;
+	spellCore(w.sender, mkAction(), 0, w.runtime);
+	assert.equal(w.calls.pauses.length, 1, "TARGETPAUSE-1: not for a stranger");
 	assert.equal(w.calls.castSpell.length, 0);
 });
 

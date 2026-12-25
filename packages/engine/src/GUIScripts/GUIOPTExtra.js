@@ -121,7 +121,8 @@ const LABEL = 0x10000000;
 
 /**
  * The GUIEnhancements rows (GUIOPTExtra.py:276–300): title, description and the
- * GUIDefines.py:323–331 bit each checkbox owns.
+ * GUIDefines.py:323–331 bit each checkbox owns. "Stop scrolling on focus loss" is left out: the
+ * port always does it (EDGE-SCROLL-1), so its switch changed nothing (DEADOPT-1).
  */
 const ENHANCEMENTS = Object.freeze([
 	{
@@ -140,11 +141,6 @@ const ENHANCEMENTS = Object.freeze([
 		bit: GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS,
 	},
 	{
-		title: "Stop scrolling on focus loss",
-		desc: "When the mouse leaves the GemRB window, stop any area scrolling that was triggered near the border.",
-		bit: GUI_ENHANCEMENTS.UNFOCUS_STOPS_SCROLLING,
-	},
-	{
 		title: "Outline learnable scrolls",
 		desc: "Lightly outline inventory slots with spell scrolls that can still be learned from.",
 		bit: GUI_ENHANCEMENTS.MARK_SCROLLS,
@@ -160,6 +156,9 @@ const ENHANCEMENTS = Object.freeze([
 		bit: GUI_ENHANCEMENTS.SNAP_PORTWIN,
 	},
 ]);
+
+/** What the borrowed autopause page says at its seventh switch. */
+const SEVENTH_LABEL = LABEL + 22;
 
 /** GUIOPTExtra.py:13 — the window text of the extras menu. */
 const EXTRA_TEXT = "Extra configuration windows and GemRB-only option setting.";
@@ -385,6 +384,7 @@ export function parseIniSections(text) {
  * is taken; `also`, a second key with the same meaning; `only`, the games that read the key; and
  * `onChange`, for a value the engine keeps somewhere else as well.
  */
+const hasGameplaySwitches = (svc) => isBG2(svc) || isAnyEE(svc); // GUIOPT windows 8 and 12 have the row
 const HIDDEN_GROUPS = Object.freeze([
 	{
 		title: "Game rules",
@@ -403,6 +403,7 @@ const HIDDEN_GROUPS = Object.freeze([
 				key: "Heal Party on Rest",
 				label: "Rest until healed",
 				help: "When resting outside, rest until everybody is healed. Healing spells are cast every 8 hours, but this can still take many days, and quests with a time limit can fail.",
+				only: (svc) => !hasGameplaySwitches(svc),
 			},
 			{
 				key: "3E Thief Sneak Attack",
@@ -434,6 +435,7 @@ const HIDDEN_GROUPS = Object.freeze([
 				key: "Infravision",
 				label: "Infravision colors",
 				help: "Color the creatures somebody sees with infravision.",
+				only: (svc) => !hasGameplaySwitches(svc),
 			},
 			{
 				key: "HP Over Head",
@@ -484,6 +486,7 @@ const HIDDEN_GROUPS = Object.freeze([
 				key: "Subtitles",
 				label: "Quotes as text",
 				help: "Print what characters say in their own voice to the message window. This turns on the movie subtitles too.",
+				only: (svc) => !hasGameplaySwitches(svc),
 			},
 			{
 				key: "Duplicate Floating Text",
@@ -520,7 +523,7 @@ const HIDDEN_GROUPS = Object.freeze([
 	},
 ]);
 
-/** The last group. Whatever nothing reads is added to it by name (`NO_EFFECT`). */
+/** The last group: what can spoil a game or make it hard to follow. */
 const LEAVE_ALONE = Object.freeze({
 	title: "Better left alone",
 	rows: [
@@ -545,12 +548,6 @@ const LEAVE_ALONE = Object.freeze({
 			key: "Nightmare Mode",
 			label: "Nightmare mode",
 			help: "Turn the running game to the hardest enemies for good. It cannot be turned back, not even here.",
-		},
-		{
-			key: "Translucent Shadows",
-			label: "Translucent shadows",
-			help: "Shadows that let the ground through. The Enhanced Editions turn this on at every start.",
-			only: isAnyEE,
 		},
 	],
 });
@@ -577,12 +574,17 @@ const ON_PAGES = Object.freeze([
 	"GUI Feedback Level",
 	"Locator Feedback Level",
 	"Effect Text Level",
+	"Colored Markers",
+	"Enable Confirmation",
 	"Auto Pause State",
 	"Auto Pause Center",
 	"GUIEnhancements",
 ]);
 
-/** On the graphics and sound pages of the older games, and without effect in the Enhanced Editions. */
+/**
+ * On the graphics and sound pages of the older games. Without effect in the Enhanced Editions, or, as
+ * "Translucent Shadows", set anew at every start (`applyEnhancedEditionDefaults`).
+ */
 const ON_CLASSIC_PAGES = Object.freeze([
 	"BitsPerPixel",
 	"Brightness Correction",
@@ -595,20 +597,17 @@ const ON_CLASSIC_PAGES = Object.freeze([
 	"Sound Processing",
 ]);
 
-/** Nothing in the engine reads these. */
+/** Nothing in the engine reads these. They stay in the file, but a switch for them would only mislead. */
 const NO_EFFECT = Object.freeze(["3D Acceleration", "Debug Mode"]);
-const NO_EFFECT_HELP =
-	"This is left over from the older games. It does nothing here, whatever it is set to.";
 
 /**
  * PrepareINIKeyList's rows in groups: the game's own rows of each group, whatever the file holds
- * beyond the known keys, and last what is better left alone. Keys with a page of their own and keys
- * only other games read are left out.
+ * beyond the known keys, and last what is better left alone. Keys with a page of their own, keys only
+ * other games read and keys nothing reads are left out (DEADOPT-1).
  * @param {Array<[string, string, string, string]>} iniKeys what `prepareINIKeyList` returned
  * @returns {Array<{title: string, rows: Array<object>}>} each row with its `value` and `control`
  */
 export function groupINIKeys(iniKeys, svc = {}) {
-	const isEE = isAnyEE(svc);
 	const found = new Map(
 		iniKeys.filter(([, control]) => control !== "none").map((keyData) => [keyData[0], keyData]),
 	);
@@ -622,21 +621,15 @@ export function groupINIKeys(iniKeys, svc = {}) {
 			return [{ ...row, value: keyData[2], control: guessControlType(keyData) }];
 		}),
 	});
-	const byName = (keys, help) =>
-		keys.map((key) => ({ key, label: key, help, idle: true })).filter(({ key }) => rest.has(key));
 	const groups = HIDDEN_GROUPS.map(take);
 	const last = take(LEAVE_ALONE);
 
 	const listed = [...HIDDEN_GROUPS, LEAVE_ALONE].flatMap(({ rows }) => rows);
-	for (const { key, also, only } of listed) {
-		// only IWD2 has the action behind Always Run, so it joins the settings without effect
-		if (!only || only(svc) || key !== "Always Run") rest.delete(key);
+	for (const { key, also } of listed) {
+		rest.delete(key);
 		if (also) rest.delete(also);
 	}
-	for (const key of isEE ? ON_PAGES : [...ON_PAGES, ...ON_CLASSIC_PAGES]) rest.delete(key);
-	const idle = byName([...NO_EFFECT, "Always Run", ...ON_CLASSIC_PAGES], NO_EFFECT_HELP);
-	for (const { key } of idle) rest.delete(key);
-	last.rows.push(...take({ rows: idle }).rows);
+	for (const key of [...ON_PAGES, ...ON_CLASSIC_PAGES, ...NO_EFFECT]) rest.delete(key);
 	const other = [...rest.keys()].map((key) => ({ key, label: key, help: "" }));
 	groups.push(take({ title: "Other settings in the file", rows: other }));
 	return [...groups, last].filter(({ rows }) => rows.length > 0);
@@ -728,7 +721,6 @@ const ROW = Object.freeze({
 });
 const ROW_W = ROW.VALUE_W + ROW.GAP + ROW.LABEL_W;
 const HEADING = new Color(255, 200, 80, 255);
-const MUTED = new Color(140, 140, 140, 255);
 
 /** A line of text of the hidden options: a button without a picture, as upstream uses. */
 function addRowLabel(window, id, x, y, w, text, svc) {
@@ -761,7 +753,6 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 	const help = svc.GetView?.("OPTHELP") ?? svc.getView?.("OPTHELP") ?? null;
 	const showHelp = () => help?.setText(desc);
 	label.setAction(ControlAction.HoverBegin, showHelp);
-	if (row.idle) label.setTextColor(MUTED);
 
 	let valueCtrl;
 	if (control === "checkbox") {
@@ -895,7 +886,7 @@ export function openINIConfigWindow(svc = {}) {
 			addHeading(column, y, title);
 			for (const [index, row] of rows.entries()) addRow(column, y + (index + 1) * ROW.H, row);
 		}
-		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1.35) * ROW.H;
+		y += (Math.max(...band.map(({ rows }) => rows.length)) + 1) * ROW.H + 10;
 	}
 	if (last) {
 		addHeading(0, y, last.title);
@@ -910,9 +901,11 @@ export function openINIConfigWindow(svc = {}) {
 	const yDone = y + 14;
 	const done = window.getControl(isPST(svc) ? 16 : 11);
 	const btnFrame = done?.frame ?? { w: 0, h: 0 };
-	if (done) setPos(done, middle + 10, yDone);
+	// Port deviation (rule 25, HIDDENBTN-1): Done is left of Cancel, as on every other page and as their
+	// pictures are drawn, with the round corners outside. Upstream has them the other way round.
+	if (done) setPos(done, middle - btnFrame.w - 10, yDone);
 	const cancel = window.getControl(isPST(svc) ? 17 : 14);
-	if (cancel) setPos(cancel, middle - btnFrame.w - 10, yDone);
+	if (cancel) setPos(cancel, middle + 10, yDone);
 	createButton(window, 123, 0, yDone + btnFrame.h + 5, 5, 5, svc);
 
 	window.displayModal(ModalShadow.Gray);
@@ -964,7 +957,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
 	});
 
-	const rows = ["1", "2", "3", "4", "5", "6", "7"];
+	const rows = ["1", "2", "3", "4", "5", "6"];
 	for (const [index, row] of rows.entries()) {
 		optCheckbox(window, page, {
 			id: ids[row],
@@ -982,11 +975,13 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
 		for (const [index, cid] of labelIds.entries()) {
 			const label = window.getControl(cid + LABEL);
-			if (label && index < 7) label.setText(ENHANCEMENTS[index].title);
+			if (label && index < ENHANCEMENTS.length) label.setText(ENHANCEMENTS[index].title);
 		}
 	}
 
-	// GUIOPTExtra.py:342–347 — drop the other entries (shift the ranges for new rows).
+	// GUIOPTExtra.py:342–347 — drop the other entries (shift the ranges for new rows), and the seventh.
+	for (const id of [ids[7], ids["7t"], isPST(svc) ? null : SEVENTH_LABEL])
+		if (id !== null && window.getControl(id)) deleteControl(window, id, "GUIOPTExtra");
 	for (let cid = 26; cid < 40; cid++) {
 		if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
 		if (window.getControl(cid + LABEL)) deleteControl(window, cid + LABEL, "GUIOPTExtra");

@@ -4194,7 +4194,8 @@ export function createTooltip(displaymsg) {
 	};
 	const bg = tooltipBackgroundStore;
 	tooltipBackgroundStore = null; // std::move (Interface.cpp:1979)
-	return new Tooltip("", getFont(tooltipFontResRef), colors, bg);
+	// the last one is for a plate, a port addition (STATWHY-1)
+	return new Tooltip("", getFont(tooltipFontResRef), colors, bg, getFont("NORMAL"));
 }
 
 /** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested (interface-handleflags.test.js). */

@@ -6,6 +6,7 @@
 // 183–185, 221–231) and the 2DA row-name case law (2DAImporter.cpp:61,66).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	addGemRBOptionsButton,
@@ -23,6 +24,7 @@ import {
 	openGemRBOptionsWindow,
 	openGUIEnhancementsWindow,
 	openINIConfigWindow,
+	Point,
 	parseIniSections,
 	prepareBlankWindow,
 	prepareINIKeyList,
@@ -340,12 +342,12 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	openGUIEnhancementsWindow(svc);
 	const window = pack(10);
 	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:342 order
-	const rows = [1, 2, 3, 4, 5, 13, 25];
+	const rows = [1, 2, 3, 4, 5, 13];
 	const bits = [
 		GUI_ENHANCEMENTS.CONTAINERS,
 		GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER,
 		GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS,
-		GUI_ENHANCEMENTS.UNFOCUS_STOPS_SCROLLING,
+		// UNFOCUS_STOPS_SCROLLING has no row: the port always stops (DEADOPT-1)
 		GUI_ENHANCEMENTS.MARK_SCROLLS,
 		GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION,
 		GUI_ENHANCEMENTS.SNAP_PORTWIN,
@@ -375,8 +377,10 @@ test("r1460 the enhancements window labels its rows and drops the unused control
 	const window = pack(10);
 	// GUIOPTExtra.py:336–340 titles the label ids [5,6,7,8,9,11,22] in row order
 	assert.equal(window.getControl(5 + 0x10000000).text, "New color for empty containers");
-	assert.equal(window.getControl(9 + 0x10000000).text, "Outline learnable scrolls");
-	assert.equal(window.getControl(22 + 0x10000000).text, "Snap portrait window to top window");
+	assert.equal(window.getControl(8 + 0x10000000).text, "Outline learnable scrolls");
+	assert.equal(window.getControl(11 + 0x10000000).text, "Snap portrait window to top window");
+	// DEADOPT-1: the seventh switch of the borrowed page has nothing to say here
+	for (const id of [25, 24, 22 + 0x10000000]) assert.equal(window.getControl(id), null);
 	// the eighth id (27) is past the seven titles and keeps its authored text
 	assert.notEqual(window.getControl(27 + 0x10000000)?.text, "undefined");
 	// 26..39 are swept (both ids)
@@ -438,13 +442,15 @@ test("HIDDENOPT-1: the hidden options stand in groups, and what is better left a
 	// a page of its own, or another name for a key that is listed, or another game's setting
 	for (const key of ["Volume Music", "Auto Pause State", "Display Subtitles", "EnableRollFeedback"])
 		assert.ok(!keys.includes(key), key);
-	const last = groups.at(-1).rows;
+	for (const key of ["Colored Markers", "Infravision", "Heal Party on Rest", "Subtitles"])
+		assert.ok(!keys.includes(key), `${key} has a switch on a normal page`);
+	// DEADOPT-1: nothing reads these
+	for (const key of ["Always Run", "3D Acceleration", "Gamma Correction", "Translucent Shadows"])
+		assert.ok(!keys.includes(key), key);
 	assert.deepEqual(
-		last.slice(0, 2).map(({ key }) => key),
-		["Maximum Frame Rate", "Cheats"],
+		groups.at(-1).rows.map(({ key }) => key),
+		["Maximum Frame Rate", "Cheats", "Strref On", "Nightmare Mode"],
 	);
-	for (const key of ["Always Run", "3D Acceleration", "Gamma Correction"])
-		assert.match(last.find((row) => row.key === key)?.help ?? "", /does nothing/u, key);
 	assert.ok(
 		groups.flatMap(({ rows }) => rows).every(({ help }) => help),
 		"every row says what it does",
@@ -510,15 +516,44 @@ test("HIDDENOPT-1: two columns with headings, values before names, nothing on to
 	assert.ok(Math.abs(value.frame.y - label.frame.y) <= 5);
 	// HIDDENOPT-4: a gem is 28 pixels high, and the next row may not cover its tip
 	assert.equal(value.frame.h, 28);
-	assert.equal(row("Infravision colors").value.frame.y - value.frame.y, value.frame.h);
+	assert.equal(row("Hit points over heads").value.frame.y - value.frame.y, value.frame.h);
 	const places = labels.map(({ control: { frame } }) => `${frame.x > 512},${frame.y}`);
 	assert.equal(new Set(places).size, places.length);
 	const alone = at("Better left alone").y;
-	for (const text of ["Rest until healed", "Hotkeys on tooltips", "Echo of the place"])
+	for (const text of ["Story mode", "Hotkeys on tooltips", "Echo of the place"])
 		assert.ok(at(text).y < alone, text);
 	const lowest = Math.max(...labels.map(({ control }) => control.frame.y + control.frame.h));
 	assert.ok(window.getControl(11).frame.y >= lowest, "the buttons are below the last row");
 	assert.ok(window.getControl(123), "the control that makes the window scroll");
+	assert.ok(window.getControl(11).frame.x < window.getControl(14).frame.x, "Done, then Cancel");
+});
+
+test("FRACFRAME-1: a control stands on whole pixels, or its picture takes no click", () => {
+	const box = new Button(new Region(0, 0, 10, 10));
+	// a picture that is there from the second row on
+	const asked = [];
+	box.buttonImages[0] = { isPixelTransparent: (p) => asked.push(p) > 0 && p.y < 1 };
+	box.setFrame(new Region(441.5, 575.4, 10.7, 10.2));
+	assert.deepEqual([box.frame.x, box.frame.y, box.frame.w, box.frame.h], [441, 575, 10, 10]);
+	const p = box.convertPointFromSuper(new Point(444, 578));
+	assert.ok(box.hitTest(p));
+	assert.deepEqual([asked[0].x, asked[0].y], [3, 3]);
+	const made = new Button(new Region(1.5, 2.5, 3.5, 4.5)).frame;
+	assert.deepEqual([made.x, made.y, made.w, made.h], [1, 2, 3, 4]);
+});
+
+test("DEADOPT-1: something in the engine reads every option that BG2:EE's pages show", () => {
+	const src = new URL("../src/", import.meta.url);
+	const pages = /GUIOPT|GUIScripts\/(iwd2|pst|bg1|iwd|how)\/|\/data\/|options-bridge/u;
+	const files = readdirSync(src, { recursive: true })
+		.map((name) => `/${name}`)
+		.filter((name) => name.endsWith(".js") && !pages.test(name));
+	const code = files.map((name) => readFileSync(new URL(`.${name}`, src), "utf8")).join("\n");
+	const listed = hiddenGroups("bg2ee").flatMap(({ rows }) => rows.map(({ key }) => key));
+	const own = ["Colored Markers", "Enable Confirmation", "Locator Feedback Level"];
+	const page = ["GUI Feedback Level", "Auto Pause State", "Auto Pause Center", "Tooltips", "Gore"];
+	for (const key of [...listed, ...own, ...page])
+		assert.ok(code.includes(`"${key}"`), `nothing reads "${key}"`);
 });
 
 test("HIDDENOPT-1: pointing at a row explains it, and a row moves everything it stands for", (t) => {

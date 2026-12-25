@@ -8989,6 +8989,7 @@ export async function bootEngine({
 
 	function refreshActorConfig() {
 		game.infravision?.(); // Port addition (INFRAOPT-1): upstream waits for the next selection
+		for (const pc of game.pcs ?? []) pc.setCircleSize?.(); // "Colored Markers" (DEADOPT-1)
 		updateActorConfig({
 			game,
 			gameData,

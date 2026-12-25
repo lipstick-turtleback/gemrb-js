@@ -125,3 +125,28 @@ test("Tooltip centers text and keeps the background clip (Tooltip.cpp:89–126)"
 	assert.equal(printed[0].rgn.h, bg.maxTextSize().h);
 	assert.equal(printed[0].rgn.y, 100 - Math.trunc(bg.maxTextSize().h / 2));
 });
+
+test("STATWHY-1: a text that does not fit on the paper gets a plate beside the pointer", () => {
+	const bg = new TooltipBackground(sprite("paper", 96, 24, 182, 46));
+	const lines = (text) => text.split("\n").length;
+	const printed = [];
+	const font = {
+		stringSize: (text, { size }) => new Size(100, Math.min(size.h, 13 * lines(text))),
+		print: (rgn, text) => printed.push([rgn, text]),
+	};
+	const tip = new Tooltip("Name\n12/12", font, {}, bg);
+	assert.equal(tip.plate, false, "two lines fit");
+	tip.setText("1\n2\n3\n4\n5");
+	assert.equal(tip.plate, true);
+	assert.equal(tip.textSize.h, 65, "all of it");
+	const drawn = [];
+	const video = { drawRect: (rgn, _color, fill) => drawn.push([rgn, fill]) };
+	tip.drawPlate(video, new Point(790, 595), { w: 800, h: 600 });
+	const [[plate]] = drawn;
+	assert.ok(plate.x >= 0 && plate.x + plate.w < 790, "at the right edge it goes to the left");
+	assert.ok(plate.y + plate.h <= 600);
+	const [[inside]] = printed;
+	assert.ok(inside.x > plate.x && inside.y > plate.y);
+	tip.setText("short");
+	assert.equal(tip.plate, false);
+});
