@@ -21,13 +21,16 @@ There are three sets:
 
 | What                            | Command                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------- |
-| Everything, about 50 minutes    | `npm run release:check`                                                      |
+| Everything, about 40 minutes    | `npm run release:check`                                                      |
 | One set                         | `npm run release:check -- windows`                                           |
 | Some scenes                     | `npm run release:check -- temple "cast-*"`                                   |
 | What there is                   | `npm run release:check -- --list`                                            |
 | Keep the new pictures           | commit them, after looking                                                   |
 | Refuse a new picture            | `git checkout _release_pictures_/temple.webp _release_pictures_/temple.json` |
 | The page again, no new pictures | `npm run release:check -- --report`                                          |
+| Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                          |
+
+Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
 
 It needs the local BG2:EE install, `cwebp` and Playwright's Chromium. Do not edit engine or host files while it
 runs with `--url` on a development server: the page reloads and the scene is lost.

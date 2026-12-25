@@ -126,6 +126,9 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm run test:data                   # the full suite plus the demo checks
    ```
 
+   `npm run check:all` does the first three in one go, side by side, and first moves the `File.js:NN` cites of
+   edited files (`npm run cites:shift`). `npm run test:files -- <file>…` runs single test files with the same guard.
+
    - **Every ported piece of GemRB functionality gets a unit test** pinning
      its behavior (owner principle, round 275): a port increment is not done
      until its law is exercised headlessly.
@@ -216,8 +219,9 @@ Rules are numbered for citation and the numbers never change. By theme:
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
     `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
     (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
-    tooling; promote a probe deliberately or leave it in `grb-tmp/`, and
-    delete stale items when they stop mattering.
+    tooling. Anything in `grb-tmp/` can be deleted at any moment (owner directive, 2026-12-25): a script
+    that is used a second time, and every draft of a feature, belongs in its tracked place, and nothing tracked may need a file from
+    there.
 
 17. **Lessons-learned loop.** (owner directive, 2026-11-25) Before porting or
     UI work, consult [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)
@@ -447,8 +451,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:556`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:563`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:571`,
+`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:578`).
 
 ## Doc map
 

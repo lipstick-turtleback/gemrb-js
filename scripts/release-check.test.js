@@ -11,6 +11,7 @@ import {
 	describeIssue,
 	describeSetup,
 	PICTURES,
+	shares,
 	writeList,
 	writeSheet,
 } from "../tools/release-check.mjs";
@@ -117,4 +118,13 @@ test("every scene has its approved picture, made as the scene says now", () => {
 	}
 	const readme = readFileSync(join(PICTURES, "README.md"), "utf8");
 	assert.equal(readme, writeList(readme, SCENES));
+});
+
+test("the work is shared out in small groups, each from one save, with nothing lost", () => {
+	const groups = shares(SCENES, 5);
+	assert.ok(
+		groups.every((group) => group.length <= 5 && new Set(group.map(({ save }) => save)).size === 1),
+	);
+	assert.deepEqual(new Set(groups.flat()), new Set(SCENES));
+	assert.equal(groups.flat().length, SCENES.length);
 });
