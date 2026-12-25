@@ -296,11 +296,11 @@ pixel comparison (OUTLINECPU-1).
 
 ### Rendering statistics
 
-Ready pictures share **256 MB** by default. In Debug → World, **512 MB picture cache** doubles that limit.
-The setting persists. Switching back trims immediately. The least recently used picture goes first across
+Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
+halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
 creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together. A line
-is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the limit had
-removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
+is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the 256 MB of
+that time had removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
 Disk caches and graphics memory are separate.
 
 Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally

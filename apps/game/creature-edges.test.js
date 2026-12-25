@@ -369,7 +369,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["sharp-text", "fine-art", "fine-icons", "outlines"], // and the film grain, see page-chrome.test.js
+		["sharp-text", "fine-art", "fine-icons", "outlines", "large-picture-cache"], // and the film grain, see page-chrome.test.js
 	);
 });
 
@@ -835,13 +835,12 @@ test("the overlay attributes the longest interval to its own frame and shows cur
 
 test("ready pictures share the RAM limit, and shrinking it discards the oldest across kinds", () => {
 	const pool = createPicturePool();
-	assert.equal(pool.limit, 256_000_000);
+	assert.equal(pool.limit, 512_000_000);
 	const art = pool.cache();
 	const lines = pool.cache();
 	const glow = pool.cache(4);
 	const gone = [];
 	const large = (name) => ({ Frame: { w: 2000, h: 3000 }, dispose: () => gone.push(name) });
-	pool.resize(512_000_000);
 	art.put("same", large("sword"));
 	lines.put("same", large("line"));
 	glow.put("same", large("glow"));

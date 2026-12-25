@@ -214,7 +214,7 @@ import {
 	showLoading,
 	showRefusal,
 } from "./page-chrome.js";
-import { createPicturePool, DEFAULT_PICTURE_BYTES, LARGE_PICTURE_BYTES } from "./picture-cache.js";
+import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
@@ -256,7 +256,7 @@ if (canHoldEscape()) {
 }
 const picturePool = createPicturePool();
 bindSwitch("large-picture-cache", "grb.largePictureCache", (on) => {
-	picturePool.resize(on ? LARGE_PICTURE_BYTES : DEFAULT_PICTURE_BYTES);
+	picturePool.resize(on ? DEFAULT_PICTURE_BYTES : SMALL_PICTURE_BYTES);
 });
 let showRate = false;
 let showStats = false;
