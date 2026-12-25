@@ -524,6 +524,9 @@ export class Game extends Scriptable {
 		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
 		map.changeMap(this.isDay());
 		map.setupAmbients();
+		// Port deviation (rule 25; ECHO-1): upstream sets the echo where an area loads (Game.cpp:899),
+		// so an area that is still in memory kept the echo of the last one that was not.
+		this.services.getAudioDrv?.()?.setReverbProperties?.(map.getReverbProperties?.());
 		this.changeSong(false, true);
 		this.infravision();
 		// Game.cpp:705–714 — call the area customization script (PST); moved here
@@ -2141,12 +2144,6 @@ export class Game extends Scriptable {
 			newMap.updateFog?.();
 			newMap.loadIniSpawn?.();
 		}
-		// Game.cpp:899 — core->GetAudioDrv()->SetReverbProperties(newMap
-		// ->GetReverbProperties()). The driver is Interface's canonical store
-		// (Interface.cpp:1145 SetAudioDriver), reached through the same getter seam
-		// as the music manager; a `services.audioDrv` object was never supplied, so
-		// the area's EFX reverb profile never reached the mixer (r1497).
-		this.services.getAudioDrv?.()?.setReverbProperties?.(newMap.getReverbProperties?.());
 		this.services.loadProgress?.(100);
 		return ret;
 	}

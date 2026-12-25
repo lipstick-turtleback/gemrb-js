@@ -22,7 +22,7 @@ config `AudioDriverName` (`core/Interface.cpp:1099–1100`), read via `GetAudioD
 (`core/Audio/AudioBackend.h:83–97`): `CreatePlaybackSource` / `CreateStreamable` /
 `LoadSound` / listener / reverb. Callers: `AudioPlayback::Play/PlayDefaultSound/
 PlaySpeech` (`core/Audio/Playback.cpp:107,143,159`), `AmbientMgr.cpp:264`,
-reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
+reverb on map change (`Game.cpp:899`; see [Echo](#echo-of-the-place-echo-1)). Concrete drivers are plugins: `SDLAudio`
 (SDL_mixer), `OpenALAudio`, `NullSound`. SDL specifics live only in
 `plugins/SDLAudio/` — core never includes SDL headers.
 
@@ -347,6 +347,36 @@ The avatar table names the sound of a creature's steps and the ground may replac
   with a few that do; the port then keeps upstream's rule.
 - **Steps give way.** Sounds of quicker steps overlap, and the mixer has 23 channels for all. Already with upstream's rhythm 15 walkers took every one,
   and a blow was then refused. A step is left out when fewer than 8 channels are free (`AudioPlayback.playAt`).
+
+## Echo of the place (ECHO-1)
+
+Each area has an echo: `reverbs.2da` names a row of `reverb.2da`, and that row gives an environment,
+a decay time, a damping and a level (`core/MapReverb.cpp:12–100`). Upstream only plays it with its OpenAL
+driver, whose library computes it (`plugins/OpenALAudio/OpenALAudio.cpp:653–684`); its SDL driver has
+none. This port runs the SDL driver, so the echo is a port addition next to it:
+
+- **What echoes.** Sounds whose playback settings carry `efx`: ambient sounds at a point, those of
+  creatures and spells, and voices, while "Environmental Audio" is on (`core/Audio/AudioSettings.cpp:158`,
+  `:186`, `:213`, `:226`). Music, buttons and the main ambient sound of an area stay dry.
+- **How.** `EchoBus.js` listens on each such channel with SDL_mixer's `Mix_RegisterEffect` and adds the
+  echo to the finished mix. It hears a sound as loud as the player does, so a distant one echoes less.
+- **The room.** `Reverb.js` is a feedback delay network of eight lines. Every line loses what makes the
+  whole fall by 60 dB in the decay time; high tones have the share of it that the damping gives. The echo
+  rings on after its sound ends, and a silent room costs nothing.
+- **Level.** The volume times the level of the row, at most 0.15 of the sound itself. Upstream leaves both
+  columns and the damping unread (`MapReverb.cpp:73`). The table has 0.10 to 0.15 for rooms and dungeons,
+  and 1.00 for caves and crypts, which would drown the sounds; the game's own `sndenvrn.2da` has 0.08.
+- **Stone rooms.** Seven areas use the environment `STONEROOM`, which upstream does not know, so they get
+  the plain default there and are switched off (`MapReverb.cpp:50–66`). The port reads it.
+- **Changing the area.** Upstream sets the echo when an area loads (`Game.cpp:899`), so one still in memory
+  kept the echo of the last one loaded. The port sets it whenever the area on the screen changes.
+
+The game's own tables `sndresrf.2da` (area) and `sndenvrn.2da` (environment) list 87 areas, nearly all of
+Throne of Bhaal, so they cannot replace upstream's list of 388. They are not read. Where they name an echo of
+stone, upstream's list has a room, a cave, a crypt or a dungeon too, except for AR0700 and AR6000, which
+stay dry here.
+
+Pinned by `packages/engine/test/echo.test.js` and `r1497-area-reverb.test.js`.
 
 ## 7. The handle a sound returns (r2197)
 

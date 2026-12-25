@@ -37,7 +37,11 @@ function driverSurface() {
 
 test("a bare createSDL() exposes every SDL symbol the ported driver uses (rule 23)", () => {
 	const { calls, values, files } = driverSurface();
-	assert.equal(files.length, 16, "SDLVideo + SDLAudio are the whole driver surface");
+	assert.equal(
+		files.length,
+		18,
+		"SDLVideo + SDLAudio (with the echo) are the whole driver surface",
+	);
 	assert.ok(calls.size > 80, `the scan must not pass vacuously (found ${calls.size} calls)`);
 	assert.ok(values.size > 70, `…and not vacuously on the constants (${values.size})`);
 	const sdl = createSDL();

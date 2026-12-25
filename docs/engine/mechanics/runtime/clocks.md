@@ -62,16 +62,16 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
-| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:1005`       |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:1008`       |
 | Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8499`      |
 | The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8517–8519` |
 | Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8352,8333` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:828,874`    |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:681`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1037`       |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1835`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1707`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1747–1772`  |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:831,877`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:684`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1040`       |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1838`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1710`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1750–1775`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
@@ -79,11 +79,11 @@ runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, whe
 side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1076–1082` for the hour-crossing effects and `:1087–1090` for the tileset
+`Game.js:1079–1085` for the hour-crossing effects and `:1087–1090` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
 
-`IsDay` (`Game.js:831–834` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
-`GetGlobalTint` (`Game.js:1451–1469`, the hour at `:1457` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
+`IsDay` (`Game.js:834–837` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
+`GetGlobalTint` (`Game.js:1454–1472`, the hour at `:1457` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
 `>20 || <4` as dusk. `GameControl.cpp` has **no** hour logic at all — its only clock
 statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1053`).
 

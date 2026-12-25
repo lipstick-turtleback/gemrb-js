@@ -14,7 +14,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
 | core    | 132        | 132    | 0      | 225        | 43    |
-| plugins | 70         | 70     | 0      | 86         | 4     |
+| plugins | 70         | 70     | 0      | 88         | 6     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
 missed lists are empty: every GemRB `.cpp` in `core/` and `plugins/` has a JS home.
@@ -78,6 +78,8 @@ _None._
 - `plugins/AREImporter/AREFormat.js`
 - `plugins/FXOpcodes/handlers.js`
 - `plugins/OGGReader/vorbisfile.js`
+- `plugins/SDLAudio/EchoBus.js`
+- `plugins/SDLAudio/Reverb.js`
 - `plugins/SDLVideo/SDL.js`
 
 ## Ported core .cpp → engine .js

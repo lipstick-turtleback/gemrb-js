@@ -232,3 +232,49 @@ test("a paused device produces silence without running the callback", () => {
 	SDL.SDL_PauseAudioDevice(2, 0);
 	assert.equal(pull(4)[0], 1000);
 });
+
+test("effects run on a copy of the channel, and those on the post channel over the mix (mixer.c)", () => {
+	const { SDL, pull } = openMixer();
+	const chunk = chunkOf(SDL, 4);
+	const seen = [];
+	const double = (channel, stream, len, arg) => {
+		seen.push([channel, len, arg]);
+		const samples = new Int16Array(stream.buffer, stream.byteOffset, len >> 1);
+		for (let i = 0; i < samples.length; i++) samples[i] *= 2;
+	};
+	const add = (channel, stream, len) => {
+		seen.push([channel, len]);
+		new Int16Array(stream.buffer, stream.byteOffset, len >> 1).forEach((v, i, all) => {
+			all[i] = v + 1;
+		});
+	};
+	const done = [];
+	SDL.Mix_PlayChannel(3, chunk, 0);
+	assert.equal(
+		SDL.Mix_RegisterEffect(3, double, (...args) => done.push(args), "arg"),
+		1,
+	);
+	assert.equal(SDL.Mix_RegisterEffect(SDL.MIX_CHANNEL_POST ?? -2, add, null, null), 1);
+	assert.deepEqual([...pull(24)], [...Array(8).fill(2001), ...Array(4).fill(1)]);
+	assert.deepEqual(seen, [
+		[3, 16, "arg"],
+		[-2, 24],
+	]);
+	assert.deepEqual(done, [[3, "arg"]], "a finished channel drops its effects");
+	assert.equal(new Int16Array(chunk.abuf.buffer)[0], 1000, "the chunk itself is untouched");
+});
+
+test("Mix_UnregisterEffect and its refusals set SDL's error (mixer.c)", () => {
+	const { SDL } = openMixer();
+	const nothing = () => {};
+	assert.equal(SDL.Mix_RegisterEffect(99, nothing, null, null), 0);
+	assert.match(SDL.SDL_GetError(), /Invalid channel/);
+	assert.equal(SDL.Mix_UnregisterEffect(1, nothing), 0);
+	assert.match(SDL.SDL_GetError(), /No such effect/);
+	let done = 0;
+	SDL.Mix_RegisterEffect(1, nothing, () => done++, null);
+	assert.equal(SDL.Mix_UnregisterEffect(1, nothing), 1);
+	SDL.Mix_RegisterEffect(1, nothing, () => done++, null);
+	assert.equal(SDL.Mix_UnregisterAllEffects(1), 1);
+	assert.equal(done, 2);
+});

@@ -75,6 +75,8 @@ function newChannel() {
 		start_time: 0,
 		paused: 0,
 		position: null, // the effect_position.c args, or null when unregistered
+		/** @type {Array<{f: Function, d: Function | null, arg: any}>} */
+		effects: [], // effect_info list (mixer.h), in the order they were registered
 	};
 }
 
@@ -97,6 +99,8 @@ export function createMixer(api) {
 	let mix_music = null; // the music mixer; a hook replaces it (Mix_HookMusic)
 	let music_data = null;
 	let music_active = true;
+	/** @type {ReturnType<typeof newChannel>["effects"]} */
+	let posteffects = [];
 
 	const valid = (which) => which >= 0 && which < num_channels;
 
@@ -104,6 +108,25 @@ export function createMixer(api) {
 	function channelDonePlaying(channel) {
 		if (channel_done_callback) channel_done_callback(channel);
 		mix_channel[channel].position = null; // _Mix_remove_all_effects
+		removeAllEffects(channel);
+	}
+
+	/** _Mix_remove_all_effects (mixer.c): each effect's done callback runs. */
+	function removeAllEffects(channel) {
+		const post = channel === MIX_CHANNEL_POST;
+		const list = post ? posteffects : mix_channel[channel].effects;
+		if (!list.length) return;
+		if (post) posteffects = [];
+		else mix_channel[channel].effects = [];
+		for (const { d, arg } of list) d?.(channel, arg);
+	}
+
+	/** The list an effect call names, or null with SDL's error set (get_channel… in mixer.c). */
+	function effectsOf(channel) {
+		if (channel === MIX_CHANNEL_POST) return posteffects;
+		if (valid(channel)) return mix_channel[channel].effects;
+		SDL_SetError("Invalid channel number");
+		return null;
 	}
 
 	/** effect_position.c _Eff_position_* for the stereo/mono S16 and float layouts. */
@@ -144,10 +167,11 @@ export function createMixer(api) {
 	/** Mix_DoEffects — a copy of the input with the channel's effects applied. */
 	function doEffects(chan, abuf, offset, len) {
 		const src = abuf.subarray(offset, offset + len);
-		const pos = mix_channel[chan].position;
-		if (!pos) return src;
+		const { position, effects } = mix_channel[chan];
+		if (!position && !effects.length) return src;
 		const copy = src.slice();
-		applyPosition(pos, copy);
+		if (position) applyPosition(position, copy);
+		for (const { f, arg } of effects) f(chan, copy, len, arg);
 		return copy;
 	}
 
@@ -221,6 +245,8 @@ export function createMixer(api) {
 				}
 			}
 		}
+		// "rcg06122001 run posteffects..." — Mix_DoEffects(MIX_CHANNEL_POST, stream, len)
+		for (const { f, arg } of posteffects) f(MIX_CHANNEL_POST, stream, len, arg);
 	}
 
 	/** checkchunkintegral (mixer.c) — trims alen to whole frames; false when empty. */
@@ -298,6 +324,7 @@ export function createMixer(api) {
 		Mix_CloseAudio() {
 			if (!audio_opened) return;
 			if (audio_opened === 1) {
+				removeAllEffects(MIX_CHANNEL_POST);
 				api.Mix_HaltChannel(-1);
 				api.Mix_HaltMusic();
 				api.SDL_CloseAudioDevice(audio_device);
@@ -445,6 +472,37 @@ export function createMixer(api) {
 			const prev = chunk.volume;
 			if (volume >= 0) chunk.volume = Math.min(Math.trunc(volume), MIX_MAX_VOLUME);
 			return prev;
+		},
+		/** Mix_RegisterEffect (mixer.c) — `f(chan, stream, len, arg)` runs before the volume. */
+		Mix_RegisterEffect(channel, f, d, arg) {
+			const list = effectsOf(channel);
+			if (!list) return 0;
+			if (typeof f !== "function") {
+				SDL_SetError("NULL effect callback");
+				return 0;
+			}
+			list.push({ f, d: d ?? null, arg });
+			return 1;
+		},
+		/** Mix_UnregisterEffect (mixer.c) — the first entry with this callback. */
+		Mix_UnregisterEffect(channel, f) {
+			const list = effectsOf(channel);
+			if (!list) return 0;
+			const at = list.findIndex((effect) => effect.f === f);
+			if (at < 0) {
+				SDL_SetError("No such effect registered");
+				return 0;
+			}
+			const [{ d, arg }] = list.splice(at, 1);
+			d?.(channel, arg);
+			return 1;
+		},
+		/** Mix_UnregisterAllEffects (mixer.c). */
+		Mix_UnregisterAllEffects(channel) {
+			if (!effectsOf(channel)) return 0;
+			if (channel !== MIX_CHANNEL_POST) mix_channel[channel].position = null;
+			removeAllEffects(channel);
+			return 1;
 		},
 		/**
 		 * Mix_SetPosition (effect_position.c) — returns 1 on success, 0 on error. The

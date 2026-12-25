@@ -35,6 +35,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
 import { ChannelManager } from "./ChannelManager.js";
+import { EchoBus } from "./EchoBus.js";
 import { RingBuffer } from "./RingBuffer.js";
 
 const RESERVED_CHANNELS = 1; // SDLAudio.cpp:17
@@ -193,6 +194,8 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 			if (this.config.spatial) {
 				setChannelPosition(this.positionGetter(), this.config, this.channel);
 			}
+			// Port addition (ECHO-1): the send of OpenALAudio.cpp:118–122
+			if (this.config.efx) SDLAudioBackend.echo?.attach(this.channel);
 		}
 	}
 
@@ -381,6 +384,8 @@ export class SDLAudioBackend extends AudioBackend {
 	static audioRate = 0; // :326
 	static audioFormat = 0; // :327
 	static audioChannels = 0; // :328
+	/** @type {EchoBus | null} Port addition (ECHO-1) */
+	static echo = null;
 
 	/** @param {any} sdl the SDL + SDL_mixer API (`@grb/sdl` createSDL) */
 	constructor(sdl) {
@@ -401,6 +406,7 @@ export class SDLAudioBackend extends AudioBackend {
 		SDL.Mix_CloseAudio();
 		SDL.SDL_QuitSubSystem(SDL.SDL_INIT_AUDIO);
 		ChannelManager.shutdown();
+		SDLAudioBackend.echo = null;
 		MixCallbackState.handle = null;
 	}
 
@@ -421,7 +427,29 @@ export class SDLAudioBackend extends AudioBackend {
 		SDLAudioBackend.audioRate = spec.frequency;
 		SDLAudioBackend.audioFormat = spec.format;
 		SDLAudioBackend.audioChannels = spec.channels;
+		if (spec.format === SDL.AUDIO_S16SYS)
+			SDLAudioBackend.echo = new EchoBus(SDL, { rate: spec.frequency, channels: spec.channels });
+		else
+			Log(LogLevel.WARNING, "SDLAudio", "No echo: the device format is {}, not S16", spec.format);
 		return true;
+	}
+
+	/**
+	 * Port addition (ECHO-1): upstream's SDL driver leaves the areas dry; the values are those its
+	 * OpenAL driver hands on (OpenALAudio.cpp:653–684).
+	 */
+	setReverbProperties(properties) {
+		const { reverbDisabled = true, reverbData, level = 0 } = properties ?? {};
+		SDLAudioBackend.echo?.setRoom(
+			reverbDisabled || !reverbData || level <= 0
+				? null
+				: {
+						decay: reverbData.flDecayTime,
+						highDecay: reverbData.flDecayHFRatio,
+						delay: reverbData.flReflectionsDelay + reverbData.flLateReverbDelay,
+						level,
+					},
+		);
 	}
 
 	hasOcclusionFeature() {
