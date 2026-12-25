@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { ieVarsMap } from "../src/core/ie_types.js";
+
 import {
 	buildIwdOpcodes,
 	DAMAGE,
@@ -805,10 +807,10 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 // ── stage 20: cutscene / protection_from_evil / armor_of_faith ──────────────
 
 test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1805), in fx_cutscene (:1801–1807)", () => {
-	const game = { locals: {} };
+	const game = { locals: new ieVarsMap() };
 	const descs = buildIwdOpcodes({ getGame: () => game });
 	assert.equal(descs.find((d) => d.name === "CutScene").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
-	assert.equal(game.locals.GEM_ACTIVE, 1);
+	assert.equal(game.locals.find("GEM_ACTIVE")?.value, 1, "where scripts look for it");
 });
 
 test("fx_protection_from_evil +2 saves/AC — SetDeflectionBonus (IWDOpcodes.cpp:2036)", () => {

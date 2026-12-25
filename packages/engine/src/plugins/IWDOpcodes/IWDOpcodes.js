@@ -1133,7 +1133,7 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 /** fx_cutscene (IWDOpcodes.cpp:1801–1807) — set the GEM_ACTIVE local. */
 function fx_cutscene(_owner, _target, _fx, ctx) {
 	const game = ctx.getGame();
-	game.locals.GEM_ACTIVE = 1;
+	game.locals.set("GEM_ACTIVE", 1);
 	return FX_RESULT.NOT_APPLIED;
 }
 
