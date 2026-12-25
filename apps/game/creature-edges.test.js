@@ -226,7 +226,8 @@ test("the coming frames are the ones the animation will show", () => {
 	assert.equal(frameAhead({ currentFrame: () => null }, 1), null);
 });
 
-test("glow and outline of the next frames are made before they are shown", () => {
+test("glow and outline of the next frames are made before they are shown", (t) => {
+	t.mock.method(performance, "now", () => 1000); // a busy computer would use up the budget for work ahead
 	const { Creature, video, actor, log } = creature(255);
 	const frames = ["#", "##", "###"].map((row) => picture([row]));
 	const first = {

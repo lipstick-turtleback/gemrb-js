@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T13:30Z · Silent creatures
+
+[Audio](mechanics/presentation/audio.md#creature-sounds-from-the-animations-files) · [decisions](decisions.md) 2026-12-25
+
+Found by comparing the names in upstream's built-in tables with the files of the game. The frame times of four busy fights were measured as well:
+2.1 to 3.5 ms of script a frame at a steady 60 frames a second, nothing to do.
+
+| ID           | Sev | Subsystem · port location                                                                           | Oracle                | Finding                                                                                                                                                                                                                                                 |
+| ------------ | --- | --------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ANIMSOUND-1  | P2  | sound · `core/AnimationSounds.js`, `GameData.js` `getAnimationSounds`, `Actor.js` `getSoundFrom2DA` | `Actor.cpp:8898–8962` | The creatures of 29 animations never made a sound, and 66 more had some of another creature's. The sounds are in the INI file of each animation, which upstream does not read. Tests in `animation-sounds.test.js` and `audio.creatures.bg2ee.test.js`. |
+| DEATHSOUND-1 | P2  | sound · `Actor.js` `die`                                                                            | `Actor.cpp:5625`      | A creature made its death sound only if it also had last words, so most monsters died in silence. Test in `animation-sounds.test.js`.                                                                                                                   |
+
 ## 2026-12-25T12:10Z · Every player spell, cast once
 
 [Effects](mechanics/magic/effects.md#dimension-door-visuals-and-playsound) · [decisions](decisions.md) 2026-12-25

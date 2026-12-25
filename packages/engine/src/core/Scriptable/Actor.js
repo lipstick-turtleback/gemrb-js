@@ -748,6 +748,33 @@ export function getAvatarTables() {
 	return { avBase, avStance, avPrefix };
 }
 
+/** The verbal constant of each attack stance (Actor.cpp:4941–4957). */
+const SWING_VERBALS = new Map([
+	[IE_ANI.ATTACK_SLASH, Verbal.Attack1],
+	[IE_ANI.ATTACK_BACKSLASH, Verbal.Attack2],
+	[IE_ANI.ATTACK_JAB, Verbal.Attack3],
+	[IE_ANI.SHOOT, Verbal.Attack4],
+]);
+/** ANIMSOUND-1: the slot of an animation's INI file for each verbal constant that upstream looks up in the 2DA. */
+const ANIMATION_SOUND_SLOTS = Object.freeze({
+	[Verbal.Attack0]: "attack",
+	[Verbal.Attack1]: "attack_slash",
+	[Verbal.Attack2]: "attack_backslash",
+	[Verbal.Attack3]: "attack_jab",
+	[Verbal.Attack4]: "shoot",
+	[Verbal.Damage]: "damage",
+	[Verbal.Die]: "die",
+	[Verbal.BattleCry]: "battle_cry",
+	[Verbal.Dialog]: "selection",
+	[Verbal.Select]: "selection",
+	[Verbal.Select2]: "selection",
+	[Verbal.Select3]: "selection",
+	[Verbal.Select4]: "selection",
+	[Verbal.Select5]: "selection",
+	[Verbal.Select6]: "selection",
+	[Verbal.Select7]: "selection",
+});
+
 // --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
 // featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
 export const featStats = new Array(Feat.count).fill(0);
@@ -5028,7 +5055,9 @@ export class Actor extends Movable {
 			Verbal.Die,
 			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 		);
-		if (found) {
+		// Port deviation (rule 25; DEATHSOUND-1): Actor.cpp:5625 asks `if (found)`, so a creature without words of its own, as
+		// most monsters are, died in silence. Hits (:4121), war cries (:3800) and selection (:3786) ask for none found.
+		if (!found) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.Die);
 			// Play(sound, Spatial, Monster, Pos) (Actor.cpp:5628)
@@ -7509,8 +7538,27 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
+	/**
+	 * Port addition (rule 25; ANIMSOUND-1): what the INI file of the animation lists for this verbal constant.
+	 * @returns {string[] | null} null when the 2DA has to tell
+	 */
+	getAnimationSounds(index) {
+		// these games have one file with the sounds of all creatures (GetSoundFromINI)
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) return null;
+		const slot = ANIMATION_SOUND_SLOTS[index];
+		if (!slot) return null;
+		const id = this.Modified[IE.IE_ANIMATION_ID];
+		return this.services.gameData?.getAnimationSounds?.(id)?.get(slot) ?? null;
+	}
+
 	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFrom2DA(sound, index) {
+		// Port deviation (rule 25; ANIMSOUND-1): the animation's own list comes first
+		const own = this.getAnimationSounds(index);
+		if (own) {
+			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
+			return true;
+		}
 		const anims = this.getAnims?.();
 		if (!anims) return false;
 		// check if there is an override (ToBExAL), otherwise use the base animation prefix
@@ -9071,34 +9119,24 @@ export class Actor extends Movable {
 	playSwingSound(wi) {
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
-		this.getSoundFrom2DA(sound, Verbal.Attack0);
-		// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
-		this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
-		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const stance = this.getStance?.();
-		let vb = Verbal.count;
-		switch (stance) {
-			case IE_ANI.ATTACK_SLASH:
-				vb = Verbal.Attack1;
-				break;
-			case IE_ANI.ATTACK_BACKSLASH:
-				vb = Verbal.Attack2;
-				break;
-			case IE_ANI.ATTACK_JAB:
-				vb = Verbal.Attack3;
-				break;
-			case IE_ANI.SHOOT:
-				vb = Verbal.Attack4;
-				break;
-			default:
-				Log(
-					LogLevel.WARNING,
-					"Actor",
-					"Unknown attack stance detected ({}) for {}, not playing creature swing sound!",
-					stance,
-					this.getLongName?.() ?? "",
-				); // Actor.cpp:4958
-				break;
+		// Port deviation (rule 25; ANIMSOUND-1): where the animation lists its sounds, each belongs to one movement, and
+		// "attack" is for those without another. Upstream's two would be the same cry twice.
+		if (!this.getAnimationSounds(SWING_VERBALS.get(stance))?.length) {
+			this.getSoundFrom2DA(sound, Verbal.Attack0);
+			// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
+			this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
+		}
+		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
+		const vb = SWING_VERBALS.get(stance) ?? Verbal.count;
+		if (vb === Verbal.count) {
+			Log(
+				LogLevel.WARNING,
+				"Actor",
+				"Unknown attack stance detected ({}) for {}, not playing creature swing sound!",
+				stance,
+				this.getLongName?.() ?? "",
+			); // Actor.cpp:4958
 		}
 		if (vb !== Verbal.count) {
 			// limit to once per round so high APR actors don't spam

@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// ANIMSOUND-1 on the retail files: creatures whose 2DA does not exist, or belongs to another creature, have their
+// own voices. Docs: docs/engine/mechanics/presentation/audio.md, "Creature sounds".
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { nodeCompression } from "@grb/platform-node/compression";
+import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine } from "../../../packages/engine/src/boot.js";
+import { Verbal } from "../../../packages/engine/src/core/Scriptable/Actor.js";
+
+test("stock BG2:EE gives each creature the sounds of its animation file", {
+	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
+}, async () => {
+	const root = fileURLToPath(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
+	);
+	const { gameData } = await bootEngine({
+		filesystem: new NodeFilesystem(root),
+		compression: nodeCompression,
+		config: { gamePath: root },
+		getMilliseconds: () => 0,
+	});
+	const voice = (creature, verbal) => {
+		const actor = gameData.getCreature(creature);
+		const heard = new Set();
+		for (let i = 0; i < 80; i++) {
+			const sound = { ref: "" };
+			actor.getSoundFromFile(sound, verbal);
+			heard.add(sound.ref.toLowerCase());
+		}
+		return [...heard].sort();
+	};
+	// no table of that name: these were silent
+	assert.deepEqual(voice("WOLFWO01", Verbal.Die), ["wwolf09"], "a worg");
+	assert.deepEqual(voice("HELLHO01", Verbal.Damage), ["dwolf08"], "a hell hound");
+	assert.deepEqual(voice("AMWYVERN", Verbal.Damage), ["wyvsr07", "wyvsr08"], "a wyvern");
+	assert.deepEqual(voice("ENDSKE01", Verbal.Die), ["skelt09"], "a skeleton");
+	assert.deepEqual(voice("JELLMU", Verbal.Attack0), ["", "mustr03"], "a mustard jelly, at times");
+	// the art's table belongs to another creature
+	assert.deepEqual(voice("WOLFVA01", Verbal.Die), ["vwolf09"], "a vampiric wolf is no dread wolf");
+});

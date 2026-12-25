@@ -303,10 +303,29 @@ name **case-sensitively** (`CString.h:208`), so a re-entered area restarts its t
 `OGGReader::read_samples` caps a _frame_ counter with a _sample_ count (`OGGReader.cpp:99–101,117`), so
 an Ogg track stops at half its frames. Both are byte-for-byte upstream behaviour.
 
-## Creature sounds from the animation's table
+## Creature sounds from the animation's files
 
-A creature without a sound set takes its attack, damage, death and battle sounds from the 2DA named
-after its animation, or after its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
+A creature without a sound set takes its attack, damage, death, battle and selection sounds from the files of its animation.
+
+**The animation's INI file comes first.** Port deviation (rule 25; ANIMSOUND-1). The Enhanced Edition describes each
+animation in an INI file named after its number, such as `A000.INI`, and lists the creature's sounds in the section
+`[sounds]` (IESDP, `ini_anim`). `readAnimationSounds` in `core/AnimationSounds.js` reads it and `GameData.getAnimationSounds` keeps one
+entry for each animation. One name of a slot is picked at random; `blank` is a time without a sound, and an empty slot is silence.
+Names of files the game does not have are left out. Where a slot has no other names, as with the tanar'ri and the umber hulk, the
+2DA below still tells. Upstream knows only the 2DA. In BG2:EE that left the creatures of 29 animations without any sound, because no table has
+the name of their art, among them skeletons, worgs, hell hounds, slimes, wyverns, minotaurs and some trolls. 66 more had some sounds of another
+creature: all spiders those of the giant spider, for one. Each attack slot belongs to one movement, so a swing plays that one,
+and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4934–4973`). The file
+also names the frame at which each sound starts (0 to 17, mostly 0); the port starts them all with the movement. Icewind Dale keeps the
+sounds of all creatures in one file and is not changed. Tests:
+[`animation-sounds.test.js`](../../../../packages/engine/test/animation-sounds.test.js),
+[`audio.creatures.bg2ee.test.js`](../../../tests/presentation/audio.creatures.bg2ee.test.js).
+
+**A creature dies with its sound.** Port deviation (rule 25; DEATHSOUND-1): upstream plays the death sound of these files only
+for a creature that also has a line to speak (`core/Scriptable/Actor.cpp:5625`), so most monsters died in silence. Every other place asks
+the opposite (`core/Scriptable/Actor.cpp:3786`, `:3800`, `:4121`), and so does the port.
+
+**The 2DA** has the name of the animation's art, or of its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
 name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
 the header names fewer columns than the row has. The salamander's death row, for example, is one cell
 with three sounds. Upstream's resource name keeps the first eight letters of such a cell, so only the
@@ -318,7 +337,7 @@ silence, not a missing file.
 
 `Play` returns a handle, and three rules read its length:
 
-- a footstep waits for the one before it (`Actor.cpp:4685`, `:4707–4714`);
+- a footstep waits for the one before it (`Actor.cpp:4685`, `Actor.cpp:4708–4714`);
 - an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
 - `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
 

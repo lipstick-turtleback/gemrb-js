@@ -24,6 +24,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import { readAnimationSounds } from "./AnimationSounds.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
@@ -380,6 +381,7 @@ export class GameData {
 			getResourceStream: (ref, type, silent) => this.getResourceStream(ref, type, silent),
 		});
 		this.GoldResRef = "";
+		this.animationSounds = new Map(); // ANIMSOUND-1: animation number → sounds, at most one entry for each
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
@@ -1700,6 +1702,30 @@ export class GameData {
 	getSwingCount(itemType) {
 		if (this.ItemSounds.size === 0) this.readItemSounds();
 		return (this.ItemSounds.get(itemType) ?? []).length - 2;
+	}
+
+	/**
+	 * Port addition (rule 25; ANIMSOUND-1): the sounds that the INI file of an animation lists.
+	 * @param {number} id the animation, IE_ANIMATION_ID
+	 * @returns {Map<string, string[]> | null} null when the game has no such file
+	 */
+	getAnimationSounds(id) {
+		let sounds = this.animationSounds.get(id);
+		if (sounds !== undefined) return sounds;
+		sounds = null;
+		const name = id.toString(16).toUpperCase().padStart(4, "0");
+		if (this.exists(name, SClassID.IE_INI_CLASS_ID, true)) {
+			const stream = this.getResourceStream(name, SClassID.IE_INI_CLASS_ID, true);
+			if (stream)
+				sounds = readAnimationSounds(
+					// every name in it is plain ASCII
+					Array.from(stream.read(stream.size), (byte) => String.fromCharCode(byte)).join(""),
+					(ref) => this.exists(ref, SClassID.IE_WAV_CLASS_ID, true),
+				);
+			else Log(LogLevel.ERROR, "GameData", "Cannot read {}.ini for the sounds of a creature", name);
+		}
+		this.animationSounds.set(id, sounds);
+		return sounds;
 	}
 
 	/** GetVEFObject (GameData.cpp:259–280) — verified (2026-11-20 sweep). */

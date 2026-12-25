@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 224        | 42    |
+| core    | 132        | 132    | 0      | 225        | 43    |
 | plugins | 70         | 70     | 0      | 86         | 4     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -25,6 +25,7 @@ _None._
 
 ## Core — extra engine .js (no GemRB .cpp/.h by name)
 
+- `core/AnimationSounds.js`
 - `core/Avatars.js`
 - `core/CharGen.js`
 - `core/CombatDetails.js`
