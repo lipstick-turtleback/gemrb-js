@@ -90,7 +90,7 @@ test("BOLT-1: a bolt strikes everybody whose circle it crosses, once", (t) => {
 	assert.deepEqual(run.fly(17), [2, 3, 5]);
 });
 
-test("BOLT-1: a bounce lets the bolt strike the same creature again", (t) => {
+test("BOLTWALL-1: a turn of the path is no reason to strike the same creature again", (t) => {
 	const run = bolt(
 		t,
 		[
@@ -100,7 +100,7 @@ test("BOLT-1: a bounce lets the bolt strike the same creature again", (t) => {
 		],
 		[{ id: 2, x: 100, y: 5, circle: 3 }],
 	);
-	assert.deepEqual(run.fly(17), [2, 2]);
+	assert.deepEqual(run.fly(17), [2]);
 });
 
 test("BOLT-1: the bolt is aimed from where it starts, through its target", () => {

@@ -475,15 +475,16 @@ function timesInteractedWithObject(compare) {
 
 const bookOf = (actor) => actor.spellbook ?? actor.services.spellbook;
 
-/** HaveSpell (Triggers.cpp:1274–1291) shares its LastMarkedSpell guard with HaveSpellRES. */
+/** HaveSpell (Triggers.cpp:1274–1291) and HaveSpellRES. A name comes first: until 798691ec0 (2026-12)
+ * upstream asked for a marked spell before it, and HaveSpellRES was always false (HAVESPELL-1). */
 function haveSpell(sender, trigger) {
 	const actor = asActor(sender);
 	if (!actor) return 0;
-	const spellNum = trigger.int0Parameter || actor.objects.LastMarkedSpell;
-	if (!spellNum) return 0;
 	const book = bookOf(actor);
 	const ref = triggerResRef(trigger);
-	return (ref ? book?.haveSpell(ref, 0) : book?.haveSpellById(spellNum, 0)) ? 1 : 0;
+	if (ref) return book?.haveSpell(ref, 0) ? 1 : 0;
+	const spellNum = trigger.int0Parameter || actor.objects.LastMarkedSpell;
+	return spellNum && book?.haveSpellById(spellNum, 0) ? 1 : 0;
 }
 
 /** KnowSpell (Triggers.cpp:1328–1340) checks known spells, including spent ones. */
@@ -1499,12 +1500,17 @@ export const statTriggerLinks = [
 	["havespell", haveSpell, 0], // Triggers.cpp:1274–1291
 	// HaveSpellRES = the registration row at GameScript.cpp:205 — verified, unit-tested (stat-trigger-links.test.js).
 	["havespellres", haveSpell, 0],
-	// HaveAnySpells (Triggers.cpp:1293–1301).
+	// HaveAnySpells (Triggers.cpp:1293–1301), as of upstream df8fd3bdd (HAVESPELL-1).
 	[
 		"haveanyspells",
 		(sender) => {
 			const actor = asActor(sender);
-			return actor && bookOf(actor)?.haveSpell("", 0) ? 1 : 0;
+			const book = actor && bookOf(actor);
+			if (!book) return 0;
+			for (let type = 0; type < book.getTypes(); type++) {
+				if (book.getMemorizedSpellsCount(type, true)) return 1;
+			}
+			return 0;
 		},
 		0,
 	],

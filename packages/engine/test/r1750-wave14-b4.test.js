@@ -215,11 +215,10 @@ test("the HealAll rest arm is bounded by the memorized copies (S3-01, rule 21)",
 		getTypes: () => 1,
 		countSpells: () => 2,
 	};
-	const caster = { spellbook: book, getAnyActiveCasterLevel: () => 1 };
+	const caster = { ...target, spellbook: book, getAnyActiveCasterLevel: () => 1 };
 	const casts = [];
 	const game = {
 		getPartySize: () => 1,
-		findPC: () => target,
 		getPC: () => caster,
 	};
 	// splspec row: Rest|HealAll with a 0 heal estimate — the audit's hanging shape

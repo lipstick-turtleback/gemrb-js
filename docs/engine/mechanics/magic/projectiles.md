@@ -433,10 +433,11 @@ loses about half of those hits, measured at 69 of 133 throws at a creature stand
   (`:1057–1061`), about 33×7 pixels. The port widens the box by 128 pixels and lets the distance to the line decide
   (`PersonalLineDistance`, `core/Core.cpp:114`), which knows the size of the creature. This holds for all line projectiles.
 - The two projection skips (`:1075–1083`) strike twice, or not at all, where two ticks meet. IESDP (PRO V1, extended
-  flags bit 1) says that the projectile "targets each creature only once" and that a bounce clears the list. The port
-  keeps that list (`runStruck`) for each straight run between bounces.
+  flags bit 1) says that the projectile "targets each creature only once". The port keeps that list (`lineTargets`) for the
+  whole flight. It used to forget it at a bounce, as IESDP says next. But the path never turns back here: inside a wall it only
+  turns the picture. Of 166 bolts thrown across a wall, 22 hit two or three times (BOLTWALL-1).
 
-Now all 133 hit, and a second hit happens only after a bounce. Pinned by `r2337-bolts-drains-dice.test.js` and
+Now all 133 hit, each creature once. Pinned by `r2337-bolts-drains-dice.test.js` and
 `apps/game/spell-damage.test.js`.
 
 ## 6. Impact: `GetNextTravelState` → `Payload` → `ProcessEffects`

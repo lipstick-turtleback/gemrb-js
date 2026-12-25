@@ -78,10 +78,10 @@ test("Selectable CircleSize2Radius + hit-test (Selectable.cpp:18–84)", () => {
 	assert.equal(Selectable.circleSize2Radius(3), 8, "size 3 → 8");
 	const s = new Selectable(ScriptableType.ST_ACTOR);
 	s.circleSize = 1;
-	// small circle: ±8x ±6y box (half-open)
-	assert.ok(Selectable.isOverCircle(new Point(8, 6), new Point(0, 0), 1));
-	assert.ok(!Selectable.isOverCircle(new Point(9, 0), new Point(0, 0), 1));
-	assert.ok(!Selectable.isOverCircle(new Point(-8, 0), new Point(0, 0), 1), "left edge excluded");
+	// small circle: exactly its search map tile, -8…7 by -6…5 (TILEEDGE-1)
+	const over = (x, y) => Selectable.isOverCircle(new Point(x, y), new Point(0, 0), 1);
+	assert.deepEqual([over(-9, 0), over(-8, 0), over(7, 0), over(8, 0)], [false, true, true, false]);
+	assert.deepEqual([over(0, -7), over(0, -6), over(0, 5), over(0, 6)], [false, true, true, false]);
 	// large circle: ellipse
 	assert.ok(Selectable.isOverCircle(new Point(16, 0), new Point(0, 0), 2));
 	assert.ok(!Selectable.isOverCircle(new Point(16, 12), new Point(0, 0), 2));

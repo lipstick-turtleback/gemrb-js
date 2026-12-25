@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	CharAnimations,
+	colorLocation,
 	PaletteType,
 	PSTCode,
 	setupPaperdollColours,
@@ -65,11 +66,23 @@ test("setupRGBModification: gradient ranges map to tmods, copies keep blocks (:2
 	assert.equal(out[0x04].g, 4, "src green preserved");
 });
 
-test("setupRGBModification: type offset picks the 8-mod group (:2859)", () => {
-	const pal = setupRGBModification(mkSrc(10), mkMods(), PaletteType.MAIN_2);
-	assert.equal(pal.colors[0x04].r, 19, "base = 8*MAIN_2 → mods[8] (r=9) + src 10 (:2859, :2867)");
-	assert.equal(pal.colors[0x10].r, 20, "mods[9] (:2869)");
-	assert.equal(pal.colors[0xff].r, 23, "mods[12]=13 + 10 (:2903)");
+test("GEARCOLOR-1: weapon, offhand and helmet use colour locations 1 to 3, all body parts location 0", () => {
+	const first = (type) => setupRGBModification(mkSrc(10), mkMods(), type).colors[0x04].r;
+	// mods[8 * location] has r = 8 * location + 1, on top of the source's 10
+	assert.deepEqual(
+		[PaletteType.MAIN, PaletteType.MAIN_2, PaletteType.MAIN_5].map(first),
+		[11, 11, 11],
+	);
+	assert.deepEqual(
+		[PaletteType.WEAPON, PaletteType.OFFHAND, PaletteType.HELMET].map(first),
+		[19, 27, 35],
+	);
+	assert.deepEqual(
+		Object.values(PaletteType)
+			.filter((type) => type < PaletteType.MAX)
+			.map(colorLocation),
+		[0, 0, 0, 0, 0, 1, 2, 3],
+	);
 });
 
 test("setupPaperdollColours: gradients at shifted bytes, copy chains, shadow (:2930–2984)", () => {

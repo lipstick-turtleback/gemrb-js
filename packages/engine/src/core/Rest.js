@@ -11,6 +11,12 @@ import { IE } from "../includes/ie_stats.js";
 import { SpecialSpell } from "./GameData.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
+import { HS_DEPLETE } from "./Spellbook.js";
+
+/** MissingHP (upstream f58734dea). */
+export function missingHP(actor) {
+	return (actor.getStat(IE.IE_MAXHITPOINTS) - actor.getStat(IE.IE_HITPOINTS)) | 0;
+}
 
 /** CastOnRestHealingAmount (Game.cpp:2014–2024). */
 function estimateHealing(caster, spell) {
@@ -26,22 +32,33 @@ function bookCopies(book, ref) {
 	return copies;
 }
 
-/** CastOnRest (Game.cpp:2027–2134) — verified, unit-tested (r1596-rest-castonrest.test.js). Cast delivery is injected until the direct casting pipeline lands. */
-export function castOnRest(game, data, cast) {
+/**
+ * CastOnRest (Game.cpp:2027–2134) — verified, unit-tested (r1596-rest-castonrest.test.js).
+ * `cast(caster, target, ref, …)` lets the spells arrive after the rest. With `applyNow(caster, target,
+ * ref)` they heal at once and the hit points really missing decide, for a rest until healed (upstream
+ * f58734dea; RESTDEAD-1).
+ */
+export function castOnRest(game, data, cast, applyNow = null) {
 	const spells = data?.getSpecialSpells?.() ?? [];
 	if (!spells.length) return false;
 
 	const size = game.getPartySize(true);
 	const targets = [];
-	for (let slot = 1; slot <= size; slot++) {
-		const actor = game.findPC(slot);
-		if (!actor) continue;
-		const needed = (actor.getStat(IE.IE_MAXHITPOINTS) - actor.getStat(IE.IE_HITPOINTS)) | 0;
-		targets.push({ actor, needed });
+	for (let slot = 0; slot < size; slot++) {
+		// the dead can't be healed, so don't wait for them
+		const actor = game.getPC(slot, true);
+		if (actor) targets.push({ actor, needed: missingHP(actor) });
 	}
 	if (!targets.length) return false;
 	const sortTargets = () => targets.sort((a, b) => a.needed - b.needed);
 	const injured = () => targets.at(-1).needed > 0;
+	/** ApplyRestSpell: false if the spell didn't help. */
+	const heal = (caster, target, ref) => {
+		applyNow(caster, target.actor, ref);
+		const before = target.needed;
+		target.needed = missingHP(target.actor);
+		return target.needed < before;
+	};
 	sortTargets();
 
 	const healing = [];
@@ -66,12 +83,19 @@ export function castOnRest(game, data, cast) {
 				let castCount = 0;
 				while (injured() && book.haveSpell(ref, 0) && castCount < copies) {
 					castCount++;
+					if (applyNow) {
+						book.haveSpell(ref, HS_DEPLETE);
+						const helped = targets.filter((target) => heal(caster, target, ref)).length;
+						sortTargets();
+						if (!helped) break;
+						continue;
+					}
 					// DirectlyCastSpell is void upstream (Scriptable.cpp:1241) and CastOnRest
 					// never checks a result — the estimate is applied unconditionally (:2057–2062)
 					cast(caster, caster, ref, 0, true, true);
 					for (const target of targets) target.needed -= amount;
 				}
-				if (injured() && book.haveSpell(ref, 0)) {
+				if (!applyNow && injured() && book.haveSpell(ref, 0)) {
 					// Only reachable when the cast seam did not spend the copy; the bound kept
 					// the rest finite, so say why the row stopped healing (rule 12).
 					Log(
@@ -94,7 +118,25 @@ export function castOnRest(game, data, cast) {
 		}
 	}
 	healing.sort((a, b) => a.amount - b.amount);
-	while (healing.length && injured()) {
+	// Every pass spends a copy or gives the most injured up, so this ends.
+	while (applyNow && healing.length && injured()) {
+		// if a spell doesn't help, try the weaker ones before giving others a turn
+		const target = targets.at(-1);
+		let helped = false;
+		for (let index = healing.length - 1; index >= 0 && !helped; index--) {
+			const spell = healing[index];
+			// sorcerers could have used up the slots for another spell
+			const book = spell.caster.spellbook ?? spell.caster.services.spellbook;
+			const available = book.haveSpell(spell.ref, HS_DEPLETE);
+			helped = available && heal(spell.caster, target, spell.ref);
+			if (!--spell.count || !available) healing.splice(index, 1);
+		}
+		if (!helped) target.needed = 0;
+		// some spells heal their caster instead
+		for (const other of targets) if (other.needed > 0) other.needed = missingHP(other.actor);
+		sortTargets();
+	}
+	while (!applyNow && healing.length && injured()) {
 		const spell = healing.at(-1);
 		const target = targets.at(-1);
 		// Game.cpp:2107–2109 — void cast, then amount-- and hpneeded -= amounthealed unconditionally
@@ -109,6 +151,10 @@ export function castOnRest(game, data, cast) {
 		cast(spell.caster, targets[next].actor, spell.ref, 0, true, true);
 		if (!--spell.count) other.pop();
 		next = (next + 1) % targets.length;
+	}
+	if (applyNow) {
+		for (const target of targets) target.needed = missingHP(target.actor);
+		sortTargets();
 	}
 	return injured();
 }

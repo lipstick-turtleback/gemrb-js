@@ -765,6 +765,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(thieving.state, ButtonState.UNPRESSED);
 		assert.ok(stealthIdx >= 0, "the thief row carries stealth");
 		assert.notEqual(win.getControl(stealthIdx).state, ButtonState.DISABLED);
+		thief.luckyRoll = () => 2; // hiding can fail, also in the dark (HIDEDARK-1)
 		win.getControl(stealthIdx).performAction(ControlAction.Click);
 		assert.equal(thief.Modal.State, Modal.Stealth);
 		assert.deepEqual(sounds.at(-1), "act_07");

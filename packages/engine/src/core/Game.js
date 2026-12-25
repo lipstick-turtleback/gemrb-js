@@ -37,7 +37,7 @@ import { clampToOrientation } from "./Orientation.js";
 import { P_FADE, P_GROW, Particles, SP_PATH, SP_SPAWN, SP_TYPE, SPARK_COLOR } from "./Particles.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { Point } from "./Region.js";
-import { castOnRest } from "./Rest.js";
+import { castOnRest, missingHP } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { MAX_LEVEL, Verbal } from "./Scriptable/Actor.js";
@@ -386,29 +386,14 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * GetPC (Game.cpp:222–239). `onlyAlive` still indexes the **array**: upstream's
-	 * loop decrements `slot` on every element, dead or alive (`--slot;` is outside the
-	 * IsAlive test), so the slot means "position in PCs" and a dead PC *does* consume
-	 * it — a dead occupant makes the call return nullptr instead of shifting to the
-	 * next living PC. (The 2026-12-02 sweep claimed the opposite; re-checked against
-	 * Game.cpp:229–236 and disproven — see found-issues W11-TS-P0-2.)
-	 */
-	/** GetPC (Game.cpp:222–237). `onlyAlive` is *not* a compaction of the roster:
-	 * upstream's loop decrements the counter on every pass (`if (IsAlive(pc) && !slot)
-	 * return pc; --slot;`), so a dead member still consumes its slot and the answer is
-	 * `pcs[slot]` when that member is alive, null otherwise. Reading it as "the slot-th
-	 * living member" is the trap — checked against the oracle at r1775, where the
-	 * port's array-index form was verified faithful. */
-	/**
-	 * GetPC (Game.cpp:222–237) — `onlyAlive` does *not* shift the index: upstream
-	 * decrements `slot` outside the `IsAlive` test (`:233`), so the slot is the array
-	 * position and a dead occupant yields null instead of the next living PC. Re-read
-	 * in r1818 (proposed fix GM-1 disproven); pinned in r1694-truthfulness-highs.test.js.
+	 * GetPC (Game.cpp:222–237). With `onlyAlive` the slot counts the living only, so that loops up to
+	 * `getPartySize(true)` meet every one of them. Upstream counted the dead too until b005405cc
+	 * (2026-12), and the last living member was missed by every such loop (LIVING-1).
 	 */
 	getPC(slot, onlyAlive = false) {
 		if (!(slot >= 0) || slot >= this.pcs.length) return null;
-		const actor = this.pcs[slot];
-		return !onlyAlive || isAlive(actor) ? actor : null;
+		if (!onlyAlive) return this.pcs[slot];
+		return this.pcs.filter(isAlive)[slot] ?? null;
 	}
 
 	/** GetPartySize (Game.cpp:510–523), GetNPC (Game.cpp:981–987). */
@@ -888,7 +873,7 @@ export class Game extends Scriptable {
 	}
 
 	/** RestPartyInternal (Game.cpp:1849–1911) — verified, unit-tested (r1594-game-rest-cluster.test.js). */
-	#restPartyInternal(checks, hp) {
+	#restPartyInternal(checks, hp, untilHealed = false) {
 		const hours = 8;
 		const leader = this.getPC(0, true);
 		const map = this.getCurrentArea() ?? leader?.getCurrentArea();
@@ -921,18 +906,12 @@ export class Game extends Scriptable {
 			if (!left) actor.partyRested();
 		};
 		for (let index = count - 1; index >= 0; index--) {
-			// GetPC indexes original roster positions even with onlyAlive set.
-			// DEVIATION (R-01, r2099): upstream dereferences `tar` unconditionally
-			// (`tar->ClearPath()`, Game.cpp:1881), and its own `GetPC(i, true)` returns
-			// null whenever the roster position i holds a *dead* member — verified by
-			// compiling the loop: [A, B†, C] gives GetPC(1,true) = null and GetPC(0,true)
-			// = A, so upstream would dereference null and C never rests either. The guard
-			// keeps the reachable behavior (PCs[k] if alive, skip otherwise) and refuses
-			// the crash; nothing else changes.
 			const actor = this.getPC(index, true);
-			if (!actor) continue;
 			prepare(actor);
-			if (index === count - 1) repeat = this.castOnRest();
+			if (index === count - 1) {
+				if (untilHealed) this.#suppressHealedMessages();
+				repeat = this.castOnRest(untilHealed);
+			}
 			recover(actor);
 		}
 		for (const npc of this.npcs) {
@@ -964,10 +943,12 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** CastOnRest (Game.cpp:2027–2134). */
-	castOnRest() {
-		const { castRestSpell, castOnRest: legacy, gameData } = this.services;
-		if (castRestSpell) return castOnRest(this, gameData, castRestSpell);
+	/** CastOnRest (Game.cpp:2027–2134). `immediate`: heal at once, for a rest until healed (f58734dea). */
+	castOnRest(immediate = false) {
+		const { castRestSpell, applyRestSpell, castOnRest: legacy, gameData } = this.services;
+		if (castRestSpell) {
+			return castOnRest(this, gameData, castRestSpell, immediate ? applyRestSpell : null);
+		}
 		return Boolean(legacy?.(this));
 	}
 
@@ -1009,7 +990,12 @@ export class Game extends Scriptable {
 		return cutscene;
 	}
 
-	/** Suppress delayed healed messages from recovery spells (Game.cpp:1956–1967). */
+	/** What the living members lack altogether. */
+	#missingHitPoints() {
+		return this.pcs.filter(isAlive).reduce((sum, pc) => sum + Math.max(0, missingHP(pc)), 0);
+	}
+
+	/** SilenceHealing (Game.cpp:1956–1967): keep the "healed" messages of recovery spells quiet. */
 	#suppressHealedMessages() {
 		for (let index = 0; index < this.getPartySize(true); index++) {
 			const queue = this.getPC(index, true)?.fxqueue;
@@ -1024,18 +1010,30 @@ export class Game extends Scriptable {
 	/** RestParty (Game.cpp:1920–2010) — verified, unit-tested (r1594-game-rest-cluster.test.js). Returns whether presentation started a dream cutscene. */
 	restParty(checks = RestChecks.NoCheck, dream = 0, hp = 0) {
 		if (!this.canPartyRest(checks)) return false;
-		const first = this.#restPartyInternal(checks, hp);
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1927); was an unset service
+		const repeat = Boolean(
+			hp &&
+				this.services.getDictionary?.("Heal Party on Rest", 0) &&
+				!(checks & RestChecks.NoRepeats),
+		);
+		const first = this.#restPartyInternal(checks, hp, repeat);
 		if (first.slept !== 8) return false;
 		let hours = first.slept;
-		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1927); was an unset service
-		const repeat =
-			hp &&
-			this.services.getDictionary?.("Heal Party on Rest", 0) &&
-			!(checks & RestChecks.NoRepeats);
 		if (first.repeat && repeat) {
 			this.#restHealOnly = true;
 			try {
-				while (this.#restPartyInternal(RestChecks.NoCheck, hp).repeat) hours += 8;
+				// Port addition (rule 21): upstream trusts that every rest heals somebody. A night after
+				// which nobody is better off than before would be repeated for ever, so it is the last one.
+				let missing = this.#missingHitPoints();
+				while (this.#restPartyInternal(RestChecks.NoCheck, hp, true).repeat) {
+					hours += 8;
+					const now = this.#missingHitPoints();
+					if (now >= missing) {
+						Log(LogLevel.WARNING, "Game", "RestParty: resting no longer heals, {} short", now);
+						break;
+					}
+					missing = now;
+				}
 			} finally {
 				this.#restHealOnly = false;
 			}

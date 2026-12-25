@@ -363,6 +363,7 @@ test("r1594: RestParty — repeat-until-healed loop + time replay + messages (:1
 	let casts = 0;
 	g.castOnRest = () => {
 		casts++;
+		p1.stats[IE.IE_HITPOINTS]++; // every rest heals a little
 		return casts < 3;
 	}; // repeat=true twice, then false
 	const before = g.gameTime;

@@ -70,8 +70,8 @@ test("BG2:EE: a skipped opening scene ends where the played one does", { skip },
 	await play(100, () => present("csjon"));
 	assert.ok(inCutscene());
 	assert.ok(control.breakCutScene());
-	// played through, the scene takes about 2800 frames
-	await play(120, () => spoken.length > 0);
+	// played through, the scene takes about 2800 frames; the fade alone lasts two seconds (FADETIME-1)
+	await play(200, () => spoken.length > 0);
 	assert.deepEqual(spoken, [19752], "Imoen's first line");
 	assert.equal(inCutscene(), false);
 	assert.equal(present("csjon"), false, "Irenicus is gone");

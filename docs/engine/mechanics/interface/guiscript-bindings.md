@@ -55,7 +55,7 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3150–5011`) is one frozen
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3148–5009`) is one frozen
 object with 278 keys, and `installPythonBindings` (`:5010–5018`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
@@ -66,7 +66,7 @@ facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see bel
 | string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5021–5034`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
-builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7295`) and the host
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7306`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
@@ -137,7 +137,7 @@ a known gap changing shape. Seven call sites are counted but not judged (`Delete
 `KNOWN_OVERFLOWS` is empty, and the run fails if the measurement and that table ever disagree, so
 neither a new overflow nor a silent fix can pass. It is empty because the two seams it used to
 name now honour their second argument — `loadTable: (name, silent = true)` and
-`getSpell: (ref, silent = true)` in `boot.js:6917` — and because the third "overflow" was
+`getSpell: (ref, silent = true)` in `boot.js:6928` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
 The test pins the split (174 / 39 / 65, 275 with an arity, the three host-overridable names) so a

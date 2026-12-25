@@ -4,7 +4,7 @@
 //   1. Actor.displayCombatFeedback compared `hitter?.type` (the property is `Type`)
 //      so `damager` was always null: the "from <DAMAGER>" variants and the
 //      DR_IMMUNE-with-damager branch were dead (Actor.cpp:4583–4680).
-//   2. Game.getPC(onlyAlive) let a dead PC consume a slot (Game.cpp:222–239).
+//   2. Game.getPC(onlyAlive) counts the living only (Game.cpp:222–239, upstream b005405cc).
 //   3. GameControl.onControllerButtonDown compared numeric ControllerButton values
 //      against the strings "Y"/"X"/"BACK", and its default arm dropped the View's
 //      own handling (GameControl.cpp:2491–2504).
@@ -119,11 +119,7 @@ test("r1694 P0-1: DR_IMMUNE with a damager reports the immunity (Actor.cpp:4658)
 const alive = () => ({ getStat: () => 0 });
 const dead = () => ({ getStat: () => IE.STATE_DEAD });
 
-test("r1694 DISPROVEN: getPC(onlyAlive) indexes the array, the dead consume a slot (Game.cpp:222–239)", () => {
-	// The sweep claimed upstream "skips dead PCs without consuming a slot". Re-reading
-	// Game.cpp:229–236 shows `--slot;` *outside* the IsAlive test, i.e. the slot is the
-	// array position; a dead occupant makes the call return null rather than shifting.
-	// This pin keeps the port on the oracle.
+test("r1694: getPC(onlyAlive) skips the dead (Game.cpp:222–239, as of upstream b005405cc; LIVING-1)", () => {
 	const game = new Game({});
 	const a = alive();
 	const b = dead();
@@ -131,9 +127,9 @@ test("r1694 DISPROVEN: getPC(onlyAlive) indexes the array, the dead consume a sl
 	game.pcs = [a, b, c];
 	assert.equal(game.getPC(0), a, "indexed read keeps the raw slot");
 	assert.equal(game.getPC(1), b);
-	assert.equal(game.getPC(0, true), a, "a living slot 0");
-	assert.equal(game.getPC(1, true), null, "a dead slot 1 yields nothing");
-	assert.equal(game.getPC(2, true), c, "slot 2 is still the third party position");
+	assert.equal(game.getPC(0, true), a);
+	assert.equal(game.getPC(1, true), c, "the second living member");
+	assert.equal(game.getPC(2, true), null);
 	assert.equal(game.getPC(9, true), null, "out of range");
 	assert.equal(game.getPC(9), null, "out of range");
 });

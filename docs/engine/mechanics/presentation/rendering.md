@@ -280,7 +280,7 @@ The outline is a picture too, made at twice the size:
   the same pending frame share one job. A button asks for a repaint on delivery or when a full queue has room.
   If the worker fails, the host logs why and uses the same tracing code locally.
 - This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
-  (`Button.cpp:149–183`, `:199–225`). GemRB still determines the frame, position, flags and order.
+  (`Button.cpp:149–182`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
 empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy

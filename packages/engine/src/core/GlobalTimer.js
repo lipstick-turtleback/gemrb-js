@@ -233,6 +233,8 @@ export class GlobalTimer {
 			if (this.shakeCounter) map.updateProjectiles();
 			// GlobalTimer.cpp:161 — `ieDword`, so the increment wraps at 2^32.
 			if (thisTime) game.realTime = (game.realTime + 1) >>> 0;
+			// upstream ab58a6bd9 (FADETIME-1): without this every frame counts all ticks since the fade began
+			this.#settle(thisTime);
 			return false;
 		}
 		if (!gameControl.inDialog() || !(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS)) {
@@ -251,9 +253,14 @@ export class GlobalTimer {
 		// multiples of the frame time (a 29 ms frame needs 3 frames per 66 ms tick ⇒ 11.5 tps, so
 		// the game ran slow at 34 fps). Keep the remainder so the tick rate is independent of fps.
 		// Documented deviation (docs/engine/decisions.md 2026-11-18).
-		const interval = Math.trunc(1000 / time.ticksPerSec);
-		this.startTime = thisTime ? thisTime - ((thisTime - this.startTime) % interval) : thisTime;
+		this.#settle(thisTime);
 		return true;
+	}
+
+	/** The ticks up to now are done; what is left of the last one counts for the next. */
+	#settle(thisTime) {
+		const interval = Math.trunc(1000 / this.svc().time.ticksPerSec);
+		this.startTime = thisTime ? thisTime - ((thisTime - this.startTime) % interval) : thisTime;
 	}
 
 	/** DoFadeStep (GlobalTimer.cpp:193–234). */

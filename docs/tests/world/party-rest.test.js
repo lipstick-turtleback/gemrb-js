@@ -54,7 +54,7 @@ test("ChargeAllItems recharges by the partial-rest budget, capped per slot (Inve
 	assert.equal(inv.Slots[0].Usages[0], 30, "the Charges cap is idempotent");
 });
 
-/** Game.cpp:1849–1911 — a three-slot roster whose dead slots still occupy their index. */
+/** Game.cpp:1849–1911 — a party of three, some of them dead. */
 function makeRestGame(dead = []) {
 	const trace = [];
 	let next = 0;
@@ -109,10 +109,8 @@ test("recovery walks the roster backwards and casts on rest once, before the fir
 	];
 	const table = [
 		[[], [["heal", 2, 1], ["cast", 1], ...done(2).slice(1), ...done(1), ...done(0)]],
-		[[0], [["heal", 1, 1], ["cast", 1], ...done(1).slice(1)]],
-		// dead slot 1: the loop's top index IS the dead one, so CastOnRest never runs
-		// (upstream dereferences the null here — see the page's roster-indexing note)
-		[[1], done(0)],
+		[[0], [["heal", 2, 1], ["cast", 1], ...done(2).slice(1), ...done(1)]],
+		[[1], [["heal", 2, 1], ["cast", 1], ...done(2).slice(1), ...done(0)]],
 		[[2], [["heal", 1, 1], ["cast", 1], ...done(1).slice(1), ...done(0)]],
 	];
 	for (const [dead, expected] of table) {
@@ -121,20 +119,19 @@ test("recovery walks the roster backwards and casts on rest once, before the fir
 		assert.deepEqual(
 			trace.slice(0, -1),
 			expected,
-			// GetPartySize(true) counts living PCs; GetPC(i, true) keeps the original index and
-			// returns null for a dead occupant (Game.cpp:510–523).
+			// every living member rests, wherever the dead one stands (LIVING-1)
 			`dead slot ${dead.join(",") || "none"}`,
 		);
 		assert.equal(trace.at(-1), "map:partyrested", "the area also gets PartyRested (Game.cpp:2003)");
 	}
 });
 
-test("GetPartySize(true)/GetPC(i, true) keep the original roster index (Game.cpp:510–523)", () => {
+test("GetPartySize(true) and GetPC(i, true) both count the living only (Game.cpp:222–237, 510–523)", () => {
 	const { game } = makeRestGame([1]);
 	assert.equal(game.getPartySize(true), 2, "two living PCs");
 	assert.equal(game.getPartySize(), 3, "three roster slots");
-	assert.equal(game.getPC(1, true), null, "dead occupant → null, not the next living actor");
-	assert.equal(game.getPC(2, true).InParty, 3, "index 2 is still slot 2");
+	assert.equal(game.getPC(1, true).InParty, 3, "the second living member stands in slot 3");
+	assert.equal(game.getPC(2, true), null);
 });
 
 test("the Enemies limb: distance 400 inclusive, EA strictly above EVILCUTOFF (Game.cpp:1784–1792)", () => {

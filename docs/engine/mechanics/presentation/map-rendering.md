@@ -242,7 +242,7 @@ flags|BLENDED)` (`Map.cpp:1062–1065`). Inside, `Actor::DrawActorSprite` (`Acto
   `tint.a < 255` — so an unlocked palette is always tinted, and a translucent light is alpha-modulated
   rather than halved. Both are pinned by `packages/engine/test/actor-drawsprite.test.js`.
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
-  already ported in `Projectile.js:1531`), area animations **only when `NoShadow`**
+  already ported in `Projectile.js:1518`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
 

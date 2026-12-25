@@ -74,7 +74,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48.3%** | 99% | 8,677 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.8%** | 99% | 3,372 |
 | `core/Interface.cpp` | **51.7%** | 99% | 4,291 |
-| `core/Game.cpp` | **52.5%** | 99% | 2,621 |
+| `core/Game.cpp` | **52.7%** | 99% | 2,621 |
 | `core/Scriptable/InfoPoint.cpp` | **53.1%** | 99% | 260 |
 | `core/Scriptable/Door.cpp` | **54.4%** | 99% | 388 |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.4%** | 99% | 1,256 |

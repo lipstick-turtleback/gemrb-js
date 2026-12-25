@@ -51,7 +51,7 @@ test("BG2:EE: bolts, dice and drains", { skip }, async (t) => {
 		return 250 - ogre.getBase(IE.IE_HITPOINTS);
 	};
 
-	// Lightning Bolt, 10d6 at level 10, from eight sides. A wall may send it back for a second hit.
+	// Lightning Bolt, 10d6 at level 10, from eight sides. It hits once, also beside a wall.
 	let flown = 0;
 	for (const [dx, dy] of [
 		[120, 0],
@@ -67,7 +67,7 @@ test("BG2:EE: bolts, dice and drains", { skip }, async (t) => {
 		if (!area.isVisibleLOS(caster.Pos, ogre.Pos)) continue;
 		flown++;
 		const damage = cast("SPWI308", 10);
-		assert.ok(damage >= 10, `the bolt towards ${dx},${dy} does ${damage}`);
+		assert.ok(damage >= 10 && damage <= 60, `the bolt towards ${dx},${dy} does ${damage}`);
 	}
 	assert.ok(flown >= 4, "most sides are open");
 

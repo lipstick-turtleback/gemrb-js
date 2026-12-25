@@ -537,7 +537,8 @@ export const objectLinks = [
 			const target = area
 				? area.getScriptableByGlobalID(id)
 				: matching.game?.getActorByGlobalID(id);
-			targets.AddTarget(target, 0, flags & ~GA.NO_UNSCHEDULED);
+			// you are always visible to yourself (upstream 6ec14ad38; MYSELF-1)
+			targets.AddTarget(target, 0, flags & ~(GA.NO_UNSCHEDULED | GA.NO_HIDDEN));
 			return targets;
 		},
 	], // Objects.cpp:27–42

@@ -258,7 +258,7 @@ suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
 (`Scriptable/Actor.js:9949–10044`, `Actor.cpp:475–528`), and the engine's
-`Selectable.drawCircle` (`Scriptable/Selectable.js:97`) blits or strokes it at
+`Selectable.drawCircle` (`Scriptable/Selectable.js:98`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
 The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the

@@ -4,7 +4,7 @@
 // fails to resolve is null and every O: trigger answers 0 on it (Matching.cpp:338–391,
 // `if (!scr) return 0;` at the trigger handlers). The engine encodes it as
 // `Matching.getScriptableFromObject` (Matching.js:348–362) plus the handler's null guard
-// (StatTriggerLinks.js:1512–1514).
+// (StatTriggerLinks.js:1518–1520).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -78,7 +78,7 @@ function atTenPercentHp(sender) {
 	sender.getBase = (stat) => (stat === IE.IE_HITPOINTS ? 10 : 0);
 }
 
-test("an O: trigger answers 0 on an unresolved named target even though its stat test would pass (StatTriggerLinks.js:1512–1514)", () => {
+test("an O: trigger answers 0 on an unresolved named target even though its stat test would pass (StatTriggerLinks.js:1518–1520)", () => {
 	const { sender, runtime } = harness();
 	atTenPercentHp(sender);
 	// 10 % < 60 is true for the sender, so only the null target can keep this at 0.

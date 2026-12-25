@@ -203,9 +203,9 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1579–1622`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1577–1620`).
 
-**A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1457–1460`) returns `nullptr`
+**A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1455–1458`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
 behaviour to pin there — the page records it so nobody "restores" a tint that never existed.
 
