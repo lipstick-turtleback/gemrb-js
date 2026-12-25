@@ -1436,7 +1436,9 @@ export class GameControl extends View {
 		const area = this.currentArea();
 		let canMove = area != null;
 		let mwinh = 0;
-		const pp = new Point(p.x, p.y);
+		// Point is a pair of ints in C++ (GameControl.cpp:1727). A view at half a pixel has no row in the
+		// outline of a trigger, door or container under the pointer (HALFPIXEL-1).
+		const pp = new Point(p.x | 0, p.y | 0);
 		const differs = pp.x !== this.viewport.origin.x || pp.y !== this.viewport.origin.y;
 		if (center || (!(this.updateVPTimer && speed) && canMove && differs)) {
 			const mta = getMessageTextArea();

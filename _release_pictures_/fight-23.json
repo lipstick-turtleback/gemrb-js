@@ -13,6 +13,9 @@
 		},
 		{
 			"play": 9000
+		},
+		{
+			"talk": 9000
 		}
 	],
 	"windows": [1, 0, 3, 12],
@@ -98,8 +101,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)",
-		"error: [script:GameScript] SpellCore: Action (31) lost target somewhere!"
-	]
+	"log": ["warning: [spell:Scriptable] Tried to cast while silenced! (×3)"]
 }

@@ -106,7 +106,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×4)"
-	]
+	"log": []
 }

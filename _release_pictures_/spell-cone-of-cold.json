@@ -124,14 +124,12 @@
 		}
 	],
 	"log": [
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×3)",
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
 		"warning: [travel:Movable] Stance overridden by death",
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0",
 		"warning: [script:GameScript] Aborted action due to death!",
-		"warning: [spell:Scriptable] Tried to cast while silenced! (×2)"
+		"warning: [spell:Scriptable] Tried to cast while silenced!"
 	]
 }

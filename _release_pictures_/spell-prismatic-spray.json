@@ -107,9 +107,7 @@
 		}
 	],
 	"log": [
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
-		"warning: [travel:Movable] Stance overridden by death (×2)",
-		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0",
-		"warning: [script:GameScript] Aborted action due to death! (×2)"
+		"warning: [travel:Movable] Stance overridden by death (×3)",
+		"warning: [script:GameScript] Aborted action due to death! (×3)"
 	]
 }

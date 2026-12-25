@@ -123,7 +123,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×2)"
-	]
+	"log": ["warning: [resource:TLK] missing text strref 61907 (dialog.tlk)"]
 }

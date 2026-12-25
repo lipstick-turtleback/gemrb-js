@@ -106,5 +106,5 @@
 			}
 		}
 	],
-	"log": ["error: [script:GameScript] SpellCore: Action (31) lost target somewhere!"]
+	"log": []
 }

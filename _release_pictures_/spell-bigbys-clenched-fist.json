@@ -107,6 +107,6 @@
 		}
 	],
 	"log": [
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×2)"
+		"warning: [resource:ResourceManager] Couldn't find 'NONE'... Tried NONE.acm NONE.wav NONE.ogg"
 	]
 }

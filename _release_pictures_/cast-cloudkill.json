@@ -23,16 +23,18 @@
 			"run": "(g) => g.explore()"
 		},
 		{
-			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
-			"with": [4, "ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)"]
-		},
-		{
 			"mouse": [1272, 745]
 		},
 		{
-			"play": 4600
+			"run": "(g, [i, self]) => { const from = g.pcs[i].Pos; const to = self ? from : g.nearestFoe(g.pcs[i]).Pos; g.center({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }); }",
+			"with": [4, false]
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [4, "ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)"]
 		}
 	],
+	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -124,9 +126,8 @@
 		"warning: [resource:ResourceManager] Couldn't find BCS 'KBARCH01.BCS'.",
 		"warning: [script:GameScript] Script file \"KBARCH01\" not found (×3)",
 		"warning: [script:GameScript] attackoneround(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×6)",
-		"warning: [resource:ResourceManager] Couldn't find 'WAL_26B'... Tried WAL_26B.acm WAL_26B.wav WAL_26B.ogg (×11)",
-		"warning: [resource:ResourceManager] Couldn't find 'WAL_26C'... Tried WAL_26C.acm WAL_26C.wav WAL_26C.ogg (×13)",
-		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0",
-		"warning: [script:GameScript] Aborted action due to death!"
+		"warning: [resource:ResourceManager] Couldn't find 'WAL_26C'... Tried WAL_26C.acm WAL_26C.wav WAL_26C.ogg (×23)",
+		"warning: [resource:ResourceManager] Couldn't find 'WAL_26B'... Tried WAL_26B.acm WAL_26B.wav WAL_26B.ogg (×14)",
+		"warning: [script:GameScript] Aborted action due to death! (×8)"
 	]
 }

@@ -22,16 +22,18 @@
 			"run": "(g) => g.explore()"
 		},
 		{
-			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
-			"with": [4, "ForceSpell(Myself,WIZARD_STONE_SKIN)"]
-		},
-		{
 			"mouse": [1272, 745]
 		},
 		{
-			"play": 2500
+			"run": "(g, [i, self]) => { const from = g.pcs[i].Pos; const to = self ? from : g.nearestFoe(g.pcs[i]).Pos; g.center({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }); }",
+			"with": [4, true]
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [4, "ForceSpell(Myself,WIZARD_STONE_SKIN)"]
 		}
 	],
+	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{

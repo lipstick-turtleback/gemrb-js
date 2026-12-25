@@ -24,16 +24,18 @@
 			"run": "(g) => g.explore()"
 		},
 		{
-			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
-			"with": [4, "ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)"]
-		},
-		{
 			"mouse": [1272, 745]
 		},
 		{
-			"play": 1800
+			"run": "(g, [i, self]) => { const from = g.pcs[i].Pos; const to = self ? from : g.nearestFoe(g.pcs[i]).Pos; g.center({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }); }",
+			"with": [4, false]
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [4, "ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)"]
 		}
 	],
+	"moments": [300, 600, 900, 1200, 1500, 1800, 2200, 2700, 3300, 4200, 5500, 7500],
 	"windows": [1, 0, 3, 12],
 	"issues": [
 		{
@@ -117,5 +119,5 @@
 			}
 		}
 	],
-	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×8)"]
+	"log": ["error: [script:GameScript] Couldn't find door/container: Bridge01 (×18)"]
 }

@@ -476,6 +476,8 @@ test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above
 	assert.deepEqual([gc.viewport.x, gc.viewport.y], [1000 - 200 + 64, 1000 - 100 + 50]);
 	gc.moveViewportTo(new Point(500, 500), true);
 	assert.deepEqual([gc.viewport.x, gc.viewport.y], [400, 450], "centred");
+	gc.moveViewportTo(new Point(310.5, 320.75), false);
+	assert.deepEqual([gc.viewport.x, gc.viewport.y], [310, 320], "whole pixels only (HALFPIXEL-1)");
 });
 
 test("the arrow keys scroll by the keyboard speed while held; the newest of two opposites wins", () => {

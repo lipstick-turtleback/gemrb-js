@@ -130,7 +130,6 @@
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 61619 (dialog.tlk)",
 		"warning: [resource:TLK] missing text strref 12566 (dialog.tlk)",
-		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0",
 		"warning: [script:GameScript] Aborted action due to death!"
 	]
 }

@@ -275,7 +275,7 @@ retired (`apps/game/main.js:1888–1890`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:770–784`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6413`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
-`GameControl.js:1952–1955`).
+`GameControl.js:1954–1957`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and

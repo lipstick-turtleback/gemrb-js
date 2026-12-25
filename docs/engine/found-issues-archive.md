@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-25T05:00Z · A view at half a pixel, and casts that did not show their spell
+
+[Release check](verification/release-check.md) · [decisions](decisions.md) 2026-12-25
+
+Found while the six pictures of a single cast were looked at beside their old ones: none of the attack spells was in the picture.
+
+| ID          | Sev | Subsystem · port location                   | Oracle                 | Finding                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | --- | ------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HALFPIXEL-1 | P3  | view · `GameControl.js` `moveViewportTo`    | `GameControl.cpp:1727` | A view moved by a fraction stayed between two pixels, and the outline of a trigger under the pointer then had no row to look in: an error in every frame. C++ cannot hold such a point. It is cut on entry now. No caller of the game was found that hands over a fraction; the release check did. Test in `gamecontrol-input.test.js`. |
+| CASTSHOT-1  | P4  | release check · `release-scenes.mjs` `cast` | n/a (tool)             | The scenes `cast-*` took one picture after a fixed time and missed the spell. They are strips of twelve moments now, like the spell fights.                                                                                                                                                                                             |
+
 ## 2026-12-25T03:20Z · Enemies did not know who attacked them
 
 [Events](mechanics/scripting/events.md#who-attacked-last-and-how) · [decisions](decisions.md) 2026-12-25

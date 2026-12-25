@@ -130,9 +130,7 @@
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
 		"warning: [travel:Movable] Stance overridden by death",
 		"warning: [resource:TLK] missing text strref 62008 (dialog.tlk)",
-		"warning: [script:GameScript] attack(o:target*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0 (×2)",
 		"warning: [script:GameScript] Aborted action due to death! (×3)",
-		"warning: [spell:Scriptable] Tried to cast while silenced!",
-		"warning: [script:GameScript] attackreevaluate(o:target*,i:reevaluationperiod*): target IDS Targeting: 0 0 0 0 0 0 0 0 0 0"
+		"warning: [spell:Scriptable] Tried to cast while silenced!"
 	]
 }

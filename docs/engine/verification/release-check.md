@@ -11,7 +11,8 @@ There are three sets:
 
 - **windows**: every window of the game in the states a player meets, from the menu and character creation to
   shops, options and the dead member's inventory.
-- **gameplay**: places by day and night, talk, spells, and fights with random foes and gear.
+- **gameplay**: places by day and night, talk, and fights with random foes and gear. Six single casts
+  (`cast-*`) are strips of twelve moments, like the set below: one picture at a fixed time can miss the spell.
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
   fight, 0.3 to 7.5 seconds after the order.

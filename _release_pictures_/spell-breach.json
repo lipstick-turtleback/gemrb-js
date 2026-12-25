@@ -126,7 +126,6 @@
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find 'CHA_MM00'... Tried CHA_MM00.acm CHA_MM00.wav CHA_MM00.ogg (×9)",
 		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)",
-		"error: [script:GameScript] SpellCore: Action (31) lost target somewhere!",
 		"warning: [spell:Scriptable] Tried to cast while silenced! (×3)"
 	]
 }
