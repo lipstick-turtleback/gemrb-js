@@ -369,7 +369,7 @@ test("the page starts with the owner's choice of switches", () => {
 	assert.ok(inputs.every(Boolean), "every switch is on the page");
 	assert.deepEqual(
 		ids.filter((_, i) => / checked\b/.test(inputs[i])),
-		["sharp-text", "fine-art", "fine-icons", "outlines"], // and the film grain, see page-chrome.test.js
+		["sharp-text", "fine-art", "fine-icons", "outlines", "large-picture-cache"], // and the film grain, see page-chrome.test.js
 	);
 });
 
@@ -465,7 +465,7 @@ test("the outline is a thin dark line on the seam, soft on both sides", () => {
 	const w = 2 * frame.w;
 	// along one row of half pixels, from the ground on the left into the creature
 	const row = [];
-	for (let x = -4; x <= 4; x++) row.push(dense[((2 * frame.y + 12) * w + 2 * frame.x + x) * 4 + 3]);
+	for (let x = -4; x <= 4; x++) row.push(dense[(2 * frame.y + 12) * w + 2 * frame.x + x]);
 	const dark = Math.round(255 * 0.8);
 	assert.equal(row[0], 0, "clear on the ground");
 	assert.equal(row.at(-1), 0, "clear inside the creature");
@@ -473,9 +473,14 @@ test("the outline is a thin dark line on the seam, soft on both sides", () => {
 	const total = row.reduce((sum, a) => sum + a, 0) / dark;
 	assert.ok(total > 1.8 && total < 2.2, `about two half pixels wide, not ${total}`);
 	assert.ok(row.filter((a) => a > 0 && a < dark).length >= 2, "both sides fade");
-	assert.ok(dense.every((value, i) => i % 4 === 3 || value === 0));
-	// the picture for one real pixel per game pixel holds the same line
-	const sum = (values) => values.reduce((all, a, i) => all + (i % 4 === 3 ? a : 0), 0);
+	assert.equal(
+		dense.length,
+		w * 2 * frame.h,
+		"opacity alone, for black needs no color (OUTLINERAM-1)",
+	);
+	// the picture for one real pixel per game pixel holds the same line, in black
+	assert.ok(pixels.every((value, i) => i % 4 === 3 || value === 0));
+	const sum = (values) => values.reduce((all, a) => all + a, 0);
 	assert.ok(Math.abs(sum(pixels) * 4 - sum(dense)) < sum(dense) * 0.02);
 });
 
@@ -493,7 +498,7 @@ test("one line goes around all parts, not between them", () => {
 		shape(picture(Array(8).fill("########"), -8)),
 	];
 	const { frame, dense } = outlinePicture(parts);
-	const at = (x, y) => dense[((2 * frame.y + y) * 2 * frame.w + 2 * frame.x + x) * 4 + 3];
+	const at = (x, y) => dense[(2 * frame.y + y) * 2 * frame.w + 2 * frame.x + x];
 	for (let x = 4; x < 28; x++) assert.equal(at(x, 8), 0, `no line at ${x}`);
 	for (let x = 4; x < 28; x++) assert.ok(at(x, -1) > 100, `the top line goes on at ${x}`);
 });
@@ -830,13 +835,12 @@ test("the overlay attributes the longest interval to its own frame and shows cur
 
 test("ready pictures share the RAM limit, and shrinking it discards the oldest across kinds", () => {
 	const pool = createPicturePool();
-	assert.equal(pool.limit, 256_000_000);
+	assert.equal(pool.limit, 512_000_000);
 	const art = pool.cache();
 	const lines = pool.cache();
 	const glow = pool.cache(4);
 	const gone = [];
 	const large = (name) => ({ Frame: { w: 2000, h: 3000 }, dispose: () => gone.push(name) });
-	pool.resize(512_000_000);
 	art.put("same", large("sword"));
 	lines.put("same", large("line"));
 	glow.put("same", large("glow"));

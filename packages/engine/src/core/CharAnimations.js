@@ -187,8 +187,17 @@ export function setupGlobalRGBModification(src, mod) {
 }
 
 /**
+ * ColorLocation (upstream 282f8c040, ce1d9b8b5; GEARCOLOR-1): what colours a palette. 0 the body with all
+ * its parts, 1 weapon, 2 offhand, 3 helmet: the byte of the colour stats, and the high nibble of an
+ * effect's location. Upstream used the PaletteType itself, which is 5 to 7 for the gear.
+ */
+export function colorLocation(type) {
+	return type < PaletteType.WEAPON ? 0 : type - PaletteType.WEAPON + 1;
+}
+
+/**
  * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
- * ColorMods (8 RGBModifiers per PaletteType) across the palette's gradient ranges,
+ * ColorMods (8 RGBModifiers per colour location) across the palette's gradient ranges,
  * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
  * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
@@ -196,7 +205,7 @@ export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
 	const buffer = Array.from({ length: 256 }, () => new Color());
 	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:2865, 2915)
-	const base = 8 * type;
+	const base = 8 * colorLocation(type);
 	const tm = (n) => mods[base + n];
 	const range = (start, count, mod) => {
 		for (let i = 0; i < count; i++) applyMod(srcData[start + i], buffer[start + i], mod);
@@ -233,6 +242,7 @@ export function setupRGBModification(src, mods, type) {
  * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
 export function setupPaperdollColours(colors, type, getPalette16) {
+	// `type` is the byte to read: 0 the body, 1 weapon, 2 offhand, 3 helmet
 	const s = Math.min(Math.max(8 * type, 0), 31); // Clamp(8*type, 0, 8*sizeof(ieDword)-1)
 	const numCols = 12;
 	const pal = new Palette();
@@ -709,6 +719,13 @@ export class CharAnimations {
 		}
 	}
 
+	/** MarkLocationChanged (upstream ce1d9b8b5): every palette coloured by this location. */
+	markLocationChanged(location) {
+		for (let type = 0; type < PaletteType.MAX; type++) {
+			if (colorLocation(type) === location) this.change[type] = true;
+		}
+	}
+
 	/** CheckColorMod (CharAnimations.cpp:475–495) — expire finished color mods. */
 	checkColorMod() {
 		if (!this.GlobalColorMod.locked && this.GlobalColorMod.type !== RGBModifier.NONE) {
@@ -720,7 +737,7 @@ export class CharAnimations {
 			if (!this.ColorMods[location].phase && this.ColorMods[location].type !== RGBModifier.NONE) {
 				this.ColorMods[location].type = RGBModifier.NONE;
 				this.ColorMods[location].speed = 0;
-				this.change[location >> 3] = true;
+				this.markLocationChanged(location >> 3);
 			}
 		}
 		// set by sanctuary and stoneskin (override global colors).
@@ -1081,7 +1098,7 @@ export class CharAnimations {
 			if (getPalette16) {
 				const colors = setupPaperdollColours(
 					this.Colors,
-					type,
+					colorLocation(type),
 					(i) => getPalette16(i)?.colors ?? [],
 				);
 				pal.copyColors(colors.colorData());
@@ -1093,7 +1110,7 @@ export class CharAnimations {
 		let needMod = this.GlobalColorMod.type !== RGBModifier.NONE;
 		if (!needMod) {
 			for (let i = 0; i < PaletteType.MAX; i++) {
-				if (this.ColorMods[i + 8 * type].type !== RGBModifier.NONE) {
+				if (this.ColorMods[i + 8 * colorLocation(type)].type !== RGBModifier.NONE) {
 					needMod = true;
 					break;
 				}
@@ -2593,7 +2610,7 @@ export class CharAnimations {
 		}
 		for (let i = 0; i < PaletteType.MAX * 8; i++) {
 			if (this.ColorMods[i].type !== RGBModifier.NONE && this.ColorMods[i].speed > 0) {
-				this.change[i >> 3] = true;
+				this.markLocationChanged(i >> 3);
 				this.ColorMods[i].phase += inc;
 				if (this.ColorMods[i].phase > 2 * this.ColorMods[i].speed) {
 					this.ColorMods[i].type = RGBModifier.NONE;

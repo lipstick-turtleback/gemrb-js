@@ -280,7 +280,7 @@ test("HandleAnkhegStance reads the animation type from the actor's anims (Movabl
 	assert.notEqual(stance, null, "was an unset getAnimationType service: ankhegs never emerged");
 });
 
-test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11064): ref_lightness 43, unsigned light math, stealth disabled on failure", async () => {
+test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11064): ref_lightness 43, signed light math, stealth disabled on failure", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("../src/includes/ie_stats.js");
 	const mk = (lightness, rollValue) => {
@@ -311,11 +311,12 @@ test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11
 	assert.equal(fail.applied[0]?.Opcode, 279, "the failed hide disables the button");
 	assert.equal(fail.applied[0]?.Parameter2, 0, "ACT_STEALTH (PCStatStruct.h:29)");
 	assert.equal(fail.applied[0]?.Duration, 6, "one round");
-	// darker than 43 wraps in ieDword math; the resulting chance is upstream's, not a clamp
-	const lightDiff = Math.trunc(Math.trunc((Math.imul((30 - 43) >>> 0, 100) >>> 0) / 57) / 2) >>> 0;
-	const chance = Math.trunc((Math.imul((100 - lightDiff) >>> 0, 50) >>> 0) / 100);
-	assert.equal(mk(30, chance).a.tryToHide(), true);
-	assert.equal(mk(30, chance + 1).a.tryToHide(), false);
+	// Darkness helps, within reason (HIDEDARK-1): (30-43)*100/57/2 = -11, so 111*50/100 = 55. It wrapped
+	// to millions before, and the hide always worked.
+	assert.equal(mk(30, 55).a.tryToHide(), true);
+	assert.equal(mk(30, 56).a.tryToHide(), false);
+	assert.equal(mk(0, 68).a.tryToHide(), true, "pitch dark: 137*50/100");
+	assert.equal(mk(0, 69).a.tryToHide(), false);
 });
 
 test("Verbal is the constant table of Actor.h:381–438, not a set of unset services", async () => {

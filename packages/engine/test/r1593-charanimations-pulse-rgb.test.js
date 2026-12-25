@@ -3,7 +3,7 @@
 // > 400 → lastModUpdate = time-40; inc = floor((time-lastModUpdate)/40); global mod
 // (type != NONE && speed > 0) → phase += inc, all change[] = true, reset when
 // phase > 2*speed (type NONE, phase/speed 0, locked false); per-slot ColorMods[i]
-// (MAX*8) same pulse with change[i>>3] = true; then for each PaletteType with change[i]:
+// (MAX*8) same pulse with every palette of location i>>3 marked (upstream ce1d9b8b5); then for each PaletteType with change[i]:
 // clear + SetupColors(i); finally lastModUpdate += inc*40.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -57,7 +57,11 @@ test("r1593: PulseRGBModifiers — 40ms gate, >400 clamp, inc stepping, reset (:
 	assert.equal(c.ColorMods[3].phase, 1, "clamped to time-40 → inc = 1 (:2729–2730)");
 	assert.equal(c.lastModUpdate, 960 + 40, "lastModUpdate = 960 then += 40");
 	assert.equal(c.change[0], false, "change[3>>3=0] was set then consumed");
-	assert.deepEqual(c.setupCalls, [0], "slot 3 → change[0] → SetupColors(0) (:2743)");
+	assert.deepEqual(
+		c.setupCalls,
+		[0, 1, 2, 3, 4],
+		"slot 3 colours the body, so all its parts (GEARCOLOR-1)",
+	);
 
 	// reset when phase > 2*speed: speed 1, phase starts 1, inc 1 → 2 > 2? no; inc 2 → phase 3 > 2 → reset
 	const d = mkCA(120);
@@ -69,6 +73,7 @@ test("r1593: PulseRGBModifiers — 40ms gate, >400 clamp, inc stepping, reset (:
 		{ locked: false, type: RGBModifier.NONE, speed: 0, phase: 0 },
 		"phase 3 > 2*1 → full reset (:2748–2752)",
 	);
+	assert.deepEqual(d.setupCalls, [PaletteType.WEAPON], "slot 9 belongs to the weapon");
 
 	// global mod reset: speed 1, phase 1, inc 2 → phase 3 > 2 → full reset
 	const g = mkCA(120);

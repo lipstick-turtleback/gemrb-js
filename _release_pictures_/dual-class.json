@@ -29,7 +29,7 @@
 	"frame": [1366, 768],
 	"steps": [
 		{
-			"run": "(g) => { const human = [231, 1]; const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]); for (const [stat, value] of [human, ...best]) g.pcs[0].setBase(stat, value); }"
+			"run": "(g) => { const nature = [ [231, 1], [217, 0x22], ]; const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]); for (const [stat, value] of [...nature, ...best]) g.pcs[0].setBase(stat, value); }"
 		},
 		{
 			"key": "r"
@@ -39,6 +39,9 @@
 		},
 		{
 			"click": "DUAL-CLASS"
+		},
+		{
+			"play": 300
 		},
 		{
 			"mouse": [1272, 745]

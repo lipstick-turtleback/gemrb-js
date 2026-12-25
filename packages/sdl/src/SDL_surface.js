@@ -40,7 +40,7 @@ const densePixels = new WeakMap();
  * the renderer draws densely and `shown` agrees; every size stays the caller's.
  * @param {Uint8Array} pixels
  * @param {number} density
- * @param {Uint8Array} dense RGBA
+ * @param {Uint8Array} dense RGBA, or for a black picture its opacity alone, one byte for each pixel
  * @param {() => boolean} [shown] asked at every upload, and again after SDL_RefreshDensity
  */
 export function setDensePixels(pixels, density, dense, shown = () => true) {

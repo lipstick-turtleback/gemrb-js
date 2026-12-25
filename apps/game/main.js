@@ -171,6 +171,7 @@ import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import { bindCreatureEdges } from "./creature-edges.js";
+import { fightersNear, movesOf, warmFights } from "./creature-warmup.js";
 import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
@@ -182,6 +183,7 @@ import {
 } from "./debug-saves.js";
 import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
+import { createFightFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
@@ -213,7 +215,7 @@ import {
 	showLoading,
 	showRefusal,
 } from "./page-chrome.js";
-import { createPicturePool, DEFAULT_PICTURE_BYTES, LARGE_PICTURE_BYTES } from "./picture-cache.js";
+import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, restartAddress, takeRestart } from "./restart.js";
 import { parseShaderParams } from "./shader-lib.js";
@@ -255,7 +257,7 @@ if (canHoldEscape()) {
 }
 const picturePool = createPicturePool();
 bindSwitch("large-picture-cache", "grb.largePictureCache", (on) => {
-	picturePool.resize(on ? LARGE_PICTURE_BYTES : DEFAULT_PICTURE_BYTES);
+	picturePool.resize(on ? DEFAULT_PICTURE_BYTES : SMALL_PICTURE_BYTES);
 });
 let showRate = false;
 let showStats = false;
@@ -482,7 +484,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
-	let stopWarmup = () => {}; // the art of the windows, loaded in idle time
+	let stopWarmup = () => {}; // the art of the windows and the movements of creatures, loaded in idle time
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	const videoMode = gameFrame(params.get("frame"));
@@ -1674,7 +1676,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
-		stopWarmup = warmWindows({
+		// a browser without idle callbacks (Safari) loads all this when it is needed
+		const idle = window.requestIdleCallback?.bind(window) ?? (() => {});
+		const later = (callback, ms) => setTimeout(callback, ms);
+		const stopWindows = warmWindows({
 			readChu: (ref) => {
 				const bytes = eng.scheduler.getBytesSync(ref, SClassID.IE_CHU_CLASS_ID);
 				return bytes ? parseChu(bytes, ref) : null;
@@ -1692,11 +1697,32 @@ async function boot(gameFilesystem, label, source = {}) {
 				if (eng.isEE) art.backgrounds.push("INVSTATS"); // StatDetails.js puts it over the window
 				return art;
 			},
-			// a browser without idle callbacks (Safari) loads each window's art when it is opened
-			idle: window.requestIdleCallback?.bind(window) ?? (() => {}),
-			later: (callback, ms) => setTimeout(callback, ms),
+			idle,
+			later,
 			log: (text) => mainLogger.warning("GUI", "Window art not ready ahead: {}", text),
 		});
+		const fighters = () => fightersNear(eng.game.pcs, eng.game.getCurrentArea()?.actors ?? []);
+		const loadMove = (ref) => eng.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
+		const files = createFightFiles({
+			gameData: eng.gameData,
+			projectile: (index) => eng.projectileServer.getProjectileByIndex(index),
+			read: (ref, type) => eng.scheduler.getBytesSync(ref, type),
+		});
+		const stopFights = warmFights({
+			plans: [
+				() => movesOf(fighters(), loadMove),
+				() => fighters().flatMap(files.blows),
+				() => fighters().flatMap(files.spells),
+			],
+			area: () => eng.game.getCurrentArea(),
+			idle,
+			later,
+			log: (text) => mainLogger.warning("FightWarmup", "Not ready ahead: {}", text),
+		});
+		stopWarmup = () => {
+			stopWindows();
+			stopFights();
+		};
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {

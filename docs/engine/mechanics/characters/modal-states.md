@@ -166,10 +166,10 @@ BG2 (non-3ed) path:
    (:11136); if seen && !shadow → HideFailed(reason 1) (:11137).
 7. lightness = `GetCurrentArea()->GetLightLevel(Pos)` (0–100, :11143);
    `light_diff = (lightness - ref_lightness)*100/(100-ref_lightness)/2`;
-   `chance = (100 - light_diff)*skill/100` (:11146–11147). Both terms are
-   `ieDword`, so a spot darker than `ref_lightness` (43, `Actor.cpp:53`) makes
-   `lightness - ref_lightness` wrap to ~2³² and the chance huge: in the dark the
-   check always passes. The quirk is pinned, not fixed.
+   `chance = (100 - light_diff)*skill/100` (:11146–11147). `light_diff` is signed
+   since upstream `a8370210f`: with skill 25 the chance is 34 in pitch darkness,
+   25 at `ref_lightness` (43, `Actor.cpp:53`) and 21 at 60. Before, a spot darker than
+   43 wrapped around, and hiding there never failed (HIDEDARK-1).
 8. `roll > chance` → HideFailed(reason 0, skill, roll), return false (:11158).
 9. success: `VerbalConstant(Verbal::Hide)` if not continuation (:11162), return true.
 
@@ -205,7 +205,7 @@ cell costs a percentage of the skill rather than a flat slice. The result gains
 **`+ 10`** — the port's `(skill - lightPenalty + 10) >>> 0`. And every term is
 `ieDword`, so `lightness * hideMod * skill` wraps as unsigned before the `/ 10000`
 removes it; the port reproduces the wrap with `Math.imul(...) >>> 0` and cites it
-(`Actor.js:10590`). Nothing here is shared with the BG2 arm — `light_diff` is not
+(`Actor.js:10587`). Nothing here is shared with the BG2 arm — `light_diff` is not
 computed, `ref_lightness` (43) is not used, and the `roll` increment means the
 critical-failure test at step 3 no longer bisects the same window. `crelight` is
 loaded non-silently (`:11167–11168`), so a 3e game without the table asserts

@@ -35,7 +35,7 @@ const actor = (name, services) => {
 	return result;
 };
 
-test("party slots count dead members for indexing but alive count excludes them", () => {
+test("the dead keep their party slot, and are left out where only the living count", () => {
 	const game = new Game();
 	const dead = actor("duplicate", { InParty: 3 });
 	dead.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
@@ -44,8 +44,8 @@ test("party slots count dead members for indexing but alive count excludes them"
 	game.pcs.push(dead, live);
 	game.npcs.push(npc);
 	assert.equal(game.getPartySize(true), 1);
-	assert.equal(game.getPC(0, true), null);
-	assert.equal(game.getPC(1, true), live);
+	assert.equal(game.getPC(0, true), live);
+	assert.equal(game.getPC(1, true), null);
 	assert.equal(game.getPC(0), dead);
 	assert.equal(game.findPC("DUPLICATE"), dead);
 	assert.equal(game.findPC(1), live);

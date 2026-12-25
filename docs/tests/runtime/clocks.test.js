@@ -122,7 +122,7 @@ function timerHarness() {
 	return { state, timer };
 }
 
-test("the page's ten sample trace: GameLoop samples 100…760 give the same gate, clocks, baseline and fade", () => {
+test("the page's eleven sample trace: GameLoop samples 100…826 give the same gate, clocks, baseline and fade", () => {
 	const { state, timer } = timerHarness();
 	// [T, freeze?, GSUpdate, GameTime, RealTime, startTime, fadeToCounter]
 	const rows = [
@@ -133,9 +133,10 @@ test("the page's ten sample trace: GameLoop samples 100…760 give the same gate
 		[430, true, false, 2, 3, 430, 0],
 		[496, true, false, 2, 4, 496, 0],
 		[562, false, true, 3, 5, 562, 0],
-		[628, false, false, 3, 6, 562, 3],
-		[694, false, false, 3, 7, 562, 1],
-		[760, false, true, 4, 8, 760, 0],
+		[628, false, false, 3, 6, 628, 3],
+		[694, false, false, 3, 7, 694, 2],
+		[760, false, false, 3, 8, 760, 1],
+		[826, false, true, 4, 9, 826, 0],
 	];
 	for (const [now, freeze, gate, gameTime, realTime, start, fade] of rows) {
 		state.now = now;

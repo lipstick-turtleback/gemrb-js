@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@grb/engine";
 
-export const DEFAULT_PICTURE_BYTES = 256_000_000;
-export const LARGE_PICTURE_BYTES = 512_000_000;
+export const DEFAULT_PICTURE_BYTES = 512_000_000;
+/** For computers with little memory. */
+export const SMALL_PICTURE_BYTES = 256_000_000;
 
-/** Charge the original and the doubled RGBA arrays (4 + 16 bytes per pixel), or only 4 for glows.
+/** Charge the original and the doubled RGBA arrays (4 + 16 bytes per pixel), 8 for lines or 4 for glows.
  * The insertion order of the set is the order of last use across all the individual caches. */
 export function createPicturePool(initial = DEFAULT_PICTURE_BYTES) {
 	let limit = initial;

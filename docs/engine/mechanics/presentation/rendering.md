@@ -280,7 +280,7 @@ The outline is a picture too, made at twice the size:
   the same pending frame share one job. A button asks for a repaint on delivery or when a full queue has room.
   If the worker fails, the host logs why and uses the same tracing code locally.
 - This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
-  (`Button.cpp:149–183`, `:199–225`). GemRB still determines the frame, position, flags and order.
+  (`Button.cpp:149–182`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
 empty scratch picture first. Blending there would darken a half transparent rim twice, so the first styled copy
@@ -296,9 +296,11 @@ pixel comparison (OUTLINECPU-1).
 
 ### Rendering statistics
 
-Ready pictures share **256 MB** by default. In Debug → World, **512 MB picture cache** doubles that limit.
-The setting persists. Switching back trims immediately. The least recently used picture goes first across
-creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together.
+Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
+halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
+creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together. A line
+is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the 256 MB of
+that time had removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
 Disk caches and graphics memory are separate.
 
 Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
@@ -412,8 +414,8 @@ the ground under a figure, the xBR outline, joining colors and opacity, and what
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
 Window art has up to 96 MB, icons 32 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
 Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
-line settings and tracing version. Only the doubled opacity is stored. The worker reconstructs both RGBA buffers
-with the same per-sample truncation as the original drawing pass.
+line settings and tracing version. Only the doubled opacity is stored. The worker makes the smaller
+RGBA picture from it with the same per-sample truncation as the original drawing pass, and the graphics card takes the opacity as it is.
 
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
   given to `remembering` goes up, and older pictures are no longer found.
@@ -440,6 +442,34 @@ The longest frame on the first press, in ms (Apple M4, 1366×768 at double densi
 | Journal   | 70     | 24    |
 | Map       | 50     | 17    |
 | Mage book | 36     | 11    |
+
+### First blows
+
+Port addition, host only (`apps/game/creature-warmup.js`, FIRSTBLOW-1). The engine reads a movement of a creature when it is
+first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
+file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
+
+- the party and the enemies within 1500 pixels, 24 creatures at most, looked for again every second;
+- what a fight needs, the most likely first: readiness of all, then attacks, wounds, deaths, steps, shots and spells;
+- with the weapons, shields and helmets they carry. `CharAnimations` names the files itself, and nothing in a creature changes.
+
+Who dies drops the armor, so for deaths the body without it is read as well.
+
+After the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
+
+- the swings of their weapons, what their shots show, the four kinds of blows on their armor, and their cries;
+- for each spell they can still cast: the casting voice and glow, the projectile with its trail, explosion and sounds, and the
+  pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect).
+
+The engine names all of them by its own rules; a listener stands in for the player, so nothing is heard. Pictures go to the
+engine's store. Of sounds only the bytes are read ahead: the engine keeps 40 sounds, and these would push out others.
+Potions, scrolls, summoned creatures and spells cast by effects are not foreseen. With 25 seconds of pause before 20 seconds of
+the fight with giants, files read inside frames went from 27 (144 ms) to 1 (3 ms) and frames over 16 ms from 8 to 1, for 12 MB more
+memory (one run each).
+
+Townspeople are left out. For the movements alone, in 20 seconds of a fight with giants, from 6 seconds after the
+save opened, reading animations inside frames went from 164 to 46 ms, and frames over 16 ms from 9 to 4 (one run each). A crowded town
+went from 75 to 51 ms and gained no smoother frames: there other work is slower.
 
 ## Fine circles and outlines
 

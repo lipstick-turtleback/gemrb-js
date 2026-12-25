@@ -442,6 +442,8 @@ ERROR + throws.
   `RemoveSlotEffects(index)` (:354); `GetItem(resref, true)`; invalid item
   upstream `error()`s (:355–359) — JS logs + recaches (marked port addition).
 - `ItemExcl &= ~itm->ItemExcl` (:360).
+- Equipping an ITEM slot changes the drawn shield only if the item has an animation of its own. Rings, boots and amulets
+  have none; until upstream `31bd34e3e` they took the shield away (SHIELDRING-1).
 - Switch on effect: LEFT → `UpdateShieldAnimation(nullptr)` (:366–368);
   MISSILE with equipped quiver (`eqslot == index && Equipped < 0`) → weapon
   header (:373, null deref upstream — JS guard added), remove launcher-slot

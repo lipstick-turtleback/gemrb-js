@@ -698,7 +698,7 @@ body:not([data-phase="welcome"]) #offline-status,
 	max-width: calc(100% - 12px);
 	z-index: 10;
 	padding: 3px 7px;
-	font: 11px/1.45 monospace;
+	font: 11px / 1.45 monospace;
 	white-space: pre-wrap;
 	color: #c4dece;
 	background: rgba(0, 0, 0, 0.78);

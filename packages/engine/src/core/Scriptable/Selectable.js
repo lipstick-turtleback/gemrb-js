@@ -64,8 +64,9 @@ export class Selectable extends Scriptable {
 		if (csize < 2) {
 			const dx = P.x - centerPos.x;
 			const dy = P.y - centerPos.y;
-			if (dx <= -SEARCHMAP_TILE_WIDTH / 2 || dx > SEARCHMAP_TILE_WIDTH / 2) return false;
-			if (dy <= -SEARCHMAP_TILE_HEIGHT / 2 || dy > SEARCHMAP_TILE_HEIGHT / 2) return false;
+			// exactly the tile it stands on (upstream 2035b3004, 583b63806; TILEEDGE-1)
+			if (dx < -SEARCHMAP_TILE_WIDTH / 2 || dx >= SEARCHMAP_TILE_WIDTH / 2) return false;
+			if (dy < -SEARCHMAP_TILE_HEIGHT / 2 || dy >= SEARCHMAP_TILE_HEIGHT / 2) return false;
 			return true;
 		}
 		return P.isWithinEllipse(csize - 1, centerPos);

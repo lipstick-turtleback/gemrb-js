@@ -305,7 +305,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:864–872` ≡ `CharAnimations.cpp:962`,
+once per part (`core/CharAnimations.js:881–889` ≡ `CharAnimations.cpp:962`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 
@@ -351,17 +351,16 @@ chosen (`SetupColors(type)`, `CharAnimations.cpp:496–583` — the branch ends 
   takes the first for both. The port's `halfPalette` takes the one of the stance; `MaybeUpdateMainPalette` already asks again
   at each change of stance (`CharAnimations.cpp:281–293`).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
-  palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
-(type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
+  palette is **replaced**: `*pal = SetupPaperdollColours(Colors,
+ColorLocation(type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
   rendered as rainbow garbage: their embedded palette is dummy gradient bytes
   meant to be overwritten.
 
 `SetupPaperdollColours` (`:2930–2987`) rebuilds a 256-entry palette from the
 CRE per-slot color indices (`Colors`, see below):
 
-- shift `s = Clamp(8 * type, 0, 31)`; every entry is `palette >> s` — a
-  per-actor brightness/dark-skin multiplier (BG2 uses `type` 0; the demo has
-  no nonzero paperdoll types).
+- shift `s = Clamp(8 * type, 0, 31)` selects a byte of each color stat. `type` is the
+  [color location](#color-locations): 0 the body, 1 weapon, 2 offhand, 3 helmet.
 - buffer starts 256× transparent black. Seven groups — `METAL 0`, `MINOR 1`,
   `MAJOR 2`, `SKIN 3`, `LEATHER 4`, `ARMOR 5`, `HAIR 6` — take
   `pal16 = GetPalette16(Colors[idx] >> s)` and copy its first **12** colors
@@ -440,11 +439,18 @@ Ulvaryl), 0x6102/0x5102 → `CDMB1`, 0x6210 → `CHFW1`, 0xc800 → type 18
 (fallback path). Law vectors encoded as tests in
 `packages/engine/test/avatars.test.js`.
 
+## Color locations
+
+GEARCOLOR-1, upstream `282f8c040` and `ce1d9b8b5`. Seven color stats hold four bytes each, and
+an effect names its target in the high nibble of its location: 0 the body, 1 weapon, 2 offhand, 3 helmet. The palettes are
+numbered differently, 0 to 4 for the parts of the body and 5 to 7 for the gear, and upstream used that number until December 2026. Shift 31 left weapons, shields and helmets with the first gradient instead of their own (648 items of BG2:EE set
+such a color), and a glow on them went nowhere. `colorLocation` translates, and a change marks every palette of its location.
+
 ## Palette build law — SetupRGBModification / SetupPaperdollColours / LockPalette (round 1221, verified)
 
 **SetupRGBModification (CharAnimations.cpp:2855–2908)** — static per-part recolor
-of a loaded palette; `tmods = mods + 8*UnderType(type)` selects the actor's
-ColorMod group (`Actor.cpp` ColorModStorage = 8 entries per PaletteType):
+of a loaded palette; `tmods = mods + 8*ColorLocation(type)` selects the actor's
+ColorMod group, 8 entries per [color location](#color-locations):
 
 - entries 0–3 copied unchanged (transparency/shadow block, :2864);
 - twelve-color gradient bands at 0x04/0x10/0x1c/0x28/0x34/0x40/0x4c driven by
@@ -461,7 +467,7 @@ ColorMod group (`Actor.cpp` ColorModStorage = 8 entries per PaletteType):
 palette from `Actor::Colors`:
 
 - `s = Clamp(8*type, 0, 31)`; gradient index value = `colors[idx] >> s`
-  **unsigned** (:2932, :2949) — type 0 takes the low byte, type 4 shifts by 31.
+  **unsigned** (:2932, :2949); type 0 takes the low byte.
 - Seven 12-color gradients (METAL/MINOR/MAJOR/SKIN/LEATHER/ARMOR/HAIR) land at
   `0x04 + idx*12` — the FIXME offset only skips the transparency colors
   (:2950–2952, upstream comment kept).

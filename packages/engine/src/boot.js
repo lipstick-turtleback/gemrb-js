@@ -2390,7 +2390,7 @@ export function createGameDataServices(cache, opts = {}) {
 		// silently dropped every VVC sound and `setPalette` copied an empty palette.
 		// core->GetPalette16(idx) is the Palette16; ScriptedAnimation::SetPalette copies
 		// its 12 colour entries (ScriptedAnimation.cpp:365–383), so the seam hands the
-		// colour array (CharAnimations.js:969 reads the same `.colors`).
+		// colour array (CharAnimations.js:986 reads the same `.colors`).
 		getPalette16: opts.getPalette16 ?? ((idx) => getPalette16(idx)?.colors ?? []),
 		getDictionary: opts.getDictionary ?? (() => getDictionary()),
 		audio: opts.audio ?? {
@@ -3719,7 +3719,7 @@ export async function bootEngine({
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
 		// (Projectile.cpp:1564's RandomFlip is the RNG global, imported directly by
-		// core/Projectile.js:2263 — it needs no seam here.)
+		// core/Projectile.js:2250 — it needs no seam here.)
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
@@ -3952,7 +3952,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:175) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
-		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11324),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11321),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -5511,6 +5511,17 @@ export async function bootEngine({
 		// caster->DirectlyCastSpell(target, resref, 0, true, true) (Game.cpp:2057/2107/2122).
 		castRestSpell: (caster, target, ref, level, keepStance, deplete) =>
 			caster.directlyCastSpell(target, ref, level, keepStance, deplete),
+		// ApplyRestSpell (upstream f58734dea): core->ApplySpell at the caster's level for the spell
+		applyRestSpell: (caster, target, ref) => {
+			const spell = gameData.getSpell(ref);
+			if (!spell) {
+				Log(LogLevel.WARNING, "Game", "ApplyRestSpell: there is no spell {}", ref);
+				return;
+			}
+			const level = caster.getCasterLevel(spell.SpellType);
+			gameData.freeSpell(spell, ref, false);
+			spellCore.applySpell(ref, target, caster, level);
+		},
 		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
 		getTokenDictionary: () => tokenDictionary,
 		// Game.cpp:1068–1097 — the journal feedback seams. Without these the four
@@ -6966,7 +6977,7 @@ export async function bootEngine({
 			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4619–4631): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4617–4629): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {

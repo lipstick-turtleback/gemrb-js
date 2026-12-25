@@ -600,6 +600,22 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   (MORALEBACK-1). [Morale](mechanics/combat/attack-resolution.md#morale)
 - **2026-12-25: the pages for weapon and skill points are aligned (POINTROWS-1, LEVELROOM-1).** On request. Every row takes its place from its own buttons, so level-up, dual-class
   and character creation share one function. A class without skills reads about the weapons where the skills would be.
+- **2026-12-25: a fight's animations are read before the first blow (FIRSTBLOW-1).** On request for speed. The host asks the engine's own
+  loader in idle moments; the engine still loads on first use. Townspeople and spells are left out, to keep memory for what is shown.
 - **2026-12-25 · A separate worker and store for outlines (OUTLINECPU-1).** On request. Tripling the RAM allowance still left most of the
   [measured work](archive/audits/audit-outlines-2026-12-25.md) on the drawing thread. Moved tracing
   off that thread. On request the seven caches now share 256 MB, with a 512 MB switch in Debug. The [debug overlay and console snapshot](mechanics/presentation/rendering.md#rendering-statistics) let us check cache pressure and outstanding jobs during play.
+- **2026-12-25 · Fixes from GemRB's master.** On request. Upstream has [197 commits](archive/audits/audit-upstream-commits-2026-12-25.md) that our copy lacks. About 78 were read, and
+  ten groups whose fault could be measured here were taken over: rest until healed, loops over the living, fade times, spell triggers, `Myself`, colors of gear, the drawn
+  shield, hiding in the dark, sobering up, clicks on small creatures ([rows](found-issues-archive.md)). Those only read, not run, are left out.
+  - The pinned copy of GemRB stays as it is. Newer upstream behavior is cited by commit hash.
+  - Several of these faults had been ported on purpose and pinned by tests, because the oracle did the same (r1694, r1775, r2099). Those tests now hold the corrected rule.
+  - Port addition: a rest until healed ends after a night that heals nobody. Upstream has no such end.
+  - A bolt strikes each creature once in its whole flight. The bounce that allowed a second hit never turns the path back (BOLTWALL-1).
+- **2026-12-25: dark lines are kept as opacity alone (OUTLINERAM-1).** On request for speed. An alpha texture reads as black, so the drawing stays the same and a line takes
+  8 bytes for each pixel of the game, not 20. The disk store already held only the opacity, and its pictures stay valid.
+- **2026-12-25: a fight's effects and sounds are read before they are needed (FIRSTSPELL-1).** On request for speed. The host asks the engine's own
+  naming rules what the fighters nearby can cast, shoot, swing and shout, and reads those files in idle moments ([First blows](mechanics/presentation/rendering.md#first-blows)).
+  Sounds stay bytes, because the engine's store holds 40 of them.
+- **2026-12-25: ready pictures share 512 MB by default.** Owner decision; it was 256 MB with 512 MB as a choice. The switch in Debug stays and now halves the limit.
+- **2026-12-25: texts over heads make room for each other (OVERHEAD-1).** Found in the release pictures. The one that would cover another goes up, by 60 pixels at most.

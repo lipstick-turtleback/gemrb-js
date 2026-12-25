@@ -511,9 +511,6 @@ export class Projectile {
 		this.Target = 0;
 		this.FakeTarget = 0;
 		this.lineTargets = new Map();
-		/** Who a passing bolt has struck since its last bounce (BOLT-1), and where that run began. */
-		this.runStruck = new Set();
-		this.runStart = -1;
 		this.state = ProjectileState.NEW;
 		this.projectileName = "";
 		this.type = 0;
@@ -767,9 +764,10 @@ export class Projectile {
 	 * segment (:1060), which for one tick of a bolt is about 33×7 px: a creature whose circle the
 	 * line crosses is dropped unless its centre happens to lie in that strip, and Lightning Bolt
 	 * missed its own target in half of all casts. The box is widened here and the distance law
-	 * (:1072) alone decides. A passing bolt strikes each creature once and forgets them when it
-	 * bounces (IESDP PRO V1, extended flags bit 1), instead of the projection skips
-	 * (:1075–1083), which strike twice or not at all where two ticks meet.
+	 * (:1072) alone decides. A passing bolt strikes each creature once in its flight, instead of
+	 * the projection skips (:1075–1083), which strike twice or not at all where two ticks meet. The
+	 * "bounce" of upstream only turns the picture inside a wall, so it is no reason for a second hit
+	 * (BOLTWALL-1).
 	 * — verified, unit-tested (projectile-verify.test.js, r2337-bolts-drains-dice.test.js). */
 	lineTarget(beg = null, end = null) {
 		if (!this.effects) return; // Projectile.cpp:1041
@@ -803,11 +801,10 @@ export class Projectile {
 			const bbox = Region.regionFromPoints(s, d);
 			bbox.expandAllSides(LINE_REACH);
 			const actors = this.area?.getActorsInRect?.(bbox, targetFlags) ?? [];
-			if (passing) this.#startRun(nodes, groupStart);
 			for (const target of actors) {
 				const targetID = target.getGlobalID();
 				if (targetID === this.Caster || this.hasBeenHitRecently(targetID, time)) continue;
-				if (passing && this.runStruck.has(targetID)) continue;
+				if (passing && this.lineTargets.has(targetID)) continue;
 				const { distance: lineDistance, proj } = personalLineDistance(s, d, target);
 				if (lineDistance > 1) continue;
 				if (!passing) {
@@ -823,18 +820,8 @@ export class Projectile {
 				}
 				effects.addAllEffects(target, target.Pos);
 				this.lineTargets.set(targetID, time);
-				if (passing) this.runStruck.add(targetID);
 			}
 		} while (iter < lastEnd);
-	}
-
-	/** Forget who was struck when the path turns: each straight run between bounces is its own. */
-	#startRun(nodes, index) {
-		let start = index;
-		while (start > 0 && nodes[start - 1].orient === nodes[index].orient) start--;
-		if (start === this.runStart) return;
-		this.runStart = start;
-		this.runStruck.clear();
 	}
 
 	/** NextTarget (Projectile.cpp:805–833) — (re)plan the travel path. */

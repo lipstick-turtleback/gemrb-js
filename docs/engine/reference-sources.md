@@ -4,6 +4,9 @@ GemRB.js follows [GemRB](https://gemrb.org) for runtime behavior. Near Infinity,
 WeiDU and IESDP help establish file layouts and field meanings. Record disagreements
 and the evidence behind the resolution in [the decision log](decisions.md).
 
+GemRB goes on after the pinned copy. Fixes taken from its master are cited by commit hash; the
+[audit of 2026-12-25](archive/audits/audit-upstream-commits-2026-12-25.md) lists what was taken and what was not.
+
 Keep extracted reference trees under `_refs_/`. Only the [pinned GemRB source
 archive](../../_refs_/gemrb-master.zip) is tracked there. The other three references
 are local extracts, so record the revision or relevant evidence when relying on them.

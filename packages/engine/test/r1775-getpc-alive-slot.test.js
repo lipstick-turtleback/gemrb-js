@@ -1,9 +1,5 @@
-// r1775 — Game::GetPC(slot, onlyAlive) (Game.cpp:222–237). The subtle part is that
-// `onlyAlive` does NOT compact the roster: upstream decrements its counter on every
-// pass (`if (IsAlive(pc) && !slot) return pc; --slot;`), so a dead member still
-// consumes its slot and the answer is `pcs[slot]` when that member is alive, null
-// otherwise. This pin exists because the r1775 read first wrote the "slot-th living
-// member" reading, which the oracle disproved before it landed.
+// Game::GetPC(slot, onlyAlive) (Game.cpp:222–237, as of upstream b005405cc): with `onlyAlive` the slot
+// counts the living only. Upstream counted the dead too when r1775 was written, which this file pinned.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -27,18 +23,23 @@ function gameWith(party) {
 	return game;
 }
 
-test("a dead member still consumes its slot — onlyAlive filters, it does not compact", () => {
+test("LIVING-1: onlyAlive counts the living, so a loop up to GetPartySize(true) meets them all", () => {
 	const dead = actor("dead", true);
 	const a = actor("a");
 	const b = actor("b");
-	const game = gameWith([dead, a, b]);
-
-	assert.equal(game.getPC(0, true), null, "index 0 is dead, so the answer is null");
-	assert.equal(game.getPC(1, true), a, "index 1 is alive — the slot is NOT shifted down");
-	assert.equal(game.getPC(2, true), b);
-	// without the flag the array index is the slot too
-	assert.equal(game.getPC(0), dead);
-	assert.equal(game.getPC(1), a);
+	for (const party of [
+		[dead, a, b],
+		[a, dead, b],
+		[a, b, dead],
+	]) {
+		const game = gameWith(party);
+		assert.equal(game.getPartySize(true), 2);
+		assert.equal(game.getPC(0, true), a);
+		assert.equal(game.getPC(1, true), b);
+		assert.equal(game.getPC(2, true), null, "there is no third living member");
+		for (let i = 0; i < 3; i++)
+			assert.equal(game.getPC(i), party[i], "every member keeps its place");
+	}
 });
 
 test("the upstream bounds check still runs first", () => {

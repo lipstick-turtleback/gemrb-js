@@ -62,16 +62,16 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
-| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:1008`       |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:989`        |
 | Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8599`      |
 | The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8617–8619` |
 | Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8452,8433` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:831,877`    |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:684`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1040`       |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1838`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1710`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1750–1775`  |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:816,862`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:669`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1038`       |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1836`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1708`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1748–1773`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
@@ -79,11 +79,11 @@ runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, whe
 side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1079–1085` for the hour-crossing effects and `:1087–1090` for the tileset
+`Game.js:1077–1083` for the hour-crossing effects and `:1087–1090` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
 
-`IsDay` (`Game.js:834–837` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
-`GetGlobalTint` (`Game.js:1454–1472`, the hour at `:1457` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
+`IsDay` (`Game.js:819–822` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
+`GetGlobalTint` (`Game.js:1452–1470`, the hour at `:1457` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
 `>20 || <4` as dusk. `GameControl.cpp` has **no** hour logic at all — its only clock
 statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1053`).
 
@@ -110,7 +110,7 @@ GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/
 | ------------------------------------------------- | -------------------------------------------------------------------------- | -------: | ---------: | ----------------- | -------- |
 | Freeze                                            | None                                                                       |        0 | +1 if game | T                 | false    |
 | Update without game or current map                | None                                                                       |        0 |          0 | T                 | true     |
-| Still fading or shaking                           | Fog if fadeToCounter is zero. Projectiles only if shakeCounter is nonzero. |        0 |         +1 | unchanged         | false    |
+| Still fading or shaking                           | Fog if fadeToCounter is zero. Projectiles only if shakeCounter is nonzero. |        0 |         +1 | T                 | false    |
 | In dialogue with DF_FREEZE_SCRIPTS at inner check | None                                                                       |        0 |         +1 | T                 | true     |
 | Ordinary update                                   | Current map fog, effects, projectiles in order                             |       +1 |         +1 | T                 | true     |
 
@@ -156,11 +156,12 @@ Call GameLoop directly with a live game, current map, empty selection, 15 ticks 
 |     430 | Freeze bit                       | false    |        2 |        3 |       430 |                 0 |
 |     496 | Dialogue and freeze bit          | false    |        2 |        4 |       496 |                 0 |
 |     562 | Dialogue only                    | true     |        3 |        5 |       562 |                 0 |
-|     628 | SetFadeToColor(4, 1) before call | false    |        3 |        6 |       562 |                 3 |
-|     694 | Still fading                     | false    |        3 |        7 |       562 |                 1 |
-|     760 | Fade completes                   | true     |        4 |        8 |       760 |                 0 |
+|     628 | SetFadeToColor(4, 1) before call | false    |        3 |        6 |       628 |                 3 |
+|     694 | Still fading                     | false    |        3 |        7 |       694 |                 2 |
+|     760 | Still fading                     | false    |        3 |        8 |       760 |                 1 |
+|     826 | Fade completes                   | true     |        4 |        9 |       826 |                 0 |
 
-The final three counts are 1, 2 and 3 because blocked Update calls keep the old baseline. The [port timer](../../../../packages/engine/src/core/GlobalTimer.js) matched these rows. On ordinary completion the port deliberately keeps the subinterval remainder. From startTime 100 with T = 187 it stores 166, whereas GemRB stores 187. At 232 a direct port update can pass and GemRB's cannot. Through the outer loop, lastGameUpdate 187 still excludes 232. The JS RealTime increment narrows with `(realTime + 1) >>> 0`, so `0xFFFFFFFF` increments to 0 exactly as the C++ `ieDword` does (CLK-2, pinned by the clock test).
+Each step of the fade counts one tick (FADETIME-1, upstream `ab58a6bd9`). Until December 2026 a blocked call kept the old baseline, so every frame counted all ticks since the fade began again: 30 ticks, two seconds, were over in half a second. The [port timer](../../../../packages/engine/src/core/GlobalTimer.js) matched these rows. On completion, and while fading, the port deliberately keeps the subinterval remainder. From startTime 100 with T = 187 it stores 166, whereas GemRB stores 187. At 232 a direct port update can pass and GemRB's cannot. Through the outer loop, lastGameUpdate 187 still excludes 232. The JS RealTime increment narrows with `(realTime + 1) >>> 0`, so `0xFFFFFFFF` increments to 0 exactly as the C++ `ieDword` does (CLK-2, pinned by the clock test).
 
 [`clocks.test.js`](../../../tests/runtime/clocks.test.js) drives the real `GlobalTimer`
 with an injected millisecond sample, a live game and a current map, and asserts this
@@ -209,17 +210,17 @@ function visit(s, t, frozen, keepRemainder = false) {
     s.start = t;
     return false;
   }
+  s.start = keepRemainder ? t - (elapsed % interval) : t;
   if (s.fade) return false;
   s.world = (s.world + 1) >>> 0;
-  s.start = keepRemainder ? t - (elapsed % interval) : t;
   return true;
 }
 const s = { start: 0, rate: 15, fade: 0, world: 0, real: 0 };
-const gates = [100, 165, 166, 364, 430, 496, 562, 628, 694, 760].map((t) => {
+const gates = [100, 165, 166, 364, 430, 496, 562, 628, 694, 760, 826].map((t) => {
   if (t === 628) s.fade = 4;
   return Number(visit(s, t, t === 430 || t === 496));
 });
-if (gates.join("") !== "1011001001" || s.world !== 4 || s.real !== 8) throw Error("clock");
+if (gates.join("") !== "10110010001" || s.world !== 4 || s.real !== 9) throw Error("clock");
 ```
 
 See [time and schedule tests](../../../../packages/engine/test/r1615-timestruct-schedule.test.js), [viewport snapshots](../../../../packages/engine/test/globaltimer-viewport-aliasing.test.js) and [timer wrap tests](../../../../packages/engine/test/r1373-iedword-timer-wrap.test.js).

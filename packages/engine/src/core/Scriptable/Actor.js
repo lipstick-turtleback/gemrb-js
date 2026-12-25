@@ -10571,17 +10571,14 @@ export class Actor extends Movable {
 		const game = this.services.game;
 		// check how bright our spot is
 		const lightness = game?.getCurrentArea?.()?.getLightLevel?.(this.Pos) ?? 0;
-		// ieDword light_diff = int((lightness - ref_lightness) * 100 / (100 - ref_lightness)) / 2;
-		// ref_lightness is 43 (Actor.cpp:53; the port read an unset service, so 0), and the
-		// math is unsigned: spots darker than 43 wrap around, kept as upstream does it
-		const lightDiff =
-			Math.trunc(
-				Math.trunc(
-					(Math.imul((lightness - REF_LIGHTNESS) >>> 0, 100) >>> 0) / (100 - REF_LIGHTNESS),
-				) / 2,
-			) >>> 0;
+		// int light_diff = (lightness - ref_lightness) * 100 / (100 - ref_lightness) / 2;
+		// Signed since upstream a8370210f (2026-12). It wrapped before, and no thief ever failed on a
+		// spot darker than 43 (HIDEDARK-1).
+		const lightDiff = Math.trunc(
+			Math.trunc(((lightness - REF_LIGHTNESS) * 100) / (100 - REF_LIGHTNESS)) / 2,
+		);
 		// ieDword chance = (100 - light_diff) * skill / 100;
-		let chance = Math.trunc((Math.imul((100 - lightDiff) >>> 0, skill) >>> 0) / 100);
+		let chance = Math.trunc((Math.imul(100 - lightDiff, skill) >>> 0) / 100);
 		if (this.third) {
 			const creLight = this.services.gameData?.loadTable?.("crelight", true);
 			const hideMod = creLight?.queryFieldSigned?.(this.getRaceName(), "LIGHTMOD") ?? 0;
@@ -12021,8 +12018,10 @@ export function pcf_intoxication(actor, oldValue, newValue) {
 		// not capped for negatives (curing), so it can happen faster during rest
 		diff = Math.min(diff, intoxRate);
 	}
-	// std::min<ieDword>: a negative sum wraps unsigned and loses to the cap
-	actor.BaseStats[IE.IE_INTOXICATION] = Math.min((oldValue + diff) >>> 0, maxIntox);
+	// not below zero: that wrapped, lost to the cap and made the sober fully drunk
+	// (upstream a614007a1; SOBER-1)
+	const sum = ((oldValue | 0) + diff) | 0;
+	actor.BaseStats[IE.IE_INTOXICATION] = Math.min(Math.max(0, sum), maxIntox);
 	actor.Modified[IE.IE_INTOXICATION] = actor.BaseStats[IE.IE_INTOXICATION];
 }
 

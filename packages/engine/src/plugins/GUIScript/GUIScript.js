@@ -2205,11 +2205,9 @@ export function runRestScripts(gs) {
 	if (pdialog.getColumnIndex("DREAM_SCRIPT_FILE") < 0) return false;
 	const column = game.expansion === GAME_TOB ? "25DREAM_SCRIPT_FILE" : "DREAM_SCRIPT_FILE";
 	let handled = false;
-	// GUIScript.cpp:11554–11558 walks backward. Scan all slots because a dead
-	// actor still occupies an index even when GetPC is restricted to living PCs.
-	for (let i = game.getPartySize() - 1; i >= 0; i--) {
+	// GUIScript.cpp:11554–11558 walks the living backward.
+	for (let i = game.getPartySize(true) - 1; i >= 0; i--) {
 		const actor = game.getPC(i, true);
-		if (!actor) continue;
 		const row = pdialog.getRowIndex(actor.getScriptName());
 		if (row < 0) continue;
 		const resource = pdialog.queryField(row, column);

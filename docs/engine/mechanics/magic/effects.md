@@ -1375,7 +1375,7 @@ then applies two guards that a reader of the opcode table alone would miss:
 - every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
   and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
   `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
-  palette (`ColorMods[PaletteType × 8]`, `CharAnimations.h:158`).
+  [color location](../presentation/avatar-selection.md#color-locations): body, weapon, offhand, helmet.
 
 The type is `RGBModifier::ADD` for all three (`core/Palette.h:19–30`: NONE, ADD, TINT, BRIGHTEN — TINT is
 op 0x33's, BRIGHTEN op 0x34's). What the shipped data puts in the two bytes (measured over the same 4515

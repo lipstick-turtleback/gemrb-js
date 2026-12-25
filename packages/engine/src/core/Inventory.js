@@ -1927,7 +1927,9 @@ export class Inventory {
 						this.Owner.setBase(IE.IE_ARMOR_TYPE, armorLevel);
 						this.Owner.clearCurrentStanceAnims?.();
 					}
-				} else if (!this.updateShieldAnimation(itm)) {
+				} else if (itm.AnimationType?.trim() && !this.updateShieldAnimation(itm)) {
+					// rings, boots and other worn items without a look leave the shield alone
+					// (upstream 31bd34e3e; SHIELDRING-1)
 					ret = false;
 				}
 				break;

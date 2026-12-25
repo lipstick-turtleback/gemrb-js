@@ -225,7 +225,7 @@ stagger, the BG2 off-screen skip and `TriggerCountdown = 5` are the law of
 [`mechanics/runtime/tick-loop.md`](mechanics/runtime/tick-loop.md), which also
 holds the per-map actor ordering (`RunScripts` walked in reverse) and the
 `STATE_HELPLESS`/`DoStepForActor` gates. The port keeps the two stages in one
-file (`packages/engine/src/core/GlobalTimer.js:206–257` for the timer, then
+file (`packages/engine/src/core/GlobalTimer.js:206–264` for the timer, then
 `Game.updateScripts`).
 
 ## 6. Scripts: slots, BCS, triggers, actions
@@ -384,7 +384,7 @@ This is GemRB's biggest _architectural deviation_ from the original engine
 (where the GUI was native, script-driven by `GUIEDIT`/`CHU`/`TURBO`-like
 mechanisms). For the port: widgets + game controls in JS, the CHU/CHUv2 GUI
 layout tables parsed as data, and the Python layer replaced by direct JS — the
-`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2978`) carries one plain
+`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2976`) carries one plain
 function per distinct name of those tables, so a GUIScript that calls an
 unbound name fails at the call site rather than in a Python runtime. The row
 counts, the duplicated row and the name-set equality in both directions are

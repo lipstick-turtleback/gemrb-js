@@ -7,9 +7,9 @@ script runtime reuses the game's journal, and named area variables resolve
 against loaded maps. Dialogue resolves participants in the game's current
 area.
 
-- Party slots index the stored actor array. `GetPC(slot, true)` still
-  consumes dead actors' slots, so a dead slot returns null.
-  `GetPartySize(true)` counts only living actors. PC and NPC name lookups
+- Party slots index the stored actor array. `GetPC(slot, true)` and
+  `GetPartySize(true)` count only living actors
+  ([LIVING-1](party-rest.md#roster-indexing)). PC and NPC name lookups
   compare script names case-insensitively and return the first match.
   Numeric lookups use the actor's `InParty` value
   (`Game.cpp:145–151,161–257,510–523,981–987`).

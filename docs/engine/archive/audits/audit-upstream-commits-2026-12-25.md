@@ -1,5 +1,8 @@
 # Audit: GemRB's commits since 0.9.5, and what we need from them (2026-12-25)
 
+**Status, 2026-12-25:** the ten measured groups and the bug of our own beside walls are fixed. The rows and their tests are in
+[fixed findings](../../found-issues-archive.md). The candidates that were only read are still open.
+
 The owner asked for three things: fix the two bugs our notes attribute to GemRB, look at everything GemRB changed since its
 last release, and find the fixes that this project needs. **Nothing in the port was changed in this round.**
 

@@ -1422,10 +1422,7 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 		knowSpellById: (id) => id === 2112,
 	};
 	const actor = mkActor({}, { spellbook: book });
-	// upstream quirk: int0==0 && LastMarkedSpell==0 → false even with a resref
-	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI112" })), 0);
-	actor.objects.LastMarkedSpell = 2112; // open the guard
-	// HaveSpell by resref
+	// HaveSpell by resref needs no marked spell (upstream 798691ec0; HAVESPELL-1)
 	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI112" })), 1);
 	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI999" })), 0);
 	// HaveSpell by number (2112 → SPWI112)
@@ -1433,24 +1430,16 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	// LastMarkedSpell fallback (3101 → SPIN101)
 	actor.objects.LastMarkedSpell = 3101;
 	assert.equal(handlers.havespell(actor, trig({ int0Parameter: 0 })), 1);
-	// HaveAnySpells calls HaveSpell("") — upstream quirk: the ResRef overload
-	// matches only empty-resref spells, so this is 0 for a normal spellbook.
-	assert.equal(handlers.haveanyspells(actor, trig({})), 0);
-	const anyBook = { haveSpell: (ref) => ref === "" };
-	const anyActor = mkActor({}, { spellbook: anyBook });
-	assert.equal(handlers.haveanyspells(anyActor, trig({})), 1, "path works when book reports any");
 	// HasInnateAbility is GameScript::HaveSpell (GameScript.cpp:187: "these must be the same"),
 	// so it reads the SENDER's spellbook — NOT the trigger's object parameter —
 	// and honours LastMarkedSpell. Triggers.cpp:1260's HasInnateAbility is never registered.
 	const target = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
 	const r = rt({ target });
-	actor.objects.LastMarkedSpell = 3101; // the shared guard is open
 	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPIN101" }), r), 1);
 	assert.equal(handlers.hasinnateability(actor, trig({ int0Parameter: 3101 }), r), 1);
 	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPWI999" }), r), 0);
 	// the object parameter is ignored: an actor without any spell still answers 0
 	const bare = mkActor({}, { spellbook: { haveSpell: () => false, haveSpellById: () => false } });
-	bare.objects.LastMarkedSpell = 1;
 	assert.equal(handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), r), 0);
 	// …even when the trigger NAMES a different actor that does know the spell: HaveSpell reads the
 	// Sender (Triggers.cpp:1274–1291), not GetScriptableFromObject (:1262 is HasInnateAbility, which
@@ -1466,7 +1455,6 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 		{},
 		{ spellbook: { haveSpell: () => true, haveSpellById: () => true } },
 	);
-	senderKnows.objects.LastMarkedSpell = 1; // open the shared guard (:1281–1283)
 	const targetBare = mkActor(
 		{},
 		{ spellbook: { haveSpell: () => false, haveSpellById: () => false } },
@@ -1480,9 +1468,10 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 		1,
 		"and a sender that knows the spell answers 1 whatever the object is",
 	);
-	// and the shared LastMarkedSpell gate applies to it too (:1281–1283)
-	const gated = mkActor({}, { spellbook: book });
-	assert.equal(handlers.hasinnateability(gated, trig({ resref0Parameter: "SPIN101" }), r), 0);
+	// a name needs no marked spell; only a trigger without any spell asks for it
+	const unmarked = mkActor({}, { spellbook: book });
+	assert.equal(handlers.hasinnateability(unmarked, trig({ resref0Parameter: "SPIN101" }), r), 1);
+	assert.equal(handlers.hasinnateability(unmarked, trig({}), r), 0);
 	// KnowSpell
 	assert.equal(handlers.knowspell(actor, trig({ resref0Parameter: "SPWI112" })), 1);
 	assert.equal(handlers.knowspell(actor, trig({ int0Parameter: 2112 })), 1);
@@ -1503,7 +1492,8 @@ test("spell aliases use the spellbook's numeric lookup and keep known and memori
 0x4003 HaveKnownSpell(I:Spell*)
 0x4004 HaveKnownSpellRES(S:Spell*)
 0x4005 HaveSpellParty(I:Spell*)
-0x4006 HasInnateAbility(O:Object*,I:Spell*)`,
+0x4006 HasInnateAbility(O:Object*,I:Spell*)
+0x4007 HaveAnySpells()`,
 		{ game },
 	);
 	const actor = mkActor();
@@ -1518,7 +1508,9 @@ test("spell aliases use the spellbook's numeric lookup and keep known and memori
 	const evaluate = (text) => runtime.evaluateString(actor, text);
 	assert.equal(evaluate("HaveSpell(2112)"), 1);
 	assert.equal(evaluate("HaveSpell(1112)"), 0, "same suffix in the wrong book");
-	assert.equal(evaluate('HaveSpellRES("othr112")'), 0, "marked-spell guard also gates ResRefs");
+	assert.equal(evaluate('HaveSpellRES("othr112")'), 1, "no marked spell is needed (HAVESPELL-1)");
+	assert.equal(evaluate("HaveSpell(0)"), 0, "without a name or number it asks for the marked one");
+	assert.equal(evaluate("HaveAnySpells()"), 1);
 	actor.objects.LastMarkedSpell = 2112;
 	assert.equal(evaluate('HaveSpellRES("othr112")'), 1);
 	assert.equal(evaluate("HaveSpell(0)"), 1);
@@ -1529,6 +1521,7 @@ test("spell aliases use the spellbook's numeric lookup and keep known and memori
 
 	page.memorizedSpells[0].Flags = 0;
 	assert.equal(evaluate('HaveSpellRES("othr112")'), 0);
+	assert.equal(evaluate("HaveAnySpells()"), 0, "a spell that was cast is gone until the next rest");
 	assert.equal(evaluate("HaveSpellParty(2112)"), 0);
 	assert.equal(evaluate("HaveKnownSpell(2112)"), 1);
 	assert.equal(evaluate('HaveKnownSpellRES("othr112")'), 1);

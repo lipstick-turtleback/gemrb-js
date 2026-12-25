@@ -3,10 +3,11 @@
 // completion" — the two interruption limbs and the repeated-rest accounting. Oracle:
 // Game::RestPartyInternal's hoursLeft block (Game.cpp:1859–1872), the recovery loop
 // (Game.cpp:1877–1905), and RestParty's repeat loop and display (Game.cpp:1927–1954).
-// Port: core/Game.js:821–867 (private pass) and :948–983 (wrapper).
+// Port: core/Game.js:806–852 (private pass) and :948–983 (wrapper).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "../../../packages/engine/src/core/Game.js";
+import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
 import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
 import { AREA_TYPE } from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
 
@@ -44,13 +45,17 @@ function fixture({ left = 8, hp = 0, dictionary = 0, castAnswers = [], dream = -
 		checkRestInterruptsAndPassTime: () => left,
 		partyRested: () => calls.push("map:partyrested"),
 	};
+	let missing = castAnswers.length; // hit points; every rest gives one back
 	const pc = {
 		Pos: { x: 1, y: 1 },
 		getCurrentArea: () => map,
-		getStat: () => 0,
+		getStat: (stat) => (stat === IE.IE_MAXHITPOINTS ? missing : 0),
 		clearPath: () => calls.push("clearPath"),
 		setModal: () => calls.push("setModal"),
-		heal: (amount) => calls.push(["heal", amount]),
+		heal: (amount) => {
+			missing--;
+			calls.push(["heal", amount]);
+		},
 		rest: (hours) => calls.push(["rest", hours]),
 		partyRested: () => calls.push("partyRested"),
 	};

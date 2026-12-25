@@ -420,7 +420,7 @@ docs                     engine docs (mechanics, decisions, ledgers; archive/ ho
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
-_release_pictures_       expected drawings of 152 set-up moments (`npm run release:check`)
+_release_pictures_       expected drawings of 154 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -470,7 +470,7 @@ look for X". The ones to know by heart:
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 37 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
-| [`release-check.md`](docs/engine/verification/release-check.md)                       | 152 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`                                         |
+| [`release-check.md`](docs/engine/verification/release-check.md)                       | 154 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`                                         |
 | [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |

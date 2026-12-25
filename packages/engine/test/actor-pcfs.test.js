@@ -88,6 +88,9 @@ test("pcf_intoxication caps by intoxcon.2da and rate-limits rises (Actor.cpp:147
 	assert.equal(a.BaseStats[IE.IE_INTOXICATION], 50, "capped");
 	pcf_intoxication(a, 50, 10);
 	assert.equal(a.BaseStats[IE.IE_INTOXICATION], 10, "curing is not rate-limited");
+	pcf_intoxication(a, 10, -15);
+	assert.equal(a.BaseStats[IE.IE_INTOXICATION], 0, "sober is the end of it (SOBER-1)");
+	assert.equal(a.Modified[IE.IE_INTOXICATION], 0);
 });
 
 test("pcf_gold pools party gold unless used as a library (Actor.cpp:1277–1287)", () => {

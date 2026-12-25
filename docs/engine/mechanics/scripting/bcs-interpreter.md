@@ -381,7 +381,7 @@ families the host.
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
   (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
-  (`StatTriggerLinks.js:1538–1551` for `HPPercent`). Pinned in
+  (`StatTriggerLinks.js:1544–1557` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
   empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
   10 % HP answers 0 for the missing name and 1 for the empty one.
@@ -419,7 +419,7 @@ activation laws out of GemRB produced the map-level spec
   (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. So the unit is a 16×12 px
   tile, not a pixel: `Range(4)` reaches five tiles (80 px on x, 60 px on y) and
   `Range(0)` still accepts a target one tile out, because the bound is 1. Port:
-  `core/GameScript/StatTriggerLinks.js:682–718`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
+  `core/GameScript/StatTriggerLinks.js:683–719`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
   The retired sim used Manhattan px and always-≤; the law replaced both (this
   alone kills the phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3285`) rides `GemRB::Schedule(mask,
@@ -763,10 +763,9 @@ pair releases below 40 + 24 = **64 px center gap**. `Interrupt()` clears
 
 - `PartyHasItem` (masked 66, `Triggers.cpp:1217–1229`) queries party
   inventories. `GetPartySize(true)` counts members without `STATE_DEAD`
-  (`Game.cpp:145–150/510–522`). `GetPC(i, true)` decrements the index even
-  for a dead member (`Game.cpp:222–236`). The scan therefore visits the
-  first _living-count_ physical party slots and skips dead occupants.
-  A dead member before the end of the scan can hide a later living member.
+  (`Game.cpp:145–150/510–522`), and so does `GetPC(i, true)`, so every living
+  member is searched. Until upstream `b005405cc` a dead member hid the last living
+  one ([LIVING-1](../world/party-rest.md#roster-indexing)).
 
 - `HasItem` (97, `Triggers.cpp:1045–1081`) accepts actors and containers.
   Its empty resref selects the `HasItemType` ITM-flag branch, which is
@@ -1384,13 +1383,17 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   (GameScript.cpp:320–322/384–386, Triggers.cpp:2481–2500).
 - `HaveKnownSpell` and `HaveKnownSpellRES` dispatch `KnowSpell` and
   inspect known spells. `HaveSpellRES` dispatches `HaveSpell` and
-  checks usable memorization. The `int0 == 0 && LastMarkedSpell == 0`
-  guard runs before the ResRef branch. Numeric spells go through the
+  checks usable memorization. A name is looked up first; only without one do the
+  number and then `LastMarkedSpell` count. Numeric spells go through the
   spellbook's ID overload, which selects the book type and compares
   the numeric suffix. ResRef operands compare case-insensitively.
-  `HaveAnySpells` calls the empty ResRef overload, whose body still
-  requires an exact ResRef match (GameScript.cpp:201–205,
-  Triggers.cpp:1260–1339, Spellbook.cpp:144–184/217–301).
+  `HaveAnySpells` counts the memorized spells of every book that are not yet cast
+  (GameScript.cpp:201–205, Triggers.cpp:1260–1339, Spellbook.cpp:144–184/217–301).
+  Before upstream `798691ec0` and `df8fd3bdd`, `HaveSpellRES` was true only for a
+  creature with a marked spell and `HaveAnySpells` never (HAVESPELL-1). BG2:EE
+  asks by name 156 times, in 30 scripts.
+- `Myself` always finds the creature, invisible or not (upstream `6ec14ad38`).
+  Before, `See(NearestEnemyOf(Myself))` failed for an invisible caster (MYSELF-1).
 - `AssaltedBy` is the PST name for `AttackedBy` and shares its queued
   event filter and last-marked update. `Help` matches a queued help
   event and marks the resolved requester when the sender is an actor.

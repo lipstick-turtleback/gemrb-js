@@ -51,17 +51,35 @@ const GENDER = [click("GENDER"), click(1, 3), click(1, 0), play(200)];
 const PORTRAIT = [click(11, 0), play(200)];
 const RACE = [...clicks("RACE", "HALF-ELF", "DONE"), play(200)];
 const CLASS = [...clicks("CLASS", "MAGE"), play(200)];
-const THIEF = [
+/** From the first window of character creation to the page of a class's skills or weapons. */
+const newcomer = (name) => [
 	...GENDER,
 	...PORTRAIT,
 	...RACE,
-	...clicks("CLASS", "THIEF", "THIEF", "DONE"),
+	...clicks("CLASS", name, name, "DONE"),
 	play(200),
 	...clicks("ALIGNMENT", "TRUE NEUTRAL", "DONE"),
 	play(200),
 	...clicks("ABILITIES", "DONE"),
 	play(200),
 	click("SKILLS"),
+];
+/** A human of the best abilities, bound to no alignment, may take any second class. */
+const DUAL_CLASS = [
+	{
+		run: (g) => {
+			const nature = [
+				[231, 1],
+				[217, 0x22],
+			];
+			const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]);
+			for (const [stat, value] of [...nature, ...best]) g.pcs[0].setBase(stat, value);
+		},
+	},
+	key("r"),
+	play(300),
+	click("DUAL-CLASS"),
+	play(300),
 ];
 const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];
@@ -128,7 +146,16 @@ const WINDOWS = [
 		...CLASS,
 		...settle(),
 	]),
-	w("create-skills", "The skills of a thief", null, [...NEW_GAME, ...THIEF, ...settle()]),
+	w("create-skills", "The skills of a thief", null, [
+		...NEW_GAME,
+		...newcomer("THIEF"),
+		...settle(),
+	]),
+	w("create-proficiencies", "The weapons of a fighter", null, [
+		...NEW_GAME,
+		...newcomer("FIGHTER"),
+		...settle(),
+	]),
 	w("record", "Character record", "companions", [key("r"), ...settle()]),
 	w("record-mage", "The record of a mage", "companions", [select(4), key("r"), ...settle()]),
 	w("record-information", "What a character has done", "companions", [
@@ -180,17 +207,12 @@ const WINDOWS = [
 		click("REFORM PARTY"),
 		...settle(),
 	]),
-	w("dual-class", "A human may take a second class", "level-up", [
-		{
-			run: (g) => {
-				const human = [231, 1];
-				const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]);
-				for (const [stat, value] of [human, ...best]) g.pcs[0].setBase(stat, value);
-			},
-		},
-		key("r"),
-		play(300),
-		click("DUAL-CLASS"),
+	w("dual-class", "A human may take a second class", "level-up", [...DUAL_CLASS, ...settle()]),
+	w("dual-class-proficiencies", "The weapons of the second class", "level-up", [
+		...DUAL_CLASS,
+		...clicks("CLASS", "THIEF", "DONE"),
+		play(200),
+		click(5, 4),
 		...settle(),
 	]),
 	w("level-up", "A level gained: points to spend", "level-up", [

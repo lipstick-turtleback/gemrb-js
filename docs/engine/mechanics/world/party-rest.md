@@ -56,7 +56,7 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
   feature, not a port regression — do not "fix" it against the oracle.
 
 The port adds one guard upstream does not have: when the leader has no current area it denies
-MayNotRest (`core/Game.js:854–856`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
+MayNotRest (`core/Game.js:839–841`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
 [`party-rest.area.test.js`](../../../tests/world/party-rest.area.test.js) pins the three fields,
 both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
 the outdoor early return skips that scan entirely).
@@ -72,7 +72,7 @@ were consumed, the pass bails before touching anyone (`Game.cpp:1869–1871`): a
 rest restores **nothing** — no `ClearPath`, no `Heal`, no `Rest`, no `PartyRested`, no
 `CastOnRest`, and `RestParty` returns before the dream, movie, healing summary, `PartyRested` and
 the HOUR token. The port's private pass returns `{slept: 0}` before its loop
-(`core/Game.js:877–878`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
+(`core/Game.js:862–863`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
 rest is the opposite arm: it heals `max(1, trunc(hp × slept / H))` (zero HP keeps its full-heal
 meaning), calls `Rest(slept)` so detox and item recharge follow the partial rules, suppresses the
 repeat, emits no `PartyRested`, and also returns without presentation
@@ -84,35 +84,28 @@ Run CastOnRest once, directly after the first processed index's heal and **befor
 
 ### Roster indexing
 
-GetPartySize(true) counts actors without STATE_DEAD. GetPC(i, true) still addresses original position i and returns null for a dead occupant. FindPC(k) searches InParty for party ID k. Do not silently substitute a dense living roster for all three.
+GetPartySize(true) counts actors without STATE_DEAD, and GetPC(i, true) returns the i-th of them, so a loop
+over both meets every living member (LIVING-1, upstream `b005405cc`). FindPC(k) searches InParty for party ID k.
+Until December 2026 upstream let the dead take up an index in GetPC(i, true): the last living members
+did not rest, and both the recovery loop (`Game.cpp:1880–1881`) and the pre-rest script loop
+(`GUIScript.cpp:11557–11558`) could dereference null (REST-1). The port had copied that, with a null check.
 
-The C++ recovery loop dereferences the returned actor without a null check (`Game.cpp:1880–1881` reaches `tar->ClearPath()` straight after `GetPC(i, true)`). Behavior for a dead slot inside the visited prefix is unsafe. The pre-rest script loop has the same shape (`GUIScript.cpp:11557–11558` calls `tar->GetScriptName()` on the result), so upstream is unsafe there too. The [port](../../../../packages/engine/src/core/Game.js) skips nulls, and only calls CastOnRest when processing index count − 1. Its [pre-rest script loop](../../../../packages/engine/src/plugins/GUIScript/GUIScript.js) walks the entire roster with the living filter. These are observed JS traces for three slots under NoCheck, dream −1, HP 1, with all script rows supplied. The pre-rest script call was tested separately.
+| Dead slot | Slots visited in order, in both loops |
+| --------- | ------------------------------------- |
+| none      | 2, 1, 0                               |
+| 0         | 2, 1                                  |
+| 1         | 2, 0                                  |
+| 2         | 1, 0                                  |
 
-| Dead slot | Indices healed in order | Pre-rest script indices |
-| --------- | ----------------------- | ----------------------- |
-| none      | 2, 1, 0                 | 2, 1, 0                 |
-| 0         | 1                       | 2, 1                    |
-| 1         | 0                       | 2, 0                    |
-| 2         | 1, 0                    | 1, 0                    |
-
-The third column is the law the two share. `GetPartySize(true)` bounds upstream's
-loop while `GetPC(i, true)` indexes the original array, so the loop is defined
-only when the visited prefix holds no dead slot; there the visited set is exactly
-the living PCs, which is what the port's whole-roster walk visits. With a dead
-slot inside the prefix upstream dereferences null (`GUIScript.cpp:11557–11558`
-calls `tar->GetScriptName()` on the result), and the port skips the null instead
-of inventing a set for undefined input. REST-1 in the
-[ledger](../../found-issues.md) records that as a documented divergence. The
-[roster test](../../../tests/world/party-rest.roster.test.js) pins all four
-placements, the equality with upstream's walk on the two defined ones (no dead
-slot, dead slot 2) and the null on the other two. The
-[main test](../../../tests/world/party-rest.test.js) pins the `DREAM_SCRIPT_FILE`
-/ `25DREAM_SCRIPT_FILE` selection, the `*` and `NONE` skips and the backwards
-walk.
+CastOnRest runs for the first of them. The [roster test](../../../tests/world/party-rest.roster.test.js) pins the
+scripts and the [main test](../../../tests/world/party-rest.test.js) the recovery, as well as the
+`DREAM_SCRIPT_FILE` / `25DREAM_SCRIPT_FILE` selection, the `*` and `NONE` skips and the backwards walk.
 
 ### Actor recovery arithmetic
 
 For 1 through 7 hours keep fatigue and fatigue timestamps. Without intoxcon.2da subtract 25 × hours from base intoxication using the additive stat operation. With the table, use the actor's current Constitution as decimal row label and RECOVERY_RATE as column. Set rate to min(100, cell) and subtract trunc(hours × hour_sec / rate). GemRB sets hour_sec to 300. The upstream division has no zero guard. The JS path uses the 25-per-hour fallback for nonpositive rates (**PRST-6**): a rate of 0 would divide by zero upstream and a negative rate would _raise_ intoxication. The [detox test](../../../tests/world/party-rest.intox.test.js) pins rate 12 (25 per hour), rate 40 (7), the 100 clamp, the missing-table fallback, the unsigned wrap of a detox larger than the pool, and a canary for the nonpositive-rate branch that has to flip if the guard is ever removed.
+
+Intoxication stops at zero (SOBER-1, upstream `a614007a1`). The unsigned sum used to wrap, and sobering up made the character fully drunk.
 
 For eight or more hours set lastRested and lastFatigueCheck to current GameTime, clear base fatigue and intoxication, recharge items with argument zero and charge the full spellbook. Both paths reset the comment timer.
 
@@ -130,12 +123,20 @@ every one. All four are read back by
 
 GemRB `core/GameData.h:47–62,208`, `core/GameData.cpp:724–746`, `core/Game.cpp:39–65,2014–2134`. The special-spell cache uses splspec.2da row names as spell references and columns 0, 1 and 2 as flags, amount and bonus limit. CastOnRest reads the cache. An empty list returns false. The preference Heal Party on Rest controls repetition in the caller. The selection pass itself is reached before that decision.
 
-1. For party IDs 1 through living count, append each FindPC hit with signed deficit = modified maximum HP − modified current HP. Sort ascending by deficit. Negative values are allowed. The upstream code assumes at least one target. The port returns false for an empty list.
+1. For every living member append the signed deficit = modified maximum HP − modified current HP. Sort ascending by deficit. Negative values are allowed. The upstream code assumes at least one target. The port returns false for an empty list.
 2. Visit special rows backwards and ignore rows without Rest (8). For each row visit caster indices backwards using GetPC(i, true). Estimate healing as amount plus min(any active caster level, bonus limit) when the limit is positive. Otherwise use amount. This estimate guides selection independently of actual delayed spell effects.
 3. For Rest plus HealAll (24), while the caster has the spell and the largest deficit is positive, cast on the caster with level 0, keep stance and deplete enabled. Subtract the estimate from **every** target on each cast. Re-sort after the caster. The port also bounds this loop by the initial sum of copies across book types to handle a cast service that fails to consume spells.
 4. For other Rest rows require HaveSpell. Scan book types from zero and stop at the first positive CountSpells(ref, type, 0). Store caster, reference, copy count and estimate. Positive estimates go to the healing list, the rest to a separate list.
 5. Sort healing resources by estimated amount ascending. While the largest deficit is positive and resources remain, cast the strongest available spell on the most injured target. Decrement copies and subtract the estimate even though the cast operation has no success return. Re-sort targets, popping depleted resources. Equal deficits or estimates have no explicit secondary ordering in the C++ comparators.
 6. Consume nonhealing resources from the back. Start at target index zero of the sorted list, advance one per cast and wrap. Finally return whether the largest estimated deficit is still positive.
+
+**At once, for a rest until healed (RESTDEAD-1, upstream `f58734dea`).** When the rest may be repeated, delayed spells and
+estimates don't do: the party would sleep on although it is healed, or wait for ever for a member who is dead. Then each
+healing spell is depleted and applied before the next is chosen, at the caster's level for it, and the hit points
+really missing count. A spell for everybody that helped nobody is not cast again that night. For the most injured member the
+strongest spell is tried first, then weaker ones until one helps; if none does, the others get their turn.
+Members are measured again after every cast, because some spells heal their caster. The "healed" lines are kept quiet.
+In an ordinary rest nothing of this applies.
 
 **Worked trace.** Start with deficits A = 19, B = 10, C = 1. C has one group spell with amount 4, limit 12 and level 2, one single-target heal of 12 and one of 6. The group spell targets C and leaves deficits 13, 4, −5. The strongest single spell goes to A, leaving 1, 4, −5. The last goes to B, leaving 1, −2, −5. The repeat request is true even if a later actor's base heal closes that final point. This trace was replayed against [Rest.js](../../../../packages/engine/src/core/Rest.js).
 
@@ -147,10 +148,9 @@ GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs. **Both summaries go through the `ieStrRef` overload** — `DisplayString(GetStringReference(idx), WHITE, STRING_FLAGS::NONE)` (`Game.cpp:1937–1938`, `:1952–1953`) — whose INVALID guard (`DisplayMessage.cpp:203`) drops the line. BG2:EE's `strings.2da` stores HEALING_REST and HEALING_REST_FULL (rows 193/194) as `-1`, so **a BG2:EE rest prints no healing summary at all**; classic profiles ship the strings and do print it. Using the HCStrings overload (`DisplayConstantString`) instead prints an empty line _and_ adds the SOUND flag there, which is what this port did until **R-02** (r2099); [the rest-message test](../../../../packages/engine/test/r2099-rest-healing-message.test.js) pins the INVALID drop, the absence of the sound flag, and the classic preservation case. The guard itself is **unsigned**: a `strings.2da` cell arrives through `Table.queryFieldAsStrRef` `= queryFieldUnsigned` (`TableMgr.h:72–77`) as `4294967295`, so a `=== -1` test never fires and the blank line returns — that was **REST30-1** (r2121), fixed by `isInvalidStrRef` (`core/DisplayMessage.js`) behind all four guards and pinned against a `-1`-answering table. The repeat passes read a private `#restHealOnly` flag instead of setting the `Heal Party on Rest` dictionary value to 99 as `Game.cpp:1945,1948` does; the only oracle reader of that value is `AdvanceTime`'s `healOnly` (`Game.cpp:1438`), which the flag reproduces, and nothing else reads it mid-rest, so the difference is unobservable and deliberate (**REST30-3**).
 2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
-   during those extra passes (`core/Game.js:1035–1041`, `:1074–1075`); it is **not** a pass bound. Neither
-   the oracle nor the port counts repeats: the loop ends only when `CastOnRest` answers false, so a
-   script that keeps answering true with unmet need never terminates — a termination risk in this
-   source loop, inherited by the port verbatim. The
+   during those extra passes (`core/Game.js:1022–1039`, `:1078–1079`); it is **not** a pass bound. The
+   loop ends when `CastOnRest` answers false. Port addition: it also ends, with a line in the log, after a
+   night that leaves the living no better off than before, which would repeat for ever. The
    [interrupt test](../../../tests/world/party-rest.interrupt.test.js) runs three extra passes and
    observes 24 displayed hours, four `advanceTime` calls and no cap, plus the rule that a first pass
    needing no repeat prints neither healing summary.
