@@ -343,6 +343,7 @@ last one that looks back at five of them. Without it, **Finer windows** enlarges
   button of any size (owner request 2026-12-25). In BG2:EE these are BAMs; its 196 PLT files are empty.
 - The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
   one by one, they left a step in the shading where they meet, across a shield for example.
+- Items in their slots have no dark line as the figure has. It was tried: on the nearly black slots it does not show, and thin shafts and hilts lose width.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
   (85 to 100 ms). None of it holds up the game for more than 4 ms, so there is no separate worker.
 - Its results match the original program's to 1 of 255.
