@@ -193,10 +193,10 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5745`, `boot.js:5934`,
-`boot.js:7012`, `boot.js:7497`). The host supplies the factory: `apps/game/main.js:598` passes
+`boot.js:7012`, `boot.js:7497`). The host supplies the factory: `apps/game/main.js:600` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:144`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
-(`platform-web/src/video.js:117–152`) which extends the ported `MoviePlayer` — so `isPlaying`,
+(`platform-web/src/video.js:125–160`) which extends the ported `MoviePlayer` — so `isPlaying`,
 `Stop`'s fade reset and the `'s'`-toggles-subtitles/any-other-key-stops controls law stay the
 engine's — and takes its decode loop from an `HTMLVideoElement` playing the WebM. That
 is the same split upstream has for `.wbm`: `VLCPlayer` decodes through libVLC, a native library

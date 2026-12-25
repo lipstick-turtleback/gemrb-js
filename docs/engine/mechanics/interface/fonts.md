@@ -357,6 +357,10 @@ sheet beside each atlas page and offers it once through `video.setDensePixels`; 
 [SDL proxy](../runtime/sdl-compatibility.md#pixel-density) draws from it while the switch is on. Classic BAM fonts are
 bitmaps and have no such letters.
 
+**On a plain screen without a filter** the doubled picture has to be shrunk again. The page showed it with hard pixels, which skips every
+second row, and a one-row stroke could be the row that was skipped: "Hit Points" lost the crossbar of its H. A canvas with more
+pixels than the screen shows is shrunk smoothly now (`fitCanvasToStage`, SHARPSHRINK-1); enlarged pixels stay hard.
+
 A word gap is never narrower than the font's own space. Port deviation (rule 25; WORDGAP-1): upstream
 takes a quarter of the font's height (`TTFFont.cpp:187`), which ran words together in some faces.
 
