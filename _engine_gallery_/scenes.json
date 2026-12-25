@@ -188,6 +188,81 @@
 			]
 		},
 		{
+			"id": "saradush-meteor-swarm",
+			"group": "Combat",
+			"title": "A Meteor Swarm falls on the siege of Saradush",
+			"scenario": "tob-saradush",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"act": {
+						"by": 4,
+						"do": "ReallyForceSpell([EVILCUTOFF],WIZARD_METEOR_SWARM)",
+						"now": true
+					}
+				},
+				{
+					"wait": 1500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "firkraag-in-an-ice-storm",
+			"group": "Combat",
+			"title": "Firkraag fights: an Ice Storm, a wizard's wards and a dragon's magic",
+			"scenario": "red-dragon",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"hush": true
+				},
+				{
+					"act": {
+						"by": "firkra02",
+						"do": "Enemy()"
+					}
+				},
+				{
+					"act": {
+						"by": 4,
+						"do": "ForceSpell(\"firkra02\",WIZARD_ICE_STORM)"
+					}
+				},
+				{
+					"center": [130, -190]
+				},
+				{
+					"wait": 2600
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
 			"id": "character-record",
 			"group": "Windows",
 			"title": "Character record",
@@ -595,6 +670,39 @@
 				}
 			],
 			"opensWithText": true
+		},
+		{
+			"id": "suldanessellar",
+			"group": "Places",
+			"title": "Suldanessellar, the elven city in the trees",
+			"scenario": "suldanessellar",
+			"opensWithText": true,
+			"steps": [
+				{
+					"key": "Escape"
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"close": true
+				},
+				{
+					"wait": 3500
+				},
+				{
+					"hush": true
+				},
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				}
+			]
 		},
 		{
 			"id": "tree-of-life",
