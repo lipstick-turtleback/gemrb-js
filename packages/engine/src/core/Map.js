@@ -2836,16 +2836,19 @@ export class AreaMap extends Scriptable {
 		vd.popDrawingBuffer();
 	}
 
-	/** DrawOverheadText (Map.cpp:1183–1201) — engine-side, painted by OverHeadText. */
+	/** DrawOverheadText (Map.cpp:1183–1201) — engine-side, painted by OverHeadText. The texts of one frame share a list
+	 * of the places they take, so that none covers another (OVERHEAD-1). */
 	drawOverheadText() {
 		const tileMap = this.tileMap;
+		const taken = [];
 		for (const owner of [
 			...(tileMap?.getInfoPoints?.() ?? []),
 			...(tileMap?.getContainers?.() ?? []),
 			...(tileMap?.getDoors?.() ?? []),
-			...this.actors.toReversed(), // Map.cpp:1197–1199 count-- walks in reverse
+			// Map.cpp:1197–1199 count-- walks in reverse. Here whoever stands lower comes first, and keeps the place.
+			...this.actors.toReversed().sort((a, b) => (b.Pos?.y ?? 0) - (a.Pos?.y ?? 0)),
 		]) {
-			owner.overHead?.draw();
+			owner.overHead?.draw(taken);
 		}
 	}
 

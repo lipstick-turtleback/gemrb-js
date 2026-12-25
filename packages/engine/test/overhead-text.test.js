@@ -203,6 +203,37 @@ test("EE rules draw the translucent contrast background (:179–193)", () => {
 	assert.equal(s.prints.length, 1);
 });
 
+test("OVERHEAD-1: a text goes up until it covers no other, and stays when that is too far", () => {
+	const s = svc({ gameTime: 10, features: [GFFlags.HAS_EE_EFFECTS] });
+	const taken = [];
+	const place = (text, x, y) => {
+		const o = owner(ST_ACTOR, 2);
+		o.Pos = new Point(x, y);
+		const oh = new OverHeadText(o, s);
+		oh.setText(text);
+		oh.draw(taken);
+		return [s.rects.at(-1).rgn, s.prints.at(-1).rgn];
+	};
+	const [first, print] = place("Harrold", 500, 400);
+	const pad = print.y - first.y;
+	const [second, words] = place("Mrs. Harrold", 520, 395);
+	assert.equal(second.y + second.h, first.y, "just above the other");
+	assert.equal(words.y - second.y, pad, "the words go with their background");
+	const [third] = place("Moose", 510, 398);
+	assert.equal(third.y + third.h, second.y, "above both");
+	const [apart] = place("Pip", 700, 400);
+	assert.equal(apart.y, first.y, "nobody is there");
+	const [fourth] = place("Aelis", 505, 400);
+	assert.equal(fourth.y, first.y - 3 * first.h, "the last place that still belongs to its owner");
+	const [fifth] = place("Selune", 505, 400);
+	assert.equal(fifth.y, first.y, "no place nearby");
+	const classic = svc({ gameTime: 10 });
+	const plain = new OverHeadText(owner(ST_ACTOR), classic);
+	plain.setText("a");
+	plain.draw(taken);
+	assert.equal(classic.prints[0].rgn.y, 6, "without a background it stays as upstream");
+});
+
 test("rapid fade-out dims the text alpha (:162–167)", () => {
 	const s = svc({ gameTime: 5990 });
 	const oh = new OverHeadText(owner(ST_ACTOR, 1), s);

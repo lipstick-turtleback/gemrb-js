@@ -290,6 +290,9 @@ retired (`apps/game/main.js:1908–1910`). Tab's HP-ratio/name fill is
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and
 fades near the end of its six-second display (`OverHeadText.cpp:131–166`).
+Port deviation (rule 25; OVERHEAD-1): in the EE games, whose texts have a background, a text that would cover another moves up
+until it is just above it. Whoever stands lower on the screen keeps the place. After 60 pixels it stays where upstream has it, because
+a text that far from its owner would seem to belong to someone else. Upstream draws two neighbors' names over each other.
 On the web host the letters are those of the dialog window, by the owner's choice
 ([fonts](../interface/fonts.md)).
 There is no damage floater: upstream has no such mechanism (the `FLOAT_TXT_*`

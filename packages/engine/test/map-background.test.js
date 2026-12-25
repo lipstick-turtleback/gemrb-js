@@ -34,4 +34,13 @@ test("DrawOverheadText walks every owner in upstream order (:1183–1201)", () =
 		["ip", "cont", "door", "a1", "a0"],
 		"actors walk in reverse (:1197–1199)",
 	);
+	const lists = [];
+	const at = (y) => ({ Pos: { x: 0, y }, overHead: { draw: (taken) => lists.push([y, taken]) } });
+	AreaMap.prototype.drawOverheadText.call({ actors: [at(10), at(30), at(20)] });
+	assert.deepEqual(
+		lists.map(([y]) => y),
+		[30, 20, 10],
+		"the lower one keeps its place (OVERHEAD-1)",
+	);
+	assert.ok(lists.every(([, taken]) => taken === lists[0][1]));
 });
