@@ -573,3 +573,10 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Looking up one file name built a list of its whole folder, several times over. The browser hosts now answer from the map they already have ([search order](mechanics/resources/resource-search.md)).
   - An outline takes half the time, bit for bit the same: distances come from a table, and `enlarge` passes over pixels no rule can change. Three times as many are kept.
   - WebAssembly was considered (owner's question) and left out: enlarging runs on the graphics card, and what is left waits for files.
+- **2026-12-25: the gallery shows a first visit.** Owner request: the release pictures are the engine alone, pixel for pixel, while the gallery
+  and the README show what a new player sees. `scenes.json` therefore starts from the page's own defaults (Snapdragon GSR, Anime4K windows,
+  creatures and icons, outlines, grain, no foot circles); a scene names only what it compares. All 40 pictures were retaken. The README shows two
+  switches close up (`gallery-switches.webp`).
+- **2026-12-25: Snapdragon GSR stays the default, not FSR.** Both were compared on one frozen fight at 4K, on a laptop and at Full HD: with
+  text, windows and creatures already doubled, the filter only touches the ground, and there FSR draws bright rims on the stones. GSR was also
+  closer to the art (28.52 against 26.44 dB) and takes 3.5 ms instead of 4.9 ms.

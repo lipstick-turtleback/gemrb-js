@@ -2,10 +2,14 @@
 	"defaults": {
 		"window": [3840, 2160],
 		"width": 2560,
-		"shader": "fsr",
+		"shader": "gsr",
 		"params": {
 			"density": "2",
-			"fineart": "1"
+			"fineart": "1",
+			"fineicons": "1",
+			"outline": "1",
+			"circles": "0",
+			"grain": "1"
 		}
 	},
 	"scenes": [
@@ -638,15 +642,33 @@
 			"group": "Edges and light",
 			"title": "The party at 200% zoom with doors highlighted, without sharp lines",
 			"scenario": "promenade-day",
-			"params": { "density": "1" },
+			"params": {
+				"density": "1"
+			},
 			"steps": [
-				{ "explore": true },
-				{ "set": { "zoom": "200" } },
-				{ "click": [1329, 647] },
-				{ "center": [0, 0] },
-				{ "mouse": [1272, 745] },
-				{ "wait": 2500 },
-				{ "hold": true }
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "200"
+					}
+				},
+				{
+					"click": [1329, 647]
+				},
+				{
+					"center": [0, 0]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"hold": true
+				}
 			]
 		},
 		{
@@ -655,15 +677,33 @@
 			"group": "Edges and light",
 			"title": "The same with sharp text and lines",
 			"scenario": "promenade-day",
-			"params": { "density": "2", "fineart": "1" },
+			"params": {
+				"density": "2"
+			},
 			"steps": [
-				{ "explore": true },
-				{ "set": { "zoom": "200" } },
-				{ "click": [1329, 647] },
-				{ "center": [0, 0] },
-				{ "mouse": [1272, 745] },
-				{ "wait": 2500 },
-				{ "hold": true }
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "200"
+					}
+				},
+				{
+					"click": [1329, 647]
+				},
+				{
+					"center": [0, 0]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 2500
+				},
+				{
+					"hold": true
+				}
 			]
 		},
 		{
@@ -707,7 +747,15 @@
 						"outlines": true
 					}
 				}
-			]
+			],
+			"params": {
+				"density": "2",
+				"fineart": "1",
+				"fineicons": "1",
+				"outline": "0",
+				"circles": "0",
+				"grain": "1"
+			}
 		},
 		{
 			"id": "glow-on",
@@ -750,7 +798,15 @@
 				{
 					"reveal": true
 				}
-			]
+			],
+			"params": {
+				"density": "2",
+				"fineart": "1",
+				"fineicons": "1",
+				"outline": "1",
+				"circles": "1",
+				"grain": "1"
+			}
 		},
 		{
 			"id": "dragon-then",
@@ -781,7 +837,7 @@
 		{
 			"id": "dragon-now",
 			"group": "Then and now",
-			"title": "A conversation at 4K, with everything switched on",
+			"title": "A conversation at 4K, as on a first visit",
 			"scenario": "red-dragon",
 			"steps": [
 				{
@@ -797,14 +853,6 @@
 					"wait": 2500
 				}
 			],
-			"window": [3840, 2160],
-			"shader": "fsr",
-			"params": {
-				"density": "2",
-				"fineart": "1",
-				"outline": "1",
-				"circles": "0"
-			},
 			"width": 3840
 		},
 		{
@@ -833,7 +881,7 @@
 		{
 			"id": "record-now",
 			"group": "Then and now",
-			"title": "The character record at 4K, with everything switched on",
+			"title": "The character record at 4K, as on a first visit",
 			"scenario": "companions",
 			"steps": [
 				{
@@ -846,14 +894,6 @@
 					"wait": 800
 				}
 			],
-			"window": [3840, 2160],
-			"shader": "fsr",
-			"params": {
-				"density": "2",
-				"fineart": "1",
-				"outline": "1",
-				"circles": "0"
-			},
 			"width": 3840
 		}
 	],
@@ -872,7 +912,12 @@
 				"seconds": 10,
 				"steps": []
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "firkraag-talk",
@@ -901,7 +946,12 @@
 					}
 				]
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "beholder-fight",
@@ -923,7 +973,12 @@
 				"seconds": 10,
 				"steps": []
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "sewer-fight",
@@ -945,7 +1000,12 @@
 				"seconds": 10,
 				"steps": []
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "docks-night-walk",
@@ -977,7 +1037,12 @@
 					}
 				]
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "promenade-walk",
@@ -1009,7 +1074,12 @@
 					}
 				]
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		},
 		{
 			"id": "adalon-talk",
@@ -1046,7 +1116,12 @@
 					}
 				]
 			},
-			"window": [1920, 1080]
+			"window": [1920, 1080],
+			"shader": "fsr",
+			"params": {
+				"density": "2",
+				"fineart": "1"
+			}
 		}
 	]
 }

@@ -19,34 +19,39 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 - **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
 - **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
 - **You control folder access.** There’s no native installer to run. GemRB.js requests [read-only access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker#mode) to the folder you choose. It leaves the original files untouched and keeps saves in your browser.
-- **Better on today's screens.** Text at twice the detail, smooth outlines, AMD FSR 1.0 sharpening, and a picture that fills a 4K display.
+- **Better on today's screens.** Letters at twice the detail, art redrawn at twice the size by a neural network, dark outlines, and a picture that fills a 4K display.
 - **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
 
 > **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
 ## The same files, then and now
 
-![The same moments twice: the plain look of 2000 at 1024×768, and everything switched on at 4K](docs/media/gallery-then-and-now.webp)
+![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](docs/media/gallery-then-and-now.webp)
 
-_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: drawn for a 4K screen with everything switched on: **Sharp text and lines**, **Finer windows and creatures**, **Outlines**, the glow of the **Tab** key and **FSR**. This engine draws both sides from the same files._
+_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: what you see on your first visit with a 4K screen. This engine draws both sides from the same files._
 
-### Smooth lines and outlines, and a light around friend and foe
+### What makes the difference
 
-- **Sharp text and lines** draws four real pixels for each pixel of the game. Letters, foot circles, target marks and the outlines of doors, chests and items are drawn anew at that size, so they get truly sharper.
-- **Finer windows and creatures** redraws the frames, buttons and portraits of every window, and each movement of people and monsters, at twice the size with a neural network, the best of the Anime4K family: once, when they are first shown, and then from memory. The original art shows until that is done. Faces, armour and robes get clean shapes, and spears stay whole.
+All of this is on when you first play, and every part has its own switch in **Settings**, some of them under **GUI tweaks**. Changes take effect at once, and GemRB.js remembers them. The coloured **Foot circles** of the original are there too, off at first.
+
+- **Finer windows and creatures** redraws windows, portraits, people and monsters at twice the size with [Anime4K](https://github.com/bloc97/Anime4K), a neural network made for drawn art. Each picture is made once on your graphics card and kept in the browser. The original shows until it is ready.
 - **Finer icons and paperdolls** does the same for items, spells and the figure in the inventory.
-- **Outlines** draws a thin dark line around people and monsters, around the figure in the inventory, and around items and spells in their slots.
-- **FSR** (AMD FSR 1.0) enlarges the artwork to your screen and sharpens it. Sharp letters and lines go on top, untouched by it. A small neural network trained on 3D graphics, Snapdragon GSR, 5xBRZ and two CRT screens are there too.
-- Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. It fades out over six pixels, and walls hide it. The outlines of doors and chests show with it. The **Foot circles** are off at first.
+- **Sharp text and lines** draws letters, circles and the outlines of doors and chests at twice the detail.
+- **Outlines** puts a thin dark line around creatures, paperdolls and icons, so that they stand out from the ground.
+- **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.
 - **Film grain** lays fine moving noise over the picture.
 
-On your first visit, GemRB.js uses **Snapdragon GSR** with **Sharp text and lines**, **Finer windows and creatures**, **Finer icons and paperdolls**, **Outlines** and **Film grain** enabled. Change the filter under **Settings → Filter**. Changes take effect during play, and GemRB.js remembers your choice. Look under **GUI tweaks** for outlines, foot circles and film grain.
+Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
+
+![Close-ups with one switch off and on: sharp text and lines, and outlines](docs/media/gallery-switches.webp)
+
+_One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ## Fights, talk and everything between
 
 ![A siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
 
-The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. One command retakes these pictures as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
+The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
 
 ## Play it
 

@@ -178,26 +178,32 @@ Edition in a browser. Nothing is retouched.
 
 ![A conversation at 1024×768, no filter](dragon-then.webp)
 
-**A conversation at 4K, with everything switched on**
+**A conversation at 4K, as on a first visit**
 
-![A conversation at 4K, with everything switched on](dragon-now.webp)
+![A conversation at 4K, as on a first visit](dragon-now.webp)
 
 **The character record at 1024×768, no filter**
 
 ![The character record at 1024×768, no filter](record-then.webp)
 
-**The character record at 4K, with everything switched on**
+**The character record at 4K, as on a first visit**
 
-![The character record at 4K, with everything switched on](record-now.webp)
+![The character record at 4K, as on a first visit](record-now.webp)
 
 <!-- /pictures -->
 
 ## How it looks this way
 
-The game lays its picture out at 1366×768, with **Sharp text and lines** on: four pixels are drawn for each one, and
-letters at that size. **Finer creatures** and **Soft edges** smooth the shapes of people and monsters. The page fits
-the result to a 4K window and sharpens it with AMD FSR 1.0. All of them are in the Settings menu. The pictures are saved 2560
-pixels wide, those under "Edges and light" and "Then and now" at full size. The page's own top bar is hidden.
+These are the settings of a first visit, on a 4K screen. The game lays its picture out at 1366×768, and:
+
+- **Finer windows and creatures** and **Finer icons and paperdolls** redraw the art at twice the size with the largest Anime4K network,
+- **Sharp text and lines** draws letters and circles at that size,
+- **Outlines** and **Film grain** are on, foot circles off,
+- **Snapdragon GSR** fits the result to the screen.
+
+All of them are in the Settings menu. Pictures that compare a setting name it, and "Then" is the plain look of 1024×768. The pictures are
+saved 2560 pixels wide, those under "Edges and light" and the 4K ones under "Then and now" at full size. The page's own top bar is hidden.
+What the engine draws without any of this, pixel for pixel, is in the [release pictures](../_release_pictures_/README.md).
 
 ## Taking the pictures again
 
