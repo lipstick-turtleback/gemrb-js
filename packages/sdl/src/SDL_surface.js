@@ -42,9 +42,11 @@ const densePixels = new WeakMap();
  * @param {number} density
  * @param {Uint8Array} dense RGBA, or for a black picture its opacity alone, one byte for each pixel
  * @param {() => boolean} [shown] asked at every upload, and again after SDL_RefreshDensity
+ * @param {boolean} [once] for a picture that never changes and is made into one texture: `dense` is let go when
+ *   the texture has it, and the texture shows it from then on, whatever the density
  */
-export function setDensePixels(pixels, density, dense, shown = () => true) {
-	densePixels.set(pixels.buffer, { density, pixels: dense, shown });
+export function setDensePixels(pixels, density, dense, shown = () => true, once = false) {
+	densePixels.set(pixels.buffer, { density, pixels: dense, shown, once });
 }
 
 /** The denser twin of `pixels`, if it has one. */

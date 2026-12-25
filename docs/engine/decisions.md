@@ -627,3 +627,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: a pause no longer holds up the picture (SHADEDRAW-1, TWICESENT-1).** The grey of a pause is made by the shader, as in GemRB's GL build, and not by a second
   copy of every tile. The shade is a property of the texture in `@grb/sdl`, so the driver keeps its one path for all backends. The order stays as it was, shade before tint, so no
   approved picture changes. A new texture also counts as up to date: each picture went to the graphics card twice.
+- **2026-12-25: an enlarged picture is kept once, on the graphics card (TWINCOPY-1).** The page kept its own copy only for the moment when the density changes, and no enlarged
+  picture is drawn at density 1. The limit of 512 MB stays, and now it is what the pictures really take.

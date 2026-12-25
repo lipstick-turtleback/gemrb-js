@@ -196,6 +196,26 @@ test("the density changes while running: targets keep their picture, twins appea
 	assert.equal(last("blitFramebuffer"), undefined, "a target that is gone is not made again");
 });
 
+test("TWINCOPY-1: a picture made for one texture is let go when the texture has it", () => {
+	const { SDL, r, calls } = setup(2);
+	const pixels = new Uint8Array(2 * 1 * 4).fill(5);
+	const dense = new Uint8Array(4 * 2 * 4).fill(9);
+	setDensePixels(pixels, 2, dense, () => true, true);
+	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
+	const surface = SDL.SDL_CreateRGBSurfaceFrom(pixels, 2, 1, 32, 8, ...masks);
+	assert.equal(densePixelsOf(pixels).pixels, dense, "kept until it is drawn");
+	const sent = () => calls.filter(([name]) => name === "texImage2D").map((c) => c.at(-1));
+	calls.length = 0;
+	const texture = SDL.SDL_CreateTextureFromSurface(r, surface);
+	assert.ok(sent().includes(dense));
+	assert.equal(densePixelsOf(pixels).pixels, null);
+	calls.length = 0;
+	for (const density of [1, 2]) assert.equal(SDL.setPixelDensity(density), true);
+	assert.equal(SDL.SDL_UpdateTexture(texture, null, pixels, 8), 0);
+	assert.deepEqual([sent(), texture.handle.density], [[], 2], "the texture keeps it");
+	assert.equal(SDL.SDL_CreateTextureFromSurface(r, surface).handle.density, 1);
+});
+
 // DENSEBLUR-1: GemRB asks for smooth scaling of every texture (ScaleQuality "best"), and with four
 // real pixels for one that took a part of the neighbours into each.
 test("art at its own size is copied exactly on a dense window, and smoothed when it is scaled", () => {

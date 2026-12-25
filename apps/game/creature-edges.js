@@ -221,7 +221,7 @@ export function createPictures(
 		return { shapes, key };
 	};
 	const remember = (key, frame, { pixels, dense }) => {
-		if (dense) video.setDensePixels?.(pixels, 2, dense, () => true);
+		if (dense) video.setDensePixels?.(pixels, 2, dense, () => true, true);
 		const made = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
 		return kept.put(key, made);
 	};

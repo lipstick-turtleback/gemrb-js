@@ -99,7 +99,7 @@ export function createFineFrames(
 			closed = true; // `scale` cannot, and has logged why
 			return;
 		}
-		video.setDensePixels(pixels, 2, dense, () => true);
+		video.setDensePixels(pixels, 2, dense, () => true, true);
 		const fine = video.createSprite(new Region(x, y, w, h), pixels, PixelFormat.rgba32Bit());
 		fine.renderFlags = sprite.renderFlags;
 		const saved = kept.put(key, fine);

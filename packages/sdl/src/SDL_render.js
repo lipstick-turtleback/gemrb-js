@@ -310,10 +310,13 @@ export function SDL_CreateTexture(renderer, format, access, w, h) {
 }
 
 /** Fill a texture that has a twin with the picture that is to be seen now. */
-function showTwin({ handle, renderer, twin, plain }) {
+function showTwin(texture) {
+	const { handle, renderer, twin, plain } = texture;
+	if (!twin.pixels) return; // the texture alone has them
 	const { backend } = renderer;
-	if (backend.density > 1 && twin.shown()) backend.updateDense(handle, twin.density, twin.pixels);
-	else backend.updateDense(handle, 1, plain());
+	if (!(backend.density > 1 && twin.shown())) return backend.updateDense(handle, 1, plain());
+	backend.updateDense(handle, twin.density, twin.pixels);
+	if (twin.once) twin.pixels = texture.plain = null;
 }
 
 /**
@@ -322,6 +325,11 @@ function showTwin({ handle, renderer, twin, plain }) {
  */
 function uploadDense(texture, pixels, plain) {
 	const twin = texture.renderer.backend.updateDense ? densePixelsOf(pixels) : null;
+	if (twin && !twin.pixels) {
+		if (texture.twin === twin) return true;
+		SDL_SetError("a second texture of a picture that was kept for one"); // it shows the plain one
+		return false;
+	}
 	texture.twin = twin;
 	texture.plain = twin && plain;
 	if (twin) showTwin(texture);

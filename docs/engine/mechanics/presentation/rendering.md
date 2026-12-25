@@ -307,10 +307,17 @@ pixel comparison (OUTLINECPU-1).
 
 Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
 halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
-creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together. A line
+creature frames, outlines, glows, window art and icons. A picture and its enlarged twin cost 20 bytes per game pixel together. A line
 is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the 256 MB of
 that time had removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
-Disk caches and graphics memory are separate.
+Disk caches are separate.
+
+**The twin lives on the graphics card alone (TWINCOPY-1).** Four of the 20 bytes are the picture in the page's memory, and
+16 are its twin. Once the texture has the twin, the page lets go of its copy (`once` of `setDensePixels`), so each picture
+costs what the limit counts. Before 2026-12-25 the copy stayed and the texture was not counted: a full cache of 512 MB
+took about 920 MB. After 25 seconds of the fights with the red dragon and at Saradush the copies held 37 and 51 MB, and
+hold 1 MB now. A twin that waits for its first draw still has its copy. Switching the finer pictures off and on makes
+nothing again: the textures keep their twins, and are not drawn while the switches are off.
 
 Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
 and works independently of **Frame rate counter**. Both share the same corner. While enabled, the overlay updates once
@@ -331,8 +338,8 @@ per second. An amber first line means at least one start-to-start interval excee
 After the game opens, run `await __grbRenderStats()` in the developer console. Pass `false` to get the same
 snapshot without printing the tables. The command starts no workers and retains no history.
 
-- **RAM** counts ready picture buffers in decimal MB (bytes in the returned rows). It excludes pending work, driver
-  copies and GPU memory. The heap estimate, where available, comes from the browser and can overlap those totals.
+- **RAM** counts ready pictures in decimal MB (bytes in the returned rows), with their twins on the graphics card. It
+  excludes pending work and the textures of everything else. The heap estimate, where available, comes from the browser and can overlap those totals.
   Hits and misses count visible lookups, including misses while waiting. Work ahead can evict an older picture.
 - **Workers** shows jobs submitted, completed, failed and still outstanding, peak outstanding jobs, and mean round
   trip since launch. This includes queue time, storage and delivery. It does not measure CPU utilization.

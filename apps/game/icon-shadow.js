@@ -190,7 +190,7 @@ export function createIconShadows(
 			clean.fill(0, i * 4, i * 4 + 4);
 		}
 		const keep = (cache, frame, pixels, dense) => {
-			if (dense) video.setDensePixels(pixels, 2, dense, () => true);
+			if (dense) video.setDensePixels(pixels, 2, dense, () => true, true);
 			const sprite = video.createSprite(frame, pixels, PixelFormat.rgba32Bit());
 			sprite.renderFlags = renderFlags;
 			return cache.put(key, sprite);

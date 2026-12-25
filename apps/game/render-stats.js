@@ -82,7 +82,10 @@ export function createRenderStats(video, caches, workers, pool) {
 			}),
 		);
 		if (print) {
-			console.info("Rendering • ready RGBA arrays only, GPU memory excluded", memory);
+			console.info(
+				"Rendering • ready pictures, with their enlarged twins on the graphics card",
+				memory,
+			);
 			console.table(table(ram));
 			console.info("Workers • queue and round trips since launch");
 			console.table(tasks);
