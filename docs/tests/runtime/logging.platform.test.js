@@ -8,7 +8,7 @@
  *
  * What the page claims, and what this pins:
  *   1. neither platform adapter package has a silent `catch` body left — verified with the
- *      catch gate's own scanner (`scripts/check-catch-logs.mjs:194–223`, `scanSource`), not a
+ *      catch gate's own scanner (`scripts/check-catch-logs.mjs:188–217`, `scanSource`), not a
  *      reimplementation of its rule;
  *   2. the four ex-`silent-by-contract` sites the page's table names all report today:
  *      `platform-web/src/filesystem.js:129` (logs), `cache-filesystem.js:88` (logs),

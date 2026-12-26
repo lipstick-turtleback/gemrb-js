@@ -671,99 +671,28 @@ second.
 
 ## Host post-processing (shader chain)
 
-GemRB has no post-processing chain. This is host polish layered on top of the ported
-presentation (AGENTS.md rule 13): the engine composites its frame through the SDL proxy
-exactly as upstream does, and `apps/game/shader-post.js` then samples the presented
-canvas (both SDL renderers keep `preserveDrawingBuffer: true`) into a WebGL2 overlay
-stacked on top of it. The engine never sees it. The vendored libretro sources live in
-`apps/game/shaders/`, registered in `shaders/index.js`.
+GemRB has no post-processing. This is a layer of the page over the ported presentation (AGENTS.md rule 13): the engine composites its
+frame through the SDL proxy exactly as upstream does, and a filter of
+[`@gemrb-js/screen-filters`](../../../../packages/screen-filters/README.md) then reads the canvas and draws over it. The engine never sees
+it. Both SDL renderers keep `preserveDrawingBuffer: true`, or there would be nothing to read.
+[How the filters work](../../../../packages/screen-filters/docs/how-it-works.md) is in their package. The page adds:
 
-- **GLSL ES 3.00 only** (owner decision, 2026-12-19). `shader-lib.js` swaps each
-  source's desktop `#version` for `#version 300 es`. A shader that compiles only as ES
-  1.00 is not vendored: xBR-lv2 and CRT-Hyllian fail on non-constant global
-  initializers. WebGL1 is not supported.
-- **Filters for pixel art see the game's pixels** (`gamePixels` in `shaders/index.js`; owner request 2026-12-24).
-  With one of the three finer switches on, each game pixel is a block of four, and a filter that looks for edges
-  found only those blocks: FSR left the art as squares, a CRT screen lost its lines, and a neural network took four
-  times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
-  differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
-  pixel wider than the detail, because a filter carries a letter's color that far. Letters and
-  lines are therefore never filtered. Where detail is, and how much, is found once for each game pixel (`SPREAD`), and
-  the filter's last pass lays it down itself (`filterMain` in `shader-lib.js`), so a pixel that is all detail is not
-  filtered at all. The two CRT screens cover everything, as a screen does. A zoomed world has
-  no such blocks and shows as before.
-- **Nothing is drawn twice.** A picture the overlay already shows is skipped (`presented`), which on a 120 Hz screen
-  is every second one.
-- **Each pass follows its libretro preset.** `filter` is the `.glslp`'s `filter_linearN`
-  (sharp-bilinear and both FSR passes sample bilinearly; the CRT and edge shaders filter
-  themselves). `scale` is its `scale_typeN`/`scale_xN`/`scale_yN`: `"source"` or
-  `{x, y}` renders at a multiple of the pass's input (`x: "viewport"` is the output's width),
-  and the default renders at the output size. The last pass
-  always draws the overlay.
-- **Output = the displayed size in device pixels**, read from the canvas's
-  `device-pixel-content-box` (otherwise CSS size × devicePixelRatio), never below the
-  1366×768 frame. The old fixed 3× frame cost ~7 Mpx per pass and left the browser to
-  shrink it, which turned CRT scanlines into moiré.
-- **Default.** The game and shader preview start with Snapdragon GSR (`gsr`). In the game, a saved
-  selection including **Off** takes precedence. A `?shader=` override wins for that launch.
-  Only a dropdown choice is stored. The frame is rarely shown at a whole-number scale,
-  and with no filter letters then get strokes of uneven width.
-- **Placement.** The overlay copies the canvas's rect inside the stage. The host
-  letterboxes the canvas by flex-centring it, so a stage resize can move the canvas
-  without resizing it. The stage is observed as well as the canvas (HOST-4).
-- **Every screen is processed.** The chain draws on its own animation-frame tick, so
-  the splash, intro, start menu, chargen and loading screens are covered as well as the
-  world. The world loop also calls `render()` right after `SwapBuffers`; the tick then
-  skips that frame. The saved choice is applied as soon as the video mode is set.
-- **Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps
-  (TIS/BAM/MOS) composited on a fixed 1366×768 frame (Video.cpp:54–69). Supersampling
-  would repeat each source pixel, and downsampling gives back the same image, so there
-  is nothing to gain. Changing the frame size is engine presentation (rule 13). Quality
-  comes from how the finished frame is reconstructed at display resolution, which is
-  what the edge-aware and CRT passes do. Temporal upscalers (FSR 2+/DLSS/XeSS) need
-  motion vectors and depth from the renderer, which a 2D post pass does not have.
-  Text is the exception, because its letters are outlines: see the [retina plan](../../plans/retina-plan.md).
+- **A filter of its own**, CRT · Aperture (`apps/game/filters`). Its shader is under the GPL, so it cannot be in the package.
+- **The game's pixels.** With one of the three finer switches on, each game pixel is a block of four. The page tells the filters
+  (`density`), so those for pixel art work on 1366×768. A zoomed world has no such blocks and shows as before.
+- **Which pictures are new** (`presented`): one that is shown already is not filtered again, which on a 120 Hz screen is every second one.
+- **The choice.** The game starts with Snapdragon GSR. A saved choice, **Off** included, comes first, and `?shader=` in the address before
+  that. Only a choice in the menu is stored; that of a filter that is no longer there falls back to GSR. The frame is rarely shown at a
+  whole-number scale, and without a filter letters then get strokes of uneven width.
+- **Every screen.** The splash, intro, start menu, character generation and loading screens are filtered as well as the world. The world's loop
+  also calls `render()` right after `SwapBuffers`.
 
-The kept set, cheapest first. Times are for one picture of 2732×1536 on an Apple M4 with sharp text on,
-measured in one run with the copy of the frame and a wait for the graphics card (2026-12-24):
+Pinned by `apps/game/page-chrome.test.js` and the tests of the package.
 
-| Filter             |   Time | What it does                                                                                 |
-| ------------------ | -----: | -------------------------------------------------------------------------------------------- |
-| Sharp bilinear     | 2.3 ms | even pixels                                                                                  |
-| Snapdragon GSR     | 3.5 ms | enlarges and sharpens in one step                                                            |
-| CRT · Aperture     | 4.0 ms | flat; each game row is a line of the screen                                                  |
-| CRT · Lottes       | 4.3 ms | flat; reworked in two passes, each game row spread sideways once instead of 42 reads a pixel |
-| AMD FSR 1.0        | 4.9 ms | EASU and RCAS                                                                                |
-| Neural 2× (3D art) | 5.6 ms | three small convolutions (`cnn-3d`), doubled, then to the display                            |
-| 5xBRZ              | 6.0 ms | smooth pixel edges                                                                           |
-
-**How close they come to the truth.** Seven game pictures (Trademeet, the Promenade, the Docks at night,
-Suldanessellar, the Umar Hills, Hell and a fight) were halved, enlarged by each filter and compared with the
-originals (brightness; more dB is closer):
-
-| Filter            | Closeness | Wrong edges |
-| ----------------- | --------: | ----------: |
-| Neural 2×         |  29.20 dB |       11.29 |
-| NNEDI3            |  28.95 dB |       11.23 |
-| Snapdragon GSR    |  28.52 dB |       12.14 |
-| Neural 2× with AA |  28.32 dB |       11.59 |
-| 5xBRZ             |  28.26 dB |       11.94 |
-| plain pixels      |  28.02 dB |       12.20 |
-| FSR               |  26.44 dB |       14.19 |
-
-FSR sharpens beyond the original, which costs it here and is what people like about it. The network was trained on
-3D game graphics, and this art is rendered 3D. It was the closest in every one of the seven, and it takes about a third
-less time than NNEDI3, so it took NNEDI3's place.
-
-The network's values go below zero, so its passes draw into half floats (`float`, which needs
-`EXT_color_buffer_float`). A browser without that shows the plain picture, and the log says why. The first step
-and the last read one texture, and a texture has one filter: all of them ask for the smooth one.
-
-Dropped: CRT-Guest (owner, 2026-12-24); adaptive sharpen, which took 65 ms and left squares, while FSR sharpens
-too; CRT-geom because its curvature bends the picture, Jinc2 because it puts dark halos round text, and SABR
-because it gave no visible gain. A stored choice of a dropped filter falls back to Snapdragon GSR.
-Pinned by `apps/game/page-chrome.test.js`, `apps/game/shader-post.test.js` and
-`apps/game/shader-lib.test.js`.
+**Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps (TIS/BAM/MOS) composited on a fixed 1366×768 frame
+(Video.cpp:54–69). Supersampling would repeat each source pixel, and downsampling gives back the same image, so there is nothing to gain.
+Changing the frame size is engine presentation (rule 13). Text is the exception, because its letters are outlines: see the
+[retina plan](../../plans/retina-plan.md).
 
 **Performance.** At 1024×768 the world frame is neither GPU- nor submission-bound: about 2.7 ms of
 JS per frame, about 340 draws, and no GPU sync points. The SDL proxy's WebGL2 backend follows SDL's GLES2

@@ -169,6 +169,12 @@ import {
 	fitCanvasToStage,
 	setCanvasFullscreen,
 } from "@gemrb-js/platform-web/video";
+import {
+	createFilterChain,
+	DEFAULT_FILTER,
+	loadFilter,
+	parseParams,
+} from "@gemrb-js/screen-filters";
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
@@ -195,6 +201,7 @@ import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import { createFightFiles, talkFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
+import { pageFilters } from "./filters/index.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
 	createCharacterExportServices,
@@ -235,9 +242,6 @@ import { openPrepareWizard } from "./prepare-wizard.jsx";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
 import { createWorkerScale } from "./scale-client.js";
-import { parseShaderParams } from "./shader-lib.js";
-import { createShaderPost } from "./shader-post.js";
-import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 import { forgetOldStores } from "./twin-store.js";
 import { contentName, installWindowArt } from "./window-art.js";
@@ -256,10 +260,9 @@ const canvas = document.getElementById("view");
 let video = null;
 let refitCanvas = null;
 
-// --- GLSL post-processing over the rendered game canvas (host-only) ---
-// A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
-// libretro-style shaders over it. The SDL renderers preserve their drawing buffer, so the
-// presented frame is readable; the overlay never takes a context on the game canvas itself.
+// --- The filter over the game's picture (@gemrb-js/screen-filters) ---
+// It reads the finished picture of the game's canvas and draws on one of its own above it. The SDL renderers
+// keep what they have drawn (preserveDrawingBuffer), or it could not be read.
 for (const [id, on] of [
 	["fullscreen", true],
 	["fullscreen-exit", false],
@@ -319,7 +322,7 @@ function persistedShaderChoice() {
 		const old = localStorage.getItem(OLD_SHADER_KEY) ?? "";
 		return localStorage.getItem(SHADER_STORAGE_KEY) ?? (old === OLD_FIRST_SHADER ? "" : old);
 	} catch (err) {
-		// rule 12: the shader choice silently falls back to the registry default.
+		// rule 12: the shader choice silently falls back to the default.
 		mainLogger.event(
 			LOG_LEVEL.DEBUG,
 			"Host",
@@ -332,21 +335,21 @@ function persistedShaderChoice() {
 
 /**
  * A URL override takes precedence over the player's saved filter.
- * The registry supplies the default on first use and when a filter has been removed.
+ * The list supplies the default on first use and when a filter has been removed.
  * Only the player's dropdown selection is persisted.
  */
 const firstShader = () => {
 	const asked = new URLSearchParams(location.search).get("shader");
 	if (asked !== null) return asked;
 	const kept = persistedShaderChoice();
-	if (!kept) return FIRST_SHADER;
-	if (kept === "off" || shaderRegistry.some(({ name }) => name === kept)) return kept;
-	mainLogger.warning("Config", "The filter {} is no longer there; using {}", kept, FIRST_SHADER);
-	return FIRST_SHADER;
+	if (!kept) return DEFAULT_FILTER;
+	if (kept === "off" || pageFilters.some(({ name }) => name === kept)) return kept;
+	mainLogger.warning("Config", "The filter {} is no longer there; using {}", kept, DEFAULT_FILTER);
+	return DEFAULT_FILTER;
 };
 
 /**
- * Apply a toolbar/`?shader=` selection: "off", a registry name ("crt-aperture") or a raw
+ * Apply a toolbar/`?shader=` selection: "off", a filter's name ("crt-aperture") or a raw
  * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
  *
  * @param {string} value
@@ -358,28 +361,19 @@ async function applyShaderPost(value) {
 		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
 		return;
 	}
-	// The overlay samples the game canvas as a texture: both SDL renderers create their
-	// context with preserveDrawingBuffer: true (packages/sdl/src/render/{webgl,pixi}.js), so
-	// the presented frame stays readable after SDL_RenderPresent.
 	try {
-		const { passes, params: defaults, gamePixels } = await resolveShader(value);
-		// The registry's per-shader defaults (e.g. CRT-Lottes with its warp off), then
-		// any ?shaderParam= override on top.
-		const overrides = {
-			...defaults,
-			...parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam")),
-		};
+		const filter = await loadFilter(value, pageFilters);
+		const params = parseParams(new URLSearchParams(location.search).getAll("shaderParam"));
 		if (!shaderPost)
-			shaderPost = createShaderPost({
-				sourceCanvas: canvas,
-				shaders: passes,
-				paramOverrides: overrides,
-				gamePixels,
+			shaderPost = createFilterChain({
+				source: canvas,
+				filter,
+				params,
 				density: () => video?.density ?? 1,
 				presented: () => sdl.presented,
 				log,
 			});
-		else shaderPost.setShader(passes, overrides, gamePixels); // reuse the overlay/WebGL context
+		else shaderPost.setFilter(filter, params);
 		shaderPost.setEnabled(true);
 		if (shaderPost.error) log(shaderPost.error);
 		else
@@ -397,8 +391,8 @@ async function applyShaderPost(value) {
 	}
 }
 if (shaderEl) {
-	// Dropdown lists registry shaders ordered by GPU cost (cheapest first).
-	for (const s of shaderRegistry) {
+	// The cheapest first.
+	for (const s of pageFilters) {
 		const opt = document.createElement("option");
 		opt.value = s.name;
 		opt.textContent = s.label;
@@ -623,7 +617,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
 	// mirrors it); without the param, restore the last persisted choice. Applied as soon
 	// as the video mode is set, so the start menu, chargen and loading screens are
-	// post-processed too (the chain draws on its own frame tick, shader-post.js).
+	// post-processed too (the chain draws on its own frame tick).
 	const initialShader = firstShader();
 	if (!shaderPost && initialShader && initialShader !== "off") {
 		if (shaderEl) shaderEl.value = initialShader;

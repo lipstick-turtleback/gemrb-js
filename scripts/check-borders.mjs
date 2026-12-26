@@ -29,6 +29,7 @@ export const MAY_USE = {
 	engine: [],
 	"platform-node": ["engine"],
 	"platform-web": ["engine", "sdl"],
+	"screen-filters": [],
 	sdl: [],
 	"test-kit": [],
 };

@@ -1,16 +1,12 @@
-// Pure helpers for libretro-style GLSL shaders (github.com/libretro/glsl-shaders):
-// retarget a desktop `.glsl` source at GLSL ES 3.00 (WebGL2) and parse its
-// `#pragma parameter` lines into runtime-adjustable params.
-// No DOM / WebGL here — this module is unit-tested under node. Host-side only; the
-// engine never sees shaders (they post-process the host's rendered canvas).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Reads shaders in the layout of github.com/libretro/glsl-shaders: retargets a desktop `.glsl` source at
+// GLSL ES 3.00 (WebGL2) and turns its `#pragma parameter` lines into settings.
+// SPDX-License-Identifier: MIT
 
 /**
  * Parse one libretro .glsl source into GLSL ES 3.00 vertex/fragment sources plus the
  * declared parameters.
  *
- * Only GLSL ES 3.00 is targeted (owner decision, 2026-12-19): the chain needs WebGL2,
- * and a source that compiles only as ES 1.00 is not vendored. The source's own
+ * Only GLSL ES 3.00 is targeted: the chain needs WebGL2. The source's own
  * `#if __VERSION__ >= 130` branches (300 here) pick in/out/texture().
  *
  * @param {string} source raw .glsl text
@@ -27,7 +23,7 @@ export function parseLibretroShader(source, after = "") {
 	// Replace the desktop `#version` line; `#version 300 es` must be the very first line.
 	const stripped = source.replace(/^[ \t]*#version[^\n]*(\n|$)/m, "");
 	// PARAMETER_UNIFORM turns the `#pragma parameter` block into real uniforms, set from
-	// the parsed defaults (overridable via ?shaderParam= / the registry / console).
+	// the parsed defaults, a filter's `params` and whatever the caller changes.
 	// texture2D is the ES 1.00 name some sources call outside their compat branches.
 	const prelude = ["#define PARAMETER_UNIFORM", "#define texture2D texture", ""].join("\n");
 	/** @type {Array<{ name: string, label: string, def: number, min: number, max: number, step: number }>} */
@@ -56,31 +52,12 @@ export function parseLibretroShader(source, after = "") {
 }
 
 /**
- * Split a shader spec into individual pass specs. Comma-separated; each item is a
- * registry name ("crt-guest-sm") or an absolute http(s) URL to a raw .glsl file.
- *
- * @param {string} spec
- * @returns {Array<{ kind: "name" | "url", value: string }>}
- */
-export function splitShaderSpec(spec) {
-	return spec
-		.split(",")
-		.map((s) => s.trim())
-		.filter(Boolean)
-		.map((value) =>
-			/^https?:\/\//i.test(value)
-				? { kind: "url", value }
-				: { kind: "name", value: value.replace(/\.glsl$/i, "") },
-		);
-}
-
-/**
- * Parse `?shaderParam=` entries ("NAME=VALUE", repeatable) into a name→number map.
+ * Parses settings written as "NAME=VALUE", as in an address, into numbers by name.
  *
  * @param {string[]} entries
  * @returns {Record<string, number>}
  */
-export function parseShaderParams(entries) {
+export function parseParams(entries) {
 	/** @type {Record<string, number>} */
 	const out = {};
 	for (const entry of entries ?? []) {

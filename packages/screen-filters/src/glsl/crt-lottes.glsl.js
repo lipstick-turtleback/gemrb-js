@@ -3,9 +3,8 @@
 // Reworked in two passes (2026-12-24): the one pass read 42 pixels for every one it drew. Each line is
 // now spread sideways once, sharp and for the glow, and the second pass only adds lines up. Without the
 // curved screen, which a flat game window never had.
-// Loaded through the host post-processing chain (shader-post.js); the engine never sees it.
-// SPDX-License-Identifier: GPL-2.0-or-later (project) — the filter itself is public domain
-import { VERTEX } from "./game-pixels.glsl.js";
+// SPDX-License-Identifier: MIT
+import { VERTEX } from "./steps.glsl.js";
 
 /** Rows 2n and 2n + 1 are the game's row n: sharp, and wide for the glow. As square roots of light. */
 export const LOTTES_ACROSS = `#version 330

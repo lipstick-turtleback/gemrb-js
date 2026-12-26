@@ -302,6 +302,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		try {
 			return sampleTree(child.pid, true);
 		} catch (err) {
+			// rule 12: exempt, killTree says why
 			killTree(`the memory of ${label} could not be measured (${err.message})`, 70);
 			return [];
 		}

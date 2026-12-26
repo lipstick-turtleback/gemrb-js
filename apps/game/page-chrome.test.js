@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { DEFAULT_FILTER, loadFilter } from "@gemrb-js/screen-filters";
+import { pageFilters } from "./filters/index.js";
 import {
 	bindSwitch,
 	explainFailure,
@@ -19,7 +21,6 @@ import {
 	showRefusal,
 	statusTone,
 } from "./page-chrome.js";
-import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 
 const read = (file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
 const html = read("index.html");
@@ -347,12 +348,23 @@ test("a first visit starts with the owner's settings", async () => {
 		[...menu.matchAll(/type="range"[^>]* value="(\d+)"/g)].map((m) => m[1]),
 		["50", "50"],
 	);
-	const filter = shaderRegistry.find(({ name }) => name === FIRST_SHADER);
+	const filter = pageFilters.find(({ name }) => name === DEFAULT_FILTER);
 	assert.equal(filter.label, "Snapdragon GSR");
-	const { passes } = await resolveShader(FIRST_SHADER);
+	const { passes } = await loadFilter(DEFAULT_FILTER);
 	assert.deepEqual(
 		passes.map(({ name }) => name),
 		["gsr"],
 	);
-	assert.match(read("main.js"), /if \(!kept\) return FIRST_SHADER;/);
+	assert.match(read("main.js"), /if \(!kept\) return DEFAULT_FILTER;/);
+});
+
+test("the menu of filters goes from the cheapest to the dearest, both tube screens among them", () => {
+	const costs = pageFilters.map(({ cost }) => cost);
+	assert.deepEqual(
+		costs,
+		[...costs].sort((a, b) => a - b),
+	);
+	// their lines are the rows of the game's own picture
+	for (const name of ["crt-aperture", "crt-lottes"])
+		assert.equal(pageFilters.find((filter) => filter.name === name).gamePixels, "only");
 });

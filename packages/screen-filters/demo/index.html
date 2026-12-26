@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- One picture through each filter, beside the plain one. SPDX-License-Identifier: MIT -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Screen filters</title>
+		<style>
+			body { margin: 0; padding: 12px; background: #14161c; color: #cfd3dc; font: 14px/1.4 system-ui, sans-serif; }
+			header, figcaption { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+			main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 16px; margin-top: 12px; }
+			figure { margin: 0; }
+			figure > div { position: relative; }
+			canvas { display: block; width: 100%; }
+			figure:first-child canvas { image-rendering: pixelated; }
+			figcaption { padding: 4px 0; }
+			label { display: inline-flex; gap: 6px; align-items: center; }
+			a { color: #8ab4ff; }
+			.error { color: #ff9d9d; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<strong>Screen filters</strong>
+			<label>Your own picture <input id="file" type="file" accept="image/*" /></label>
+			<label><input id="move" type="checkbox" checked /> Move</label>
+			<span>Add <code>?filter=</code> with the address of a <code>.glsl</code> file to try another.</span>
+		</header>
+		<main></main>
+		<script type="module" src="./dist/demo.js"></script>
+	</body>
+</html>

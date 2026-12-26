@@ -7,9 +7,10 @@
 // so a module created by hand stayed headerless forever — 83 of them had, including
 // the vendored GemRB tables and the whole archived tree.
 //
-// The rule: every `.js`/`.mjs` in the repository has an
-// `SPDX-License-Identifier: GPL-2.0-or-later` line within its first
-// HEADER_WINDOW lines. Tests are included; only the excluded trees below are skipped. There is no allowlist: a file without
+// The rule: every `.js`/`.mjs` in the repository has an `SPDX-License-Identifier` line within its first
+// HEADER_WINDOW lines. It names GPL-2.0-or-later, except in a package whose `package.json` has a license of
+// its own (owner directive, 2026-12-26): there it names that one, or one of FREE that others gave their work.
+// Such a package has a LICENSE file, and never a file under the GPL. Tests are included; only the excluded trees below are skipped. There is no allowlist: a file without
 // the line is a bug to fix, not an exception to record.
 //
 // Where the line sits is deliberately not fixed. Most files put it first, some put
@@ -17,8 +18,8 @@
 // window accepts all of those, because moving 52 description blocks to satisfy a
 // checker would churn far more than it proves.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -38,6 +39,9 @@ const SKIP = new Set([
 
 /** The identifier every file must carry, exactly. */
 export const LICENSE = "GPL-2.0-or-later";
+
+/** Licenses that a package under a license of its own may carry the work of others with. */
+export const FREE = ["MIT", "BSD-3-Clause", "Zlib", "CC0-1.0", "Unlicense"];
 
 /** How far into a file the identifier may sit (the deepest today is line 67). */
 export const HEADER_WINDOW = 120;
@@ -89,6 +93,22 @@ export function findIdentifier(text) {
 }
 
 /**
+ * What the files of a folder may be licensed under, by the closest `package.json` around it.
+ * @returns {(file: string) => { folder: string, license: string }}
+ */
+function licensesBy(root) {
+	const known = new Map([[".", { folder: ".", license: LICENSE }]]);
+	const of = (folder) => {
+		if (known.has(folder)) return known.get(folder);
+		const path = join(root, folder, "package.json");
+		const license = existsSync(path) && JSON.parse(readFileSync(path, "utf8")).license;
+		known.set(folder, license ? { folder, license } : of(dirname(folder)));
+		return known.get(folder);
+	};
+	return (file) => of(dirname(file));
+}
+
+/**
  * Scan a tree for license-header problems.
  * @param {string} root repository root
  * @param {{ floor?: number }} [options] `floor: 0` scans a fixture tree, where the
@@ -106,7 +126,20 @@ export function scanHeaders(root, { floor = FLOOR } = {}) {
 			text: "the scan is broken, not the tree",
 		});
 	}
+	const licenseOf = licensesBy(root);
+	const own = new Set();
 	for (const file of files) {
+		const { folder, license } = licenseOf(file);
+		if (license !== LICENSE && !own.has(folder)) {
+			own.add(folder);
+			if (!existsSync(join(root, folder, "LICENSE")))
+				problems.push({
+					file: folder,
+					line: 1,
+					why: `is under ${license}, and has no LICENSE`,
+					text: "",
+				});
+		}
 		let text;
 		try {
 			text = readFileSync(join(root, file), "utf8");
@@ -120,15 +153,16 @@ export function scanHeaders(root, { floor = FLOOR } = {}) {
 				file,
 				line: 1,
 				why: `no SPDX-License-Identifier in the first ${HEADER_WINDOW} lines`,
-				text: `expected: // SPDX-License-Identifier: ${LICENSE}`,
+				text: `expected: // SPDX-License-Identifier: ${license}`,
 			});
 			continue;
 		}
-		if (found.value !== LICENSE) {
+		const fits = found.value === license || (license !== LICENSE && FREE.includes(found.value));
+		if (!fits) {
 			problems.push({
 				file,
 				line: found.line,
-				why: `SPDX-License-Identifier is "${found.value}", not "${LICENSE}"`,
+				why: `SPDX-License-Identifier is "${found.value}", not "${license}"`,
 				text: `line ${found.line}`,
 			});
 		}

@@ -1,7 +1,6 @@
-// The steps around a filter that wants the game's own pixels, for a picture that is drawn with more
-// (docs/engine/mechanics/presentation/rendering.md § Host post-processing). Written for this project
-// in the libretro layout that shader-lib.js reads.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Steps that filters share: those around one that wants the art's own pixels while the picture has more
+// (docs/how-it-works.md), and the beginning and end of a small network. In the layout that libretro.js reads.
+// SPDX-License-Identifier: MIT
 
 export const VERTEX = `#version 330
 #if defined(VERTEX)

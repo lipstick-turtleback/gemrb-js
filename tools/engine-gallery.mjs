@@ -248,7 +248,8 @@ function listen() {
 async function film(page, scene, out) {
 	await page.evaluate(() => {
 		// The filter draws on a canvas of its own above the game's.
-		const canvas = document.querySelector("canvas.shader-post") ?? document.getElementById("view");
+		const canvas =
+			document.querySelector("canvas.screen-filter") ?? document.getElementById("view");
 		const stream = canvas.captureStream(60);
 		if (!window.__grbSound) throw new Error("the game has opened no sound output");
 		stream.addTrack(window.__grbSound.stream.getAudioTracks()[0]);

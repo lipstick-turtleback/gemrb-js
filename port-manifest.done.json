@@ -5233,13 +5233,13 @@
 		{
 			"id": "host-filter-default",
 			"source": "Browser host filter preference",
-			"target": "apps/game/shaders/index.js + apps/game/main.js + apps/game/harness/shader.js",
+			"target": "packages/screen-filters/src/list.js + apps/game/filters/index.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
 			"tests": [
 				"apps/game/page-chrome.test.js",
-				"apps/game/shader-lib.test.js",
-				"apps/game/shader-post.test.js"
+				"packages/screen-filters/test/filters.test.js",
+				"packages/screen-filters/test/chain.test.js"
 			]
 		},
 		{

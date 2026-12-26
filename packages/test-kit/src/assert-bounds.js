@@ -61,6 +61,7 @@ export function describeOperand(value) {
 				compact: true,
 			});
 		} catch (err) {
+			// rule 12: exempt, the reason stands in the message of the assertion
 			body = `<uninspectable: ${err.message}>`;
 		}
 		if (body.length > MAX_OPERAND_CHARS) {
@@ -68,7 +69,7 @@ export function describeOperand(value) {
 		}
 		return `${name} ${body}`;
 	} catch (err) {
-		// Never let the guard itself throw inside an assertion (rule 12: say why).
+		// Never let the guard itself throw inside an assertion (rule 12: exempt, the reason goes to the test's own output).
 		process.stderr.write(`[assert-bounds] could not describe an operand: ${err.message}\n`);
 		return "<undescribable operand>";
 	}

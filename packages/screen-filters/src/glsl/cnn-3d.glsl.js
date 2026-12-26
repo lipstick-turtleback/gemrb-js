@@ -1,7 +1,7 @@
 // Anime4K's smallest network for 3D game graphics, Anime4K_3DGraphics_Upscale_x2_US: three little
 // convolutions that double a picture. The numbers are the project's own, rounded to five places; the
-// steps around them are written for shader-post.js.
-// SPDX-License-Identifier: GPL-2.0-or-later (project) — the network itself is MIT, see below.
+// steps around them are written for chain.js.
+// SPDX-License-Identifier: MIT
 //
 // Copyright (c) 2019-2021 bloc97 (https://github.com/bloc97/Anime4K), by way of
 // https://github.com/monyone/Anime4K.js. All rights reserved.
@@ -23,7 +23,7 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-import { CONV } from "./game-pixels.glsl.js";
+import { CONV } from "./steps.glsl.js";
 
 export const CONV_1 = `${CONV}
 void main() {

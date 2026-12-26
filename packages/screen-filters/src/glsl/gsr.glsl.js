@@ -1,7 +1,7 @@
 // Snapdragon Game Super Resolution 1: enlarging and sharpening in one step. After
 // sgsr/v1/include/glsl/sgsr1_shader_mobile.frag. Port: WebGL2 has no textureGather, so the twelve
 // neighbours are read one by one; green stands for the brightness as there (OperationMode 1).
-// SPDX-License-Identifier: GPL-2.0-or-later (project) — the filter itself is BSD-3-Clause, see below.
+// SPDX-License-Identifier: BSD-3-Clause
 //
 // Copyright (c) 2025, Qualcomm Innovation Center, Inc. All rights reserved.
 // (https://github.com/SnapdragonStudios/snapdragon-gsr)
@@ -24,7 +24,7 @@
 // DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
 // IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
 // OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-import { VERTEX } from "./game-pixels.glsl.js";
+import { VERTEX } from "./steps.glsl.js";
 
 export const GSR = `${VERTEX}
 #define EDGE_THRESHOLD (8.0 / 255.0)

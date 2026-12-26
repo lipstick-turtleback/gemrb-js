@@ -27,6 +27,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -108,14 +109,13 @@ test("a catch body reports by logging, rethrowing or the marker — a value retu
 	assert.equal(CALLEE.lastIndex, 0, "nothing in this file may advance the shared cursor");
 });
 
-test("the catch gate scans five roots and skips build output", () => {
-	assert.deepEqual(SCAN_DIRS, [
-		"packages/engine/src",
-		"packages/platform-node/src",
-		"packages/platform-web/src",
-		"packages/sdl/src",
-		"apps/game",
-	]);
+test("the catch gate scans every package and the page, and skips build output", () => {
+	const packages = readdirSync(new URL("../../../packages/", import.meta.url), {
+		withFileTypes: true,
+	})
+		.filter((entry) => entry.isDirectory())
+		.map(({ name }) => `packages/${name}/src`);
+	assert.deepEqual(SCAN_DIRS, [...packages.sort(), "apps/game"]);
 	for (const skipped of ["node_modules", "dist", "data"])
 		assert.equal(SKIP_DIRS.has(skipped), true, skipped);
 	const files = sourceFiles();
@@ -124,7 +124,7 @@ test("the catch gate scans five roots and skips build output", () => {
 	for (const file of files) {
 		assert.ok(
 			roots.some((root) => file.includes(root)),
-			`${file} is under one of the five roots`,
+			`${file} is under one of the scanned folders`,
 		);
 		for (const skipped of SKIP_DIRS)
 			assert.equal(file.includes(`/${skipped}/`), false, `${file} is not ${skipped} output`);

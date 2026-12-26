@@ -1,12 +1,10 @@
-// Host-side post-processing chain (apps/game/shader-post.js) against a fake WebGL2
-// context and a fake layout: compile-failure reporting (r2089 HOST-3), overlay placement
-// that follows a canvas MOVE (the letterbox drift), display-sized output, the per-pass
-// filter/scale of the libretro presets, the self-driven frame tick and param resets.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// The filter chain against a fake WebGL2 context and a fake layout: failures that are told, an overlay that
+// follows its source when it moves, the size it draws at, each step's size and reading, its own tick, settings.
+// SPDX-License-Identifier: MIT
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createShaderPost, postOutputSize } from "./shader-post.js";
+import { createFilterChain, outputSize } from "@gemrb-js/screen-filters";
 
 const SAMPLE = `#version 130
 #if defined(VERTEX)
@@ -160,15 +158,15 @@ function fakeLayout(gl) {
 }
 
 /** Build a chain with a manual frame scheduler. */
-function makeChain(shaders, extra = {}) {
+function makeChain(passes, { gamePixels, ...extra } = {}) {
 	const { gl, state } = fakeGL();
 	const layout = fakeLayout(gl);
 	const frames = [];
 	const logged = [];
 	try {
-		const post = createShaderPost({
-			sourceCanvas: layout.source,
-			shaders,
+		const post = createFilterChain({
+			source: layout.source,
+			filter: { passes, gamePixels },
 			log: (msg) => logged.push(msg),
 			requestFrame: (cb) => frames.push(cb),
 			cancelFrame: () => {},
@@ -189,7 +187,7 @@ const sizes = (state) =>
 	state.calls.splice(0).flatMap(([n, , , w, h]) => (n === "viewport" ? [[w, h]] : []));
 const draws = (state) => state.calls.filter(([n]) => n === "drawArrays").length;
 
-test("HOST-3: setShader reports the new selection's failure, not the creation-time one", () => {
+test("setFilter reports the new selection's failure, not the creation-time one", () => {
 	const { post, state, logged } = makeChain([{ name: "good", source: SAMPLE }]);
 	assert.equal(post.error, null, "the first selection compiles");
 	assert.deepEqual(post.names, ["good"]);
@@ -197,19 +195,19 @@ test("HOST-3: setShader reports the new selection's failure, not the creation-ti
 	// A later selection whose pass fails to compile must replace `error`
 	// (`error` used to be a value bound once at creation, so it stayed null).
 	state.failCompile = true;
-	post.setShader([{ name: "bad", source: SAMPLE }]);
+	post.setFilter({ passes: [{ name: "bad", source: SAMPLE }] });
 	assert.deepEqual(post.names, []);
 	assert.match(post.error ?? "", /shader "bad" failed to compile/);
 	assert.ok(
 		logged.some((msg) => msg.includes("bad#vertex") && msg.includes("compile failed")),
-		"rule 12: the GL info log still reaches the host console",
+		"the reason of the graphics driver is told as well",
 	);
-	// An empty chain hides the overlay instead of covering the game with a black canvas.
+	// An empty chain hides the overlay instead of covering the picture with a black canvas.
 	assert.equal(post.canvas.style.display, "none");
 
 	// …and a later good selection clears it again.
 	state.failCompile = false;
-	post.setShader([{ name: "good2", source: SAMPLE }]);
+	post.setFilter({ passes: [{ name: "good2", source: SAMPLE }] });
 	assert.equal(post.error, null);
 	assert.equal(post.canvas.style.display, "");
 	post.dispose();
@@ -231,13 +229,13 @@ test("the overlay follows a canvas that MOVES without resizing (letterbox drift)
 	post.dispose();
 });
 
-test("postOutputSize renders at the displayed device-pixel size, never below the frame", () => {
-	assert.deepEqual(postOutputSize({ w: 1024, h: 768 }, { w: 2560, h: 1920 }), { w: 2560, h: 1920 });
+test("outputSize renders at the displayed device-pixel size, never below the frame", () => {
+	assert.deepEqual(outputSize({ w: 1024, h: 768 }, { w: 2560, h: 1920 }), { w: 2560, h: 1920 });
 	// A display smaller than the frame keeps the frame size (no sub-1× pass).
-	assert.deepEqual(postOutputSize({ w: 1024, h: 768 }, { w: 928, h: 696 }), { w: 1024, h: 768 });
+	assert.deepEqual(outputSize({ w: 1024, h: 768 }, { w: 928, h: 696 }), { w: 1024, h: 768 });
 	// Before the first observation there is no display size: the frame size.
-	assert.deepEqual(postOutputSize({ w: 1024, h: 768 }, null), { w: 1024, h: 768 });
-	assert.deepEqual(postOutputSize({ w: 0, h: 0 }, { w: 0, h: 0 }), { w: 1, h: 1 });
+	assert.deepEqual(outputSize({ w: 1024, h: 768 }, null), { w: 1024, h: 768 });
+	assert.deepEqual(outputSize({ w: 0, h: 0 }, { w: 0, h: 0 }), { w: 1, h: 1 });
 });
 
 test("the last pass draws at the observed device-pixel box, not a fixed 3× frame", () => {
@@ -318,7 +316,7 @@ test("a float pass gets a texture for numbers below zero, or the chain is refuse
 	assert.equal(kinds().filter((k) => k === 34842).length, 1);
 	assert.equal(post.error, null);
 	state.missing.push("EXT_color_buffer_float");
-	post.setShader(network);
+	post.setFilter({ passes: network });
 	assert.match(post.error, /"conv" needs float render targets/);
 	assert.equal(post.canvas.style.display, "none", "the plain picture shows");
 	post.dispose();
@@ -340,21 +338,21 @@ test("the chain draws on its own tick, and skips a frame a host loop already ren
 	post.dispose();
 });
 
-test("setShader starts parameter values over from the new overrides", () => {
+test("setFilter starts parameter values over from the new overrides", () => {
 	const PARAM_SAMPLE = SAMPLE.replace(
 		"#version 130\n",
 		'#version 130\n#pragma parameter MASK_STRENGTH "Mask" 0.3 0.0 1.0 0.05\n',
 	);
 	const { post, state } = makeChain([{ name: "a", source: PARAM_SAMPLE }], {
-		paramOverrides: { MASK_STRENGTH: 0.9 },
+		params: { MASK_STRENGTH: 0.9 },
 	});
 	state.samplers.push("MASK_STRENGTH");
-	post.setShader([{ name: "a", source: PARAM_SAMPLE }], { MASK_STRENGTH: 0.9 });
+	post.setFilter({ passes: [{ name: "a", source: PARAM_SAMPLE }] }, { MASK_STRENGTH: 0.9 });
 	state.calls.length = 0;
 	post.render();
 	assert.deepEqual(state.calls.find(([n]) => n === "uniform1f")?.slice(2), [0.9]);
 	// A new shader with the same parameter name gets its own default, not the old 0.9.
-	post.setShader([{ name: "b", source: PARAM_SAMPLE }]);
+	post.setFilter({ passes: [{ name: "b", source: PARAM_SAMPLE }] });
 	state.calls.length = 0;
 	post.render();
 	assert.deepEqual(state.calls.find(([n]) => n === "uniform1f")?.slice(2), [0.3]);
@@ -364,7 +362,7 @@ test("setShader starts parameter values over from the new overrides", () => {
 test("Hyllian-style s_p samplers are bound like decal/Texture", () => {
 	const { post, state, logged } = makeChain([]);
 	state.samplers = ["s_p"];
-	post.setShader([{ name: "sp", source: SAMPLE.replace("decal", "s_p") }]);
+	post.setFilter({ passes: [{ name: "sp", source: SAMPLE.replace("decal", "s_p") }] });
 	state.calls.length = 0;
 	post.render();
 	assert.ok(!logged.some((m) => m.includes("has no")), "no missing-sampler warning");
@@ -396,11 +394,11 @@ test("a filter for pixel art gets the game's own pixels, and letters go back ove
 		return sizes(state);
 	};
 	assert.deepEqual(passes(), [game, game, dense, out], "gather, where detail is, the two passes");
-	post.setShader(chain, {}, "only");
+	post.setFilter({ passes: chain, gamePixels: "only" });
 	assert.deepEqual(passes(), [game, dense, out], "a tube screen covers the letters too");
-	post.setShader(chain);
+	post.setFilter({ passes: chain });
 	assert.deepEqual(passes(), [out, out], "a filter that takes any picture");
-	post.setShader(chain, {}, "detail");
+	post.setFilter({ passes: chain, gamePixels: "detail" });
 	density = 1;
 	assert.deepEqual(passes(), [out, out], "nothing to gather");
 	post.dispose();
@@ -447,7 +445,7 @@ test("a picture that is already shown is not filtered again", () => {
 		"another setting",
 	);
 	assert.equal(
-		drawn(() => post.setShader([{ name: "b", source: SAMPLE }])),
+		drawn(() => post.setFilter({ passes: [{ name: "b", source: SAMPLE }] })),
 		1,
 		"another filter",
 	);
@@ -465,4 +463,58 @@ test("a picture that is already shown is not filtered again", () => {
 		"shown again",
 	);
 	post.dispose();
+});
+
+test("the settings of a filter are its own, those of the caller come first", () => {
+	const source = SAMPLE.replace(
+		"#version 130\n",
+		'#version 130\n#pragma parameter GLOW "Glow" 0.3 0.0 1.0 0.1\n',
+	);
+	const { post, state } = makeChain([]);
+	state.samplers.push("GLOW");
+	const used = (params, overrides) => {
+		post.setFilter({ passes: [{ name: "a", source }], params }, overrides);
+		state.calls.length = 0;
+		post.render();
+		return state.calls.find(([n]) => n === "uniform1f")[2];
+	};
+	assert.equal(used(), 0.3);
+	assert.equal(used({ GLOW: 0.5 }), 0.5);
+	assert.equal(used({ GLOW: 0.5 }, { GLOW: 0.7 }), 0.7);
+	assert.deepEqual(
+		post.params.map(({ name, max }) => [name, max]),
+		[["GLOW", 1]],
+	);
+	post.dispose();
+});
+
+test("an image or a video is filtered at its own size, and not before it is there", () => {
+	const { post, state, layout } = makeChain([
+		{ name: "same", source: SAMPLE, scale: "source" },
+		{ name: "out", source: SAMPLE },
+	]);
+	const drawn = (size) => {
+		Object.assign(layout.source, size);
+		state.calls.length = 0;
+		post.render();
+		return sizes(state)[0];
+	};
+	assert.equal(drawn({ naturalWidth: 0, naturalHeight: 0 }), undefined);
+	assert.deepEqual(drawn({ naturalWidth: 320, naturalHeight: 200 }), [320, 200]);
+	assert.deepEqual(drawn({ videoWidth: 640, videoHeight: 360 }), [640, 360]);
+	post.dispose();
+});
+
+test("without WebGL2 the picture stays plain, and the reason is told", () => {
+	const layout = fakeLayout(null);
+	const told = [];
+	try {
+		const post = createFilterChain({ source: layout.source, log: (line) => told.push(line) });
+		post.setFilter({ passes: [] });
+		post.render();
+		assert.equal(post.canvas, null);
+		assert.deepEqual(told, [post.error]);
+	} finally {
+		layout.restore();
+	}
 });

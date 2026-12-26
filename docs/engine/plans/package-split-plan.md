@@ -5,7 +5,7 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: under way since 2026-12-26** on the branch `split-into-packages`; step 1 is being done. The numbers here were measured
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 and 2 are done. The numbers here were measured
 before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use

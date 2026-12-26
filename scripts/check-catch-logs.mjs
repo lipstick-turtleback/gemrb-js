@@ -25,19 +25,13 @@
 // counter clamped at end of file (rule 21); a malformed file can make the guard
 // report, never loop.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
 /** Every tree that runs user-facing code. `data/` (generated tables) is not code. */
-export const SCAN_DIRS = [
-	"packages/engine/src",
-	"packages/platform-node/src",
-	"packages/platform-web/src",
-	"packages/sdl/src",
-	"apps/game",
-];
+export const SCAN_DIRS = [...globSync("packages/*/src", { cwd: ROOT }).sort(), "apps/game"];
 
 /** Directories under a scanned tree that hold no hand-written source. */
 export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);

@@ -1,0 +1,20 @@
+{
+	"name": "@gemrb-js/screen-filters",
+	"version": "1.0.0",
+	"description": "Filters over a finished picture: upscalers, sharpeners and old screens, for any canvas, image or video (WebGL2)",
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"test": "gemrb-test --project screen-filters --only",
+		"demo": "esbuild demo/demo.js --bundle --format=esm --outdir=demo/dist --servedir=demo --serve=127.0.0.1:8100"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./filters/*": "./src/filters/*.js"
+	},
+	"sideEffects": false,
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*",
+		"esbuild": "^0.28.2"
+	}
+}

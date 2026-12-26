@@ -1,9 +1,16 @@
-// Unit tests for the libretro shader parser (host-side post-processing helpers).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// The reader of libretro shaders, and the filters of the list.
+// SPDX-License-Identifier: MIT
 
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { describe, it } from "node:test";
-import { parseLibretroShader, parseShaderParams, splitShaderSpec } from "./shader-lib.js";
+import {
+	DEFAULT_FILTER,
+	filters,
+	loadFilter,
+	parseLibretroShader,
+	parseParams,
+} from "@gemrb-js/screen-filters";
 
 const SAMPLE = `#version 130
 #pragma parameter XBR_Y_WEIGHT "Y Weight" 48.0 0.0 100.0 1.0
@@ -84,58 +91,50 @@ describe("parseLibretroShader", () => {
 	});
 });
 
-describe("splitShaderSpec", () => {
-	it("splits comma-separated names and URLs", () => {
-		assert.deepEqual(splitShaderSpec("xbr-lv2, https://example.com/a.glsl ,scanlines"), [
-			{ kind: "name", value: "xbr-lv2" },
-			{ kind: "url", value: "https://example.com/a.glsl" },
-			{ kind: "name", value: "scanlines" },
-		]);
-	});
-});
-
-describe("parseShaderParams", () => {
+describe("parseParams", () => {
 	it("parses NAME=VALUE pairs and ignores junk", () => {
-		assert.deepEqual(parseShaderParams(["XBR_Y_WEIGHT=60", "bad", "x=abc", "n=1.5"]), {
+		assert.deepEqual(parseParams(["XBR_Y_WEIGHT=60", "bad", "x=abc", "n=1.5"]), {
 			XBR_Y_WEIGHT: 60,
 			n: 1.5,
 		});
-		assert.deepEqual(parseShaderParams(undefined), {});
+		assert.deepEqual(parseParams(undefined), {});
 	});
 });
 
-describe("shader registry", () => {
-	it("resolves every entry with its preset's filter/scale, cheapest first", async () => {
-		const { shaderRegistry, resolveShader } = await import("./shaders/index.js");
-		const costs = shaderRegistry.map((s) => s.cost);
+describe("the list of filters", () => {
+	it("goes from the cheapest to the dearest, and each has what a menu shows", () => {
+		const costs = filters.map(({ cost }) => cost);
 		assert.deepEqual(
 			costs,
 			[...costs].sort((a, b) => a - b),
-			"dropdown order is cost order",
 		);
-		for (const entry of shaderRegistry) {
-			const { passes } = await resolveShader(entry.name);
-			assert.ok(passes.length > 0, entry.name);
-			for (const p of passes) {
-				assert.ok(p.filter === "linear" || p.filter === "nearest", `${entry.name} filter`);
-				// every source compiles as GLSL ES 3.00 (the parser accepts it)
-				assert.ok(parseLibretroShader(p.source).fragmentSource.startsWith("#version 300 es\n"));
+		for (const { name, label, url } of filters)
+			assert.ok(name && label && url.startsWith("https://"), name);
+		assert.equal(new Set(filters.map(({ name }) => name)).size, filters.length);
+		assert.ok(filters.some(({ name }) => name === DEFAULT_FILTER));
+	});
+
+	it("has one file for each filter, which can be used alone", async () => {
+		const files = readdirSync(new URL("../src/filters/", import.meta.url));
+		assert.deepEqual(files.sort(), filters.map(({ name }) => `${name}.js`).sort());
+		const { default: gsr } = await import("@gemrb-js/screen-filters/filters/gsr");
+		assert.ok(filters.includes(gsr));
+	});
+
+	it("gives each step with everything its filter says, and a name", async () => {
+		for (const filter of filters) {
+			const { passes, gamePixels } = await loadFilter(filter.name);
+			assert.equal(gamePixels, filter.gamePixels);
+			for (const [i, { name, ...pass }] of passes.entries()) {
+				assert.ok(name.startsWith(filter.name));
+				assert.deepEqual(pass, filter.passes[i], name);
+				assert.ok(parseLibretroShader(pass.source).fragmentSource.startsWith("#version 300 es\n"));
 			}
 		}
 	});
 
-	it("a pass arrives with everything its entry says", async () => {
-		const { resolveShader, shaderRegistry } = await import("./shaders/index.js");
-		for (const entry of shaderRegistry) {
-			const { passes } = await resolveShader(entry.name);
-			for (const [i, { name, ...pass }] of passes.entries())
-				assert.deepEqual(pass, entry.passes[i], name);
-		}
-	});
-
-	it("the network's steps keep numbers below zero, and read the game's own pixels", async () => {
-		const { resolveShader } = await import("./shaders/index.js");
-		const { passes, gamePixels } = await resolveShader("cnn-3d");
+	it("keeps numbers below zero in the network, which reads the art's own pixels", async () => {
+		const { passes, gamePixels } = await loadFilter("cnn-3d");
 		assert.equal(gamePixels, "detail");
 		assert.deepEqual(
 			passes.map((p) => Boolean(p.float)),
@@ -150,9 +149,21 @@ describe("shader registry", () => {
 		assert.equal(passes[0].filter, "linear");
 	});
 
-	it("both tube screens get the game's own pixels: their lines are its rows", async () => {
-		const { resolveShader } = await import("./shaders/index.js");
-		for (const name of ["crt-aperture", "crt-lottes"])
-			assert.equal((await resolveShader(name)).gamePixels, "only");
+	it("takes more filters from the caller, and says when there is none", async () => {
+		const mine = { name: "mine", passes: [{ source: SAMPLE }] };
+		assert.equal((await loadFilter("mine", [...filters, mine])).passes[0].name, "mine");
+		await assert.rejects(loadFilter("mine"), /there is no filter "mine"/);
+	});
+
+	it("fetches a file from an address, and from its page on GitHub", async (t) => {
+		const asked = [];
+		t.mock.method(globalThis, "fetch", async (url) => {
+			asked.push(url);
+			return url.includes("missing") ? new Response("", { status: 404 }) : new Response(SAMPLE);
+		});
+		const { name, passes } = await loadFilter("https://github.com/a/b/blob/master/c/d.glsl");
+		assert.deepEqual(asked, ["https://raw.githubusercontent.com/a/b/master/c/d.glsl"]);
+		assert.deepEqual([name, passes], ["d.glsl", [{ name: "d.glsl", source: SAMPLE }]]);
+		await assert.rejects(loadFilter("https://example.com/missing.glsl"), /HTTP 404/);
 	});
 });

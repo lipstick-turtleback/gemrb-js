@@ -68,8 +68,9 @@ Rules are numbered for citation and the numbers never change. By theme:
    knowingly deviate (no Python GUI, a platform boundary, missing feature
    dictionaries), the deviation and its reason are stated in the same comment.
 
-2. **License hygiene.** GPL-2.0-or-later everywhere (behavioral port of a GPL
-   engine). Game data never enters git: everything under `_blobs_/**` and `_refs_/**` stays
+2. **License hygiene.** GPL-2.0-or-later (behavioral port of a GPL
+   engine), except in packages of the owner's own code: they may have a license of their own in `package.json`
+   and `LICENSE`, and then hold nothing under the GPL (owner directive, 2026-12-26; `npm run check:license`). Game data never enters git: everything under `_blobs_/**` and `_refs_/**` stays
    local; fixtures are synthetic or from GemRB's redistributable GPL demo. Two
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
@@ -419,6 +420,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
+packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
 packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
 packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
 packages/platform-node   Node adapters (filesystem, compression)
@@ -459,8 +461,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:632`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:639`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:626`,
+`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:633`).
 
 ## Doc map
 

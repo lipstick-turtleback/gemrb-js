@@ -164,6 +164,31 @@ test("only .js and .mjs are in scope, and the skip trees stay out", () => {
 	}
 });
 
+test("a package with a license of its own has it in its files, and takes nothing under the GPL", () => {
+	const line = (id) => `// SPDX-License-Identifier: ${id}\n`;
+	const files = {
+		"packages/a/package.json": '{ "license": "MIT" }',
+		"packages/a/src/own.js": line("MIT"),
+		"packages/a/src/from/others.js": line("BSD-3-Clause"),
+		"packages/a/src/gemrb.js": `${LINE}\n`,
+		"packages/b/package.json": "{}",
+		"packages/b/own.js": line("MIT"),
+	};
+	const found = (more) => {
+		const root = fixture({ ...files, ...more });
+		try {
+			return scanHeaders(root, { floor: 0 })
+				.problems.map(({ file }) => file)
+				.sort();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	};
+	const wrong = ["packages/a/src/gemrb.js", "packages/b/own.js"];
+	assert.deepEqual(found({ "packages/a/LICENSE": "MIT" }), wrong);
+	assert.deepEqual(found({}), ["packages/a", ...wrong]);
+});
+
 test("a broken walk is reported, never read as a clean tree", () => {
 	const root = fixture({ "only.js": `${LINE}\n` });
 	try {

@@ -460,7 +460,7 @@ body:not([data-phase="welcome"]) #offline-status,
 	background:
 		linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.62) 34%, transparent 58%),
 		var(--night) url("./dusk.svg") 72% 100% / cover no-repeat;
-	/* above the shader overlay (.shader-post, z-index 4): a post-processed frame of
+	/* above the shader overlay (.screen-filter, z-index 4): a post-processed frame of
 	   the idle canvas must never cover the welcome screen */
 	z-index: 5;
 }
@@ -1038,14 +1038,9 @@ body:not([data-phase="welcome"]) #offline-status,
 	}
 }
 
-/* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
-   Pointer events pass through to the game canvas; sits above the world raster but
-   below the debug drawer (15+). */
-.shader-post {
-	position: absolute;
-	pointer-events: none;
+/* The canvas that a filter lays over #view: above the world, below the debug drawer (15+). */
+.screen-filter {
 	z-index: 4;
-	image-rendering: auto;
 }
 #perf {
 	position: absolute;
