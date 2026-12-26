@@ -460,7 +460,7 @@ Also:
 The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
 It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is.
 
-**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`training/examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
+**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`training/examples/make-example.js`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
 lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
 no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
 
@@ -470,8 +470,13 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
   pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
   place tells the two apart. The games have few of them, and the network got them wrong most.
 - **Shadows to the left.** One in fifteen falls to the left, as on three crystals of the game.
-- **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`shareOf` in the trainer).
+- **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`training/learning/average.js`).
   It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
+
+**Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`training/learning/pace.js`), and one can stop at any time and lose little.
+
+**Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
+first 50 of each kind and 46 that were hard before (`training/reports/hard-icons.js`). It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
 
 **The training is a project of its own**, [`training/`](../../../../training/README.md), with its commands and the list of networks so far. Anyone with the game can train further. The examples are made from the game's art, so they stay out of git. The numbers
 of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`).

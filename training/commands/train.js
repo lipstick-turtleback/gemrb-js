@@ -1,0 +1,61 @@
+/** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { spawn } from "node:child_process";
+import { SIZES } from "../../apps/game/shadow-network.js";
+import { collectIcons } from "../examples/collect-icons.js";
+import { growNetwork } from "../learning/grow-network.js";
+import { chooseStart, packNetwork, readNetwork, writeNetwork } from "../learning/network-file.js";
+import { minutesOf } from "../learning/pace.js";
+import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
+import { runLesson } from "../learning/run-lesson.js";
+import { filesOf, readArguments, run, shown } from "../settings.js";
+
+/** A Mac that falls asleep would stop the training. It may again as soon as this process ends. */
+function stayAwake() {
+	if (process.platform !== "darwin") return;
+	spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }).on("error", (error) =>
+		console.log(fact("awake", `the computer may fall asleep: ${error.message}`)),
+	);
+}
+
+await run(async (argv) => {
+	const args = readArguments(argv, {
+		minutes: undefined,
+		hours: undefined,
+		size: undefined,
+		folder: undefined,
+		new: false,
+	});
+	const minutes = minutesOf(args);
+	const { network } = filesOf(args);
+	const widths = SIZES[args.size ?? "normal"];
+	const from = chooseStart(network, args.new);
+	console.log(title("Training the shadow finder"));
+	console.log(fact("starts from", from ? shown(from) : "nothing"));
+	console.log(fact("saves in", shown(network)));
+	const start = from && growNetwork(await readNetwork(from), widths);
+	const { icons, plain } = await collectIcons((line) => console.log(fact("games", line)));
+	stayAwake();
+
+	let [best, isSaved] = [0, false];
+	await runLesson(
+		{ icons, plain, widths, start, minutes },
+		{
+			async save(learned) {
+				await writeNetwork(network, packNetwork(learned));
+				isSaved = true;
+			},
+			tell(news) {
+				best = Math.max(best, news.best ?? news.score);
+				if (news.what === "start") console.log(startLines(news, minutes));
+				if (news.what === "score") console.log(scoreLine(news));
+			},
+			log: (line) => console.log(line),
+		},
+	);
+	const how = `Done after ${duration(minutes * 60_000)}.`;
+	const options = ["size", "folder"]
+		.filter((name) => args[name])
+		.map((name) => `--${name} ${args[name]}`);
+	console.log(endLines({ how, best, isSaved, options: options.join(" ") }));
+});

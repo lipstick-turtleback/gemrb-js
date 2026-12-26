@@ -1,20 +1,22 @@
 // Which pixels of an item's picture are its painted shadow, by a small network of our own (owner request 2026-12-26;
-// docs/engine/mechanics/presentation/rendering.md § Soft shadows). training/train.mjs teaches it and writes its numbers. It runs on the
+// docs/engine/mechanics/presentation/rendering.md § Soft shadows). The project in training/ teaches it and writes its numbers. It runs on the
 // processor, in the worker: one picture takes some milliseconds.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { fromHalf } from "./compact-network.js";
 
 /** What it sees of each pixel. */
-const CHANNELS = 6;
-/** Values a pixel at each size, the first at the picture's own and each next at half of that. */
-const WIDTHS = [12, 16, 24, 32];
-/** The networks there may be: up to four times as wide, or wider only where the picture is small, which costs little time. */
-const SHAPES = [
-	...[1, 2, 3, 4].map((size) => WIDTHS.map((width) => width * size)),
-	[24, 32, 64, 128],
-];
+export const CHANNELS = 6;
+/**
+ * The networks there may be. Each keeps so many values for a pixel at the picture's own size, at half of it, at a quarter and at an
+ * eighth. Most of the work is at the picture's own size, so the large one is wider only where the picture is small.
+ */
+export const SIZES = {
+	small: [12, 16, 24, 32],
+	normal: [24, 32, 48, 64],
+	large: [24, 32, 64, 128],
+};
 /** The sides of a picture have to be a multiple of this. */
-const STEP = 2 ** (WIDTHS.length - 1);
+const STEP = 8;
 
 /** Its layers in the order of the file: values in, values out, and 2 where it halves the size. */
 function layersOf(widths) {
@@ -34,11 +36,11 @@ const numbersOf = (layers) => layers.reduce((sum, { into, out }) => sum + (9 * i
 
 /**
  * @param {ArrayBuffer} file half floats: for each layer the weights [3][3][in][out], then a bias for each value that comes out.
- *   Its length says which of `SHAPES` it has.
+ *   Its length says which of `SIZES` it has.
  */
 export function readFinder(file) {
 	const all = new Uint16Array(file);
-	const widths = SHAPES.find((some) => numbersOf(layersOf(some)) === all.length);
+	const widths = Object.values(SIZES).find((some) => numbersOf(layersOf(some)) === all.length);
 	if (!widths) throw new Error(`a shadow finder cannot have ${all.length} numbers`);
 	let at = 0;
 	const take = (count) => {
@@ -56,18 +58,28 @@ export function readFinder(file) {
 /** Is it there, its colors with the dark ones spread out, its light, and how many of the pixels around it have exactly its color. */
 export function seen(rgba, w, h, W = w, H = h) {
 	const out = new Float32Array(W * H * CHANNELS);
-	const same = (a, b) => [0, 1, 2, 3].every((c) => rgba[a * 4 + c] === rgba[b * 4 + c]);
+	const same = (a, b) =>
+		rgba[a * 4] === rgba[b * 4] &&
+		rgba[a * 4 + 1] === rgba[b * 4 + 1] &&
+		rgba[a * 4 + 2] === rgba[b * 4 + 2] &&
+		rgba[a * 4 + 3] === rgba[b * 4 + 3];
 	for (let y = 0, i = 0; y < h; y++)
 		for (let x = 0; x < w; x++, i++) {
 			if (rgba[i * 4 + 3] < 128) continue;
 			const o = (y * W + x) * CHANNELS;
-			const [r, g, b] = rgba.subarray(i * 4, i * 4 + 3);
 			let alike = 0;
 			for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
 				for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++)
 					if (same(v * w + u, i)) alike++;
-			const spread = [r, g, b].map((v) => Math.log2(1 + v) / 8);
-			out.set([1, ...spread, (r + g + b) / 765, alike / 9], o);
+			out[o] = 1;
+			let light = 0;
+			for (let c = 0; c < 3; c++) {
+				const value = rgba[i * 4 + c];
+				out[o + 1 + c] = Math.log2(1 + value) / 8;
+				light += value;
+			}
+			out[o + 4] = light / 765;
+			out[o + 5] = alike / 9;
 		}
 	return out;
 }
@@ -118,10 +130,10 @@ function widen(small, w, h, values, other, more) {
 }
 
 /**
+ * What the network answers for each pixel: above 0 it is rather shadow, below rather not, near 0 it is unsure.
  * @param {ReturnType<typeof readFinder>} finder
- * @returns {Uint8Array} 1 for each pixel of the shadow
  */
-export function markShadow({ widths, layers }, rgba, w, h) {
+export function askFinder({ widths, layers }, rgba, w, h) {
 	let [W, H] = [w, h].map((side) => Math.ceil(side / STEP) * STEP);
 	const full = W;
 	const rest = layers.values();
@@ -144,13 +156,14 @@ export function markShadow({ widths, layers }, rgba, w, h) {
 		width = other.width;
 	}
 	const answer = convolve(values, W, H, next());
-	const mask = new Uint8Array(w * h);
-	for (let i = 0; i < mask.length; i++) {
-		const there = rgba[i * 4 + 3] >= 128;
-		mask[i] = there && answer[((i / w) | 0) * full + (i % w)] > 0 ? 1 : 0; // over a half
-	}
-	return mask;
+	return Float32Array.from({ length: w * h }, (_, i) =>
+		rgba[i * 4 + 3] >= 128 ? answer[((i / w) | 0) * full + (i % w)] : -Infinity,
+	);
 }
+
+/** 1 for each pixel that is rather shadow. */
+export const marksOf = (answers) => Uint8Array.from(answers, (answer) => (answer > 0 ? 1 : 0));
+export const markShadow = (finder, rgba, w, h) => marksOf(askFinder(finder, rgba, w, h));
 
 /**
  * For the worker: finds the shadows of pictures, one after the other.

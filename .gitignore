@@ -29,8 +29,8 @@ e2e/artifacts/
 test-results/
 playwright-report/
 /grb-tmp
-# What the training reads and writes: pictures made from the games' art, TensorFlow.js and the network at work (training/README.md)
-/training/_data_/
+# What the training writes: the network at work and pictures made from the games' art (training/README.md)
+/training/output/
 .npm-cache/
 probe-*.png
 /.claude

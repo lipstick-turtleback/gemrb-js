@@ -11,7 +11,7 @@
 			"!**/.tmp",
 			"!test-results",
 			"!grb-tmp",
-			"!training/_data_",
+			"!training/output",
 			"!**/*.md"
 		]
 	},

@@ -1,59 +1,97 @@
 # Training the shadow finder
 
-A project of its own inside GemRB.js. It teaches the small network that finds the painted shadow on an icon, from the games' own icons. The game does not need it: it only uses the finished network, `apps/game/networks/shadow-finder.bin`, and the code that runs it, `apps/game/shadow-network.js`.
+A project of its own inside GemRB.js. It teaches the small network that finds the painted shadow on an icon, from the games' own icons. The game does not need it: it only uses the finished network, `apps/game/networks/shadow-finder.bin`.
 How the network works and what it learns from: [The shadow finder](../docs/engine/mechanics/presentation/rendering.md#the-shadow-finder).
 
-From the project around it this folder uses the engine's reader, the game files in `_blobs_/` and the game's code for shadows, so what is measured here is what the game shows.
+## Train
 
-## Commands
-
-Run them in this folder.
-
-| Command            | What it does                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `npm run setup`    | gets TensorFlow.js, once                                                                                   |
-| `npm run train`    | teaches the network further for ten minutes, or `-- --minutes 360`                                         |
-| `npm run check`    | measures it on items it never learned from, beside the game's and the rules, and draws the hard real icons |
-| `npm run compare`  | shows what it would change on all real icons                                                               |
-| `npm run examples` | writes the training set as pictures, to look at                                                            |
-
-Go on training for six hours, and stop whenever you like (Ctrl+C). The same command goes on where it was, and the best network is always saved:
+Run everything in this folder. Once:
 
 ```sh
-caffeinate -i node --run train -- --minutes 360
+npm install
 ```
 
-## A larger one
-
-More than half of the network's work is at full picture size. So it can get wider only where the picture is small: 24, 32, 64 and 128 values in place of 24, 32, 48 and 64 are more than twice the numbers for a third more time, 22 ms an icon and not 17. A network that goes on **grows** and keeps all it has learned.
-After seven minutes both are equally good. It does as well on icons it learned from as on others (1.9% and 1.8% of the shadow left), so size, not examples, is what may hold it back; only a long training can show that. This one has its own folder:
+Then:
 
 ```sh
-caffeinate -i node --run train -- --minutes 360 --widths 24,32,64,128 --out _data_/wide
-npm run check -- --finder _data_/wide/shadow-finder.bin
+node --run train
 ```
 
-## What it learns from
+It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. A Mac stays awake while it runs.
 
-The icons of Baldur's Gate II and, if it is in `_blobs_/`, of Icewind Dale (Enhanced Editions). All it writes is in `_data_/`. That holds pictures made from the games' art, so it stays out of git.
+The training goes in rounds of 20 minutes. The score falls when a round begins and is best when it ends. 1 is perfect.
+
+| Option                      | What it does                                                               |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `--minutes 2`, `--hours 24` | trains for that long                                                       |
+| `--size large`              | trains the [larger network](#the-sizes)                                    |
+| `--folder try`              | works in `output/try/`, so that nothing you have is touched                |
+| `--new`                     | starts from nothing; only where there is no network yet, so none gets lost |
+
+Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder in `output/`.
+
+## Look at the result
+
+| Command               | What it does                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely |
+| `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                         |
+| `node --run examples` | draws some of what the network learns from; `--count 300` more of it                                                                        |
+
+`measure` and `compare` take the same `--size` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
+at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
+
+## What is where
+
+```
+commands/    the four commands
+examples/    makes what the network learns from: make-example.js says how
+learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
+reports/     measures and draws
+tests/
+settings.js  the folders, the games and the options
+output/      all that the commands write, a folder for each network; not in git
+  normal/
+    shadow-finder.bin   the best network so far, as the game reads it
+    measured/           hard-icons.png, spells-and-signs.png
+    compared/           most-changed.png and others
+  large/                the same for the larger one
+  examples/             mixed.png, recolored.png, drawn.png, left.png
+```
+
+The pictures are made from the games' art, so they stay out of git. The icons are those of Baldur's Gate II and, if it is in `_blobs_/`, of Icewind Dale (Enhanced Editions). From the project around it this folder uses the engine, which reads them, and the
+game's code for shadows, so what is measured here is what the game shows.
 
 ## Into the game
 
-1. `npm run check`, then `npm run compare`, and look at the pictures in `_data_/compare/`.
-2. If it is better, copy `_data_/shadow-finder.bin` over `apps/game/networks/shadow-finder.bin`.
+1. Run `measure` and `compare`, and look at the pictures.
+2. If the network is better, copy its `shadow-finder.bin` over `apps/game/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`apps/game/twin-store.js`), or players go on seeing the icons their browser has kept.
-4. Write its marks into the table.
+4. Write its marks into the table below.
+
+## The sizes
+
+`SIZES` in `apps/game/shadow-network.js` has them. The numbers in the second column are the values kept for a pixel, at the picture's own size, at half of it, at a quarter and at an eighth.
+
+| Size   | Values          | Numbers | An icon takes |
+| ------ | --------------- | ------- | ------------- |
+| small  | 12, 16, 24, 32  | 51,953  | 5 ms          |
+| normal | 24, 32, 48, 64  | 205,857 | 17 ms         |
+| large  | 24, 32, 64, 128 | 450,257 | 22 ms         |
+
+More than half of the work is at the picture's own size, so the large one is wider only where the picture is small. A smaller network grows into it and keeps all it has learned. After seven minutes both were equally good. The normal one does as well on
+icons it learned from as on others (1.9% and 1.8% of the shadow left), so its size, not the examples, may hold it back; only a long training can show that.
 
 ## The networks so far
 
 They hold only numbers, no pictures, and are GPL-2.0-or-later like the rest.
 
-| Network       | Numbers | Trained                                       | Shadow left | Thing lost | In the game      |
-| ------------- | ------- | --------------------------------------------- | ----------- | ---------- | ---------------- |
-| the first     | 51,953  | 10 minutes, 3,629 steps                       | 7.0%        | 1.3%       | until 2026-12-26 |
-| the large one | 205,857 | 8 minutes, 2,026 steps                        | 4.6%        | 2.1%       | no               |
-| the large one | 205,857 | 28 minutes, about 6,700 steps                 | 3.2%        | 0.8%       | until 2026-12-26 |
-| the large one | 205,857 | a night more, two games and drawn thin things | 1.7%        | 0.4%       | until 2026-12-26 |
-| the large one | 205,857 | two hours more, many drawn things, averaged   | 1.7%        | 0.4%       | yes              |
+| Size   | Trained                                       | Shadow left | Thing lost | In the game      |
+| ------ | --------------------------------------------- | ----------- | ---------- | ---------------- |
+| small  | 10 minutes, 3,629 steps                       | 7.0%        | 1.3%       | until 2026-12-26 |
+| normal | 8 minutes, 2,026 steps                        | 4.6%        | 2.1%       | no               |
+| normal | 28 minutes, about 6,700 steps                 | 3.2%        | 0.8%       | until 2026-12-26 |
+| normal | a night more, two games and drawn thin things | 1.7%        | 0.4%       | until 2026-12-26 |
+| normal | two hours more, many drawn things, averaged   | 1.6%        | 0.4%       | yes              |
 
-The marks of the last two rows are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%.
+The last two are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%.

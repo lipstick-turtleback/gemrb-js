@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The options of the training's commands (training/README.md).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { filesOf, IN_GAME, networkToMeasure, OUTPUT, readArguments } from "../settings.js";
+
+test("an unknown option, a wrong size and a missing value are refused before hours are lost", () => {
+	const known = { hours: "8", size: undefined, new: false };
+	assert.deepEqual(readArguments([], known), known);
+	assert.deepEqual(readArguments(["--hours", "2", "--new", "--size", "large"], known), {
+		hours: "2",
+		size: "large",
+		new: true,
+	});
+	assert.throws(() => readArguments(["--minutes", "60"], known), /no --minutes, only --hours/);
+	assert.throws(() => readArguments(["--size", "huge"], known), /small or normal or large/);
+	assert.throws(() => readArguments(["--hours"], known), /--hours needs a value/);
+	assert.throws(() => readArguments(["--size"], known), /--size needs a value/);
+	assert.throws(() => readArguments(["--new", "yes"], known), /--new needs no value/);
+});
+
+test("each size has its folder, and what is asked for has to be there", () => {
+	assert.equal(filesOf({}).network, `${OUTPUT}/normal/shadow-finder.bin`);
+	assert.equal(filesOf({ size: "large" }).network, `${OUTPUT}/large/shadow-finder.bin`);
+	assert.equal(filesOf({ size: "large", folder: "try" }).measured, `${OUTPUT}/try/measured`);
+	const [there, missing] = [() => true, () => false];
+	assert.equal(networkToMeasure({}, there), filesOf({}).network);
+	assert.equal(networkToMeasure({}, missing), IN_GAME);
+	assert.throws(() => networkToMeasure({ size: "large" }, missing), /no training\/output\/large/);
+});

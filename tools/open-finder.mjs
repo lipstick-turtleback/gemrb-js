@@ -2,11 +2,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { readFile } from "node:fs/promises";
 import { plausible } from "../apps/game/icon-shadow.js";
-import { markShadow, readFinder } from "../apps/game/shadow-network.js";
+import { askFinder, marksOf, readFinder } from "../apps/game/shadow-network.js";
 
-/** The network with the numbers of `path`, as the game uses it: `(icon) => mask`, or null without a shadow. */
-export async function openFinder(path) {
+/** Between these answers it is unsure: less than four to one for either side. */
+const UNSURE = Math.log(4);
+
+/**
+ * The network with the numbers of `path`, as the game uses it: `(icon) => { mask, unsure }`. `mask` is null without a shadow, `unsure` the
+ * number of pixels that it could as well have taken for the other thing.
+ */
+export async function openDoubtingFinder(path) {
 	const file = await readFile(path);
 	const finder = readFinder(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-	return ({ rgba, w, h }) => plausible(markShadow(finder, rgba, w, h), rgba, w, h);
+	return ({ rgba, w, h }) => {
+		const answers = askFinder(finder, rgba, w, h);
+		const unsure = answers.reduce((sum, one) => sum + (Math.abs(one) < UNSURE ? 1 : 0), 0);
+		return { mask: plausible(marksOf(answers), rgba, w, h), unsure };
+	};
+}
+
+/** The same, only the mask: `(icon) => mask`. */
+export async function openFinder(path) {
+	const find = await openDoubtingFinder(path);
+	return (icon) => find(icon).mask;
 }

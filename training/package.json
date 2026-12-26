@@ -6,10 +6,12 @@
 	"type": "module",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
-		"setup": "npm install --prefix _data_/tfjs --ignore-scripts @tensorflow/tfjs@4",
-		"train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 ../scripts/mem-guard.mjs --label train --limit 4G -- node --max-old-space-size=1024 train.mjs",
-		"check": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label check --limit 4G -- node --max-old-space-size=1024 check.mjs",
-		"compare": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label compare --limit 4G -- node --max-old-space-size=1024 compare.mjs",
-		"examples": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label examples --limit 4G -- node --max-old-space-size=1024 examples.mjs"
+		"train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 ../scripts/mem-guard.mjs --label train --limit 4G -- node --max-old-space-size=1024 commands/train.js",
+		"measure": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label measure --limit 4G -- node --max-old-space-size=1024 commands/measure.js",
+		"compare": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label compare --limit 4G -- node --max-old-space-size=1024 commands/compare.js",
+		"examples": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label examples --limit 4G -- node --max-old-space-size=1024 commands/examples.js"
+	},
+	"devDependencies": {
+		"@tensorflow/tfjs": "4.22.0"
 	}
 }
