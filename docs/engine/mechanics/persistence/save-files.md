@@ -464,8 +464,8 @@ trying the bundled resource and routes the mapped key through GameControl
 (`bg2/Start.py:15–31`) and `PlayMode` (`bg2/Start2.py:115–119`), and upgrades the
 game to Throne of Bhaal when they do not name Shadows of Amn: other scripts and
 dialogues, and Yoshimo and Imoen leave. The browser host enters a save without that
-menu, so `markSavedCampaign` in `apps/game/dev-entry.js` sets both from the world
-map the save is opened with (SAVEMODE-1, pinned by `apps/game/debug-saves.test.js`).
+menu, so `markSavedCampaign` in `packages/scenarios/src/dev-entry.js` sets both from the world
+map the save is opened with (SAVEMODE-1, pinned by `packages/scenarios/test/debug-saves.test.js`).
 A save that was already upgraded by the older code cannot be told from a real
 Throne of Bhaal game and is not repaired.
 

@@ -81,7 +81,7 @@ scripts (port deviation, owner directive 2026-12-23).
    scene's final state. So a break lasts until the end of the tick that closes it.
 
 The effect of a break on actions that are already queued is the script's own business
-(`ClearAllActions`). The [play-through](../../../../apps/game/cutscene-skip.test.js) skips the opening
+(`ClearAllActions`). The [play-through](../../../../tests/integration/cutscene-skip.test.js) skips the opening
 scene and finds Imoen where the played scene leaves her. The other scenes were not compared one by one.
 
 ## Conformance cases

@@ -13,13 +13,14 @@
 	"workspaces": [
 		"packages/*",
 		"apps/*",
-		"docs/tests"
+		"docs/tests",
+		"tests/*"
 	],
 	"scripts": {
 		"mem:guard": "node --max-old-space-size=1024 packages/test-kit/src/mem-guard.js",
 		"mem:watchdog": "node --max-old-space-size=64 packages/test-kit/src/mem-watchdog.js",
 		"mem:watchdog:once": "node --max-old-space-size=64 packages/test-kit/src/mem-watchdog.js --once",
-		"saves": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label saves --limit 4G -- node --max-old-space-size=1024 tools/debug-saves.mjs",
+		"saves": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label saves --limit 4G -- node --max-old-space-size=1024 packages/scenarios/bin/saves.js",
 		"areas:census": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label areas:census -- node --max-old-space-size=1024 scripts/area-census.mjs",
 		"test": "node --max-old-space-size=64 packages/test-kit/bin/test.js",
 		"test:changed": "node --max-old-space-size=64 packages/test-kit/bin/test.js --changed",
@@ -92,6 +93,7 @@
 		"@gemrb-js/finer-pictures": "*",
 		"@gemrb-js/game": "*",
 		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/scenarios": "*",
 		"@gemrb-js/sdl": "*",
 		"@gemrb-js/shadow-finder": "*",
 		"@gemrb-js/test-kit": "*",

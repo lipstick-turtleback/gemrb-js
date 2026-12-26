@@ -30,7 +30,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SAVE_RECIPES } from "../apps/game/debug-save-recipes.js";
+import { SAVE_RECIPES } from "@gemrb-js/scenarios";
 import { FIRST_CONFIG } from "../apps/game/stored-config.js";
 import { createMeasure } from "./chu-measure.mjs";
 import {

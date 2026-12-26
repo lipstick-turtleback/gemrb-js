@@ -14,6 +14,8 @@
 	"devDependencies": {
 		"@gemrb-js/shadow-finder": "file:../packages/shadow-finder",
 		"@gemrb-js/test-kit": "file:../packages/test-kit",
-		"@tensorflow/tfjs": "4.22.0"
+		"@tensorflow/tfjs": "4.22.0",
+		"esbuild": "^0.28.2",
+		"playwright": "^1.65.1"
 	}
 }

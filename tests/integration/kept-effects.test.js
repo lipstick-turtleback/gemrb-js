@@ -14,8 +14,8 @@ import { applyEffect, applySpell } from "@gemrb-js/engine/core/Interface.js";
 import { setPlayerStat } from "@gemrb-js/engine/GUIScripts/CharGenCommon.js";
 import { giveEquipment } from "@gemrb-js/engine/GUIScripts/CharGenEnd.js";
 import { createPlayer, getSlotType } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
-import { bootOnSaves } from "../../tools/debug-saves.mjs";
-import { buildMoment, findRecipe } from "./debug-saves.js";
+import { buildMoment, findRecipe } from "@gemrb-js/scenarios";
+import { bootOnSaves } from "@gemrb-js/scenarios/node";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

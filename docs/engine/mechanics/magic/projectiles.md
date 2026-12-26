@@ -438,7 +438,7 @@ loses about half of those hits, measured at 69 of 133 throws at a creature stand
   turns the picture. Of 166 bolts thrown across a wall, 22 hit two or three times (BOLTWALL-1).
 
 Now all 133 hit, each creature once. Pinned by `r2337-bolts-drains-dice.test.js` and
-`apps/game/spell-damage.test.js`.
+`tests/integration/spell-damage.test.js`.
 
 ## 6. Impact: `GetNextTravelState` → `Payload` → `ProcessEffects`
 

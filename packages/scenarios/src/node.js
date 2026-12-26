@@ -1,28 +1,15 @@
+// Prepared moments in Node.js. The recipes are committed; the saves they make hold game data, so they are built from the
+// local install and stay out of git (rule 2).
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Debug saves on the command line and for Node tests. The recipes are committed; the saves they
-// make hold game data, so they are built from the local install and stay under grb-tmp/ (rule 2).
-//
-//   npm run saves -- list
-//   npm run saves -- build [id…]     every recipe when no id is given
-//   npm run saves -- show <id>       load the save (built when missing) and print what is in it
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { bootEngine } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { SAVE_RECIPES } from "../apps/game/debug-save-recipes.js";
-import {
-	buildMoment,
-	captureSave,
-	findDebugSave,
-	findRecipe,
-	snapshotGame,
-} from "../apps/game/debug-saves.js";
+import { buildMoment, captureSave, findDebugSave, findRecipe } from "./debug-saves.js";
 
-const repo = fileURLToPath(new URL("..", import.meta.url));
 export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /**
@@ -63,34 +50,4 @@ export async function loadDebugSave(eng, root, id) {
 	};
 	await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav") });
 	return recipe;
-}
-
-async function main([command = "list", ...ids]) {
-	if (command === "list") {
-		for (const { id, about } of SAVE_RECIPES) console.log(`${id.padEnd(18)} ${about}`);
-		return;
-	}
-	if (command !== "build" && !(command === "show" && ids.length === 1))
-		throw new Error("usage: npm run saves -- list | build [id…] | show <id>");
-	for (const id of ids) findRecipe(id);
-	const root = join(repo, "grb-tmp/debug-saves");
-	const eng = await bootOnSaves(root, { game: resolve(process.env.GRB_DEV_GAME ?? BG2EE) });
-	if (command === "show") {
-		const recipe = await loadDebugSave(eng, root, ids[0]);
-		console.log(JSON.stringify(snapshotGame(eng, recipe), null, "\t"));
-		return;
-	}
-	for (const id of ids.length ? ids : SAVE_RECIPES.map((recipe) => recipe.id)) {
-		await writeDebugSave(eng, id);
-		console.log(`saved ${id} in ${join(root, findDebugSave(eng, id).getPath())}`);
-	}
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-	try {
-		await main(process.argv.slice(2));
-	} catch (error) {
-		console.error(error.message);
-		process.exitCode = 1;
-	}
 }

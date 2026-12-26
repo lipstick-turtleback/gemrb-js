@@ -30,9 +30,9 @@ import { addLogWriter, removeLogWriter } from "@gemrb-js/engine/core/Logging/Log
 import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "@gemrb-js/scenarios";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
 
 /** mulberry32 — a seeded [0,1) source (a constant one would never pass GUICG4's reroll law). */
 function seeded(seed) {
@@ -64,7 +64,7 @@ test("buildHostParty refuses without a START/STARTARE area", () => {
 });
 
 test("the browser leaves the campaign's message pane size to the engine (LOGOPEN-2)", () => {
-	for (const file of ["main.js", "dev-entry.js"]) {
+	for (const file of ["main.js", "../../packages/scenarios/src/dev-entry.js"]) {
 		const source = readFileSync(new URL(file, import.meta.url), "utf8");
 		assert.ok(!/\bGS\.(?:DIALOGMASK|SMALLDIALOG|MEDIUMDIALOG|LARGEDIALOG)\b/.test(source), file);
 	}
@@ -302,7 +302,7 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	// port's async LoadGame held inside HandleFlags until it settles (Interface.cpp:845–884).
 	const { SaveFilesystem } = await import("@gemrb-js/platform-web/save-filesystem");
 	const { webCompression } = await import("@gemrb-js/platform-web/compression");
-	const { fakeDir } = await import("../../packages/platform-web/test/save-filesystem-fixtures.js");
+	const { fakeDir } = await import("@gemrb-js/test-kit/fake-folder");
 	t.after(() => resetCommonTables());
 	resetCommonTables();
 	const opfs = fakeDir();

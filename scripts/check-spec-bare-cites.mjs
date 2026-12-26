@@ -139,9 +139,12 @@ export const SPEC_MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids|js|mjs))\b
 export const PORT_DIRS = [
 	"packages/engine/src",
 	"packages/engine/test",
+	"packages/host",
+	"packages/scenarios",
 	"apps",
 	"scripts",
 	"docs/tests",
+	"tests",
 ];
 /** Build output and installed packages are not sources a page cites. */
 const PORT_SKIP = new Set(["dist", "node_modules", "build", "coverage"]);

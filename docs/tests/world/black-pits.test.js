@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/world/black-pits.md, "Who has to fall": how a game is recognised as the campaign, new or
-// loaded, and which defeat ends it. The whole campaign is played in apps/game/black-pits.test.js.
+// loaded, and which defeat ends it. The whole campaign is played in tests/integration/black-pits.test.js.
 
 import assert from "node:assert/strict";
 import test from "node:test";

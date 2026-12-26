@@ -13,6 +13,7 @@
 		"@gemrb-js/finer-pictures": "*",
 		"@gemrb-js/host": "*",
 		"@gemrb-js/platform-web": "*",
+		"@gemrb-js/scenarios": "*",
 		"@gemrb-js/screen-filters": "*",
 		"@gemrb-js/sdl": "*",
 		"preact": "^10.26.0"

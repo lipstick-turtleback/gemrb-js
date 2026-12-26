@@ -1,6 +1,6 @@
 # The Black Pits
 
-[Executable tests](../../../tests/world/black-pits.test.js) · [The play-through](../../../../apps/game/black-pits.test.js) · [Starting placement](area-placement.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/black-pits.test.js) · [The play-through](../../../../tests/integration/black-pits.test.js) · [Starting placement](area-placement.md) · [Specification](../index.md)
 
 BG2:EE's arena campaign (areas `OH8000`–`OH8400`) runs on scripts that use Enhanced Edition rules
 GemRB does not have. Upstream does not start it (`Start.py:60`). Every rule here is a port deviation

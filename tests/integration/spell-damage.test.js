@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { IE } from "@gemrb-js/engine";
-import { bootOnSaves } from "../../tools/debug-saves.mjs";
-import { buildMoment, findRecipe } from "./debug-saves.js";
+import { buildMoment, findRecipe } from "@gemrb-js/scenarios";
+import { bootOnSaves } from "@gemrb-js/scenarios/node";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

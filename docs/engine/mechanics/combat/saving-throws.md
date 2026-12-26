@@ -27,7 +27,7 @@ Here −1 means continue applying the effect. A drop means FX_NOT_APPLIED. On a 
 
 For EFFECT_DICED in the older games, if IsVariable is nonzero add caster level to DiceThrown as an unsigned 32-bit word. This is a whole-field test. Roll the resulting count and DiceSides with Parameter1 as the additive term, passing signed 32-bit arguments. Store the result as unsigned Parameter1. Set the half marker to 1 in either applicable case below. Leave an existing marker intact otherwise.
 
-**The Enhanced Editions add nothing (DICE-SPECIAL-1, rule 25).** There the field holds flags: 0x100 is "save for half" (IESDP opcode 12), and the damage of 106 spells and items of BG2:EE carries it. Upstream tests the field all the same (`EffectQueue.cpp:698–700`), so a level 10 Fireball rolled 20d6. The EE files already have one ability for each caster level with its own number of dice. Pinned by `r2337-bolts-drains-dice.test.js` and `apps/game/spell-damage.test.js`.
+**The Enhanced Editions add nothing (DICE-SPECIAL-1, rule 25).** There the field holds flags: 0x100 is "save for half" (IESDP opcode 12), and the damage of 106 spells and items of BG2:EE carries it. Upstream tests the field all the same (`EffectQueue.cpp:698–700`), so a level 10 Fireball rolled 20d6. The EE files already have one ability for each caster level with its own number of dice. Pinned by `r2337-bolts-drains-dice.test.js` and `tests/integration/spell-damage.test.js`.
 
 The half marker:
 

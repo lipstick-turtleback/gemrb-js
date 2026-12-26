@@ -5341,7 +5341,7 @@
 			"round": 2214,
 			"notes": "ASSIGNKEYS-1, PORTRAIT-CASE-1",
 			"tests": [
-				"apps/game/assign-keys.test.js"
+				"tests/integration/assign-keys.test.js"
 			]
 		},
 		{
@@ -5374,7 +5374,7 @@
 			"round": 2211,
 			"notes": "TRAINSAVE-1, STATEICON-1, BOOKROOM-1, BOOKLABEL-1, SPELLPICK-1",
 			"tests": [
-				"apps/game/debug-saves.test.js",
+				"packages/scenarios/test/debug-saves.test.js",
 				"packages/engine/test/bam-font.test.js",
 				"packages/engine/test/pc-stat-struct.test.js",
 				"packages/engine/test/gui-spellbook.test.js",
@@ -5404,7 +5404,7 @@
 			"round": 2209,
 			"notes": "SAVEAI-1, DIFFSTART-2, VEFSIG-1, LIGATURE-1, NOTETIME-1, JOURNALSAVE-1, SIEGESAVE-1",
 			"tests": [
-				"apps/game/debug-saves.test.js",
+				"packages/scenarios/test/debug-saves.test.js",
 				"apps/game/stored-config.test.js",
 				"packages/engine/test/r1641-levelup-hp.test.js",
 				"packages/engine/test/batch17-vefobject.test.js",
@@ -5422,7 +5422,7 @@
 			"tests": [
 				"packages/engine/test/ttf-font.test.js",
 				"packages/engine/test/font-render.test.js",
-				"apps/game/debug-saves.test.js"
+				"packages/scenarios/test/debug-saves.test.js"
 			]
 		},
 		{
@@ -5483,12 +5483,12 @@
 		{
 			"id": "r2203-saved-campaign-mode",
 			"source": "GUIScripts/bg2/Start2.py:115-119",
-			"target": "apps/game/dev-entry.js",
+			"target": "packages/scenarios/src/dev-entry.js",
 			"status": "verified",
 			"round": 2203,
 			"notes": "The variables of the start menu for a save entered without it (SAVEMODE-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
 			"tests": [
-				"apps/game/debug-saves.test.js"
+				"packages/scenarios/test/debug-saves.test.js"
 			]
 		},
 		{
@@ -5512,7 +5512,7 @@
 			"round": 2201,
 			"notes": "Escape skips a breakable cutscene, Switch runs its block, SetAreaScript reads ASCRLEV.IDS, area-cast spells start at the target, creature sound rows are read whole (marked port deviations CUTSKIP-1, SWITCH-1, ASCRLEV-1, AREACAST-1, SNDROW-1, BP-PC-1, BP-RAISE-2); fx_death asks everyoneDead (FXDEATH-1).",
 			"tests": [
-				"apps/game/cutscene-skip.test.js",
+				"tests/integration/cutscene-skip.test.js",
 				"packages/engine/test/action-links-batch2.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/r1577-actor-sound-cluster.test.js"
@@ -5526,7 +5526,7 @@
 			"round": 2200,
 			"notes": "The Black Pits plays through a lost brawl, a won and a lost arena fight (marked port deviations BP-*, NTO-1, LOCALS-1, FADE-LOAD-1, DEATH-ESC-1, VIEW-FOLLOW-1); edge scrolling is on (EDGE-SCROLL-1).",
 			"tests": [
-				"apps/game/black-pits.test.js",
+				"tests/integration/black-pits.test.js",
 				"packages/engine/test/game-update.test.js",
 				"packages/engine/test/cre-write.test.js"
 			]

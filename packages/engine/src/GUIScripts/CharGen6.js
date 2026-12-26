@@ -32,7 +32,7 @@ export function openCharGenSkillsOverview(pc, svc) {
 /** CharGen6.py:21–95 — reset the skills/profs/spells and rebuild the arcane and divine
  * slots (the whole OnLoad body before its closing `DisplayOverview ()`). Split out so a
  * host that generates a character without walking the GUI can still run the engine's
- * picks law (`apps/game/random-hero.js`) instead of suppressing the overview with a
+ * picks law (`packages/scenarios/src/random-hero.js`) instead of suppressing the overview with a
  * stub (rule 13). */
 export function resetCharGenSkillPicks(pc, svc) {
 	const tables = getCommonTables();

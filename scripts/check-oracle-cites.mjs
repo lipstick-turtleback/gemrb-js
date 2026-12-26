@@ -28,7 +28,14 @@ import { join, relative, resolve } from "node:path";
 // `docs/` is deliberately out of scope: it records history (audit reports and dated
 // decision entries quote the ranges as they stood), and rewriting the past is worse than
 // a stale quote in a log. Source and tests must be current.
-const SCAN = ["packages/engine/src", "packages/engine/test", "apps"];
+const SCAN = [
+	"packages/engine/src",
+	"packages/engine/test",
+	"packages/host",
+	"packages/scenarios",
+	"apps",
+	"tests/integration",
+];
 const EXTENSIONS = [".js", ".mjs", ".ts"];
 // Build output and vendored trees carry copies of the same cites; they are regenerated.
 const SKIP_DIRS = new Set(["dist", "node_modules", "grb-tmp"]);

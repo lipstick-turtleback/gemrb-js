@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { fakeDir } from "@gemrb-js/test-kit/fake-folder";
 import { SaveFilesystem } from "../src/save-filesystem.js";
-import { fakeDir, testSaveRoundTrip } from "./save-filesystem-fixtures.js";
+import { testSaveRoundTrip } from "./save-filesystem-fixtures.js";
 
 const text = (fs, path) => {
 	const file = fs.openSync(path);

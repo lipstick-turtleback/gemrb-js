@@ -1436,7 +1436,7 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 191580,
-		"ledgerGenerated": "2026-12-25",
+		"ledgerGenerated": "2026-12-26",
 		"round": 2335,
 		"updated": "2026-12-25",
 		"strategy": "docs/engine/remaining-parts-plan.md",

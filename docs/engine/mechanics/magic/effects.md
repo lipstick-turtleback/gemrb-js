@@ -1042,7 +1042,7 @@ The port differs from upstream in three places (rule 25):
 
 With bit 3 the extra points use type 6 of opcode 18, which only the Enhanced Editions have: several such effects can sit
 side by side, and only the largest counts. IESDP's example is pinned as a test: a mage at 3 of 4 hit points who drains
-4 has 7 of 7, then 8 of 8, and never more. Tests: `r2337-bolts-drains-dice.test.js`, `apps/game/spell-damage.test.js`.
+4 has 7 of 7, then 8 of 8, and never more. Tests: `r2337-bolts-drains-dice.test.js`, `tests/integration/spell-damage.test.js`.
 
 ## ChangeWeather — op 320 (re-verified r1472)
 

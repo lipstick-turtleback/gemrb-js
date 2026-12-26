@@ -56,7 +56,7 @@ export const GATE_TABLE = "docs/engine/README.md";
 /** Below this many gates the chain parse broke, not the table. */
 export const GATE_FLOOR = 15;
 /** Trees a `*.test.js` named in the gate table may live in. */
-export const TEST_TREES = ["scripts", "docs/tests", "packages", "apps"];
+export const TEST_TREES = ["scripts", "docs/tests", "packages", "apps", "tests", "tools"];
 
 /**
  * The other half of a command claim: the *program* a shell fence starts a segment with. The npm and

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SAVE_RECIPES } from "../../../apps/game/debug-save-recipes.js";
-import { GALLERY, picturesOf, readScenes, writePictures } from "../../../tools/engine-gallery.mjs";
+import { SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { GALLERY, picturesOf, readScenes, writePictures } from "./engine-gallery.mjs";
 
 const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
 const scenes = all.filter((scene) => !scene.film);

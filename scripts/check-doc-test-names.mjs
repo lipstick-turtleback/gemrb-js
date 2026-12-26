@@ -80,6 +80,8 @@ export function testFiles(root) {
 	walk(join(root, "apps"));
 	walk(join(root, "scripts"));
 	walk(join(root, "docs"));
+	walk(join(root, "tests"));
+	walk(join(root, "tools"));
 	return found;
 }
 

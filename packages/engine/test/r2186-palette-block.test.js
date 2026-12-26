@@ -7,9 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@gemrb-js/sdl";
-import { SDL_AllocPalette } from "../../sdl/src/SDL_pixels.js";
-import { SDL_SetPaletteColors } from "../../sdl/src/SDL_surface.js";
+import { createSDL, SDL_AllocPalette, SDL_SetPaletteColors } from "@gemrb-js/sdl";
 import { MurmurHash3_32 } from "../src/core/MurmurHash.js";
 import { Palette } from "../src/core/Palette.js";
 import { Region } from "../src/core/Region.js";

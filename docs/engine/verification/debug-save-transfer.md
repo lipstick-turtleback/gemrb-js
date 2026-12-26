@@ -84,6 +84,6 @@ slot (next free index if the name is taken), the page reloads onto it and the ga
 - `packages/platform-web/test/save-filesystem-transfer.test.js` — the storage seams: a capture
   publishes nothing, an import lands a listed slot that survives a fresh instance, and refusals
   (outside `save/`, existing slot, no bytes) leave the store untouched.
-- `packages/platform-web/test/save-filesystem-transfer-ee.test.js` — the real thing: a live
+- `apps/game/save-filesystem-transfer-ee.test.js` — the real thing: a live
   BG2:EE game is exported, the bundle is imported into a fresh store, and a fresh boot loads it
   with the exported party, area and gold intact (`GRB_TEST_EE=1`, on by default in `npm test`).

@@ -12,8 +12,7 @@ import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { LSR_FAILED, LSR_OK } from "@gemrb-js/engine/core/Spellbook.js";
 import { learnFromScroll } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
 import { getItemDict, ITM_ACTIONS } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
-import { bootOnSaves, loadDebugSave } from "../../tools/debug-saves.mjs";
-import { SAVE_RECIPES } from "./debug-save-recipes.js";
+import { SAVE_RECIPES } from "../src/debug-save-recipes.js";
 import {
 	buildMoment,
 	captureSave,
@@ -21,8 +20,9 @@ import {
 	findRecipe,
 	recipeWorldMap,
 	snapshotGame,
-} from "./debug-saves.js";
-import { devEntryRecipe, markSavedCampaign } from "./dev-entry.js";
+} from "../src/debug-saves.js";
+import { devEntryRecipe, markSavedCampaign } from "../src/dev-entry.js";
+import { bootOnSaves, loadDebugSave } from "../src/node.js";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

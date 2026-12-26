@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { SAVE_RECIPES } from "../apps/game/debug-save-recipes.js";
+import { SAVE_RECIPES } from "@gemrb-js/scenarios";
 import {
 	bySave,
 	chooseScenes,

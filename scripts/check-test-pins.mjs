@@ -35,7 +35,7 @@ const ROOT = join(import.meta.dirname, "..");
 export const ENGINE = "packages/engine/src";
 
 /** Trees scanned for import edges and for test roots. */
-const TREES = ["packages", "apps", "scripts"];
+const TREES = ["packages", "apps", "scripts", "tests"];
 
 /** Directories that are not source (mirrors check-license-headers). */
 const SKIP = new Set([

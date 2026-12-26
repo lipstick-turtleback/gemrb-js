@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { bootOnSaves, loadDebugSave } from "../../tools/debug-saves.mjs";
-import { buildMoment, captureSave, findRecipe } from "./debug-saves.js";
-import { BANDS, randomFight } from "./random-fights.js";
+import { buildMoment, captureSave, findRecipe } from "../src/debug-saves.js";
+import { bootOnSaves, loadDebugSave } from "../src/node.js";
+import { BANDS, randomFight } from "../src/random-fights.js";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

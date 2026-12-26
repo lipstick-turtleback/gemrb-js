@@ -71,7 +71,7 @@ engine sets the absolute position and clamps rotation to the orientation
 enum (`Game.cpp:393–431`).
 
 `Game.initActorPos` implements that law in the port (`core/Game.js`), and the
-host's fresh boot reaches it through `buildHostParty` (`apps/game/dev-entry.js`)
+host's fresh boot reaches it through `buildHostParty` (`packages/scenarios/src/dev-entry.js`)
 → `Game.joinParty` with `JP_INITPOS` (`Game.cpp:433–441`). Measured against all four shipped installs: **none of them carries `START:2DA`**
 (`chitin.key` of the BG2 demo, BG:EE, BG2:EE and IWD:EE), while each carries `STARTARE` and
 `STARTPOS`. In the tables that do ship, `STARTARE`'s `START_AREA` row is **AR0602**,
@@ -258,7 +258,7 @@ well, which attaches only roster actors that are on no map. Pinned by
 NPC level replacement stays a fresh-load step (`loading` is false here), and
 persistent quick-slot initialization remains outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:792`)
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:795`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
 `:1894`, reached from the per-tick check at `:2039–2041`). During asynchronous
 loading the source remains current and the session clock holds. The party

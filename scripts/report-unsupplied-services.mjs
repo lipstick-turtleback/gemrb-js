@@ -165,6 +165,7 @@ function main() {
 	const supplierFiles = [
 		...engineFiles,
 		...load("apps/game").filter((f) => !f.path.includes("/dist/")),
+		...load("packages/host/src"),
 		...load("packages/platform-web/src"),
 	];
 	const reads = unsuppliedReads(engineFiles, supplierFiles);

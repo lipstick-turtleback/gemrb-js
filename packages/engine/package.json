@@ -9,7 +9,8 @@
 	},
 	"exports": {
 		".": "./src/index.js",
-		"./*": "./src/*"
+		"./*": "./src/*",
+		"./testing/fixtures": "./test/helpers/fixtures.js"
 	},
 	"sideEffects": [
 		"./src/plugins/*Player/*Player.js"

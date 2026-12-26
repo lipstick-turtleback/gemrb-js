@@ -2,7 +2,7 @@
 // Wave 19, W19-S1-03 / W19-S1-09 — range cites that started in the previous symbol.
 //
 // `check-oracle-cites` accepts a named *range* as soon as the identifier appears ANYWHERE inside
-// it (scripts/check-oracle-cites.mjs:295–305), so nine cites whose range began one symbol earlier
+// it (scripts/check-oracle-cites.mjs:302–312), so nine cites whose range began one symbol earlier
 // passed the gate for four waves: a `SetAt` cite that started at `LRUCache.h:55` (the constructor
 // above it) and an `evictionNotice` one at `BufferCache.h:19` (the entry's constructor). Each case below states the
 // law a reader depends on — the cited START is the line the symbol is declared on, the cited END

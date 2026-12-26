@@ -414,7 +414,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 - **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** every folder in `packages/` and `apps/`, and `docs/tests`. What each may import is in rule 28.
+- **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `docs/tests`. What each may import is in rule 28.
 
 ## Repo layout
 
@@ -430,9 +430,11 @@ packages/test-kit        runs the tests: memory guard, limits, which tests a cha
 packages/host            connects the engine to a web page
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (files, saves, compression, time, movies)
+packages/scenarios       prepared moments of a game: parties, places, fights, heroes; for tests, pictures and the debug menu
 apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: repo gates, ledger + report, build, dev server
+tests/integration        tests that need several packages at once, most of them on the real game
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
@@ -466,8 +468,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:610`,
-`packages/platform-web/src/movies.js:68`, `Start.js:98–105`, `main.js:617`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:613`,
+`packages/platform-web/src/movies.js:68`, `Start.js:98–105`, `main.js:620`).
 
 ## Doc map
 

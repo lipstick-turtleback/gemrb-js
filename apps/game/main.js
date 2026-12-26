@@ -180,6 +180,18 @@ import { createWebMovieFactory } from "@gemrb-js/platform-web/movies";
 import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
 import { createTimeService } from "@gemrb-js/platform-web/time";
 import {
+	buildDebugSave,
+	commitSave,
+	devEntryRecipe,
+	findRecipe,
+	markSavedCampaign,
+	recipeWorldMap,
+	SAVE_RECIPE_GROUPS,
+	SAVE_RECIPES,
+	snapshotGame,
+	standApart,
+} from "@gemrb-js/scenarios";
+import {
 	createFilterChain,
 	DEFAULT_FILTER,
 	loadFilter,
@@ -198,17 +210,8 @@ import {
 	othersNear,
 	warmFights,
 } from "./creature-warmup.js";
-import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
-import {
-	buildDebugSave,
-	commitSave,
-	findRecipe,
-	recipeWorldMap,
-	snapshotGame,
-} from "./debug-saves.js";
 import { bindDetail } from "./detail.js";
-import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import { createFightFiles, talkFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { pageFilters } from "./filters/index.js";

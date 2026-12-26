@@ -9,11 +9,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine, PixelFormat, Region, Sprite2D, setVideoDriver, Video } from "@gemrb-js/engine";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
+import { fakeDir } from "@gemrb-js/test-kit/fake-folder";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { buildSaveBundle, planSaveImport, readSaveBundle } from "../../../apps/game/save-bundle.js";
-import { webCompression } from "../src/compression.js";
-import { SaveFilesystem } from "../src/save-filesystem.js";
-import { fakeDir } from "./save-filesystem-fixtures.js";
+import { buildSaveBundle, planSaveImport, readSaveBundle } from "./save-bundle.js";
 
 const FOLDER = "Baldur's Gate II Enhanced Edition";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };

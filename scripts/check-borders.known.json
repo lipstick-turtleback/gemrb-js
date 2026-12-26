@@ -1,19 +1,5 @@
 [
-	"apps/game/dev-entry.test.js → packages/platform-web/test/save-filesystem-fixtures.js",
-	"apps/game/host-facade-shadow.test.js → packages/engine/test/helpers/fixtures.js",
-	"docs/tests/runtime/clocks.fade.test.js → packages/sdl/src/SDL_render.js",
-	"docs/tests/runtime/sdl-compatibility.test.js → packages/sdl/src/SDL_event_union.js",
-	"packages/engine/test/engine-gallery.test.js → apps/game/debug-save-recipes.js",
 	"packages/engine/test/gui-dualclass.test.js → apps/game/gui-window.js",
-	"packages/engine/test/r2186-palette-block.test.js → packages/sdl/src/SDL_pixels.js",
-	"packages/engine/test/r2186-palette-block.test.js → packages/sdl/src/SDL_surface.js",
-	"packages/platform-web/test/save-filesystem-transfer-ee.test.js → apps/game/save-bundle.js",
-	"scripts/release-check.test.js → apps/game/debug-save-recipes.js",
 	"tools/chu-live.mjs → apps/game/gui-window.js",
-	"tools/debug-saves.mjs → apps/game/debug-save-recipes.js",
-	"tools/debug-saves.mjs → apps/game/debug-saves.js",
-	"tools/release-check.mjs → apps/game/debug-save-recipes.js",
-	"tools/release-check.mjs → apps/game/stored-config.js",
-	"training/learning/run-lesson.js → esbuild (not declared)",
-	"training/learning/run-lesson.js → playwright (not declared)"
+	"tools/release-check.mjs → apps/game/stored-config.js"
 ]

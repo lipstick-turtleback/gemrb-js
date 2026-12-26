@@ -3,7 +3,7 @@
 // windows in the states a player meets, `gameplay` has places, talk and fights, and `spells` has fights with
 // two spells each, as strips of twelve moments.
 //
-// A scene starts from a prepared save (apps/game/debug-save-recipes.js; `fight-<number>` is a random fight
+// A scene starts from a prepared save (packages/scenarios/src/debug-save-recipes.js; `fight-<number>` is a random fight
 // with that number) or, without one, from the main menu. A function in a `run` step works inside the page
 // and gets the helpers `g` of release-stage.mjs; it sees nothing else of this file.
 export const SETS = ["windows", "gameplay", "spells"];

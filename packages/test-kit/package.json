@@ -13,6 +13,7 @@
 	},
 	"exports": {
 		"./assert-bounds": "./src/assert-bounds.js",
+		"./fake-folder": "./src/fake-folder.js",
 		"./game-folder": "./src/game-folder.js",
 		"./mem-guard": "./src/mem-guard.js",
 		"./projects": "./src/projects.js",

@@ -31,6 +31,7 @@ export const MAY_USE = {
 	host: ["engine", "sdl"],
 	"platform-node": ["engine"],
 	"platform-web": ["engine"],
+	scenarios: ["engine", "platform-node", "test-kit"],
 	"screen-filters": [],
 	"shadow-finder": ["upscalers"],
 	sdl: [],
