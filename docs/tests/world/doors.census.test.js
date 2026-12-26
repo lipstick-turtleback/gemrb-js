@@ -9,12 +9,10 @@
 //   Door.cpp:231–272  SetDoorOpen's auto-unlock limb is `Ticks > 0`, which is why an ARE load
 //                 pass leaves an authored lock in place and why AR0700's Door0708 stays locked.
 // The install is `_blobs_/bg2-demo/game`, so the file skips without GRB_TEST_DATA=1.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	DOOR_BROKEN,
 	DOOR_CANTCLOSE,
@@ -29,19 +27,16 @@ import {
 	DOOR_SECRET,
 	DOOR_SLIDE,
 	DOOR_TRANSPARENT,
-} from "../../../packages/engine/src/core/Scriptable/Door.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+} from "@gemrb-js/engine/core/Scriptable/Door.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const BG2 = { hasFeature: () => false };
-const DEMO = fileURLToPath(new URL("../../../_blobs_/bg2-demo/game/", import.meta.url));
+const DEMO = gameFolder("bg2-demo/game/");
 
 function demo() {
 	return process.env.GRB_TEST_DATA === "1" && existsSync(DEMO);

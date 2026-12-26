@@ -14,10 +14,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
+import { KEYImporter } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { ResourceManager } from "../../../packages/engine/src/core/ResourceManager.js";
-import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
-import { KEYImporter } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
 
 /**
  * A KEY V1 file: 8-byte signature, two counts, two offsets, then the BIF table (12-byte rows

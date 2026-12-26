@@ -12,8 +12,6 @@
 // `checkWildSurge` are stubbed false/true/0 here to reach the assignment without a live game.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { spellCore } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
-import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
 import {
 	Actor,
 	Effect,
@@ -24,7 +22,9 @@ import {
 	ScriptableType,
 	SPLExtHeader,
 	Spell,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { spellCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 /** The shipped clocks: round 90, attack round 100 (unhardcoded/bg2/gametime.2da). */
 const TIME = { round_size: 90, attack_round_size: 100 };

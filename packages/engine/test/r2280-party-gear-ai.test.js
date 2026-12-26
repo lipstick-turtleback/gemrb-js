@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { SLOT } from "../src/core/Inventory.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
@@ -24,7 +25,7 @@ const installs = [
 ];
 
 for (const [label, dir, gameType] of installs) {
-	const path = decodeURIComponent(new URL(`../../../_blobs_/${dir}/`, import.meta.url).pathname);
+	const path = gameFolder(`${dir}/`);
 	const skip =
 		process.env.GRB_TEST_EE !== "1"
 			? "set GRB_TEST_EE=1 to use local EE data"
@@ -83,15 +84,9 @@ test("IWD:EE: a debug cleric memorizes the requested priest spells", {
 	skip:
 		process.env.GRB_TEST_EE !== "1"
 			? "set GRB_TEST_EE=1 to use local EE data"
-			: !existsSync(
-					decodeURIComponent(
-						new URL("../../../_blobs_/Icewind Dale Enhanced Edition/", import.meta.url).pathname,
-					),
-				) && "IWD:EE is not installed",
+			: !existsSync(gameFolder("Icewind Dale Enhanced Edition/")) && "IWD:EE is not installed",
 }, async () => {
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Icewind Dale Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Icewind Dale Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { composeAreaView } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../src/core/GUI/Control.js";
@@ -845,9 +845,7 @@ for (const [edition, install, env, gameType] of [
 	}, async (t) => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const GAME = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const GAME = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(GAME),
 			compression: nodeCompression,

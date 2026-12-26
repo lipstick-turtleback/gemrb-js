@@ -7,10 +7,10 @@
 // rule set. The vector is chosen so each +2 flips the same 12-vs-13 comparison.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Actor, SAVING_THROWS } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Feat } from "../../../packages/engine/src/includes/ie_feats.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Actor, SAVING_THROWS } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const POISON = { Opcode: 25, SpellLevel: 4, SavingThrowBonus: 0, PrimaryType: 1, CasterID: 0 };
 const FEAR = { Opcode: 24, SpellLevel: 4, SavingThrowBonus: 0, PrimaryType: 1, CasterID: 0 };

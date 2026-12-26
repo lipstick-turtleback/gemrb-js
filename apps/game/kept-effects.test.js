@@ -11,12 +11,9 @@ import { IE } from "@gemrb-js/engine";
 import { createEffect } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
 import { applyEffect, applySpell } from "@gemrb-js/engine/core/Interface.js";
-import { setPlayerStat } from "../../packages/engine/src/GUIScripts/CharGenCommon.js";
-import { giveEquipment } from "../../packages/engine/src/GUIScripts/CharGenEnd.js";
-import {
-	createPlayer,
-	getSlotType,
-} from "../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { setPlayerStat } from "@gemrb-js/engine/GUIScripts/CharGenCommon.js";
+import { giveEquipment } from "@gemrb-js/engine/GUIScripts/CharGenEnd.js";
+import { createPlayer, getSlotType } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { bootOnSaves } from "../../tools/debug-saves.mjs";
 import { buildMoment, findRecipe } from "./debug-saves.js";
 

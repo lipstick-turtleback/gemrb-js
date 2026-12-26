@@ -13,9 +13,9 @@
 //    (PSTOpcodes.cpp:1146–1150).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { buildFxOpcodes, Effect, FX_RESULT, Game, IE } from "../../../packages/engine/src/index.js";
-import { buildPstOpcodes } from "../../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js";
+import { buildFxOpcodes, Effect, FX_RESULT, Game, IE } from "@gemrb-js/engine";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { buildPstOpcodes } from "@gemrb-js/engine/plugins/PSTOpcodes/PSTOpcodes.js";
 
 /**
  * The oracle's arithmetic evaluated in BigInt, independent of the handler's 32-bit Number

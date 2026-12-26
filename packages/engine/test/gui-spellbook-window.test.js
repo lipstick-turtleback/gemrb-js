@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Animation } from "../src/core/Animation.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -775,9 +776,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 	} = await import("../src/index.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

@@ -7,26 +7,27 @@
 // The page's BG2:EE column was measured in an earlier wave; this file generalises it to the
 // other two EE installs that ship a chitin.key and to all eight vendored packs, because
 // "which branch runs is a data question" only holds if the data is checked, not assumed.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { UNHARDCODED_BG1 } from "@gemrb-js/engine/data/unhardcoded/bg1.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_BGEE } from "@gemrb-js/engine/data/unhardcoded/bgee.js";
+import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
+import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
+import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
+import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/iwdee.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { UNHARDCODED_BG1 } from "../../../packages/engine/src/data/unhardcoded/bg1.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { UNHARDCODED_BGEE } from "../../../packages/engine/src/data/unhardcoded/bgee.js";
-import { UNHARDCODED_HOW } from "../../../packages/engine/src/data/unhardcoded/how.js";
-import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
-import { UNHARDCODED_IWD2 } from "../../../packages/engine/src/data/unhardcoded/iwd2.js";
-import { UNHARDCODED_IWDEE } from "../../../packages/engine/src/data/unhardcoded/iwdee.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseChitinKey } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const INSTALLS = [
-	["BG2:EE", "../../../_blobs_/Baldur's Gate II Enhanced Edition/"],
-	["BG:EE", "../../../_blobs_/Baldur's Gate Enhanced Edition/"],
-	["IWD:EE", "../../../_blobs_/Icewind Dale Enhanced Edition/"],
+	["BG2:EE", gameFolder("Baldur's Gate II Enhanced Edition/")],
+	["BG:EE", gameFolder("Baldur's Gate Enhanced Edition/")],
+	["IWD:EE", gameFolder("Icewind Dale Enhanced Edition/")],
 ];
 const PACKS = {
 	"unhardcoded/bg1": UNHARDCODED_BG1,
@@ -41,7 +42,7 @@ const PACKS = {
 
 /** The 2DA resrefs an install's KEY holds. */
 async function keyTables(root) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(root, import.meta.url)));
+	const fs = new NodeFilesystem(root);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const names = new Set();
@@ -68,7 +69,7 @@ test("every shipped EE install splits the page's tables the same way", async (t)
 		WMAPLAY: false,
 	};
 	for (const [label, root] of INSTALLS) {
-		const path = fileURLToPath(new URL(root, import.meta.url));
+		const path = root;
 		if (!existsSync(path)) {
 			t.diagnostic(`${label} is not installed; skipped`);
 			continue;

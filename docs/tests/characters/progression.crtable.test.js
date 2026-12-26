@@ -8,8 +8,8 @@
 // and `Actor.h:42` (`MAX_LEVEL 128`).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, MAX_CRLEVEL } from "../../../packages/engine/src/core/Game.js";
-import { MAX_LEVEL } from "../../../packages/engine/src/core/Scriptable/Actor.js";
+import { Game, MAX_CRLEVEL } from "@gemrb-js/engine/core/Game.js";
+import { MAX_LEVEL } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 
 /** A moncrate.2da stand-in: rows of differing width, cell value = row*10 + col. */
 function moncrate(rows) {

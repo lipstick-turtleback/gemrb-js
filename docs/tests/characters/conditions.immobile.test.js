@@ -8,9 +8,9 @@
 // as "immobile" gets the sleeping target wrong in both directions.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const STILL_BITS = [IE.STATE_STUNNED, IE.STATE_FROZEN, IE.STATE_PETRIFIED];
 

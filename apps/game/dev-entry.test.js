@@ -30,6 +30,7 @@ import { addLogWriter, removeLogWriter } from "@gemrb-js/engine/core/Logging/Log
 import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { runCharGenScreen } from "./chargen-screen.js";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
 
@@ -82,9 +83,7 @@ async function enterThroughFlags(eng) {
 	return entry;
 }
 
-const path = decodeURIComponent(
-	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
 
 test("BG2:EE pre-game stops and reports missing or unreadable saves", { skip }, async (t) => {
@@ -301,8 +300,8 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 }, async (t) => {
 	// boot-order slice 3 + BO-6: GUILOAD.LoadGamePress order (GUILOAD.py:135–150), with the
 	// port's async LoadGame held inside HandleFlags until it settles (Interface.cpp:845–884).
-	const { SaveFilesystem } = await import("../../packages/platform-web/src/save-filesystem.js");
-	const { webCompression } = await import("../../packages/platform-web/src/compression.js");
+	const { SaveFilesystem } = await import("@gemrb-js/platform-web/save-filesystem");
+	const { webCompression } = await import("@gemrb-js/platform-web/compression");
 	const { fakeDir } = await import("../../packages/platform-web/test/save-filesystem-fixtures.js");
 	t.after(() => resetCommonTables());
 	resetCommonTables();

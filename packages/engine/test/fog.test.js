@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AvatarStruct, CharAnimations } from "../src/core/CharAnimations.js";
 import { FogPoint } from "../src/core/FogRenderer.js";
 import { GameData } from "../src/core/GameData.js";
@@ -269,7 +270,7 @@ test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

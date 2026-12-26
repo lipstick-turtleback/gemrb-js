@@ -7,10 +7,10 @@
 // `size()-1` on an empty vector (Map.cpp:2897).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { SPF, Spawn } from "../../../packages/engine/src/core/Spawn.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { SPF, Spawn } from "@gemrb-js/engine/core/Spawn.js";
 
 const record = (over = {}) => ({
 	name: "nest",

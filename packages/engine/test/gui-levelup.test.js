@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
@@ -329,9 +331,7 @@ for (const [edition, install, env] of [
 		);
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -516,9 +516,7 @@ for (const [edition, install, env] of [
 		const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -645,9 +643,7 @@ for (const [edition, install, env] of [
 		const { IE_SPELL_TYPE_PRIEST } = await import("../src/core/Spellbook.js");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -729,9 +725,7 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	const { IE_SPELL_TYPE_WIZARD, LSR_OK } = await import("../src/core/Spellbook.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -1019,9 +1013,7 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 test("every level-up of a session deletes the Character Generation title", {
 	skip: process.env.GRB_TEST_EE !== "1",
 }, async (t) => {
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(

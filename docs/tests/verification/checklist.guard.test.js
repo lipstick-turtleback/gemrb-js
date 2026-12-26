@@ -3,8 +3,8 @@
 //
 // The checklist opens with "run the chapter tests with `npm run test:docs`", and a wave-6
 // re-read gave that line the reason it was missing: the npm script launches
-// scripts/mem-guard.mjs (a 250 ms process-tree RSS watchdog — the only ceiling that covers a
-// synchronous allocation spin), and scripts/test-env.mjs refuses a process the guard did not
+// packages/test-kit/src/mem-guard.js (a 250 ms process-tree RSS watchdog — the only ceiling that covers a
+// synchronous allocation spin), and packages/test-kit/src/env.js refuses a process the guard did not
 // start, before any test file is imported. Both halves are *checkable* and neither was
 // checked, so an audit could have followed the page's advice with a bare `node --test` and
 // nothing would have complained until the machine died. This file pins the mechanism, not the
@@ -16,23 +16,28 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { choose, commandFor } from "@gemrb-js/test-kit/run";
+
 const ROOT = new URL("../../../", import.meta.url);
 const PAGE = new URL("../../engine/mechanics/verification/checklist.md", import.meta.url);
-const ENV = new URL("scripts/test-env.mjs", ROOT);
+const ENV = new URL("packages/test-kit/src/env.js", ROOT);
 
 /** `package.json`'s `test:docs` command line. */
-function testDocs() {
-	return JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8")).scripts["test:docs"];
-}
+const testDocs = () =>
+	JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8")).scripts["test:docs"];
 
 test("test:docs runs the chapter tests under the memory guard", () => {
-	const cmd = testDocs();
-	assert.match(cmd, /scripts\/mem-guard\.mjs/u, "test:docs must launch the guard");
-	assert.match(cmd, /--label test:docs\b/u, "the guard needs a label for its RSS report");
+	const [runner, args] = testDocs().split("packages/test-kit/bin/test.js ");
+	assert.doesNotMatch(runner, /--test\b/u, "test:docs must not be a bare `node --test`");
+	const root = fileURLToPath(ROOT);
+	const choice = choose(args.split(" "), root);
+	assert.ok(choice.files.length > 300, "test:docs runs the chapter tests");
+	assert.ok(choice.files.every((file) => file.startsWith("docs/tests/")));
+	const cmd = commandFor(choice, root).join(" ");
+	assert.match(cmd, /packages\/test-kit\/src\/mem-guard\.js/u, "test:docs must launch the guard");
+	assert.match(cmd, /--label \S+/u, "the guard needs a label for its RSS report");
 	assert.match(cmd, /--limit \d+[MG]\b/u, "a guard without a ceiling guards nothing");
-	assert.match(cmd, /--import \.\/scripts\/test-env\.mjs/u, "test-env is the refusal hook");
-	assert.match(cmd, /docs\/tests\/\*\*\/\*\.test\.js/u, "test:docs runs the chapter tests");
-	assert.ok(!/^\s*node\s/u.test(cmd), "test:docs must not be a bare `node --test`");
+	assert.match(cmd, /--import \S*test-kit\/src\/env\.js/u, "env.js is the refusal hook");
 });
 
 test("the guard's marker reaches a test process, and only the guard can set it", () => {
@@ -43,7 +48,7 @@ test("the guard's marker reaches a test process, and only the guard can set it",
 	assert.equal(
 		source.match(/process\.env\.GRB_MEM_GUARDED\s*=[^=]/gu),
 		null,
-		"scripts/test-env.mjs must not assign GRB_MEM_GUARDED itself",
+		"packages/test-kit/src/env.js must not assign GRB_MEM_GUARDED itself",
 	);
 });
 
@@ -53,7 +58,7 @@ test("an unguarded process is refused before it can import a test file", async (
 	//   - a bare `node --test` has the runner wrap that child, so the runner reports the file
 	//     as failed and exits 1 — the page states exactly this, which is why both are pinned.
 	// `--import` takes a specifier: a bare absolute path is read as a package name.
-	const env = new URL("scripts/test-env.mjs", ROOT).href;
+	const env = new URL("packages/test-kit/src/env.js", ROOT).href;
 	const chapter = fileURLToPath(new URL("./checklist.test.js", import.meta.url));
 	const unguarded = {
 		env: { ...process.env, GRB_MEM_GUARDED: "", NODE_TEST_CONTEXT: undefined },
@@ -99,9 +104,13 @@ test("the page states both the guarded command and the refusal", () => {
 	const page = readFileSync(PAGE, "utf8");
 	assert.match(
 		page,
-		/npm run mem:guard -- --label docs-<area> --limit 2G/u,
+		/npm run test:files -- docs\/tests\/<section>\/<chapter>\.test\.js/u,
 		"the single-file command",
 	);
 	assert.match(page, /\[mem\]\[refused\]/u, "the refusal an auditor will hit");
-	assert.match(page, /scripts\/mem-guard\.mjs/u, "the guard the npm script launches");
+	assert.match(
+		page,
+		/packages\/test-kit\/src\/mem-guard\.js/u,
+		"the guard the npm script launches",
+	);
 });

@@ -18,6 +18,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
 import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
@@ -155,7 +156,7 @@ test("a booted engine's script runtime carries all three seams", { skip }, async
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

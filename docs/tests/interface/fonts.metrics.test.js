@@ -15,8 +15,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Point, Region, Size } from "../../../packages/engine/src/core/Region.js";
-import { loadBamFontFromFactory } from "../../../packages/engine/src/plugins/BAMImporter/BAMFontManager.js";
+import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
+import { loadBamFontFromFactory } from "@gemrb-js/engine/plugins/BAMImporter/BAMFontManager.js";
 
 /** A BAM frame: the manager only reads `Frame` and the pixels. */
 const cell = (w, h, y = 0, x = 0) => ({

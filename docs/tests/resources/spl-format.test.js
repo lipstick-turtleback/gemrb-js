@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData } from "../../../packages/engine/src/core/GameData.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import {
-	importSpell,
-	parseSpl,
-} from "../../../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
+import { GameData } from "@gemrb-js/engine/core/GameData.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { importSpell, parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
 
 function resource(v2 = false) {
 	const base = v2 ? 130 : 114;

@@ -17,8 +17,8 @@ import {
 	setupThaco,
 	startingGold,
 	storeAbilityRoll,
-} from "../../../packages/engine/src/core/CharGen.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/core/CharGen.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** A 2DA-shaped table over a literal matrix; an unknown row or column reads 0. */
 function table(rowNames, columnNames, values) {

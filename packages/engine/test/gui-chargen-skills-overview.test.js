@@ -5,6 +5,7 @@ import test from "node:test";
 import { bootEngine, openCharGenSkillsOverview } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import {
 	CREKnownSpell,
@@ -74,9 +75,7 @@ for (const [edition, install, env] of [
 			setGuiDictionary(prior);
 			resetCommonTables();
 		});
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

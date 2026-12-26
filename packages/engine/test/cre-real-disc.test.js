@@ -12,6 +12,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
@@ -30,7 +31,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 async function loadDemoCres() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { openBifArchive } = await import("@gemrb-js/engine");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const fs = new NodeFilesystem(game);
 	const file = await fs.open("data/Creature.bif");
 	const ar = await openBifArchive(file);

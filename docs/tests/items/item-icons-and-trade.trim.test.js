@@ -11,7 +11,7 @@
 // a `\s`-based trim (the obvious JS shortcut) would eat it and this test goes red.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ITM_V1, parseItm } from "../../../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
+import { ITM_V1, parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
 
 /** A minimal ITM V1 header (0x72 bytes, no extended headers) with the two resref fields set. */
 function itm({ replacementItem = "REPL001\u0000", inventoryIcon = "ICONS01\u0000" } = {}) {

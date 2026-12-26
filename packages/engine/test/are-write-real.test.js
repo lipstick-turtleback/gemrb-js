@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { pathJoinExt } from "../src/core/System/VFS.js";
 
@@ -19,7 +20,7 @@ test("every demo area writes to CachePath and re-imports to the same state", {
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { putArea } = await import("../src/plugins/AREImporter/AREImporter.js");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -71,9 +72,7 @@ test("BG2:EE re-enters an evicted area with its local state", {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const root = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-	);
+	const root = gameFolder("Baldur's Gate II Enhanced Edition");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const { game } = await bootEngine({
 		filesystem: new NodeFilesystem(root),

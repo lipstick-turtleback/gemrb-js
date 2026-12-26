@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // DualClass.py:178–182,511–534 — automatic spell grants on changing class.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	IE_SPELL_TYPE_PRIEST as priest,
 	IE_SPELL_TYPE_WIZARD as wizard,
@@ -19,9 +21,7 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const classic = install === "bg2-demo/game";
 	test(`Dual-class spell grants in ${install}`, {
 		skip:

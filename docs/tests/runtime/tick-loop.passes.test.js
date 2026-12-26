@@ -16,9 +16,9 @@
 // clock arithmetic and the frame order, and none of them looks at these calls.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GlobalTimer } from "../../../packages/engine/src/core/GlobalTimer.js";
-import { DF_FREEZE_SCRIPTS } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
+import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
+import { DF_FREEZE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
 
 const harness = ({ banter = false, dialog = false, frozen = false } = {}) => {
 	const calls = [];

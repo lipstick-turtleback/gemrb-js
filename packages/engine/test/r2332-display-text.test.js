@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { Region } from "../src/core/Region.js";
 import { HCStrings } from "../src/includes/strrefs.js";
@@ -42,7 +43,7 @@ test("SetPause writes the on-screen Paused line through the boot facade (real di
 	const { getGameControl } = await import("../src/core/Interface.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -94,7 +95,7 @@ test("the boot GameControl facade answers every call the actor/map/script bags m
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

@@ -14,7 +14,7 @@ import {
 	PRO_EXTENSION_READ_SIZE,
 	PRO_EXTENSION_SIZE,
 	parsePro,
-} from "../../../packages/engine/src/plugins/PROImporter/PROImporter.js";
+} from "@gemrb-js/engine/plugins/PROImporter/PROImporter.js";
 
 /**
  * One page row: `[offset, width, field-path]`, in the table's own order. Widths are

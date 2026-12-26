@@ -2,16 +2,6 @@
 // Spec: docs/engine/mechanics/scripting/cutscenes.md
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameControl } from "../../../packages/engine/src/core/GUI/GameControl.js";
-import { DF_IN_DIALOG } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { ViewFlags } from "../../../packages/engine/src/core/GUI/View.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import {
-	getCutSceneRunner,
-	inCutSceneMode,
-	setCutSceneMode,
-	setCutSceneRunner,
-} from "../../../packages/engine/src/core/Interface.js";
 import {
 	Actor,
 	GameScript,
@@ -20,7 +10,17 @@ import {
 	Scriptable,
 	ScriptableType,
 	ScriptRuntime,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { GameControl } from "@gemrb-js/engine/core/GUI/GameControl.js";
+import { DF_IN_DIALOG } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import {
+	getCutSceneRunner,
+	inCutSceneMode,
+	setCutSceneMode,
+	setCutSceneRunner,
+} from "@gemrb-js/engine/core/Interface.js";
 
 const someone = (name) => ({
 	name,

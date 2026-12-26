@@ -4,6 +4,9 @@
 	"description": "Node.js host adapters for GemRB.js (filesystem, compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project platform-node --only"
+	},
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
 		"./compression": "./src/compression.js",
@@ -11,5 +14,8 @@
 	},
 	"peerDependencies": {
 		"@gemrb-js/engine": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
 	}
 }

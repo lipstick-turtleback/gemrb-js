@@ -12,28 +12,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { ScriptRuntime } from "../../../packages/engine/src/core/GameScript/GameScript.js";
-import {
-	MAX_TRIGGERS,
-	TF_NEGATE,
-	TF_SAVED,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { ScriptRuntime } from "@gemrb-js/engine/core/GameScript/GameScript.js";
+import { MAX_TRIGGERS, TF_NEGATE, TF_SAVED } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import {
-	Scriptable,
-	TRIGGER,
-	TriggerEntry,
-} from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { GA } from "../../../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Scriptable, TRIGGER, TriggerEntry } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { GA } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** Capture the engine's own log lines for the refusal paths the page promises. */
 function capture(fn) {

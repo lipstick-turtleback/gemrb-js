@@ -15,7 +15,7 @@
 // pinned below need nothing but the spell copy, so a regression in them is what this file catches.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
+import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 /** A caster carrying surge mods, with the header the shaping reads. */
 function shaping({ savingThrow = 0, speed = 0 } = {}) {

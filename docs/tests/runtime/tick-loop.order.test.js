@@ -6,9 +6,9 @@
 // with drawing happening on every frame and the script pass only on a due tick.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DF } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { globalColorCycle } from "../../../packages/engine/src/core/GUI/GUIAnimation.js";
-import { mainLoopFrame, setEventFlagValue } from "../../../packages/engine/src/core/Interface.js";
+import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { globalColorCycle } from "@gemrb-js/engine/core/GUI/GUIAnimation.js";
+import { mainLoopFrame, setEventFlagValue } from "@gemrb-js/engine/core/Interface.js";
 
 const harness = (clock) => {
 	const seq = [];

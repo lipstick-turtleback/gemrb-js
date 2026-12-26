@@ -7,15 +7,15 @@
 // `GUI_SCRIPT_MODULES`, so RunFunction logged `Console.OnLoad not available` and the console window
 // was never created (`docs/engine/verification/known-issues.md` carried it as an "interim host gap").
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { resolveGUIScriptFunction } from "../src/boot.js";
 import { onLoad as consoleOnLoad, toggleConsole } from "../src/GUIScripts/Console.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to boot against retail BG2:EE data";
 
 test("r1522: Console is part of the RunFunction registry", () => {

@@ -9,22 +9,22 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 	openInventoryWindow,
 } from "@gemrb-js/engine";
-import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
-import { getCurrentContainer, getUseContainer } from "../packages/engine/src/core/Interface.js";
-import { SLOT } from "../packages/engine/src/core/Inventory.js";
-import { LogLevel } from "../packages/engine/src/core/Logging/Logger.js";
-import { log as Log } from "../packages/engine/src/core/Logging/Logging.js";
-import { Point } from "../packages/engine/src/core/Region.js";
-import { setActionLevel } from "../packages/engine/src/GUIScripts/ActionsWindow.js";
-import { getStoreSession } from "../packages/engine/src/GUIScripts/GUISTORE.js";
-import { DeathWindowEnd, GetContinueWindow } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
-import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
-import { IE } from "../packages/engine/src/includes/ie_stats.js";
+import { getScriptingView } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
+import { getCurrentContainer, getUseContainer } from "@gemrb-js/engine/core/Interface.js";
+import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/engine/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { setActionLevel } from "@gemrb-js/engine/GUIScripts/ActionsWindow.js";
+import { getStoreSession } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
+import { DeathWindowEnd, GetContinueWindow } from "@gemrb-js/engine/GUIScripts/GUIWORLD.js";
+import { openReformPartyWindow } from "@gemrb-js/engine/GUIScripts/PartyReform.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import {
 	consolidateLoot,
 	getSlotItem,
 	getSlotType,
-} from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	const { engine, video, screenBuffer } = harness;
 	const game = engine.game;

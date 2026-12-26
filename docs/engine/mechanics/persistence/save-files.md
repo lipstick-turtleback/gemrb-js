@@ -353,7 +353,7 @@ value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
 `Game.getMap(ref, change)` (`core/Game.js:487–525`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
-AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a
+AR0602 round trip in `packages/engine/test/are-write-real.test.js:83–91` pins a
 local and a door's open state surviving `delMap` + reload. (There is no
 `bootArea` function in the port; earlier revisions of this page named one.) The real-disc test
 loads a rewritten AR0602 from SAV and observes changed actor HP, talk

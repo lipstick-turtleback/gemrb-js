@@ -10,10 +10,10 @@
 // Actor method (:90–92), so this fixture supplies it as a spy.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { IE_ANI, MAX_ANIMS } from "../../../packages/engine/src/core/CharAnimations.js";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { Movable } from "../../../packages/engine/src/core/Scriptable/Movable.js";
-import { IF } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
+import { IE_ANI, MAX_ANIMS } from "@gemrb-js/engine/core/CharAnimations.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { Movable } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 /** A bare Movable with the two Actor-side seams stubbed and `rand` under control. */
 function fixture({ rand = () => 0, stance } = {}) {

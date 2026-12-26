@@ -14,21 +14,15 @@ import test from "node:test";
 import {
 	getGuiDictionary,
 	setGuiDictionary,
-} from "../../../packages/engine/src/core/GUI/GUIScriptInterface.js";
+} from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
 import {
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_WIZARD,
-} from "../../../packages/engine/src/core/Spellbook.js";
-import {
-	loadCommonTables,
-	resetCommonTables,
-} from "../../../packages/engine/src/GUIScripts/CommonTables.js";
-import {
-	getPriestSpellTable,
-	setupSpellLevels,
-} from "../../../packages/engine/src/GUIScripts/Spellbook.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/core/Spellbook.js";
+import { loadCommonTables, resetCommonTables } from "@gemrb-js/engine/GUIScripts/CommonTables.js";
+import { getPriestSpellTable, setupSpellLevels } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /**
  * A 2DA stand-in: `rows` maps a row name (the character level, as a string) to its spell-level

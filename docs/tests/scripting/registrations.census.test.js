@@ -11,20 +11,18 @@
 // actions (ActionLinks.js:823–849), which the page states in the bullet below the table as
 // "385 action slots per EE set". Both numbers are asserted here, so the two readings of
 // one column cannot drift apart.
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { initializeIEScript } from "@gemrb-js/engine/core/GameScript/ScriptTables.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { RES } from "@gemrb-js/engine/GUIScripts/ieRestype.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { initializeIEScript } from "../../../packages/engine/src/core/GameScript/ScriptTables.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { RES } from "../../../packages/engine/src/GUIScripts/ieRestype.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { mechanics } from "../chapters.js";
 
 const LAYOUT = `2DA V1.0
@@ -46,22 +44,22 @@ const PORT_EXTRAS = [471];
 const INSTALLS = [
 	[
 		"BG2 demo",
-		"../../../_blobs_/bg2-demo/game/",
+		gameFolder("bg2-demo/game/"),
 		{ action: [323, 305, 301], trigger: [202, 198, 198], object: [70, 70, 70] },
 	],
 	[
 		"BG:EE",
-		"../../../_blobs_/Baldur's Gate Enhanced Edition/",
+		gameFolder("Baldur's Gate Enhanced Edition/"),
 		{ action: [451, 405, 384], trigger: [263, 250, 244], object: [117, 115, 115] },
 	],
 	[
 		"BG2:EE",
-		"../../../_blobs_/Baldur's Gate II Enhanced Edition/",
+		gameFolder("Baldur's Gate II Enhanced Edition/"),
 		{ action: [451, 405, 384], trigger: [263, 250, 244], object: [117, 115, 115] },
 	],
 	[
 		"IWD:EE",
-		"../../../_blobs_/Icewind Dale Enhanced Edition/",
+		gameFolder("Icewind Dale Enhanced Edition/"),
 		{ action: [451, 405, 384], trigger: [263, 250, 244], object: [94, 94, 94] },
 	],
 ];
@@ -112,7 +110,7 @@ function surface(kind, text) {
 }
 
 async function measure(root) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(root, import.meta.url)));
+	const fs = new NodeFilesystem(root);
 	const file = await fs.open("chitin.key");
 	const key = await parseChitinKey(file).finally(() => file.close());
 	const text = {};
@@ -157,7 +155,7 @@ async function measure(root) {
 
 for (const [label, root, expected] of INSTALLS) {
 	test(`the ${label} coverage row matches its shipped IDS files`, async (t) => {
-		const dir = fileURLToPath(new URL(root, import.meta.url));
+		const dir = root;
 		try {
 			readFileSync(`${dir}chitin.key`);
 		} catch {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * mem-guard.mjs — hard memory ceiling for every test/tooling run (AGENTS.md rule 22).
+ * mem-guard.js — hard memory ceiling for every test/tooling run (AGENTS.md rule 22).
  *
  * Owner hard rule (2026-12-01): **no Node process (or process tree) may ever exceed
  * 4 GB of RAM.** A JS heap flag alone does not cap RSS — Buffers, ArrayBuffers, WASM
@@ -10,7 +10,7 @@
  * **process-tree / cgroup** level by this wrapper, and a breach kills the tree loudly.
  *
  * Usage:
- *   node scripts/mem-guard.mjs [--limit 4G] [--label test] [--interval 250] -- <cmd...>
+ *   node packages/test-kit/src/mem-guard.js [--limit 4G] [--label test] [--interval 250] -- <cmd...>
  *
  * The `--limit` can only be lowered. 4 GiB is the absolute ceiling (HARD_CEILING);
  * asking for more is refused with exit 64 — "never allow more than 4 GB" is enforced
@@ -85,7 +85,7 @@ export function formatBytes(bytes) {
 
 function usage(problem) {
 	log(problem);
-	log("usage: mem-guard.mjs [--limit 4G] [--label test] [--interval 250] -- <command...>");
+	log("usage: mem-guard.js [--limit 4G] [--label test] [--interval 250] -- <command...>");
 	process.exit(64);
 }
 
@@ -163,7 +163,7 @@ function runUnderSystemd({ command, limit, label }) {
 		"-p",
 		"OOMPolicy=kill",
 		// The scope does not necessarily inherit the caller's environment, and the
-		// in-process caps refuse to run unguarded (scripts/test-env.mjs). Say it
+		// in-process caps refuse to run unguarded (packages/test-kit/src/env.js). Say it
 		// explicitly so the child always sees it.
 		"--setenv=GRB_MEM_GUARDED=1",
 		"--",
@@ -402,7 +402,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 function main() {
 	const opts = parseArgs(process.argv.slice(2));
 	// Every guarded child sees this and may refuse to run without it (rule 22:
-	// scripts/test-env.mjs exits 70 when a bare `node --test` bypasses the guard).
+	// packages/test-kit/src/env.js exits 70 when a bare `node --test` bypasses the guard).
 	// Inherited by the detached-scope and plain spawn paths; the systemd path also
 	// passes it explicitly.
 	process.env.GRB_MEM_GUARDED = "1";

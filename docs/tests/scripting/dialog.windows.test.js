@@ -9,16 +9,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	DF_IN_DIALOG,
-	DF_OPENCONTINUEWINDOW,
-	DF_OPENENDWINDOW,
-	DF_POSTPONE_SCRIPTS,
-	DF_TALKCOUNT,
-	DF_UNBREAKABLE,
-} from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { handleGUIBehaviour } from "../../../packages/engine/src/core/Interface.js";
-import {
 	Actor,
 	AreaMap,
 	Dialog,
@@ -29,7 +19,17 @@ import {
 	Region,
 	ScriptRuntime,
 	setBits,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import {
+	DF_IN_DIALOG,
+	DF_OPENCONTINUEWINDOW,
+	DF_OPENENDWINDOW,
+	DF_POSTPONE_SCRIPTS,
+	DF_TALKCOUNT,
+	DF_UNBREAKABLE,
+} from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { handleGUIBehaviour } from "@gemrb-js/engine/core/Interface.js";
 
 const queuedAction = (actionID) => ({
 	actionID,

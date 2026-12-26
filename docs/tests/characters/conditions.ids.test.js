@@ -6,15 +6,15 @@
 // `Cure:Stun` (line 48). A line number is a claim like any other, so it is read here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_BG1 } from "../../../packages/engine/src/data/unhardcoded/bg1.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { UNHARDCODED_BGEE } from "../../../packages/engine/src/data/unhardcoded/bgee.js";
-import { UNHARDCODED_HOW } from "../../../packages/engine/src/data/unhardcoded/how.js";
-import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
-import { UNHARDCODED_IWD2 } from "../../../packages/engine/src/data/unhardcoded/iwd2.js";
-import { UNHARDCODED_PST } from "../../../packages/engine/src/data/unhardcoded/pst.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { UNHARDCODED_BG1 } from "@gemrb-js/engine/data/unhardcoded/bg1.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_BGEE } from "@gemrb-js/engine/data/unhardcoded/bgee.js";
+import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
+import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
+import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
+import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const PACKS = {
 	bg1: UNHARDCODED_BG1,

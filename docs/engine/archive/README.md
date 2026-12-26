@@ -69,3 +69,4 @@ first:
 - [2026-12-15, waves thirty-one to thirty-eight](decisions/2026-12-15-waves-thirty-one-to-thirty-eight.md) — documentation and gate truthfulness waves, moved out on 2026-12-22
 - [2026-12-14 to 2026-12-16](decisions/2026-12-14-to-2026-12-16.md) — PST:EE, the integer law, saves and shops, moved out on 2026-12-23
 - [2026-12-16 to 2026-12-18](decisions/2026-12-16-to-2026-12-18.md) — combat, saves, the interface scripts and the first window checks, moved out on 2026-12-23
+- [2026-12-18 to 2026-12-19](decisions/2026-12-18-to-2026-12-19.md) — rounds 72 to 99: scripts, the options window, the SDL renderer and allocation, moved out on 2026-12-26

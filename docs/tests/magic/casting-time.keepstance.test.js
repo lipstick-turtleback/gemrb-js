@@ -16,8 +16,8 @@
 //    (`:7197–7218`), which is why a nested op-146 cast is silent and a sequencer is not.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, IE_ANI, Point, ScriptableType } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { Actor, IE_ANI, Point, ScriptableType } from "@gemrb-js/engine";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 /** A spell record whose completion sound and casting distance the End path can consume. */
 function spellRecord() {

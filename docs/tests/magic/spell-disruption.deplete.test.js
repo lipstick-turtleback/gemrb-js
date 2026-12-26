@@ -17,14 +17,10 @@
 // no-deplete control and the third-edition exception) and the interrupt path's silence on the book.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { interruptSpellcasting } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import {
-	CREKnownSpell,
-	HS_DEPLETE,
-	Spellbook,
-} from "../../../packages/engine/src/core/Spellbook.js";
+import { interruptSpellcasting } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { CREKnownSpell, HS_DEPLETE, Spellbook } from "@gemrb-js/engine/core/Spellbook.js";
 
 const HS_DEPLETE_LITERAL = 1; // Spellbook.h:30
 const WIZARD = 1; // the wizard book index (Spellbook.h book order)

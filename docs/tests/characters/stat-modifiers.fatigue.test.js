@@ -10,10 +10,10 @@
 // base stat), `Game.cpp:1487–1494` (a fatigue-free clock jump shifts both timers).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { signedStat } from "../../../packages/engine/src/core/ie_types.js";
-import { Verbal } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { PI } from "../../../packages/engine/src/includes/opcode_params.js";
-import { Actor, IE } from "../../../packages/engine/src/index.js";
+import { Actor, IE } from "@gemrb-js/engine";
+import { signedStat } from "@gemrb-js/engine/core/ie_types.js";
+import { Verbal } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { PI } from "@gemrb-js/engine/includes/opcode_params.js";
 
 const HOUR = 300; // hour_size, BG2's time.2da
 const ROUND = 90; // round_size

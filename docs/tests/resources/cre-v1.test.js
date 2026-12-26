@@ -2,6 +2,7 @@
 // Byte-exact pins for the CRE V1.0/V1.1 layout, its quirks and the
 // serialize(parse(x)) === x contract (docs/engine/mechanics/resources/cre-v1.md).
 // The fixture writes every field at the page's documented offset by hand.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -9,7 +10,8 @@ import {
 	CRE_EFFECT_V2_SIZE,
 	parseCre,
 	serializeCre,
-} from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
+} from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 class Bytes {
 	constructor(size) {
@@ -286,16 +288,12 @@ test("the BG2 demo's 3155 CREs: every record parses and only three lose a padded
 	skip: process.env.GRB_TEST_DATA !== "1" ? "set GRB_TEST_DATA=1 for the classic BG2 demo" : false,
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
-	const { openBifArchive } = await import(
-		"../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js"
-	);
+	const { openBifArchive } = await import("@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js");
 	const { parseChitinKey, splitLocator } = await import(
-		"../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js"
+		"@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js"
 	);
 	const { fileURLToPath } = await import("node:url");
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/bg2-demo/game/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("bg2-demo/game/"));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const groups = new Map();

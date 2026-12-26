@@ -9,7 +9,7 @@
 // index is 0/1, never a bitwise complement.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Door, DoorTrigger } from "../../../packages/engine/src/core/Scriptable/Door.js";
+import { Door, DoorTrigger } from "@gemrb-js/engine/core/Scriptable/Door.js";
 
 const services = { hasFeature: () => false };
 

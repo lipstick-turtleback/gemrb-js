@@ -9,17 +9,10 @@
 //     effects.ids through the real opcode registration.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import {
-	Actor,
-	EFFECT_FLAGS,
-	IE,
-	Point,
-	ScriptableType,
-	WSTC,
-} from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { Actor, EFFECT_FLAGS, IE, Point, ScriptableType, WSTC } from "@gemrb-js/engine";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 /**
  * An actor wired for `checkWildSurge`. `rows` records every `getSurgeSpell` index requested;

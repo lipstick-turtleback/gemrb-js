@@ -6,16 +6,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_KEY } from "../../../packages/engine/src/core/GUI/EventMgr.js";
-import { registerScriptableControl } from "../../../packages/engine/src/core/GUI/GUIScriptInterface.js";
-import { ViewFlags } from "../../../packages/engine/src/core/GUI/View.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { RES } from "../../../packages/engine/src/GUIScripts/ieRestype.js";
+import { GEM_KEY } from "@gemrb-js/engine/core/GUI/EventMgr.js";
+import { registerScriptableControl } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
+import { ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { RES } from "@gemrb-js/engine/GUIScripts/ieRestype.js";
 import {
 	bindMessageWindow,
 	GS,
 	updateControlStatus,
-} from "../../../packages/engine/src/GUIScripts/MessageWindow.js";
+} from "@gemrb-js/engine/GUIScripts/MessageWindow.js";
 
 /** Frame → plain numbers (setFrame takes a Region, which stores origin/size). */
 const rect = (r) => [r.x, r.y, r.w, r.h];

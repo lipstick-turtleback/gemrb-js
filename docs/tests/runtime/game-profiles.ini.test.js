@@ -15,7 +15,7 @@
 // (`unhardcoded/<GameType>`, above `unhardcoded/shared`).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadGemRBINI } from "../../../packages/engine/src/boot.js";
+import { loadGemRBINI } from "@gemrb-js/engine/boot.js";
 
 const quiet = { message() {}, warning() {}, error() {} };
 

@@ -1,14 +1,20 @@
 {
 	"name": "@gemrb-js/sdl",
 	"version": "1.0.0",
-	"description": "A JavaScript implementation of the SDL2 API subset GemRB's SDLVideo plugin calls, so plugins/SDLVideo ports 1:1 \u2014 software, WebGL2 and PixiJS renderers",
+	"description": "A JavaScript implementation of the SDL2 API subset GemRB's SDLVideo plugin calls, so plugins/SDLVideo ports 1:1 — software, WebGL2 and PixiJS renderers",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project sdl --only"
+	},
 	"exports": {
 		".": "./src/index.js",
 		"./software": "./src/render/software.js",
 		"./webgl": "./src/render/webgl.js",
 		"./pixi": "./src/render/pixi.js"
 	},
-	"sideEffects": false
+	"sideEffects": false,
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
+	}
 }

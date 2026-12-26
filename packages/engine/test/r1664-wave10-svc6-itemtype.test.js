@@ -7,9 +7,11 @@
 // from. The old port invented a row-index merge of the classic matrix (ItemTypes 74, EE-only
 // rows forced to mask 0); the faithful outcome is 39 rows, exactly the override's row count.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ItemTypeTable, initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { SLOT } from "../src/core/Inventory.js";
@@ -125,9 +127,7 @@ test("r1664: the real BG2:EE install resolves ITEMTYPE to the override matrix", 
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const gamePath = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const gamePath = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const { scheduler, gameType } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

@@ -2,9 +2,11 @@
 // Boot fog-of-war pins: Map.updateFog explores around exploring actors
 // (Map.cpp:3086–3118) and FogRenderer.drawFog fills unexplored cells opaque and
 // explored-but-not-visible cells translucent (FogRenderer.cpp:46–108).
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Bitmap } from "../src/core/Bitmap.js";
 import {
@@ -18,7 +20,7 @@ import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("updateFog explores around the party, far tiles stay unexplored (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",

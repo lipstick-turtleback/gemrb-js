@@ -4,17 +4,18 @@
 // (sound, tag, zero bytes, named sound with zero bytes), the SHA-256 the page prints, and the
 // header/span invariants the page states in prose. Reading the row table directly is deliberate:
 // it is the only way to count a flag on rows the engine never resolves.
+
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const FILES = [
-	["BG2 demo", "../../../_blobs_/bg2-demo/game/dialog.tlk"],
-	["BG:EE", "../../../_blobs_/Baldur's Gate Enhanced Edition/lang/en_US/dialog.tlk"],
-	["BG2:EE", "../../../_blobs_/Baldur's Gate II Enhanced Edition/lang/en_US/dialog.tlk"],
-	["IWD:EE", "../../../_blobs_/Icewind Dale Enhanced Edition/lang/en_US/dialog.tlk"],
+	["BG2 demo", gameFolder("bg2-demo/game/dialog.tlk")],
+	["BG:EE", gameFolder("Baldur's Gate Enhanced Edition/lang/en_US/dialog.tlk")],
+	["BG2:EE", gameFolder("Baldur's Gate II Enhanced Edition/lang/en_US/dialog.tlk")],
+	["IWD:EE", gameFolder("Icewind Dale Enhanced Edition/lang/en_US/dialog.tlk")],
 ];
 
 function census(bytes) {
@@ -60,14 +61,11 @@ test("every shipped dialog.tlk matches the measured header, flag and hash table"
 	skip:
 		process.env.GRB_TEST_DATA !== "1"
 			? "the demo row runs only under `npm run test:demo` (GRB_TEST_DATA=1)"
-			: FILES.some(([, rel]) => !existsSync(fileURLToPath(new URL(rel, import.meta.url))))
+			: FILES.some(([, rel]) => !existsSync(rel))
 				? "a dialog.tlk is missing"
 				: false,
 }, () => {
-	const results = FILES.map(([label, rel]) => [
-		label,
-		census(readFileSync(fileURLToPath(new URL(rel, import.meta.url)))),
-	]);
+	const results = FILES.map(([label, rel]) => [label, census(readFileSync(rel))]);
 	assert.deepEqual(
 		results.map(([label, r]) => [label, r.count, r.base, r.sound, r.tag, r.zero, r.named]),
 		[

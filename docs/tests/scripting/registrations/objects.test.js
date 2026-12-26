@@ -2,10 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import {
-	idsLinks,
-	objectLinks,
-} from "../../../../packages/engine/src/core/GameScript/ScriptLinks.js";
+import { idsLinks, objectLinks } from "@gemrb-js/engine/core/GameScript/ScriptLinks.js";
 import { mechanics } from "../../chapters.js";
 import { classicRows, compareClassic, present as iesdpPresent, objectNumbers } from "./iesdp.js";
 

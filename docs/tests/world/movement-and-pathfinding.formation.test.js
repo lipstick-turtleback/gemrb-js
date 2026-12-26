@@ -7,7 +7,7 @@
 // pair literal — point j of row r is `(100r + 2j, 100r + 2j + 1)`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FORMATION_SIZE, getFormation } from "../../../packages/engine/src/core/GUI/GameControl.js";
+import { FORMATION_SIZE, getFormation } from "@gemrb-js/engine/core/GUI/GameControl.js";
 
 /** A `formatio`-shaped table: `queryFieldSigned(row, col) === row * 100 + col`. */
 const table = (rows) => ({

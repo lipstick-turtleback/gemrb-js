@@ -13,6 +13,7 @@
 // item re-applies its block, and — against the retail BG2:EE disc — that two save/load
 // cycles leave the queue and the saved ARE byte-size stable.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import {
 	mkdirSync,
@@ -26,6 +27,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Effect } from "../src/core/Effect.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 import { Point } from "../src/core/Region.js";
@@ -33,9 +35,7 @@ import { CREItem, Inventory, Item, SLOT_EFFECT } from "../src/index.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /** The three items the round-39 measurement named: 5 × op267 + 2 × op101, all TimingMode 1. */
 const BLOCK = [

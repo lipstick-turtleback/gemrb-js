@@ -4,6 +4,7 @@
 // Borderless while core->HasCurrentArea() (Interface.cpp:3604–3608) is true.
 // The port only set DestroyOnClose, so authored in-game windows kept their frame
 // (WindowManager.cpp drawFrame tests speak `!(flags & Borderless)`).
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -17,6 +18,7 @@ import {
 	WindowFlags,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const AREA = { getScriptRef: () => "AR0602" };
 
@@ -52,9 +54,7 @@ for (const [edition, install, env] of [
 	}, async () => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const gamePath = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},

@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { bootEngine } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { SAVE_RECIPES } from "../apps/game/debug-save-recipes.js";
 import {
 	buildMoment,
@@ -22,7 +23,7 @@ import {
 } from "../apps/game/debug-saves.js";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
-export const BG2EE = join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
+export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /**
  * An engine on the install with a save folder of its own: the install's files are linked, never

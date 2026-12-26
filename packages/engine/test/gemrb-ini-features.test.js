@@ -3,8 +3,10 @@
 // GameType choice that picks the gemrb.ini (InterfaceConfig.cpp:249; EE marker engine.lua,
 // Interface.cpp:219–225). Before this, boot hard-coded two flags and every other GFFlags was off
 // (EE Irenicus resisted his own Dimension Door: SELECTIVE_MAGIC_RES, EffectQueue.cpp:951–957).
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { GFFlags } from "../src/core/globals.js";
 import { game_flags, loadGemRBFeatures } from "../src/core/Interface.js";
@@ -14,7 +16,7 @@ import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("game_flags names every GFFlags value in enum order (Interface.cpp:1402–1494)", () => {
 	assert.equal(game_flags.length, GFFlags.COUNT);

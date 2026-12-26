@@ -5,23 +5,23 @@
 // predicate table (GameCheck.py:15–89) with the page's counterexamples.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { initializeSearchPath } from "../../../packages/engine/src/core/Interface.js";
-import { CoreSettings } from "../../../packages/engine/src/core/InterfaceConfig.js";
-import { mainLogger } from "../../../packages/engine/src/core/Logging/MainLogger.js";
-import { ResourceManager } from "../../../packages/engine/src/core/ResourceManager.js";
+import { initializeSearchPath } from "@gemrb-js/engine/core/Interface.js";
+import { CoreSettings } from "@gemrb-js/engine/core/InterfaceConfig.js";
+import { mainLogger } from "@gemrb-js/engine/core/Logging/MainLogger.js";
+import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
 	readEngineMode,
 	UNHARDCODED_BY_TYPE,
-} from "../../../packages/engine/src/core/Resources/game-sources.js";
-import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
-import { OVERRIDE_BG1 } from "../../../packages/engine/src/data/override/index.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { UNHARDCODED_HOW } from "../../../packages/engine/src/data/unhardcoded/how.js";
-import { UNHARDCODED_IWDEE } from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
-import { UNHARDCODED_IWDEE_PATCH } from "../../../packages/engine/src/data/unhardcoded/iwdee-patch.js";
+} from "@gemrb-js/engine/core/Resources/game-sources.js";
+import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
+import { OVERRIDE_BG1 } from "@gemrb-js/engine/data/override/index.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
+import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
+import { UNHARDCODED_IWDEE_PATCH } from "@gemrb-js/engine/data/unhardcoded/iwdee-patch.js";
 import {
 	hasHOW,
 	hasTOB,
@@ -36,7 +36,7 @@ import {
 	isPSTEE,
 	isTOB,
 	usesBG2GUI,
-} from "../../../packages/engine/src/GUIScripts/GameCheck.js";
+} from "@gemrb-js/engine/GUIScripts/GameCheck.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
 
@@ -116,7 +116,7 @@ test("detectGameType keeps the configuration table's answers (page, step 1–4)"
 
 test("the hint keeps the maximum and a tie keeps the first (GUIScript.cpp:12654–12684)", async () => {
 	const { addGameTypeHint, autodetectGameType, getGameTypeHint, resetGameTypeHint } = await import(
-		"../../../packages/engine/src/plugins/GUIScript/GUIScript.js"
+		"@gemrb-js/engine/plugins/GUIScript/GUIScript.js"
 	);
 	resetGameTypeHint();
 	assert.equal(getGameTypeHint(), "", "a fresh process starts empty");

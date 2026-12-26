@@ -13,8 +13,8 @@
 // this run prints.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData, WS, WSB } from "../../../packages/engine/src/core/GameData.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
+import { GameData, WS, WSB } from "@gemrb-js/engine/core/GameData.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const WANTED = /^(dexmod|stylbonu|backstab|hpconbon)$/i;

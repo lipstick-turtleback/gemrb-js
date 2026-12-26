@@ -56,6 +56,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 | Theme                    | Rules                                      |
 | ------------------------ | ------------------------------------------ |
 | Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23, 26 |
+| Packages                 | 28                                         |
 | Licensing and data       | 2                                          |
 | Docs and records         | 7, 17, 18, 20, 25                          |
 | Verification and commits | 8, 9, 16, 24, 27                           |
@@ -111,9 +112,13 @@ Rules are numbered for citation and the numbers never change. By theme:
    verbatim into [`docs/engine/archive/`](docs/engine/archive/README.md) and
    list them there.
 
-8. **Verify before every commit** (all green, from repo root):
+8. **Verify before every commit** (all green, from repo root). A commit needs the tests of what it
+   changed and of everything that uses it: `npm run check:changed`. A merge into `main` and a release need
+   all of it (owner directive, 2026-12-26: a change of the upscalers must not run the engine's suites):
 
    ```sh
+   npm run test:changed                # the changed projects and all that use them; says what it skips
+                                       # (-- --only: without the users, while you work)
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
                                        # (GRB_TEST_EE=1 by default; npm run test:public needs no game data)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
@@ -127,7 +132,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    ```
 
    `npm run check:all` does the first three in one go, side by side, and first moves the `File.js:NN` cites of
-   edited files (`npm run cites:shift`). `npm run test:files -- <file>…` runs single test files with the same guard.
+   edited files (`npm run cites:shift`); `npm run check:changed` is the same with `test:changed`. `npm run test:files -- <file>…`
+   runs single test files with the same guard, and `npm test` in the folder of a package runs that package.
 
    - **Every ported piece of GemRB functionality gets a unit test** pinning
      its behavior (owner principle, round 275): a port increment is not done
@@ -285,9 +291,9 @@ Rules are numbered for citation and the numbers never change. By theme:
     hard rule, 2026-12-01) A JS heap flag does **not** cap RSS — Buffers, WASM
     memory, native handles and child test workers escape it — so the ceiling
     is enforced at the process-tree level by
-    [`scripts/mem-guard.mjs`](scripts/mem-guard.mjs) (pinned by
-    `scripts/mem-guard.test.js`). `npm test`, `npm run test:data`, `npm run test:demo` and
-    `npm run test:verbose` are already guarded.
+    [`packages/test-kit/src/mem-guard.js`](packages/test-kit/src/mem-guard.js) (pinned by
+    `packages/test-kit/test/mem-guard.test.js`). Every test command goes through one runner,
+    [`packages/test-kit/bin/test.js`](packages/test-kit/bin/test.js), which starts the guard.
     - **Linux:** re-execs through
       `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`.
     - **macOS / no user systemd** (this checkout's default): runs the job as a
@@ -301,11 +307,11 @@ Rules are numbered for citation and the numbers never change. By theme:
       absolute**: `--limit` above 4 GiB exits 64; the cap can only be lowered
       (`--limit 200M` for a leak repro).
     - **In-process caps** (2026-12-08, after 75 GB then 120 GB runaways), all
-      loaded by `npm test`'s `--import` flags: `scripts/test-env.mjs` refuses
+      loaded into every test process by the runner: `packages/test-kit/src/env.js` refuses
       to start (exit 70) unless `GRB_MEM_GUARDED=1`, so a bare `node --test`
-      cannot run; `scripts/test-memory-probe.mjs` kills the process at
+      cannot run; `packages/test-kit/src/memory-probe.js` kills the process at
       `GRB_TEST_MEM_HARD_MB` (default **1280 MB**); and
-      `scripts/test-assert-bounds.mjs` bounds failing-assert messages on class
+      `packages/test-kit/src/assert-bounds.js` bounds failing-assert messages on class
       instances ("a failing assertion is a memory bomb", see
       `lessons-learned.md`). A synchronous spin allocating only typed arrays
       escapes every in-process cap — which is why the wrapper stays mandatory.
@@ -314,7 +320,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       Never `timeout N node …` — killing the wrapper orphans the child (how a
       probe reached 45 GB on 2026-12-01 while every wrapped run stayed green).
     - **Backstop:** `npm run mem:watchdog`
-      ([`scripts/mem-watchdog.mjs`](scripts/mem-watchdog.mjs)) SIGKILLs any
+      ([`packages/test-kit/src/mem-watchdog.js`](packages/test-kit/src/mem-watchdog.js)) SIGKILLs any
       Node process on the machine over 4 GB (never its own ancestors); arm it
       in any session that runs Node work. `npm run mem:watchdog:once` for a
       single scan, `--pid PID` to scope it.
@@ -401,13 +407,12 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 - **Web host:** `apps/game` — plain-canvas, engine-driven. Preact draws its
   harness pages and the page's own dialogs around the game (`.jsx`; so far the
   preparation wizard and the picture viewer), never the game. Bundled by esbuild
-  (`npm run build:web` → `scripts/build-web.mjs`); it has no `package.json`,
-  so it is not a workspace.
+  (`npm run build:web` → `scripts/build-web.mjs`); its
+  addresses stay the same, or installed pages lose what they keep.
 - **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** `@gemrb-js/engine`, `@gemrb-js/sdl`, `@gemrb-js/platform-node`,
-  `@gemrb-js/platform-web`, `apps/cli`.
+- **Workspaces:** every folder in `packages/` and `apps/`, and `docs/tests`. What each may import is in rule 28.
 
 ## Repo layout
 
@@ -415,11 +420,12 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
 packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
+packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream, SDL feeds)
 apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
-scripts                  permanent tooling: test/memory guards, repo gates, ledger + report, build, dev server
+scripts                  permanent tooling: repo gates, ledger + report, build, dev server
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
@@ -525,3 +531,11 @@ look for X". The ones to know by heart:
       ladder, including targeted tests, `npm test`, `npm run check:fix`,
       `npm run check`, `npm run build:web` and demo/data suites where present.
       Commit the verified slice with its `Totals:` line.
+
+28. **Packages meet by name, and only along the planned arrows.** (owner directive, 2026-12-26) The project is being split into
+    packages that others can use without this game; the [plan](docs/engine/plans/package-split-plan.md) has the borders and the order.
+    - A package imports another only by its name (`@gemrb-js/…`), only if its `package.json` declares it, and only along the arrows in
+      `MAY_USE` of [`check-borders.mjs`](scripts/check-borders.mjs). Tests declare what they need in `devDependencies`.
+    - `check-borders.known.json` lists what is still wrong. It only shrinks.
+    - Move files with `node scripts/move-files.mjs <from> <to>`: it follows imports, links, cites and ledger rows.
+    - Where the games are is known to one function, `gameFolder` of `@gemrb-js/test-kit/game-folder`.

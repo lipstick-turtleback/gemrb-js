@@ -8,10 +8,10 @@
 // save that is allowed.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_ERROR, GEM_OK } from "../../../packages/engine/src/core/errors.js";
-import { AF_DIALOG } from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { canSave } from "../../../packages/engine/src/core/SaveGameIterator.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/engine/core/errors.js";
+import { AF_DIALOG } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { canSave } from "@gemrb-js/engine/core/SaveGameIterator.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** A save scene whose every refusal can be switched on independently. */
 function scene({

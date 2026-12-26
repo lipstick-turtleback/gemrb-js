@@ -11,8 +11,8 @@
 //    has to flip one assertion here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
 
 /** A Game whose only wired seams are the ones the dream block reads. */
 function harness({ player1d = false, drmtxt2 = null, movies = [] } = {}) {

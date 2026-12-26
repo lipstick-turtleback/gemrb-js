@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { bootEngine } from "@gemrb-js/engine/boot.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { bootEngine } from "../../../packages/engine/src/boot.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 test("stock BG2:EE loads the interaction matrix and campaign-specific banter names", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const root = fileURLToPath(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-	);
+	const root = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const { gameData } = await bootEngine({
 		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,

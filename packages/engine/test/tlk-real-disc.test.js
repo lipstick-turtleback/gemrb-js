@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { parseTlk } from "../src/plugins/TLKImporter/TLKImporter.js";
 
@@ -15,7 +16,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 /** dialog.tlk lives at the game root; open it like the host does. */
 async function openDialogTlk(t) {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const fs = new NodeFilesystem(game);
 	const file = await fs.open("dialog.tlk");
 	t.after(() => file.close());

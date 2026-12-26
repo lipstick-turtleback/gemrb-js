@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * mem-watchdog.test.js — pins the standing rule-22 enforcer (scripts/mem-watchdog.mjs).
+ * mem-watchdog.test.js — pins the standing rule-22 enforcer (packages/test-kit/src/mem-watchdog.js).
  *
  * The guard only covers runs it starts. The watchdog is what catches everything else:
  * an orphaned worker, a raw `node --test`, a probe whose parent died. It is the
@@ -13,8 +13,8 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const WATCHDOG = fileURLToPath(new URL("./mem-watchdog.mjs", import.meta.url));
-const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+const WATCHDOG = fileURLToPath(new URL("../src/mem-watchdog.js", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const NODE = process.execPath;
 
 function watchdog(args, timeoutMs = 30000) {
@@ -119,8 +119,8 @@ test("isNodeProcess matches the checkout as a path prefix, not a substring", asy
 	// The predicate decides who gets SIGKILLed, so a substring match is a footgun: a
 	// `grep grb-js` or a path inside a *different* tree with the same name used to look like
 	// "our" Node process.
-	const { isNodeProcess } = await import("./mem-watchdog.mjs");
-	const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+	const { isNodeProcess } = await import("../src/mem-watchdog.js");
+	const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 	assert.equal(isNodeProcess(`/usr/local/bin/node ${root}/scripts/build-web.mjs`, false), true);
 	assert.equal(isNodeProcess(`node --test ${root}/packages/engine/test/x.test.js`, false), true);
 	assert.equal(isNodeProcess(`node ${root}-old/scripts/build-web.mjs`, false), false);

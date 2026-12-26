@@ -17,22 +17,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { ResourceDesc } from "../../../packages/engine/src/core/ResourceDesc.js";
-import {
-	ResourceManager,
-	RM_USE_EMPTY_SOURCE,
-} from "../../../packages/engine/src/core/ResourceManager.js";
+import { ResourceDesc } from "@gemrb-js/engine/core/ResourceDesc.js";
+import { ResourceManager, RM_USE_EMPTY_SOURCE } from "@gemrb-js/engine/core/ResourceManager.js";
 import {
 	resolveCase,
 	setPlatformFilesystem,
 	setVFSConfig,
-} from "../../../packages/engine/src/core/System/VFS.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
+} from "@gemrb-js/engine/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
 import {
 	CachedDirectoryImporter,
 	DirectoryImporter,
-} from "../../../packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js";
+} from "@gemrb-js/engine/plugins/DirectoryImporter/DirectoryImporter.js";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 const BAM = SClassID.IE_BAM_CLASS_ID;
 const PNG = SClassID.IE_PNG_CLASS_ID;

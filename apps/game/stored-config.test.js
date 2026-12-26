@@ -6,12 +6,11 @@ import test from "node:test";
 import { AUTOPAUSE, bootEngine, SK } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
-const path = decodeURIComponent(
-	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 function memoryStorage(entries = []) {
 	const map = new Map(entries);

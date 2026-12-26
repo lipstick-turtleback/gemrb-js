@@ -7,13 +7,13 @@
 // the engine's own law; only the two tables and the dice are handed in.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData, WS, WSB } from "../../../packages/engine/src/core/GameData.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Inventory } from "../../../packages/engine/src/core/Inventory.js";
-import { ITEM_AT } from "../../../packages/engine/src/core/Item.js";
-import { Actor, WEAPON } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GameData, WS, WSB } from "@gemrb-js/engine/core/GameData.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Inventory } from "@gemrb-js/engine/core/Inventory.js";
+import { ITEM_AT } from "@gemrb-js/engine/core/Item.js";
+import { Actor, WEAPON } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 // The stylbonu rows the two styles read, as BG2:EE ships them.
 const STYLBONU = `2DA V1.0

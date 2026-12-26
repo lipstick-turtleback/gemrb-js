@@ -5,33 +5,27 @@
 // parser; prints per-type ok/fail counts + first failures. Read-only.
 
 import { isDeepStrictEqual } from "node:util";
+import { decryptIfEncrypted, openBifArchive, parseChitinKey } from "@gemrb-js/engine";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { parseBam } from "@gemrb-js/engine/plugins/BAMImporter/BAMImporter.js";
+import { parseChu } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
+import { parseCre, serializeCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { parseDlg } from "@gemrb-js/engine/plugins/DLGImporter/DLGImporter.js";
+import { parseEff } from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
+import { parseGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { parseMos } from "@gemrb-js/engine/plugins/MOSImporter/MOSImporter.js";
+import { parsePro } from "@gemrb-js/engine/plugins/PROImporter/PROImporter.js";
+import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { parseSto } from "@gemrb-js/engine/plugins/STOImporter/STOImporter.js";
+import { parseTis } from "@gemrb-js/engine/plugins/TISImporter/TISImporter.js";
+import { parseWed } from "@gemrb-js/engine/plugins/WEDImporter/WEDImporter.js";
+import { parseWmp } from "@gemrb-js/engine/plugins/WMPImporter/WMPImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import {
-	decryptIfEncrypted,
-	openBifArchive,
-	parseChitinKey,
-} from "../packages/engine/src/index.js";
-import { parse2da } from "../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { parseBam } from "../packages/engine/src/plugins/BAMImporter/BAMImporter.js";
-import { parseChu } from "../packages/engine/src/plugins/CHUImporter/CHUImporter.js";
-import { parseCre, serializeCre } from "../packages/engine/src/plugins/CREImporter/CREImporter.js";
-import { parseDlg } from "../packages/engine/src/plugins/DLGImporter/DLGImporter.js";
-import { parseEff } from "../packages/engine/src/plugins/EFFImporter/EFFImporter.js";
-import { parseGam } from "../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
-import { parseIds } from "../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
-import { parseItm } from "../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
-import { parseMos } from "../packages/engine/src/plugins/MOSImporter/MOSImporter.js";
-import { parsePro } from "../packages/engine/src/plugins/PROImporter/PROImporter.js";
-import { parseSpl } from "../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
-import { parseSto } from "../packages/engine/src/plugins/STOImporter/STOImporter.js";
-import { parseTis } from "../packages/engine/src/plugins/TISImporter/TISImporter.js";
-import { parseWed } from "../packages/engine/src/plugins/WEDImporter/WEDImporter.js";
-import { parseWmp } from "../packages/engine/src/plugins/WMPImporter/WMPImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 /** A parsed record without its source bytes, for comparing two parses of different buffers. */
 function comparable(value) {
@@ -46,7 +40,8 @@ function comparable(value) {
 }
 
 const args = process.argv.slice(2);
-const root = args.find((a) => !a.startsWith("--")) ?? "_blobs_/Baldur's Gate II Enhanced Edition";
+const root =
+	args.find((a) => !a.startsWith("--")) ?? gameFolder("Baldur's Gate II Enhanced Edition");
 const only = (args.find((a) => a.startsWith("--only=")) ?? "").slice(7).split(",").filter(Boolean);
 const text = (b) => new TextDecoder("latin1").decode(b);
 const rec = (name, bytes) => ({ name, bytes });

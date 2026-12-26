@@ -16,13 +16,9 @@
 // (fog-vertices.test.js, fog-bam.test.js); this file pins the edge orchestration itself.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	CELL_SIZE,
-	FogMapData,
-	FogRenderer,
-} from "../../../packages/engine/src/core/FogRenderer.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+import { CELL_SIZE, FogMapData, FogRenderer } from "@gemrb-js/engine/core/FogRenderer.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 // FogDirection (FogRenderer.h:74–85) — the indices BAM_FLAGS and fogSprites are keyed by.
 const N = 1;

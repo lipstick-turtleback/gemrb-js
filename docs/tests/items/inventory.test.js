@@ -10,7 +10,7 @@
 // this file pins what the page states beyond that.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SlotTable } from "../../../packages/engine/src/core/Interface.js";
+import { SlotTable } from "@gemrb-js/engine/core/Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -19,9 +19,9 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
-} from "../../../packages/engine/src/core/Inventory.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
+} from "@gemrb-js/engine/core/Inventory.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
 
 const SLOTTYPE_BG2EE = `2DA V1.0
 *

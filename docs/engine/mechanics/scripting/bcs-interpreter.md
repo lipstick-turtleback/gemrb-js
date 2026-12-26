@@ -291,7 +291,7 @@ Sections 8–21 began as round notes written against the retired simulation. The
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
   `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
   head-turn (`Movable.js:511,521`). Pins: `r1449-walkto-guards.test.js:78` (the
-  limb) and `find-path.test.js:232` (the empty route). The mover-side law has
+  limb) and `find-path.test.js:234` (the empty route). The mover-side law has
   its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
   this page only records why a `MoveToPoint` depends on it. The structural
   engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
@@ -1096,7 +1096,7 @@ exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 opening cutscene). Every id from that census has a handler in the port's action table
 (`multiplayersync` at `ActionLinks.js:7955`, `forcespellpoint` at `ActionLinks.js:5396`,
 and `screenshake` at `ActionLinks.js:2029` for the three the browser had not reached). The AR0602
-boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
+boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
 today. The laws, in citation order:
 

@@ -11,10 +11,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { game_flags } from "../../../packages/engine/src/core/Interface.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { UNHARDCODED_IWDEE } from "../../../packages/engine/src/data/unhardcoded/iwdee.js";
-import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIImporter.js";
+import { game_flags } from "@gemrb-js/engine/core/Interface.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/iwdee.js";
+import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
 
 const PAGE = fileURLToPath(
 	new URL("../../engine/mechanics/runtime/game-features.md", import.meta.url),

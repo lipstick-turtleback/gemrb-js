@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { createResourceCache } from "../src/boot.js";
 import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
@@ -537,7 +538,7 @@ test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, a
 	const { ControlType } = await import("../src/core/GUI/Control.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

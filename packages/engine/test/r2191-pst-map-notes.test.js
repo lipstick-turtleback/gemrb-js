@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { AnimationFactory } from "../src/core/AnimationFactory.js";
 import { GFFlags } from "../src/core/globals.js";
@@ -187,9 +188,7 @@ test("PSTEE-20: PST:EE keeps BG2's note record and header", () => {
 	assert.equal(header.noteCount, 2);
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 test("PSTEE-20: the real PST:EE install shows its 241 map notes with 18×20 pins", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 }, async () => {

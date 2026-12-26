@@ -4,10 +4,12 @@
 // inventory TextArea ("MsgSys", 1), the message TextArea ("MsgSys", 0) and only
 // then overhead text. The port jumped straight to a host sink, so `GetMessageLabel`
 // (Interface.cpp:3024–3027) and the textarea branch had no caller at all.
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { bootEngine, GUIColors, getDisplayMessage, viewAddAlias } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DisplayMessage, format } from "../src/core/DisplayMessage.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -123,9 +125,7 @@ for (const [edition, install, env] of [
 	}, async () => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const gamePath = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},

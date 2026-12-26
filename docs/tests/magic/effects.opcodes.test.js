@@ -24,7 +24,7 @@
 // come from gemrb/unhardcoded/bg2ee/effects.ids:63–329.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFxOpcodes, Effect, FX_RESULT, GFFlags } from "../../../packages/engine/src/index.js";
+import { buildFxOpcodes, Effect, FX_RESULT, GFFlags } from "@gemrb-js/engine";
 
 // EffectQueue.h:31–40.
 const APPLIED = 1;

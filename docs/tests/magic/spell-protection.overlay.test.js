@@ -9,10 +9,7 @@
 //   write, not what the stat write does to the overlay.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	pcf_minorglobe,
-	pcf_shieldglobe,
-} from "../../../packages/engine/src/core/Scriptable/Actor.js";
+import { pcf_minorglobe, pcf_shieldglobe } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 
 /** Overlay indices (overlays.h:19–21), as literals — note they are not the stat numbers. */
 const OV_SHIELDGLOBE = 3; // IE_SHIELDGLOBE is stat 65

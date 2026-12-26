@@ -12,12 +12,12 @@ import {
 	blockSearchMapFor,
 	normalizeDeltas,
 	scaleDeltas,
-} from "../../../packages/engine/src/core/PathFinder.js";
-import { SearchmapPoint } from "../../../packages/engine/src/core/Region.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { PATH_MAP_FLAGS as F } from "../../../packages/engine/src/core/Searchmap.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { makeTileProps } from "../../../packages/engine/src/plugins/AREImporter/AREImporter.js";
+} from "@gemrb-js/engine/core/PathFinder.js";
+import { SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { PATH_MAP_FLAGS as F } from "@gemrb-js/engine/core/Searchmap.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { makeTileProps } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.js";
 
 // BG2's gemrb.ini StepTime (the page's §3 vector) and Actor.cpp:5343's inverted rate.
 const STEP_TIME = 566;

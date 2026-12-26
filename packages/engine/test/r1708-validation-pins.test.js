@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
 import { Matching } from "../src/core/GameScript/Matching.js";
 import { Button } from "../src/core/GUI/Button.js";
@@ -259,9 +260,7 @@ test("V12-7: the booted engine wires PSTOpcodes' core seams (no () => 0 fallback
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { Color } = await import("../src/core/RGBAColor.js");
-	const GAME = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-	);
+	const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 	const quiet = {
 		warning() {},
 		debug() {},

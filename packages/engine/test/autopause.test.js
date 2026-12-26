@@ -1,8 +1,10 @@
 // Interface::Autopause (Interface.cpp:4076–4101) on the BG2 demo: only the flags set in
 // "Auto Pause State" pause, quietly, with the ApUnusable+flag reason line.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -12,7 +14,7 @@ test("Autopause pauses only for flags in 'Auto Pause State' (real disc)", { skip
 	const { AUTOPAUSE } = await import("../src/core/Interface.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -52,7 +54,7 @@ test("eng.togglePause is the unforced TogglePause: refused in a cutscene (real d
 	const { BitOp } = await import("../src/core/globals.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

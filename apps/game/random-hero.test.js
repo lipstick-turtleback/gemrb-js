@@ -12,6 +12,7 @@ import {
 } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { loadHudWindows, prepareHudWindowManager } from "./gui-window.js";
 import { createRandomHero } from "./random-hero.js";
 
@@ -37,7 +38,7 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		t.after(() => resetCommonTables());
-		const path = decodeURIComponent(new URL(`../../_blobs_/${install}/`, import.meta.url).pathname);
+		const path = gameFolder(`${install}/`);
 		for (let seed = 1; seed <= 6; seed++) {
 			resetCommonTables();
 			const eng = await bootEngine({
@@ -74,9 +75,7 @@ for (const [edition, install, env] of [
 test("BG2:EE campaign entry keeps the Console, GameControl and one set of HUD panes", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async (t) => {
-	const root = decodeURIComponent(
-		new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const root = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,

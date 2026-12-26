@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -14,9 +16,7 @@ import {
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import { parseMos, parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
 
-const bg2eePath = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const bg2eePath = gameFolder("Baldur's Gate II Enhanced Edition/");
 const compression = { inflate: async (bytes) => inflateSync(bytes), inflateSync };
 
 function load(name) {

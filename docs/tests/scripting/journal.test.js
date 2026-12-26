@@ -2,16 +2,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, GFFlags, getJournalGameTime, Journal } from "../../../packages/engine/src/index.js";
-import {
-	parseGam,
-	serializeGam,
-} from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
+import { Game, GFFlags, getJournalGameTime, Journal } from "@gemrb-js/engine";
+import { parseGam, serializeGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
 import {
 	getJournalEntry,
 	getJournalSize,
 	setJournalEntry,
-} from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 
 const raw = {
 	strRef: 0x12345678,

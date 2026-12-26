@@ -6,19 +6,17 @@
 // through the real reader, and the shipped BOLT.BAM whose header, cycle table and
 // palette the page quotes byte for byte. MOS files are read only for their
 // signature; every BAM is parsed in full through parseBamSync.
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseBamSync } from "@gemrb-js/engine/plugins/BAMImporter/BAMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseBamSync } from "../../../packages/engine/src/plugins/BAMImporter/BAMImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const ROOT = "../../../_blobs_/Baldur's Gate II Enhanced Edition/";
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** locator → {offset, length} for every ordinary row of one archive. */
 async function directoryOf(fs, name) {
@@ -47,7 +45,7 @@ async function directoryOf(fs, name) {
 test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const base = fileURLToPath(new URL(ROOT, import.meta.url));
+	const base = ROOT;
 	const fs = new NodeFilesystem(base);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
@@ -131,7 +129,7 @@ test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", 
 test("stock BG2:EE BOLT.BAM: the page's V1 header, cycle and palette numbers, re-read", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const base = fileURLToPath(new URL(ROOT, import.meta.url));
+	const base = ROOT;
 	const fs = new NodeFilesystem(base);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());

@@ -20,7 +20,7 @@ import {
 	setNextScript,
 	setQuitFlag,
 	setupLoadGame,
-} from "../../../packages/engine/src/core/Interface.js";
+} from "@gemrb-js/engine/core/Interface.js";
 
 /** Every test starts from a quiet Interface: no flags, no armed script, no events. */
 function reset() {

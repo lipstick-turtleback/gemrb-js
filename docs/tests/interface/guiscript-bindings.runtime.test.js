@@ -12,18 +12,18 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
 import {
 	installPythonBindings,
 	PY_BINDINGS,
-} from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 
 /**
  * Collect the engine's own log lines while `fn` runs. The main gate is `msg.level >= LL`

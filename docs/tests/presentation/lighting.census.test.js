@@ -11,33 +11,26 @@
  *
  * Fixture: the BG2:EE base KEY (read-only). Skipped when the install is absent.
  */
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { AREA_TYPE } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { AREA_TYPE } from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 describe("lighting.md §4 — the shipped weather census (BG2:EE base KEY)", {
 	skip:
-		!existsSync(
-			fileURLToPath(
-				new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/chitin.key", import.meta.url),
-			),
-		) && "install not present",
+		!existsSync(gameFolder("Baldur's Gate II Enhanced Edition/chitin.key")) &&
+		"install not present",
 }, () => {
 	const word = (b, o) => b[o] | (b[o + 1] << 8);
 
 	async function census() {
-		const dir = fileURLToPath(
-			new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-		);
+		const dir = gameFolder("Baldur's Gate II Enhanced Edition/");
 		const fs = new NodeFilesystem(dir);
 		const handle = await fs.open("chitin.key");
 		const key = await parseChitinKey(handle);

@@ -11,7 +11,7 @@ import {
 	MAX_ACTIONS,
 	MAX_OBJECTS,
 	MAX_TRIGGERS,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
+} from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
 
 const native = new URL("../../../_refs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
 const page = readFileSync(

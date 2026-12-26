@@ -8,22 +8,19 @@
 // The census tests then prove the fix is inert on every table that ships or is
 // vendored (0 of 241 distinguish the two seeds), and the last test pins the one
 // consumer: splstate.ids sizes the spell-state bitfield (`Actor.cpp:2290–2302`).
+
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BG2 = fileURLToPath(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-);
+const BG2 = gameFolder("Baldur's Gate II Enhanced Edition/");
 const ORACLE = fileURLToPath(new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url));
 const decode = (bytes) => new TextDecoder("latin1").decode(bytes);
 

@@ -5,7 +5,7 @@
 // non-empty assignment keeps the inline comment).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIImporter.js";
+import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
 
 const shape = (ini) => ini.tags.map((section) => [section.getName(), [...section.kvMap]]);
 

@@ -5,10 +5,10 @@
 // The GetDefense arithmetic it feeds lives in stat-modifiers.defense.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, MAXIMUM_VALUES } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { ArmorClass } from "../../../packages/engine/src/core/Scriptable/CombatInfo.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { OpcodeParams } from "../../../packages/engine/src/includes/opcode_params.js";
+import { Actor, MAXIMUM_VALUES } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { ArmorClass } from "@gemrb-js/engine/core/Scriptable/CombatInfo.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
 
 /** A bare actor: the stat tables plus the seams isInvisibleTo reads. */
 function actorOf() {

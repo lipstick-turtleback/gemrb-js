@@ -18,24 +18,21 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { Animation } from "@gemrb-js/engine/core/Animation.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Tile } from "@gemrb-js/engine/core/Tile.js";
+import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
+import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
+import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
+import { AREA_TYPE } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { createSDL } from "@gemrb-js/sdl";
-import { Animation } from "../../../packages/engine/src/core/Animation.js";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Sprite2D } from "../../../packages/engine/src/core/Sprite2D.js";
-import { Tile } from "../../../packages/engine/src/core/Tile.js";
-import { TileOverlay } from "../../../packages/engine/src/core/TileOverlay.js";
-import { PixelFormat } from "../../../packages/engine/src/core/Video/Pixels.js";
-import { BufferFormat } from "../../../packages/engine/src/core/Video/Video.js";
-import { AREA_TYPE } from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { SDL20VideoDriver } from "../../../packages/engine/src/plugins/SDLVideo/SDL20Video.js";
 
 const NIGHT = [0x80, 0x80, 0xe0, 0x40];
 const DUSK = [0xe0, 0x80, 0x80, 0x40];

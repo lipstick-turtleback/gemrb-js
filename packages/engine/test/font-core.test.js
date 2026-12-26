@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Size } from "../src/core/Region.js";
@@ -38,7 +39,7 @@ test("Font: NORMAL BAM font glyph decodes", { skip }, async () => {
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

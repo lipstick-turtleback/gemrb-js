@@ -25,7 +25,7 @@ import {
 	OpcodeRegistry,
 	SPLExtHeader,
 	Spell,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 const FORCE_SURGE = 280;
 

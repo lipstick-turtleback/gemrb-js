@@ -6,12 +6,12 @@
 // `> MAX_TRAVELING_DISTANCE` comparison and the familiar limb are pinned here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ENP, Game } from "../../../packages/engine/src/core/Game.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { ENP, Game } from "@gemrb-js/engine/core/Game.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const area = () => new AreaMap("ar0602", new TileMap({ XCellCount: 4, YCellCount: 4 }), {});
 const AT = new Point(100, 100);

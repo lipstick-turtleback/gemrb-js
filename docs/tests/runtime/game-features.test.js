@@ -2,15 +2,15 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { game_flags, loadGemRBFeatures } from "../../../packages/engine/src/core/Interface.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { game_flags, loadGemRBFeatures } from "@gemrb-js/engine/core/Interface.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
-} from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { UNHARDCODED_IWDEE } from "../../../packages/engine/src/data/unhardcoded/iwdee.js";
-import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIImporter.js";
+} from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/iwdee.js";
+import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
 import { mechanics } from "../chapters.js";
 
 const profiles = ["bg1", "bg2", "iwd", "how", "bgee", "bg2ee", "iwdee"];

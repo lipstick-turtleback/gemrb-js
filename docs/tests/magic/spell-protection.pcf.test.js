@@ -16,9 +16,9 @@
 // binding would be skipped silently by `if (fn)`, so test 2 asserts every one of the 51 slots.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { OV } from "../../../packages/engine/src/includes/overlays.js";
-import { Actor, PCF_NAMES } from "../../../packages/engine/src/index.js";
+import { Actor, PCF_NAMES } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { OV } from "@gemrb-js/engine/includes/overlays.js";
 
 /**
  * post_change_functions, slot by slot, as literals read off Actor.cpp:1525–1558 — the 51 named

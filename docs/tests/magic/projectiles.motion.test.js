@@ -14,13 +14,7 @@
 //    (:147–185). `GetExplosion` treats `*` and an empty cell as "leave the field alone" (:232–241).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	PAF,
-	Projectile,
-	ProjectileExtension,
-	ProjectileServer,
-	PSF,
-} from "../../../packages/engine/src/index.js";
+import { PAF, Projectile, ProjectileExtension, ProjectileServer, PSF } from "@gemrb-js/engine";
 
 /** A `projectl.ids`-shaped stub: rows in the order the loader walks them. */
 function ids(rows) {

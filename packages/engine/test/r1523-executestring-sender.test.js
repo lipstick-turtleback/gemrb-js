@@ -8,14 +8,14 @@
 // "Actor not found!" error; Slot == 0 → the GameControl's hover object, else the
 // current map.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to boot against retail BG2:EE data";
 
 async function bootEE() {

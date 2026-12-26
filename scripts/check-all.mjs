@@ -3,6 +3,7 @@
 // then runs the gates, the tests and the web build side by side. Each part keeps its own memory guard.
 //
 //   npm run check:all
+//   npm run check:changed     the same, with only the tests that the changes since `main` can break
 //
 // The full output goes into `grb-tmp/<date>/check-all/`; only what failed is printed.
 
@@ -12,6 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PARTS = { check: ["run", "check"], test: ["test"], build: ["run", "build:web"] };
+if (process.argv.includes("--changed")) PARTS.test = ["run", "test:changed"];
 
 /** The lines of a failed part worth reading: the tests that failed, or the end of anything else. */
 export function whatFailed(part, text) {
@@ -53,7 +55,9 @@ async function main() {
 	)) {
 		console.log(`${part}: ${code === 0 ? "passed" : `FAILED (${code})`}  ${path}`);
 		const text = readFileSync(path, "utf8");
-		if (part === "test") console.log(`  ${/^Tests:.*$/m.exec(text)?.[0] ?? "no totals"}`);
+		if (part === "test")
+			for (const line of text.match(/^(?:gemrb-test|Tests):.*$/gm) ?? ["no totals"])
+				console.log(`  ${line}`);
 		if (code === 0) continue;
 		process.exitCode = 1;
 		console.log(whatFailed(part, text).join("\n"));

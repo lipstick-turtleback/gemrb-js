@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MemoryStream, ParseBCS } from "../../../packages/engine/src/index.js";
+import { MemoryStream, ParseBCS } from "@gemrb-js/engine";
 import { fixture } from "../chapters.js";
 
 test("the published BCS bytes parse as one True block and one SmallWait(2)", () => {

@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	Actor,
-	Effect,
-	EffectQueue,
-	FX_RESULT,
-	GFFlags,
-	IE,
-	IF,
-} from "../../../packages/engine/src/index.js";
+import { Actor, Effect, EffectQueue, FX_RESULT, GFFlags, IE, IF } from "@gemrb-js/engine";
 
 const drop = FX_RESULT.NOT_APPLIED;
 const effect = (fields) =>

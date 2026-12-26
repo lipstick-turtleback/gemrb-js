@@ -9,9 +9,9 @@
 // and every margin is chosen so all four RAND(0,3) values take the same branch.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EffectQueue } from "../../../packages/engine/src/core/EffectQueue.js";
-import { Actor, PanicMode } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
+import { Actor, PanicMode } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const CONTROL_CREATURE = 0xf1; // effects.ids / FXOpcodes.cpp:476
 const area = { isVisibleLOS: () => true };

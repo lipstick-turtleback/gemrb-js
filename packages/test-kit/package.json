@@ -1,0 +1,22 @@
+{
+	"name": "@gemrb-js/test-kit",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Runs the tests of one package, or of all that a change can break, and keeps them within their memory",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project test-kit --only"
+	},
+	"bin": {
+		"gemrb-test": "./bin/test.js"
+	},
+	"exports": {
+		"./assert-bounds": "./src/assert-bounds.js",
+		"./game-folder": "./src/game-folder.js",
+		"./mem-guard": "./src/mem-guard.js",
+		"./projects": "./src/projects.js",
+		"./reporter": "./src/reporter.js",
+		"./run": "./src/run.js"
+	}
+}

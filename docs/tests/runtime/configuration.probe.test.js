@@ -13,8 +13,8 @@
 // `pathJoin` injected.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadFromDictionary } from "../../../packages/engine/src/core/InterfaceConfig.js";
-import { StringMap } from "../../../packages/engine/src/core/Strings/StringMap.js";
+import { loadFromDictionary } from "@gemrb-js/engine/core/InterfaceConfig.js";
+import { StringMap } from "@gemrb-js/engine/core/Strings/StringMap.js";
 
 function cfgOf(values) {
 	const map = new StringMap();

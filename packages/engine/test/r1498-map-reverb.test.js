@@ -3,8 +3,10 @@
 // the whole parser but no `createMapReverb` seam, so Map.reverb stayed null and
 // every area reported the GENERIC default; r1498 wires the seam in boot and this
 // file pins the law plus the wiring on real demo data.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
 	EFX_MAX_REVERB_PROFILE_INDEX,
@@ -132,7 +134,7 @@ test("obtainProfile maps a ref through reverbs.2da (MapReverb.cpp:75–99)", () 
 test("boot wires createMapReverb, so a real area carries its profile", {
 	skip: process.env.GRB_TEST_DATA !== "1" && "set GRB_TEST_DATA=1 to use the demo",
 }, async () => {
-	const path = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const path = gameFolder("bg2-demo/game/");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({

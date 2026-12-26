@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Matrix described in audit-script-variables-2026-12-13.md.
-import "../../../packages/engine/src/index.js";
+import "@gemrb-js/engine";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { triggerLinks } from "../../../packages/engine/src/core/GameScript/ScriptLinks.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { triggerLinks } from "@gemrb-js/engine/core/GameScript/ScriptLinks.js";
 import {
 	variableActionLinks,
 	variableTriggerLinks,
-} from "../../../packages/engine/src/core/GameScript/VariableLinks.js";
+} from "@gemrb-js/engine/core/GameScript/VariableLinks.js";
 
 const act = new Map([...actionLinksBatch, ...variableActionLinks]),
 	trig = new Map([...triggerLinks, ...variableTriggerLinks]);

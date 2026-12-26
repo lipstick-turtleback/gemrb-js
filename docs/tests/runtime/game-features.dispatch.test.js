@@ -15,8 +15,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadGemRBINI } from "../../../packages/engine/src/boot.js";
-import { game_flags } from "../../../packages/engine/src/core/Interface.js";
+import { loadGemRBINI } from "@gemrb-js/engine/boot.js";
+import { game_flags } from "@gemrb-js/engine/core/Interface.js";
 import {
 	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
@@ -27,8 +27,8 @@ import {
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
-} from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIImporter.js";
+} from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
 
 const quiet = {
 	message() {},

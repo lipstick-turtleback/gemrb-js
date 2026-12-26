@@ -11,28 +11,26 @@
 //    anchors — a link to a section that no longer says it is the failure mode this guards.
 //  - The 30-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
 //    effects page's 107 and absent from this install's data, so the two pages cannot drift apart.
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseItm } from "../../../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { parseSpl } from "../../../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const PAGE = new URL("../../engine/mechanics/magic/opcode-census.md", import.meta.url);
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const DIR = "Baldur's Gate II Enhanced Edition/";
 const IDS = new URL(
-	"_refs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
-	new URL("../", BLOBS),
+	"../../../_refs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
+	import.meta.url,
 );
 const skip =
-	(!existsSync(fileURLToPath(new URL(`${DIR}chitin.key`, BLOBS))) && "BG2:EE absent") ||
+	(!existsSync(gameFolder(`${DIR}chitin.key`)) && "BG2:EE absent") ||
 	(!existsSync(fileURLToPath(IDS)) && "vendored effects.ids absent");
 
 /** BIF file table, first entry per locator (BIFImporter.cpp:149–157). */
@@ -75,7 +73,7 @@ const itmEffects = (bytes, name) => {
 
 /** The same walk as effects.usage.bg2ee.test.js, kept here so the page is checked, not trusted. */
 async function census() {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(DIR, BLOBS)));
+	const fs = new NodeFilesystem(gameFolder(DIR));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const types = new Set([SClassID.IE_SPL_CLASS_ID, SClassID.IE_ITM_CLASS_ID]);

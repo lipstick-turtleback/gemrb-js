@@ -22,10 +22,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FogPoint } from "../../../packages/engine/src/core/FogRenderer.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
+import { FogPoint } from "@gemrb-js/engine/core/FogRenderer.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
 
 // Map.h:243–244 — pinned as literals, not imported from the port, so a drift in either side
 // shows up as a red test rather than as two copies of the same mistake.

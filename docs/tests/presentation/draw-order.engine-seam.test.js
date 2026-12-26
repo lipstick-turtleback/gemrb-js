@@ -18,16 +18,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameControl } from "../../../packages/engine/src/core/GUI/GameControl.js";
-import { DF } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
+import { GameControl } from "@gemrb-js/engine/core/GUI/GameControl.js";
+import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
-} from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { loadFonts, setFontConfigResRefs } from "../../../packages/engine/src/core/Interface.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { ColorRed } from "../../../packages/engine/src/core/RGBAColor.js";
+} from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { loadFonts, setFontConfigResRefs } from "@gemrb-js/engine/core/Interface.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { ColorRed } from "@gemrb-js/engine/core/RGBAColor.js";
 
 const TEXT_FONT = "DRAWORDERTEST";
 /** The stub face `getTextFont()` resolves; `print` records, it draws nothing. */

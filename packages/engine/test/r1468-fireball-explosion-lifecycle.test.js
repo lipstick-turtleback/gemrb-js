@@ -5,9 +5,11 @@
 // (GetNextExplosionState) + :1490–1557 (InitExplodingPhase1). The frozen and
 // timestop gates at :1315–1323 are pinned here too, because mechanics/magic/projectiles.md
 // §7 used to claim the whole area extension was unported.
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { setUpdateScripts } from "../src/core/Interface.js";
 import { ProjectileState, PTF } from "../src/core/Projectile.js";
 
@@ -19,9 +21,7 @@ async function bootArena() {
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const gamePath = decodeURIComponent(
-		new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname,
-	);
+	const gamePath = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

@@ -13,9 +13,9 @@
 // core/GameScript/GSUtils.js:1825,1967.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { spellCore, spellPointCore } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
-import { SC } from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { Point, ScriptableType, SPLExtHeader, Spell } from "../../../packages/engine/src/index.js";
+import { Point, ScriptableType, SPLExtHeader, Spell } from "@gemrb-js/engine";
+import { spellCore, spellPointCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { SC } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
 
 /** SPWI304 as the action encodes a spell number: type 2 (SPWI) * 1000 + 304. */
 const NUMERIC_SPWI304 = 2304;

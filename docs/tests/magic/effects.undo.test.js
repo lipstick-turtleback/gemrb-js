@@ -12,12 +12,7 @@
 //     upstream returns early (a documented port addition, EffectQueue.cpp:1469).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	EFFECT_FLAGS,
-	Effect,
-	EffectQueue,
-	FX_DURATION,
-} from "../../../packages/engine/src/index.js";
+import { EFFECT_FLAGS, Effect, EffectQueue, FX_DURATION } from "@gemrb-js/engine";
 
 const UNDOING = 500; // carries EFFECT_SPECIAL_UNDO
 const PLAIN = 501; // does not

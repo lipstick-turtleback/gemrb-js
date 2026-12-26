@@ -15,9 +15,9 @@
 // constructs a nested effect — that half stays unpinned (named in the page).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_RESULT } from "../../../packages/engine/src/core/EffectQueue.js";
-import { OpcodeParams } from "../../../packages/engine/src/includes/opcode_params.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
+import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 const TICKS_PER_SEC = 15;
 

@@ -187,8 +187,8 @@ input, entry point or observation.
 Run and read the output; do not claim a pass without it:
 
 ```sh
-# targeted first (under the guard), with --imports as in npm test
-npm run mem:guard -- --limit 4G --label round -- node --max-old-space-size=1024 --test --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --import ./scripts/test-assert-bounds.mjs <test-file>
+npm run test:files -- <test-file>     # targeted first, under the guard
+npm run test:changed     # the changed projects and all that use them
 
 npm test                 # full unit + real-data checks (rule 8)
 npm run check:fix && npm run check   # formatting + every static gate

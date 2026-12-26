@@ -11,10 +11,10 @@
 //  - check-ie-numbers: a new raw stat write or hand-rolled point pair fails.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { signedStat, statArray, toStat } from "../../../packages/engine/src/core/ie_types.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { getPlayerStat } from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { signedStat, statArray, toStat } from "@gemrb-js/engine/core/ie_types.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { getPlayerStat } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { violations } from "../../../scripts/check-ie-numbers.mjs";
 
 test("bits at rest: a stat write is the two's-complement pattern, not a float", () => {

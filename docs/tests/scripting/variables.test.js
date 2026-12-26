@@ -2,12 +2,12 @@
 // Spec: docs/engine/mechanics/scripting/variables.md
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
+import { ieVarsMap, Point, ScriptVariables } from "@gemrb-js/engine";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
 import {
 	variableActionLinks,
 	variableTriggerLinks,
-} from "../../../packages/engine/src/core/GameScript/VariableLinks.js";
-import { ieVarsMap, Point, ScriptVariables } from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine/core/GameScript/VariableLinks.js";
 
 function fixture(options) {
 	const area = { locals: new ieVarsMap() };

@@ -10,21 +10,18 @@
 // time, Type 2 caps a casting time above the value ("tested only for BGEE", says its note).
 // Re-run: npm run mem:guard -- --limit 3G --label casting-corpus -- node --test \
 //   docs/tests/magic/casting-time.corpus.test.js
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseItm } from "../../../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { parseSpl } from "../../../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const CASTING_SPEED = 189; // 0xbd, unhardcoded/bg2ee/effects.ids:191
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const INSTALLS = {
 	bg2ee: "Baldur's Gate II Enhanced Edition/",
 	demo: "bg2-demo/game/",
@@ -33,7 +30,7 @@ const INSTALLS = {
 const missing = Object.entries(INSTALLS).filter(
 	([label, dir]) =>
 		(label === "demo" && process.env.GRB_TEST_DATA !== "1") ||
-		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+		!existsSync(gameFolder(`${dir}chitin.key`)),
 );
 const absent = (label) => missing.some(([k]) => k === label);
 
@@ -77,7 +74,7 @@ const itmEffects = (bytes, name) => {
 
 /** Walk one class of resource in one install; bounded by the KEY, one archive open at a time. */
 async function scan(dir, type, decode) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(dir, BLOBS)));
+	const fs = new NodeFilesystem(gameFolder(dir));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const byArchive = new Map();

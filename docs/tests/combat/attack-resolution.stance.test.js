@@ -6,11 +6,11 @@
 // 5665–5670 (Gore + DAMAGE_CHUNKING → ChunkActor, else stance DIE).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDictionary } from "../../../packages/engine/src/core/Interface.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_ANI } from "../../../packages/engine/src/core/Scriptable/Movable.js";
-import { IF } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { getDictionary } from "@gemrb-js/engine/core/Interface.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const CHUNKING = 0x8000; // DAMAGE_CHUNKING (includes/damages.js:33)
 

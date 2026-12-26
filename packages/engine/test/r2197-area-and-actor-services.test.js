@@ -5,9 +5,11 @@
 // whose length spaces the footsteps (Actor.cpp:4707–4714), and the string block of an ambient
 // comment (Actor.cpp:3911). Every rule had tests with hand-made services; the booted engine
 // supplied none of them, so this runs on the area and actors the engine itself builds.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { getAudioDrv } from "../src/core/Interface.js";
 import { Point } from "../src/core/Region.js";
@@ -16,9 +18,7 @@ import { setVideoDriver } from "../src/core/Video/Video.js";
 import { IE } from "../src/index.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("an engine-built area and its actors get the services their rules use", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),

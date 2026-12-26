@@ -15,6 +15,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Effect } from "../src/core/Effect.js";
 import { getDisplayMessage } from "../src/core/Interface.js";
@@ -30,7 +31,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: ()
 async function bootWithPc() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

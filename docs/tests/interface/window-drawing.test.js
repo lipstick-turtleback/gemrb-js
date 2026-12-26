@@ -11,12 +11,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { View, ViewFlags } from "../../../packages/engine/src/core/GUI/View.js";
-import { Window, WindowFlags } from "../../../packages/engine/src/core/GUI/Window.js";
-import { WindowManager } from "../../../packages/engine/src/core/GUI/WindowManager.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { parseChu } from "../../../packages/engine/src/plugins/CHUImporter/CHUImporter.js";
+import { View, ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
+import { Window, WindowFlags } from "@gemrb-js/engine/core/GUI/Window.js";
+import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { parseChu } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
 
 /** Recording Video stand-in: clip history, rects (with their target buffer). */
 function recordingVideo(w = 100, h = 100) {

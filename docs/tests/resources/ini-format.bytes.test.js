@@ -6,7 +6,7 @@
 // the engine decodes an INI resource, so nothing here restates the splitter.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIImporter.js";
+import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
 
 const cp1252 = new TextDecoder("windows-1252");
 const parse = (bytes, name = "T.INI") => parseIni(cp1252.decode(Uint8Array.from(bytes)), name);

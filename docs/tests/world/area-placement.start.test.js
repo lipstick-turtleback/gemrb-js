@@ -13,14 +13,11 @@
 // runs on a hand-built table — which is exactly what the fixtures below are.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
-import {
-	setConsoleSink,
-	setConsoleWindowLogLevel,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { setConsoleSink, setConsoleWindowLogLevel } from "@gemrb-js/engine/core/Logging/Logging.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
 
 const START = `2DA V1.0
 *

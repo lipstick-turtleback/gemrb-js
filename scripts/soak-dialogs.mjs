@@ -2,18 +2,15 @@
 // Dialog soak: start every DLG in a game's key with an adjacent NPC, walk the tree (always taking the first /
 // last offered option, auto-continuing) and report exceptions / logged ERRORs per dialog.
 // node scripts/soak-dialogs.mjs [prefix=all|BIMOEN,PLAYER] [maxSteps=60] [gameRoot]
-import {
-	bootEngine,
-	composeAreaView,
-	Point,
-	parseChitinKey,
-} from "../packages/engine/src/index.js";
-import { nodeCompression } from "../packages/platform-node/src/compression.js";
-import { NodeFilesystem } from "../packages/platform-node/src/filesystem.js";
+
+import { bootEngine, composeAreaView, Point, parseChitinKey } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const prefixes = (process.argv[2] ?? "all").split(",");
 const MAXSTEPS = Number(process.argv[3] ?? 60);
-const GAME = process.argv[4] ?? "_blobs_/Baldur's Gate II Enhanced Edition/";
+const GAME = process.argv[4] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
 let cur = "";
 const note = (kind, msg) => {

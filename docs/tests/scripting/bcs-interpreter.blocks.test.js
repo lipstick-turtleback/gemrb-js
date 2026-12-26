@@ -8,14 +8,14 @@
 // `Response::Execute` (:2142–2173).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, ScriptRuntime } from "@gemrb-js/engine";
 import {
 	AF_CONTINUE,
 	AF_IMMEDIATE,
 	AF_SCR_INSTANT,
 	TF_NEGATE,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Point, ScriptRuntime } from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 
 const scripted = (actionID) => ({
 	actionID,

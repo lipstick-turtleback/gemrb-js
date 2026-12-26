@@ -7,10 +7,10 @@
 // loop decides (draws, hours, return, messages) is what these traces assert.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, RestChecks } from "../../../packages/engine/src/core/Game.js";
-import { GFFlags, TIMEOFDAY, timeOfDay } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
+import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
+import { GFFlags, TIMEOFDAY, timeOfDay } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 
 const HEADER = (over = {}) => ({
 	creatureNum: 2,

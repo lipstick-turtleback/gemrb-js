@@ -8,25 +8,23 @@
 // The arithmetic is pinned in character-creation.test.js with synthetic tables; this file
 // checks that the shipped tables have the shape the laws assume, because a table that is
 // absent or one column different makes the same code silently wrong.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { getAbilityLimits, getStartingXP } from "@gemrb-js/engine/core/CharGen.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { getAbilityLimits, getStartingXP } from "../../../packages/engine/src/core/CharGen.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const INSTALLS = [
-	["BG2:EE", "../../../_blobs_/Baldur's Gate II Enhanced Edition/"],
-	["BG:EE", "../../../_blobs_/Baldur's Gate Enhanced Edition/"],
-	["IWD:EE", "../../../_blobs_/Icewind Dale Enhanced Edition/"],
-	["BG2 demo", "../../../_blobs_/bg2-demo/game/"],
+	["BG2:EE", gameFolder("Baldur's Gate II Enhanced Edition/")],
+	["BG:EE", gameFolder("Baldur's Gate Enhanced Edition/")],
+	["IWD:EE", gameFolder("Icewind Dale Enhanced Edition/")],
+	["BG2 demo", gameFolder("bg2-demo/game/")],
 ].filter(([label]) => label !== "BG2 demo" || process.env.GRB_TEST_DATA === "1"); // the demo runs only under `npm run test:demo`
 const TABLES = [
 	"abracerq",
@@ -71,9 +69,8 @@ async function readEntry(fs, key, resRef) {
 
 /** One install: `fromKey[name]` is true when the KEY holds it, `table(name)` the parsed table. */
 async function openInstall(root) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(root, import.meta.url)));
-	if (!existsSync(fileURLToPath(new URL("chitin.key", new URL(root, import.meta.url)))))
-		return null;
+	const fs = new NodeFilesystem(root);
+	if (!existsSync(`${root}chitin.key`)) return null;
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const fromKey = new Map();

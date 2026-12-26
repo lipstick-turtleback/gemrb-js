@@ -11,10 +11,10 @@ campaign.
 
 Run [the executable specification tests](../../../tests/README.md) with `npm run test:docs`. Use `npm run test:docs:coverage` to identify chapters that still need direct cases.
 
-`test:docs` is memory-guarded (rule 22): the npm script launches `scripts/mem-guard.mjs`,
-whose 250 ms process-tree RSS watchdog is the only ceiling that covers a _synchronous_
-allocation spin, and the guard then starts `node --test` with `scripts/test-env.mjs`.
-Never substitute a bare `node --test`: `test-env.mjs` refuses a process the guard did not
+`test:docs` is memory-guarded (rule 22): every test command goes through `packages/test-kit/bin/test.js`, which launches
+`packages/test-kit/src/mem-guard.js`, whose 250 ms process-tree RSS watchdog is the only ceiling that covers a _synchronous_
+allocation spin, and the guard then starts `node --test` with `packages/test-kit/src/env.js`.
+Never substitute a bare `node --test`: `env.js` refuses a process the guard did not
 start — it prints `[mem][refused] this test process was not started by the memory guard` and
 exits 70 before any test file is imported, so under `node --test` the runner marks every file
 failed and itself exits 1 — the refusal, not a test, is what failed.
@@ -22,16 +22,12 @@ failed and itself exits 1 — the refusal, not a test, is what failed.
 To run one chapter test, keep the guard:
 
 ```sh
-npm run mem:guard -- --label docs-<area> --limit 2G -- \
-  node --max-old-space-size=1024 --test \
-  --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs \
-  --import ./scripts/test-assert-bounds.mjs \
-  docs/tests/<section>/<chapter>.test.js
+npm run test:files -- docs/tests/<section>/<chapter>.test.js
 ```
 
-`test-env.mjs` imports the bounds and probe hooks itself, so a guarded run cannot forget
-them; the explicit `--import`s above only mirror what `package.json` passes, and ES modules
-are cached by URL, so they execute once.
+`env.js` imports the bounds and probe hooks itself, so a guarded run cannot forget
+them. The runner also loads `packages/engine/test/setup.js`, which fixes the dice; a `node --test` put together by
+hand misses it.
 
 ## Setup and evidence
 

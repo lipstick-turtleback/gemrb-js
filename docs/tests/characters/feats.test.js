@@ -3,10 +3,10 @@
 // IWD2 enum indices (ie_feats.h:12–90, Actor.cpp:10442–10450, 10001–10011).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Feat } from "../../../packages/engine/src/includes/ie_feats.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 // HasFeat/SetFeat read and write only BaseStats, so a bare stat array is the whole
 // fixture: no services, no game data, no I/O.

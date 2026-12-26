@@ -3,8 +3,10 @@
 // the demo disc tables — THAC0/saves/HP/lore/gold/APR per class, the charbase
 // template, and the class-system mapping.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
 	adjustAbilityPoints,
@@ -29,7 +31,7 @@ import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("ApplyClab reads mixed-case grant prefixes and limits the grant to attained levels", () => {
 	const table = new Table("2DA V1.0\n*\n1 2\nABILITY gA_SPIN101 GA_SPIN102");

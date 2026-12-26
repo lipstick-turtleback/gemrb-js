@@ -14,8 +14,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Region, Size } from "../../../packages/engine/src/core/Region.js";
-import { Video } from "../../../packages/engine/src/core/Video/Video.js";
+import { Region, Size } from "@gemrb-js/engine/core/Region.js";
+import { Video } from "@gemrb-js/engine/core/Video/Video.js";
 
 /** A Video at the port's video mode (apps/game/main.js:387–395: 1080×768, one display). */
 function makeVideo() {

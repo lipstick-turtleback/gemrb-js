@@ -9,7 +9,7 @@
 // read off those two files this turn, not from the port.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FEAT, Feat } from "../../../packages/engine/src/includes/ie_feats.js";
+import { FEAT, Feat } from "@gemrb-js/engine/includes/ie_feats.js";
 
 // GUIScripts/ie_feats.py, verbatim pair per line.
 const PYTHON = `

@@ -7,12 +7,11 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { viewSetBackground } from "../src/plugins/GUIScript/GUIScript.js";
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 const quiet = {
 	warning() {},
 	debug() {},

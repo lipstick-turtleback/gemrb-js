@@ -7,10 +7,7 @@
 // whitespace (SVAR-2) and applies the PST dictionary exception to KAPUTZ (SVAR-3).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	parseGam,
-	serializeGam,
-} from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
+import { parseGam, serializeGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
 
 const HEADER = 0xb4;
 const RECORD = 84;

@@ -5,8 +5,8 @@
 // next character, spaces counted but dropped, bracket dropping, %d, and the actor slots.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { TLKImporter } from "../../../packages/engine/src/plugins/TLKImporter/TLKImporter.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { TLKImporter } from "@gemrb-js/engine/plugins/TLKImporter/TLKImporter.js";
 
 const actor = (name, stats = {}) => ({
 	getName: () => name,

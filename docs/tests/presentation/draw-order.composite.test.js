@@ -20,23 +20,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Animation } from "@gemrb-js/engine/core/Animation.js";
+import { AreaAnimation, AreaAnimationFlags } from "@gemrb-js/engine/core/AreaAnimation.js";
+import { FogRenderer } from "@gemrb-js/engine/core/FogRenderer.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Tile } from "@gemrb-js/engine/core/Tile.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
+import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
+import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
+import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { createSDL } from "@gemrb-js/sdl";
-import { Animation } from "../../../packages/engine/src/core/Animation.js";
-import {
-	AreaAnimation,
-	AreaAnimationFlags,
-} from "../../../packages/engine/src/core/AreaAnimation.js";
-import { FogRenderer } from "../../../packages/engine/src/core/FogRenderer.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Sprite2D } from "../../../packages/engine/src/core/Sprite2D.js";
-import { Tile } from "../../../packages/engine/src/core/Tile.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { TileOverlay } from "../../../packages/engine/src/core/TileOverlay.js";
-import { PixelFormat } from "../../../packages/engine/src/core/Video/Pixels.js";
-import { BufferFormat } from "../../../packages/engine/src/core/Video/Video.js";
-import { SDL20VideoDriver } from "../../../packages/engine/src/plugins/SDLVideo/SDL20Video.js";
 
 const W = 128;
 const H = 128;

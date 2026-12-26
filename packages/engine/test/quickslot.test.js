@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { WeaponType } from "../src/core/CharAnimations.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
@@ -79,7 +80,7 @@ async function bootFighter() {
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

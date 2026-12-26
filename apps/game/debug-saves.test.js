@@ -10,8 +10,8 @@ import test from "node:test";
 import { ControlStatus, extToType, GA, IE } from "@gemrb-js/engine";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { LSR_FAILED, LSR_OK } from "@gemrb-js/engine/core/Spellbook.js";
-import { learnFromScroll } from "../../packages/engine/src/GUIScripts/Spellbook.js";
-import { getItemDict, ITM_ACTIONS } from "../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { learnFromScroll } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
+import { getItemDict, ITM_ACTIONS } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { bootOnSaves, loadDebugSave } from "../../tools/debug-saves.mjs";
 import { SAVE_RECIPES } from "./debug-save-recipes.js";
 import {

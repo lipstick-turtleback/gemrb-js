@@ -14,27 +14,25 @@
 // Port side: core/Searchmap.js — DEFAULT_TERRAIN_FLAGS, readPathFinderCosts, parseSearchmap
 // (AreaView.js:556–562 composes an area's searchmap through readPathFinderCosts). The demo
 // half reads _blobs_/bg2-demo/game, so it runs only with GRB_TEST_DATA=1.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	DEFAULT_PATH_COSTS,
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,
 	parseSearchmap,
 	readPathFinderCosts,
-} from "../../../packages/engine/src/core/Searchmap.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+} from "@gemrb-js/engine/core/Searchmap.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 /** The oracle's own row: terrain id 0 is SIDEWALL, not the fallback array's NO_SEE. */
 const SHIPPED = [8, 1, 1, 1, 1, 1, 1, 1, 0, 1, 8, 1, 0, 8, 3, 1];
@@ -75,7 +73,7 @@ test("with no terrain.2da the fallback array holds; the shipped table moves id 0
 });
 
 test("the demo's AR0601SR: 8,669 SIDEWALL cells, not zero (the fallback array's answer)", async (t) => {
-	const root = fileURLToPath(new URL("../../../_blobs_/bg2-demo/game/", import.meta.url));
+	const root = gameFolder("bg2-demo/game/");
 	if (process.env.GRB_TEST_DATA !== "1" || !existsSync(root)) {
 		t.skip("set GRB_TEST_DATA=1 with _blobs_/bg2-demo/game for the classic BG2 demo");
 		return;

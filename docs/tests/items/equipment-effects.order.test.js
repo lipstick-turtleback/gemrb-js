@@ -5,9 +5,9 @@
 // PST pulse glow appended to an equipping block.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_TARGET } from "../../../packages/engine/src/core/Effect.js";
-import { EffectQueue } from "../../../packages/engine/src/core/EffectQueue.js";
-import { IE_ITEM, Item } from "../../../packages/engine/src/core/Item.js";
+import { Effect, FX_TARGET } from "@gemrb-js/engine/core/Effect.js";
+import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
+import { IE_ITEM, Item } from "@gemrb-js/engine/core/Item.js";
 
 const fx = (opcode, target, extra = {}) =>
 	Object.assign(new Effect(), { Opcode: opcode, TimingMode: 2, Target: target, ...extra });

@@ -9,10 +9,10 @@
 // so all four accessors now narrow before the range check.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Feat } from "../../../packages/engine/src/includes/ie_feats.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 function fixture() {
 	const actor = {
@@ -88,9 +88,7 @@ test("setFeat masks the index, so a negative Parameter1 sets a real feat", () =>
 
 test("setFeatValue clamps to featMax and writes the feat's stat through setBase", async () => {
 	const { actor, has } = fixture();
-	const { featMax, featStats } = await import(
-		"../../../packages/engine/src/core/Scriptable/Actor.js"
-	);
+	const { featMax, featStats } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
 	const savedMax = featMax[Feat.BlindFight];
 	const savedStat = featStats[Feat.BlindFight];
 	try {
@@ -113,7 +111,7 @@ test("setFeatValue clamps to featMax and writes the feat's stat through setBase"
 
 test("getFeat returns the mapped stat value, not the boolean, when featreq maps one", async () => {
 	const { actor, get } = fixture();
-	const { featStats } = await import("../../../packages/engine/src/core/Scriptable/Actor.js");
+	const { featStats } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
 	const saved = featStats[Feat.BlindFight];
 	try {
 		featStats[Feat.BlindFight] = IE.IE_CHR;

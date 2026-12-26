@@ -8,8 +8,8 @@
 // 16×12 cell. Port anchor: StatTriggerLinks.js:683–714 (`rangeTrigger`).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { statTriggerLinks } from "../../../packages/engine/src/core/GameScript/StatTriggerLinks.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { statTriggerLinks } from "@gemrb-js/engine/core/GameScript/StatTriggerLinks.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 const range = handlers.range;

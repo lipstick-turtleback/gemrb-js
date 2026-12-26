@@ -12,10 +12,10 @@
 //     (GameData.cpp:772–789 caches them all and asserts the index).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { OVERRIDE_BG2EE } from "../../../packages/engine/src/data/override/bg2ee.js";
-import { OVERRIDE_BGEE } from "../../../packages/engine/src/data/override/bgee.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { OVERRIDE_BG2EE } from "@gemrb-js/engine/data/override/bg2ee.js";
+import { OVERRIDE_BGEE } from "@gemrb-js/engine/data/override/bgee.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const WILDMAG = 0x3f4;

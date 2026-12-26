@@ -6,11 +6,7 @@
 // byte for byte, alpha untouched.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	SHADER,
-	shaderGreyscale,
-	shaderSepia,
-} from "../../../packages/engine/src/core/Video/Pixels.js";
+import { SHADER, shaderGreyscale, shaderSepia } from "@gemrb-js/engine/core/Video/Pixels.js";
 
 const color = (r, g, b, a = 255) => ({ r, g, b, a });
 

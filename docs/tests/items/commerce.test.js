@@ -11,10 +11,10 @@
 // the oracle's expression by hand, not replayed from the port's formula.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { IE_INV_ITEM } from "../../../packages/engine/src/core/Inventory.js";
-import { StoreActionFlags } from "../../../packages/engine/src/core/Store.js";
-import { StoreSession, storeFromRecord } from "../../../packages/engine/src/core/StoreSession.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { IE_INV_ITEM } from "@gemrb-js/engine/core/Inventory.js";
+import { StoreActionFlags } from "@gemrb-js/engine/core/Store.js";
+import { StoreSession, storeFromRecord } from "@gemrb-js/engine/core/StoreSession.js";
 
 const SWORD = {
 	ItemResRef: "SW1H01",

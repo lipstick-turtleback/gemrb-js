@@ -10,24 +10,21 @@
 // rather than against a literal repeated in this file.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_ERROR, GEM_OK } from "../../../packages/engine/src/core/errors.js";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/engine/core/errors.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { MemoryFilesystem } from "../../../packages/engine/src/core/Resources/memory-fs.js";
-import {
-	isSaveGameSlot,
-	SaveGameIterator,
-} from "../../../packages/engine/src/core/SaveGameIterator.js";
-import { FileStream } from "../../../packages/engine/src/core/Streams/FileStream.js";
-import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
+import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { isSaveGameSlot, SaveGameIterator } from "@gemrb-js/engine/core/SaveGameIterator.js";
+import { FileStream } from "@gemrb-js/engine/core/Streams/FileStream.js";
+import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
 
 /** Run fn with a throwaway log writer attached; returns the rendered lines. */
 function captureLogs(fn) {

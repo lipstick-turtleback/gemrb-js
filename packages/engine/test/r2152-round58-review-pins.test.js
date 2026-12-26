@@ -12,13 +12,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	closeRighthandStore,
 	getRighthandStore,
 	loadRighthandStore,
 } from "../src/plugins/GUIScript/GUIScript.js";
 
-const EE = "_blobs_/Baldur's Gate II Enhanced Edition/";
+const EE = gameFolder("Baldur's Gate II Enhanced Edition/");
 const SKIP = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data";
 
 const quiet = {
@@ -33,7 +34,7 @@ const quiet = {
 async function eeBoot() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(new URL(`../../../${EE}`, import.meta.url).pathname);
+	const path = EE;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

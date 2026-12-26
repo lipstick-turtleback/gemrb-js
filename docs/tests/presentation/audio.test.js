@@ -8,15 +8,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-	AudioPlaybackConfig,
-	AudioPoint,
-} from "../../../packages/engine/src/core/Audio/PlaybackConfig.js";
-import { ChannelManager } from "../../../packages/engine/src/plugins/SDLAudio/ChannelManager.js";
+import { AudioPlaybackConfig, AudioPoint } from "@gemrb-js/engine/core/Audio/PlaybackConfig.js";
+import { ChannelManager } from "@gemrb-js/engine/plugins/SDLAudio/ChannelManager.js";
 import {
 	SDLAudioBackend,
 	SDLSoundBufferHandle,
-} from "../../../packages/engine/src/plugins/SDLAudio/SDLAudio.js";
+} from "@gemrb-js/engine/plugins/SDLAudio/SDLAudio.js";
 
 const MIX_MAX_VOLUME = 128; // SDL_mixer.h
 

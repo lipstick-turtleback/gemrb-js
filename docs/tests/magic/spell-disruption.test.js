@@ -10,10 +10,10 @@
 //     `trunc(con / 2) - 5`, signed.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { RAND, RNG, seedInstance } from "../../../packages/engine/src/core/RNG.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { RAND, RNG, seedInstance } from "@gemrb-js/engine/core/RNG.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const SIMPLE = GFFlags.SIMPLE_DISRUPTION;
 const EE = GFFlags.HAS_EE_EFFECTS;

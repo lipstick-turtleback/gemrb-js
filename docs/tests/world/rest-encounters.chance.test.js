@@ -7,10 +7,10 @@
 // core/GameScript/ActionLinks.js:3431–3438,4347–4361.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 
 const HEADER = (over = {}) => ({
 	creatureNum: 2,

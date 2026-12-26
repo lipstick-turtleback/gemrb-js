@@ -8,25 +8,23 @@
 //   LevelUp.py:201–234 — the HLA count from lunumab.2da FIRST_LEVEL/RATE.
 // Literal vectors over the real xplevel/xpcap/lunumab cells; nothing is read back from the
 // implementation's own formula.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { getLevelFromExp, setupStartingXP } from "@gemrb-js/engine/core/CharGen.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { CREVersion } from "@gemrb-js/engine/core/versions.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { getHLACount } from "@gemrb-js/engine/GUIScripts/LUHLASelection.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { getLevelFromExp, setupStartingXP } from "../../../packages/engine/src/core/CharGen.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { CREVersion } from "../../../packages/engine/src/core/versions.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { getHLACount } from "../../../packages/engine/src/GUIScripts/LUHLASelection.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const ROOT = "../../../_blobs_/Baldur's Gate II Enhanced Edition/";
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 const NAMES = ["xplevel", "xpcap", "lunumab", "clskills"];
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;
 
@@ -59,8 +57,8 @@ async function readEntry(fs, key, resRef) {
 let cache = null;
 const tables = () => {
 	cache ??= (async () => {
-		const fs = new NodeFilesystem(fileURLToPath(new URL(ROOT, import.meta.url)));
-		if (!existsSync(fileURLToPath(new URL("chitin.key", new URL(ROOT, import.meta.url))))) {
+		const fs = new NodeFilesystem(ROOT);
+		if (!existsSync(`${ROOT}chitin.key`)) {
 			return null;
 		}
 		const opened = await fs.open("chitin.key");

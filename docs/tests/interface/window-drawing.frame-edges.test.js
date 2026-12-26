@@ -11,18 +11,18 @@
 // silently and the port logs it once per ref on purpose.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WindowManager } from "../../../packages/engine/src/core/GUI/WindowManager.js";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 const sheet = (w, h) => ({ Frame: { x: 0, y: 0, w, h } });
 

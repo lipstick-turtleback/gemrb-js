@@ -9,20 +9,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button, ButtonFlags, ButtonState } from "../../../packages/engine/src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
 import {
 	ColorAnimation,
 	ColorCycle,
 	PointAnimation,
-} from "../../../packages/engine/src/core/GUI/GUIAnimation.js";
-import { Progressbar } from "../../../packages/engine/src/core/GUI/Progressbar.js";
+} from "@gemrb-js/engine/core/GUI/GUIAnimation.js";
+import { Progressbar } from "@gemrb-js/engine/core/GUI/Progressbar.js";
 import {
 	ScrollBar,
 	ScrollBarImage,
 	SLIDER_HORIZONTAL,
-} from "../../../packages/engine/src/core/GUI/ScrollBar.js";
-import { Slider } from "../../../packages/engine/src/core/GUI/Slider.js";
-import { TextEdit, TextEditFlags } from "../../../packages/engine/src/core/GUI/TextEdit.js";
+} from "@gemrb-js/engine/core/GUI/ScrollBar.js";
+import { Slider } from "@gemrb-js/engine/core/GUI/Slider.js";
+import { TextEdit, TextEditFlags } from "@gemrb-js/engine/core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_LEFT,
@@ -30,10 +30,10 @@ import {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
-} from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color, ColorBlack, ColorWhite } from "../../../packages/engine/src/core/RGBAColor.js";
+} from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/engine/core/RGBAColor.js";
 
 /** Sprite stand-in: only Frame + the transparency answer DrawSelf asks for. */
 const sprite = (w, h, { x = 0, y = 0, transparent = true } = {}) => ({

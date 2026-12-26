@@ -12,22 +12,19 @@
 // records use them.
 // Re-run: npm run mem:guard -- --limit 4G --label magic-usage -- node --test \
 //   docs/tests/magic/effects.usage.bg2ee.test.js
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseItm } from "../../../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { parseSpl } from "../../../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const DIR = "Baldur's Gate II Enhanced Edition/";
-const skip = !existsSync(fileURLToPath(new URL(`${DIR}chitin.key`, BLOBS))) && "BG2:EE absent";
+const skip = !existsSync(gameFolder(`${DIR}chitin.key`)) && "BG2:EE absent";
 
 /** The BIF file table, first entry per locator (BIFImporter.cpp:149–157). */
 async function directory(fs, name) {
@@ -69,7 +66,7 @@ const itmEffects = (bytes, name) => {
 
 /** Walk both classes once; bounded by the KEY, one archive open at a time. */
 async function scan() {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(DIR, BLOBS)));
+	const fs = new NodeFilesystem(gameFolder(DIR));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const byArchive = new Map();

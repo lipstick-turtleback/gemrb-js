@@ -5,15 +5,17 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: proposed, nothing moved yet.** All numbers here were measured on 2026-12-26 at `8b1b90a95`.
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; step 1 is being done. The numbers here were measured
+before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
 
-The upscalers, the shadow finder, the SDL stand-in and the readers of Infinity Engine files are useful without this game. Somebody who
-enlarges icons, ports an SDL program to the browser or writes an editor for mods should be able to install just that. Playing Baldur's
+The upscalers, the shadow finder, the screen filters, the SDL stand-in and the readers of Infinity Engine files are useful without this
+game. Somebody who enlarges icons, wants an old screen's look over their own game, ports an SDL program to the browser or writes an editor
+for mods should be able to install just that. Playing Baldur's
 Gate II in a browser is then one program that uses them, not the reason they exist.
 
-So each of these four has, before its step counts as done:
+So each of these five has, before its step counts as done:
 
 - **a small public surface:** the few functions that others call, listed in `exports`; the rest is private;
 - **a README** that explains it to somebody who has never heard of this project;
@@ -21,12 +23,13 @@ So each of these four has, before its step counts as done:
 - **no name from this project** in what goes in and out: pixels, bytes and plain values, not our sprites or stores;
 - **a version, and a list of changes** once it is published. The scope `@gemrb-js` on npm has to be registered first.
 
-| Library         | In one line                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `upscalers`     | `enlarge(pixels, width, height)` and its stronger relatives                                 |
-| `shadow-finder` | Pixels of an icon in, the mask of its painted shadow out                                    |
-| `sdl`           | The part of SDL2 that a C program's port needs, on a canvas or in Node                      |
-| `formats`       | Open a game folder, list what is in it, read a picture, sound, table, item, spell or dialog |
+| Library          | In one line                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `upscalers`      | `enlarge(pixels, width, height)` and its stronger relatives                                 |
+| `shadow-finder`  | Pixels of an icon in, the mask of its painted shadow out                                    |
+| `screen-filters` | A finished picture in, the same picture with a filter over it out: any canvas, any game     |
+| `sdl`            | The part of SDL2 that a C program's port needs, on a canvas or in Node                      |
+| `formats`        | Open a game folder, list what is in it, read a picture, sound, table, item, spell or dialog |
 
 ## In short
 
@@ -126,6 +129,25 @@ files and `host`, and no enhancement even loaded.
 `host` is what makes this honest. The page and the check must run the game by the same code, or the check would prove something that no
 player sees. Today that code is `gui-window`, which already uses nothing of a browser, and a part of the 1,900 lines of `boot` in
 `main.js`.
+
+### The folders at the top
+
+Owner request (2026-12-26): better names and a better order. Six folders with underscores around their names stand at the top, and their
+names do not say who uses them. Each goes to the project it belongs to:
+
+| Now                           | Then                        | In git               | Step |
+| ----------------------------- | --------------------------- | -------------------- | ---: |
+| `_release_pictures_`          | `tests/pictures/approved`   | yes                  |    8 |
+| `_engine_gallery_`            | `gallery/pictures`          | yes                  |    9 |
+| `_gameplay_videos_`           | `gallery/videos`            | yes                  |    9 |
+| `docs/media`                  | `gallery/collages`          | yes                  |    9 |
+| `_original_game_screenshots_` | `references/original-games` | yes                  |   12 |
+| `_refs_`                      | `references/sources`        | only GemRB's archive |   12 |
+| `_blobs_`                     | `games`                     | never                |   12 |
+
+What is left at the top: `apps`, `docs`, `gallery`, `games`, `packages`, `references`, `scripts`, `tests`, `tools`, `training`. The last
+three rows wait until the end because older branches look for the old names, and the games are 6.5 GB on the owner's own disk. The three
+`port-manifest` files at the top are the ledger of the port and go to `docs/engine/ledger` in the same step.
 
 ### Where each file of `apps/game` goes
 
@@ -232,7 +254,8 @@ How the command decides, so that it never skips too much:
 
 1. It takes the files changed since `main`, with those not yet committed.
 2. It finds the package of each, and follows the `package.json` files to all users of it.
-3. A file that belongs to no package, the lock file or a root setting means: run everything.
+3. The lock file, the root's `package.json` or a change of the test kit means: run everything. Scripts, tools and gates at the root are
+   one project of their own, whose tests run with every change of a package they use.
 4. It prints what it runs, what it skips and why. A silent skip is a bug (rule 12).
 5. It runs through the memory guard like every other test command (rule 22).
 
@@ -259,6 +282,7 @@ code, so that `git log --follow` and a review stay useful.
    the table above, and a circle. Today's violations go on a list that may only shrink.
 5. `test:changed`, with tests of its own: one planted change for each row of the table of changes.
 6. The Vercel build tried in a copy without the folders that `.vercelignore` names.
+   It works: `npm ci` passes over a missing workspace, and the page came out whole.
 7. A permanent script that moves a file: `git mv`, then the imports, links, cites and ledger rows that name it. The ledger alone
    names `apps/game` 143 times.
 
@@ -268,6 +292,14 @@ code, so that `git log --follow` and a review stay useful.
 
 The smallest cut: about 1,300 lines, two test files, no import from the engine. It proves the mover, the gate and the build before
 anything harder.
+
+Filters are something to try out, replace and improve, with no engine near:
+
+- each filter is a file of its own, in a list that says its name and what it needs. A new one is a new file and a line in that list;
+- the package takes a canvas or an image, not the game's screen, and does not read the page's settings;
+- its demo page shows any picture through each filter, side by side with the original.
+
+**Done when** the tests and the demo page run in a copy of the repository without `packages/engine`.
 
 ### Step 3 — Upscalers
 
@@ -389,6 +421,14 @@ longer run the tests of the readers.
 
 **Done when** the example lists the small free fixture of this repository and reads a resource from it with `packages/engine` taken
 away, and the full tests and the release check show no difference.
+
+### Step 12 — The folders at the top
+
+What [the table](#the-folders-at-the-top) leaves for the end: `games`, `references` and the ledger. `.gitignore` changes in the same commit as
+the names, before anything moves, so no game file can enter git. `game-folder` of the test kit is then the only code that knows where the
+games are.
+
+**Done when** no folder at the top has an underscore, `git status` shows no game file, and the full tests count the same.
 
 ### Perhaps after that
 

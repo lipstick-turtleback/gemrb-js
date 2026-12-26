@@ -14,15 +14,15 @@
 // packages/engine/test/r1680-wave10-uicore.test.js, so it is not duplicated here.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/engine/core/Debug.js";
+import { View } from "@gemrb-js/engine/core/GUI/View.js";
+import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
+import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { createSDL } from "@gemrb-js/sdl";
-import { DebugMode, getDebugModes, setDebugMode } from "../../../packages/engine/src/core/Debug.js";
-import { View } from "../../../packages/engine/src/core/GUI/View.js";
-import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { BufferFormat } from "../../../packages/engine/src/core/Video/Video.js";
-import { SDL20VideoDriver } from "../../../packages/engine/src/plugins/SDLVideo/SDL20Video.js";
 
 const WHITE = [255, 255, 255];
 const BLUE = [0, 0, 255];

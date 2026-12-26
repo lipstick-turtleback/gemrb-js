@@ -11,13 +11,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { Verbal } from "../../../packages/engine/src/core/Scriptable/Actor.js";
+import { Verbal } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import {
 	bioStrRefSlot,
 	getProtagonistBiography,
 	openBiographyWindow,
-} from "../../../packages/engine/src/GUIScripts/GUIRECCommon.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/GUIScripts/GUIRECCommon.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const SCRIPTS = new URL("../../../packages/engine/src/GUIScripts/", import.meta.url);
 const source = (rel) => readFileSync(new URL(rel, SCRIPTS), "utf8");

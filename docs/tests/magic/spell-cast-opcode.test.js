@@ -11,7 +11,6 @@
 //    through GenerateAction (not Direct, no target) and mirrors the two instant modes (4798–4828).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
 import {
 	EFFECT_FLAGS,
 	Effect,
@@ -19,9 +18,10 @@ import {
 	OpcodeRegistry,
 	Point,
 	ScriptableType,
-} from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+} from "@gemrb-js/engine";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const IDS = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids");
 

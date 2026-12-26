@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GFFlags } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 export const GALLERY = join(repo, "_engine_gallery_");
@@ -479,7 +480,7 @@ async function take(url, scene, out) {
 /** Serve the game on a port of its own. @returns {Promise<{url: string, stop: () => Promise<void>}>} */
 export async function serveGame() {
 	const port = await freePort();
-	const game = process.env.GRB_DEV_GAME ?? join(repo, "_blobs_/Baldur's Gate II Enhanced Edition");
+	const game = process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition");
 	const server = spawn(process.execPath, ["scripts/server.mjs", String(port)], {
 		cwd: repo,
 		env: { ...process.env, GRB_DEV_GAME: game },

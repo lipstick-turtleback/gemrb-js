@@ -6,15 +6,15 @@
 // (Actions.cpp:3780–3799).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { Explore, MAX_VISIBILITY } from "../../../packages/engine/src/core/GameData.js";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { SearchmapPoint } from "../../../packages/engine/src/core/Region.js";
-import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { PATH_MAP_FLAGS } from "../../../packages/engine/src/core/Searchmap.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { Explore, MAX_VISIBILITY } from "@gemrb-js/engine/core/GameData.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
+import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "@gemrb-js/engine/core/Searchmap.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** An all-passable area with fog bitmaps and the shared ray table. */
 function makeMap(hasFeature = () => false) {

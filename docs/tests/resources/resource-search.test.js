@@ -4,23 +4,23 @@
 // emptiness quirk (VFS.cpp:721–749). Each probe is an observable string, not a disk read.
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { ResourceDesc } from "../../../packages/engine/src/core/ResourceDesc.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
+import { ResourceDesc } from "@gemrb-js/engine/core/ResourceDesc.js";
 import {
 	ResourceManager,
 	RM_REPLACE_SAME_SOURCE,
 	RM_SILENT,
 	RM_USE_EMPTY_SOURCE,
-} from "../../../packages/engine/src/core/ResourceManager.js";
-import { ResourceSource, typeExt } from "../../../packages/engine/src/core/ResourceSource.js";
-import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
+} from "@gemrb-js/engine/core/ResourceManager.js";
+import { ResourceSource, typeExt } from "@gemrb-js/engine/core/ResourceSource.js";
+import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
 
 const BCS = SClassID.IE_BCS_CLASS_ID;
 const BIO = SClassID.IE_BIO_CLASS_ID;

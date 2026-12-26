@@ -8,10 +8,12 @@
 // 3409`, `Map.cpp:1718–1728`) never fired. Upstream reads a bool member everywhere
 // (`InterfaceConfig.js:175` is the port's one home).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { bootEngine } from "../src/boot.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
@@ -136,7 +138,7 @@ test("no engine source calls the flag as a function (one shape, r2060)", () => {
 	assert.deepEqual(offenders, [], "useAsLibrary is a bool; a call form means a second shape");
 });
 
-const DEMO = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const DEMO = gameFolder("bg2-demo/game/");
 
 test("a real boot's actor and map bags carry the flag too", {
 	skip:

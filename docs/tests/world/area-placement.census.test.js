@@ -11,31 +11,25 @@
 //     exact centre cell is not `PASSABLE` while the entrance and its ±32 x-offsets are — the
 //     impassable-arrival case the page uses, previously stated as "both entrances".
 // Every check reads `_blobs_/` and skips when the install is absent.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	PATH_MAP_FLAGS,
 	parseSearchmap,
 	readPathFinderCosts,
-} from "../../../packages/engine/src/core/Searchmap.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+} from "@gemrb-js/engine/core/Searchmap.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
-const at = (dir) => fileURLToPath(new URL(dir, BLOBS));
+const at = (dir) => gameFolder(dir);
 const INSTALLS = [
 	["BG2 demo", "bg2-demo/game/"],
 	["BG:EE", "Baldur's Gate Enhanced Edition/"],

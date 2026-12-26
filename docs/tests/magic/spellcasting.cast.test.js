@@ -9,17 +9,9 @@
 // SpellResRef/header bookkeeping that the page states.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import {
-	Actor,
-	Effect,
-	EffectQueue,
-	FX_DURATION,
-	IE,
-	SPLExtHeader,
-	Spell,
-} from "../../../packages/engine/src/index.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { Actor, Effect, EffectQueue, FX_DURATION, IE, SPLExtHeader, Spell } from "@gemrb-js/engine";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 /** `CastingSpeedModifier`'s own opcode number, from the vendored BG2:EE effects.ids. */
 const SPEED_MODIFIER = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids").valueOf(

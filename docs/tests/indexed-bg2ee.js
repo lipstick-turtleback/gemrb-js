@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { fileURLToPath } from "node:url";
+
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { openBifArchive } from "../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 // Base KEY only. Group by archive and keep at most one BIFF handle open.
 export async function* indexedBG2EE(include) {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("Baldur's Gate II Enhanced Edition/"));
 	const file = await fs.open("chitin.key");
 	const key = await parseChitinKey(file).finally(() => file.close());
 	const groups = new Map();

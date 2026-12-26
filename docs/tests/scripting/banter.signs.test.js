@@ -3,8 +3,8 @@
 // the BANT-1 / BANT-2 pins.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import * as Links from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import * as Links from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
 
 const all = () =>
 	Object.values(Links)

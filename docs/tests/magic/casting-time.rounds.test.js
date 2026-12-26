@@ -11,18 +11,19 @@
 // engine's own log shows the lookup missing. The table the numbers come from is GemRB's vendored
 // `unhardcoded/bg2/gametime.2da`, mounted as a resource source (Interface.cpp:421–422); that is
 // the file read here. The page used to say the numbers were "re-measured on the retail install".
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { Actor, EffectQueue, IE, SPLExtHeader, Spell } from "@gemrb-js/engine";
+import { timeStructFrom2da } from "@gemrb-js/engine/core/Core.js";
+import { UNHARDCODED_BG1 } from "@gemrb-js/engine/data/unhardcoded/bg1.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
+import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
+import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
+import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { timeStructFrom2da } from "../../../packages/engine/src/core/Core.js";
-import { UNHARDCODED_BG1 } from "../../../packages/engine/src/data/unhardcoded/bg1.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
-import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
-import { UNHARDCODED_IWD2 } from "../../../packages/engine/src/data/unhardcoded/iwd2.js";
-import { UNHARDCODED_PST } from "../../../packages/engine/src/data/unhardcoded/pst.js";
-import { Actor, EffectQueue, IE, SPLExtHeader, Spell } from "../../../packages/engine/src/index.js";
-import { parseChitinKey } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const GAMETIME = "gametime.2da";
 
@@ -30,9 +31,7 @@ const GAMETIME = "gametime.2da";
 const shipped = () => timeStructFrom2da(UNHARDCODED_BG2[GAMETIME], "gametime");
 
 test("the retail BG2:EE chitin.key indexes no gametime.2da — the shipped numbers are the vendored table", async () => {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("Baldur's Gate II Enhanced Edition/"));
 	const file = await fs.open("chitin.key");
 	const key = await parseChitinKey(file).finally(() => file.close());
 	let gametime = 0;

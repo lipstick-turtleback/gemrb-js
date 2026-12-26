@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Region } from "../src/core/Region.js";
@@ -23,7 +24,7 @@ test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -162,9 +163,7 @@ test("BG2:EE: a dash and an accented letter use the glyph the font has (FONTDASH
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

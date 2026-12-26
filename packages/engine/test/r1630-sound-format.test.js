@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { soundDurationMs } from "../src/boot.js";
 import { isAcmSound } from "../src/plugins/ACMReader/ACMReader.js";
 import { isOggSound, oggSoundInfo } from "../src/plugins/OGGReader/OGGReader.js";
@@ -132,9 +133,7 @@ test("soundDurationMs: an unclaimed container stays 0 (no reader accepts it)", (
 });
 
 const EE_ENABLED = process.env.GRB_TEST_EE === "1";
-const EE_GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE_GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("BG2:EE AM0604/AM0604B are Ogg bytes in .wav resources and report real lengths", {
 	skip: EE_ENABLED ? false : "set GRB_TEST_EE=1 to use local BG2:EE data",

@@ -22,7 +22,7 @@ import {
 	IE,
 	MAX_TIMING_MODE,
 	triggeredEffect,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 /** The page's §2 list, as literals: [mode, name, saved to a savegame?]. */
 const MODES = [

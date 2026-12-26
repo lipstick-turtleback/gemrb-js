@@ -15,13 +15,8 @@
 // second known entry) instead of reporting LSR_KNOWN.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import {
-	LS_MEMO,
-	LSR_KNOWN,
-	LSR_OK,
-	Spellbook,
-} from "../../../packages/engine/src/core/Spellbook.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { LS_MEMO, LSR_KNOWN, LSR_OK, Spellbook } from "@gemrb-js/engine/core/Spellbook.js";
 
 const REF = "SPWI304";
 const WIZARD = 1; // spelltypes[IE_SPL_WIZARD], Spellbook.cpp:24

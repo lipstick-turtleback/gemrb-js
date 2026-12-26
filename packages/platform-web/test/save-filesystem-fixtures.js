@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDictionary } from "../../engine/src/core/Interface.js";
+import { getDictionary } from "@gemrb-js/engine/core/Interface.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { SaveFilesystem } from "../src/save-filesystem.js";
 
 /** Minimal in-memory OPFS: directories, files with writable streams, removeEntry. */
@@ -72,12 +74,10 @@ export function testSaveRoundTrip({ label, flag, folder, enhancedEdition }) {
 			Video,
 			WindowManager,
 		} = await import("@gemrb-js/engine");
-		const { ieStrRef } = await import("../../engine/src/core/ie_types.js");
-		const { Verbal } = await import("../../engine/src/core/Scriptable/Actor.js");
+		const { ieStrRef } = await import("@gemrb-js/engine/core/ie_types.js");
+		const { Verbal } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
 		const { webCompression } = await import("../src/compression.js");
-		const root = decodeURIComponent(
-			new URL(`../../../_blobs_/${folder}`, import.meta.url).pathname,
-		);
+		const root = gameFolder(`${folder}`);
 		const opfs = fakeDir();
 		const base = new NodeFilesystem(root);
 		const filesystem = () => new SaveFilesystem(base, { root: async () => opfs });

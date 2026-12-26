@@ -9,9 +9,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME_PATH = gameFolder("bg2-demo/game/");
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 const CLAWS = [

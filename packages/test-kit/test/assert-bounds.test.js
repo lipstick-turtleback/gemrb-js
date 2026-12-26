@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the bounded-assert guard (scripts/test-assert-bounds.mjs, AGENTS.md rule 22).
+// Pins the bounded-assert guard (packages/test-kit/src/assert-bounds.js, AGENTS.md rule 22).
 // The incident it prevents: one stale pin compared `undefined` with a TextArea, and
 // building that failure message grew the process past 1.2 GiB in <250 ms (measured);
 // two unguarded runs reached 75 GB and 120 GB. So the guard is not cosmetic — these
@@ -8,7 +8,7 @@
 import assertLoose from "node:assert";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeOperand, installAssertBounds } from "./test-assert-bounds.mjs";
+import { describeOperand, installAssertBounds } from "../src/assert-bounds.js";
 
 /** A deliberately hostile operand: cyclic, with a large array and a huge string. */
 class GraphNode {
@@ -104,12 +104,12 @@ test("installing twice does not double-wrap the asserts", () => {
 	assert.deepEqual(installAssertBounds(), [], "already patched by the --import hook");
 });
 
-test("test-env.mjs alone installs the assert bounds (CHU-18)", async () => {
-	// A guarded single-file run imports only test-env.mjs. Before CHU-18 that left
+test("env.js alone installs the assert bounds (CHU-18)", async () => {
+	// A guarded single-file run imports only env.js. Before CHU-18 that left
 	// node:assert unpatched, and one failing identity assert on a Control reached 3.07 GiB.
 	const { spawnSync } = await import("node:child_process");
 	const { fileURLToPath } = await import("node:url");
-	const env = fileURLToPath(new URL("./test-env.mjs", import.meta.url));
+	const env = fileURLToPath(new URL("../src/env.js", import.meta.url));
 	const childEnv = { ...process.env, GRB_MEM_GUARDED: "1", GRB_TEST_EE: "0" };
 	delete childEnv.NODE_TEST_CONTEXT; // not a test-runner child: plain stdout
 	const probe = [

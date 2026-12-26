@@ -4,15 +4,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine, isBindableKey, KEY_TABS, keySetting } from "@gemrb-js/engine";
+import { resolveGUIScriptFunction } from "@gemrb-js/engine/boot.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { resolveGUIScriptFunction } from "../../packages/engine/src/boot.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
-const path = decodeURIComponent(
-	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 const code = (key) => key.charCodeAt(0);
 const boot = (iniText = null) =>
 	bootEngine({

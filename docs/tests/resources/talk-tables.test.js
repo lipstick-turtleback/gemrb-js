@@ -5,18 +5,15 @@
 // playback. The sound-only row at the end pins a documented port deviation, not the C++ law.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SFXChannel } from "../../../packages/engine/src/core/Audio/AudioSettings.js";
+import { SFXChannel } from "@gemrb-js/engine/core/Audio/AudioSettings.js";
 import {
 	getStrrefHandle,
 	setAudioPlayback,
 	setAudioSettings,
 	setStrrefHandle,
-} from "../../../packages/engine/src/core/Interface.js";
-import { STRING_FLAGS as F } from "../../../packages/engine/src/core/StringMgr.js";
-import {
-	parseTlkSync,
-	TLKImporter,
-} from "../../../packages/engine/src/plugins/TLKImporter/TLKImporter.js";
+} from "@gemrb-js/engine/core/Interface.js";
+import { STRING_FLAGS as F } from "@gemrb-js/engine/core/StringMgr.js";
+import { parseTlkSync, TLKImporter } from "@gemrb-js/engine/plugins/TLKImporter/TLKImporter.js";
 
 const encoder = new TextEncoder();
 

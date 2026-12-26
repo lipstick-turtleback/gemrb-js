@@ -3,16 +3,18 @@
 // init (Actor.cpp:5081–5135), and the AC natural-cap branch of op 0 — on the
 // real demo disc. Leather armor must actually protect.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { roll as interfaceRoll } from "../src/core/Interface.js";
 import { IW_NO_EQUIPPED } from "../src/core/Inventory.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 async function boot() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

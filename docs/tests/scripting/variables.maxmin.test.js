@@ -2,7 +2,7 @@
 // docs/engine/mechanics/scripting/variables.md §"Conditions and side effects" — the SVAR-1 pin.
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as Links from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
+import * as Links from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
 
 const all = () =>
 	Object.values(Links)

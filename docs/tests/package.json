@@ -1,0 +1,18 @@
+{
+	"name": "@gemrb-js/engine-docs",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Proves what the engine docs say, page by page",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project engine-docs --only"
+	},
+	"devDependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/platform-web": "*",
+		"@gemrb-js/sdl": "*",
+		"@gemrb-js/test-kit": "*"
+	}
+}

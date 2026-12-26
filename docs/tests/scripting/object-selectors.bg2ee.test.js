@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { objectLinks } from "../../../packages/engine/src/core/GameScript/ScriptLinks.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { initializeIEScript, Table } from "../../../packages/engine/src/index.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { initializeIEScript, Table } from "@gemrb-js/engine";
+import { objectLinks } from "@gemrb-js/engine/core/GameScript/ScriptLinks.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;

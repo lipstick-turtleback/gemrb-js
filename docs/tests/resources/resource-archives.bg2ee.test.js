@@ -10,20 +10,18 @@
 // engine's own lazy open and pins the read set (28 bytes + the two tables each).
 // Until ARC-1 that open read [0, directoryAt + tables), which on this install is
 // the whole file: 2.03 GB across the 192, 549 MiB for data/Patch24.bif.
+
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const ROOT = new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url);
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** One archive's directory, decoded from the page's tables. */
 async function directoryOf(fs, name) {
@@ -64,7 +62,7 @@ async function directoryOf(fs, name) {
 test("stock BG2:EE: 192 BIFFV1 archives, 62575 KEY rows, and every row resolves through its table", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const base = fileURLToPath(ROOT);
+	const base = ROOT;
 	const fs = new NodeFilesystem(base);
 	const head = await fs.open("chitin.key");
 	const header = await head.read(0, 24);
@@ -175,7 +173,7 @@ test("stock BG2:EE: every archive opens lazily from its header and tables, 0.96 
 	// exactly `8 (signature sniff) + 20 (header) + 16 × F + 20 × T` and nothing below
 	// the directory. Before ARC-1 it read `[0, directoryAt + tables)`: 2 183 817 460
 	// bytes across these 192 archives at 1.15 GiB peak RSS.
-	const base = fileURLToPath(ROOT);
+	const base = ROOT;
 	const fs = new NodeFilesystem(base);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());

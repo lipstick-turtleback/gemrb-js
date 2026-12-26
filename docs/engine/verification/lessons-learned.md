@@ -1351,7 +1351,7 @@ failing, i.e. exactly when you least need a Gigabyte of diff.
 
 - Compare **scalars or identity of a named field** (`assert.equal(bar.superView, area.scrollview)`),
   never a whole engine object. A pin that needs "the same object" wants `===` on one field.
-- `scripts/test-assert-bounds.mjs` (loaded by `npm test`) bounds such messages: a failure involving a
+- `packages/test-kit/src/assert-bounds.js` (loaded by `npm test`) bounds such messages: a failure involving a
   class instance reports ≤ ~1.4 KB of strings, with the class name and the first level of fields, and
   never attaches the live operands.
 - The same rule applies to **debug logging**: `Log(\`${view}\`)` on an engine object is the same bomb

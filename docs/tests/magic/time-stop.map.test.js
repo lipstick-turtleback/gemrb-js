@@ -12,16 +12,9 @@
 // fxqueue until Actor#init, so the recorder stands in for the call site.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import {
-	AreaMap,
-	DF_FREEZE_SCRIPTS,
-	Game,
-	IE,
-	IF,
-	TileMap,
-} from "../../../packages/engine/src/index.js";
+import { AreaMap, DF_FREEZE_SCRIPTS, Game, IE, IF, TileMap } from "@gemrb-js/engine";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 
 const area = () => new AreaMap("ar0602", new TileMap({ XCellCount: 4, YCellCount: 4 }), {});
 

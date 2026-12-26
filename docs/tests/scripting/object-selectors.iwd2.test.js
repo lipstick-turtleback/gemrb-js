@@ -7,7 +7,7 @@
 // class groups in a different query order*, so the meaning of a query id moves with the profile.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { idClass } from "../../../packages/engine/src/core/GameScript/StatTriggerLinks.js";
+import { idClass } from "@gemrb-js/engine/core/GameScript/StatTriggerLinks.js";
 
 /** Each query's IWD2 members (Objects.cpp:1251–1310, the `all_iwd2_classes` order). */
 const IWD2 = [

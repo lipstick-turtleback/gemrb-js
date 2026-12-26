@@ -36,11 +36,12 @@ import {
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { createSDL } from "@gemrb-js/sdl";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { zlibSync } from "fflate";
 import { openFontFaces } from "./chu-fonts.mjs";
 
 /** Default install: the BG2:EE folder the real-data suite targets. */
-export const DEFAULT_GAME_ROOT = "_blobs_/Baldur's Gate II Enhanced Edition";
+export const DEFAULT_GAME_ROOT = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /**
  * Parse `--name value` pairs plus `--flag` booleans.

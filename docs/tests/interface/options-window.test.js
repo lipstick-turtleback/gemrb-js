@@ -11,18 +11,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setGuiDictionary } from "../../../packages/engine/src/core/GUI/GUIScriptInterface.js";
-import { WindowFlags } from "../../../packages/engine/src/core/GUI/Window.js";
-import { WindowManager } from "../../../packages/engine/src/core/GUI/WindowManager.js";
-import { BitOp, GFFlags } from "../../../packages/engine/src/core/globals.js";
+import { setGuiDictionary } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
+import { WindowFlags } from "@gemrb-js/engine/core/GUI/Window.js";
+import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
+import { BitOp, GFFlags } from "@gemrb-js/engine/core/globals.js";
 import {
 	applyTooltipDelay,
 	clearFeature,
 	getMouseScrollSpeed,
 	setFeature,
 	setMouseScrollSpeed,
-} from "../../../packages/engine/src/core/Interface.js";
-import { updateActorConfig } from "../../../packages/engine/src/core/Scriptable/Actor.js";
+} from "@gemrb-js/engine/core/Interface.js";
+import { updateActorConfig } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import {
 	openAudioOptions,
 	openAutopauseOptions,
@@ -31,7 +31,7 @@ import {
 	openGameplayOptions,
 	openQuitMsgWindow,
 	openVideoOptions,
-} from "../../../packages/engine/src/GUIScripts/GUIOPT.js";
+} from "@gemrb-js/engine/GUIScripts/GUIOPT.js";
 
 /** A control the helpers may talk to: every setter records, every read answers a fixed value. */
 function fakeControl(id) {

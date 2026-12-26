@@ -7,10 +7,10 @@
 // Literal vectors through the real hasFeat/setFeat bitfield, no actor fixture.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Feat } from "../../../packages/engine/src/includes/ie_feats.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** A bare actor: the stat tables, the two AC seams, DEX 18 → a +4 ability bonus. */
 function actorOf({ third, feat = false, blind = true } = {}) {

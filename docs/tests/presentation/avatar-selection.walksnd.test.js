@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseAvatarTables } from "../../../packages/engine/src/core/Avatars.js";
+import { parseAvatarTables } from "@gemrb-js/engine/core/Avatars.js";
 
 // CharAnimations.h:20–27 column order: AT_1..AT_4, TYPE, SPACE (circle), PALETTE, SIZE.
 const AVATARS = `2DA V1.0

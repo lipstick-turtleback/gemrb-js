@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * test-memory-probe.mjs — per-test memory accounting for the whole suite (AGENTS.md
+ * memory-probe.js — per-test memory accounting for the whole suite (AGENTS.md
  * rule 22: "no Node process may exceed 4 GB", and rule 21: hunt leaks, do not hide
  * them). Loaded with `--import` by `npm test`, so every test-file process can report:
  *
@@ -12,7 +12,7 @@
  * memory. Only *problems* are reported — a test that adds more than 200 MB of RSS or
  * ArrayBuffers in one instance (that is the per-test leak signal worth naming), a file
  * whose process peaked near the 1 GB heap cap, a file that grew overall, or a peak at
- * the 4 GB tree ceiling. The thresholds live in scripts/test-memory-policy.mjs and are
+ * the 4 GB tree ceiling. The thresholds live in packages/test-kit/src/memory-policy.js and are
  * overridable: GRB_TEST_MEM_WARN_MB (200), GRB_TEST_MEM_LEAK_MB (500),
  * GRB_TEST_MEM_PEAK_MB (1000).
  *
@@ -37,7 +37,7 @@ import {
 	rssCeilingMbFromEnv,
 	summaryWorthReporting,
 	thresholdsFromEnv,
-} from "./test-memory-policy.mjs";
+} from "./memory-policy.js";
 
 const MB = 1024 * 1024;
 const MAX_RECORDS = 32; // only noteworthy jumps are kept, and only this many

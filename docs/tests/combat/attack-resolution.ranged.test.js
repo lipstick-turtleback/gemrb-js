@@ -11,8 +11,8 @@ import {
 	UI_MISS,
 	UI_NOAURA,
 	WEAPON,
-} from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const pos = { x: 0, y: 0 };
 

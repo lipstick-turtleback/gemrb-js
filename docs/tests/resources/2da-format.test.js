@@ -8,8 +8,8 @@ import {
 	decryptEncrypted,
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
-} from "../../../packages/engine/src/core/Streams/Encryption.js";
-import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
+} from "@gemrb-js/engine/core/Streams/Encryption.js";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
 
 const hex = (text) =>
 	Uint8Array.from(

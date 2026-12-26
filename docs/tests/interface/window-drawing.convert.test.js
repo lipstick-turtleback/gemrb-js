@@ -19,11 +19,11 @@
 // the last test now pins the identity instead.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Control } from "../../../packages/engine/src/core/GUI/Control.js";
-import { EventType } from "../../../packages/engine/src/core/GUI/EventMgr.js";
-import { View } from "../../../packages/engine/src/core/GUI/View.js";
-import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
+import { Control } from "@gemrb-js/engine/core/GUI/Control.js";
+import { EventType } from "@gemrb-js/engine/core/GUI/EventMgr.js";
+import { View } from "@gemrb-js/engine/core/GUI/View.js";
+import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
 
 // R is offset on both axes so any root term that leaks into a window-local
 // conversion shows up as a wrong sign, not as a coincidence.

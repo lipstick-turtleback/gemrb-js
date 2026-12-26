@@ -14,7 +14,7 @@ import {
 	CONT_RESET,
 	Container,
 	IE_CONTAINER_PILE,
-} from "../../../packages/engine/src/core/Scriptable/Container.js";
+} from "@gemrb-js/engine/core/Scriptable/Container.js";
 
 test("the container flag values are the header's, not a renumbering (Container.h:19–24, TileMap.h:16)", () => {
 	assert.equal(CONT_LOCKED, 1, "CONT_LOCKED");

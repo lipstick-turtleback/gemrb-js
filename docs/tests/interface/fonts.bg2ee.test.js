@@ -8,14 +8,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("the BG2:EE install ships no fonts.2da; the engine's table is GemRB's unhardcoded/bg2ee copy", {
 	skip,
@@ -81,9 +80,9 @@ test("a BG2:EE boot resolves the table into BAM fonts with the authored BACKGRND
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
-	const { bootEngine } = await import("../../../packages/engine/src/boot.js");
+	const { bootEngine } = await import("@gemrb-js/engine/boot.js");
 	const { getButtonFont, getFont, getTextFont } = await import(
-		"../../../packages/engine/src/core/Interface.js"
+		"@gemrb-js/engine/core/Interface.js"
 	);
 	const quiet = () => {};
 	const engine = await bootEngine({

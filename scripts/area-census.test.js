@@ -8,12 +8,11 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import test from "node:test";
 import { promisify } from "node:util";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const run = promisify(execFile);
 const SCRIPT = new URL("./area-census.mjs", import.meta.url).pathname;
-const GAME = decodeURIComponent(
-	new URL("../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("area-census refuses to run without a game folder, naming the missing argument", async () => {
 	const env = { ...process.env };

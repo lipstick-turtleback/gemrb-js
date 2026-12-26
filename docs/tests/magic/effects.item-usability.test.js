@@ -16,11 +16,11 @@
 // Numbers are literals: MC_EXPORTABLE 0x800 (ie_stats.h:188), IE_MC_FLAGS 215 (ie_stats.h:514).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFxOpcodes, Effect } from "../../../packages/engine/src/index.js";
+import { buildFxOpcodes, Effect } from "@gemrb-js/engine";
 import {
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
-} from "../../../packages/engine/src/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
 
 const IE_MC_FLAGS = 215; // ie_stats.h:514
 const IE_CLASS = 232; // ie_stats.h:533

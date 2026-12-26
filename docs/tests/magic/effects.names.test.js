@@ -12,9 +12,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { buildIwdOpcodes } from "../../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js";
-import { buildPstOpcodes } from "../../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { buildIwdOpcodes } from "@gemrb-js/engine/plugins/IWDOpcodes/IWDOpcodes.js";
+import { buildPstOpcodes } from "@gemrb-js/engine/plugins/PSTOpcodes/PSTOpcodes.js";
 
 const gemrb = new URL("../../../_refs_/gemrb-master/gemrb/plugins/", import.meta.url);
 const skip = !existsSync(gemrb) && "GemRB checkout absent";

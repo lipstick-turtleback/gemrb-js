@@ -8,11 +8,6 @@
 // derived by hand from the cited oracle lines, never copied from the implementation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TimeStruct } from "../../../packages/engine/src/core/Core.js";
-import { resolveNonCriticalAttack } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { getRealPrice } from "../../../packages/engine/src/core/StorePricing.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
 import {
 	Actor,
 	ASI,
@@ -24,7 +19,12 @@ import {
 	SAVING_THROWS,
 	SPLExtHeader,
 	Spell,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { TimeStruct } from "@gemrb-js/engine/core/Core.js";
+import { resolveNonCriticalAttack } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { getRealPrice } from "@gemrb-js/engine/core/StorePricing.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
 
 /** A sell-side price request with every optional percentage switched off. */
 const price = (p) => ({

@@ -24,18 +24,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MemoryFilesystem } from "../../packages/engine/src/core/Resources/memory-fs.js";
-import { nodeCompression } from "../../packages/platform-node/src/compression.js";
-import { NodeFilesystem } from "../../packages/platform-node/src/filesystem.js";
-import { createPathFinderWorker } from "../../packages/platform-node/src/pathfinder-worker.js";
-import { webCompression } from "../../packages/platform-web/src/compression.js";
-import { pathFinderWorkerFactory } from "../../packages/platform-web/src/pathfinder-worker.js";
-import { createSDLAudio } from "../../packages/platform-web/src/sdl-audio.js";
-import { createGamepadPump } from "../../packages/platform-web/src/sdl-gamepad.js";
-import { createSDLInput } from "../../packages/platform-web/src/sdl-input.js";
-import { createSDLVideo } from "../../packages/platform-web/src/sdl-video.js";
-import { createTimeService } from "../../packages/platform-web/src/time.js";
-import { createSDL } from "../../packages/sdl/src/index.js";
+import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { createPathFinderWorker } from "@gemrb-js/platform-node/pathfinder-worker";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { pathFinderWorkerFactory } from "@gemrb-js/platform-web/pathfinder-worker";
+import { createSDLAudio } from "@gemrb-js/platform-web/sdl-audio";
+import { createGamepadPump } from "@gemrb-js/platform-web/sdl-gamepad";
+import { createSDLInput } from "@gemrb-js/platform-web/sdl-input";
+import { createSDLVideo } from "@gemrb-js/platform-web/sdl-video";
+import { createTimeService } from "@gemrb-js/platform-web/time";
+import { createSDL } from "@gemrb-js/sdl";
 
 /** The SDL2 subset the page says `@gemrb-js/sdl` owns, on a bare instance. */
 const SDL_CAPABILITIES = [

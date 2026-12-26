@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Window, WindowManager } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	GEMRB_STRING,
 	GEMRB_VERSION,
@@ -25,9 +26,7 @@ import { addVersionLabel } from "../src/GUIScripts/Start2.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () => {
 	// InterfaceConfig.h:18 — `#define VERSION_GEMRB "0.9.5-git"` in the oracle checkout the port

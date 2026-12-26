@@ -5,10 +5,10 @@
 // (EffectQueue.cpp:1988–2010).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { IE_INV_ITEM } from "../../../packages/engine/src/core/Inventory.js";
-import { IE_ITEM } from "../../../packages/engine/src/core/Item.js";
-import { Effect, EffectQueue, FX_RESULT } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { Effect, EffectQueue, FX_RESULT } from "@gemrb-js/engine";
+import { IE_INV_ITEM } from "@gemrb-js/engine/core/Inventory.js";
+import { IE_ITEM } from "@gemrb-js/engine/core/Item.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 const MAGICAL = 0x4000;
 const SILVER = 0x10000;
