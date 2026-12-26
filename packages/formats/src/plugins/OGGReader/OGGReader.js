@@ -4,7 +4,7 @@
 // Purpose: OGGReader implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Port of GemRB plugins/OGGReader/OGGReader.cpp (header r1630, samples r1698).

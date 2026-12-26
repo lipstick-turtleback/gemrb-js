@@ -4,7 +4,7 @@
 // Purpose: Quest journal entries, sections and the feedback lines (Game.cpp:1009–1127).
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Journal state from GemRB core/Game.cpp:1009–1127.

@@ -4,7 +4,7 @@
 // Purpose: BCS variable reads, writes, and comparisons.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BitOp, GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";

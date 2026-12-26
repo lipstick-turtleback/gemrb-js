@@ -77,7 +77,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    tables vendored under `packages/engine/src/data/` (provenance in
    `decisions.md`). Four owner-approved exceptions (2026-12-23, the last 2026-12-24), all under
    descriptive names: the reference screenshots in
-   [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
+   [`tests/pictures/originals/`](tests/pictures/originals/README.md), and pictures of this
    engine in [`gallery/`](gallery/README.md), and short videos of it in
    [`gallery/videos/`](gallery/videos/README.md), and the expected drawings of the picture check in
    [`tests/pictures/approved/`](tests/pictures/approved/README.md).
@@ -102,7 +102,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    re-pinned against `apps/game` only once the core port reaches parity.
 
 7. **Docs ride the code; status lives in ONE place.** When a subsystem lands
-   or a design choice is made: update the split ledger (`port-manifest.json`
+   or a design choice is made: update the ledger in `docs/engine/ledger/` (`port-manifest.json`
    active work + `port-manifest.unverified.json` + `port-manifest.done.json`,
    merged/split by `scripts/manifest-io.mjs`), append a dated entry to
    [`decisions.md`](docs/engine/decisions.md), and regenerate the report
@@ -436,14 +436,13 @@ packages/scenarios       prepared moments of a game: parties, places, fights, he
 apps/game                the web page: main.js puts together boot/ chrome/ pictures/ saves/ warmup/ debug/; build/ bundles and serves it; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: repo gates, ledger + report
-tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`)
+tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`); originals/ has screenshots of the original games, the visual target (rule 2)
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its _input_/ and _output_/ are gitignored (training/README.md)
 docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
-_tmp_                    throwaway artifacts — gitignored, never committed (rule 16)
+_tmp_                    throwaway artifacts — gitignored, never committed (rule 16). An underscore means: local files, not part of the code
 gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
-_original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
@@ -453,7 +452,7 @@ _refs_                   local-only oracle + references (GemRB, NearInfinity, We
 Progress lives only in the generated report — never restate it here:
 
 - **Progress:** [`port-status.md`](docs/engine/port-status.md) (generated from
-  the `port-manifest*.json` ledger by `npm run port:report`).
+  the ledger in `docs/engine/ledger/` by `npm run port:report`).
 - **What is left, and in what order:**
   [`remaining-parts-plan.md`](docs/engine/remaining-parts-plan.md).
 - **Where the port goes further than GemRB:** [`beyond-gemrb.md`](docs/engine/beyond-gemrb.md)

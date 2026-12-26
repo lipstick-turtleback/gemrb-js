@@ -4,7 +4,7 @@
 // Purpose: Console implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/GUI/Console.cpp (round 1029). The console is a

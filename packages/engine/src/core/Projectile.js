@@ -4,7 +4,7 @@
 // Purpose: Projectile implementation for core engine behavior.
 // Readiness: 99% (partial)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Projectile.h + the data-shape / geometry

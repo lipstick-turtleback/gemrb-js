@@ -4,7 +4,7 @@
 // Purpose: IDSImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): the IDS decode now lives HERE, inside the engine

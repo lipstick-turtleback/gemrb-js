@@ -4,7 +4,7 @@
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
 // Readiness: 100% (ported)
 // Priority: wave 1; target packages/engine/src/plugins/AREImporter/AREFormat.js
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 //

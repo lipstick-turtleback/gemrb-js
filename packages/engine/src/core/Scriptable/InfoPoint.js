@@ -4,7 +4,7 @@
 // Purpose: InfoPoint implementation for world entities and their state.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // InfoPoint.cpp / InfoPoint.h, mounted from the decoded ARE record.

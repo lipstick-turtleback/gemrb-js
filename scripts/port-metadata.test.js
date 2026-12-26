@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { loadManifest, ROOT } from "./manifest-io.mjs";
+import { loadManifest, MANIFEST, ROOT } from "./manifest-io.mjs";
 import { PORT_ROOTS, portFile, portFiles } from "./port-roots.mjs";
 
 const manifest = loadManifest();
@@ -167,13 +167,13 @@ test("the status page names the newest day of the decision log", () => {
 // in — the R20-CO-02 failure one layer down. The gate keeps the two in step instead of trusting
 // whoever last edited the JSON.
 test("the manifest's fallback round is not behind the decision log", () => {
-	const manifest = JSON.parse(readFileSync(join(ROOT, "port-manifest.json"), "utf8"));
+	const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
 	const fallback = Number(manifest.meta?.round ?? 0);
 	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
 	let newest = 0;
 	for (const m of decisions.matchAll(/\br(\d{3,5})\b/gu)) newest = Math.max(newest, Number(m[1]));
 	assert.ok(
 		fallback >= newest,
-		`port-manifest.json meta.round is ${fallback} but the decision log reaches r${newest}`,
+		`docs/engine/ledger/port-manifest.json meta.round is ${fallback} but the decision log reaches r${newest}`,
 	);
 });

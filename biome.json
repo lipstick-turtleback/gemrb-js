@@ -25,11 +25,7 @@
 	},
 	"overrides": [
 		{
-			"includes": [
-				"port-manifest.json",
-				"port-manifest.done.json",
-				"port-manifest.unverified.json"
-			],
+			"includes": ["docs/engine/ledger/*.json"],
 			"formatter": {
 				"enabled": false
 			}

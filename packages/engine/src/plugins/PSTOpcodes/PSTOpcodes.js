@@ -4,7 +4,7 @@
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
 // Readiness: 99% (partial)
 // Priority: wave 3
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB plugins/PSTOpcodes/PSTOpcodes.cpp (round 433, wave 3, extended

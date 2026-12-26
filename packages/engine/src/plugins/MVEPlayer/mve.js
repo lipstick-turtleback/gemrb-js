@@ -4,7 +4,7 @@
 // Purpose: mve declarations for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/MVEPlayer/mve.h (wave-13 S1-08). Every name is the

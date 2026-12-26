@@ -7,6 +7,9 @@ Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpar
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
 
+What the games themselves look like is in [`originals/`](originals/README.md): screenshots of the Enhanced Editions, the target the
+engine's look is compared with, by eye. The check does not read them.
+
 The game runs on [a bare page](page/bare-page.js): the engine, SDL, the files and [`host`](../../packages/host/README.md), which
 is also what the web page runs it with. There is no toolbar, no setting and no finer picture, so a mistake in those cannot fail
 a test of the engine, and none of them can hide one. `node tests/pictures/page/server.js` serves it to look at.

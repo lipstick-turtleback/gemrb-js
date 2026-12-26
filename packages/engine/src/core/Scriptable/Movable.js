@@ -3,7 +3,7 @@
 // Purpose: Actor route requests, movement steps, collision, and orientation.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Movable.h + the movement-state

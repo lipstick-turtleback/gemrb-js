@@ -4,7 +4,7 @@
 // Purpose: Shared BCS object, target and parameter helpers for the action/trigger links.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Ported entries from the ordered link tables in GameScript.cpp.

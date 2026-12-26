@@ -180,4 +180,4 @@ The audit it was built for is
 the earlier structural census is
 [`audit-chu-bg2ee-2026-12-02.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-chu-bg2ee-2026-12-02.md). Findings go to
 [`found-issues.md`](../found-issues.md) per rule 18, and per-window port coverage
-belongs in the ledger (`port-manifest*.json`).
+belongs in the ledger (`docs/engine/ledger/`).

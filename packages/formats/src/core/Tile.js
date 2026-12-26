@@ -4,7 +4,7 @@
 // Purpose: Tile declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Tile.h (round 386, wave 6).

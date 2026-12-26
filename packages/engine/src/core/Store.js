@@ -3,7 +3,7 @@
 // Purpose: Store implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Store.h + core/Store.cpp (round 315, wave 1).

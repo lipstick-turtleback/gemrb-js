@@ -4,7 +4,7 @@
 // Purpose: Build BCS action, trigger, and object dispatch from IDS tables.
 // Readiness: 99% (partial)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GameScript.cpp:1284–1801. Resource loading is supplied by the caller.

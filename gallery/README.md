@@ -271,7 +271,7 @@ a new take only when it is clearly better. Each has a length in
 `ffmpeg`. It prints how many frames a second were drawn; a busy computer lowers that number.
 
 Pictures of the original games are kept apart, in
-[`_original_game_screenshots_/`](../_original_game_screenshots_/README.md).
+[`tests/pictures/originals/`](../tests/pictures/originals/README.md).
 
 The artwork belongs to the game's publishers and is not covered by this repository's licence. The owner
 approved keeping these pictures here on 2026-12-23 (AGENTS.md rule 2).

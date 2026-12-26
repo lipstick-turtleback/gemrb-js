@@ -4,7 +4,7 @@
 // Purpose: WindowManager implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";

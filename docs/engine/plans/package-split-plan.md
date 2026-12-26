@@ -5,7 +5,7 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 11 are done. The numbers here were measured
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; all twelve steps are done. The numbers here were measured
 before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
@@ -135,19 +135,20 @@ player sees. Today that code is `gui-window`, which already uses nothing of a br
 Owner request (2026-12-26): better names and a better order. Six folders with underscores around their names stand at the top, and their
 names do not say who uses them. Each goes to the project it belongs to:
 
-| Now                           | Then                        | In git               | Step |
-| ----------------------------- | --------------------------- | -------------------- | ---: |
-| `_release_pictures_`          | `tests/pictures/approved`   | yes                  |    8 |
-| `_engine_gallery_`            | `gallery/pictures`          | yes                  |    9 |
-| `_gameplay_videos_`           | `gallery/videos`            | yes                  |    9 |
-| `docs/media`                  | `gallery/collages`          | yes                  |    9 |
-| `_original_game_screenshots_` | `references/original-games` | yes                  |   12 |
-| `_refs_`                      | `references/sources`        | only GemRB's archive |   12 |
-| `_blobs_`                     | `games`                     | never                |   12 |
+| Now                           | Then                       | In git | Step |
+| ----------------------------- | -------------------------- | ------ | ---: |
+| `_release_pictures_`          | `tests/pictures/approved`  | yes    |    8 |
+| `_engine_gallery_`            | `gallery/pictures`         | yes    |    9 |
+| `_gameplay_videos_`           | `gallery/videos`           | yes    |    9 |
+| `docs/media`                  | `gallery/collages`         | yes    |    9 |
+| `_original_game_screenshots_` | `tests/pictures/originals` | yes    |   12 |
+| `port-manifest*.json`         | `docs/engine/ledger`       | yes    |   12 |
 
-What is left at the top: `apps`, `docs`, `gallery`, `games`, `packages`, `references`, `scripts`, `tests`, `tools`, `training`. The last
-three rows wait until the end because older branches look for the old names, and the games are 6.5 GB on the owner's own disk. The three
-`port-manifest` files at the top are the ledger of the port and go to `docs/engine/ledger` in the same step.
+`_blobs_`, `_refs_` and `_tmp_` keep their names. This plan first wanted `games` and `references` for them. But the owner asked for
+`_tmp_`, `training/_input_` and `training/_output_` on 2026-12-26 so that a name shows what is not part of the code. That is a rule worth
+keeping: **an underscore means local files that git ignores.** The one exception is GemRB's archive in `_refs_`.
+
+What is left at the top besides those three: `apps`, `docs`, `gallery`, `packages`, `scripts`, `tests`, `tools`, `training`.
 
 ### Where each file of `apps/game` goes
 
@@ -424,11 +425,11 @@ away, and the full tests and the release check show no difference.
 
 ### Step 12 — The folders at the top
 
-What [the table](#the-folders-at-the-top) leaves for the end: `games`, `references` and the ledger. `.gitignore` changes in the same commit as
-the names, before anything moves, so no game file can enter git. `game-folder` of the test kit is then the only code that knows where the
-games are.
+What [the table](#the-folders-at-the-top) leaves for the end: the screenshots of the original games go beside the engine's approved pictures,
+whose target they are, and the ledger goes to the docs of the port. `scripts/manifest-io.mjs` is the only code that knows where it is.
 
-**Done when** no folder at the top has an underscore, `git status` shows no game file, and the full tests count the same.
+**Done when** every folder at the top with an underscore is one git ignores, `git status` shows no game file, and the full tests count the
+same.
 
 ### Perhaps after that
 

@@ -4,7 +4,7 @@
 // Purpose: Compiled BCS decode (parseBcs + script object/action/response records).
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // TEST-ONLY differential reference (sim-era parseBcs). The engine's single BCS parser

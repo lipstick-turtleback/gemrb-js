@@ -177,7 +177,7 @@ option "Translucent Shadows" is on (`Actor.cpp:8345`, `Palette.cpp:78–83`).
 
 Port addition (SHADOW-1): the option is always on in the Enhanced Editions. They have no switch for it, and
 their shadows let the ground through, as
-[this screenshot of the original](../../../../_original_game_screenshots_/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
+[this screenshot of the original](../../../../tests/pictures/originals/bg2-ee/06-hud-day-promenade-collapsed-log.jpg)
 shows. GemRB's `defaults.ini:20` leaves it off. `[vars]` in the configuration can still set it.
 
 ## Creature looks from the animation's file

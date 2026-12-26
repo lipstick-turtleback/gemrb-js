@@ -4,5 +4,5 @@
 // Purpose: C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)
 // Readiness: replaced
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

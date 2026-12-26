@@ -3,7 +3,7 @@
 // Purpose: Selectable implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Selectable.h + Selectable.cpp

@@ -4,7 +4,7 @@
 // Purpose: BMPWriter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8, wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { ImageWriter } from "../../core/ImageWriter.js";

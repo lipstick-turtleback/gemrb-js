@@ -4,7 +4,7 @@
 // Purpose: BG2 character-generation class selection window (GUICG 2).
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BitOp } from "@gemrb-js/formats/core/globals.js";

@@ -186,7 +186,7 @@ const NAME_MARKUP = /\[color=([0-9A-F]{8})\]([^[\]]*) - \[\/color\]/g;
 
 /**
  * Port deviation (owner directive 2026-12-23): the Enhanced Editions' log as the original draws it
- * (_original_game_screenshots_/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
+ * (tests/pictures/originals/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
  * readable name colours, and space between the text and the frame. GemRB prints 14 px text against
  * the edge and takes names straight from the clothing palette, which is often almost black. A pack
  * without the LOGTEXT/LOGNAME fonts (boot.js MESSAGE_LOG_FONTS) keeps upstream's look.

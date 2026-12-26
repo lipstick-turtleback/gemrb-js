@@ -4,7 +4,7 @@
 !/_refs_/gemrb-master.zip
 /_screenshots_/
 # Reference screenshots are committed under descriptive names only (AGENTS.md rule 2)
-/_original_game_screenshots_/**/ss_*
+/tests/pictures/originals/**/ss_*
 /games/
 /Games/
 _data_/

@@ -4,7 +4,7 @@
 // Purpose: Thief skill allocation sub-window (shared with LevelUp / chargen / dualclass).
 // Readiness: partial
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BitOp, validSignedNumber } from "@gemrb-js/formats/core/globals.js";

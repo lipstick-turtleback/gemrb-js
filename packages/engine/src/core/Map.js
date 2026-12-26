@@ -4,7 +4,7 @@
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Map.cpp area script pass and actor/scriptable registries.

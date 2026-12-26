@@ -3,7 +3,7 @@
 // Purpose: Public JavaScript API over the portable GemRB subsystems.
 // Readiness: 44% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // @gemrb-js/engine — faithful 1:1 GemRB core port (docs/engine/remaining-parts-plan.md).

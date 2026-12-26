@@ -4,7 +4,7 @@
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
 // Readiness: 99% (partial)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 /**

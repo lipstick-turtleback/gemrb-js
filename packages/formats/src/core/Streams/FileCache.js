@@ -4,7 +4,7 @@
 // Purpose: FileCache implementation for binary resource stream I/O.
 // Readiness: 100% (ported)
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Port of GemRB core/Streams/FileCache.cpp (CacheCompressedStream). Upstream inflates into a

@@ -4,7 +4,7 @@
 // Purpose: GAMImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";

@@ -4,7 +4,7 @@
 // Purpose: Dispatch authored BCS actions to the direct engine.
 // Readiness: 100% (ported) / 99% (partial)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Ported action handlers from the ordered link table in GameScript.cpp

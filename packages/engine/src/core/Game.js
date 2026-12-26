@@ -4,7 +4,7 @@
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Game.cpp world, registry and current-area slices.

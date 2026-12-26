@@ -4,7 +4,7 @@
 // Purpose: Paperdoll body-palette assembly + BMP row-palette loader (palettes16).
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/paperdoll.js ---

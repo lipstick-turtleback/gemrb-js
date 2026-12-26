@@ -4,7 +4,7 @@
 // Purpose: The area load screen Game::LoadMap opens (progress bar, hint, picture).
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
 // Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:856–859), and

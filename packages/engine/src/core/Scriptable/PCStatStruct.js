@@ -4,7 +4,7 @@
 // Purpose: PCStatStruct implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/Scriptable/PCStatStruct.{h,cpp} (round 354, wave 2).

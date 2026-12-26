@@ -4,7 +4,7 @@
 // Purpose: GameControl implementation for game controls and interface behavior.
 // Readiness: 99% (partial)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the state slice of GemRB core/GUI/GameControl.h +

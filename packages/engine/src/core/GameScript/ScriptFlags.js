@@ -4,7 +4,7 @@
 // Purpose: BCS script flag words shared by the game script and its links.
 // Readiness: 92% (partial)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Script record constants from GemRB core/GameScript/GameScript.h.

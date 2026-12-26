@@ -4,7 +4,7 @@
 // Purpose: Pixels implementation for video and raster services.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the data shapes in GemRB core/Video/Pixels.h

@@ -3,7 +3,7 @@
 // Purpose: Effect dispatch, durations, resistance, and application order.
 // Readiness: 99% (partial)
 // Priority: wave 1; target packages/engine/src/core/OpcodeRegistry.js
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/EffectQueue.h + the queue-management/query

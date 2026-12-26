@@ -4,7 +4,7 @@
 // Purpose: SpatialMonitor implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/SpatialMonitor.{h,cpp} (round 1187).

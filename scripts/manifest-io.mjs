@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Shared load/save for the split port ledger (the single source of truth).
 //
-// The ledger is split by attention level across three files so the active work
-// list stays small:
+// The ledger is split by attention level across three files in docs/engine/ledger/
+// so the active work list stays small:
 //   port-manifest.json            — active mechanical work (partial / not-started
 //                                   port+parser files) + the index: meta, reference,
 //                                   pending queue, splitTargets.
@@ -20,9 +20,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-export const MANIFEST = join(ROOT, "port-manifest.json");
-export const UNVERIFIED = join(ROOT, "port-manifest.unverified.json");
-export const DONE = join(ROOT, "port-manifest.done.json");
+/** The ledger's three files, from the root of the repository: active work, waiting for a check, done. */
+export const LEDGER_FILES = [
+	"docs/engine/ledger/port-manifest.json",
+	"docs/engine/ledger/port-manifest.unverified.json",
+	"docs/engine/ledger/port-manifest.done.json",
+];
+export const [MANIFEST, UNVERIFIED, DONE] = LEDGER_FILES.map((file) => join(ROOT, file));
 
 const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {});
 const fmt = (o) => `${JSON.stringify(o, null, "\t")}\n`;

@@ -1519,7 +1519,7 @@
 				"IWDOpcodes.cpp:279",
 				"FXOpcodes.cpp"
 			],
-			"source": "port-manifest.json meta.census.opcodes (r863)"
+			"source": "docs/engine/ledger/port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
 			"id": "pst-var-initial-values",
@@ -1548,7 +1548,7 @@
 			"cites": [
 				"PathFinderScheduler.cpp"
 			],
-			"source": "port-manifest.json census notes (r863, r1228)"
+			"source": "docs/engine/ledger/port-manifest.json census notes (r863, r1228)"
 		},
 		{
 			"id": "e2e-repin",

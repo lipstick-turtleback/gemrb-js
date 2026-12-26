@@ -4,7 +4,7 @@
 // Purpose: BCS quest journal updates.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { JournalSection } from "../Journal.js";

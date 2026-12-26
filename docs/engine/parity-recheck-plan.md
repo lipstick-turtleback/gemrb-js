@@ -35,7 +35,7 @@ covers yet.
 | [correctness-audit.md](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) | constant **tables** vs oracle headers | every table found in a pass gets a row there     |
 | [Port status](port-status.md)                                                                                                   | Current feature gaps and priorities   | Record findings in the ledger pending queue      |
 | [mechanics-verification-checklist.md](../../packages/engine-docs/mechanics/verification/checklist.md)                           | gameplay **rules** evidence format    | reuse its evidence format for behavior pins      |
-| [port-manifest.json](../../port-manifest.json)                                                                                  | machine-readable source→target status | every pass updates it; it is the progress ledger |
+| [docs/engine/ledger/port-manifest.json](ledger/port-manifest.json)                                                              | machine-readable source→target status | every pass updates it; it is the progress ledger |
 
 ## 2. The recursion
 
@@ -180,7 +180,7 @@ lived in the since-retired `packages/sim` and `packages/core` (see
 [core absorption audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md)). Kept as the history
 of what pass 1 closed; new findings go to [found issues](found-issues.md):
 
-- **Manifest under-coverage:** `port-manifest.json` carries 60 entries while
+- **Manifest under-coverage:** `docs/engine/ledger/port-manifest.json` carries 60 entries while
   `packages/sim/src` has 48 modules + core subsystems; many landed modules have no
   entry, and status vocabulary drifted (`done` vs `ported` vs `ported-partial`).
   Pass 1 normalizes the vocabulary to the manifest's own `$comment`
@@ -202,8 +202,8 @@ of what pass 1 closed; new findings go to [found issues](found-issues.md):
 - **Constant table verdict** → a [found issues](found-issues.md) row (a
   verified-clean area gets one line; the old
   [correctness audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/correctness-audit.md) is archived).
-- **Feature-level gap** → `port-manifest.json → pending` with priority and cite.
-- **Status** → the split ledger (`port-manifest.json` active work,
+- **Feature-level gap** → `docs/engine/ledger/port-manifest.json → pending` with priority and cite.
+- **Status** → the ledger in `docs/engine/ledger/` (`port-manifest.json` active work,
   `port-manifest.unverified.json`, `port-manifest.done.json`, merged and split by
   `scripts/manifest-io.mjs`; file status + tests + round) and its `pending`
   queue; regenerate the single report (`npm run port:report` →

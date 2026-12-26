@@ -4,7 +4,7 @@
 // Purpose: BG2 character-generation voice set selection (GUICG 19).
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";

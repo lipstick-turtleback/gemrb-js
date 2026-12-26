@@ -4,7 +4,7 @@
 // Purpose: SDLSurfaceSprite2D implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/SDLVideo/SDLSurfaceSprite2D.{h,cpp}, SDL 2 branch

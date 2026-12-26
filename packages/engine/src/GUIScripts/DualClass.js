@@ -5,7 +5,7 @@
 // proficiency select (15), thief skill select (7), and the Done sequence.
 // Readiness: ported (BG2/EE wizard and thief selection)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import {

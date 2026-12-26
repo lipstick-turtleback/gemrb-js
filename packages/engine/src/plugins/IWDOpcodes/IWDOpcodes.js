@@ -4,7 +4,7 @@
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
 // Readiness: 99% (partial)
 // Priority: wave 3
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";

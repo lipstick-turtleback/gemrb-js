@@ -92,7 +92,7 @@ and the GUIScripts cannot disagree.
 **Port deviation (rule 25; HUDPACK-1).** Where `GUIW10` is installed, the port takes it at every size
 of the screen; the rest of the ladder serves an install without it. The message window of `GUIW13` is 1170 px
 wide, while the original game's is only a little wider than the action bar
-(`_original_game_screenshots_/bg2-ee`), which is `GUIW10`'s (owner directive 2026-12-23). `GUIW19` and `GUIW20`
+(`tests/pictures/originals/bg2-ee`), which is `GUIW10`'s (owner directive 2026-12-23). `GUIW19` and `GUIW20`
 were never finished by BG2:EE: the log stands away from its buttons, there are two clocks, and the Reform Party and
 death windows have buttons at x = 968 to 1238 in a window 1024 wide, out of the player's reach.
 
@@ -155,7 +155,7 @@ Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was 
 
 ## The Enhanced Editions' log style (port deviation)
 
-Owner directive 2026-12-23, measured on `_original_game_screenshots_/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
+Owner directive 2026-12-23, measured on `tests/pictures/originals/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
 14 px against the frame and takes a speaker's name colour from the clothing palette, which is often
 almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
 the look only, never what is said:

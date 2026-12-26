@@ -4,5 +4,5 @@
 // Purpose: SDLSurfaceDrawing declarations for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

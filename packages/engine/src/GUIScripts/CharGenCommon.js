@@ -4,7 +4,7 @@
 // Purpose: Shared BG2 character-generation overview window and step navigation.
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
 // Services (`svc`) stand in for the GemRB module calls the Python script makes:

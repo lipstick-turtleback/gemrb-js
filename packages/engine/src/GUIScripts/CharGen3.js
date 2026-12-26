@@ -4,7 +4,7 @@
 // Purpose: BG2 character generation after race: reset class, kit and levels, show step 3.
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";

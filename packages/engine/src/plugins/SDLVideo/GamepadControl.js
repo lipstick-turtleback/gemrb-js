@@ -4,7 +4,7 @@
 // Purpose: GamepadControl implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of plugins/SDLVideo/GamepadControl.{h,cpp} (r1337 — the former

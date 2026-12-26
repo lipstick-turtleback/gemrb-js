@@ -4,7 +4,7 @@
 // Purpose: Area spawn records and authored creature groups.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { Point } from "@gemrb-js/formats/core/Region.js";

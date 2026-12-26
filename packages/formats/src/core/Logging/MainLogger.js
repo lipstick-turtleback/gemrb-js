@@ -4,7 +4,7 @@
 // Purpose: Filterable main logger (createLogger/mainLogger) — behavioral logging port.
 // Readiness: 100% (ported)
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): moved from @grb/core logging.js into engine Logging.

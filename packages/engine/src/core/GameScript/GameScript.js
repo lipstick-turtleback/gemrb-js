@@ -4,7 +4,7 @@
 // Purpose: GameScript implementation for game script evaluation and dispatch.
 // Readiness: 99% (partial)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GemRB GameScript.cpp runtime. One GameScript per owner and script slot, with

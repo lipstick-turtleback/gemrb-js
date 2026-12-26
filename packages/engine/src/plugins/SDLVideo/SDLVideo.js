@@ -4,7 +4,7 @@
 // Purpose: SDLVideo implementation for resource or engine plugin behavior.
 // Readiness: 90% (partial)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/SDLVideo/SDLVideo.{h,cpp} (SDLVideoDriver), SDL 2 branch,

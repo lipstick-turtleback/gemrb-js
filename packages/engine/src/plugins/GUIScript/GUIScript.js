@@ -4,7 +4,7 @@
 // Purpose: GUIScript implementation for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 8, wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // The GemRB Python module's action-bar entry points, as plain functions the host GUI
@@ -1465,7 +1465,7 @@ const ICON_MARGIN = 5;
 /**
  * An item icon with the original's room around it. Port deviation (rule 25; ICONHALF-1):
  * the EE icons are up to 62 pixels wide and taller than the slot; the original scales those down
- * smoothly, measured on _original_game_screenshots_/bg2-ee, and leaves smaller ones as they are.
+ * smoothly, measured on tests/pictures/originals/bg2-ee, and leaves smaller ones as they are.
  */
 export function fitItemIcon(btn, icon) {
 	const { w, h } = btn.frame ?? {};

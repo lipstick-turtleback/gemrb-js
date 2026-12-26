@@ -362,3 +362,9 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Readers of creatures, areas, saves, windows and projectiles stay in the engine, since GemRB reads them into living objects.
   - `platform-node` stands on `formats` alone. `pathFinderWorkerFactory` replaces its `createPathFinderWorker`: it is given the module to run.
   - The gates follow imports by package name now. Four knew only relative paths and would have measured less without a word. `cites:shift` also moves lists such as `Map.js:12,40`.
+
+- **2026-12-26 · Folders at the top (step 12 of the [split](plans/package-split-plan.md); owner request).** The screenshots of the original
+  games are in [`tests/pictures/originals`](../../tests/pictures/originals/README.md), beside the engine's approved pictures, whose target
+  they are. The three `port-manifest` files are in `docs/engine/ledger`; only `scripts/manifest-io.mjs` knows their address, where five
+  scripts and tests had it before. `_blobs_`, `_refs_` and `_tmp_` keep their names, against the first plan: the owner chose `_tmp_`,
+  `_input_` and `_output_` for what is not part of the code, so an underscore now means local files that git ignores.

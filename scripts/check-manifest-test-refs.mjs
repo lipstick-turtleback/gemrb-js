@@ -48,14 +48,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEDGER_FILES } from "./manifest-io.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-/** The three manifests a record can live in; a split record is judged once. */
-export const MANIFESTS = [
-	"port-manifest.json",
-	"port-manifest.done.json",
-	"port-manifest.unverified.json",
-];
 /** A test named in a note. */
 const CLAIM = /[\w./-]+\.test\.(?:js|mjs)/gu;
 /** The same shape without the `g` flag, for boolean use (no lastIndex state). */
@@ -105,7 +100,7 @@ export const testFiles = (root = ROOT) => testsUnder(join(root, "packages"));
  */
 export function loadRecords(root = ROOT) {
 	const records = new Map();
-	for (const file of MANIFESTS) {
+	for (const file of LEDGER_FILES) {
 		const path = join(root, file);
 		if (!existsSync(path)) continue;
 		const files = JSON.parse(readFileSync(path, "utf8")).files ?? {};

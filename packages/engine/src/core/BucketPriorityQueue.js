@@ -4,7 +4,7 @@
 // Purpose: BucketPriorityQueue declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/BucketPriorityQueue.h (round 1207). The 'open

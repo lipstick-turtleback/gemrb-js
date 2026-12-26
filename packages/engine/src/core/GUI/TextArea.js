@@ -4,7 +4,7 @@
 // Purpose: TextArea implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { IE_FONT_ALIGN_RIGHT } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";

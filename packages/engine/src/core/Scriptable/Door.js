@@ -4,7 +4,7 @@
 // Purpose: Door implementation for world entities and their state.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Door.cpp / Door.h — open/close/lock state, secret doors, and the lock picks.

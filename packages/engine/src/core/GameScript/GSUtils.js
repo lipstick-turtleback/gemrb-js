@@ -4,7 +4,7 @@
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.

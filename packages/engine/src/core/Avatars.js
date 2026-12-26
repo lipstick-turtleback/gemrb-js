@@ -4,7 +4,7 @@
 // Purpose: Avatar table law — avatars.2da floor lookup, stance + animation selection.
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): the avatar-table law moved from @grb/core avatars.js

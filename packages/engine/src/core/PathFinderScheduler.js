@@ -4,7 +4,7 @@
 // Purpose: PathFinderScheduler implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";

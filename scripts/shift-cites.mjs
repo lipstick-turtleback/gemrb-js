@@ -133,7 +133,7 @@ function main(argv) {
 	const note = join(git("rev-parse", "--git-dir").trim(), "shift-cites");
 	const base = lastState(note, head);
 	const files = lines(git("diff", "--name-only", "--diff-filter=M", base, "--", "*.js", "*.mjs"));
-	const tracked = lines(git("ls-files", "*.md", "*.js", "*.mjs", "port-manifest*.json"));
+	const tracked = lines(git("ls-files", "*.md", "*.js", "*.mjs", "docs/engine/ledger/*.json"));
 	const texts = new Map(
 		tracked
 			.filter((path) => !HISTORY.test(path) && existsSync(path))

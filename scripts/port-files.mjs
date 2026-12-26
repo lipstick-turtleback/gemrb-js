@@ -216,7 +216,7 @@ for (const [target, records] of targets) {
 		`// Purpose: ${summarize(splitTargets[target]?.purpose ?? purposeFor(first.source, first.file), 120)}`,
 		`// Readiness: ${readinessLine}`,
 		`// Priority: ${[...new Set(records.map(({ file }) => `wave ${file.wave}`))].join(", ")}${alternate}`,
-		"// Ledger: port-manifest.json · docs/engine/port-files.md",
+		"// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md",
 		end,
 	].join("\n");
 	const license = /^((?:#![^\n]*\n)?\/\/ SPDX-License-Identifier:[^\n]*\n)/u.exec(body);
@@ -230,7 +230,7 @@ for (const [target, records] of targets) {
 }
 
 const lines = [
-	"<!-- Generated from port-manifest.json by npm run port:files. -->",
+	"<!-- Generated from docs/engine/ledger/port-manifest.json by npm run port:files. -->",
 	"",
 	"# GemRB file index",
 	"",

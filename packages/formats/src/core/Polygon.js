@@ -4,7 +4,7 @@
 // Purpose: Polygon implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Gem_Polygon and WallPolygon (Polygon.cpp, Polygon.h).

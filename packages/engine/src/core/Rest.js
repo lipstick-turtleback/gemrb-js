@@ -4,7 +4,7 @@
 // Purpose: Selection and targeting of spells cast during party rest.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";

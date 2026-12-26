@@ -1,4 +1,4 @@
-<!-- Generated from port-manifest.json by npm run port:files. -->
+<!-- Generated from docs/engine/ledger/port-manifest.json by npm run port:files. -->
 
 # GemRB file index
 

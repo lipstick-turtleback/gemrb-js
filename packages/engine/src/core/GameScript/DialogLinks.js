@@ -4,7 +4,7 @@
 // Purpose: BCS dialog initiation and dialog-state queries.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";

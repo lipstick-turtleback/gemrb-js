@@ -155,7 +155,7 @@ const DISABLED_SHADE_EE = new Color(0, 0, 0, 195);
 
 /**
  * Draw a disabled action button as the original EE does: its normal picture, darkened. Port deviation
- * (rule 25; ACTDIS-1), measured on _original_game_screenshots_/bg2-ee. The "disabled" frames that
+ * (rule 25; ACTDIS-1), measured on tests/pictures/originals/bg2-ee. The "disabled" frames that
  * guibtact.2da and Spellbook.py:331 name are the EE's yellow and green highlight frames.
  */
 export function shadeDisabledButton(svc, btn) {

@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LEDGER_FILES } from "./manifest-io.mjs";
 import {
 	firstDifference,
 	STATUS_STAGES,
@@ -68,13 +69,12 @@ test("a page that ends early is drift at the first missing line", () => {
 // carried `done`, so a reader could see a value on the page that no line explained. `statusVocabulary`
 // renders from the ledger and refuses a value it cannot describe.
 
-const LEDGER = ["port-manifest.json", "port-manifest.done.json", "port-manifest.unverified.json"];
 const PAGE = new URL("../docs/engine/port-status.md", import.meta.url);
 
 /** status → file count, straight from the three ledgers. */
 function ledgerStatuses() {
 	const counts = {};
-	for (const name of LEDGER) {
+	for (const name of LEDGER_FILES) {
 		const manifest = JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
 		for (const record of Object.values(manifest.files ?? {}))
 			counts[record.status] = (counts[record.status] ?? 0) + 1;

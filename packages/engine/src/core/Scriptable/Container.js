@@ -4,7 +4,7 @@
 // Purpose: Container implementation for world entities and their state.
 // Readiness: 100% (ported)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Container.cpp / Container.h — ground piles and locked containers.

@@ -4,7 +4,7 @@
 // Purpose: BCS stat, state, time, and world perception queries.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Ported stat/state/IDS/time/count trigger handlers from the ordered link table

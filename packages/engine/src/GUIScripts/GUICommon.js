@@ -112,7 +112,7 @@ export function getWindowPack({
 		// GUICommon.py:48–71 climbs 20 → 19 → 13 → 10 with the screen size.
 		// Port deviation (rule 25; HUDPACK-1, first for GUIW13 by owner directive 2026-12-23): GUIW10
 		// is taken at every size where it is installed. It is the look of the original game
-		// (_original_game_screenshots_/bg2-ee), and the only pack BG2:EE finished: in GUIW19 and
+		// (tests/pictures/originals/bg2-ee), and the only pack BG2:EE finished: in GUIW19 and
 		// GUIW20 the log stands away from its buttons, a second clock shows, and buttons of the
 		// Reform Party and death windows lie outside their window.
 		if (hasChu("GUIW10")) return "GUIW10";

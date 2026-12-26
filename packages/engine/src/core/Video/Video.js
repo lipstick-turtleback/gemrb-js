@@ -4,7 +4,7 @@
 // Purpose: Video implementation for video and raster services.
 // Readiness: 100% (ported)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the buffer-management slice of GemRB core/Video/Video.h

@@ -4,7 +4,7 @@
 // Purpose: Dialog continue/end button window (GUIW 9) and the death window (GUIW 17).
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BitOp } from "@gemrb-js/formats/core/globals.js";

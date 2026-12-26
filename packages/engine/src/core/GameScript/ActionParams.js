@@ -4,7 +4,7 @@
 // Purpose: Action parameter decoding for authored BCS actions.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Upstream Action/Trigger store the string parameter three ways in a union

@@ -4,7 +4,7 @@
 // Purpose: INI-driven area spawn scripts and creature placement.
 // Readiness: 100% (verified)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/IniSpawn.h + IniSpawn.cpp. INI-driven area spawning:

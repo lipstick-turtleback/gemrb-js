@@ -45,7 +45,7 @@ GemRB checkout and shows the file's purpose, readiness, and priority wave.
 Lower waves represent earlier dependencies. Named queue items have their
 own P1–P3 priority in [port status](port-status.md).
 
-Update `port-manifest.json` to change readiness, wave, or a purpose summary.
+Update `docs/engine/ledger/port-manifest.json` to change readiness, wave, or a purpose summary.
 Use `portPercent` for a reviewed estimate from 1 to 99 on a partial file.
 Zero and 100 follow the file status. `null` identifies a partial whose
 percentage has yet to be assessed. A comment-only placeholder provides a

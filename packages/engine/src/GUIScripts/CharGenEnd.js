@@ -4,7 +4,7 @@
 // Purpose: BG2 character-generation finish: stats, abilities, gold, identity, game entry.
 // Readiness: partial
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
 // GemRB module calls arrive as `svc` seams (see CharGenCommon.js). Those this

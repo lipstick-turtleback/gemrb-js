@@ -4,7 +4,7 @@
 // Purpose: SPLImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // The byte-level decode lives in @grb/core parseSpl; this module maps the parsed

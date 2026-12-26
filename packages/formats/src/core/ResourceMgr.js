@@ -3,7 +3,7 @@
 // Purpose: Resource-loader contracts for the manager singletons; concrete decode lives in the engine's own importer plugins…
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the GemRB resource-loader contracts (round 318, wave 1):
