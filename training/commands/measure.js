@@ -1,7 +1,7 @@
 /** `npm run measure`: how good is the network? README.md says what the numbers and the pictures mean. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { resolve } from "node:path";
-import { findShadow } from "../../apps/game/icon-shadow.js";
+import { findShadow } from "@gemrb-js/shadow-finder";
 import { openGame, readItems, readSpellsAndSigns } from "../examples/collect-icons.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";

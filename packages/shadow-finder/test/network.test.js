@@ -1,9 +1,8 @@
-// The shadow finder of apps/game/shadow-network.js (rendering.md § Soft shadows).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// The network: its numbers, what it sees, and what it marks.
+// SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createFinder, markShadow, readFinder, seen } from "./shadow-network.js";
+import { markShadow, readFinder, seen } from "@gemrb-js/shadow-finder/network";
 
 const NUMBERS = 51_953;
 const halves = (values) => new Uint16Array(globalThis.Float16Array.from(values).buffer).buffer;
@@ -37,25 +36,4 @@ test("an answer over a half marks a pixel, and never one that is not there, for 
 	};
 	assert.equal(count(1), 64);
 	assert.equal(count(-1), 0);
-});
-
-test("the worker answers once it has the numbers, and says so when it cannot get them", async () => {
-	const rgba = new Uint8Array(8 * 8 * 4).fill(255);
-	const lines = [];
-	const find = createFinder(
-		async () => new ArrayBuffer(NUMBERS * 2),
-		(line) => lines.push(line),
-	);
-	const finish = find(rgba, 8, 8);
-	assert.equal(finish(), null);
-	await new Promise(setImmediate);
-	assert.equal(finish().length, 64);
-	const broken = createFinder(
-		() => Promise.reject(new Error("404")),
-		(line) => lines.push(line),
-	)(rgba, 8, 8);
-	await new Promise(setImmediate);
-	assert.equal(broken(), undefined);
-	assert.equal(lines.length, 1);
-	assert.match(lines[0], /finds shadows cannot run.*404/);
 });

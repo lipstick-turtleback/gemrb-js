@@ -395,8 +395,7 @@ Three ways find it, by the kind of picture:
 
 - **The figure's** shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`).
 - **An icon's** shadow, up to 72 pixels wide and high, is found by [a small network of our own](#the-shadow-finder).
-- **Larger pictures**, and all of them where the network cannot run, go by rules (`findShadow`). An item's shadow is most often the item itself, moved to the right and down by up to 14 pixels and filled with one dark color. So
-  the rules try each distance. Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow. Then the result is checked: nearly one color, not more than twice the item, no crumbs left.
+- **Larger pictures**, and all of them where the network cannot run, go by [rules](../../../../packages/shadow-finder/docs/how-it-works.md#the-rules).
 
 Also:
 
@@ -409,56 +408,12 @@ Also:
 
 ### The shadow finder
 
-The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
-It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is.
+The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26).
+Network and rules are the package [`@gemrb-js/shadow-finder`](../../../../packages/shadow-finder/README.md); [how it works](../../../../packages/shadow-finder/docs/how-it-works.md) is there, with how often it is right.
 
-**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`training/examples/make-example.js`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
-lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
-no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
-
-- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in `_blobs_/`. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
-  or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
-- **Things drawn by the script** (owner request 2026-12-26). One example in five is drawn: cords, chains, spiders, harps, bows, black handles, dark round frames, coils of rope, handfuls of small
-  pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
-  place tells the two apart. The games have few of them, and the network got them wrong most.
-- **Shadows to the left.** One in fifteen falls to the left, as on three crystals of the game.
-- **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`training/learning/average.js`).
-  It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
-
-**Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`training/learning/pace.js`), and one can stop at any time and lose little.
-
-**Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
-first 50 of each kind and 46 that were hard before (`training/reports/hard-icons.js`). It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
-
-**The training is a project of its own**, [`training/`](../../../../training/README.md), with its commands and the list of networks so far. Anyone with the game can train further. The examples are made from the game's art, so they stay out of git. The numbers
-of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`).
-
-After a night and two hours of training on an Apple M4, 600 made-up examples from items it never learned from:
-
-| Things           | Shadow left, network | rules | Thing lost, network | rules |
-| ---------------- | -------------------- | ----- | ------------------- | ----- |
-| all              | 1.7%                 | 16.4% | 0.4%                | 7.4%  |
-| bright           | 0.8%                 | 11.3% | 0.2%                | 3.5%  |
-| dark             | 2.2%                 | 16.6% | 0.7%                | 9.3%  |
-| nearly black     | 2.6%                 | 25.7% | 0.5%                | 12.4% |
-| without a shadow | –                    | –     | 0.0%                | 6.4%  |
-| drawn            | 6.5%                 | 43.0% | 0.7%                | 4.3%  |
-| to the left      | 5.1%                 | 55.5% | 0.5%                | 7.3%  |
-
-All pictures of one item are either learned from or kept for the test. The last two rows are apart, not a part of "all".
-
-**Its answer is checked** before it is used (`plausible`), since some mistakes can be told:
-
-- A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
-- Six or more touching pixels that are lighter and clearly more colorful than the shadow, and touch the thing, belong to it: a shadow has one color. So a bow gets its brown string back, an axe the middle of its handle, flails their chains. The gray rim of a
-  shadow stays shadow, and so does a brown one, which touches nothing but the shadow. On 900 made-up examples the rule was never wrong.
-- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 5 are still marked, some of them rightly.
-- A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
-- Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
-
-Of 1,931 different icons 1,396 get a new shadow. Still wrong: two lyres with fewer strings, a necklace with a cut cord, a blue eye with a part of its shadow, and a few specks beside a lamp.
-
-`npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm --prefix training run compare` what a new network changes; look at both after any change.
+- It works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is. The page checks the answer (`plausible`) and remembers it.
+- [The training](../../../../training/README.md) is a project of its own. Anyone with the game can train further.
+- `npm run icons:shadows -- --finder packages/shadow-finder/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm --prefix training run compare` what a new network changes. Look at both after any change.
 
 ### A thread of its own
 

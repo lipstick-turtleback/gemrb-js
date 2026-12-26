@@ -2,7 +2,7 @@
  * The examples that the shadow finder learns from: pictures of items with a painted shadow, each with the right answer for every pixel.
  * Nobody marked the shadows of the games' icons by hand, so the answers are made:
  *
- *   1. Take a bright icon of the game. On a bright thing the rules of apps/game/icon-shadow.js find the black shadow well.
+ *   1. Take a bright icon of the game. On a bright thing the rules of packages/shadow-finder find the black shadow well.
  *   2. Cut that shadow off. What is left is the thing alone. One that falls into more parts lost some of itself and is not used
  *      (choose-icons.js).
  *   3. Move the thing, mirror it, give it other colors and most often darken it, some to nearly black (recolor-icon.js).

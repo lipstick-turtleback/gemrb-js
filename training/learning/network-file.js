@@ -1,9 +1,9 @@
-/** Reads and writes a network: `{ widths, layers }`, as the game reads it (apps/game/shadow-network.js). */
+/** Reads and writes a network: `{ widths, layers }`, as the game reads it (packages/shadow-finder/src/network.js). */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { readFinder } from "../../apps/game/shadow-network.js";
+import { readFinder } from "@gemrb-js/shadow-finder/network";
 import { IN_GAME, shown } from "../settings.js";
 
 export async function readNetwork(path) {

@@ -422,6 +422,7 @@ packages/engine          faithful GemRB port (src/core + src/plugins mirror GemR
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
 packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
+packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
 packages/upscalers       enlarges pictures: xBR and two small networks; MIT, knows nothing of the engine
 packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
 packages/platform-node   Node adapters (filesystem, compression)

@@ -30,6 +30,7 @@ export const MAY_USE = {
 	"platform-node": ["engine"],
 	"platform-web": ["engine", "sdl"],
 	"screen-filters": [],
+	"shadow-finder": ["upscalers"],
 	sdl: [],
 	upscalers: [],
 	"test-kit": [],

@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
+import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { SIZES } from "../apps/game/shadow-network.js";
 import { DEFAULT_GAME_ROOT, parseArgs } from "../tools/chu-harness.mjs";
 
 const PROJECT = resolve(import.meta.dirname, "..");
 /** All that the commands write: made from the games' art, so not in git. */
 export const OUTPUT = resolve(import.meta.dirname, "output");
 /** The finished network, which the game uses. */
-export const IN_GAME = resolve(PROJECT, "apps/game/networks/shadow-finder.bin");
+export const IN_GAME = resolve(PROJECT, "packages/shadow-finder/networks/shadow-finder.bin");
 export const FIRST_GAME = resolve(PROJECT, DEFAULT_GAME_ROOT);
 /**
  * More games to learn from, painted in the same style, each in a folder of its own. Others need a look first: do the rules find their

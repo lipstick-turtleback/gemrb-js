@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { markShadow, readFinder, SIZES } from "../../apps/game/shadow-network.js";
+import { markShadow, readFinder, SIZES } from "@gemrb-js/shadow-finder/network";
 import { shareOf } from "../learning/average.js";
 import { growNetwork } from "../learning/grow-network.js";
 import { chooseStart, packNetwork, readNetwork, writeNetwork } from "../learning/network-file.js";

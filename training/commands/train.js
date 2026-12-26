@@ -1,7 +1,7 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { spawn } from "node:child_process";
-import { SIZES } from "../../apps/game/shadow-network.js";
+import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
 import { growNetwork } from "../learning/grow-network.js";
 import { chooseStart, packNetwork, readNetwork, writeNetwork } from "../learning/network-file.js";

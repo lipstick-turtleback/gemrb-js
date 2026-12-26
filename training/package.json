@@ -12,6 +12,7 @@
 		"examples": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label examples --limit 4G -- node --max-old-space-size=1024 commands/examples.js"
 	},
 	"devDependencies": {
+		"@gemrb-js/shadow-finder": "file:../packages/shadow-finder",
 		"@gemrb-js/test-kit": "file:../packages/test-kit",
 		"@tensorflow/tfjs": "4.22.0"
 	}

@@ -6,8 +6,9 @@
  * right answer that both marked; 1 is perfect. A better network is saved at once.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+import { CHANNELS, seen } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
-import { CHANNELS, seen } from "../../apps/game/shadow-network.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";

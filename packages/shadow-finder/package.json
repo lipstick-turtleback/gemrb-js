@@ -1,0 +1,24 @@
+{
+	"name": "@gemrb-js/shadow-finder",
+	"version": "1.0.0",
+	"description": "Finds the shadow that is painted into an icon, by a small neural network and by rules, so that it can be taken out or drawn anew",
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"test": "gemrb-test --project shadow-finder --only",
+		"demo": "esbuild demo/demo.js --bundle --format=esm --outdir=dist --servedir=. --serve=127.0.0.1:8102"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./network": "./src/network.js",
+		"./networks/*": "./networks/*"
+	},
+	"sideEffects": false,
+	"dependencies": {
+		"@gemrb-js/upscalers": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*",
+		"esbuild": "^0.28.2"
+	}
+}

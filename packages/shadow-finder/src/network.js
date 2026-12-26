@@ -1,7 +1,7 @@
-// Which pixels of an item's picture are its painted shadow, by a small network of our own (owner request 2026-12-26;
-// docs/engine/mechanics/presentation/rendering.md § Soft shadows). The project in training/ teaches it and writes its numbers. It runs on the
-// processor, in the worker: one picture takes some milliseconds.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Which pixels of an icon are its painted shadow, by a small network that a project in this repository teaches (training/). It runs on
+// the processor: one icon takes some milliseconds.
+// SPDX-License-Identifier: MIT
+
 import { fromHalf } from "@gemrb-js/upscalers/half-float";
 
 /** What it sees of each pixel. */
@@ -164,22 +164,3 @@ export function askFinder({ widths, layers }, rgba, w, h) {
 /** 1 for each pixel that is rather shadow. */
 export const marksOf = (answers) => Uint8Array.from(answers, (answer) => (answer > 0 ? 1 : 0));
 export const markShadow = (finder, rgba, w, h) => marksOf(askFinder(finder, rgba, w, h));
-
-/**
- * For the worker: finds the shadows of pictures, one after the other.
- * @param {() => Promise<ArrayBuffer>} load gives the numbers, once
- * @param {(why: string) => void} log
- * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} null: later; undefined: it cannot run
- */
-export function createFinder(load, log) {
-	let finder = null;
-	load()
-		.then((file) => {
-			finder = readFinder(file);
-		})
-		.catch((error) => {
-			finder = undefined;
-			log(`the network that finds shadows cannot run, so the rules do it: ${error.message}`);
-		});
-	return (rgba, w, h) => () => finder && markShadow(finder, rgba, w, h);
-}

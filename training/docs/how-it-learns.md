@@ -1,0 +1,21 @@
+# How the shadow finder learns
+
+**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`examples/make-example.js`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
+lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
+no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
+
+- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in the folder of the games. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
+  or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
+- **Things drawn by the script** (owner request 2026-12-26). One example in five is drawn: cords, chains, spiders, harps, bows, black handles, dark round frames, coils of rope, handfuls of small
+  pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
+  place tells the two apart. The games have few of them, and the network got them wrong most.
+- **Shadows to the left.** One in fifteen falls to the left, as on three crystals of the game.
+- **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`learning/average.js`).
+  It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
+
+**Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`learning/pace.js`), and one can stop at any time and lose little.
+
+**Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
+first 50 of each kind and 46 that were hard before (`reports/hard-icons.js`). It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
+
+The examples are made from the game's art, so they stay out of git. The numbers of the network have no picture in them.

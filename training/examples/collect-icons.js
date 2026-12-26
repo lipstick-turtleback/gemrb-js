@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { findShadow } from "../../apps/game/icon-shadow.js";
+import { findShadow } from "@gemrb-js/shadow-finder";
 import { openHarness } from "../../tools/chu-harness.mjs";
 import { itemIcons, slotSigns, spellIcons } from "../../tools/icon-shadow-sheet.mjs";
 import { FIRST_GAME, MORE_GAMES } from "../settings.js";

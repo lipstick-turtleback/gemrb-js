@@ -1,9 +1,9 @@
 // The worker that enlarges pictures (docs/engine/mechanics/presentation/rendering.md § A thread of its own).
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { createShadowFinder } from "@gemrb-js/shadow-finder";
 import { createUpscaler, realEsrgan } from "@gemrb-js/upscalers";
 import { createFrameBudget } from "./frame-budget.js";
 import { createScaleHost } from "./scale-host.js";
-import { createFinder } from "./shadow-network.js";
 import { diskStats } from "./twin-store.js";
 import { createWindowScale } from "./window-scale.js";
 
@@ -41,7 +41,7 @@ const host = createScaleHost(
 				better: better(log),
 				smooth: true,
 			}),
-		shadows: (log) => createFinder(() => loadNumbers("shadow-finder"), log),
+		shadows: (log) => createShadowFinder({ load: () => loadNumbers("shadow-finder"), log }).start,
 	},
 	(message, give) => self.postMessage(message, give),
 );

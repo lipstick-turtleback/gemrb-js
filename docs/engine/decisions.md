@@ -571,3 +571,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   `package.json` and refuses a file under the GPL in such a package. So the filter CRT · Aperture, which is under the GPL, stays with the page. The published page as a whole remains GPL.
 - **2026-12-26: the upscalers are a package.** [`@gemrb-js/upscalers`](../../packages/upscalers/README.md), MIT. `doubler.js` is now `upscaler.js`, and a network is an object that says its size and reach and how it starts, so another one needs no change
   elsewhere. Our xBR was written from the published rules, so nothing of the usual GPL code is in it. The site serves the numbers at the same addresses as before (`SITE_EXTRAS`).
+- **2026-12-26: the shadow finder is a package.** [`@gemrb-js/shadow-finder`](../../packages/shadow-finder/README.md), MIT, with the network, its numbers, the rules and the check of its answer. Drawing the soft shadow stays with the finer pictures. The numbers were taught
+  by the owner's own project and are MIT now as well. The training uses the package and nothing of the page.

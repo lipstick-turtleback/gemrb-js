@@ -15,10 +15,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { getPaperdollImages, parseBamSync, parseMosSync, SClassID } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { findShadow } from "@gemrb-js/shadow-finder";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { toRGBA } from "../apps/game/fine-frames.js";
-import { findShadow } from "../apps/game/icon-shadow.js";
 import { figures } from "../apps/game/prepare-figures.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
 import { openFinder } from "./open-finder.mjs";
@@ -266,7 +266,7 @@ async function main() {
 	await mkdir(out, { recursive: true });
 	const { engine } = await openHarness(args.root ? { root: args.root } : {});
 	const find = await openFinder(
-		resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin"),
+		resolve(import.meta.dirname, "../packages/shadow-finder/networks/shadow-finder.bin"),
 	);
 	const pictures = (args.pictures ?? PICTURES)
 		.split(",")

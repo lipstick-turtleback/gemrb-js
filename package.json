@@ -92,6 +92,7 @@
 		"@gemrb-js/game": "*",
 		"@gemrb-js/platform-node": "*",
 		"@gemrb-js/sdl": "*",
+		"@gemrb-js/shadow-finder": "*",
 		"@gemrb-js/test-kit": "*",
 		"esbuild": "^0.28.2",
 		"playwright": "^1.65.1",

@@ -81,7 +81,7 @@ export const SITE_EXTRAS = new Map([
 		"packages/upscalers/networks/real-esrgan-general-x4v3.bin",
 	],
 	["networks/LICENSE.txt", "packages/upscalers/networks/LICENSE.txt"],
-	["networks/shadow-finder.bin", "apps/game/networks/shadow-finder.bin"],
+	["networks/shadow-finder.bin", "packages/shadow-finder/networks/shadow-finder.bin"],
 ]);
 
 /** A new worker and cache for any change to the page, its bundle or the worker itself. */

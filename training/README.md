@@ -1,7 +1,7 @@
 # Training the shadow finder
 
-A project of its own inside GemRB.js. It teaches the small network that finds the painted shadow on an icon, from the games' own icons. The game does not need it: it only uses the finished network, `apps/game/networks/shadow-finder.bin`.
-How the network works and what it learns from: [The shadow finder](../docs/engine/mechanics/presentation/rendering.md#the-shadow-finder).
+A project of its own inside GemRB.js. It teaches the small network that finds the painted shadow on an icon, from the games' own icons. The game does not need it: it only uses the finished network, `packages/shadow-finder/networks/shadow-finder.bin`.
+[How it learns](docs/how-it-learns.md) is here; [how the network works](../packages/shadow-finder/docs/how-it-works.md) is in the package of the shadow finder.
 
 ## Train
 
@@ -65,13 +65,13 @@ game's code for shadows, so what is measured here is what the game shows.
 ## Into the game
 
 1. Run `measure` and `compare`, and look at the pictures.
-2. If the network is better, copy its `shadow-finder.bin` over `apps/game/networks/shadow-finder.bin`.
+2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`apps/game/twin-store.js`), or players go on seeing the icons their browser has kept.
 4. Write its marks into the table below.
 
 ## The sizes
 
-`SIZES` in `apps/game/shadow-network.js` has them. The numbers in the second column are the values kept for a pixel, at the picture's own size, at half of it, at a quarter and at an eighth.
+`SIZES` in `packages/shadow-finder/src/network.js` has them. The numbers in the second column are the values kept for a pixel, at the picture's own size, at half of it, at a quarter and at an eighth.
 
 | Size   | Values          | Numbers | An icon takes |
 | ------ | --------------- | ------- | ------------- |
@@ -84,7 +84,7 @@ icons it learned from as on others (1.9% and 1.8% of the shadow left), so its si
 
 ## The networks so far
 
-They hold only numbers, no pictures, and are GPL-2.0-or-later like the rest.
+They hold only numbers, no pictures, and are under the MIT license, as the package they go into.
 
 | Size   | Trained                                       | Shadow left | Thing lost | In the game      |
 | ------ | --------------------------------------------- | ----------- | ---------- | ---------------- |

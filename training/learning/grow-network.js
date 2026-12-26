@@ -1,6 +1,6 @@
 /** Makes a network larger without losing what it has learned. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { CHANNELS } from "../../apps/game/shadow-network.js";
+import { CHANNELS } from "@gemrb-js/shadow-finder/network";
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
@@ -44,7 +44,7 @@ function growLayer({ weights, bias }, old, { gets, gives }, chance) {
 /**
  * The same network with more values in its layers. At first it gives the same answers.
  * @param {{widths: number[], layers: object[]}} network
- * @param {number[]} widths one of `SIZES` (apps/game/shadow-network.js)
+ * @param {number[]} widths one of `SIZES` (packages/shadow-finder/src/network.js)
  */
 export function growNetwork(network, widths, chance = Math.random) {
 	if (network.widths.some((width, i) => width > widths[i]))

@@ -5215,7 +5215,7 @@
 		{
 			"id": "host-prepared-pictures",
 			"source": "Browser host preparation and viewer of enlarged pictures",
-			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + apps/game/shadow-network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + packages/shadow-finder/src/network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
 			"status": "verified",
 			"notes": "INKSHADOW-1, SHADOWCUT-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps. Icons and equipment may be made by a larger network, and have smooth edges. A small network finds the shadows of icons.",
 			"tests": [
@@ -5225,7 +5225,7 @@
 				"apps/game/picture-shelf.test.js",
 				"packages/upscalers/test/real-esrgan.test.js",
 				"packages/upscalers/test/smooth-edge.test.js",
-				"apps/game/shadow-network.test.js",
+				"packages/shadow-finder/test/network.test.js",
 				"training/tests/examples.test.js",
 				"apps/game/twin-store.test.js"
 			]
