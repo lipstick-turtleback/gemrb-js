@@ -89,6 +89,7 @@
 		"@biomejs/biome": "^2.3.0",
 		"@gemrb-js/cli": "*",
 		"@gemrb-js/engine": "*",
+		"@gemrb-js/finer-pictures": "*",
 		"@gemrb-js/game": "*",
 		"@gemrb-js/platform-node": "*",
 		"@gemrb-js/sdl": "*",

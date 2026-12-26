@@ -184,7 +184,7 @@ The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
 (`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
-The browser page adds the [creature glow](../presentation/rendering.md#creature-edges) while Tab is held.
+The browser page adds the [creature glow](../../../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow) while Tab is held.
 Edge scrolling works at 5 pixels from the edge (`InterfaceConfig.h:79`, `GameControl.cpp:1667–1714`).
 The step per frame comes from the frame cap, which the host states as `CapFPS`
 (`Interface.cpp:996–1013`): 14 pixels at 60 frames and the default speed.

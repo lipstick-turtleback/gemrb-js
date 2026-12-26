@@ -14,12 +14,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { getPaperdollImages, parseBamSync, parseMosSync, SClassID } from "@gemrb-js/engine";
+import { figures, toRGBA } from "@gemrb-js/finer-pictures";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { build } from "esbuild";
 import { chromium } from "playwright";
-import { toRGBA } from "../apps/game/fine-frames.js";
-import { figures } from "../apps/game/prepare-figures.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
 import { openFinder } from "./open-finder.mjs";
 
@@ -87,7 +86,7 @@ function readPicture(engine, name, find) {
 /** What runs in the page. */
 const PAGE = `
 import { createUpscaler, isOpaque, join, opacity, realEsrgan, shrink, spread } from "@gemrb-js/upscalers";
-import { asShown } from "./prepare-dialog.js";
+import { asShown } from "@gemrb-js/finer-pictures";
 window.asShown = asShown;
 const [TILE, EDGE] = [256, 16];
 const later = () => new Promise((done) => setTimeout(done));

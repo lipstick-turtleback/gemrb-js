@@ -1,5 +1,5 @@
 // The files behind the effects and sounds a fight is likely to need: spells ready to cast, shots, blows and cries
-// (docs/engine/mechanics/presentation/rendering.md § First blows).
+// (apps/game/docs/how-it-works.md § First blows).
 // Pictures go to the engine's store of them, where the first use looks. Of sounds only the bytes are read, into the
 // page's bounded read cache: the engine keeps 40 sounds at a time, and these would push out what is playing.
 // SPDX-License-Identifier: GPL-2.0-or-later

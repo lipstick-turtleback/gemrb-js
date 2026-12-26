@@ -221,24 +221,24 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-23 · Round 130 · The game no longer stops for 20 seconds after it opens (HTTPLOCK-1).** [Platform](platform-interface.md)
   - After loading, the page copies the archives into the browser in the background. Chromium lets one request at a time use a cache entry and makes the next wait up to 20 seconds. A synchronous read of the archive being copied blocked the page that the copy needed to finish. Seen in the beholder den, with the server's request log: 20.0 s without a request, then `SFXSound.bif`.
   - Asynchronous reads now use `cache: "no-store"`. Nothing is lost: the server sends no validators, so Chromium fetched the files anew each time anyway. A folder opened with the picker does not use HTTP and was not affected.
-- **2026-12-23 · Round 131 · Soft edges and a glow for creatures; shadows let the ground through (SHADOW-1, CFGBAG-1).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-23 · Round 131 · Soft edges and a glow for creatures; shadows let the ground through (SHADOW-1, CFGBAG-1).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - Both are switches of the page and off at first, like sharp text (owner request). The page wraps the one method that draws a creature, and the drawing layer does the rest in its shader, so the ported engine and driver stay as they are (rules 13 and 23).
   - The Enhanced Editions always draw half transparent shadows. They have no switch, and the screenshots of the original show it.
   - Options are read from `CFGCache`, as upstream does. A test must not supply a name that only the test knows.
-- **2026-12-23 · Soft edges redone, a glow that fades, and a switch for the foot circles (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-23 · Soft edges redone, a glow that fades, and a switch for the foot circles (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - A close comparison of one held frame showed that round 131's soft edges did little at one pixel per texel and made things worse with **Sharp text** on: the shadow turned blocky and slopes got their steps back, because the shader skipped the smoothing that mode has. The new one follows the outline instead of the texels.
   - Round 131's glow was the flat shape moved one pixel to four sides, a hard rim. A light has to reach past the creature's own picture, and the driver's scratch buffer is only cleared under that picture. So the glow is a sprite of its own, and walls hide it like any other.
   - The circles also say who is selected. With them off, the glow does: it is dimmer for members who are not.
-- **2026-12-23 · Creatures at twice the size, made once and kept (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Plan](plans/retina-plan.md)
+- **2026-12-23 · Creatures at twice the size, made once and kept (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow) · [Plan](plans/retina-plan.md)
   - The owner asked for FSR or DLSS, then for the page's neural filter, since each frame is only made once. A web page cannot use DLSS.
   - xBR, FSR 1.0, NNEDI3 and 5xBRZ drew the same held moments, compared at 200% zoom. FSR put black specks on robes and made staffs glitter. 5xBRZ stayed blocky. NNEDI3 had the most natural shading, xBR the straightest outline. So NNEDI3 gives the colors and xBR the outline.
   - It is always used with **Soft edges** and **Sharp text**. A choice of methods was considered and dropped by the owner.
   - xBR is written anew from its published rules, since the usual xBRZ code is under the GPL 3 alone. NNEDI3 was already shipped by owner decision (2026-12-19).
-- **2026-12-23 · Smooth circles and outlines, on the switch for sharp text (owner request).** [Fine circles and outlines](mechanics/presentation/rendering.md#fine-circles-and-outlines) · [Plan](plans/retina-plan.md)
+- **2026-12-23 · Smooth circles and outlines, on the switch for sharp text (owner request).** [Fine circles and outlines](../../packages/finer-pictures/docs/how-it-works.md#fine-circles-and-outlines) · [Plan](plans/retina-plan.md)
   - One switch covers letters, circles, target marks and highlighted doors, chests and items. All of them need the denser picture and all get truly sharper, unlike the artwork. It is called **Sharp text and lines** now; the saved setting keeps its name.
   - The page replaces two driver calls on its own video object, so the port of the driver stays literal (AGENTS.md rules 13 and 23).
   - Rain, map debug lines and window frames are not changed.
-- **2026-12-23 · A thin dark outline around creatures, as a switch (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-23 · A thin dark outline around creatures, as a switch (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - The owner asked for a line about 2 pixels wide, dark, antialiased and half transparent on both sides, to hide the border between the drawn frame and the world.
   - Two real pixels (one of the game's) was compared with twice that and with a softer line. Twice as wide looked like a cartoon and closed small gaps; the softer one was hard to see on dark ground.
   - It is off at first, since it changes the look of the original art.
@@ -289,7 +289,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Upstream's default of 64 pixels a frame lies outside the range of its own options slider. The port takes 20, the slider step closest to the original's 36 pixels at 30 frames, and the slider still reaches 50.
   - The owner asked for a speed by real time that grows while the key is held. Upstream's vector stays; only the distance taken from it in a frame depends on the clock (KEYSCROLL-3). Edge scrolling and the world map keep upstream's steps.
   - The port had seeded 64 into the settings before any file was read, which overrode every stored choice. The seed is gone.
-- **2026-12-24 · New first settings, and the glow on Tab (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-24 · New first settings, and the glow on Tab (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - A visitor who chose nothing starts with FSR and the creature outline. Sharp text and lines, soft edges, glow and foot circles are off, music and effects are at 50%. This replaces the choice of 2026-12-23. Choices made earlier stay.
   - Holding Tab shows the glow with its switch off. The page reads the engine's own held state (`GameControl.tabReveal`), so the key, the outlines of doors and containers and the names over heads begin and end together.
 - **2026-12-24 · More first settings, and hidden options one can read (owner request).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page) · [hidden options](mechanics/interface/options-window.md#hidden-options-hiddenopt-1)
@@ -315,17 +315,17 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Three of the four are upstream's own. Its tables and packs were chosen for the classic art, and the Enhanced Edition reused the same frame numbers for other pictures. The numbers used here were measured on the original's screenshots, not chosen by eye.
   - One pack for every size replaces the ladder: a larger screen shows more of the world, the bars stay as they are.
   - The scaler sits in `Button.setPicture`, where upstream divides, so portraits and save pictures gain too. Only item icons get the extra margin.
-- **2026-12-24 · Filters work on the game's own pixels; letters and lines go over them (owner request; FILTERPIX-1).** [How](mechanics/presentation/rendering.md#host-post-processing-shader-chain)
+- **2026-12-24 · Filters work on the game's own pixels; letters and lines go over them (owner request; FILTERPIX-1).** [How](../../apps/game/docs/how-it-works.md#filters)
   - The other way round, shrinking sharp letters into the small picture, would throw their detail away. Which pixels are detail is read from the picture itself, so the engine need not say what it draws.
   - CRT-Guest went at the owner's wish, adaptive sharpen because FSR does the same better in a tenth of the time. NNEDI3 stayed, since a twelfth of the time makes it playable.
-- **2026-12-24 · Sharp text and finer creatures are two switches, and both work at once (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges) · [density](mechanics/runtime/sdl-compatibility.md#pixel-density)
+- **2026-12-24 · Sharp text and finer creatures are two switches, and both work at once (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow) · [density](mechanics/runtime/sdl-compatibility.md#pixel-density)
   - Letters are always drawn at both sizes now. That costs a few megabytes with the switch off, and saves the restart.
 - **2026-12-24 · A stored setting nobody chose may be put right once (ZOOMLOCK-1).** [First settings](mechanics/interface/options-window.md#the-first-settings-of-the-page)
   - The stored text carries a version. A lock that was really wanted has to be set once more, which is the smaller harm.
-- **2026-12-24 · Film grain is a layer of the page, not a filter pass (owner request).** [How](mechanics/presentation/rendering.md#film-grain)
+- **2026-12-24 · Film grain is a layer of the page, not a filter pass (owner request).** [How](../../apps/game/docs/how-it-works.md#film-grain)
   - A pass would need a chain even with the filter off, and would redraw pictures that have not changed.
 - **2026-12-24 · First settings: the CRT aperture grille, sharp text and film grain (owner).** They replace FSR, plain text and no grain. Whoever has chosen something keeps it; the volumes stay at 50%.
-- **2026-12-24 · Two better filters from outside libretro (owner request).** [How, and the measurements](mechanics/presentation/rendering.md#host-post-processing-shader-chain). Tried on the real picture: Snapdragon GSR 1 (BSD-3-Clause) and Anime4K's two smallest networks for 3D graphics (MIT). Read about and not tried: CuNNy (LGPL-3.0) and ArtCNN, both made for video.
+- **2026-12-24 · Two better filters from outside libretro (owner request).** [How, and the measurements](../../apps/game/docs/how-it-works.md#filters). Tried on the real picture: Snapdragon GSR 1 (BSD-3-Clause) and Anime4K's two smallest networks for 3D graphics (MIT). Read about and not tried: CuNNy (LGPL-3.0) and ArtCNN, both made for video.
   - GSR came in as the quickest filter with clean edges. The plain network came in as the closest to the truth in all seven pictures measured; its anti-aliasing variant is softer than the original and stayed out.
   - NNEDI3 left the menu, being slower and a little further from the truth. It still enlarges creature frames. Whoever had chosen it starts with the first filter again, and the log says so.
   - The measurement runs beside the game and did not see that the menu's own path dropped a pass's `float`. A test now holds every pass to its registry entry.
@@ -333,11 +333,11 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - The openings are constants measured in the art. The controls' own sizes could not serve: one is as large as the ornament around its frame.
   - One pixel stays dark between picture and frame (owner request): filled to the very edge, portraits looked as if they ran over their frames.
   - The picture is cut rather than stretched, so faces keep their proportions. This replaces the first way of RECPORTRAIT-1, which only chose the better of the two files.
-- **2026-12-24 · Window art at twice its size, by a network, once (owner request).** [How, and what was compared](mechanics/presentation/rendering.md#window-art).
+- **2026-12-24 · Window art at twice its size, by a network, once (owner request).** [How, and what was compared](../../packages/finer-pictures/docs/how-it-works.md#window-art).
   - It has its own switch, on at first: it costs no time once a window is open, and the game can be played while it works.
   - The networks trained on photos lost to those trained on drawings, against expectation: they stay soft, and a whole window needs over a gigabyte of graphics memory.
   - Twins are found by their content, not by the sprite, because each opening of a window decodes its art again.
-- **2026-12-24 · Creature frames use the window art's network; NNEDI3 is gone (owner's idea).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-24 · Creature frames use the window art's network; NNEDI3 is gone (owner's idea).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - On 180 real frames both are equally close to the truth and equally fast. Anime4K CNN L keeps more of the detail: skin, claws and hems are crisper. The outline still comes from xBR.
   - With NNEDI3 went its LGPL-3.0 passes, so a build is under GPL-2.0-or-later as a whole again, and 40 KB of numbers.
 - **2026-12-24 · Explosions that bring their own pictures (EXPLCUSTOM-1).** [How](mechanics/magic/projectiles.md#explosions-with-their-own-pictures).
@@ -374,18 +374,18 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-24 · Effects turn like creatures do (VVCDIRECTION-1).** 14 records of BG2:EE have nine or five pictures for 16 directions. The fold is chosen by the record's own mirror bits, so files with a picture for each direction are not touched. [Effects with a direction](mechanics/magic/projectiles.md#effects-with-a-direction)
 - **2026-12-24 · Installable browser host.** [Offline boot](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)
   - The production site and local preview share a build. A separate preview port keeps the installed app independent of live reload and the developer game mount. An update waits for the player to close the app so it cannot interrupt a game.
-- **2026-12-24 · Snapdragon GSR is the initial filter (owner request).** The game and the preview use one [registry default](mechanics/presentation/rendering.md#host-post-processing-shader-chain). Existing choices, including CRT Aperture and Off, stay in effect.
+- **2026-12-24 · Snapdragon GSR is the initial filter (owner request).** The game and the preview use one [registry default](../../apps/game/docs/how-it-works.md#filters). Existing choices, including CRT Aperture and Off, stay in effect.
 - **2026-12-24 · Preserve the expanded log on campaign entry (LOGOPEN-2).** Two host paths cleared the size after the engine chose it. Removing both leaves the [message window](mechanics/interface/message-window-and-action-bar.md#window-placement-and-sizing-messagewindowpy) in charge, including after a saved game loads.
 - **2026-12-24 · The game names the art of its creatures (CREATUREART-1, HALFPALETTE-1).** The rows of `avatars.2da` which BG2:EE's animation INI files contradict are corrected in a file of the port, and upstream's table stays as vendored. A static list was chosen over reading 468 files at each start. IWD:EE keeps upstream's table. [Where the data lives](mechanics/presentation/avatar-selection.md#where-the-data-lives)
 - **2026-12-24 · One blender for each pair of travel bits (SQUAREDLIGHT-1).** GemRB's comment and its code disagree; the data decides for the comment, because BG2:EE has 85 records with bit 7 alone and 48 with bits 7 and 9. The glow bit of an area's pieces (bit 14) stays unread: a squared light would be darker, not brighter. [Travel blending](mechanics/magic/projectiles.md#travel-blending--one-blender-for-each-pair-of-bits-squaredlight-1)
-- **2026-12-25 · Icons get the largest Anime4K network, behind a switch of their own (owner request).** [Icons](mechanics/presentation/rendering.md#icons)
+- **2026-12-25 · Icons get the largest Anime4K network, behind a switch of their own (owner request).** [Icons](../../packages/finer-pictures/docs/how-it-works.md#icons)
   - ESRGAN was tried in three sizes and dropped: even the one of 29 MB is further from the original than the network already in use.
   - A worker was considered and not needed: the network runs on the graphics card a layer at a time, and one icon is ready for the next drawn picture. What did stall was preparing the shaders, for both networks, so that now happens in the background.
   - Shrunk icons are made from their originals, with either switch. No network invents the detail that the slot had no room for.
-- **2026-12-25 · Enlarged pictures stay in the browser (owner request).** [Kept between visits](mechanics/presentation/rendering.md#kept-between-visits). Three databases instead of one, so that creature frames, which are many, never push out windows and icons.
+- **2026-12-25 · Enlarged pictures stay in the browser (owner request).** [Kept between visits](../../packages/finer-pictures/docs/how-it-works.md#kept-between-visits). Three databases instead of one, so that creature frames, which are many, never push out windows and icons.
 - **2026-12-25 · A queued action belongs to its creature (SHAREDACTION-1).** Upstream shares the record of the cached script. Copying at the queue mends all the actions that count in their parameters at once, where a flag on the caster would mend only spells. [From response to queue](mechanics/scripting/action-queue.md#from-response-to-queue)
 - **2026-12-25 · Wall masks blend once (WALLMASK-1).** Drawing directly where no wall stands is only allowed if it looks the same as the masked way, so the masked way was corrected first. Effects behind walls stay at half strength, although upstream's shader hides them: a half-visible creature with an invisible effect would look wrong. [Wall occlusion](mechanics/presentation/map-rendering.md#4-wall-occlusion-stencil-buffer--dither-not-painter-redraw)
-- **2026-12-25 · Window art is made ready in idle time.** The engine stays lazy, as upstream is; the host only asks its loaders earlier. Loading it all behind the loading screen was the alternative and would have made every start 0.4 s longer. [First opening](mechanics/presentation/rendering.md#first-opening)
+- **2026-12-25 · Window art is made ready in idle time.** The engine stays lazy, as upstream is; the host only asks its loaders earlier. Loading it all behind the loading screen was the alternative and would have made every start 0.4 s longer. [First opening](../../apps/game/docs/how-it-works.md#first-opening)
 - **2026-12-25 · The off hand attacks once a round.** GemRB alternates hands. A test with the original and a fixed bug report of the Enhanced Edition say one attack, and players name Improved Haste as the exception with two. This is weaker evidence than a shipped file, but all of it points the same way and none supports alternation. [Attack resolution](mechanics/combat/attack-resolution.md)
 - **2026-12-25 · Attacks and hits are recorded for everyone.** GemRB leaves the party out of `LastAttacker`, keeps the first `LastHitter` and sends no attack style. The scripts of the game read all three in ways that cannot work so: DPLAYER and MINSC belong to party members and strike back at `LastAttackerOf(Myself)`. The data decides. [Who attacked last, and how](mechanics/scripting/events.md#who-attacked-last-and-how)
 - **2026-12-25 · A cast is a strip of moments.** One picture at a fixed time shows a spell only while the rest of the fight keeps its pace, and every fix of a rule changes that pace. [Release check](verification/release-check.md)
@@ -421,16 +421,16 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25 · The Enhanced Edition's rivers, waterfalls and mist (AREAFILM-1).** Six areas keep them as WBM films, which GemRB does not draw, so river beds were dry. The host decodes, the engine draws. The way they are blended follows from the data (black ground, no transparency), not from a picture of the original. [Map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1)
 - **2026-12-25 · Area sounds vary in pitch, and their volume by as much as they should (AMBIPITCH-1).** The variances are signed: `-1` stands in 14 areas and cannot mean 65535. Upstream reads them unsigned and has no pitch in its SDL audio. [Audio](mechanics/presentation/audio.md)
 - **2026-12-25 · Textures keep the byte order of their picture (TEXFORMAT-1).** `@grb/sdl` made each one `ARGB8888`, so every new picture of a film was turned around twice. SDL takes the order of the surface if it can. [SDL compatibility](mechanics/runtime/sdl-compatibility.md)
-- **2026-12-25 · The inventory figure has finer pictures and the dark line of creatures (owner request).** Both use the switches that were there, Finer icons and Creature outline. The halves of each part are joined before they are enlarged. [Rendering](mechanics/presentation/rendering.md#icons)
+- **2026-12-25 · The inventory figure has finer pictures and the dark line of creatures (owner request).** Both use the switches that were there, Finer icons and Creature outline. The halves of each part are joined before they are enlarged. [Rendering](../../packages/finer-pictures/docs/how-it-works.md#icons)
 - **2026-12-25 · Item icons have no dark line (tried, owner request).** The slots are nearly black, so the line does not show there, and it takes width from thin things: the shaft of a halberd, the hilt of a sword. Replaced the same day, see the next entry.
-- **2026-12-25 · Fewer switches, and new first settings (owner request).** [Creature edges](mechanics/presentation/rendering.md#creature-edges)
+- **2026-12-25 · Fewer switches, and new first settings (owner request).** [Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)
   - **Outlines** is one switch for creatures, paperdolls and icons. The line of an icon now lies under it, so thin shafts keep their width. Spell icons, being smaller, have a thinner one.
   - **Finer windows and creatures** replaces two switches. Whoever had one of them off starts with the new one off. **Finer icons and paperdolls** and **Sharp text and lines** stay switches of their own. All three are on at first.
   - The switch for the glow is gone; Tab shows it. **Soft edges** is gone with its shader (`COPY_STYLE.SOFT`, `PIECE`): enlarged frames have a smooth rim of their own.
   - An icon shrunk to its slot has colors of its own and no palette. Copying such a sprite fails in the driver, here as upstream (`SDLSurfaceSprite2D.cpp:253–264` reads the missing palette). Nothing in the game copies one, so the driver stays as it is and the outline reads the pixels without a copy.
-- **2026-12-25 · Pictures are enlarged in a worker (TWINWAIT-1).** [A thread of its own](mechanics/presentation/rendering.md#a-thread-of-its-own)
+- **2026-12-25 · Pictures are enlarged in a worker (TWINWAIT-1).** [A thread of its own](../../packages/finer-pictures/docs/how-it-works.md#a-thread-of-its-own)
   - The note that nothing held up the game for more than 4 ms was wrong: it was measured on icons alone. With the finer pictures on for everyone, reading them back made the longest frames of fights and of windows opened for the first time.
-- **2026-12-25 · One network enlarges everything.** Owner's question: why two? The largest of Anime4K is the closest for [windows](mechanics/presentation/rendering.md#window-art), icons and creatures alike.
+- **2026-12-25 · One network enlarges everything.** Owner's question: why two? The largest of Anime4K is the closest for [windows](../../packages/finer-pictures/docs/how-it-works.md#window-art), icons and creatures alike.
   - It had been kept to icons for its cost, which the worker took off the game. Windows, icons and creatures share one copy of it on the graphics card. The smaller network is gone.
   - The two switches no longer overlap: icons follow theirs alone.
 - **2026-12-25 · Big fights: names, outlines.** Added up over all slow frames of two fights, not only the worst ones.
@@ -468,7 +468,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   loader in idle moments; the engine still loads on first use. Townspeople and spells are left out, to keep memory for what is shown.
 - **2026-12-25 · A separate worker and store for outlines (OUTLINECPU-1).** On request. Tripling the RAM allowance still left most of the
   [measured work](archive/audits/audit-outlines-2026-12-25.md) on the drawing thread. Moved tracing
-  off that thread. On request the seven caches now share 256 MB, with a 512 MB switch in Debug. The [debug overlay and console snapshot](mechanics/presentation/rendering.md#rendering-statistics) let us check cache pressure and outstanding jobs during play.
+  off that thread. On request the seven caches now share 256 MB, with a 512 MB switch in Debug. The [debug overlay and console snapshot](../../packages/finer-pictures/docs/how-it-works.md#rendering-statistics) let us check cache pressure and outstanding jobs during play.
 - **2026-12-25 · Fixes from GemRB's master.** On request. Upstream has [197 commits](archive/audits/audit-upstream-commits-2026-12-25.md) that our copy lacks. About 78 were read, and
   ten groups whose fault could be measured here were taken over: rest until healed, loops over the living, fade times, spell triggers, `Myself`, colors of gear, the drawn
   shield, hiding in the dark, sobering up, clicks on small creatures ([rows](found-issues-archive.md)). Those only read, not run, are left out.
@@ -479,7 +479,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: dark lines are kept as opacity alone (OUTLINERAM-1).** On request for speed. An alpha texture reads as black, so the drawing stays the same and a line takes
   8 bytes for each pixel of the game, not 20. The disk store already held only the opacity, and its pictures stay valid.
 - **2026-12-25: a fight's effects and sounds are read before they are needed (FIRSTSPELL-1).** On request for speed. The host asks the engine's own
-  naming rules what the fighters nearby can cast, shoot, swing and shout, and reads those files in idle moments ([First blows](mechanics/presentation/rendering.md#first-blows)).
+  naming rules what the fighters nearby can cast, shoot, swing and shout, and reads those files in idle moments ([First blows](../../apps/game/docs/how-it-works.md#first-blows)).
   Sounds stay bytes, because the engine's store holds 40 of them.
 - **2026-12-25: ready pictures share 512 MB by default.** Owner decision; it was 256 MB with 512 MB as a choice. The switch in Debug stays and now halves the limit.
 - **2026-12-25: texts over heads make room for each other (OVERHEAD-1).** Found in the release pictures. The one that would cover another goes up, by 60 pixels at most.
@@ -498,14 +498,14 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   entry can be deleted (LANEA-F2), which is a TODO upstream.
 - **2026-12-25: a fight's files come in the background, and the clock waits for the first of them (READAHEAD-1, FIGHTHOLD-1).** On request for speed. Enemies that attack as a save opens
   left no idle moment to read in. The clock now stands still for up to 0.7 seconds, only with enemies near, and the platform may be told which bytes come next. The engine still reads
-  at first use (rule 11): the hint brings nothing into the engine, only into the platform's memory. Conversations are foreseen too ([First blows](mechanics/presentation/rendering.md#first-blows)).
+  at first use (rule 11): the hint brings nothing into the engine, only into the platform's memory. Conversations are foreseen too ([First blows](../../apps/game/docs/how-it-works.md#first-blows)).
 - **2026-12-25: archives are copied into the browser one at a time (COPYQUEUE-1).** All at once they took every connection the browser gives a server, and the game's own reads waited behind them.
 - **2026-12-25: reading ahead rolls no dice (READDICE-1).** The release pictures showed it: the same scene fell out differently when more was read. What only looks may not change what happens, so these pictures
   were drawn again once.
 - **2026-12-25: `grb-tmp/` holds output only.** Owner directive: anything there can be deleted at any moment, and a helper the checks used was. The run of all checks (`npm run check:all`), the mover of line cites
   (`npm run cites:shift`) and the probes of a playing game (`npm run probe`) are tracked now, and the release check draws two games at once and can go on after a stop (`--jobs`, `--since`).
 - **2026-12-25: the pictures used most can be enlarged before the game begins.** Owner request, for slow computers. Windows, buttons and icons only: the owner left out paperdolls, armor and creatures, which have no
-  full set. The kept pictures may take 512 MB in all now, the size the owner chose for them, and are packed 39% smaller ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
+  full set. The kept pictures may take 512 MB in all now, the size the owner chose for them, and are packed 39% smaller ([Prepared before the game](../../packages/finer-pictures/docs/how-it-works.md#prepared-before-the-game)).
 - **2026-12-25: finer windows belong to finer icons and paperdolls, and finer creatures are off at first.** Owner directive: windows, icons and paperdolls are good for everyone and cost little, and most players do not need the
   creatures. The switch for icons takes the windows in and keeps what the player chose for it (`grb.fineIcons`); the creatures have a new one (`grb.fineCreatures`), so nobody starts with them on.
 - **2026-12-25: a reload shows the welcome screen.** Owner directive: the game starts when the player starts it. Only a page that the game itself sent into a moment, or a link that names one, goes there at once
@@ -525,17 +525,17 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-25: the page's own dialogs are made with Preact.** Owner's question. It was in the harness pages already, is small, and needs no build step but the esbuild there is. It draws only what lies around the
   game: first the preparation wizard and the viewer of kept pictures. The engine stays free of it (rule 14).
 - **2026-12-25: weapons, shields and helmets on the figure are prepared, bodies are not.** Owner request, as a third batch. Only items that color all they show look the same on everyone, 380 of 819; the rest would need a picture
-  for each choice of colors ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
+  for each choice of colors ([Prepared before the game](../../packages/finer-pictures/docs/how-it-works.md#prepared-before-the-game)).
 - **2026-12-25: a picture with all colors has no shadow to cut out (INKSHADOW-1).** The viewer showed drawings of items as scraps of ink. Half transparent black is a shadow only where a palette makes it.
 - **2026-12-25: today's network stays for windows; a stronger one could only serve icons.** Owner's question about a slower, better quality. Three were compared on the game's own art: all lose the texture of windows or add
-  grain, and take 4 to 60 times as long. One of them, Real-ESRGAN `general-x4v3`, draws icons more clearly ([Stronger networks](mechanics/presentation/rendering.md#stronger-networks-compared)).
+  grain, and take 4 to 60 times as long. One of them, Real-ESRGAN `general-x4v3`, draws icons more clearly ([Stronger networks](../../packages/finer-pictures/docs/how-it-works.md#stronger-networks-compared)).
 - **2026-12-25: Real-ESRGAN `general-x4v3` becomes the "Super" quality of icons and equipment, windows keep Anime4K.** The owner's choice from the comparison. It is only for pictures prepared before the game: a large icon would hold up play. Its
   numbers (BSD-3-Clause, 2.4 MB) are in the repository with their license, like the shaders of others, and run on a shader of our own, so no runtime of 28 MB is needed. Pictures stay at twice the size, because that is what
-  the game draws; three times would take more than twice the storage. One quality is kept for each picture, so the choice costs no more room ([Super quality](mechanics/presentation/rendering.md#super-quality)).
+  the game draws; three times would take more than twice the storage. One quality is kept for each picture, so the choice costs no more room ([Super quality](../../packages/finer-pictures/docs/how-it-works.md#super-quality)).
 - **2026-12-25: the edges of icons and equipment are drawn, not enlarged.** The owner saw stair steps in both networks. The shape is on or off at each pixel, and no network of the four compared smooths that. A blurred shape with
-  the right height for its edge does, and saves half of the network's work ([Smooth edges](mechanics/presentation/rendering.md#smooth-edges)). Pictures kept before are deleted and made again.
+  the right height for its edge does, and saves half of the network's work ([Smooth edges](../../packages/finer-pictures/docs/how-it-works.md#smooth-edges)). Pictures kept before are deleted and made again.
 - **2026-12-26: a small network of our own finds the shadows of icons.** The owner asked to leave them on, or to solve it. The rules damaged dark things (SHADOWCUT-1), and no ready network does this. The examples are made from the
-  player's own game, so only the scripts and the numbers are in git, no art. TensorFlow.js trains it and is not a part of the project. Its answer is checked, and a doubtful one leaves the icon as it is ([The shadow finder](mechanics/presentation/rendering.md#the-shadow-finder)).
+  player's own game, so only the scripts and the numbers are in git, no art. TensorFlow.js trains it and is not a part of the project. Its answer is checked, and a doubtful one leaves the icon as it is ([The shadow finder](../../packages/finer-pictures/docs/how-it-works.md#the-shadow-finder)).
 - **2026-12-26: the preparation counts cost and looks for shadows ahead.** Each kind had counted the same, so the wizard said 15 minutes for a job of three. Things are now weighed by measured time. The shadow finder had held up
   the worker that enlarges, one icon after the other: workers of its own took Fast from 132 to 82 seconds. That also showed that more than 256 waiting icons pushed each other out and were asked for without end (ASKLOOP-1, fixed).
 - **2026-12-26: networks in training are kept in git, what trains them is not.** Owner request. A larger shadow finder lies in `tools/shadow-finder/`, numbers only, until it is better than the one in the game. After eight minutes
@@ -573,3 +573,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   elsewhere. Our xBR was written from the published rules, so nothing of the usual GPL code is in it. The site serves the numbers at the same addresses as before (`SITE_EXTRAS`).
 - **2026-12-26: the shadow finder is a package.** [`@gemrb-js/shadow-finder`](../../packages/shadow-finder/README.md), MIT, with the network, its numbers, the rules and the check of its answer. Drawing the soft shadow stays with the finer pictures. The numbers were taught
   by the owner's own project and are MIT now as well. The training uses the package and nothing of the page.
+- **2026-12-26: the finer pictures are a package.** [`@gemrb-js/finer-pictures`](../../packages/finer-pictures/README.md), GPL, since it wraps the engine. The page hands over its switches, the engine's classes and what unpacks files, in one call (`installFinerPictures`);
+  before, it put eight parts together itself. Nothing in the package looks for an element of the page. Names of stores and `PICTURE_VERSIONS` are as they were, so kept pictures stay good.
+  Pages about it, and about what the page adds, moved out of `mechanics/` to [the package](../../packages/finer-pictures/docs/how-it-works.md) and [the page](../../apps/game/docs/how-it-works.md): `mechanics/` is about the engine.

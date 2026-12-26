@@ -30,9 +30,10 @@ test("the site holds what its page and styles refer to", () => {
 	assert.deepEqual(new Set(refs), new Set([...SITE_FILES.slice(1), "dist/main.js"]));
 	for (const file of SITE_FILES) assert.ok(existsSync(join(GAME, file)), file);
 	for (const file of SITE_EXTRAS.values()) assert.ok(existsSync(join(ROOT, file)), file);
+	const worker = siteOptions("/out").entryPoints.find(({ out }) => out === "scale-worker").in;
 	// the worker asks for exactly these networks, and only when it needs them
 	const networks = [...SITE_EXTRAS.keys()].filter((file) => file.endsWith(".bin"));
-	const asked = [...read("scale-worker.js").matchAll(/loadNumbers\("([^"]+)"\)/g)];
+	const asked = [...readFileSync(worker, "utf8").matchAll(/loadNumbers\("([^"]+)"\)/g)];
 	assert.deepEqual(asked.map(([, name]) => `networks/${name}.bin`).sort(), networks.sort());
 	for (const network of networks) assert.ok(!siteWorker(() => "").includes(network));
 });
@@ -40,8 +41,8 @@ test("the site holds what its page and styles refer to", () => {
 test("the site's script is the game page alone, without the development reload", () => {
 	const options = siteOptions("/out");
 	assert.deepEqual(
-		options.entryPoints,
-		["main.js", "scale-worker.js"].map((name) => join(GAME, name)),
+		options.entryPoints.map(({ out }) => out),
+		["main", "scale-worker"],
 	);
 	assert.equal(options.sourcemap, false);
 	assert.equal(options.define.__GRB_DEV__, "false");

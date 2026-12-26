@@ -1,4 +1,4 @@
-// The training set of the shadow finder (rendering.md § Soft shadows).
+// The training set of the shadow finder (training/docs/how-it-learns.md).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createTwinStore, PICTURE_VERSIONS } from "@gemrb-js/finer-pictures";
 import { openShelf, qualityOf, search, totals } from "./picture-shelf.js";
-import { createTwinStore, PICTURE_VERSIONS } from "./twin-store.js";
 
 const { fast: FAST, super: SUPER } = PICTURE_VERSIONS.icons;
 

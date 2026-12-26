@@ -1,13 +1,13 @@
 // "Your finer pictures": everything the browser keeps, with names and sizes (owner request 2026-12-25;
-// docs/engine/mechanics/presentation/rendering.md § Kept between visits). Host chrome only (rule 5).
+// packages/finer-pictures/docs/how-it-works.md § Kept between visits). Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@gemrb-js/engine";
+import { asShown, isSuper } from "@gemrb-js/finer-pictures";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { GROUPS, search, totals } from "./picture-shelf.js";
-import { asShown, count, megabytes } from "./prepare-dialog.js";
+import { count, megabytes } from "./prepare-dialog.js";
 import { Picture } from "./prepare-wizard.jsx";
-import { isSuper } from "./twin-store.js";
 
 /** Tiles added at a time. */
 const PAGE = 120;

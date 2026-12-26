@@ -368,3 +368,25 @@ test("the menu of filters goes from the cheapest to the dearest, both tube scree
 	for (const name of ["crt-aperture", "crt-lottes"])
 		assert.equal(pageFilters.find((filter) => filter.name === name).gamePixels, "only");
 });
+
+test("the page starts with the owner's choice of switches", () => {
+	const html = read("index.html");
+	const ids = [
+		"sharp-text",
+		"fine-art",
+		"highlight",
+		"highlight-creatures",
+		"outlines",
+		"creature-circles",
+		"debug-geometry",
+		"frame-rate",
+		"render-stats",
+		"large-picture-cache",
+	];
+	const inputs = ids.map((id) => html.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))?.[0]);
+	assert.ok(inputs.every(Boolean), "every switch is on the page");
+	assert.deepEqual(
+		ids.filter((_, i) => / checked\b/.test(inputs[i])),
+		["sharp-text", "fine-art", "outlines", "large-picture-cache"], // and the film grain
+	);
+});

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// How shadow finders are measured and compared (docs/engine/mechanics/presentation/rendering.md § The shadow finder).
+// How shadow finders are measured and compared (training/docs/how-it-learns.md).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openDoubtingFinder } from "../../tools/open-finder.mjs";

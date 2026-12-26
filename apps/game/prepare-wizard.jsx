@@ -1,9 +1,11 @@
 // The wizard "Prepare finer pictures": choose what to enlarge, watch it, and see the result (owner requests 2026-12-25;
-// docs/engine/mechanics/presentation/rendering.md § Prepared before the game). Host chrome only (rule 5).
+// packages/finer-pictures/docs/how-it-works.md § Prepared before the game). Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+import { asShown } from "@gemrb-js/finer-pictures";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { asShown, count, ENDS, megabytes, shareOf, summary, timeLeft } from "./prepare-dialog.js";
+import { count, ENDS, megabytes, shareOf, summary, timeLeft } from "./prepare-dialog.js";
 
 /** A picture in its own pixels, `{ rgba, w, h }`. */
 export function Picture({ picture, label }) {

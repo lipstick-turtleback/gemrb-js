@@ -148,6 +148,15 @@ mountPopover("settings-toggle", "settings-menu");
 mountPopover("game-toggle", "game-menu");
 mountRangeReadouts();
 
+import {
+	createPicturePool,
+	DEFAULT_PICTURE_BYTES,
+	frameTimings,
+	installFinerPictures,
+	prepareGame,
+	renderSummary,
+	SMALL_PICTURE_BYTES,
+} from "@gemrb-js/finer-pictures";
 import { blockCache } from "@gemrb-js/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
 import { createSDLAudio } from "@gemrb-js/platform-web/sdl-audio";
@@ -178,7 +187,7 @@ import {
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { bindCreatureEdges, createIconLines } from "./creature-edges.js";
+import { bindCreatureSwitches } from "./creature-switches.js";
 import {
 	FIRST_MOVES,
 	fightersNear,
@@ -202,7 +211,6 @@ import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
 import { createFightFiles, talkFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { pageFilters } from "./filters/index.js";
-import { installFineShapes } from "./fine-shapes.js";
 import {
 	createCharacterExportServices,
 	gameFrame,
@@ -210,7 +218,6 @@ import {
 	openHudCanvas,
 	prepareHudWindowManager,
 } from "./gui-window.js";
-import { createIconShadows } from "./icon-shadow.js";
 import { mountLab } from "./lab.js";
 import {
 	createLogControl,
@@ -233,18 +240,12 @@ import {
 	showLoading,
 	showRefusal,
 } from "./page-chrome.js";
-import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
 import { openShelf, qualityOf, totals } from "./picture-shelf.js";
 import { openPictureViewer } from "./picture-viewer.jsx";
 import { count, megabytes } from "./prepare-dialog.js";
-import { prepareGame } from "./prepare-game.js";
 import { openPrepareWizard } from "./prepare-wizard.jsx";
-import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
 import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
-import { createWorkerScale } from "./scale-client.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
-import { forgetOldStores } from "./twin-store.js";
-import { contentName, installWindowArt } from "./window-art.js";
 import { artOfParty, artOfWindow, warmWindows } from "./window-warmup.js";
 
 // The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
@@ -511,7 +512,7 @@ async function showPictures() {
 	else setStatus("The kept pictures cannot be read.");
 }
 async function preparePicturesOf(eng, label, source) {
-	const { kinds, run } = prepareGame(eng, video);
+	const { kinds, run } = prepareGame(eng, video, { compression: webCompression });
 	const entries = (await shelfOfPictures())?.entries ?? [];
 	const kept = totals(entries);
 	const wizard = openPrepareWizard(
@@ -562,35 +563,18 @@ async function boot(gameFilesystem, label, source = {}) {
 			sharp: detail.sharp,
 			config: new CoreSettings(),
 		});
-		const redraw = () => windowManager?.markAllDirty();
-		const caches = {};
-		const workers = {};
-		const shadows = createIconShadows(
-			video,
-			contentName,
-			picturePool,
-			undefined,
-			createWorkerScale("shadows", (why) => mainLogger.warning("IconShadows", "{}", why)),
-		);
-		// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
-		const lined = params.get("iconlines") !== "0";
-		const stopEdges = bindCreatureEdges(video, params, {
-			Button: lined ? Button : null,
-			caches,
-			pool: picturePool,
-		});
-		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
-		installFineShapes(video);
-		installWindowArt(video, detail, redraw, {
+		const finer = installFinerPictures(video, {
+			detail,
+			edges: bindCreatureSwitches(params),
 			Button,
 			WindowManager,
-			line: lined ? createIconLines(video, caches) : null,
-			caches,
+			redraw: () => windowManager?.markAllDirty(),
+			// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
+			lines: params.get("iconlines") !== "0",
 			pool: picturePool,
-			shadows,
 		});
-		forgetOldStores((why) => mainLogger.warning("PictureStore", why));
-		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
+		keyboard.signal.addEventListener("abort", finer.stop, { once: true });
+		window.__grbRenderStats = finer.stats;
 		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.

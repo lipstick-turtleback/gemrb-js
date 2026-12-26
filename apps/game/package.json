@@ -10,11 +10,10 @@
 	},
 	"dependencies": {
 		"@gemrb-js/engine": "*",
+		"@gemrb-js/finer-pictures": "*",
 		"@gemrb-js/platform-web": "*",
 		"@gemrb-js/screen-filters": "*",
 		"@gemrb-js/sdl": "*",
-		"@gemrb-js/shadow-finder": "*",
-		"@gemrb-js/upscalers": "*",
 		"preact": "^10.26.0"
 	},
 	"devDependencies": {

@@ -1,8 +1,8 @@
 // All enlarged pictures that the browser keeps, for people who want to look at them (owner request 2026-12-25;
-// docs/engine/mechanics/presentation/rendering.md § Kept between visits). It reads the two databases itself: the worker that fills
+// packages/finer-pictures/docs/how-it-works.md § Kept between visits). It reads the two databases itself: the worker that fills
 // them belongs to an opened game.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { isCurrent, isSuper, openDisk, readKept, sizeOfKey } from "./twin-store.js";
+import { isCurrent, isSuper, openDisk, readKept, sizeOfKey } from "@gemrb-js/finer-pictures";
 
 const STORES = ["windows", "icons"];
 /** Groups in the viewer; a picture made while playing has no kind, and goes by its store. */

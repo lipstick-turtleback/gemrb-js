@@ -14,11 +14,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseBamSync, SClassID } from "@gemrb-js/engine";
+import { contentName, SLOTS, toRGBA } from "@gemrb-js/finer-pictures";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { findShadow } from "@gemrb-js/shadow-finder";
-import { toRGBA } from "../apps/game/fine-frames.js";
-import { SLOTS } from "../apps/game/prepare-game.js";
-import { contentName } from "../apps/game/window-art.js";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
 import { openFinder } from "./open-finder.mjs";
 

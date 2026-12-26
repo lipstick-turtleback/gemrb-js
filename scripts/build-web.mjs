@@ -10,19 +10,26 @@
 import { createHash } from "node:crypto";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const GAME = join(ROOT, "apps", "game");
-/** The scripts of the game page: its own, and the workers for enlarged pictures and outlines. */
-const PAGE_SCRIPTS = ["main.js", "scale-worker.js"];
-export const SITE_SCRIPTS = PAGE_SCRIPTS.map((name) => `dist/${name}`);
+/** The scripts of the game page: its own, and the worker that enlarges pictures, which the page's script expects beside it. */
+const PAGE_SCRIPTS = [
+	{ out: "main", in: join(GAME, "main.js") },
+	{
+		out: "scale-worker",
+		in: fileURLToPath(import.meta.resolve("@gemrb-js/finer-pictures/worker")),
+	},
+];
+export const SITE_SCRIPTS = PAGE_SCRIPTS.map(({ out }) => `dist/${out}.js`);
 
 /** @param {{ dev?: boolean }} [opts] */
 export function gameOptions({ dev = false } = {}) {
 	return {
 		entryPoints: [
-			...PAGE_SCRIPTS.map((name) => join(GAME, name)),
+			...PAGE_SCRIPTS,
 			// Minimal Preact test harnesses (owner: isolated mechanics/asset testing before the
 			// real game UI — no background scripts/ticks). Each has a sibling .html page.
 			join(GAME, "harness", "sprites.jsx"),
@@ -38,6 +45,7 @@ export function gameOptions({ dev = false } = {}) {
 		format: "esm",
 		sourcemap: true,
 		outdir: join(GAME, "dist"),
+		outbase: GAME,
 		target: "es2022",
 		jsx: "automatic",
 		jsxImportSource: "preact",
@@ -50,7 +58,7 @@ export function siteOptions(outdir) {
 	return {
 		...gameOptions(),
 		define: { __GRB_DEV__: "false", "import.meta.GRB_SITE": "true" },
-		entryPoints: PAGE_SCRIPTS.map((name) => join(GAME, name)),
+		entryPoints: PAGE_SCRIPTS,
 		sourcemap: false,
 		minifyWhitespace: true,
 		minifySyntax: true,

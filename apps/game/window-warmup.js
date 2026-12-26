@@ -1,5 +1,5 @@
 // The art of the party's windows, made ready while the game has time to spare, so that the first press
-// of a window's key does not wait for it (docs/engine/mechanics/presentation/rendering.md § First opening).
+// of a window's key does not wait for it (apps/game/docs/how-it-works.md § First opening).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** The windows behind the keys of the bar, the most used first: [pack, window]. */

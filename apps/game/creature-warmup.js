@@ -1,5 +1,5 @@
 // The movements of the party and of the enemies nearby, read while the game has time to spare, so that the
-// first blow of a fight does not wait for them (docs/engine/mechanics/presentation/rendering.md § First blows).
+// first blow of a fight does not wait for them (apps/game/docs/how-it-works.md § First blows).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { IE, SClassID, Stance, WeaponType } from "@gemrb-js/engine";
 

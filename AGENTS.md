@@ -369,6 +369,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       its mechanics page in the same commit: what upstream does (`File.cpp:NNNN`), what the
       port does, and every known deviation and why. A finding left only in chat or an
       audit is lost (rule 10).
+    - **What a package adds is described in its own `docs/` folder**, not here (2026-12-26): [finer pictures](packages/finer-pictures/docs/how-it-works.md), [the web page](apps/game/docs/how-it-works.md).
     - **Saner sources when GemRB falls short.** GemRB remains the behaviour oracle
       (rule 11), but where it is visibly wrong or incomplete for the data (BG2:EE PVRZ
       water, 32-bit pause grey), the owner allows a better-grounded implementation
@@ -420,6 +421,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
+packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
 packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
 packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
@@ -463,8 +465,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:626`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:633`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:610`,
+`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:617`).
 
 ## Doc map
 

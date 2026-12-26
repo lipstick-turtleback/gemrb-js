@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Effects and sounds of a fight read in idle time (docs/engine/mechanics/presentation/rendering.md § First blows).
+// Effects and sounds of a fight read in idle time (apps/game/docs/how-it-works.md § First blows).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SClassID } from "@gemrb-js/engine";

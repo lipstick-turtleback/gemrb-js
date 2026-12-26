@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The movements of a fight read in idle time (docs/engine/mechanics/presentation/rendering.md § First blows).
+// The movements of a fight read in idle time (apps/game/docs/how-it-works.md § First blows).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE, SClassID, Stance, WeaponType } from "@gemrb-js/engine";

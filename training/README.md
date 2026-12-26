@@ -66,7 +66,7 @@ game's code for shadows, so what is measured here is what the game shows.
 
 1. Run `measure` and `compare`, and look at the pictures.
 2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
-3. Raise the version of the icons in `PICTURE_VERSIONS` (`apps/game/twin-store.js`), or players go on seeing the icons their browser has kept.
+3. Raise the version of the icons in `PICTURE_VERSIONS` (`packages/finer-pictures/src/making/twin-store.js`), or players go on seeing the icons their browser has kept.
 4. Write its marks into the table below.
 
 ## The sizes

@@ -48,14 +48,14 @@ Each step lands alone, behind one setting that is **off by default**, and is com
    the kerning of the 1× letter, so no line breaks elsewhere. `GlyphAtlasPage` keeps a second sheet beside the
    first, and the sheet's texture is made from it. Done when line breaks are identical and the letters are sharp.
 3. **The filters.** Done: a filter works on the game's own pixels, and letters and lines go back over its result
-   ([how](../mechanics/presentation/rendering.md#host-post-processing-shader-chain)).
+   ([how](../../../apps/game/docs/how-it-works.md#filters)).
 4. **Window art, then creatures, then the map.** Window art is done, as **Finer windows, icons and paperdolls**
-   ([how](../mechanics/presentation/rendering.md#window-art)), and so are creatures
-   ([how](../mechanics/presentation/rendering.md#creature-edges)). One kind at a time, from the least risky. Known traps: the
+   ([how](../../../packages/finer-pictures/docs/how-it-works.md#window-art)), and so are creatures
+   ([how](../../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow)). One kind at a time, from the least risky. Known traps: the
    edges between map tiles, transparent pixels bleeding their hidden color into a smoothed edge, and stencils,
    which must stay exact.
 5. **Drawn shapes.** Circles and lines at the real density. Done for foot circles, target marks and the outlines
-   of doors, chests and items ([how](../mechanics/presentation/rendering.md#fine-circles-and-outlines)).
+   of doors, chests and items ([how](../../../packages/finer-pictures/docs/how-it-works.md#fine-circles-and-outlines)).
 6. **On by default** is the owner's choice: on since 2026-12-24. It pays once a displayed game pixel covers more than one device pixel and the frame time holds.
 
 ## Cost and risk

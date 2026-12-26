@@ -5202,32 +5202,32 @@
 		{
 			"id": "host-outlines",
 			"source": "Browser host outlines and renderer diagnostics",
-			"target": "apps/game/creature-edges.js + apps/game/outline-card.js + apps/game/icon-line.js + apps/game/render-stats.js",
+			"target": "packages/finer-pictures/src/drawing/creature-edges.js + packages/finer-pictures/src/drawing/outline-card.js + packages/finer-pictures/src/drawing/icon-line.js + packages/finer-pictures/src/render-stats.js",
 			"status": "verified",
 			"notes": "OUTLINECPU-1. The graphics card makes the lines of creatures, paperdolls and icons when they are first shown. The host reports cache and worker statistics on demand.",
 			"tests": [
-				"apps/game/creature-edges.test.js",
-				"apps/game/twin-store.test.js",
-				"apps/game/scale-worker.test.js",
+				"packages/finer-pictures/test/creature-edges.test.js",
+				"packages/finer-pictures/test/twin-store.test.js",
+				"packages/finer-pictures/test/scale-worker.test.js",
 				"scripts/build-site.test.js"
 			]
 		},
 		{
 			"id": "host-prepared-pictures",
 			"source": "Browser host preparation and viewer of enlarged pictures",
-			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + packages/shadow-finder/src/network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"target": "packages/finer-pictures/src/preparing/prepare-pictures.js + packages/finer-pictures/src/preparing/prepare-figures.js + apps/game/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + packages/shadow-finder/src/network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
 			"status": "verified",
 			"notes": "INKSHADOW-1, SHADOWCUT-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps. Icons and equipment may be made by a larger network, and have smooth edges. A small network finds the shadows of icons.",
 			"tests": [
-				"apps/game/prepare-pictures.test.js",
-				"apps/game/prepare-figures.test.js",
+				"packages/finer-pictures/test/prepare-pictures.test.js",
+				"packages/finer-pictures/test/prepare-figures.test.js",
 				"apps/game/prepare-wizard.test.js",
 				"apps/game/picture-shelf.test.js",
 				"packages/upscalers/test/real-esrgan.test.js",
 				"packages/upscalers/test/smooth-edge.test.js",
 				"packages/shadow-finder/test/network.test.js",
 				"training/tests/examples.test.js",
-				"apps/game/twin-store.test.js"
+				"packages/finer-pictures/test/twin-store.test.js"
 			]
 		},
 		{

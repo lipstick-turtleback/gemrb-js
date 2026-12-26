@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-26T14:20Z · Counters without the worker
+
+| ID         | Sev | Subsystem · port location                                              | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | --- | ---------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STATSART-1 | P4  | host · `packages/finer-pictures/src/install.js` `installFinerPictures` | n/a (host addition) | The page's "render stats" needs the numbers of the worker that enlarges pictures, and got an empty list since 47814b419: the counters failed with a warning each second, and `__grbRenderStats()` had no word about workers or the disk. Found while moving the files. **Fixed**: the package passes them itself, pinned by `install.test.js`; the counters were seen on the page. |
+
 ## 2026-12-25T23:10Z · Icons that asked for their shadows without end
 
 | ID        | Sev | Subsystem · port location                             | Oracle              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -88,7 +94,7 @@ column names upstream commits, which are newer than the pinned copy.
 
 ## 2026-12-25T12:20Z · The first blows of a fight
 
-[First blows](mechanics/presentation/rendering.md#first-blows)
+[First blows](../../apps/game/docs/how-it-works.md#first-blows)
 
 | ID           | Sev | Subsystem · port location                                               | Oracle                                   | Finding                                                                                                                                                                                                                  | Status                                                                                    |
 | ------------ | --- | ----------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -103,7 +109,7 @@ column names upstream commits, which are newer than the pinned copy.
 
 ## 2026-12-25T11:28Z · 4K outline cost
 
-[Creature edges](mechanics/presentation/rendering.md#creature-edges) · [Measurements](archive/audits/audit-outlines-2026-12-25.md)
+[Creature edges](../../packages/finer-pictures/docs/how-it-works.md#outlines-and-glow) · [Measurements](archive/audits/audit-outlines-2026-12-25.md)
 
 | ID           | Sev | Subsystem · port location            | Oracle                                                              | Finding                                                                                | Status                                               |
 | ------------ | --- | ------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -327,7 +333,7 @@ In BG2:EE AR0700 the initial log measured 140 px. Page Down reduced it to 50 px 
 
 ## 2026-12-24T18:24Z · Initial filter
 
-Verified five launcher cases in Chromium. Fresh and retired choices used GSR, saved CRT Aperture and Off survived, and a URL override selected FSR without changing storage. [Filter selection](mechanics/presentation/rendering.md#host-post-processing-shader-chain)
+Verified five launcher cases in Chromium. Fresh and retired choices used GSR, saved CRT Aperture and Off survived, and a URL override selected FSR without changing storage. [Filter selection](../../apps/game/docs/how-it-works.md#filters)
 
 ## 2026-12-24T17:54Z · Installable launcher
 

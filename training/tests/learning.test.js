@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// How the shadow finder is trained (docs/engine/mechanics/presentation/rendering.md § The shadow finder).
+// How the shadow finder is trained (training/docs/how-it-learns.md).
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";

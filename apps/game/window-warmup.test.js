@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Window art made ready in idle time (docs/engine/mechanics/presentation/rendering.md § First opening).
+// Window art made ready in idle time (apps/game/docs/how-it-works.md § First opening).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { artOfParty, artOfWindow, warmWindows } from "./window-warmup.js";
