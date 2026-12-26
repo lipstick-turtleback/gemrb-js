@@ -9,7 +9,7 @@ import { createPen, straight } from "./pen.js";
 const LEATHER = [150, 95, 55];
 
 /** Adds to a pen what threads need. */
-function createThreadPen(rgba, side, random) {
+export function createThreadPen(rgba, side, random) {
 	const pen = createPen(rgba, side, random);
 	const { between, chance, whole, put, color, anyColor } = pen;
 	/** Metal, leather or any color, and one in three so dark that only its glints tell it from a shadow. */

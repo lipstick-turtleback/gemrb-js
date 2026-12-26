@@ -5,7 +5,13 @@ import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
 import { growNetwork } from "../learning/grow-network.js";
-import { chooseStart, packNetwork, readNetwork, writeWhole } from "../learning/network-file.js";
+import {
+	backUp,
+	chooseStart,
+	packNetwork,
+	readNetwork,
+	writeWhole,
+} from "../learning/network-file.js";
 import { minutesOf } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
@@ -48,9 +54,14 @@ await run(async (argv) => {
 				await writeWhole(network, packNetwork(learned));
 				isSaved = true;
 			},
-			tell(news) {
+			async tell(news) {
 				best = Math.max(best, news.best ?? news.score);
-				if (news.what === "start") console.log(startLines(news, minutes));
+				if (news.what === "start") {
+					// now its score is known, and nothing is saved before this is done
+					const copy = await backUp(network, news.best);
+					if (copy) console.log(fact("backup", shown(copy)));
+					console.log(startLines(news, minutes));
+				}
 				if (news.what === "score") console.log(scoreLine(news));
 			},
 			log: (line) => console.log(line),

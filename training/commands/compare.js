@@ -1,12 +1,49 @@
-/** `npm run compare`: what would the new network change on the real icons? Each tile: as it is, by the game's network, by the new one. */
+/** `npm run compare`: what would the new network change on the real icons? */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { resolve } from "node:path";
 import { readIcons } from "../examples/icon-file.js";
 import { SIDE } from "../examples/make-example.js";
 import { difference, sizeOf, sortChanges } from "../reports/changes.js";
-import { writeSheet } from "../reports/picture-sheet.js";
+import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from "../settings.js";
+
+const TEXTS = {
+	"most-changed": ["Changed most", "Both networks find a shadow, but not the same one."],
+	"takes-more": [
+		"The new network takes more away",
+		"Good where shadow was left, bad where the thing is lost.",
+	],
+	"takes-less": [
+		"The new network takes less away",
+		"Good where parts of the thing were lost, bad where shadow stays.",
+	],
+	"only-new-finds": ["Only the new network finds a shadow", "Look whether there is one."],
+	"only-game-finds": [
+		"Only the network in the game finds a shadow",
+		"Look whether the new one misses it.",
+	],
+	asked: ["The icons you asked for", ""],
+};
+const COLUMNS = ["as it is", "network in the game", "new network", "difference"];
+
+function comparedPage(name, list) {
+	const [title, text] = TEXTS[name];
+	const legend = `In the last picture of each, <b class="bad">red</b> is what only the new network takes away and <b class="lost">blue</b> what only the one in the game does.`;
+	const rows = list.map(({ icon, before, after, more, less }) => {
+		const only = (own, other) => own?.map((v, i) => (v && !other?.[i] ? 1 : 0));
+		return {
+			icon,
+			note: `${more} pixels more, ${less} less`,
+			views: [
+				VIEWS.asItIs(),
+				VIEWS.without(before),
+				VIEWS.without(after),
+				VIEWS.marked(only(after, before), only(before, after)),
+			],
+		};
+	});
+	return iconPage({ title, text: `${text} ${legend}`, columns: COLUMNS, rows });
+}
 
 await run(async (argv) => {
 	const args = readArguments(argv, { size: undefined, folder: undefined, icons: undefined });
@@ -33,12 +70,11 @@ await run(async (argv) => {
 		...sortChanges(rows.filter(({ icon }) => icon.w <= SIDE && icon.h <= SIDE)),
 		...(asked && { asked: rows.filter(({ icon }) => asked.includes(icon.name.split("#")[0])) }),
 	};
-	for (const [name, list] of Object.entries(pictures)) {
-		if (!list.length) continue;
-		const path = resolve(filesOf(args).compared, `${name}.png`);
-		await writeSheet(path, [
-			list.map(({ icon, before, after }) => ({ ...icon, masks: [null, before, after] })),
-		]);
-		console.log(`${shown(path)}: ${list.map(({ icon }) => icon.name).join(" ")}`);
-	}
+	const pages = Object.entries(pictures).map(([name, list]) => [
+		name,
+		list.length ? comparedPage(name, list) : null,
+	]);
+	console.log("Look at these; each says what it shows:");
+	for (const file of await writePages(filesOf(args).compared, Object.fromEntries(pages)))
+		console.log(`  ${shown(file)}`);
 });

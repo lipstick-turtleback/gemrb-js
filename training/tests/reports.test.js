@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // How shadow finders are measured and compared (training/docs/how-it-learns.md).
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { openDoubtingFinder } from "../../tools/open-finder.mjs";
 import { difference, sizeOf, sortChanges } from "../reports/changes.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
+import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
+import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { IN_GAME } from "../settings.js";
 
@@ -121,7 +126,7 @@ test("icons on which a mistake is likely are shown once each, those that lost a 
 		icon("OTHER#0", { mask: columns(6, 7, 8) }),
 		icon("IBOW01#0", { unsure: 40 }),
 	];
-	const names = (groups) => Object.values(groups).map((group) => group.map(({ name }) => name));
+	const names = (groups) => Object.values(groups).map(({ icons }) => icons.map(({ name }) => name));
 	assert.deepEqual(names(chooseHardIcons(icons)), [
 		["IBOW01#0"],
 		["CUT#0"],
@@ -142,4 +147,53 @@ test("icons on which a mistake is likely are shown once each, those that lost a 
 		["CLOSE#0"],
 		["STONE#0"],
 	]);
+});
+
+test("the wrong pixels of an example are shadow that is left and parts of the thing that are lost", () => {
+	const rgba = new Uint8Array(5 * 4).fill(255);
+	rgba.fill(0, 4 * 4); // the last pixel is not there
+	const wrong = mistakesOf({ rgba, label: mask(1, 1, 0, 0, 1) }, mask(1, 0, 1, 0, 0));
+	assert.deepEqual([...wrong.left], [0, 1, 0, 0, 0]);
+	assert.deepEqual([...wrong.lost], [0, 0, 1, 0, 0]);
+	assert.deepEqual(wrong.count, { left: 1, lost: 1, shadow: 2, thing: 2 });
+	assert.equal(mistakesOf({ rgba, label: mask(1, 1, 0, 0, 1) }, null).count.left, 2);
+});
+
+test("the worst examples come first, and a kind without a mistake has no page", () => {
+	const one = (kind, found) => {
+		const rgba = new Uint8Array(16 * 4).fill(255);
+		const label = Uint8Array.from({ length: 16 }, (_, i) => (i < 8 ? 1 : 0));
+		const answer = Uint8Array.from({ length: 16 }, (_, i) => (i < found ? 1 : 0));
+		return { kind, w: 4, h: 4, rgba, label, mask: answer };
+	};
+	const pages = madePages([
+		one("threads", 6),
+		one("threads", 2),
+		one("threads", 8),
+		one("drawn", 8),
+	]);
+	assert.equal(pages["1-made-drawn-1"], null);
+	const notes = pages["1-made-drawn-2"].match(/\d+% of the shadow left/g);
+	assert.deepEqual(notes, ["75% of the shadow left", "25% of the shadow left"]);
+	assert.deepEqual(realPages({ empty: { title: "", text: "", icons: [] } }), { empty: null });
+});
+
+test("a page becomes a picture, names are only text, and a picture without a page is deleted", async () => {
+	const folder = await mkdtemp(join(tmpdir(), "pages-"));
+	try {
+		await writeFile(join(folder, "old.png"), "");
+		await writeFile(join(folder, "mine.png"), "");
+		const icon = { ...box(8, true), name: "<b>&" };
+		const page = iconPage({
+			title: "T",
+			text: "",
+			columns: ["a"],
+			rows: [{ icon, views: [VIEWS.asItIs()] }],
+		});
+		assert.ok(page.includes("&#60;b&#62;&#38;"));
+		assert.deepEqual(await writePages(folder, { new: page, old: null }), [join(folder, "new.png")]);
+		assert.deepEqual((await readdir(folder)).sort(), ["mine.png", "new.png"]);
+	} finally {
+		await rm(folder, { recursive: true });
+	}
 });

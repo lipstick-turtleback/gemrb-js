@@ -122,25 +122,30 @@ test("one example in five is a thing the script draws, or none", () => {
 	assert.ok(share(0.2) - share(0) > 0.12 && share(0.2) - share(0) < 0.28);
 });
 
-test("one example in twelve is a thing on a thread, and its shadow is at the lower right even beside a bright stone", () => {
-	const [some, none] = [undefined, 0].map((threads) => createExamples(icons, { threads }));
-	const isOther = (n) => some.example(some.toLearn, n).rgba.some((v, i) => v !== others[n].rgba[i]);
-	const others = Array.from({ length: 1200 }, (_, n) => none.example(none.toLearn, n));
-	const count = others.filter((_, n) => isOther(n)).length;
-	assert.ok(count > 70 && count < 125, `${count} of 1200`);
+test("one example in seven is a thing on a thread or one with openings; its shadow is at the lower right even beside a bright stone", () => {
+	const [some, none] = [{}, { threads: 0, openwork: 0 }].map((given) =>
+		createExamples(icons, given),
+	);
+	const isOther = (n) => {
+		const other = none.example(none.toLearn, n).rgba;
+		return some.example(some.toLearn, n).rgba.some((v, i) => v !== other[i]);
+	};
+	const count = Array.from({ length: 1200 }, (_, n) => n).filter(isOther).length;
+	assert.ok(count > 130 && count < 210, `${count} of 1200`);
 	const { example } = createExamples([]);
-	for (let number = 0; number < 300; number++) {
-		const { rgba, label } = example([], number, "threads");
-		assert.deepEqual(example([], number, "threads"), { rgba, label });
-		const isThing = (i) => rgba[i * 4 + 3] > 0 && !label[i];
-		const count = label.filter((_, i) => isThing(i)).length;
-		assert.ok(count > 20, `${number}: ${count}`);
-		// each pixel of the shadow has one of the thing at its upper left, as far away as the shadow falls
-		const isBelow = ([dx, dy]) =>
-			label.every((v, i) => !v || (i % 72 >= dx && i >= dy * 72 && isThing(i - dy * 72 - dx)));
-		const ways = Array.from({ length: 13 * 13 }, (_, n) => [n % 13, Math.floor(n / 13)]);
-		assert.ok(ways.some(isBelow), `${number}`);
-	}
+	for (const kind of ["threads", "openwork"])
+		for (let number = 0; number < 300; number++) {
+			const { rgba, label } = example([], number, kind);
+			assert.deepEqual(example([], number, kind), { rgba, label });
+			const isThing = (i) => rgba[i * 4 + 3] > 0 && !label[i];
+			const count = label.filter((_, i) => isThing(i)).length;
+			assert.ok(count > 20, `${kind} ${number}: ${count}`);
+			// each pixel of the shadow has one of the thing at its upper left, as far away as the shadow falls
+			const isBelow = ([dx, dy]) =>
+				label.every((v, i) => !v || (i % 72 >= dx && i >= dy * 72 && isThing(i - dy * 72 - dx)));
+			const ways = Array.from({ length: 13 * 13 }, (_, n) => [n % 13, Math.floor(n / 13)]);
+			assert.ok(ways.some(isBelow), `${kind} ${number}`);
+		}
 });
 
 test("some shadows fall to the left, but never in the pictures of the test", () => {
