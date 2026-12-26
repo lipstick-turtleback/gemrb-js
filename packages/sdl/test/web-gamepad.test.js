@@ -1,9 +1,9 @@
 // sdl-gamepad: browser Gamepad API → @gemrb-js/sdl joysticks at SDL_PumpEvents (audit S13).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "@gemrb-js/sdl";
-import { createGamepadPump } from "../src/sdl-gamepad.js";
+import { createGamepadPump } from "../src/web/gamepad.js";
 
 const pad = (over = {}) => ({
 	index: 0,

@@ -1,10 +1,10 @@
 // sdl-input wheel scaling (SDL_emscriptenevents.c Emscripten_HandleWheel, SDL2) and the
 // clipboard mirror behind GemRB's own Ctrl+V branch (SDL20Video.cpp:1015–1027).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "@gemrb-js/sdl";
-import { createSDLInput, wheelSteps } from "../src/sdl-input.js";
+import { createSDLInput, wheelSteps } from "../src/web/input.js";
 
 test("wheel deltas scale like SDL's web backend: 100 px / 3 lines a step, page = 80", () => {
 	assert.deepEqual(wheelSteps({ deltaX: 0, deltaY: 100, deltaMode: 0 }), { x: 0, y: -1 });

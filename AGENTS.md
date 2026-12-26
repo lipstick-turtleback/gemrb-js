@@ -333,7 +333,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     literal port of GemRB's SDL driver, and
     [`@gemrb-js/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every
     input and output capability** the driver calls, with SDL's semantics,
-    quirks included. The web adapters (`@gemrb-js/platform-web/sdl-*`) feed it.
+    quirks included. Its web side (`@gemrb-js/sdl/web`) feeds it.
     - When the driver and the browser disagree, change the proxy, never the
       driver — no `?.` guards, host branches or "JS-friendly" rewrites.
     - Emulate SDL's data shapes, not just its names: `SDL_Event` is a
@@ -423,12 +423,13 @@ packages/engine          faithful GemRB port (src/core + src/plugins mirror GemR
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
 packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
-packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
+packages/sdl             SDL 2 for programs translated to JavaScript, with a canvas, Web Audio and input; zlib, knows nothing of the engine (rule 23)
 packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
 packages/upscalers       enlarges pictures: xBR and two small networks; MIT, knows nothing of the engine
 packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
+packages/host            connects the engine to a web page
 packages/platform-node   Node adapters (filesystem, compression)
-packages/platform-web    browser adapters (File System Access, CompressionStream, SDL feeds)
+packages/platform-web    browser adapters (files, saves, compression, time, movies)
 apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: repo gates, ledger + report, build, dev server
@@ -466,7 +467,7 @@ difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
 (`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:610`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:617`).
+`packages/platform-web/src/movies.js:68`, `Start.js:98–105`, `main.js:617`).
 
 ## Doc map
 

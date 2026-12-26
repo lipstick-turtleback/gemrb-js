@@ -10,7 +10,7 @@
 // are arbitrary factor pairs that only raw blendFuncSeparate expresses. An existing GL
 // context (for example a Pixi renderer's `renderer.gl`) can be passed in as `gl`, but
 // this backend then owns the GL state while it draws.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import {
 	SDL_BLENDFACTOR_DST_ALPHA,

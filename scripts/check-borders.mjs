@@ -28,8 +28,9 @@ const KNOWN = new URL("./check-borders.known.json", import.meta.url);
 export const MAY_USE = {
 	engine: [],
 	"finer-pictures": ["engine", "sdl", "shadow-finder", "upscalers"],
+	host: ["engine", "sdl"],
 	"platform-node": ["engine"],
-	"platform-web": ["engine", "sdl"],
+	"platform-web": ["engine"],
 	"screen-filters": [],
 	"shadow-finder": ["upscalers"],
 	sdl: [],

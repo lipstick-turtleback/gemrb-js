@@ -41,7 +41,7 @@
 //   first finger as a mouse with which = SDL_TOUCH_MOUSEID (GemRB drops those and reads
 //   the fingers, SDL20Video.cpp:986). The browser's own compatibility mouse events for a
 //   touch are cancelled, as the Emscripten backend cancels them.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 /** DOM `KeyboardEvent.code` → SDL_Scancode (USB HID usage). */
 function scancodeOf(code, S) {

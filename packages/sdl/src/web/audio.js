@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 // Browser audio output for @gemrb-js/sdl, so GemRB's plugins/SDLAudio runs unchanged on
 // SDL_mixer (AGENTS.md rule 23). This file is the "audio hardware": it owns a Web Audio
 // context and pulls the SDL audio device's bytes from a ScriptProcessorNode. That is
@@ -17,7 +17,7 @@
 //   click: "No free channels available" for each new sound, then a burst of stale ones (AUTOPLAY-1).
 //   A browser without Web Audio plays silence in the same way (DUMMYAUDIO-1).
 
-import { createSDL } from "@gemrb-js/sdl";
+import { createSDL } from "../index.js";
 
 /** Owner default: sounds play at 25% host volume. */
 export const DEFAULT_MASTER_VOLUME = 0.25;

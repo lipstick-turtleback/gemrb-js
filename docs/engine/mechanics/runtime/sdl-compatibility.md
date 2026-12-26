@@ -67,16 +67,16 @@ for the GL sources). So the default build compiles the `#else` of every
   colour key and render flags). Font glyph sprites became real `Sprite2D`s with the RGBA
   format they hold (`Font.cpp:128–133` passes a format to `CreateSprite`).
 - `SDL_Delay` is a no-op; `SDL_PollEvent` drains the queue the platform fills
-  (`@gemrb-js/platform-web/sdl-input`).
+  (`@gemrb-js/sdl/web`).
 
 ## Input
 
-Under the SDL driver (the `apps/game` default) the host's own input listeners stand down. `sdl-input.js` turns host
+Under the SDL driver (the `apps/game` default) the host's own input listeners stand down. `web/input.js` turns host
 keyboard, mouse, wheel and enter/leave into `SDL_Event`s (logical coordinates, button
 auto-capture, unshifted `keysym.sym` plus physical `scancode`, `SDL_TEXTINPUT` after a
 printable key while text input is on, key-ups on focus loss). Explicit
 `SDL_CaptureMouse` (`EventMgr.cpp:259–274`) maps to Pointer Events capture of the canvas
-for the latest press (`canvasMouseCapture`, `platform-web/video.js`); a press already
+for the latest press (`canvasMouseCapture`, `web/canvas.js`); a press already
 released by the time the engine polls it needs no capture. `SDLVideoDriver::PollEvents`
 runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:856–1035`
 → `SDLVideo.cpp:143–272`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
@@ -134,7 +134,7 @@ SDL behaviour the input path keeps (round r1330):
   `SDL_GetNumTouchFingers`/`SDL_GetTouchFinger`, a mouse for the first finger with
   `which = SDL_TOUCH_MOUSEID` (`SDL_HINT_TOUCH_MOUSE_EVENTS`, default on), unchanged
   motion dropped. It also runs SDL_gesture.c's multigesture inside `SDL_PushEvent`.
-- Game controllers: `sdl-gamepad.js` reads the Gamepad API inside `SDL_PumpEvents` (which
+- Game controllers: `web/gamepad.js` reads the Gamepad API inside `SDL_PumpEvents` (which
   `SDL_PollEvent` runs) while the joystick subsystem is up. Every pad is a game controller:
   SDL2 for Emscripten has one mapping, the `default,Standard Gamepad,…` line under
   `#ifdef SDL_JOYSTICK_EMSCRIPTEN` (`SDL_gamecontrollerdb.h`), which
@@ -148,10 +148,10 @@ SDL behaviour the input path keeps (round r1330):
   non-zero axes to 0), then REMOVED goes out for any removed joystick while the
   game-controller subsystem is up. Axis and button events go to opened controllers only;
   `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321). Pinned by
-  `packages/platform-web/test/sdl-gamepad.test.js:97–121`: a pad that reports **no** mapping
+  `packages/sdl/test/web-gamepad.test.js:97–121`: a pad that reports **no** mapping
   (`mapping: ""`) still opens as a game controller, `SDL_GameControllerName` answers
   `"Standard Gamepad"` (`EMSCRIPTEN_DEFAULT_MAPPING_NAME`,
-  `packages/platform-web/src/sdl-gamepad.js:45`), and button 1 becomes
+  `packages/sdl/src/web/gamepad.js:45`), and button 1 becomes
   `SDL_CONTROLLER_BUTTON_B`. The header itself is Emscripten's, not this tree's; the adapter
   cites the one mapping line rather than shipping it.
 - Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
@@ -198,7 +198,7 @@ SDL behaviour the input path keeps (round r1330):
 - The clipboard: `@gemrb-js/sdl` keeps a mirror of the system clipboard that the host feeds
   from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
   over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
-  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `sdl-input.js`
+  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `web/input.js`
   holds the Ctrl+V `SDL_KEYDOWN` until its paste event has filled the mirror (or the
   task ends without one) and then delivers it, and the driver's own paste branch runs
   as on desktop SDL. No synthetic `SDL_TEXTINPUT` is made. GemRB tests only `KMOD_CTRL`, but
@@ -317,7 +317,7 @@ backends. The driver uses it for the grey of a pause
 ([rendering.md](../presentation/rendering.md#grey-and-sepia-pause-time-stop-dreams)).
 
 The software and Pixi backends have density 1 only. Pinned
-by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` and `sdl-input.test.js`.
+by `packages/sdl/test/density.test.js`, `web-font-face.test.js` and `web-input.test.js`.
 
 ## Audio (r1698)
 

@@ -1,7 +1,7 @@
 // SDL_surface — the SDL2 surface subset GemRB's SDLSurfaceSprite2D uses
 // (SDL_surface.h semantics): surfaces over caller memory (SDL_CreateRGBSurfaceFrom),
 // owned surfaces, colour keys, palettes, fills, format conversion and plain blits.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import { SDL_SetError, setLastError } from "./SDL_error.js";
 import {

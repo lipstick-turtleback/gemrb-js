@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 // Pixel density (docs/engine/plans/retina-plan.md): the window and its targets hold more real
 // pixels than the engine asked for, and every size the engine sees stays its own.
 import assert from "node:assert/strict";

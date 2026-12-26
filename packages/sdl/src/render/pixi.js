@@ -20,7 +20,7 @@
 //
 // Readback uses raw GL (gl.readPixels) on the bound target, then
 // renderer.resetState() so Pixi's cached state stays valid.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import { glBlendEquation, glBlendFactor, SHADE_GLSL } from "./webgl.js";
 

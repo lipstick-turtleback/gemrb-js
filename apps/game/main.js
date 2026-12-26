@@ -157,11 +157,17 @@ import {
 	renderSummary,
 	SMALL_PICTURE_BYTES,
 } from "@gemrb-js/finer-pictures";
+import { createSDLVideo } from "@gemrb-js/host";
 import { blockCache } from "@gemrb-js/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
-import { createSDLAudio } from "@gemrb-js/platform-web/sdl-audio";
-import { createSDLInput } from "@gemrb-js/platform-web/sdl-input";
 import { createSDL } from "@gemrb-js/sdl";
+import {
+	canHoldEscape,
+	createSDLAudio,
+	createSDLInput,
+	fitCanvasToStage,
+	setCanvasFullscreen,
+} from "@gemrb-js/sdl/web";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
@@ -170,14 +176,9 @@ import { createWebFilms } from "@gemrb-js/platform-web/area-film";
 import { webCompression } from "@gemrb-js/platform-web/compression";
 import { WebFilesystem } from "@gemrb-js/platform-web/filesystem";
 import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
+import { createWebMovieFactory } from "@gemrb-js/platform-web/movies";
 import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
 import { createTimeService } from "@gemrb-js/platform-web/time";
-import {
-	canHoldEscape,
-	createWebMovieFactory,
-	fitCanvasToStage,
-	setCanvasFullscreen,
-} from "@gemrb-js/platform-web/video";
 import {
 	createFilterChain,
 	DEFAULT_FILTER,
@@ -551,7 +552,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// when its video driver cannot start (Interface::Init returns GEM_ERROR); so does boot,
 	// through reportBootFailure (rule 12).
 	if (!video) {
-		const { createSDLVideo } = await import("@gemrb-js/platform-web/sdl-video");
 		// The frame is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
@@ -1324,7 +1324,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// This host keeps NO fog layer and caches nothing; the only fog fact it owns is the
 	// missing-FOGOWAR report below (rule 12), so a hard-cell fallback is never silent.
 	//
-	// The engine's Video over the viewport canvas (the SDL driver, @gemrb-js/platform-web/sdl-video).
+	// The engine's Video over the viewport canvas (the SDL driver, @gemrb-js/host).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers

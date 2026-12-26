@@ -1,5 +1,5 @@
 // r1698: SDL audio + SDL_mixer proxy laws (docs/engine/archive/audits/audit-platform-shims-2026-12-02.md A1–A8).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import assert from "node:assert/strict";
 import test from "node:test";

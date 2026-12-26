@@ -17,7 +17,7 @@ import test from "node:test";
 import { Region, Size } from "@gemrb-js/engine/core/Region.js";
 import { Video } from "@gemrb-js/engine/core/Video/Video.js";
 
-/** A Video at the port's video mode (apps/game/main.js:382–390: 1080×768, one display). */
+/** A Video at the port's video mode (apps/game/main.js:383–391: 1080×768, one display). */
 function makeVideo() {
 	const v = new Video();
 	v.screenSize = new Size(1024, 768);

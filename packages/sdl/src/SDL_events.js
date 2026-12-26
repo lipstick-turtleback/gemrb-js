@@ -5,7 +5,7 @@
 // event.button.{button,x,y,which,clicks},
 // event.wheel.{x,y,preciseX,preciseY,direction,which}, event.text.text,
 // event.window.event.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 // SDL_EventType
 export const SDL_QUIT = 0x100;

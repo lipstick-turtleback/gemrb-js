@@ -16,23 +16,17 @@
 		"./cache-filesystem": "./src/cache-filesystem.js",
 		"./save-filesystem": "./src/save-filesystem.js",
 		"./zip": "./src/zip.js",
-		"./video": "./src/video.js",
+		"./movies": "./src/movies.js",
 		"./area-film": "./src/area-film.js",
 		"./time": "./src/time.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",
-		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js",
-		"./sdl-audio": "./src/sdl-audio.js",
-		"./sdl-video": "./src/sdl-video.js",
-		"./sdl-input": "./src/sdl-input.js",
-		"./sdl-gamepad": "./src/sdl-gamepad.js"
+		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
 		"@gemrb-js/engine": "*"
 	},
 	"dependencies": {
-		"fflate": "^0.8.3",
-		"pixi.js": "8.23.0",
-		"@gemrb-js/sdl": "*"
+		"fflate": "^0.8.3"
 	},
 	"devDependencies": {
 		"@gemrb-js/platform-node": "*",

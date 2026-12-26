@@ -2,7 +2,7 @@
 // unavailable; SDL_CreateRenderer must translate that into a null return + SDL error
 // string + log hook (like SDL2 with no matching render driver), so the engine's
 // "couldnt create renderer" ERROR path runs instead of an escaping exception.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

@@ -25,8 +25,8 @@ import {
 	WindowFlags,
 	WindowManager,
 } from "@gemrb-js/engine";
-import { createSDLInput } from "@gemrb-js/platform-web/sdl-input";
-import { createSDLVideo } from "@gemrb-js/platform-web/sdl-video";
+import { createSDLVideo } from "@gemrb-js/host";
+import { createSDLInput } from "@gemrb-js/sdl/web";
 import { redrawDebugGeometry } from "../log-console.js";
 import { mountGame, webCompression } from "./common.js";
 

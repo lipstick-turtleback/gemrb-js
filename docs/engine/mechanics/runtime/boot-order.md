@@ -105,8 +105,8 @@ as a missing file.
 
 ### 2.2 The host side — `main.js`, `boot-entry.js`, `dev-entry.js`
 
-`boot()` (`apps/game/main.js:534`) calls `bootEngine`, then `bootEntry`
-(`apps/game/boot-entry.js`, imported at `main.js:188`) turns the URL params into one of five
+`boot()` (`apps/game/main.js:535`) calls `bootEngine`, then `bootEntry`
+(`apps/game/boot-entry.js`, imported at `main.js:189`) turns the URL params into one of five
 entries, in this precedence: `?save=` → save, `?debug=1` → debug party, `?hero=random` → the
 BG2 chargen shortcut (BG2-family games only), `?chargen=0` → the provisional fighter,
 everything else → `pregame` (the game's own start flow). `apps/game/boot-entry.test.js` pins

@@ -1,0 +1,21 @@
+{
+	"name": "@gemrb-js/host",
+	"version": "1.0.0",
+	"description": "Connects the engine to a web page: its video driver on a canvas",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project host --only"
+	},
+	"exports": {
+		".": "./src/index.js"
+	},
+	"sideEffects": false,
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/sdl": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
+	}
+}

@@ -25,8 +25,8 @@ GemRB, it reaches the machine in two ways:
 - **The SDL library.** Drawing, sound, mouse, keyboard, touch, gamepads, clipboard and the
   window are GemRB's own SDL drivers (`plugins/SDLVideo`, `plugins/SDLAudio`), calling an
   injected SDL2 API object the way upstream links libSDL2. `@gemrb-js/sdl` is that library: one
-  instance per page (`createSDL()`), fed by the browser adapters
-  (`@gemrb-js/platform-web/sdl-*`) or run without hooks under Node. See
+  instance per page (`createSDL()`), fed by its web side
+  (`@gemrb-js/sdl/web`) or run without hooks under Node. See
   [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
 - **`PlatformServices`** (`core/Resources/contracts.js`): what upstream takes from the C
   library and the OS directly — the file seam, zlib, a clock.
@@ -138,7 +138,7 @@ uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer
 software one is the headless reference, pinned by `packages/sdl/test/sdl-render.test.js`;
 **no committed test compares the three renderers' output** — that needs a GL context, so it
 is a browser check, not a CI one. Hosts build the driver
-with `@gemrb-js/platform-web/sdl-video` (`createSDLVideo(canvas)`).
+with `createSDLVideo(canvas)` of `@gemrb-js/host`.
 With this path the platform boundary is the SDL API itself. See
 [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
 
@@ -169,8 +169,8 @@ subset (channels, fades, loops, `Mix_SetPosition`, `Mix_HookMusic`). The platfor
 only the "audio hardware" through `SDL.setAudioHost({ sampleRate, channels, open(spec, pull),
 close() })`:
 
-- Browser: `@gemrb-js/platform-web/sdl-audio` (`createSDLAudio()`) — a Web Audio context at
-  22050 Hz and a `ScriptProcessorNode` that pulls the device on the page thread (SDL2's
+- Browser: `createSDLAudio()` of `@gemrb-js/sdl/web` — a Web Audio context at
+  44100 Hz and a `ScriptProcessorNode` that pulls the device on the page thread (SDL2's
   Emscripten backend), the 25% host output gain, and `resume()` after a user gesture.
 - Node / tests: no host = SDL's dummy driver; `SDL.audioDevicePull(id, len)` drives it.
 
@@ -180,14 +180,14 @@ boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and 
 
 ### input
 
-Input is SDL's: the browser adapter `@gemrb-js/platform-web/sdl-input` turns DOM events into
+Input is SDL's: `createSDLInput` of `@gemrb-js/sdl/web` turns DOM events into
 `@gemrb-js/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
 `plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does: the
 driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
 `plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
 `PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
 sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
-`EventMgr.createKeyEvent`, `SDL20Video.js:815`). Gamepads come from `sdl-gamepad`, pumped by
+`EventMgr.createKeyEvent`, `SDL20Video.js:815`). Gamepads come from `createGamepadPump`, pumped by
 `SDL_PumpEvents`.
 There is no other input path: the round-206 `InputService` (r2323) and the DOM key
 translation of the retired drivers (r2324) are gone.

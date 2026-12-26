@@ -377,7 +377,7 @@ install without it logs and still gets six defaulted modal states.
   `video.resize(w, h)` whenever `SetMWSize` grew it or the pre-growth clip would drop every
   blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
   the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
-  (`platform-web/src/sdl-video.js:218` sets `screenSize`; nothing resizes it), which is why
+  (`packages/host/src/sdl-video.js:40` sets `screenSize`; nothing resizes it), which is why
   `apps/game/main.js:565` asks `if (video.resize)` before calling one. So a grown pane cannot
   re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
   fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an

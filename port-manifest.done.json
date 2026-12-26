@@ -1078,7 +1078,7 @@
 			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it. · r1033: upstream re-port (cpp:175–334): EventType renumbered to EventMgr.h:153–179 (MouseScroll), all masks exported; module statics mouseButtonFlags/fingerStates with MouseButtonState/MouseDown/FingerDown (cpp:51–54,155–168); shared mouse/touch press-repeat counter (DCDelay 250, MouseClickRadius 5, cpp:243–265) with the count riding the release; captureMouse/stopTextInput seams; RegisterHotKeyCallback refuses key<0x20 (cpp:328–354); AllMouseMask mirrors buttonStates (cpp:279–282), touch down/up/gesture bookkeeping (cpp:283–305), non-screen events stop text input (cpp:307–310). Remaining: Create*Event helpers for touch/wheel/redraw/controller. · r1034: creation surface ported (cpp:380–530): CreateMouseMotion/Btn/Wheel, CreateKey (character + SHIFT towupper), CreateTouch (FINGER_MAX, averaged pos, max-abs delta), CreateTouchGesture, CreateText, CreateControllerAxis/Button, CreateRedrawRequest; free converters MouseEventFromTouch/MouseEventFromController/KeyEventFromController (cpp:66–148); controller-button dispatch branch (cpp:215–241: controllerButtonStates, A/B/LEFTSTICK mirror into the mouse flags, DCDelay double-press count riding the release); static MousePos/FingerState/NumFingersDown/ControllerButtonState; isScreen gate (host events without the flag count as screen); keys no longer stop text input (only non-screen events do, cpp:307–310). · r1054: mouse-repeat law pinned through the full window stack — a press inside DCDelay (250 ms, EventMgr.cpp:404–430) stamps repeats>1 on press and release and Button::OnMouseUp still acts per release, so the second click of a double click works; mouseButtonFlags is module state, so a harness must release any press it leaves behind.",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js",
-				"packages/platform-web/test/sdl-input.test.js",
+				"packages/sdl/test/web-input.test.js",
 				"packages/engine/test/gui-eventmgr.test.js",
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-console.test.js",
@@ -5409,7 +5409,7 @@
 				"packages/engine/test/r1641-levelup-hp.test.js",
 				"packages/engine/test/batch17-vefobject.test.js",
 				"packages/engine/test/gui-journal.test.js",
-				"packages/platform-web/test/font-face.test.js"
+				"packages/sdl/test/web-font-face.test.js"
 			]
 		},
 		{
@@ -5622,7 +5622,7 @@
 			"notes": "The web host keeps the HUD a game's own MessageWindow.OnLoad mounted (PSTEE-26); movies are looked up in the language folder, movies/ and the BIFs (MOVIE-ARC-1).",
 			"tests": [
 				"apps/game/hud-own-script.test.js",
-				"packages/platform-web/test/video.test.js"
+				"packages/platform-web/test/movies.test.js"
 			]
 		},
 		{
@@ -7636,7 +7636,7 @@
 		{
 			"id": "r1256-live-chargen-gui-laws",
 			"source": "core/Interface.cpp:1029–1083,1892–1912,858–884 + GUIScripts/GUIPortraitCommon.py + GUIScripts/GUICG13.py + GUIScripts/bg2/GUICG19.py + GUIScripts/PaperDoll.py:19–63,219–221 + core/GUI/View.cpp:394–429 + core/GUI/TextArea.cpp:227 + plugins/GUIScript/GUIScript.cpp:523,2085–2086 + plugins/SDLVideo/SDL20Video.cpp:443–452",
-			"target": "apps/game/chargen-screen.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/platform-web/src/sdl-video.js",
+			"target": "apps/game/chargen-screen.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/host/src/sdl-video.js",
 			"status": "verified",
 			"round": 1256,
 			"notes": "Character generation runs live in the browser before any area loads, through the pre-game Interface::Main frame, and enters AR0602 via QF_ENTERGAME (verified live on BG2:EE: campaign menu → New Game → chargen → Accept → opening cutscene). GUIPortraitCommon (both modes), GUICG13, GUICG19 and the PaperDoll colour sources are ported. GUI law fixes: AddSubviewInFrontOfView with no sibling inserts at the back; TextArea attaches its scrollview through the base method; LoadWindow defaults to PosCentered; BlitVideoBuffer adds the buffer origin (modal windows); CreateView buttons get the button font; SaveStats/SetPlayerStat write base stats; host key input is not swallowed by a focused toolbar button.",
@@ -7995,7 +7995,7 @@
 		},
 		{
 			"source": "core/Video/Video.{h,cpp} + plugins/SDLVideo/{SDLVideo,SDL20Video}.cpp + core/FogRenderer.cpp (draw-move milestone 1)",
-			"target": "packages/engine/src/core/Video/Video.js (VideoBuffer, BlitGameSprite, BlitSpriteClipped) + packages/platform-web/src/sdl-video.js (the SDL driver; the canvas driver was retired in r2324) + core/FogRenderer.js (FillFog, DrawFogCellBAM)",
+			"target": "packages/engine/src/core/Video/Video.js (VideoBuffer, BlitGameSprite, BlitSpriteClipped) + packages/host/src/sdl-video.js (the SDL driver; the canvas driver was retired in r2324) + core/FogRenderer.js (FillFog, DrawFogCellBAM)",
 			"status": "verified",
 			"notes": "First milestone of moving world drawing into the engine (decisions.md 2026-11-19). The engine Video owns sprite-blit clipping and flag bookkeeping; the canvas driver mirrors the GL shader law (BlitRGBA.glsl) and SDL blend table. apps/game draws its fog layer through the engine FogRenderer + driver (the host's own fog subclass and fogowar decode are gone).",
 			"tests": [
@@ -8134,7 +8134,7 @@
 		},
 		{
 			"source": "core/Interface.cpp:996–1013,3541–3549 + core/Video/Video.h:137 + plugins/SDLVideo/SDLVideo.h:59 (mouse scroll speed)",
-			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Video/Video.js + packages/engine/src/boot.js + packages/platform-web/src/sdl-video.js",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Video/Video.js + packages/engine/src/boot.js + packages/host/src/sdl-video.js",
 			"status": "verified",
 			"notes": "r974: GetMouseScrollSpeed returns Interface::Main's derived per-frame step (refresh rate or CapFPS, doubled) instead of the raw variable. The web video measures its refresh rate from animation frames. GUIOPT's SetMouseScrollSpeed override remains pending.",
 			"tests": [

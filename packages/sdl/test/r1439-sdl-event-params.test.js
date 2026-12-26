@@ -3,7 +3,7 @@
 // both check `if (!event)`), returning -1 with the error string set AND the log hook
 // fired. The shim previously swallowed a pushed null (falsy shift = "empty queue") and
 // silently returned 1 from a null poll.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

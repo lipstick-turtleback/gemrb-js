@@ -9,7 +9,7 @@
 // (SDL_gamecontrollerdb.h), and SDL_PrivateGetControllerMapping falls back to it for any
 // joystick without its own. Its bindings are the browser's standard layout (a:b0 …
 // guide:b16, leftx:a0 … righty:a3, triggers b6/b7), read here for every pad (audit SWA-14).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 /** Standard-mapping button index → SDL_GameControllerButton. */
 const BUTTONS = [

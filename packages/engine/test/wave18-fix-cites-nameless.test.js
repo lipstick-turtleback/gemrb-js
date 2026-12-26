@@ -35,7 +35,7 @@ const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master)
 const CITES = [
 	{
 		row: "W18-S1-04",
-		port: "packages/platform-web/src/video.js",
+		port: "packages/sdl/src/web/canvas.js",
 		name: "SetFullscreenMode",
 		oracle: "plugins/SDLVideo/SDL20Video.cpp",
 		ranges: [[1078, 1103]],
@@ -44,7 +44,7 @@ const CITES = [
 	{
 		// `:56` is a blank line between `VideoBufferPtr vb = …` and `if (subtitles) {`.
 		row: "W18-S1-04",
-		port: "packages/platform-web/src/video.js",
+		port: "packages/platform-web/src/movies.js",
 		name: "isPlaying",
 		oracle: "core/MoviePlayer.cpp",
 		ranges: [[68, 68]],
@@ -146,7 +146,7 @@ test("a running movie is what lets the key through a live cutscene (SDLVideo.cpp
 test("isPlaying is true only while the movie runs (MoviePlayer.cpp:68, :98)", async () => {
 	// The web player is the host's decoder for the ported state machine; `play()` is the port of
 	// MoviePlayer::Play, whose `isPlaying = true` is :68 and whose `Stop()` clear is :98.
-	const { createWebMovieFactory } = await import("@gemrb-js/platform-web/video");
+	const { createWebMovieFactory } = await import("@gemrb-js/platform-web/movies");
 	const elements = [];
 	const ownerDocument = new EventTarget();
 	ownerDocument.createElement = () =>

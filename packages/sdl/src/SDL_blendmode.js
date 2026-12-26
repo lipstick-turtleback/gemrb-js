@@ -1,6 +1,6 @@
 // SDL_blendmode — SDL2 blend modes, SDL_ComposeCustomBlendMode encoding and the
 // built-in modes' factor decomposition (SDL_render.c SDL_BLENDMODE_*_FULL, SDL ≥ 2.0.12).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 export const SDL_BLENDMODE_NONE = 0x00000000;
 export const SDL_BLENDMODE_BLEND = 0x00000001;

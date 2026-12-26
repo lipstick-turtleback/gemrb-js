@@ -22,7 +22,7 @@ import {
 	MoviePlayer,
 	moviePlayerTypeFor,
 } from "@gemrb-js/engine/core/MoviePlayer.js";
-import { createWebMovieFactory } from "@gemrb-js/platform-web/video";
+import { createWebMovieFactory } from "@gemrb-js/platform-web/movies";
 
 /** A canvas/document stub: enough for the factory, nothing that decodes. */
 function movieCanvas() {
@@ -115,7 +115,7 @@ test("the two halves do not cross: an MVE reaches the engine decoder, never the 
 	const player = factory("INTRO");
 	// Whatever the ref, the factory can only ever open `movies/<ref>.wbm`: there is no MVE or
 	// Bink branch to reach, which is why a classic install's cutscenes end on the media error
-	// (video.js's `error` listener) rather than in a decoder.
+	// (movies.js's `error` listener) rather than in a decoder.
 	assert.equal(player instanceof MoviePlayer, true);
 	assert.equal(Object.hasOwn(player, "decodeFrame"), false);
 	assert.deepEqual(elements, [], "no element is created until play()");

@@ -25,17 +25,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { createSDLVideo } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { createPathFinderWorker } from "@gemrb-js/platform-node/pathfinder-worker";
 import { webCompression } from "@gemrb-js/platform-web/compression";
 import { pathFinderWorkerFactory } from "@gemrb-js/platform-web/pathfinder-worker";
-import { createSDLAudio } from "@gemrb-js/platform-web/sdl-audio";
-import { createGamepadPump } from "@gemrb-js/platform-web/sdl-gamepad";
-import { createSDLInput } from "@gemrb-js/platform-web/sdl-input";
-import { createSDLVideo } from "@gemrb-js/platform-web/sdl-video";
 import { createTimeService } from "@gemrb-js/platform-web/time";
 import { createSDL } from "@gemrb-js/sdl";
+import { createGamepadPump, createSDLAudio, createSDLInput } from "@gemrb-js/sdl/web";
 
 /** The SDL2 subset the page says `@gemrb-js/sdl` owns, on a bare instance. */
 const SDL_CAPABILITIES = [
@@ -104,10 +102,7 @@ test("the platform-web export map still carries every subpath the page names", (
 	const pkg = JSON.parse(readFileSync("packages/platform-web/package.json", "utf8"));
 	for (const sub of [
 		"./time",
-		"./sdl-video",
-		"./sdl-audio",
-		"./sdl-input",
-		"./sdl-gamepad",
+		"./movies",
 		"./pathfinder-worker",
 		"./pathfinder-worker-entry",
 		"./filesystem",

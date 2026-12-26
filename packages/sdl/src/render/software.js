@@ -4,7 +4,7 @@
 // round-to-nearest on store, nearest sampling at pixel centres, scissor clip.
 // It is the headless reference the WebGL backend is checked against, and the
 // Node/test renderer.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import {
 	SDL_BLENDFACTOR_DST_ALPHA,

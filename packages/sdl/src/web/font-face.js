@@ -1,8 +1,11 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 // TrueType glyph rastering for the SDL video driver's loadFontFace seam (moved here from the
 // retired canvas-2D driver, audit-host-input-drivers HIN-2).
 
 let nextFontFace = 0;
+
+const newCanvas = (width, height) =>
+	Object.assign(document.createElement("canvas"), { width, height });
 
 /**
  * Raster service for TTFFont (TTFFont.cpp:71–158): the browser's font engine stands in for
@@ -10,11 +13,12 @@ let nextFontFace = 0;
  * turns into sprites, so the SDL driver draws them like any other texture.
  * @param {Uint8Array} bytes the TTF/OTF file
  * @param {number} pxSize
- * @param {(w: number, h: number) => HTMLCanvasElement|OffscreenCanvas} makeCanvas scratch surface
- * @param {number} [density] above 1, a glyph also brings `dense`: the same letter in the same box,
+ * @param {object} [options]
+ * @param {(w: number, h: number) => HTMLCanvasElement|OffscreenCanvas} [options.makeCanvas] a surface to draw letters on
+ * @param {number} [options.density] above 1, a glyph also brings `dense`: the same letter in the same box,
  *   drawn with that many pixels for each one, each way
  */
-export async function loadFontFace(bytes, pxSize, makeCanvas, density = 1) {
+export async function loadFontFace(bytes, pxSize, { density = 1, makeCanvas = newCanvas } = {}) {
 	const face = await new FontFace(`grb-font-${++nextFontFace}`, bytes).load();
 	document.fonts.add(face);
 	const font = `${pxSize}px "${face.family}"`;

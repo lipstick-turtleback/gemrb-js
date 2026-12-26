@@ -194,9 +194,9 @@ skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the con
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5757`, `boot.js:5946`,
 `boot.js:7024`, `boot.js:7509`). The host supplies the factory: `apps/game/main.js:658` passes
-`createWebMovieFactory(...)` from `@gemrb-js/platform-web/video` (`:144`), and that factory is a
+`createWebMovieFactory(...)` from `@gemrb-js/platform-web/movies` (`:68`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
-(`platform-web/src/video.js:125–160`) which extends the ported `MoviePlayer` — so `isPlaying`,
+(`packages/platform-web/src/movies.js:20–55`) which extends the ported `MoviePlayer` — so `isPlaying`,
 `Stop`'s fade reset and the `'s'`-toggles-subtitles/any-other-key-stops controls law stay the
 engine's — and takes its decode loop from an `HTMLVideoElement` playing the WebM. That
 is the same split upstream has for `.wbm`: `VLCPlayer` decodes through libVLC, a native library

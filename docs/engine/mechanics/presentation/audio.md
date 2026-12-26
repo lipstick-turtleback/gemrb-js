@@ -93,7 +93,7 @@ clock seam gets `timeslice = 0`, which disables every ambient — the port logs 
 | `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — a metadata-only stub (8 lines: the header comment, no implementation); no host installs it, and GemRB's OpenAL driver has no port                     |
 | the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)                                                                    |
 | `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless                                                             |
-| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%                                                                 |
+| the browser's audio device                                                                                                       | `packages/sdl/src/web/audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%                                                                          |
 
 This mirrors the video split (SDLVideo plugin ↔ canvas `VideoService`), so the
 web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
@@ -219,7 +219,7 @@ It is recorded here so nobody re-plans the same items.
   `packages/platform-web/src/audio.js` host adapter with its own `setPosition` /
   `createMusicStream` / `fadeOut`. Neither file exists: the driver is the ported
   `plugins/SDLAudio/SDLAudio.js` and the web-side code is the _device_
-  (`packages/platform-web/src/sdl-audio.js`), with the mixer laws living in
+  (`packages/sdl/src/web/audio.js`), with the mixer laws living in
   `@gemrb-js/sdl`. Mixer behaviour the plan wanted to add per host is therefore
   already covered once, for both hosts, in `packages/sdl/src/SDL_mixer.js`.
 - The plan's `packages/engine/test/r1625-audio-polish.test.js` **was** written: it pins

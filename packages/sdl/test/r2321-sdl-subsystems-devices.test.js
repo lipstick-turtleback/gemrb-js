@@ -2,7 +2,7 @@
 // SDL_GameControllerInit's ADDED events (SWA-16), removal recentering (SWA-17), touch
 // FINGERUP position and window id (SWA-18), per-device audio output ownership (SWA-19) and
 // the setVideoHost seam behind one SDL per page (SWA-13).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

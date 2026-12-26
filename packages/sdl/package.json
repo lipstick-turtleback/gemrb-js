@@ -1,20 +1,26 @@
 {
 	"name": "@gemrb-js/sdl",
 	"version": "1.0.0",
-	"description": "A JavaScript implementation of the SDL2 API subset GemRB's SDLVideo plugin calls, so plugins/SDLVideo ports 1:1 — software, WebGL2 and PixiJS renderers",
+	"description": "SDL 2 in JavaScript, as far as a 2D game needs it: windows, renderer, events, mixer. It runs in browsers and in Node.js",
 	"type": "module",
-	"license": "GPL-2.0-or-later",
+	"license": "Zlib",
 	"scripts": {
-		"test": "gemrb-test --project sdl --only"
+		"test": "gemrb-test --project sdl --only",
+		"demo": "esbuild demo/demo.js --bundle --format=esm --external:pixi.js --outdir=dist --servedir=. --serve=127.0.0.1:8103"
 	},
 	"exports": {
 		".": "./src/index.js",
+		"./web": "./src/web/index.js",
 		"./software": "./src/render/software.js",
 		"./webgl": "./src/render/webgl.js",
 		"./pixi": "./src/render/pixi.js"
 	},
 	"sideEffects": false,
+	"dependencies": {
+		"pixi.js": "8.23.0"
+	},
 	"devDependencies": {
-		"@gemrb-js/test-kit": "*"
+		"@gemrb-js/test-kit": "*",
+		"esbuild": "^0.28.2"
 	}
 }
