@@ -135,7 +135,7 @@ reports/     measures and draws
 tests/
 settings.js  the folders, the games and the options
 _input_/     icons.bin, the icons of all games, which extract writes; not in git
-_output_/    all that the other commands write, a folder for each network; not in git
+_output_/    all that the other commands write, a folder for each network; only the networks of normal/ and large/ are in git
   normal/
     shadow-finder.bin   the best network so far, as the game reads it
     backup/             the network from before each training: 2026-12-26_17-35_score-0.9311.bin
@@ -145,7 +145,8 @@ _output_/    all that the other commands write, a folder for each network; not i
   examples/             mixed.png, recolored.png, drawn.png, threads.png, openwork.png, left.png
 ```
 
-`icons.bin` and the pictures in `_output_/` are the games' art, so they stay out of git.
+`icons.bin` and the pictures in `_output_/` are the games' art, so they stay out of git. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
+state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
 game's code for shadows, so what is measured here is what the game shows.
 
