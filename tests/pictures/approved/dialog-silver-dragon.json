@@ -1,0 +1,121 @@
+{
+	"id": "dialog-silver-dragon",
+	"set": "gameplay",
+	"title": "Adalon speaks",
+	"save": "silver-dragon",
+	"recipe": {
+		"id": "silver-dragon",
+		"about": "Adalon's cave under the earth: a long dialogue with a very large creature",
+		"area": "AR2102",
+		"at": [1290, 1620],
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 13,
+		"globals": {
+			"CHAPTER": 5
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"run": "(g, [x, y]) => g.center({ x: g.pcs[0].Pos.x + x, y: g.pcs[0].Pos.y + y })",
+			"with": [90, -60]
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [0, "StartDialogNoSet(\"udsilver\")"]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 4000
+		}
+	],
+	"windows": [12, 1, 0, 9, 3],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

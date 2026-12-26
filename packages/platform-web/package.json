@@ -13,6 +13,7 @@
 		"./block-cache": "./src/block-cache.js",
 		"./blob-sync": "./src/blob-sync.js",
 		"./http-filesystem": "./src/http-filesystem.js",
+		"./game-files": "./server/game-files.js",
 		"./cache-filesystem": "./src/cache-filesystem.js",
 		"./save-filesystem": "./src/save-filesystem.js",
 		"./zip": "./src/zip.js",

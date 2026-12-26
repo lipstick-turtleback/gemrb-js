@@ -12,9 +12,12 @@
 		"gemrb-test": "./bin/test.js"
 	},
 	"exports": {
+		"./affected": "./src/affected.js",
 		"./assert-bounds": "./src/assert-bounds.js",
+		"./browser": "./src/browser.js",
 		"./fake-folder": "./src/fake-folder.js",
 		"./game-folder": "./src/game-folder.js",
+		"./measure-windows": "./src/measure-windows.js",
 		"./mem-guard": "./src/mem-guard.js",
 		"./projects": "./src/projects.js",
 		"./reporter": "./src/reporter.js",

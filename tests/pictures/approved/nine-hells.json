@@ -1,0 +1,125 @@
+{
+	"id": "nine-hells",
+	"set": "gameplay",
+	"title": "The Nine Hells",
+	"save": "hell",
+	"recipe": {
+		"id": "hell",
+		"about": "the Nine Hells: the trials after the Tree of Life",
+		"area": "AR2900",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 17,
+		"globals": {
+			"CHAPTER": 7
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 4000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"run": "(g, [x, y]) => g.center({ x: g.pcs[0].Pos.x + x, y: g.pcs[0].Pos.y + y })",
+			"with": [0, 60]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [9, 1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

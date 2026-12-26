@@ -1,5 +1,5 @@
 // HTTP-backed GameFilesystem: loads a KEY'd game root served over HTTP by
-// scripts/dev-web.js (GRB_DEV_GAME mount). The server resolves paths
+// `serveGameFiles` (../server/game-files.js). The server resolves paths
 // case-insensitively and refuses traversal, so this adapter only fetches;
 // files are read whole on open and served as positional slices, matching the
 // RandomAccessFile contract. Used by the browser host's ?game= mode and by
@@ -154,7 +154,7 @@ export class HttpFilesystem {
 	 */
 	async open(relPosix) {
 		// Large files (BIFs, 100+ MB): ranged reads instead of holding the whole archive.
-		// Needs a server that answers `Range` (apps/game/build/server.mjs does); falls through otherwise.
+		// Needs a server that answers `Range` (ours does); falls through otherwise.
 		if (!this.fileCache.has(this.#key(relPosix))) {
 			try {
 				const head = await fetchFile(this.#url(relPosix), { method: "HEAD" });

@@ -12,13 +12,19 @@
 // pages, saves and settings of a running browser are not touched.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GFFlags } from "@gemrb-js/engine";
+import {
+	dropCache,
+	encodeWebp,
+	freePort,
+	LAUNCH_ARGS,
+	late,
+	startDrawing,
+} from "@gemrb-js/test-kit/browser";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
@@ -30,15 +36,6 @@ export const STEPS = new Set(
 		" ",
 	),
 );
-
-export const LAUNCH_ARGS = [
-	process.platform === "darwin" ? "--use-angle=metal" : "--enable-gpu",
-	"--js-flags=--max-old-space-size=768", // the page's own share of the guard's 4 GB
-	// Now and then a new window was taken for a hidden one and never drew a frame.
-	"--disable-backgrounding-occluded-windows",
-	"--disable-renderer-backgrounding",
-	"--autoplay-policy=no-user-gesture-required", // a film needs the sound from its first second
-];
 
 /** The scenes with the file's defaults filled in. Throws on anything the runner cannot do. */
 export function readScenes(text) {
@@ -133,13 +130,6 @@ async function setOnPage(page, wanted) {
 	await page.waitForTimeout(600);
 }
 
-/** Turn a PNG file into a WebP one beside it. The same drawing always gives the same file. */
-export function encodeWebp(png, size = [], quality = 86) {
-	const how = `-quiet -q ${quality} -m 6 -sharp_yuv`.split(" ");
-	execFileSync("cwebp", [...how, ...size, png, "-o", png.replace(/\.png$/, ".webp")]);
-	rmSync(png);
-}
-
 /** Save what the page shows as a picture of the gallery, no wider than the scene's `width`. */
 async function shoot(page, { width = Infinity }, out, id) {
 	const clip = await page.locator("#view").boundingBox();
@@ -221,17 +211,6 @@ async function runStep(page, step) {
 	await page.waitForTimeout(600);
 }
 
-/** The browser would keep every game file it reads in memory as well. */
-export async function dropCache(page) {
-	const devtools = await page.context().newCDPSession(page);
-	await devtools.send("Network.setCacheDisabled", { cacheDisabled: true });
-}
-
-export const late = (ms, what) =>
-	new Promise((_done, fail) => {
-		setTimeout(() => fail(new Error(what)), ms).unref();
-	});
-
 /** Lets the recorder hear the game: whatever goes to the speakers also goes to `__grbSound`. */
 function listen() {
 	const connect = AudioNode.prototype.connect;
@@ -302,23 +281,6 @@ async function film(page, scene, out) {
 		join(out, `${scene.id}.mp4`),
 	]);
 	rmSync(raw);
-}
-
-/** A new window now and then draws no frame at all until it changes size. */
-export async function startDrawing(page, [width, height]) {
-	const draws = () =>
-		page.evaluate(
-			() =>
-				new Promise((done) => {
-					requestAnimationFrame(() => requestAnimationFrame(() => done(true)));
-					setTimeout(() => done(false), 2000);
-				}),
-		);
-	for (let tries = 0; tries < 5; tries++) {
-		if (await draws()) return;
-		await page.setViewportSize({ width, height: height - 1 });
-		await page.setViewportSize({ width, height });
-	}
 }
 
 async function photograph(chromium, url, scene, out) {
@@ -456,16 +418,6 @@ async function main(argv) {
 		if (run.status !== 0) failed++;
 	}
 	if (failed) throw new Error(`gallery: ${failed} of ${chosen.length} scenes failed`);
-}
-
-/** A port nobody uses, so that two runs, or a developer's own server, do not meet. */
-async function freePort() {
-	const probe = createServer().listen(0, "127.0.0.1");
-	await once(probe, "listening");
-	const { port } = probe.address();
-	probe.close();
-	await once(probe, "close");
-	return port;
 }
 
 async function take(url, scene, out) {

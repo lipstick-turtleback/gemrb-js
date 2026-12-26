@@ -35,7 +35,7 @@ import { offerPictures, preparePictures } from "./pictures/pictures.js";
 const byId = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
-// The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and measures windows.
+// The release check (tests/pictures/src/stage.js) takes the dice before anything rolls them, and measures windows.
 window.__grbParts = { Button, Font, Label, Point };
 window.__grbTakeDice?.(seedInstance);
 window.__grbBlockCache = blockCache; // the blocks read from the game's files: stats.reads, stats.fetches

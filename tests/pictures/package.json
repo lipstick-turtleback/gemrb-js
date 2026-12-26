@@ -1,0 +1,23 @@
+{
+	"name": "@gemrb-js/picture-check",
+	"version": "1.0.0",
+	"private": true,
+	"description": "The engine's picture test: 156 moments of a real game, drawn as they are and compared with approved pictures",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project picture-check --only"
+	},
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/host": "*",
+		"@gemrb-js/platform-web": "*",
+		"@gemrb-js/scenarios": "*",
+		"@gemrb-js/sdl": "*",
+		"@gemrb-js/test-kit": "*"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.2",
+		"playwright": "^1.65.1"
+	}
+}

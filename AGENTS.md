@@ -79,8 +79,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    descriptive names: the reference screenshots in
    [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
    engine in [`_engine_gallery_/`](_engine_gallery_/README.md), and short videos of it in
-   [`_gameplay_videos_/`](_gameplay_videos_/README.md), and the expected drawings of the release check in
-   [`_release_pictures_/`](_release_pictures_/README.md).
+   [`_gameplay_videos_/`](_gameplay_videos_/README.md), and the expected drawings of the picture check in
+   [`tests/pictures/approved/`](tests/pictures/approved/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
@@ -434,6 +434,7 @@ packages/scenarios       prepared moments of a game: parties, places, fights, he
 apps/game                the web page: main.js puts together boot/ chrome/ pictures/ saves/ warmup/ debug/; build/ bundles and serves it; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: repo gates, ledger + report
+tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`)
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
@@ -441,7 +442,6 @@ docs                     engine docs (mechanics, decisions, ledgers; archive/ ho
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
-_release_pictures_       expected drawings of 156 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -491,7 +491,7 @@ look for X". The ones to know by heart:
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 37 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
-| [`release-check.md`](docs/engine/verification/release-check.md)                       | 156 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`                                         |
+| [picture check](tests/pictures/README.md)                                             | 156 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`; thirteen before a commit               |
 | [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
@@ -545,6 +545,5 @@ look for X". The ones to know by heart:
     packages that others can use without this game; the [plan](docs/engine/plans/package-split-plan.md) has the borders and the order.
     - A package imports another only by its name (`@gemrb-js/…`), only if its `package.json` declares it, and only along the arrows in
       `MAY_USE` of [`check-borders.mjs`](scripts/check-borders.mjs). Tests declare what they need in `devDependencies`.
-    - `check-borders.known.json` lists what is still wrong. It only shrinks.
     - Move files with `node scripts/move-files.mjs <from> <to>`: it follows imports, links, cites and ledger rows.
     - Where the games are is known to one function, `gameFolder` of `@gemrb-js/test-kit/game-folder`.

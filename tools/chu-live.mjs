@@ -39,10 +39,13 @@ import { resolve } from "node:path";
 import {
 	BitOp,
 	BufferFormat,
+	Button,
 	EventMgr,
 	extToType,
+	Font,
 	GEM_MB,
 	getGuiDictionary,
+	Label,
 	openInventoryWindow,
 	openJournalWindow,
 	openMapWindow,
@@ -64,11 +67,13 @@ import { openStoreService } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
 import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { getContainerItem, getSlotItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "@gemrb-js/host";
+import { createMeasure } from "@gemrb-js/test-kit/measure-windows";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
-import { measureWindow } from "./chu-measure.mjs";
 import { checkOutcomes, checkStore } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
+
+const measureWindow = createMeasure({ Button, Font, Label, Point });
 
 const args = parseArgs(process.argv.slice(2), {
 	out: "grb-tmp/chu-live",

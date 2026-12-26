@@ -338,6 +338,6 @@ export async function openGame(files, label, source, page) {
 	debugLoop(game, video);
 	window.__grbDraw = game.draw; // a hidden page gets no frames
 	window.__grbBusy = game.waits;
-	window.__grbControl = eng.control; // the last one: it says that the game is ready (tools/release-stage.mjs)
+	window.__grbControl = eng.control; // the last one: it says that the game is ready (tests/pictures/src/stage.js)
 	game.run();
 }

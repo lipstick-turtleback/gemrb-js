@@ -215,7 +215,7 @@ These are the settings of a first visit, on a 4K screen. The game lays its pictu
 
 All of them are in the Settings menu. Pictures that compare a setting name it, and "Then" is the plain look of 1024×768. The pictures are
 saved 2560 pixels wide, those under "Edges and light" and the 4K ones under "Then and now" at full size. The page's own top bar is hidden.
-What the engine draws without any of this, pixel for pixel, is in the [release pictures](../_release_pictures_/README.md).
+What the engine draws without any of this, pixel for pixel, is in the [release pictures](../tests/pictures/approved/README.md).
 
 ## Taking the pictures again
 

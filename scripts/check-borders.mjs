@@ -5,20 +5,16 @@
 //   - a relative path that leads into another package: packages meet by name;
 //   - an arrow that is not in MAY_USE, and with it every circle;
 //
-// What was wrong when this gate came is in `check-borders.known.json`. That list may only shrink: a new line has no
-// place there, and one that is no longer true has to go (`--shrink` takes those out).
-//
-// Usage: node --max-old-space-size=1024 scripts/check-borders.mjs [--shrink] [--list]
+// Usage: node --max-old-space-size=1024 scripts/check-borders.mjs
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packageOf, readProjects } from "@gemrb-js/test-kit/projects";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const KNOWN = new URL("./check-borders.known.json", import.meta.url);
 
 /**
  * What the code of each package may import of ours. Its tests may use more, as long as `devDependencies` says so.
@@ -29,6 +25,7 @@ export const MAY_USE = {
 	engine: [],
 	"finer-pictures": ["engine", "sdl", "shadow-finder", "upscalers"],
 	host: ["engine", "sdl"],
+	"picture-check": ["engine", "host", "platform-web", "scenarios", "sdl", "test-kit"],
 	"platform-node": ["engine"],
 	"platform-web": ["engine"],
 	scenarios: ["engine", "platform-node", "test-kit"],
@@ -73,8 +70,13 @@ const packageName = (path) => path.split("/", path.startsWith("@") ? 2 : 1).join
  */
 export function bordersCrossed(projects, file, text, manifest) {
 	const own = packageOf(projects, file);
-	const { dependencies, peerDependencies, devDependencies } = manifest(own.folder);
-	const inTests = TEST.test(file) || !(short(own.name) in MAY_USE);
+	const {
+		dependencies,
+		peerDependencies,
+		devDependencies,
+		private: unpublished,
+	} = manifest(own.folder);
+	const inTests = TEST.test(posix.relative(own.folder, file)) || !(short(own.name) in MAY_USE);
 	const declared = { ...dependencies, ...peerDependencies, ...(inTests ? devDependencies : null) };
 	const wrong = [];
 	for (const path of named(text, { urls: !inTests })) {
@@ -84,7 +86,10 @@ export function bordersCrossed(projects, file, text, manifest) {
 			if (other !== own && other.folder) wrong.push(`${file} → ${target}`);
 		} else if (PACKAGE.test(path) && !isBuiltin(path)) {
 			const name = packageName(path);
-			if (name !== own.name && !declared[name]) wrong.push(`${file} → ${name} (not declared)`);
+			// nobody installs an unpublished package, so its tools may stay among the devDependencies
+			const isTool = unpublished && !name.startsWith("@gemrb-js/") && devDependencies?.[name];
+			if (name !== own.name && !declared[name] && !isTool)
+				wrong.push(`${file} → ${name} (not declared)`);
 		}
 	}
 	return wrong;
@@ -98,13 +103,7 @@ export const arrowsRefused = (projects, mayUse = MAY_USE) =>
 			.map((other) => `${name} → ${other} (the plan has no such arrow)`),
 	);
 
-/** Compares what is wrong with what is known to be. */
-export const compare = (wrong, known) => ({
-	fresh: wrong.filter((line) => !known.includes(line)),
-	gone: known.filter((line) => !wrong.includes(line)),
-});
-
-function main(argv) {
+function main() {
 	const projects = readProjects(ROOT);
 	const manifests = new Map();
 	const manifest = (folder) => {
@@ -139,27 +138,11 @@ function main(argv) {
 		wrong.push(...bordersCrossed(projects, file, text, manifest));
 	}
 	wrong.sort();
-	if (argv.includes("--list")) for (const line of wrong) console.log(line);
-	const known = JSON.parse(readFileSync(KNOWN, "utf8"));
-	const { fresh, gone } = compare(wrong, known);
-	if (argv.includes("--shrink"))
-		writeFileSync(
-			KNOWN,
-			`${JSON.stringify(
-				known.filter((line) => !gone.includes(line)),
-				null,
-				"\t",
-			)}\n`,
-		);
-	else
-		for (const line of gone)
-			console.error(`no longer so, take it off the list with --shrink: ${line}`);
-	for (const line of fresh) console.error(`crosses a border: ${line}`);
+	for (const line of wrong) console.error(`crosses a border: ${line}`);
 	console.log(
-		`check-borders: ${files.length} files in ${projects.length} projects, ${known.length} known crossings, ${fresh.length} new, ${gone.length} gone`,
+		`check-borders: ${files.length} files in ${projects.length} projects, ${wrong.length} crossings`,
 	);
-	return fresh.length || (gone.length && !argv.includes("--shrink")) ? 1 : 0;
+	return wrong.length ? 1 : 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
-	process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main();

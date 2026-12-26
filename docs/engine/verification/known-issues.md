@@ -151,8 +151,8 @@ Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls bac
 
 ## Lines of the release check
 
-The [release check](release-check.md) leaves out the lines of this page. These were seen there first (2026-12-24); the
-pattern is `EXPECTED` in [`release-check.mjs`](../../../tools/release-check.mjs).
+The [release check](../../../tests/pictures/README.md) leaves out the lines of this page. These were seen there first (2026-12-24); the
+pattern is `EXPECTED` in [`known.js`](../../../tests/pictures/src/known.js).
 
 | Log line                                                                                               | Verdict                      | Why                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |

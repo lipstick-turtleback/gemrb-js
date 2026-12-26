@@ -20,7 +20,8 @@
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { LAUNCH_ARGS, serveGame } from "./engine-gallery.mjs";
+import { LAUNCH_ARGS } from "@gemrb-js/test-kit/browser";
+import { serveGame } from "./engine-gallery.mjs";
 
 const KINDS = ["slow", "reads", "dice", "made", "filter"];
 /** A 4K screen. Playwright's own way to double the pixels does not reach the canvas's measured size. */

@@ -1463,14 +1463,14 @@
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Play the whole BG2:EE campaign through",
-			"detail": "The parts work and are held by tests: the start menu, character creation, the authored opening with Imoen's rescue, travel, dialogue, fights, stores, rest, cutscenes, and saves of the classic game and the Enhanced Edition. 150 prepared moments are drawn and compared before a release (docs/engine/verification/release-check.md). What is missing is one play from the first dungeon to the end of Throne of Bhaal; nobody has done that yet, so quests that depend on each other over many chapters are not proven.",
+			"detail": "The parts work and are held by tests: the start menu, character creation, the authored opening with Imoen's rescue, travel, dialogue, fights, stores, rest, cutscenes, and saves of the classic game and the Enhanced Edition. 150 prepared moments are drawn and compared before a release (tests/pictures/README.md). What is missing is one play from the first dungeon to the end of Throne of Bhaal; nobody has done that yet, so quests that depend on each other over many chapters are not proven.",
 			"cites": [
 				"GAMImporter.cpp",
 				"Game.cpp",
 				"GameScript.cpp",
 				"AREImporter.cpp"
 			],
-			"source": "docs/engine/verification/release-check.md"
+			"source": "tests/pictures/README.md"
 		},
 		{
 			"id": "save-writing",

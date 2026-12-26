@@ -32,7 +32,7 @@ does. Building the same moment again replaces its slot. A snapshot from the brow
 in the load window.
 
 `fight-<number>` is not in the list: the number makes a random fight, the same one each time (`?scenario=fight-7`).
-The [release check](release-check.md) photographs scenes that start from these saves.
+The [release check](../../../tests/pictures/README.md) photographs scenes that start from these saves.
 
 ## Add a moment
 

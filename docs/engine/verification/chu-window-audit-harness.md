@@ -12,7 +12,7 @@ control answer to input?_
   state: art, geometry, fonts, z-order).
 - `tools/chu-interact.mjs` — drive the input path over every control of every
   authored record (structural: does each control answer input at all).
-- `tools/chu-panels.mjs`, `tools/chu-measure.mjs`, `tools/chu-fonts.mjs` — the pages, the measuring and the letters
+- `tools/chu-panels.mjs`, `packages/test-kit/src/measure-windows.js`, `tools/chu-fonts.mjs` — the pages, the measuring and the letters
   of the pass below.
 - `tools/chu-live.mjs` — the **real-data** pass: boot a party on the real
   install, run the ported GUI scripts (`openInventoryWindow`, `openRecordsWindow`,
@@ -132,7 +132,7 @@ that is missing in a picture may only be missing there (it once hid the ō of "N
 character creation, level-up, dual-class, high-level abilities, stores, options and book pages. A window that a click
 opens is drawn too, as `<page>-opens-<control>.png`.
 
-**Measuring.** `tools/chu-measure.mjs` checks every visible control as it is drawn, and the summary lists what it finds:
+**Measuring.** `packages/test-kit/src/measure-windows.js` checks every visible control as it is drawn, and the summary lists what it finds:
 
 - `text cut`: the font placed fewer letters than the text has;
 - `picture and frame differ`: the art is smaller or larger than the button;

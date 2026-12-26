@@ -1,0 +1,83 @@
+# Picture check — does the engine draw every state of the world right?
+
+Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
+
+`npm run release:check` sets up 156 named moments of BG2:EE and draws each one into
+[`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
+check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
+Git then shows what changed, before and after, and committing a new picture approves it (owner request).
+
+The game runs on [a bare page](page/bare-page.js): the engine, SDL, the files and [`host`](../../packages/host/README.md), which
+is also what the web page runs it with. There is no toolbar, no setting and no finer picture, so a mistake in those cannot fail
+a test of the engine, and none of them can hide one. `node tests/pictures/page/server.js` serves it to look at.
+
+There are three sets:
+
+- **windows**: every window of the game in the states a player meets, from the menu and character creation to
+  shops, options and the dead member's inventory.
+- **gameplay**: places by day and night, talk, and fights with random foes and gear. Six single casts
+  (`cast-*`) are strips of twelve moments, like the set below: one picture at a fixed time can miss the spell.
+- **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
+  kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
+  fight, 0.4 to 7.5 seconds after the order.
+
+## Use
+
+| What                            | Command                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| Everything, about 30 minutes    | `npm run release:check`                                                                |
+| Thirteen that touch every part  | `npm run release:check -- --short`                                                     |
+| One set                         | `npm run release:check -- windows`                                                     |
+| Some scenes                     | `npm run release:check -- temple "cast-*"`                                             |
+| What there is                   | `npm run release:check -- --list`                                                      |
+| Keep the new pictures           | commit them, after looking                                                             |
+| Refuse a new picture            | `git checkout tests/pictures/approved/temple.webp tests/pictures/approved/temple.json` |
+| The page again, no new pictures | `npm run release:check -- --report`                                                    |
+| Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                                    |
+
+Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
+
+It needs the local BG2:EE install, `cwebp` and Playwright's Chromium. Sources may be edited while it runs, but those in
+`src/`: the page is bundled once, at the start.
+
+**Before a commit** `npm run check:changed` draws the short set when something changed that the pictures show: the engine, SDL,
+the host package, the files or the prepared moments. It takes two minutes.
+
+**The real web page** must give the same pictures when all it adds is switched off. This proves that the finer pictures leave the game alone. One moment differs on purpose, `tab-names`: there the page lays a light around everybody while Tab is held.
+
+```sh
+GRB_DEV_GAME="<folder of the game>" npm run dev -- 8091
+npm run release:check -- --url http://localhost:8091
+```
+
+Here an edited file does matter: the page reloads, and the scene is lost.
+
+`grb-tmp/release-check/index.html` has all of them on one page. Failed and changed pictures come first. The changed part has a
+frame, and the committed picture shows while the pointer is over the new one. Below each picture is what the engine
+logged and what does not fit in its windows, without what [known issues](../../docs/engine/verification/known-issues.md) explains. Look at every
+changed picture before committing it: the check knows that a picture changed, not whether it is right.
+
+## Why the same moment gives the same picture
+
+- The scene starts from a [prepared save](../../docs/engine/verification/debug-saves.md), or from the main menu. `fight-<number>` is a random
+  fight: the number decides the foes, their gear and the place.
+- Time stands still until the scene lets it pass, sixty even frames a second, however slow the machine is.
+- Every die starts from the same number when the scene begins. While the game loads, all dice show one face,
+  because creatures come in side by side and roll in another order each time.
+- Sound is off, since some speech is waited for in real time.
+- Filters, sharp text, outlines, grain and the networks are not even loaded (owner request: off): one pixel of the game is one
+  pixel of the picture. The [gallery](../../_engine_gallery_/README.md) shows the game with them.
+
+Every picture goes through the same WebP encoder, so the same drawing gives the same file. Up to 40 pixels may
+still differ by more than 12 steps of a colour channel, for the sake of other graphics hardware. The committed file
+then stays, so git shows only real changes.
+
+## Add or change a scene
+
+Scenes are in [`scenes.js`](src/scenes.js): a name, a title, a save and steps. A step is
+one of `key`, `click`, `right`, `mouse`, `wheel`, `drag`, `type`, `hold`, `play` (milliseconds of game time), `talk`
+(answers whoever speaks to the party, because a conversation stops the fight behind it) and `run` (a function in the page). Take the picture, look at it, and commit both files the tool writes: the picture
+and the setup beside it. [`pictures.test.js`](test/pictures.test.js) runs with
+`npm test` and fails when a scene and its committed setup are no longer the same.
+
+`npm test` cannot draw the pictures itself: that takes a browser and the game's files.

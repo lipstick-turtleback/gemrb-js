@@ -248,7 +248,7 @@ Profiles of the frames that came late, in place of averages. Three prepared game
 
 ## 2026-12-25T05:00Z · A view at half a pixel, and casts that did not show their spell
 
-[Release check](verification/release-check.md) · [decisions](decisions.md) 2026-12-25
+[Release check](../../tests/pictures/README.md) · [decisions](decisions.md) 2026-12-25
 
 Found while the six pictures of a single cast were looked at beside their old ones: none of the attack spells was in the picture.
 

@@ -254,11 +254,11 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Focus:** The parts work and are held by tests: the start menu, character creation, the authored opening with Imoen's rescue, travel, dialogue, fights, stores, rest, cutscenes, and saves of the classic game and the Enhanced Edition. 150 prepared…
 
-**Source:** [docs/engine/verification/release-check.md](./verification/release-check.md)
+**Source:** [tests/pictures/README.md](../../README.md)
 
 <details><summary>Full detail and 4 oracle cites</summary>
 
-The parts work and are held by tests: the start menu, character creation, the authored opening with Imoen's rescue, travel, dialogue, fights, stores, rest, cutscenes, and saves of the classic game and the Enhanced Edition. 150 prepared moments are drawn and compared before a release (docs/engine/verification/release-check.md). What is missing is one play from the first dungeon to the end of Throne of Bhaal; nobody has done that yet, so quests that depend on each other over many chapters are not proven.
+The parts work and are held by tests: the start menu, character creation, the authored opening with Imoen's rescue, travel, dialogue, fights, stores, rest, cutscenes, and saves of the classic game and the Enhanced Edition. 150 prepared moments are drawn and compared before a release (tests/pictures/README.md). What is missing is one play from the first dungeon to the end of Throne of Bhaal; nobody has done that yet, so quests that depend on each other over many chapters are not proven.
 
 **Oracle cites:** `GAMImporter.cpp`, `Game.cpp`, `GameScript.cpp`, `AREImporter.cpp`
 

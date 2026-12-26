@@ -2,7 +2,7 @@
 // What `scripts/check-borders.mjs` lets through between packages, and what it does not.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrowsRefused, bordersCrossed, compare, MAY_USE, named } from "./check-borders.mjs";
+import { arrowsRefused, bordersCrossed, MAY_USE, named } from "./check-borders.mjs";
 
 const PROJECTS = [
 	{ name: "@gemrb-js/engine", folder: "packages/engine", needs: [] },
@@ -34,6 +34,16 @@ test("the code of a package may import what it declares, and its tests what they
 	]);
 });
 
+test("a project among the tests has code too; its tools may be devDependencies, our packages may not", () => {
+	const projects = [{ name: "@gemrb-js/picture-check", folder: "tests/pictures", needs: [] }];
+	const devDependencies = { esbuild: "1", "@gemrb-js/game": "*" };
+	const inPictures = (file, name) =>
+		bordersCrossed(projects, file, `import "${name}";`, () => ({ private: true, devDependencies }));
+	assert.deepEqual(inPictures("tests/pictures/src/a.js", "esbuild"), []);
+	assert.equal(inPictures("tests/pictures/src/a.js", "@gemrb-js/game").length, 1);
+	assert.deepEqual(inPictures("tests/pictures/test/a.test.js", "@gemrb-js/game"), []);
+});
+
 test("a path into another package is refused, for code also as a URL", () => {
 	const url = 'new URL("../../sdl/src/x.js", import.meta.url)';
 	assert.deepEqual(crossed("packages/engine/src/a.js", url), [
@@ -62,8 +72,4 @@ test("the arrows of the plan make no circle", () => {
 		for (const name of ready) done.add(name);
 		left = left.filter((name) => !done.has(name));
 	}
-});
-
-test("a new crossing and one that is gone are both told apart from the known ones", () => {
-	assert.deepEqual(compare(["a", "b"], ["b", "c"]), { fresh: ["a"], gone: ["c"] });
 });
