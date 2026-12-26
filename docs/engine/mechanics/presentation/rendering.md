@@ -502,11 +502,13 @@ All pictures of one item are either learned from or kept for the test. The last 
 **Its answer is checked** before it is used (`plausible`), since some mistakes can be told:
 
 - A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
+- Six or more touching pixels that are lighter and clearly more colorful than the shadow, and touch the thing, belong to it: a shadow has one color. So a bow gets its brown string back, an axe the middle of its handle, flails their chains. The gray rim of a
+  shadow stays shadow, and so does a brown one, which touches nothing but the shadow. On 900 made-up examples the rule was never wrong.
 - What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 5 are still marked, some of them rightly.
 - A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
 - Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
 
-Of 1,931 different icons 1,396 get a new shadow. Still wrong: a bow without its string, two lyres with fewer strings, a necklace with a cut cord, a blue eye with a part of its shadow, and a few specks beside a lamp.
+Of 1,931 different icons 1,396 get a new shadow. Still wrong: two lyres with fewer strings, a necklace with a cut cord, a blue eye with a part of its shadow, and a few specks beside a lamp.
 
 `npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm run shadows:compare` what a new network changes; look at both after any change.
 
@@ -528,8 +530,8 @@ the ground under a figure, joining colors and opacity, and what is [kept in the 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
 Window art has up to 256 MB, and icons with what figures wear 192 MB, each in its own database (`grb-twins-…`).
 
-- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, `RECIPES`
-  in `twin-store.js` gets a new name for it, and older pictures are deleted when the game or the wizard next opens.
+- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, `PICTURE_VERSIONS`
+  in `twin-store.js` gets a higher number, and older pictures are deleted when the game or the wizard next opens.
 - They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself
   (`apps/game/pixel-planes.js`, the predictor of JPEG-LS): on eight large windows that saved 39% over packing alone, 18.8 MB in place of 30.6 MB.
   Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.

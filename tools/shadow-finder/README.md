@@ -28,4 +28,4 @@ npm run shadows:compare
 
 The marks of the last two rows are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%.
 
-If it is better, copy `_shadow_training_/shadow-finder.bin` over `size-2.bin` and `apps/game/networks/shadow-finder.bin`, give the icons a new name in `RECIPES` (`apps/game/twin-store.js`) and write its marks into the table. `_shadow_training_/` also holds TensorFlow.js and pictures made from the game's art, so it stays out of git.
+If it is better, copy `_shadow_training_/shadow-finder.bin` over `size-2.bin` and `apps/game/networks/shadow-finder.bin`, raise the version of the icons in `PICTURE_VERSIONS` (`apps/game/twin-store.js`) and write its marks into the table. `_shadow_training_/` also holds TensorFlow.js and pictures made from the game's art, so it stays out of git.

@@ -13,7 +13,7 @@
  * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
  *
  * To use a new one, measure it (`npm run shadows:check`), copy it to apps/game/networks/shadow-finder.bin and give
- * the icons new names in `RECIPES` (apps/game/twin-store.js), so that pictures made with the old one are made again.
+ * the icons new versions in `PICTURE_VERSIONS` (apps/game/twin-store.js), so that pictures made with the old one are made again.
  *
  * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "score" is the share of
  * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight, on drawn

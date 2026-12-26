@@ -274,9 +274,14 @@ const FEW = 0.03;
  * shadows, but signs are of one color themselves. */
 const [ANY_THING, DARKER] = [100, 0.6];
 
+/** A shadow has one color. So this many touching pixels are a part of the thing, the string of a bow or a chain, if they are lighter than the
+ * shadow by the second number (red, green and blue together) and more colorful by the third (the largest of the three less the smallest).
+ * The gray rim of a shadow is not. */
+const [PART, LIGHTER, STRONGER] = [6, 30, 18];
+
 /**
  * The network's answer without its mistakes that can be told: a part inside the thing that is not of the shadow's color is a
- * hole in it, and what is small, of many colors or not darker than the thing is no shadow at all.
+ * hole in it, one with a color of its own that touches the thing belongs to it, and what is small, of many colors or not darker than the thing is no shadow at all.
  * @param {Uint8Array} mask
  * @returns {Uint8Array | null}
  */
@@ -303,6 +308,24 @@ export function plausible(mask, rgba, w, h) {
 	for (const group of groups(w, h, (i) => mask[i] === 1))
 		if (group.every(inside) && group.filter((i) => colorOf(i) === color).length < group.length / 2)
 			for (const i of group) out[i] = 0;
+	const shade = (color >> 16) + ((color >> 8) & 255) + (color & 255);
+	const strength = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b);
+	const strong = strength(color >> 16, (color >> 8) & 255, color & 255) + STRONGER;
+	const ofItsOwn = (i) =>
+		out[i] === 1 &&
+		lightOf(i) > shade + LIGHTER &&
+		strength(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) > strong;
+	const kept = (i) => !clear(i) && !mask[i];
+	const touches = (i) => {
+		const x = i % w;
+		const y = (i - x) / w;
+		for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
+			for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++)
+				if (kept(v * w + u)) return true;
+		return false;
+	};
+	for (const group of groups(w, h, ofItsOwn))
+		if (group.length >= PART && group.some(touches)) for (const i of group) out[i] = 0;
 	let [taken, left, light] = [0, 0, 0];
 	for (let i = 0; i < out.length; i++) {
 		if (out[i]) taken++;
@@ -311,7 +334,6 @@ export function plausible(mask, rgba, w, h) {
 			light += lightOf(i);
 		}
 	}
-	const shade = (color >> 16) + ((color >> 8) & 255) + (color & 255);
 	const isShadow =
 		taken >= (taken + left) * PLAUSIBLE &&
 		(shade <= ANY_THING || shade * left < light * DARKER) &&

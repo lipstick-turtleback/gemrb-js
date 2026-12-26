@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openShelf, qualityOf, search, totals } from "./picture-shelf.js";
-import { createTwinStore, RECIPES } from "./twin-store.js";
+import { createTwinStore, PICTURE_VERSIONS } from "./twin-store.js";
 
-const { fast: FAST, super: SUPER } = RECIPES.icons;
+const { fast: FAST, super: SUPER } = PICTURE_VERSIONS.icons;
 
 /** The browser's databases in memory. */
 function disks() {

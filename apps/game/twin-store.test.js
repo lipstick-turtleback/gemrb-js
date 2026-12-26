@@ -6,7 +6,7 @@ import {
 	fingerprint,
 	forgetOldStores,
 	isSuper,
-	RECIPES,
+	PICTURE_VERSIONS,
 	remembering,
 } from "./twin-store.js";
 
@@ -279,7 +279,7 @@ test("of two qualities one is kept, and the game shows the better", async () => 
 		made.push(id);
 		return new Uint8Array(64).fill(id);
 	};
-	const better = { scale: way(9), recipe: RECIPES.icons.super };
+	const better = { scale: way(9), recipe: PICTURE_VERSIONS.icons.super };
 	const scale = remembering(way(2), "2", store, better);
 	const wait = async (finish) => {
 		for (let i = 0; i < 2000; i++) {
@@ -295,7 +295,7 @@ test("of two qualities one is kept, and the game shows the better", async () => 
 	const prepared = await wait(scale.keep({ show: true, quality: "super" }, art, 2, 2));
 	assert.deepEqual([prepared.fresh, prepared.pixels[0]], [true, 9]);
 	await store.written;
-	assert.deepEqual(names(), [RECIPES.icons.super], "the other is off the disk");
+	assert.deepEqual(names(), [PICTURE_VERSIONS.icons.super], "the other is off the disk");
 	assert.equal(store.size, disk.entries.values().next().value.size);
 	assert.equal(isSuper(prepared), true);
 	assert.equal((await wait(scale(art, 2, 2)))[0], 9);
@@ -318,12 +318,12 @@ test("of two qualities one is kept, and the game shows the better", async () => 
 test("pictures made in a way that is over are deleted, the others stay", async () => {
 	const disk = memoryDisk();
 	const first = createTwinStore(() => disk, 1e6, assert.fail);
-	const { fast, super: best } = RECIPES.icons;
+	const { fast, super: best } = PICTURE_VERSIONS.icons;
 	for (const recipe of ["2", fast, "s1", best])
 		await first.save(`${recipe},2,2,aa`, noise(64, 5), 4);
 	const store = createTwinStore(() => disk, 1e6, assert.fail);
 	await store.opened;
-	store.only(Object.values(RECIPES.icons));
+	store.only(Object.values(PICTURE_VERSIONS.icons));
 	await store.written;
 	assert.deepEqual([...disk.pictures.keys()], [`${fast},2,2,aa`, `${best},2,2,aa`]);
 	assert.equal(

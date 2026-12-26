@@ -72,13 +72,18 @@ export function sizeOfKey(key) {
 }
 
 /**
- * How the pictures of each store are made, the first part of their names: `fast`, also while playing, and `super`. After a change in
- * how they look it has to be a new one; older pictures are then deleted (`only`).
+ * Version numbers of the enlarged pictures that the browser keeps, for each quality: `fast`, also made while playing, and `super`.
+ * Raise one after a change in how such pictures look, a new network for example. The kept pictures of other versions are then
+ * deleted and made again; without that, players would go on seeing the old ones.
  */
-export const RECIPES = { windows: { fast: "2" }, icons: { fast: "7", super: "s6" } };
+export const PICTURE_VERSIONS = {
+	windows: { fast: "2" },
+	icons: { fast: "fast-8", super: "super-8" },
+};
 const recipeOf = (key) => key.slice(0, key.indexOf(","));
-export const isSuper = ({ key }) => recipeOf(key) === RECIPES.icons.super;
-export const isCurrent = ({ key }, store) => Object.values(RECIPES[store]).includes(recipeOf(key));
+export const isSuper = ({ key }) => recipeOf(key) === PICTURE_VERSIONS.icons.super;
+export const isCurrent = ({ key }, store) =>
+	Object.values(PICTURE_VERSIONS[store]).includes(recipeOf(key));
 
 /** The pixels of a kept picture, or null when it is gone. */
 export async function readKept(disk, { key, width }) {
