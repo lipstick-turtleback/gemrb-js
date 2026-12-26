@@ -427,6 +427,7 @@ _engine_gallery_         pictures of this engine running, and the scenes that re
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
 _release_pictures_       expected drawings of 156 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
+_shadow_training_        what trains the shadow finder of icons — gitignored (tools/shadow-finder/)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```

@@ -28,6 +28,8 @@ import { findShadow } from "../apps/game/icon-shadow.js";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
 import { GROUND, itemIcons, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
 
+/** Where all that is only for training lies; it is not in git. */
+export const TRAINING = "_shadow_training_";
 /** Pixels of an example on each side; a multiple of 8, which the network needs. */
 export const SIDE = 72;
 
@@ -240,7 +242,7 @@ async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		count: "240",
 		first: "0",
-		out: "grb-tmp/shadow-examples",
+		out: `${TRAINING}/examples`,
 	});
 	const { engine } = await openHarness();
 	const { known, kept, example } = createExamples(readIcons(engine), SIDE, readPlain(engine));

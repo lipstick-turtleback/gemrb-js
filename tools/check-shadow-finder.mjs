@@ -3,6 +3,8 @@
  *
  *   npm run shadows:check -- [--finder FILE.bin] [--count 600] [--out DIR]
  *
+ * Without `--finder` it is the network in training (_shadow_training_/), beside the one of the game.
+ *
  * First on made-up examples (shadow-examples.mjs), where the answer is known for every pixel, from items the network never learned
  * from. "left" is the share of the shadow still there, "lost" the share of the thing taken away with it, "clean" the share of pictures
  * without a wrong pixel in a hundred. The rules of apps/game/icon-shadow.js do the same examples, for comparison.
@@ -10,13 +12,15 @@
  * pictures of spells and the signs on empty slots it finds a shadow on: scrolls have one, stones do not. Look at both.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "../apps/game/icon-shadow.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
 import { openFinder, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
-import { createExamples, readIcons, SIDE, sheetOf } from "./shadow-examples.mjs";
+import { createExamples, readIcons, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
 
+const IN_GAME = "apps/game/networks/shadow-finder.bin";
 /** Black things, thin things, and a few easy ones that must not get worse. */
 export const HARD =
 	"OHRICLK3,OHRICLK4,ICLCK11,IHALB06,IBLUN23,IBDBLN16,ISCALEB,ISLNG01,IMISC3E,IHAMM10,IHELM14,IKEY21,IMISC4R,OHRIBLT2,FAMIMP,IDDUST01,IDPLAT01,IBOW01,ISHLD01,OHNIROB3,OHHICLK,OHNIAML1,IBELTTY,ICLCK31,IBOW19B,IMISC8G,ISW1H01,IPOTN08,ISTAF19,ICLCK28,ICLCK17,IBELTSH,IXBOW08,IHARM,IGEM01,IAMUL01".split(
@@ -76,16 +80,20 @@ function tally() {
 
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
-		finder: "apps/game/networks/shadow-finder.bin",
 		count: "600",
-		out: "grb-tmp/shadow-check",
+		out: `${TRAINING}/check`,
 	});
-	const find = await openFinder(args.finder);
+	const trained = `${TRAINING}/shadow-finder.bin`;
+	const path = args.finder ?? (existsSync(trained) ? trained : IN_GAME);
+	console.log(`network: ${path}${path === IN_GAME ? ", as in the game" : `; game: ${IN_GAME}`}`);
+	const find = await openFinder(path);
+	const today = path === IN_GAME ? null : await openFinder(IN_GAME);
 	const { engine } = await openHarness();
 	const pictures = readIcons(engine);
 	const { kept, example } = createExamples(pictures, SIDE);
 	const ways = {
 		network: (rgba) => find({ rgba, w: SIDE, h: SIDE }),
+		...(today && { game: (rgba) => today({ rgba, w: SIDE, h: SIDE }) }),
 		rules: (rgba) => findShadow(rgba, SIDE, SIDE),
 	};
 	const rows = new Map();

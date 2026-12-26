@@ -466,13 +466,14 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 
 **Three commands**, all of which need the player's own game:
 
-| Command                                | What it does                                                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `npm run shadows:examples`             | writes the training set as pictures, to look at; the trainer makes the same ones from a number  |
-| `npm run shadows:train -- --minutes N` | teaches a network from nothing and writes its numbers; needs TensorFlow.js, once, in `grb-tmp/` |
-| `npm run shadows:check -- --finder F`  | measures one on items it never learned from, beside the rules, and draws the hard real icons    |
+| Command                                | What it does                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm run shadows:examples`             | writes the training set as pictures, to look at; the trainer makes the same ones from a number             |
+| `npm run shadows:train -- --minutes N` | teaches a network further, or from nothing, and writes its numbers; may be stopped at any time             |
+| `npm run shadows:check`                | measures it on items it never learned from, beside the game's and the rules, and draws the hard real icons |
 
-The examples are made from the game's art, so they stay out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`).
+All three work in `_shadow_training_/`, which also holds TensorFlow.js. The examples are made from the game's art, so that folder stays out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`). A larger one
+in training is in [`tools/shadow-finder/`](../../../../tools/shadow-finder/README.md); anyone with the game can train it further.
 
 Ten minutes of training on an Apple M4 (3,629 steps of 16 examples), then 600 made-up examples from items it never learned from:
 

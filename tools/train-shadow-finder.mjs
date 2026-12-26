@@ -2,29 +2,42 @@
  * Teaches a small network which pixels of an item's picture are its painted shadow. The rules in apps/game/icon-shadow.js
  * cannot tell a black thing from its black shadow. The examples it learns from are made by shadow-examples.mjs, which says how.
  *
- *   npm install --prefix grb-tmp/tfjs --ignore-scripts @tensorflow/tfjs@4      once; it is not a part of this project
- *   npm run shadows:train -- [--minutes 10] [--size 1] [--from FILE] [--examples 60] [--out DIR] [--runtime tf.min.js]
+ *   npm install --prefix _shadow_training_/tfjs --ignore-scripts @tensorflow/tfjs@4      once; it is not a part of this project
+ *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--out DIR] [--runtime tf.min.js]
  *
- * It starts from nothing: `--minutes 60` for an hour, `--minutes 1440` for a day (on a Mac put `caffeinate -i` before it, or the machine
- * falls asleep). `--size 2` is a network with four times the numbers, for long runs. As it gets better it writes `shadow-finder.json`,
- * and `shadow-finder.bin` for the game, so it may be stopped at any time (Ctrl+C). `--from` goes on from such a .json, of the same
- * size, and writes only what is better than it.
+ * All it reads and writes is in _shadow_training_/, which is not in git. It goes on from the network there, or else from
+ * tools/shadow-finder/size-2.bin, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
+ * `--minutes 60` is an hour, `--minutes 1440` a day (on a Mac put `caffeinate -i` before it, or the machine falls asleep).
+ * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
  *
- * To use a new one, measure it (`npm run shadows:check -- --finder FILE.bin`), copy it to apps/game/networks/shadow-finder.bin and give
+ * To use a new one, measure it (`npm run shadows:check`), copy it to apps/game/networks/shadow-finder.bin and give
  * the icons new names in `RECIPES` (apps/game/twin-store.js), so that pictures made with the old one are made again.
  *
- * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "test" is the share of
+ * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "score" is the share of
  * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight; 1 is perfect.
  * No example is stored: each is made anew from its number, 16 for a step; `examples.png` has the first ones, with the shadow and without.
  * Real icons have no answers, so look at `shadow-finder.png`: hard ones as they are, by the rules, by the network, unchecked.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
+import { styleText } from "node:util";
 import { chromium } from "playwright";
+import { readFinder } from "../apps/game/shadow-network.js";
 import { HARD, hardOnes } from "./check-shadow-finder.mjs";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
-import { createExamples, readIcons, readPlain, SIDE, sheetOf } from "./shadow-examples.mjs";
+import {
+	createExamples,
+	readIcons,
+	readPlain,
+	SIDE,
+	sheetOf,
+	TRAINING,
+} from "./shadow-examples.mjs";
+
+/** The latest one worth keeping. */
+const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
 function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
@@ -148,13 +161,20 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 	};
 	return (async () => {
 		await tf.ready();
-		console.log(
-			`${tf.getBackend()}: ${pool.length} icons, ${known.length} to learn from, ${kept.length} to test, ${model.countParams()} numbers`,
-		);
 		const until = performance.now() + minutes * 60_000;
 		const start = from ? Date.now() % 1e9 : 0; // going on, it gets new examples
 		// going on, only what is better than the start is written
 		let [step, best] = [0, from ? await score(128) : 0];
+		await window.tell({
+			on: tf.getBackend(),
+			numbers: model.countParams(),
+			size,
+			learns: known.length,
+			tests: kept.length,
+			best,
+			minutes,
+		});
+		const begun = performance.now();
 		// bound: the clock
 		for (let last = performance.now(); performance.now() < until; step++) {
 			const left = (until - performance.now()) / minutes / 60_000;
@@ -163,22 +183,21 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 			const loss = optimizer.minimize(() => cost(x, y), true);
 			if (performance.now() - last > 30_000) {
 				last = performance.now();
-				const minute = Math.round((until - last) / 60_000);
 				const good = await score(128);
-				console.log(
-					`step ${step}: loss ${(await loss.data())[0].toFixed(4)}, test ${good.toFixed(3)}, ${minute} minutes to go`,
-				);
+				const line = { step, loss: (await loss.data())[0], score: good, before: best };
 				if (good > best) {
 					best = good;
 					await window.save(await marked());
 				}
+				await window.tell({ ...line, took: last - begun, left: until - last });
 			}
 			tf.dispose([x, y, loss]);
 			if (step % 10 === 0) await tf.nextFrame();
 		}
-		console.log(`${step} steps, test ${(await score(256)).toFixed(4)}`);
 		// a long run may end worse than it once was, and what was best is written already
-		return (await score(128)) >= best ? marked() : null;
+		const end = await score(128);
+		if (end >= best) await window.save(await marked());
+		await window.tell({ steps: step, end, best: Math.max(best, end) });
 	})();
 }
 
@@ -194,18 +213,104 @@ const examplesOf = ({ examples }) =>
 		6,
 	);
 
+/** The numbers of a network to go on from, layer by layer, and its size. The .json has them exactly, the .bin rounded. */
+export async function numbersOf(path) {
+	if (path.endsWith(".json")) {
+		const { numbers } = JSON.parse(await readFile(path, "utf8"));
+		return { size: numbers[0].shape[3] / 12, numbers };
+	}
+	const file = new Uint8Array(await readFile(path));
+	const { widths, layers } = readFinder(file.buffer);
+	const numbers = layers.flatMap(({ into, out, weights, bias }) => [
+		{ shape: [3, 3, into, out], values: [...weights] },
+		{ shape: [out], values: [...bias] },
+	]);
+	return { size: widths[0] / 12, numbers };
+}
+
+/** In color on a terminal, plain in a file. */
+const paint = (style, text) => styleText(style, text, { stream: process.stdout });
+const near = (path) => {
+	const short = relative(process.cwd(), path);
+	return !short || short.startsWith("..") ? path : short;
+};
+const row = (name, text) => `  ${paint("dim", name.padEnd(12))} ${text}`;
+const count = (number) => number.toLocaleString("en-US");
+/** 5 h 59 min, 12 min, 40 s. */
+export function clock(ms) {
+	const seconds = Math.max(0, Math.round(ms / 1000));
+	if (seconds < 60) return `${seconds} s`;
+	const minutes = Math.round(seconds / 60);
+	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** What the page tells, for people: the start, a line every half minute, or the end. */
+export function linesOf(news, out) {
+	const { best } = news;
+	if (news.learns)
+		return [
+			row("network", `${count(news.numbers)} numbers, size ${news.size}, on ${news.on}`),
+			row(
+				"icons",
+				`learns from ${count(news.learns)}, tested on ${news.tests} it never learns from`,
+			),
+			row("score", best ? `${best.toFixed(4)} to beat; 1 is perfect` : "none yet; 1 is perfect"),
+			row("time", `${clock(news.minutes * 60_000)}; Ctrl+C stops it, the best is always saved`),
+			"",
+			paint("dim", "       time        left     steps    loss   score    than best"),
+		].join("\n");
+	if (news.steps !== undefined)
+		return [
+			"",
+			paint("bold", `Done: best score ${best.toFixed(4)}, ${count(news.steps)} steps`),
+			row("saved in", near(resolve(out))),
+			row("measure it", "npm run shadows:check"),
+			row("go on", "the same command again"),
+			"",
+		].join("\n");
+	const { step, loss, score, before, took, left } = news;
+	const change = score - before;
+	const columns = [
+		clock(took).padStart(11),
+		clock(left).padStart(12),
+		count(step).padStart(10),
+		loss.toFixed(3).padStart(8),
+	].join("");
+	const than = `${change < 0 ? "-" : "+"}${Math.abs(change).toFixed(4)}`.padStart(13);
+	return change > 0
+		? `${paint("dim", columns)}${paint(["bold", "green"], `${score.toFixed(4).padStart(8)}${than}  ✔ saved`)}`
+		: `${paint("dim", columns)}${score.toFixed(4).padStart(8)}${paint("dim", than)}`;
+}
+
+/**
+ * What to go on from: `from`, or else the network in the folder, or else the one in git. null for "nothing". A network in the folder is
+ * written over only by one that goes on from it.
+ */
+export function startOf(from, out, exists = existsSync) {
+	const own = ["json", "bin"].map((type) => resolve(out, `shadow-finder.${type}`));
+	const last = own.find((path) => exists(path));
+	if (!from) return last ?? IN_GIT;
+	const start = from === "nothing" ? null : resolve(from);
+	if (last && !own.includes(start))
+		throw new Error(`${last} would be lost: move it away, or give another folder with --out`);
+	return start;
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		minutes: "10",
 		size: "1",
 		examples: "60",
-		out: "grb-tmp/shadow-finder",
-		runtime: "grb-tmp/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js",
+		out: TRAINING,
+		runtime: `${TRAINING}/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js`,
 	});
+	const start = startOf(args.from, args.out);
+	console.log(paint("bold", "\nTraining the shadow finder"));
+	console.log(row("starts from", start ? near(start) : "nothing"));
 	const runtime = await readFile(args.runtime, "utf8").catch(() => {
 		throw new Error(`${args.runtime} is missing: see "npm install" at the top of this file`);
 	});
-	const from = args.from ? JSON.parse(await readFile(args.from, "utf8")).numbers : null;
+	const from = start ? await numbersOf(start) : null;
 	const { engine } = await openHarness();
 	const base64 = (bytes) => Buffer.from(bytes).toString("base64");
 	const pictures = readIcons(engine);
@@ -231,10 +336,9 @@ async function main() {
 				await writeFile(`${path}.new`, content);
 				await rename(`${path}.new`, path);
 			};
-			await write("shadow-finder.json", JSON.stringify(made));
 			const half = globalThis.Float16Array.from(made.numbers.flatMap(({ values }) => values));
+			await write("shadow-finder.json", JSON.stringify(made));
 			await write("shadow-finder.bin", new Uint8Array(half.buffer));
-			console.log("written: the best so far");
 			const by = new Map(made.names.map((name, i) => [name, bytesOf(made.masks[i])]));
 			await writeFile(
 				resolve(args.out, "shadow-finder.png"),
@@ -243,22 +347,27 @@ async function main() {
 			await writeFile(resolve(args.out, "examples.png"), examplesOf(made));
 		};
 		await page.exposeFunction("save", save);
+		await page.exposeFunction("tell", (news) => console.log(linesOf(news, args.out)));
 		const minutes = Number(args.minutes);
-		const last = await page.evaluate(lesson, {
+		await page.evaluate(lesson, {
 			icons,
 			spells,
 			side: SIDE,
 			minutes,
-			size: Number(args.size),
-			from,
+			size: from?.size ?? Number(args.size),
+			from: from?.numbers ?? null,
 			shown: Number(args.examples),
 			hard: HARD.map((ref) => `${ref}#0`),
 		});
-		if (last) await save(last);
-		console.log(`in ${resolve(args.out)}`);
 	} finally {
 		await browser.close();
 	}
 	process.exit(0);
 }
-if (import.meta.main) await main();
+if (import.meta.main)
+	await main().catch((error) => {
+		console.error(
+			`\n${styleText("red", "Stopped:", { stream: process.stderr })} ${error.message}\n`,
+		);
+		process.exit(1);
+	});
