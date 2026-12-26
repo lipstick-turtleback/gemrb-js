@@ -1,18 +1,64 @@
 # Training the shadow finder
 
-A project of its own inside GemRB.js. It teaches the small network that finds the painted shadow on an icon, from the games' own icons. The game does not need it: it only uses the finished network, `packages/shadow-finder/networks/shadow-finder.bin`.
-[How it learns](docs/how-it-learns.md) is here; [how the network works](../packages/shadow-finder/docs/how-it-works.md) is in the package of the shadow finder.
+This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
+
+![Five things in three rows: as painted with their shadow, after the rules took the shadow away, and after the network did](docs/rules-and-network.png)
+
+_Things that are hard for rules. Top: with their painted shadow. Middle: what is left when rules take it away. Bottom: what is left when the network does. A script drew these five, so no game art is shown here._
+
+## The idea
+
+In Baldur's Gate and its relatives the shadow of a sword is not made by the game. An artist painted it into the icon, as dark pixels to the right and below, with hard steps at the edge. That was fine at 32 or 64 pixels. Drawn larger, on a screen of today, the
+steps grow with the picture.
+
+GemRB.js wants to draw the thing sharp and its shadow soft. For that it has to take the two apart, and the file does not say which pixel is which: a black pixel may be the shadow, or the handle of the axe.
+
+**Rules get far, but not all the way.** A shadow is most often the shape of the thing itself, moved a little and filled with one dark color. Code can look for that, and on a bright thing it works well. On a dark one it fails: a black cloak on its black shadow looks like one
+piece, so the rules tear the cloak or cut the handle off a halberd. People see the difference at once, since they know what a cloak looks like. A network can learn that too.
+
+## The logic
+
+A network learns from examples with the right answer. Here is the problem: nobody ever marked the shadows of thousands of icons. So the training makes its own examples, and that is the trick behind the project:
+
+1. **Start where the answer is easy.** Take a bright icon. The rules find its shadow well, so it can be cut off. Many icons of the first Baldur's Gate never had a shadow, and nothing has to be cut.
+2. **Make it hard.** Move the thing, mirror it, change its colors, and most often darken it, some nearly to black.
+3. **Paint a new shadow**, the way the artists did. The program painted it, so it knows the answer for every pixel.
+
+The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.
+
+Some of the examples are of other kinds, each against a mistake that was seen. One in five is a thing that the script draws, such as a harp, a chain or a spider: thin and dark things are rare in the games, and the network got them wrong most. One in eight is a picture without any
+shadow but with dark edges, so that it also learns when to say "none".
+
+**How it learns.** The network looks at 16 examples, compares what it says with the answers, and moves its 205,857 numbers a little towards being right. Then it gets 16 new ones. This goes on for hours, about four times a second on an Apple M4, and hardly any example comes twice.
+
+**How we know that it learned, and did not only remember.** One item in eight of Baldur's Gate II is never learned from. The network is scored on examples made from those 214 icons, always the same ones, and it is saved only when it beats its best score. So the numbers of today can be compared with those of
+last week.
+
+**What comes out.** On 600 test examples, the network in the game and the rules:
+
+|                                    | Rules | Network |
+| ---------------------------------- | ----- | ------- |
+| Shadow that is left on the picture | 16.4% | 1.6%    |
+| Parts of the thing that are lost   | 7.4%  | 0.4%    |
+
+**Where it is weak.** Its examples are made, not marked by people. Where the rules overlook a bit of shadow or cut off a string, the network is taught that mistake. A good score on made examples is also not yet a good picture in the game. So the last step is always to look at the
+real icons, and the commands below draw those on which a mistake is most likely.
+
+More of this is in [how it learns](docs/how-it-learns.md). [How the network works](../packages/shadow-finder/docs/how-it-works.md), with the rules and the checks on its answers, is in the package of the shadow finder.
 
 ## Train
+
+You need Node.js 26, the project around this folder with its packages (`npm ci` there), and Baldur's Gate II: Enhanced Edition in `_blobs_/`. Four more join in when they are there: Icewind Dale: Enhanced Edition, Baldur's Gate: Enhanced Edition with Siege of Dragonspear, Icewind Dale II in a folder `Icewind Dale II`, and the first Icewind Dale of 2000 in `Icewind Dale Complete`. The more different things, the better.
 
 Run everything in this folder. Once:
 
 ```sh
 npm install
+npx playwright install chromium
 node --run extract
 ```
 
-`extract` takes the icons out of the games in `_blobs_/`, in half a minute, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read.
+The training runs in a browser without a window, which is how JavaScript reaches the graphics card; the second line fetches that browser. `extract` takes the icons out of the games, in half a minute, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read. A game that you deleted keeps its icons in the file; to begin from nothing, delete the file.
 
 Then:
 
@@ -39,7 +85,6 @@ Options come after `--`: `node --run train -- --minutes 2`. To begin again from 
 
 | Command               | What it does                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node --run extract`  | takes the icons out of the games again                                                                                                      |
 | `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely |
 | `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                         |
 | `node --run examples` | draws some of what the network learns from; `--count 300` more of it                                                                        |
@@ -66,7 +111,7 @@ _output_/    all that the other commands write, a folder for each network; not i
   examples/             mixed.png, recolored.png, drawn.png, left.png
 ```
 
-`icons.bin` and the pictures are the games' art, so they stay out of git. The icons are those of Baldur's Gate II and, if they are in `_blobs_/`, of Icewind Dale and Baldur's Gate (Enhanced Editions), the last with Siege of Dragonspear, which `extract` takes out of its zip.
+`icons.bin` and the pictures in `_output_/` are the games' art, so they stay out of git.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
 game's code for shadows, so what is measured here is what the game shows.
 
@@ -92,7 +137,7 @@ icons it learned from as on others (1.9% and 1.8% of the shadow left), so its si
 
 ## The networks so far
 
-They hold only numbers, no pictures, and are under the MIT license, as the package they go into.
+They hold only numbers, no pictures. They are under the MIT license, as the package they go into.
 
 | Size   | Trained                                       | Shadow left | Thing lost | In the game      |
 | ------ | --------------------------------------------- | ----------- | ---------- | ---------------- |

@@ -4,11 +4,14 @@
 lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
 no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
 
-- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in the folder of the games. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
+- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in the folder of the games. Of its 1,019 icons 304 show a new thing; the others are Baldur's Gate's, some in another color,
   or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
-- **Icons that never had a shadow** (owner request 2026-12-26). Baldur's Gate (Enhanced Edition) adds 484 of its 1,355 icons. Most are small, and 387 have no shadow at all, unlike those of Baldur's Gate II. They are the best to learn from: nothing has
+- **Icons that never had a shadow** (owner request 2026-12-26). Baldur's Gate (Enhanced Edition) adds 483 of its 1,355 icons. Most are small, and 386 have no shadow at all, unlike those of Baldur's Gate II. They are the best to learn from: nothing has
   to be cut off first, so the thing below the new shadow is exactly what the artist painted. One is left out, bracers with a pink shadow that the rules do not know (`WRONG`). Its
-  expansion, Siege of Dragonspear, adds 224 more, 107 of them without a shadow.
+  expansion, Siege of Dragonspear, adds 218 more, 101 of them without a shadow.
+- **Icewind Dale II** (owner request 2026-12-26) adds the most, 604 of its 1,290 icons: potions, wands, keys, necklaces. They are painted the same way, and 290 have a shadow.
+- **The first Icewind Dale** of 2000 has 272 that its Enhanced Edition lacks, 208 of them without a shadow.
+- **Scrolls that show a spell** (`SPWI…`, `SPPR…`, and `ISCR…` that fill their whole square) are pictures and not things, about 180 in Icewind Dale II alone. A shadow painted on such a square teaches little, so those of the added games are examples of pictures without a shadow.
 - **Things drawn by the script** (owner request 2026-12-26). One example in five is drawn: cords, chains, spiders, harps, bows, black handles, dark round frames, coils of rope, handfuls of small
   pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
   place tells the two apart. The games have few of them, and the network got them wrong most.

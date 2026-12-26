@@ -15,6 +15,12 @@ import { ICONS, shown } from "../settings.js";
 /** @param {GameIcons[]} games the first one is the game that is tested on */
 export const writeIcons = (games, path = ICONS) => writeWhole(path, gzipSync(serialize(games)));
 
+/** Those of `games`, and after them the ones that only `before` has: a game that was deleted keeps its icons. */
+export const keepOthers = (games, before) => {
+	const names = new Set(games.map(({ name }) => name));
+	return [...games, ...before.filter(({ name }) => !names.has(name))];
+};
+
 /** @returns {Promise<GameIcons[]>} */
 export async function readIcons(path = ICONS) {
 	if (!existsSync(path))

@@ -8,7 +8,7 @@ import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { collectIcons } from "../examples/collect-icons.js";
 import { extractIcons } from "../examples/extract-icons.js";
-import { readIcons, writeIcons } from "../examples/icon-file.js";
+import { keepOthers, readIcons, writeIcons } from "../examples/icon-file.js";
 import { createExamples } from "../examples/make-example.js";
 import { unpack } from "../examples/unpack.js";
 
@@ -50,6 +50,12 @@ test("what is written is read again, and without the file the command to run is 
 		assert.equal(rgba.buffer.byteLength, rgba.length, "it does not keep the whole file");
 	}));
 
+test("a game that was deleted keeps the icons it had, and one that is there gets its new ones", () => {
+	const [old, gone] = [game("First", []), game("Gone", [icon("WIDE#0", 100, 24, 6)])];
+	assert.deepEqual(keepOthers([first], [old, gone]), [first, gone]);
+	assert.deepEqual(keepOthers([first], []), [first]);
+});
+
 test("a game that is not there is left out and named, but the first one is needed", () =>
 	inFolder(async (folder) => {
 		const [there, missing] = ["There", "Missing"].map((name) => join(folder, name));
@@ -71,16 +77,32 @@ test("a game that is not there is left out and named, but the first one is neede
 test("other games add what is new, only to learn from, without the icon whose shadow is pink", () => {
 	const name = "Baldur's Gate Enhanced Edition";
 	const wide = icon("WIDE#0", 100, 24, 6);
-	const more = game(name, [icon("COPY#0", 1), wide, icon("IBRAC26#0", 250, 6, 24)]);
+	const scroll = icon("SPWI101#0", 20, 30, 30);
+	const square = icon("ISCRL01#0", 130, 34, 34);
+	const rolled = icon("ISCRL02#0", 130, 40, 20);
+	for (let i = 0; i < 40 * 20; i++) if (i % 40 > (i / 40) * 2) rolled.rgba[i * 4 + 3] = 0; // half of it is empty
+	const more = game(name, [
+		icon("COPY#0", 1),
+		wide,
+		icon("IBRAC26#0", 250, 6, 24),
+		scroll,
+		square,
+		rolled,
+	]);
 	const lines = [];
 	const { icons, plain } = collectIcons([first, more], (line) => lines.push(line));
 	const added = icons.filter(({ onlyToLearn }) => onlyToLearn);
 	assert.deepEqual(
 		added.map((one) => one.name),
-		[`${name}/WIDE#0`],
+		[`${name}/WIDE#0`, `${name}/ISCRL02#0`],
 	);
-	assert.deepEqual(lines, [`1 new icons from ${name}`]);
-	assert.equal(plain.filter(({ onlyToLearn }) => onlyToLearn).length, 0, "the same spell");
+	assert.deepEqual(lines, [`2 new icons from ${name}`]);
+	const pictures = plain.filter(({ onlyToLearn }) => onlyToLearn).map((one) => one.name);
+	assert.deepEqual(
+		pictures,
+		[`${name}/SPWI101#0`, `${name}/ISCRL01#0`],
+		"a scroll is a picture of a spell; the other is known",
+	);
 	const alone = collectIcons([first]);
 	assert.deepEqual(createExamples(icons).toTest, createExamples(alone.icons).toTest);
 });

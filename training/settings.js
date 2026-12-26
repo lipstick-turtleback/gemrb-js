@@ -21,6 +21,8 @@ export const FIRST_GAME = resolve(PROJECT, DEFAULT_GAME_ROOT);
 export const MORE_GAMES = [
 	gameFolder("Icewind Dale Enhanced Edition"),
 	gameFolder("Baldur's Gate Enhanced Edition"),
+	gameFolder("Icewind Dale II"),
+	gameFolder("Icewind Dale Complete"),
 ];
 
 /** How a path is shown: short where it can be. */

@@ -9,6 +9,14 @@ const WRONG = new Set(["Baldur's Gate Enhanced Edition/IBRAC26#0"]);
 export const withShadow = (icons) =>
 	icons.map((icon) => ({ ...icon, mask: findShadow(icon.rgba, icon.w, icon.h) }));
 
+/** The share of its pixels that are there; a picture on a whole square of paper has nearly all. */
+const fullness = ({ rgba, w, h }) =>
+	rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v >= 128 ? 1 : 0), 0) / (w * h);
+
+/** A scroll that shows the picture of its spell, and not a thing. A rolled one is a thing. */
+const isSpell = (icon) =>
+	/^SP(WI|PR)/.test(icon.name) || (/^ISCR/.test(icon.name) && fullness(icon) > 0.85);
+
 /** Pictures of spells without a shadow; those on which the rules find one are scrolls. */
 const stonesOf = ({ spells }) => withShadow(spells).filter(({ mask }) => mask === null);
 
@@ -80,8 +88,10 @@ export function collectIcons([first, ...more], log = console.log) {
 		const onlyToLearn = (list) =>
 			list.map((icon) => ({ ...icon, name: `${game.name}/${icon.name}`, onlyToLearn: true }));
 		const right = game.items.filter(({ name }) => !WRONG.has(`${game.name}/${name}`));
-		const items = onlyToLearn(newOnes(withShadow(right), icons));
-		plain = [...plain, ...onlyToLearn(newOnes(stonesOf(game), plain))];
+		const things = right.filter((icon) => !isSpell(icon));
+		const spells = [...game.spells, ...right.filter(isSpell)];
+		const items = onlyToLearn(newOnes(withShadow(things), icons));
+		plain = [...plain, ...onlyToLearn(newOnes(stonesOf({ spells }), plain))];
 		icons = [...icons, ...items];
 		log(`${items.length} new icons from ${game.name}`);
 	}
