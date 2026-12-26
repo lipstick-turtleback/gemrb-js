@@ -7,6 +7,7 @@ import source from "./crt-aperture.glsl.js";
 export default {
 	name: "crt-aperture",
 	label: "CRT · Aperture grille",
+	about: "An old tube screen with fine vertical stripes",
 	url: "https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-aperture.glsl",
 	cost: 4,
 	passes: [{ source, filter: "nearest" }],

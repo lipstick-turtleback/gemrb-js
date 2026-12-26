@@ -24,7 +24,9 @@ test("the site holds what its page and styles refer to", () => {
 		...read("index.html").matchAll(/(?:href|src)="\.\/([^"]+)"/g),
 		// a shared link shows this picture, and its address has to be a full one
 		...read("index.html").matchAll(/og:image" content="https:\/\/[^/"]+\/([^"]+)"/g),
-		...read("style.css").matchAll(/url\("\.\/([^"]+)"\)/g),
+		...SITE_FILES.filter((file) => file.endsWith(".css")).flatMap((file) => [
+			...read(file).matchAll(/url\("\.\.\/([^"]+)"\)/g),
+		]),
 	].map((m) => m[1]);
 	assert.ok(refs.length >= 4, "the references were found");
 	assert.deepEqual(new Set(refs), new Set([...SITE_FILES.slice(1), "dist/main.js"]));
@@ -140,8 +142,8 @@ test("the generated worker caches exactly one release and only serves its own fi
 		"social.jpg",
 	])
 		assert.equal(get(scope + url, { mode: "navigate" }), undefined);
-	assert.equal(get("https://elsewhere.org/play/style.css"), undefined);
-	assert.equal(get(`${scope}style.css`, { method: "POST" }), undefined);
+	assert.equal(get("https://elsewhere.org/play/styles/base.css"), undefined);
+	assert.equal(get(`${scope}styles/base.css`, { method: "POST" }), undefined);
 	assert.equal(
 		get(`${scope}dist/main.js`, { headers: new Headers({ Range: "bytes=0-8" }) }),
 		undefined,

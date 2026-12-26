@@ -3,16 +3,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "../testing/jsx-hooks.mjs";
 
-const { openPrepareWizard, Picture } = await import("./prepare-wizard.jsx");
+const { Compare, Picture, Shown } = await import("./dialog-parts.jsx");
+const { openPrepareWizard } = await import("./prepare-wizard.jsx");
+/** These paint a canvas, so they stay closed here. */
+const PAINTERS = [Compare, Picture, Shown];
 
-/** All elements of a drawn page; the parts that paint a canvas stay closed. */
+/** All elements of a drawn page, the closed parts among them. */
 function elements(node, found = []) {
 	if (Array.isArray(node)) for (const one of node) elements(one, found);
 	else if (node?.type) {
 		const { type, props } = node;
-		if (typeof type !== "function") found.push(node);
-		else if (type === Picture || type.name === "Shown") return found;
-		else return elements(type(props), found);
+		if (typeof type === "function" && !PAINTERS.includes(type)) return elements(type(props), found);
+		found.push(node);
+		if (typeof type === "function") return found;
 		elements(props.children, found);
 	}
 	return found;
@@ -146,9 +149,11 @@ test("it tells how far it is, stops once, and then offers the pictures and the g
 	draw();
 	assert.match(text(), /1 of 4 done, 3 to go · 2 pictures, 2\.0 MB/);
 	assert.match(text(), /, 1 left out/);
-	assert.match(text(), /Long Sword/, "by its name in the game");
+	const [latest] = all().filter(({ type }) => type === Shown);
+	assert.equal(latest.props.picture.title, "Long Sword", "by its name in the game");
 	assert.ok(all().some(({ type, props }) => type === "progress" && props.value === 0.25));
 	let kept = false;
+	assert.match(text(), /25%/);
 	const pressed = { target: dialog, preventDefault: () => (kept = true) };
 	dialog.oncancel(pressed);
 	draw();
@@ -165,4 +170,25 @@ test("it tells how far it is, stops once, and then offers the pictures and the g
 	for (const end of ["done", "full", "failed"]) wizard.end(end);
 	wizard.end("unable");
 	assert.equal(button("Play now"), undefined, "the way on is the title page");
+});
+
+test("the large picture is one worth a look, and it stays long enough for one", (t) => {
+	const clock = { now: 1000 };
+	t.mock.method(performance, "now", () => clock.now);
+	const { wizard, all, button, draw } = open();
+	button("Start").props.onClick();
+	const show = (...recent) => {
+		wizard.changed({ ...work, recent });
+		draw();
+		return all().find(({ type }) => type === Compare)?.props.picture.id;
+	};
+	const picture = (id, side) => ({ id, name: `P${id}`, before: { w: side, h: side } });
+	assert.equal(show(picture(1, 4)), undefined, "a speck fills no square");
+	assert.equal(show({ id: 2, name: "P2", before: null }), undefined, "nothing to compare with");
+	assert.equal(show(picture(4, 4), picture(3, 64)), 3);
+	clock.now += 1000;
+	assert.equal(show(picture(5, 64)), 3, "a moment later it is still there");
+	clock.now += 3000;
+	assert.equal(show(picture(6, 4)), 3, "there is no better one");
+	assert.equal(show(picture(7, 64)), 7);
 });

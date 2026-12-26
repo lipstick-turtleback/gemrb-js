@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTwinStore, PICTURE_VERSIONS } from "@gemrb-js/finer-pictures";
-import { openShelf, qualityOf, search, totals } from "./picture-shelf.js";
+import { bundles, openShelf, qualityOf, samplesOf, search, totals } from "./picture-shelf.js";
 
 const { fast: FAST, super: SUPER } = PICTURE_VERSIONS.icons;
 
@@ -105,4 +105,45 @@ test("the wizard goes on with the quality that most icons have", () => {
 	const icons = [...some(3, `${SUPER},1`, "icons"), ...some(2, `${FAST},1`, "figures")];
 	assert.equal(qualityOf([...some(9, "2,1", "windows"), ...icons]), "super");
 	assert.equal(qualityOf([...icons, ...some(2, `${FAST},1`, "icons")]), "fast");
+});
+
+/** An entry of the shelf. */
+const kept = (title, w, kind = "figures") => ({
+	key: `${title} ${w}`,
+	store: "icons",
+	kind,
+	title,
+	w,
+	h: w,
+});
+
+test("one tile stands for a thing in all its sizes, and shows the largest", () => {
+	const entries = [
+		kept("Dagger", 20),
+		kept("Dagger", 60),
+		kept("Dagger", 40),
+		kept("Dagger", 90, "icons"),
+		kept(undefined, 5),
+		kept(undefined, 6),
+	];
+	assert.deepEqual(
+		bundles(entries).map(({ label, entries, cover }) => [label, entries.length, cover.w]),
+		[
+			["Dagger", 3, 60],
+			["Dagger", 1, 90],
+			["", 1, 5],
+			["", 1, 6],
+		],
+		"another kind is another thing, and so is each without a name",
+	);
+});
+
+test("samples come from all over the shelf, and have names where enough of them do", () => {
+	const named = Array.from("abcdefgh", (title) => kept(title, 9));
+	const nameless = [kept(undefined, 1), kept(undefined, 2)];
+	const titles = (entries, count) => samplesOf(entries, "figures", count).map(({ title }) => title);
+	assert.deepEqual(titles([...named, ...nameless], 4), ["a", "c", "e", "g"]);
+	assert.deepEqual(titles([named[0], ...nameless], 3), ["a", undefined, undefined]);
+	assert.deepEqual(titles([], 4), []);
+	assert.deepEqual(samplesOf(named, "windows", 4), []);
 });

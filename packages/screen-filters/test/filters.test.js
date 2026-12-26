@@ -108,8 +108,8 @@ describe("the list of filters", () => {
 			costs,
 			[...costs].sort((a, b) => a - b),
 		);
-		for (const { name, label, url } of filters)
-			assert.ok(name && label && url.startsWith("https://"), name);
+		for (const { name, label, about, url } of filters)
+			assert.ok(name && label && about && url.startsWith("https://"), name);
 		assert.equal(new Set(filters.map(({ name }) => name)).size, filters.length);
 		assert.ok(filters.some(({ name }) => name === DEFAULT_FILTER));
 	});

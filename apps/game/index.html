@@ -19,7 +19,12 @@
 		<link rel="icon" type="image/svg+xml" href="./gem.svg" />
 		<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 		<link rel="manifest" href="./manifest.webmanifest" />
-		<link rel="stylesheet" href="./style.css" />
+		<link rel="stylesheet" href="./styles/base.css" />
+		<link rel="stylesheet" href="./styles/bar.css" />
+		<link rel="stylesheet" href="./styles/stage.css" />
+		<link rel="stylesheet" href="./styles/welcome.css" />
+		<link rel="stylesheet" href="./styles/dialogs.css" />
+		<link rel="stylesheet" href="./styles/debug.css" />
 	</head>
 	<body data-phase="welcome">
 		<script>
@@ -47,6 +52,9 @@
 			<symbol id="i-debug" viewBox="0 0 24 24"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0Z"/><path d="M12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></symbol>
 			<symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
 			<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+			<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 4c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7ZM19 15v5M16.5 17.5h5"/></symbol>
+			<symbol id="i-pictures" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18 5-4 3 2 4.5-4.5L21 16"/></symbol>
+			<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
 			<symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/></symbol>
 		</svg>
 		<header id="topbar">
@@ -79,29 +87,34 @@
 				</div>
 				<div class="menu">
 					<button id="settings-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Settings</span></button>
-					<div id="settings-menu" class="popover" role="dialog" aria-label="Settings" hidden>
-						<h3>View</h3>
-						<label class="row in-game" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
-							<option value="100">100%</option>
-							<option value="150">150%</option>
-							<option value="200">200%</option>
-						</select></label>
-						<label class="row" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader"><option value="off">Off</option></select></label>
-						<div class="in-game">
+					<div id="settings-menu" class="popover cards" role="dialog" aria-label="Settings" hidden>
+						<section>
+							<h3>Picture</h3>
+							<label class="field in-game" title="How close the map is shown"><span>Zoom</span><select id="zoom" disabled>
+								<option value="100">100%</option>
+								<option value="150">150%</option>
+								<option value="200">200%</option>
+							</select></label>
+							<label class="field" title="How the picture is enlarged to your screen, fastest first"><span>Filter</span><select id="shader" aria-describedby="filter-about"><option value="off">Off</option></select></label>
+							<p id="filter-about" class="note"></p>
+							<label class="switch" title="Letters, circles and outlines drawn at the sharpness of your screen"><span>Sharp text and lines<small>Crisper on Retina</small></span><input type="checkbox" id="sharp-text" checked></label>
+							<label class="switch" title="Frames, buttons, portraits, items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows, icons and paperdolls<small>Drawn twice as large</small></span><input type="checkbox" id="fine-art" checked></label>
+							<button id="open-pictures" class="button" type="button"><svg class="ico" aria-hidden="true"><use href="#i-pictures"/></svg>See your finer pictures</button>
+						</section>
+						<section class="in-game">
 							<h3>Sound</h3>
-							<label class="row" title="The same as in the game’s own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="50"><output for="vol-music">50%</output></label>
-							<label class="row" title="The same as in the game’s own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="50"><output for="vol-sfx">50%</output></label>
-						</div>
+							<label class="field" title="The same as in the game’s own options"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="50"><output for="vol-music">50%</output></label>
+							<label class="field" title="The same as in the game’s own options"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="50"><output for="vol-sfx">50%</output></label>
+						</section>
 						<details>
 							<summary>GUI tweaks</summary>
-							<label class="dd-check" title="A thin dark line around people and monsters. Hold Tab to see who is friend and who is foe. Items and spells always have theirs"><span>Outlines<small>People and monsters</small></span><input type="checkbox" id="outlines" checked></label>
-							<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
-							<label class="dd-check" title="Fine noise that moves over the picture, as on old film"><span>Film grain</span><input type="checkbox" id="film-grain" checked></label>
+							<label class="switch" title="A thin dark line around people and monsters. Hold Tab to see who is friend and who is foe. Items and spells always have theirs"><span>Outlines<small>People and monsters</small></span><input type="checkbox" id="outlines" checked></label>
+							<label class="switch" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
+							<label class="switch" title="Fine noise that moves over the picture, as on old film"><span>Film grain</span><input type="checkbox" id="film-grain" checked></label>
 						</details>
-						<h3>Advanced</h3>
-						<label class="dd-check" title="Letters, circles and outlines drawn at the sharpness of your screen"><span>Sharp text and lines<small>Crisper on Retina</small></span><input type="checkbox" id="sharp-text" checked></label>
-						<label class="dd-check" title="Frames, buttons, portraits, items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows, icons and paperdolls<small>Drawn twice as large</small></span><input type="checkbox" id="fine-art" checked></label>
-						<label class="dd-check"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
+						<section>
+							<label class="switch"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
+						</section>
 					</div>
 				</div>
 				<button id="fullscreen" class="in-game" type="button" title="Fill the whole screen with the game (Esc leaves)"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span class="lbl">Full screen</span></button>
@@ -123,8 +136,8 @@
 						<button id="start-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose game folder</span></button>
 					</div>
 					<p class="notice">This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
-					<button id="prepare" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span><span class="lbl">Prepare finer pictures first</span><small>Good for slow computers. Windows, buttons and icons are enlarged once and kept in this browser</small></span></button>
-					<button id="pictures" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span><span class="lbl">See your finer pictures</span><small></small></span></button>
+					<button id="prepare" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg><span><span class="lbl">Prepare finer pictures first</span><small>Good for slow computers. Windows, buttons and icons are enlarged once and kept in this browser</small></span></button>
+					<button id="pictures" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-pictures"/></svg><span><span class="lbl">See your finer pictures</span><small></small></span></button>
 					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded.</p>
 					<details>
 						<summary>Trouble opening the folder?</summary>
@@ -157,95 +170,109 @@
 				</footer>
 			</div>
 			<dialog id="prepare-dialog" class="pictures" aria-labelledby="prepare-title"></dialog>
-			<dialog id="pictures-dialog" class="pictures wide" aria-labelledby="pictures-title"></dialog>
-			<aside id="debug-drawer" aria-label="Debug tools" hidden>
-				<div class="dd-head">
-					<strong>Debug</strong>
-					<div class="dd-tabs" role="tablist">
-						<button type="button" role="tab" data-dtab="world">World</button>
-						<button type="button" role="tab" data-dtab="lab">Lab</button>
-						<button type="button" role="tab" data-dtab="log">Log</button>
-					</div>
-					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools" title="Close (`)"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
-				</div>
-				<section class="dd-pane" data-dpane="world" role="tabpanel">
-					<div class="dd-card">
-						<h3>Start a game <small>without the menus</small></h3>
-						<div class="dd-row">
-							<button id="random-hero" type="button" hidden title="A new campaign with a hero already made (?hero=random)">Random hero</button>
-							<button id="debug-party" type="button" disabled title="The current area with a prepared party">Test party</button>
-							<button id="campaign" type="button" hidden>New campaign</button>
-						</div>
-						<label class="dd-field" title="Reloads with the test party in the chosen area">
-							<span>Test party in area</span>
-							<select id="areas" disabled><option>—</option></select>
-						</label>
-					</div>
-					<div class="dd-card">
-						<h3>Test scenes <small>each opens in a new tab</small></h3>
-						<nav id="debug-scenes" aria-label="Test scenes">Open a game first.</nav>
-						<div class="dd-row">
-							<button id="debug-capture-save" type="button" disabled title="Save right now, even in combat, dialogue or a cutscene">Save now</button>
-						</div>
-					</div>
-					<div class="dd-card">
-						<h3>Save file <small>current game state, to disk</small></h3>
-						<div class="dd-row">
-							<button id="debug-export-save" type="button" disabled title="Capture the game right now (party, area, globals) with the engine's save writer and download it as a ZIP of real save files — unzip it for NearInfinity or the engine's own slot layout">Export</button>
-							<button id="debug-import-save" type="button" disabled title="Load a save ZIP from disk: install it into browser save storage as a new slot and load it">Load file…</button>
-						</div>
-					</div>
-					<div class="dd-card">
-						<h3>Overlays</h3>
-						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><span>Highlight objects</span><input type="checkbox" id="highlight"></label>
-						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><span>Highlight creatures</span><input type="checkbox" id="highlight-creatures"></label>
-						<label class="dd-check"><span>GUI debug geometry</span><input type="checkbox" id="debug-geometry"></label>
-						<label class="dd-check" title="The fps and tps counter in the corner of the picture"><span>Frame rate counter</span><input type="checkbox" id="frame-rate"></label>
-						<label class="dd-check" title="Slow frames, worker jobs, cache hits and memory use. Full tables in the console with await __grbRenderStats()"><span>Rendering stats</span><input type="checkbox" id="render-stats"></label>
-						<label class="dd-check" title="The RAM shared by ready pictures. Turn it off on a computer with little memory: the least recently used ones go first."><span>512 MB picture cache<small>256 MB when off</small></span><input type="checkbox" id="large-picture-cache" checked></label>
-					</div>
-				</section>
-				<section class="dd-pane" data-dpane="lab" role="tabpanel" hidden>
-					<div class="dd-card">
-						<h3>Script action <small>on the selected actor</small></h3>
-						<select id="lab-preset" aria-label="Lab presets"></select>
-						<input id="lab-action" spellcheck="false" placeholder='ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
-						<div class="dd-row">
-							<button id="lab-run" type="button" class="dd-primary">Run</button>
-							<button id="lab-stop" type="button" title="Clear the actor's action queue">Clear queue</button>
-						</div>
-					</div>
-					<div class="dd-card">
-						<h3>Door / container</h3>
-						<select id="lab-object" aria-label="Door or container in this area"></select>
-						<div class="dd-grid" id="lab-scenarios">
-							<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
-							<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
-							<button id="lab-unlock" type="button">Unlock</button>
-							<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
-							<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
-							<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
-							<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
-						</div>
-					</div>
-					<div class="dd-card">
-						<h3>Store &amp; dialog</h3>
-						<div class="dd-row">
-							<input id="lab-store" list="lab-stores" placeholder="store resref" aria-label="Store resref">
-							<datalist id="lab-stores"></datalist>
-							<button id="lab-open-store" type="button">Open store</button>
-						</div>
-						<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest NPC</button>
-					</div>
-				</section>
-				<section class="dd-pane" data-dpane="log" role="tabpanel" hidden>
-					<div class="dd-card">
-						<h3>Dev-console log levels <small>also <code>__grbLog.help()</code></small></h3>
-						<div class="log-filter" id="log-filter-rows"></div>
-					</div>
-				</section>
-			</aside>
+			<dialog id="pictures-dialog" class="pictures shelves" aria-labelledby="pictures-title"></dialog>
 		</main>
+		<aside id="debug-drawer" aria-label="Debug tools" hidden>
+			<div class="dd-head">
+				<div class="tabs" role="tablist" aria-label="Debug tools">
+					<button type="button" role="tab" id="tab-world" aria-controls="pane-world" data-dtab="world">World</button>
+					<button type="button" role="tab" id="tab-overlays" aria-controls="pane-overlays" data-dtab="overlays">Overlays</button>
+					<button type="button" role="tab" id="tab-lab" aria-controls="pane-lab" data-dtab="lab">Lab</button>
+					<button type="button" role="tab" id="tab-log" aria-controls="pane-log" data-dtab="log">Log</button>
+				</div>
+				<button type="button" class="icon-button" id="debug-close" aria-label="Close debug tools" title="Close (`)"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+			</div>
+			<div class="dd-pane cards" id="pane-world" data-dpane="world" role="tabpanel" aria-labelledby="tab-world">
+				<section>
+					<h3>Start a game <small>without the menus</small></h3>
+					<div class="buttons">
+						<button id="random-hero" class="button" type="button" hidden title="A new campaign with a hero already made (?hero=random)">Random hero</button>
+						<button id="debug-party" class="button" type="button" disabled title="The current area with a prepared party">Test party</button>
+						<button id="campaign" class="button" type="button" hidden>New campaign</button>
+					</div>
+					<label class="field wide" title="Reloads with the test party in the chosen area">
+						<span>Test party in area</span>
+						<select id="areas" disabled><option>—</option></select>
+					</label>
+				</section>
+				<section>
+					<h3>Test scenes <small>each opens in a new tab</small></h3>
+					<nav id="debug-scenes" aria-label="Test scenes">Open a game first.</nav>
+				</section>
+				<section>
+					<h3>Save file <small>the game as it is right now</small></h3>
+					<div class="buttons">
+						<button id="debug-capture-save" class="button" type="button" disabled title="Save right now, even in combat, dialogue or a cutscene">Save now</button>
+						<button id="debug-export-save" class="button" type="button" disabled title="Capture the game right now (party, area, globals) with the engine's save writer and download it as a ZIP of real save files — unzip it for NearInfinity or the engine's own slot layout">Export</button>
+						<button id="debug-import-save" class="button" type="button" disabled title="Load a save ZIP from disk: install it into browser save storage as a new slot and load it">Load file…</button>
+					</div>
+				</section>
+			</div>
+			<div class="dd-pane cards" id="pane-overlays" data-dpane="overlays" role="tabpanel" aria-labelledby="tab-overlays" hidden>
+				<section>
+					<h3>In the world</h3>
+					<label class="switch"><span>Highlight objects<small>Doors, containers, info points and loot</small></span><input type="checkbox" id="highlight"></label>
+					<label class="switch" title="Hovering always outlines"><span>Highlight creatures<small>Friends green, foes red, others orange</small></span><input type="checkbox" id="highlight-creatures"></label>
+					<label class="switch"><span>GUI debug geometry<small>Edges of windows, views and lines of text</small></span><input type="checkbox" id="debug-geometry"></label>
+				</section>
+				<section>
+					<h3>Performance</h3>
+					<label class="switch"><span>Frame rate counter<small>Frames and engine steps a second</small></span><input type="checkbox" id="frame-rate"></label>
+					<label class="switch" title="Full tables in the console with await __grbRenderStats()"><span>Rendering stats<small>Slow frames, worker jobs, caches and memory</small></span><input type="checkbox" id="render-stats"></label>
+					<label class="switch" title="The RAM shared by ready pictures. Turn it off on a computer with little memory: the least recently used ones go first."><span>512 MB picture cache<small>256 MB when off</small></span><input type="checkbox" id="large-picture-cache" checked></label>
+				</section>
+			</div>
+			<div class="dd-pane cards" id="pane-lab" data-dpane="lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
+				<section>
+					<h3>Script action <small>on the selected actor</small></h3>
+					<select id="lab-preset" aria-label="Lab presets"></select>
+					<input id="lab-action" spellcheck="false" placeholder='ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
+					<div class="buttons">
+						<button id="lab-run" type="button" class="button primary">Run</button>
+						<button id="lab-stop" class="button" type="button" title="Clear the actor's action queue">Clear queue</button>
+					</div>
+				</section>
+				<section>
+					<h3>Door or container <small>in this area</small></h3>
+					<select id="lab-object" aria-label="Door or container in this area"></select>
+					<div class="buttons" id="lab-scenarios">
+						<button id="lab-use" class="button" type="button" title="Click it as the selected actor">Use</button>
+						<button id="lab-lock" class="button" type="button" title="Lock it (difficulty 60)">Lock</button>
+						<button id="lab-unlock" class="button" type="button">Unlock</button>
+						<button id="lab-pick" class="button" type="button" title="PickLock on it">Pick lock</button>
+						<button id="lab-trap" class="button" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
+						<button id="lab-detect" class="button" type="button" title="Mark the trap as detected">Detect</button>
+						<button id="lab-disarm" class="button" type="button" title="RemoveTraps on it">Disarm</button>
+					</div>
+				</section>
+				<section>
+					<h3>Store and dialog</h3>
+					<div class="buttons">
+						<input id="lab-store" list="lab-stores" placeholder="SHOP01" aria-label="Store resref">
+						<datalist id="lab-stores"></datalist>
+						<button id="lab-open-store" class="button" type="button">Open store</button>
+					</div>
+					<button id="lab-talk" class="button" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest NPC</button>
+				</section>
+			</div>
+			<div class="dd-pane dd-log" id="pane-log" data-dpane="log" role="tabpanel" aria-labelledby="tab-log" hidden>
+				<div class="log-bar">
+					<input id="log-search" type="search" placeholder="Find in the log" aria-label="Find in the log" spellcheck="false">
+					<select id="log-level" aria-label="Which messages to show">
+						<option value="debug">All</option>
+						<option value="warning">Warnings</option>
+						<option value="error">Errors</option>
+					</select>
+					<button id="log-clear" class="button" type="button" title="Empty this list; the browser console keeps its own">Clear</button>
+				</div>
+				<ol id="log-list" aria-label="Log messages"></ol>
+				<p id="log-empty" class="note">No messages to show.</p>
+				<details>
+					<summary>What is logged <small>also <code>__grbLog.help()</code></small></summary>
+					<div class="log-filter" id="log-filter-rows"></div>
+				</details>
+			</div>
+		</aside>
 		<script type="module" src="./dist/main.js"></script>
 	</body>
 </html>

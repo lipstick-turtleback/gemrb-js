@@ -10,11 +10,11 @@ import {
 } from "@gemrb-js/finer-pictures";
 import { createSDLVideo } from "@gemrb-js/host";
 import { canHoldEscape, fitCanvasToStage, setCanvasFullscreen } from "@gemrb-js/sdl/web";
+import { bindSwitch } from "./controls.js";
 import { bindCreatureSwitches } from "./creature-switches.js";
 import { bindDetail } from "./detail.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { bindFilterChoice } from "./filter-choice.js";
-import { bindSwitch } from "./page-chrome.js";
 
 const byId = (id) => document.getElementById(id);
 

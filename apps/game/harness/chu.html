@@ -5,34 +5,34 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<title>GemRB.js — CHU window harness</title>
-		<style>
-			body { margin: 1rem; font: 14px system-ui, sans-serif; color-scheme: dark; background: #161616; color: #eee; }
-			form, nav { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-bottom: 1rem; }
-			textarea { display: block; width: min(52rem, 95%); box-sizing: border-box; font: 13px monospace; margin: .4rem 0; }
-			canvas { display: block; background: #101010; image-rendering: pixelated; margin-top: 1rem; }
-			output { display: block; min-height: 1.5rem; }
-			a { color: #9fd7ff; }
-		</style>
+		<link rel="stylesheet" href="../styles/base.css">
+		<link rel="stylesheet" href="./harness.css">
 	</head>
 	<body>
-		<h1>CHU window harness</h1>
-		<nav aria-label="Other harnesses">
-			<a href="./sprites.html">Sprites &amp; animations</a>
-			<a href="./icons.html">Item &amp; spell icons</a>
-			<a href="./sound.html">Sound</a>
-			<a href="./dialog.html">Dialogue resources</a>
+		<nav aria-label="Diagnostic pages">
+			<a href="./sprites.html">Sprites and animations</a>
+			<a href="./icons.html">Item and spell icons</a>
+			<a href="./sound.html">Sound and music</a>
+			<a href="./inventory.html">Inventory</a>
+			<a href="./combat.html">Combat</a>
+			<a href="./dialog.html">Dialogue</a>
+			<a href="./charbuilder.html">Character builder</a>
+			<a href="./chu.html" aria-current="page">Windows</a>
 		</nav>
-		<form id="window-form">
+		<main>
+		<h1>Windows</h1>
+		<form id="window-form" class="line">
 			<label>CHU pack <input id="pack" maxlength="8" required></label>
 			<label>Window ID <input id="window-id" type="number" min="0" required></label>
-			<button type="submit">Load window</button>
+			<button type="submit" class="button primary">Load window</button>
 			<label><input id="geometry" type="checkbox"> GUI debug geometry</label>
 		</form>
 		<label for="fixture">Control fixture (JSON)</label>
 		<textarea id="fixture" rows="7" spellcheck="false" placeholder='{"45":{"text":"Saving throws\nSpell: 13"}}'></textarea>
-		<button id="apply" type="button">Apply fixture</button>
+		<button id="apply" type="button" class="button">Apply fixture</button>
 		<output id="status" aria-live="polite"></output>
 		<canvas id="preview" width="1024" height="768" aria-label="CHU window preview"></canvas>
+		</main>
 		<script type="module" src="../dist/harness/chu.js"></script>
 	</body>
 </html>

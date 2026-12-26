@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_FILTER } from "@gemrb-js/screen-filters";
 import { fakePage, memoryStorage } from "../testing/fake-page.js";
-import { firstFilter } from "./filter-choice.js";
+import { bindFilterChoice, firstFilter } from "./filter-choice.js";
+import { pageFilters } from "./filters/index.js";
 import { bindVolumes } from "./volumes.js";
 import { bindZoom } from "./zoom.js";
 
@@ -87,4 +88,15 @@ test("the first filter: the address, then the player's choice, then the usual on
 		}),
 		DEFAULT_FILTER,
 	);
+});
+
+test("the settings say what the chosen filter does", (t) => {
+	const { byId } = fakePage(t, { stored: { "grb.filter": "off" } });
+	const [list, about] = [byId("shader"), byId("filter-about")];
+	bindFilterChoice(list, { params: new URLSearchParams() });
+	assert.match(about.textContent, /as the browser enlarges it/);
+	const texts = pageFilters.map(({ about }) => about);
+	assert.ok(texts.every(Boolean), "each has its words");
+	assert.equal(new Set(texts).size, texts.length, "and they differ");
+	assert.equal(list.children.length, texts.length);
 });

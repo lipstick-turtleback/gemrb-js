@@ -1,29 +1,61 @@
-// The wizard "Prepare finer pictures": choose what to enlarge, watch it, and see the result (owner requests 2026-12-25;
-// packages/finer-pictures/docs/how-it-works.md § Prepared before the game). Host chrome only (rule 5).
+// The wizard "Prepare finer pictures": choose what to enlarge, watch it, and see the result (owner requests 2026-12-25 and
+// 2026-12-26; packages/finer-pictures/docs/how-it-works.md § Prepared before the game). Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { asShown } from "@gemrb-js/finer-pictures";
 import { render } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
-import { count, ENDS, megabytes, shareOf, summary, timeLeft } from "./prepare-dialog.js";
+import { Compare, Head, Icon, Picture, Shown } from "./dialog-parts.jsx";
+import { count, ENDS, megabytes, percent, shareOf, summary, timeLeft } from "./prepare-dialog.js";
 
-/** A picture in its own pixels, `{ rgba, w, h }`. */
-export function Picture({ picture, label }) {
-	const canvas = useRef(null);
-	useLayoutEffect(() => {
-		if (!picture) return;
-		const { rgba, w, h } = picture;
-		Object.assign(canvas.current, { width: w, height: h });
-		canvas.current.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
-	}, [picture]);
-	return <canvas ref={canvas} width="1" height="1" role="img" aria-label={label} />;
-}
+const TITLE = "prepare-title";
+/** Slots on the card of a kind: filled ones are pictures that are there already. */
+export const SAMPLES = 4;
+/** The latest pictures, below the large one. */
+const LATEST = 6;
+/** Long enough to look at both halves of a picture. */
+const LOOK_MS = 3000;
+/** Pixels of the game's own picture on each side: a speck shows nothing when it fills the square. */
+const WORTH_A_LOOK = 24;
+const worthALook = ({ before }) => before && Math.min(before.w, before.h) >= WORTH_A_LOOK;
 
 /** Windows have one network only: the better one for icons takes leather and stone for noise and smooths it away. */
 const QUALITIES = [
 	["fast", "Fast", "As while playing"],
 	["super", "Super", "Clearer shapes and smoother metal. Takes about three minutes, once"],
 ];
+
+/** As many slots as asked for, the empty ones too. */
+const Slots = ({ many, children }) => (
+	<div class="slots" style={{ "--many": many }}>
+		{Array.from({ length: many }, (_, i) => (
+			<div key={i} class="slot">
+				{children[i]}
+			</div>
+		))}
+	</div>
+);
+
+function Kind({ kind, toggle }) {
+	const { title, text, entries, wanted, ready, samples = [] } = kind;
+	return (
+		<label class="kind">
+			<Slots many={SAMPLES}>
+				{samples.map((picture, i) => (
+					<Picture key={i} picture={picture} label="" />
+				))}
+			</Slots>
+			<span class="kind-name">
+				<input type="checkbox" checked={wanted} onChange={toggle} />
+				<strong>{title}</strong>
+			</span>
+			<small>{text}</small>
+			<small class="kept">
+				{ready.pictures
+					? `${count(ready.pictures)} kept, ${megabytes(ready.bytes)}`
+					: `Not made yet. From ${count(entries.length)} game files`}
+			</small>
+		</label>
+	);
+}
 
 function Quality({ quality, kinds, does }) {
 	const off = !kinds.some(({ id, wanted }) => wanted && id !== "windows");
@@ -51,104 +83,109 @@ function Choose({ kinds, quality, does }) {
 	const none = !kinds.some(({ wanted }) => wanted);
 	return (
 		<>
-			<h2 id="prepare-title">Prepare finer pictures</h2>
-			<p>
+			<Head id={TITLE} title="Prepare finer pictures">
 				A neural network draws each picture twice as large, once, and this browser keeps it. The
-				game then shows them all from its first moment. Without this it makes them while you play.
-			</p>
-			<ul class="kinds">
-				{kinds.map(({ id, title, text, entries, wanted, ready }) => (
-					<li key={id}>
-						<label>
-							<input type="checkbox" checked={wanted} onChange={() => does.toggle(id)} />
-							<strong>{title}</strong>
-							<span>{ready.pictures ? `${count(ready.pictures)} kept` : "Not made yet"}</span>
-							<small>{text}</small>
-							<small>
-								{ready.pictures
-									? megabytes(ready.bytes)
-									: `From ${count(entries.length)} game files`}
-							</small>
-						</label>
-					</li>
-				))}
-			</ul>
-			<Quality quality={quality} kinds={kinds} does={does} />
-			<p class="hint">
-				You can stop at any time and go on later. What is kept in the chosen quality is not made
-				again, and nothing leaves this computer.
-			</p>
-			<div class="choices">
-				<button type="button" onClick={does.leave}>
+				game then shows them all from its first moment, not only after it has made them.
+			</Head>
+			<div class="dialog-body">
+				<div class="kinds">
+					{kinds.map((kind) => (
+						<Kind key={kind.id} kind={kind} toggle={() => does.toggle(kind.id)} />
+					))}
+				</div>
+				<Quality quality={quality} kinds={kinds} does={does} />
+			</div>
+			<footer class="dialog-foot">
+				<p>You can stop at any time and go on later. Nothing leaves this computer.</p>
+				<button type="button" class="button large" onClick={does.leave}>
 					Back
 				</button>
 				<button
 					type="button"
 					data-prepare="start"
-					class="main"
+					class="button large primary"
 					disabled={none}
 					onClick={does.start}
 				>
 					Start
 				</button>
-			</div>
+			</footer>
 		</>
 	);
 }
 
 function Kinds({ kinds }) {
 	return (
-		<ul>
+		<ul class="progress">
 			{kinds.map((kind) => (
-				<li key={kind.id}>
+				<li key={kind.id} data-done={shareOf(kind) >= 1}>
 					<strong>{kind.title}</strong>
-					<span>
-						{count(kind.pictures)} pictures · {megabytes(kind.bytes)}
-						{kind.failed ? `, ${count(kind.failed)} left out` : ""}
-					</span>
+					<span>{percent(shareOf(kind))}</span>
 					<progress max="1" value={shareOf(kind)} aria-label={kind.title} />
+					<small>
+						{kind.pictures || kind.failed
+							? `${count(kind.pictures)} pictures · ${megabytes(kind.bytes)}`
+							: "Not started"}
+						{kind.failed ? `, ${count(kind.failed)} left out` : ""}
+					</small>
 				</li>
 			))}
 		</ul>
 	);
 }
 
-function Work({ work, took, stopping, does }) {
-	const { text, part } = summary(work);
+function Latest({ work, shown }) {
+	const others = work.recent.filter(({ id }) => id !== shown?.id).slice(0, LATEST);
 	return (
-		<>
-			<h2 id="prepare-title">Preparing your pictures</h2>
-			<p>{timeLeft(took, part)}</p>
-			<progress max="1" value={part} aria-label="All pictures" />
-			<p class="total" data-prepare="total">
-				{text}
-			</p>
-			<Kinds kinds={work.kinds} />
-			<h3>Latest pictures</h3>
-			<div class="recent">
-				{work.recent.map((picture) => (
-					<figure key={picture.id}>
-						<div>
-							<Shown picture={picture} />
-						</div>
-						<figcaption>{picture.title ?? picture.name}</figcaption>
-					</figure>
-				))}
-			</div>
-			<div class="choices">
-				<button type="button" data-prepare="stop" disabled={stopping} onClick={does.stop}>
-					{stopping ? "Finishing the last ones…" : "Stop"}
-				</button>
-			</div>
-		</>
+		<Slots many={LATEST}>
+			{others.map((picture) => (
+				<Shown key={picture.id} picture={picture} />
+			))}
+		</Slots>
 	);
 }
 
-/** Its shadow and line are laid under it once, not at every redraw of the dialog. */
-function Shown({ picture }) {
-	const made = useRef(null);
-	made.current ??= asShown(picture);
-	return <Picture picture={made.current} label={picture.name} />;
+function Work({ work, look, took, stopping, does }) {
+	const { text, part } = summary(work);
+	return (
+		<>
+			<Head id={TITLE} title="Preparing your pictures">
+				{timeLeft(took, part)}
+			</Head>
+			<div class="dialog-body work">
+				<div>
+					{look ? (
+						<Compare key={look.id} picture={look} />
+					) : (
+						<div class="compare">
+							<div class="parchment" />
+						</div>
+					)}
+					<Latest work={work} shown={look} />
+				</div>
+				<div>
+					<p class="part">{percent(part)}</p>
+					<progress max="1" value={part} aria-label="All pictures" />
+					<p class="total" data-prepare="total">
+						{text}
+					</p>
+					<Kinds kinds={work.kinds} />
+				</div>
+			</div>
+			<footer class="dialog-foot">
+				<p>What is ready stays, also when you stop.</p>
+				<button
+					type="button"
+					class="button large"
+					data-prepare="stop"
+					disabled={stopping}
+					onClick={does.stop}
+				>
+					{stopping ? "Finishing the last ones…" : "Stop"}
+				</button>
+			</footer>
+		</>
+	);
 }
 
 function End({ end, work, quality, does }) {
@@ -157,33 +194,39 @@ function End({ end, work, quality, does }) {
 	const some = work?.kinds.some(({ pictures }) => pictures);
 	return (
 		<>
-			<h2 id="prepare-title" data-prepare="title">
-				{title}
-			</h2>
-			<p>{text}</p>
+			<Head id={TITLE} title={title}>
+				{text}
+			</Head>
 			{some && (
-				<>
+				<div class="dialog-body">
+					<Latest work={work} />
 					<p class="total" data-prepare="total">
 						{summary(work).text}
 					</p>
 					<Kinds kinds={work.kinds} />
-				</>
+				</div>
 			)}
-			<div class="choices">
+			<footer class="dialog-foot">
 				{some && (
-					<button type="button" onClick={does.look}>
+					<button type="button" class="button large first" onClick={does.look}>
+						<Icon name="pictures" />
 						See the pictures
 					</button>
 				)}
-				<button type="button" onClick={does.leave}>
+				<button type="button" class="button large" onClick={does.leave}>
 					Back to the title page
 				</button>
 				{end !== "unable" && (
-					<button type="button" data-prepare="play" class="main" onClick={does.play}>
+					<button
+						type="button"
+						data-prepare="play"
+						class="button large primary"
+						onClick={does.play}
+					>
 						Play now
 					</button>
 				)}
-			</div>
+			</footer>
 		</>
 	);
 }
@@ -193,12 +236,12 @@ export function Wizard({ state, does }) {
 	if (step === "choose") return <Choose {...state} does={does} />;
 	if (step === "work" && state.work) return <Work {...state} does={does} />;
 	if (step === "end") return <End {...state} does={does} />;
-	return <h2 id="prepare-title">Looking for pictures…</h2>;
+	return <Head id={TITLE} title="Looking for pictures…" />;
 }
 
 /**
  * @param {HTMLDialogElement} dialog of index.html
- * @param {object[]} kinds prepare-game.js, picturesOf, each with `ready`: what the browser keeps already
+ * @param {object[]} kinds prepare-game.js, picturesOf, each with `ready`: what the browser keeps already, and `samples` of it
  * @param {{ close: (play: boolean) => void, look: () => void }} does
  * @param {{ quality?: "fast"|"super", show?: typeof render, frame?: (draw: () => void) => void }} [more] the quality chosen at first;
  *   the others are stand-ins for tests
@@ -215,11 +258,13 @@ export function openPrepareWizard(
 		quality,
 		kinds: kinds.map((kind) => ({ ...kind, wanted: true })),
 		work: null,
+		look: null, // the picture to compare with the game's own
 		end: null,
 		took: 0,
 		stopping: false,
 	};
 	let from = 0;
+	let looked = 0;
 	let asked = false;
 	let choose;
 	const chosen = new Promise((resolve) => {
@@ -275,15 +320,21 @@ export function openPrepareWizard(
 			return state.quality;
 		},
 		changed(work) {
+			const now = performance.now();
+			if (!state.look || now - looked > LOOK_MS) {
+				const next = work.recent.find(worthALook);
+				if (next) looked = now;
+				state.look = next ?? state.look;
+			}
 			state.work = work;
-			state.took = performance.now() - from;
+			state.took = now - from;
 			redraw();
 		},
 		/** @param {keyof typeof ENDS} end */
 		end(end) {
-			Object.assign(state, { step: "end", end });
+			Object.assign(state, { step: "end", end, look: null });
 			draw();
-			dialog.querySelector(".main")?.focus();
+			dialog.querySelector(".primary")?.focus();
 		},
 	};
 }

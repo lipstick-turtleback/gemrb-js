@@ -119,8 +119,9 @@ __grbLog.recent({ category: "dialog", limit: 20 });
 __grbLog.debugMode("TRIGGERS", true); // raw GemRB bits
 ```
 
-Debug tools › **Log filter** is the same filter as a form, with one select per
-category. The host never creates events for engine behavior. It only filters
+Debug tools › Log › **What is logged** is the same filter as a form, with one
+select per category. Above it are the last 300 lines, live, with a level and a
+search of their own that change nothing in the logger (`debug/log-view.js`). The host never creates events for engine behavior. It only filters
 them, prints them, and adds host-only lines: missing sprite or GUI art, the
 render readiness line, and dialog text once the TLK string resolves. If game
 startup fails, the status shows the exception message and the `Boot` error's
@@ -182,7 +183,8 @@ threshold plus `off`/`inherit`/config round-trip, the bounded history and
 once-key cache, and the DebugMode table — including that creating a logger never
 touches those bits), `packages/engine/test/logging.test.js` (the same laws from
 the engine side plus the `Log()` bridge), `packages/engine/test/log-sites.test.js`
-(engine sites), and `apps/game/debug/log-console.test.js` (`__grbLog` persistence).
+(engine sites), and `apps/game/debug/log-console.test.js` (`__grbLog` persistence) and
+`apps/game/debug/log-view.test.js` (the list).
 
 What stays unpinned here: the **per-site census** in "What is logged where". That list is a
 map of call sites, not a law — any port edit can add or move one — so a test that enumerated

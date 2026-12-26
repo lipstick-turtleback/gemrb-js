@@ -1,6 +1,6 @@
 // The page's switches for what is drawn around creatures and under them (@gemrb-js/finer-pictures draws it).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { bindSwitch } from "./page-chrome.js";
+import { bindSwitch } from "./controls.js";
 
 /**
  * Bind them. `?outline=` and `?circles=` (1 or 0) set them for one visit.

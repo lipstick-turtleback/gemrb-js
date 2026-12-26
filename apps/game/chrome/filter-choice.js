@@ -10,6 +10,7 @@ import {
 } from "@gemrb-js/screen-filters";
 import { pageFilters } from "./filters/index.js";
 
+const OFF = "The picture as the browser enlarges it";
 const KEY = "grb.filter";
 /** The first pages stored the filter at every start, chosen or not. Theirs was this one. */
 const OLD_KEY = "grb.shader";
@@ -80,7 +81,7 @@ export function bindFilterChoice(list, { canvas, params, density, presented }) {
 			window.__grbShader = chain; // __grbShader.setParam("MASK_STRENGTH", 0.5)
 		} catch (error) {
 			warn(`shader "${value}" failed to load: ${error.message}`);
-			list.value = "off";
+			choose("off");
 		}
 	}
 
@@ -93,8 +94,15 @@ export function bindFilterChoice(list, { canvas, params, density, presented }) {
 				title: url ?? "",
 			}),
 		);
-	list.value = firstFilter(params); // the settings tell the truth before a game is open
+	const about = document.getElementById("filter-about");
+	const choose = (value) => {
+		list.value = value;
+		about.textContent =
+			pageFilters.find(({ name }) => name === value)?.about ?? (value === "off" ? OFF : "");
+	};
+	choose(firstFilter(params)); // the settings tell the truth before a game is open
 	list.onchange = () => {
+		choose(list.value);
 		try {
 			localStorage.setItem(KEY, list.value);
 		} catch (error) {

@@ -58,29 +58,9 @@ function Slot({ eng, item }) {
 		};
 	}, [eng, ref]);
 	return (
-		<div style={{ width: 56, textAlign: "center" }}>
-			<div
-				style={{
-					width: 48,
-					height: 48,
-					margin: "0 auto",
-					background: "#181820",
-					border: "1px solid #2a2a34",
-					display: "grid",
-					placeItems: "center",
-				}}
-			>
-				{ref && url ? (
-					<img
-						src={url}
-						alt={ref}
-						style={{ imageRendering: "pixelated", maxWidth: 44, maxHeight: 44 }}
-					/>
-				) : (
-					<span style={{ color: "#444" }}>·</span>
-				)}
-			</div>
-			<div style={{ fontSize: 9, color: "#9a9ab0", marginTop: 2 }}>{ref ?? ""}</div>
+		<div class="thing">
+			<div>{ref && url ? <img src={url} alt={ref} /> : <span>·</span>}</div>
+			<div>{ref ?? ""}</div>
 		</div>
 	);
 }
@@ -121,22 +101,22 @@ function App() {
 	}, []);
 	const slots = pc ? Array.from({ length: 39 }, (_, i) => pc.inventory.getSlotItem(i)) : [];
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Inventory harness</h1>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
+		<>
+			<h1>Inventory</h1>
+			{err && <p class="error">{err}</p>}
 			{pc && (
-				<p style={{ color: "#9a9ab0", fontSize: 13 }}>
+				<p class="note">
 					{pc.scriptName} · {slots.filter(Boolean).length} items · weight {pc.inventory.Weight}
 				</p>
 			)}
 			{eng && pc && (
-				<div style={{ display: "flex", flexWrap: "wrap", gap: 8, maxWidth: 640 }}>
+				<div class="things">
 					{slots.map((item, i) => (
 						<Slot key={i} eng={eng} item={item} />
 					))}
 				</div>
 			)}
-		</div>
+		</>
 	);
 }
 

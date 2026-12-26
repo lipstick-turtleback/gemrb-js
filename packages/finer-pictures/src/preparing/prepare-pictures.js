@@ -23,7 +23,7 @@ export const COST = {
 /** Milliseconds between two pictures shown; more often nobody could look, and each has to be brought to the page. */
 const LOOK_MS = 300;
 /** Pictures shown in the dialog. */
-export const RECENT = 5;
+export const RECENT = 7;
 /** The room a slot leaves for its icon: buttons of 52 and of 42 pixels, less the engine's margin of 5 (GUIScript.js, fitItemIcon). */
 const SLOTS = [47, 37];
 
@@ -146,7 +146,7 @@ function pairs(parts) {
  * @param {{ id: string, title: string, entries: { name: string, title?: string|null, cost?: number[], sprites: () => object[] }[] }[]} kinds an entry
  *   may know its `title` only after `sprites()`
  * @param {object} services `ask(sprite, icon)`, the pixels and sizes the game would ask for, or null; `ready(sprite)`, a promise to wait for before an icon is asked for; `shadowOf(sprite)`, the soft
- *   shadow the game draws below it, or null; `keep(kind, asked, { show, about })`,
+ *   shadow the game draws below it, or null; `beforeOf(sprite)`, its own pixels as `{ rgba, w, h }`, or null, to compare with; `keep(kind, asked, { show, about })`,
  *   a promise for `{ key, size, fresh, out }`, or for undefined when it cannot be made, `out` only for `show`; `atOnce(kind)`, `{ pictures, pixels }` under way at once, if other than usual; `rest()`, lets the page draw and answer;
  *   `changed(state)`, `log(text)`, `signal`, `now()` and `quality`, which only tells how long each takes
  * @returns {Promise<object>} the state: `end` is "done", "stopped", "unable" (no network) or "full" (no storage)
@@ -157,6 +157,7 @@ export async function preparePictures(
 		ask,
 		ready = async () => {},
 		shadowOf = () => null,
+		beforeOf = () => null,
 		keep,
 		atOnce = () => undefined,
 		rest,
@@ -220,7 +221,8 @@ export async function preparePictures(
 		if (!kept.out) return;
 		const [, w, h, W = 2 * w, H = 2 * h] = asked;
 		const [shadow, icon, id] = [shadowOf(sprite), count.id === "icons", pictureId++];
-		state.recent.unshift({ id, name, title, rgba: kept.out, w: W, h: H, shadow, icon });
+		const before = beforeOf(sprite);
+		state.recent.unshift({ id, name, title, rgba: kept.out, w: W, h: H, shadow, icon, before });
 		state.recent.length = Math.min(state.recent.length, RECENT);
 	};
 	const finished = () => {

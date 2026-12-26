@@ -129,34 +129,27 @@ function App() {
 	}, [map, running, log]);
 
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Combat arena harness (isolated)</h1>
-			<div style={{ display: "flex", gap: 8 }}>
-				<button type="button" onClick={spawn} disabled={!eng}>
+		<>
+			<h1>Combat</h1>
+			<div class="line">
+				<button class="button" type="button" onClick={spawn} disabled={!eng}>
 					Spawn arena
 				</button>
-				<button type="button" onClick={tick} disabled={!map}>
+				<button class="button" type="button" onClick={tick} disabled={!map}>
 					Step round
 				</button>
-				<button type="button" onClick={() => setRunning(!running)} disabled={!map}>
+				<button class="button" type="button" onClick={() => setRunning(!running)} disabled={!map}>
 					{running ? "Pause" : "Auto-fight"}
 				</button>
 			</div>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
-			<canvas
-				ref={canvasRef}
-				width={560}
-				height={120}
-				style={{ background: "#101014", border: "1px solid #2a2a34", marginTop: 12 }}
-			/>
-			<div
-				style={{ marginTop: 12, maxHeight: 200, overflow: "auto", fontSize: 12, color: "#9a9ab0" }}
-			>
+			{err && <p class="error">{err}</p>}
+			<canvas ref={canvasRef} width={560} height={120} />
+			<div class="happened">
 				{log.map((l, i) => (
 					<div key={i}>{l}</div>
 				))}
 			</div>
-		</div>
+		</>
 	);
 }
 

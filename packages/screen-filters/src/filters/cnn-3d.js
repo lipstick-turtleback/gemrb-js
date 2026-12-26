@@ -8,6 +8,7 @@ import { DOUBLE, SHOWN } from "../glsl/steps.glsl.js";
 export default {
 	name: "cnn-3d",
 	label: "Neural 2× (3D art)",
+	about: "A small neural network. The closest to the original art",
 	url: "https://github.com/bloc97/Anime4K",
 	cost: 5.6,
 	passes: [

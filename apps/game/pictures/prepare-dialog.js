@@ -5,6 +5,9 @@
 export const count = (n) => n.toLocaleString("en-US");
 export const megabytes = (bytes) => `${(bytes / 1e6).toFixed(bytes < 99.5e6 ? 1 : 0)} MB`;
 
+/** Never "100%" before the end. */
+export const percent = (part) => `${Math.floor(part * 100 + 1e-9)}%`;
+
 /** What the player reads at the end. */
 export const ENDS = {
 	done: ["Your pictures are ready", "The game shows them at once from now on, on every visit."],

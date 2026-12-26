@@ -69,7 +69,12 @@ const manifest = "manifest.webmanifest";
 const { icons } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
 export const SITE_FILES = [
 	"index.html",
-	"style.css",
+	"styles/base.css",
+	"styles/bar.css",
+	"styles/stage.css",
+	"styles/welcome.css",
+	"styles/dialogs.css",
+	"styles/debug.css",
 	"gem.svg",
 	"dusk.svg",
 	"social.jpg",

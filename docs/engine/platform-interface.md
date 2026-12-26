@@ -229,7 +229,7 @@ Logging is not a platform service. The engine produces every line as one
 through GemRB's `Log(LEVEL, "Owner", fmt)` (`core/Logging/Logging.js`, routed into
 `createLogger`). The host only decides where lines go: the injected `sink`, the
 console in the browser. It also sets which categories and levels pass:
-`window.__grbLog` and Debug tools › Log filter in `apps/game`, saved in
+`window.__grbLog` and Debug tools › Log in `apps/game`, saved in
 localStorage. The fixed categories, owner mapping, DebugMode sync and every log
 site are in [`mechanics/runtime/logging.md`](../../packages/engine-docs/mechanics/runtime/logging.md).
 

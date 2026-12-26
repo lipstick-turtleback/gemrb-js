@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@gemrb-js/engine";
 import { frameTimings, renderSummary } from "@gemrb-js/finer-pictures";
-import { bindSwitch } from "../chrome/page-chrome.js";
+import { bindSwitch } from "../chrome/controls.js";
 
 const LONGEST = 50; // ms; a stall while loading must not stay in the average for long
 

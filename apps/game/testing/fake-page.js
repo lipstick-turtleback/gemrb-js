@@ -36,8 +36,11 @@ class FakeElement extends EventTarget {
 	}
 	append(...nodes) {
 		for (const node of nodes) {
+			if (node instanceof FakeElement) {
+				node.remove(); // it is in one place at a time
+				node.parent = this;
+			}
 			this.children.push(node);
-			if (node instanceof FakeElement) node.parent = this;
 		}
 	}
 	prepend(node) {

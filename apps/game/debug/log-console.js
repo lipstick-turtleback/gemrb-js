@@ -253,7 +253,8 @@ export function mountLogPanel(root, control, logger) {
 			);
 		const reset = doc.createElement("button");
 		reset.type = "button";
-		reset.textContent = "Reset";
+		reset.className = "button";
+		reset.textContent = "Back to the usual filter";
 		reset.addEventListener("click", () => control.reset());
 		root.replaceChildren(...rows, reset);
 	};

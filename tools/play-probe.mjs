@@ -253,8 +253,8 @@ async function prepare(page, url) {
 	await page.locator('[data-prepare="start"]').click({ timeout: 60_000 });
 	const play = page.locator('[data-prepare="play"]');
 	await play.waitFor({ state: "visible", timeout: 240_000 });
-	const text = (name) => page.locator(`[data-prepare="${name}"]`).textContent();
-	console.log(`${await text("title")}: ${await text("total")}`);
+	const text = (place) => page.locator(place).textContent();
+	console.log(`${await text("#prepare-title")}: ${await text('[data-prepare="total"]')}`);
 }
 
 async function made(page) {

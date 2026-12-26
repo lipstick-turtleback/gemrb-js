@@ -1,0 +1,206 @@
+/* The screens before a game: welcome, loading and what went wrong. GPL-2.0-or-later. */
+#empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr); /* never wider than the page */
+	grid-template-rows: minmax(max-content, 1fr) auto;
+	align-items: center;
+	overflow: auto;
+	padding: 32px clamp(24px, 7vw, 120px) 0;
+	/* The shade on the left keeps the words readable where they cross the mountains. */
+	background:
+		linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.62) 34%, transparent 58%),
+		var(--night) url("../dusk.svg") 72% 100% / cover no-repeat;
+	/* above the shader overlay (.screen-filter, z-index 4): a post-processed frame of
+	   the idle canvas must never cover the welcome screen */
+	z-index: 5;
+}
+#empty > section {
+	max-width: 460px;
+	padding-bottom: 9vh;
+}
+#empty h2 {
+	margin: 0 0 16px;
+	font: 400 clamp(34px, 4.4vw, 56px) / 1.08 var(--display);
+	letter-spacing: -0.015em;
+	color: var(--cream);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+#empty p {
+	margin: 0;
+	font-size: 16px;
+	color: #d5dfe0;
+	text-wrap: pretty;
+}
+#empty code {
+	font: 0.92em var(--mono);
+	color: var(--accent-hover);
+	overflow-wrap: anywhere;
+}
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 28px 0 18px;
+}
+.choices button {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	max-width: 100%;
+	padding: 10px 20px;
+	text-align: left;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--accent-ink);
+	background: var(--accent);
+	border: 1px solid transparent;
+	border-radius: 8px;
+	transition: background-color 0.12s;
+}
+.choices button:hover {
+	background: var(--accent-hover);
+}
+/* The first choice on offer is the main one; the others step back. */
+.choices button:not([hidden]) ~ button {
+	color: var(--cream);
+	background: rgb(10 20 28 / 0.55);
+	border-color: rgb(255 241 214 / 0.35);
+}
+.choices button:not([hidden]) ~ button:hover {
+	background: rgb(10 20 28 / 0.85);
+	border-color: var(--accent);
+}
+#empty .hint {
+	font-size: 14px;
+}
+.quiet {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	width: 460px; /* several stand below each other */
+	max-width: 100%;
+	margin: 0 0 12px;
+	padding: 10px 14px;
+	text-align: left;
+	font-size: 14px;
+	color: var(--cream);
+	background: rgb(10 20 28 / 0.55);
+	border: 1px solid rgb(255 241 214 / 0.18);
+	border-radius: 8px;
+}
+.quiet:hover {
+	background: rgb(10 20 28 / 0.85);
+	border-color: var(--accent);
+}
+.quiet small {
+	display: block;
+	font-size: 12px;
+	color: #b9c6c9;
+}
+
+#empty details {
+	margin-top: 12px;
+	font-size: 14px;
+}
+#empty summary {
+	width: fit-content;
+	color: var(--accent);
+	cursor: pointer;
+	border-radius: 4px;
+}
+#empty summary:hover {
+	color: var(--accent-hover);
+}
+#empty details p {
+	margin-top: 8px;
+	padding: 12px 14px;
+	font-size: 14px;
+	background: rgb(10 20 28 / 0.82);
+	border-radius: 8px;
+}
+#empty .notice {
+	display: none;
+	margin: 24px 0 14px;
+	padding: 12px 14px;
+	color: var(--cream);
+	background: rgb(10 20 28 / 0.82);
+	border-radius: 8px;
+}
+.no-folders #empty .notice {
+	display: block;
+}
+.no-folders :is(#start-folder, #failure-folder, #pick, .hint, .welcome details) {
+	display: none;
+}
+.loading-bar {
+	width: min(320px, 100%);
+	height: 3px;
+	margin: 26px 0 14px;
+	overflow: hidden;
+	background: rgb(255 241 214 / 0.18);
+	border-radius: 3px;
+}
+.loading-bar::before {
+	content: "";
+	display: block;
+	width: 35%;
+	height: 100%;
+	background: var(--accent);
+	border-radius: 3px;
+	animation: slide 1.5s ease-in-out infinite alternate;
+}
+@keyframes slide {
+	to {
+		transform: translateX(186%);
+	}
+}
+#empty footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 24px;
+	padding: 14px 0 18px;
+	font-size: 13px;
+	color: #c2ced1;
+}
+#empty nav {
+	display: flex;
+	gap: 20px;
+}
+#empty footer a {
+	color: inherit;
+	text-underline-offset: 3px;
+}
+#empty footer a:hover {
+	color: var(--accent-hover);
+}
+/* The wizard stands in front of the loading screen, and nothing loads behind it. */
+#stage:has(#prepare-dialog[open]) .loading {
+	visibility: hidden;
+}
+
+@media (max-width: 640px) {
+	/* The words take the sky and the castle stays whole below them. */
+	#empty {
+		align-items: start;
+		padding-top: 40px;
+		background: var(--night) url("../dusk.svg") 72% 100% / auto 400px no-repeat local;
+	}
+	#empty > section {
+		padding-bottom: 250px;
+	}
+	.choices button {
+		width: 100%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.loading-bar::before {
+		width: 100%;
+		opacity: 0.6;
+		animation: none !important;
+	}
+}

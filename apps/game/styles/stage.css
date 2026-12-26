@@ -1,0 +1,142 @@
+/* The picture of the game, and what lies over it. Everything inside the picture is drawn by the engine. GPL-2.0-or-later. */
+#stage {
+	grid-area: 2 / 1;
+	position: relative;
+	min-height: 0;
+	overflow: clip; /* nothing may scroll it: the film grain reaches past its edge */
+	background: #000;
+	/* The engine renders a fixed video frame (host/src/game.js); the host
+	   letterboxes it and scales it smoothly to whatever viewport it has. */
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+#view {
+	display: block;
+	image-rendering: auto;
+	outline: none;
+	/* The engine draws the arrow itself (WindowManager::DrawCursor,
+	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden
+	   over the game surface. DOM panes keep the browser arrow: they are the host's
+	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
+	cursor: none;
+}
+/* Film grain (film-grain.js): a tile of noise over the picture, blended by the browser. Only its place
+ * changes, thirty times a second, which the compositor does without the page. */
+.film-grain {
+	position: absolute;
+	inset: 0 -256px -256px 0;
+	z-index: 5;
+	pointer-events: none;
+	mix-blend-mode: overlay;
+	animation: film-grain 0.5s step-end infinite;
+}
+@keyframes film-grain {
+	0.0% {
+		transform: translate(-130px, -183px);
+	}
+	6.67% {
+		transform: translate(-14px, -238px);
+	}
+	13.33% {
+		transform: translate(-127px, -26px);
+	}
+	20.0% {
+		transform: translate(-80px, -57px);
+	}
+	26.67% {
+		transform: translate(-190px, -240px);
+	}
+	33.33% {
+		transform: translate(-126px, -194px);
+	}
+	40.0% {
+		transform: translate(-52px, -127px);
+	}
+	46.67% {
+		transform: translate(-6px, -110px);
+	}
+	53.33% {
+		transform: translate(-208px, -143px);
+	}
+	60.0% {
+		transform: translate(-93px, -199px);
+	}
+	66.67% {
+		transform: translate(-81px, -36px);
+	}
+	73.33% {
+		transform: translate(0px, -2px);
+	}
+	80.0% {
+		transform: translate(-107px, -110px);
+	}
+	86.67% {
+		transform: translate(-148px, -160px);
+	}
+	93.33% {
+		transform: translate(-11px, -184px);
+	}
+}
+
+/* The canvas that a filter lays over #view: above the world, below the debug drawer (15+). */
+.screen-filter {
+	z-index: 4;
+}
+/* The numbers of debug/counters.js. */
+#perf {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	max-width: calc(100% - 16px);
+	z-index: 10;
+	padding: 6px 10px;
+	font: 11px / 1.55 var(--mono);
+	font-variant-numeric: tabular-nums;
+	white-space: pre-wrap;
+	color: var(--muted);
+	background: rgb(10 20 28 / 0.86);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--small);
+	pointer-events: none;
+}
+#perf::first-line {
+	color: var(--ok);
+}
+#perf.late::first-line {
+	color: var(--warn);
+}
+#perf:empty {
+	display: none;
+}
+/* Only in full screen, where the bar is gone: shown at first, then when pointed at. */
+#fullscreen-exit {
+	display: none;
+	position: absolute;
+	z-index: 30;
+	top: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 8px 18px 9px;
+	font-weight: 500;
+	color: var(--cream);
+	background: var(--panel);
+	border: 1px solid var(--line-strong);
+	border-top: 0;
+	border-radius: 0 0 var(--middle) var(--middle);
+	opacity: 0;
+	animation: fullscreen-exit 4s;
+}
+#fullscreen-exit:hover,
+#fullscreen-exit:focus-visible {
+	opacity: 1;
+}
+#stage:fullscreen #fullscreen-exit {
+	display: block;
+}
+@keyframes fullscreen-exit {
+	0%,
+	70% {
+		opacity: 1;
+	}
+}

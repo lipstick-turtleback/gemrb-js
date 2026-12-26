@@ -1,37 +1,37 @@
-// Icon test harness (Preact): render item/spell inventory icons (BAM) in a grid, loaded
-// from real ITM/SPL resources. Isolated asset check before the real game UI. ?game=/game.
+// Icon test harness (Preact): item and spell icons (BAM) in a grid, by the names of their picture files.
+// Isolated asset check before the real game UI. ?game=/game.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseBam, TYPE_BY_EXT } from "@gemrb-js/engine";
+import { mainLogger, parseBam, TYPE_BY_EXT } from "@gemrb-js/engine";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { mountGame, webCompression } from "./common.js";
 
-const SAMPLE_ITEMS = [
-	"SW1H01",
-	"SW1H04",
-	"SW2H01",
-	"AX1H01",
-	"AX1H04",
-	"BLUN01",
-	"BLUN02",
-	"DAGG05",
-	"CHAN01",
-	"CHAN04",
-	"PLAT01",
-	"LEAT01",
-	"HELM08",
-	"SHLD03",
-	"SHLD05",
-	"BOW05",
-	"AROW01",
-	"BOLT01",
-	"POTN52",
-	"POTN08",
-	"SCRL66",
-	"RING06",
-	"AMUL05",
-	"BELT01",
+const SAMPLES = [
+	"ISW1H01",
+	"ISW1H04",
+	"ISW2H01",
+	"IAX1H01",
+	"IAX1H04",
+	"IBLUN01",
+	"IBLUN02",
+	"IDAGG05",
+	"ICHAN01",
+	"ICHAN04",
+	"IPLAT01",
+	"ILEAT01",
+	"IHELM03",
+	"ISHLD03",
+	"ISHLD05",
+	"IBOW05",
+	"IAROW01",
+	"IBOLT01",
+	"IPOTN52",
+	"IPOTN08",
+	"ISCRL66",
+	"IRING06",
+	"IAMUL05",
+	"IBELT01",
 ];
 
 function Icon({ scheduler, resref }) {
@@ -39,9 +39,10 @@ function Icon({ scheduler, resref }) {
 	useEffect(() => {
 		let alive = true;
 		(async () => {
-			const bytes = await scheduler.getBytes(resref, TYPE_BY_EXT.bam).catch(() => null);
-			if (!bytes || !alive) return;
 			try {
+				const bytes = await scheduler.getBytes(resref, TYPE_BY_EXT.bam);
+				if (!bytes) throw new Error("no such file");
+				if (!alive) return;
 				const bam = await parseBam(
 					{ name: resref, bytes },
 					{ compression: webCompression, scheduler },
@@ -53,8 +54,8 @@ function Icon({ scheduler, resref }) {
 				cv.height = d.h;
 				cv.getContext("2d").putImageData(new ImageData(rgba, d.w, d.h), 0, 0);
 				if (alive) setUrl(cv.toDataURL());
-			} catch {
-				/* icon needs a palette it lacks */
+			} catch (error) {
+				mainLogger.warning("Icons", "{} is not shown: {}", resref, error?.message ?? error);
 			}
 		})();
 		return () => {
@@ -62,29 +63,9 @@ function Icon({ scheduler, resref }) {
 		};
 	}, [scheduler, resref]);
 	return (
-		<div style={{ textAlign: "center", width: 64 }}>
-			<div
-				style={{
-					width: 48,
-					height: 48,
-					margin: "0 auto",
-					background: "#181820",
-					border: "1px solid #2a2a34",
-					display: "grid",
-					placeItems: "center",
-				}}
-			>
-				{url ? (
-					<img
-						src={url}
-						alt={resref}
-						style={{ imageRendering: "pixelated", maxWidth: 44, maxHeight: 44 }}
-					/>
-				) : (
-					<span style={{ color: "#555" }}>·</span>
-				)}
-			</div>
-			<div style={{ fontSize: 10, color: "#9a9ab0", marginTop: 2 }}>{resref}</div>
+		<div class="thing">
+			<div>{url ? <img src={url} alt={resref} /> : <span>·</span>}</div>
+			{resref}
 		</div>
 	);
 }
@@ -99,11 +80,11 @@ function App() {
 			.then(({ scheduler }) => setScheduler(scheduler))
 			.catch((e) => setErr(`mount failed: ${e.message}`));
 	}, []);
-	const icons = [...SAMPLE_ITEMS, ...extra];
+	const icons = [...SAMPLES, ...extra];
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Icon harness</h1>
-			<div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+		<>
+			<h1>Item and spell icons</h1>
+			<div class="line">
 				<input
 					value={custom}
 					onInput={(e) => setCustom(e.target.value)}
@@ -113,26 +94,18 @@ function App() {
 							setCustom("");
 						}
 					}}
-					placeholder="add icon BAM resref (e.g. ISW1H01)"
-					style={{
-						background: "#181820",
-						color: "#e8e8f0",
-						border: "1px solid #3a3a4a",
-						padding: 6,
-						borderRadius: 6,
-						width: 260,
-					}}
+					placeholder="Another, such as ISW1H02"
 				/>
 			</div>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
+			{err && <p class="error">{err}</p>}
 			{scheduler && (
-				<div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+				<div class="things">
 					{icons.map((r) => (
 						<Icon key={r} scheduler={scheduler} resref={r} />
 					))}
 				</div>
 			)}
-		</div>
+		</>
 	);
 }
 

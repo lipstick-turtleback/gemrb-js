@@ -3,7 +3,7 @@
 // sharpness; and the art of windows, icons and paperdolls, enlarged once and kept. Either one asks for the denser
 // picture, and both work at once, in the middle of a game.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { bindSwitch } from "./page-chrome.js";
+import { bindSwitch } from "./controls.js";
 
 const SHARP = "grb.sharpText";
 /** The switch for icons had this name before the windows joined it, and keeps what the player chose. */

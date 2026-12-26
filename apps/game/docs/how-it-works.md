@@ -9,7 +9,8 @@
 | `saves/`    | saves in the browser's storage, and as files                                                   |
 | `pictures/` | the wizard that makes finer pictures ahead, and the viewer                                     |
 | `warmup/`   | what is read before it is needed                                                               |
-| `debug/`    | the debug tools                                                                                |
+| `debug/`    | the debug tools: a drawer beside the picture, the counters over it, and the live log           |
+| `styles/`   | the look of the page, a file for each part; `base.css` has the colors and controls all share   |
 | `harness/`  | pages that show one thing each, for tests by eye                                               |
 | `build/`    | bundles the page, for development and for a web host, and serves it on this computer           |
 
@@ -98,6 +99,19 @@ second.
 - One grain is one real pixel and shares some light with its neighbors. It strays from the middle gray by 9 of 255
   on average; 13 was a little too much (owner, 2026-12-24).
 
+## Debug tools
+
+A drawer with four tabs (`apps/game/debug/debug-drawer.js`; owner request 2026-12-26): **World** starts games, scenes and save files,
+**Overlays** draws over the picture, **Lab** acts on the selected actor, a door or a store, and **Log** shows what the engine says.
+
+- It stands beside the picture, which gets smaller, so portraits and the action bar stay in sight. Below 960 pixels of width it lies
+  over the picture instead. A full screen shows one element alone, so the drawer moves into it and lies over the picture there too.
+- **The log** (`log-view.js`) keeps the last 300 lines on the page and takes new ones five times a second at most. A closed one does nothing, and
+  is written anew from the logger's own memory when it opens. Its level and search only sift;
+  [which lines there are](../../../packages/engine-docs/mechanics/runtime/logging.md) is chosen below, under "What is logged".
+
+Pinned by `apps/game/debug/log-view.test.js` and `apps/game/chrome/page-chrome.test.js`.
+
 ## Filters
 
 GemRB has no post-processing. This is a layer of the page over the ported presentation (AGENTS.md rule 13): the engine composites its
@@ -112,11 +126,11 @@ it. Both SDL renderers keep `preserveDrawingBuffer: true`, or there would be not
 - **Which pictures are new** (`presented`): one that is shown already is not filtered again, which on a 120 Hz screen is every second one.
 - **The choice.** The game starts with Snapdragon GSR. A saved choice, **Off** included, comes first, and `?shader=` in the address before
   that. Only a choice in the menu is stored; that of a filter that is no longer there falls back to GSR. The frame is rarely shown at a
-  whole-number scale, and without a filter letters then get strokes of uneven width.
+  whole-number scale, and without a filter letters then get strokes of uneven width. Below the menu stands what the chosen one does (`about`).
 - **Every screen.** The splash, intro, start menu, character generation and loading screens are filtered as well as the world. The world's loop
   also calls `render()` right after `SwapBuffers`.
 
-Pinned by `apps/game/chrome/page-chrome.test.js` and the tests of the package.
+Pinned by `apps/game/chrome/page-chrome.test.js`, `controls.test.js` beside it, and the tests of the package.
 
 **Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps (TIS/BAM/MOS) composited on a fixed 1366×768 frame
 (Video.cpp:54–69). Supersampling would repeat each source pixel, and downsampling gives back the same image, so there is nothing to gain.
