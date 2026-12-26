@@ -12,9 +12,14 @@ import { runNetworks } from "../reports/run-networks.js";
 import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from "../settings.js";
 
 /** How many examples of each kind. Only the first count in "all", so that marks can be compared with older ones. */
-const COUNTS = { recolored: 600, drawn: 150, left: 150, threads: 150 };
+const COUNTS = { recolored: 600, drawn: 150, left: 150, threads: 150, openwork: 150 };
 /** What the others are called in the table. */
-const GROUPS = { drawn: ["drawn"], left: ["to the left"], threads: ["threads"] };
+const GROUPS = {
+	drawn: ["drawn"],
+	left: ["to the left"],
+	threads: ["threads"],
+	openwork: ["openwork"],
+};
 
 /** Made-up examples from icons it never learned from: the right answer is known for every pixel. */
 async function measureExamples(items, networks) {
