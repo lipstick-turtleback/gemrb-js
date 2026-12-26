@@ -293,8 +293,8 @@ Rules are numbered for citation and the numbers never change. By theme:
     - **macOS / no user systemd** (this checkout's default): runs the job as a
       detached process group, sums tree RSS from `ps` (first sample at 60 ms,
       then every 250 ms, tightening to 40 ms past 60% of the ceiling), and on
-      breach logs the top 5 pids and
-      `SIGKILL`s the group (exit **137**). A refused process snapshot exits
+      breach `SIGKILL`s the group (exit **137**) and says so in one sentence. It is silent otherwise;
+      `GRB_MEM_GUARD_LOG=1` adds the ceiling, the peak and the top 5 pids. A refused process snapshot exits
       **70** before launch.
     - **Ceilings:** **4 GB** for the tree on top of the rule-19 1 GB heap per
       process; `--test-concurrency=4` (owner directive, 2026-12-01). **4 GB is
