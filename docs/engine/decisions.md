@@ -683,3 +683,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   Among real icons a necklace and a rope are now whole. So they stay, one example in ten, and count in the score. An unrelated art pack is not needed for now: what is wrong is about thin dark things, not a lack of pictures.
 - **2026-12-26: the shadow finder after a night of training.** The owner trained it on both games and the drawn thin things. It leaves 1.7% of the shadows and takes 0.4% of the things, half of what it did before; on thin things 7.6%
   and 2.0%, before 43% and 9%. Real icons agree: gems, beans and a black stone that had lost pieces are whole again. Kept pictures of icons are made again.
+- **2026-12-26: more drawn examples for the shadow finder.** Owner request. Thirteen kinds of things in place of five, cut gems among them, in more colors; one example in five. Their shadows fall to all sides and may be gray or colored,
+  but those of dark things stay at the lower right, since only the place tells two dark shapes apart. One shadow in fifteen of all falls to the left, as on three crystals. After a trial of five minutes ordinary items are as good as
+  before (1.7% left, 0.4% lost), drawn ones have 13.7% of the shadow left and not 30.6%, and those to the left 8.3% and not 81%. The network in the game is not changed by this; that takes a longer training.

@@ -3,20 +3,20 @@
  * cannot tell a black thing from its black shadow. The examples it learns from are made by shadow-examples.mjs, which says how.
  *
  *   npm install --prefix _shadow_training_/tfjs --ignore-scripts @tensorflow/tfjs@4      once; it is not a part of this project
- *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--thin 0.1] [--out DIR] [--runtime tf.min.js]
+ *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--drawn 0.2] [--out DIR] [--runtime tf.min.js]
  *
  * All it reads and writes is in _shadow_training_/, which is not in git. It goes on from the network there, or else from
  * tools/shadow-finder/size-2.bin, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
  * `--minutes 60` is an hour, `--minutes 1440` a day (on a Mac put `caffeinate -i` before it, or the machine falls asleep).
- * `--thin` is the share of thin dark things drawn by the script.
+ * `--drawn` is the share of things drawn by the script.
  * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
  *
  * To use a new one, measure it (`npm run shadows:check`), copy it to apps/game/networks/shadow-finder.bin and give
  * the icons new names in `RECIPES` (apps/game/twin-store.js), so that pictures made with the old one are made again.
  *
  * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "score" is the share of
- * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight, and on drawn thin
- * things; 1 is perfect. The same network has a lower one since those count, so compare only within a run.
+ * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight, on drawn
+ * things and on shadows to the left; 1 is perfect. Compare it only within a run: what counts in it has changed.
  * No example is stored: each is made anew from its number, 16 for a step; `examples.png` has the first ones, with the shadow and without.
  * Real icons have no answers, so look at `shadow-finder.png`: hard ones as they are, by the rules, by the network, unchecked.
  */
@@ -35,7 +35,7 @@ import { createExamples, readGames, SIDE, sheetOf, TRAINING } from "./shadow-exa
 const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
-function lesson({ icons, plain, thin, side, minutes, size, from, shown, hard }) {
+function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard }) {
 	const tf = window.tf;
 	const unpack = ({ data, mask, ...icon }) => ({
 		...icon,
@@ -43,7 +43,7 @@ function lesson({ icons, plain, thin, side, minutes, size, from, shown, hard }) 
 		mask: mask && Uint8Array.from(atob(mask), (c) => c.charCodeAt(0)),
 	});
 	const pool = icons.map(unpack);
-	const { known, kept, example } = window.createExamples(pool, side, plain.map(unpack), thin);
+	const { known, kept, example } = window.createExamples(pool, side, plain.map(unpack), drawn);
 	const real = pool.filter(({ name, w, h }) => hard.includes(name) && w <= side && h <= side);
 	const CHANNELS = 6;
 	/** What the network sees: is it there, its colors with the dark ones spread out, and how many pixels beside it have exactly its color. */
@@ -132,10 +132,11 @@ function lesson({ icons, plain, thin, side, minutes, size, from, shown, hard }) 
 		}
 		return { both, either };
 	};
-	/** The share of them that both marked, also on drawn things when it learns those: else what it learns of them would not be saved. */
+	/** The share of them that both marked, also on drawn things when it learns those, and on shadows to the left: else what it learns of them would not be saved. */
 	const score = async (count) => {
 		const all = [await overlap(count, "painted")];
-		if (thin) all.push(await overlap(count / 4, "thin"));
+		if (drawn) all.push(await overlap(count / 4, "drawn"));
+		all.push(await overlap(count / 8, "left"));
 		const sum = (what) => all.reduce((total, one) => total + one[what], 0);
 		return sum("both") / sum("either");
 	};
@@ -303,7 +304,7 @@ async function main() {
 		minutes: "10",
 		size: "1",
 		examples: "60",
-		thin: "0.1",
+		drawn: "0.2",
 		out: TRAINING,
 		runtime: `${TRAINING}/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js`,
 	});
@@ -355,7 +356,7 @@ async function main() {
 		await page.evaluate(lesson, {
 			icons,
 			plain,
-			thin: Number(args.thin),
+			drawn: Number(args.drawn),
 			side: SIDE,
 			minutes,
 			size: from?.size ?? Number(args.size),

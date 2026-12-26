@@ -7,7 +7,8 @@
  *
  * First on made-up examples (shadow-examples.mjs), where the answer is known for every pixel, from items the network never learned
  * from. "left" is the share of the shadow still there, "lost" the share of the thing taken away with it, "clean" the share of pictures
- * without a wrong pixel in a hundred. "thin, drawn" are cords, legs and strings drawn by the script; they do not count in "all". The rules of apps/game/icon-shadow.js do the same examples, for comparison.
+ * without a wrong pixel in a hundred. "drawn" are cords, bows, cloaks and more drawn by the script, "to the left" are shadows
+ * that fall there; neither counts in "all". The rules of apps/game/icon-shadow.js do the same examples, for comparison.
  * Then on real icons, which have no answer: `hard.png` shows difficult ones as they are, by the rules, by the network. `spells.png` shows the
  * pictures of spells and the signs on empty slots it finds a shadow on: scrolls have one, stones do not. Look at both.
  */
@@ -21,6 +22,7 @@ import { openFinder, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
 import { createExamples, readIcons, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
 
 const IN_GAME = "apps/game/networks/shadow-finder.bin";
+const APART = { drawn: ["drawn"], left: ["to the left"] };
 /** Black things, thin things, and a few easy ones that must not get worse. */
 export const HARD =
 	"OHRICLK3,OHRICLK4,ICLCK11,IHALB06,IBLUN23,IBDBLN16,ISCALEB,ISLNG01,IMISC3E,IHAMM10,IHELM14,IKEY21,IMISC4R,OHRIBLT2,FAMIMP,IDDUST01,IDPLAT01,IBOW01,ISHLD01,OHNIROB3,OHHICLK,OHNIAML1,IBELTTY,ICLCK31,IBOW19B,IMISC8G,ISW1H01,IPOTN08,ISTAF19,ICLCK28,ICLCK17,IBELTSH,IXBOW08,IHARM,IGEM01,IAMUL01".split(
@@ -99,12 +101,17 @@ async function main() {
 	const rows = new Map();
 	const start = performance.now();
 	const count = Number(args.count);
-	for (let number = 0; number < 1.25 * count; number++) {
-		const isThin = number >= count; // apart, so that the other marks stay comparable
-		const { rgba, label } = example(kept, number, isThin ? "thin" : "painted");
+	// the last two apart, so that the other marks stay comparable
+	const asked = [
+		...Array(count).fill("painted"),
+		...Array(count / 4).fill("drawn"),
+		...Array(count / 4).fill("left"),
+	];
+	for (const [number, only] of asked.entries()) {
+		const { rgba, label } = example(kept, number, only);
 		for (const [way, mark] of Object.entries(ways)) {
 			const mask = mark(rgba);
-			for (const kind of isThin ? ["thin, drawn"] : ["all", kindOf(rgba, label)]) {
+			for (const kind of APART[only] ?? ["all", kindOf(rgba, label)]) {
 				const key = `${kind}, ${way}`;
 				if (!rows.has(key)) rows.set(key, tally());
 				rows.get(key).add(rgba, label, mask);

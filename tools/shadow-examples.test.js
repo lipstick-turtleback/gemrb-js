@@ -93,24 +93,70 @@ test("another game adds only things the first does not have, and the test stays 
 	assert.deepEqual(both.example(both.kept, 5, "painted"), one);
 });
 
-test("one example in ten is a thin dark thing the script draws, or none", () => {
+test("one example in five is a thing the script draws, or none", () => {
 	const side = 72;
-	const share = (thin) => {
-		const { known, example } = createExamples(icons, side, [], thin);
-		let drawn = 0;
+	const share = (drawn) => {
+		const { known, example } = createExamples(icons, side, [], drawn);
+		let count = 0;
 		for (let number = 0; number < 400; number++) {
 			const { rgba, label } = example(known, number);
 			const there = label.reduce((sum, v, i) => sum + (!v && rgba[i * 4 + 3] ? 1 : 0), 0);
-			if (there !== 120 && there !== 144) drawn++; // the squares are of that size
+			if (there !== 120 && there !== 144) count++; // the squares are of that size
 		}
-		return drawn / 400;
+		return count / 400;
 	};
 	const { example } = createExamples(icons, side);
 	for (let number = 0; number < 60; number++) {
-		const { rgba, label } = example([], number, "thin");
+		const { rgba, label } = example([], number, "drawn");
 		const count = rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v ? 1 : 0), 0);
 		assert.ok(count > 20, `${number}: ${count}`);
-		assert.deepEqual(example([], number, "thin"), { rgba, label });
+		assert.deepEqual(example([], number, "drawn"), { rgba, label });
 	}
-	assert.ok(share(0.1) - share(0) > 0.05 && share(0.1) - share(0) < 0.16);
+	assert.ok(share(0.2) - share(0) > 0.12 && share(0.2) - share(0) < 0.28);
+});
+
+test("some shadows fall to the left, but never in the pictures of the test", () => {
+	const { known, example } = createExamples(icons, 72);
+	/** How far the middle of the shadow is to the right of the middle of the thing. */
+	const aside = ({ rgba, label }) => {
+		const sums = [0, 0, 0, 0];
+		for (let i = 0; i < label.length; i++) {
+			if (!rgba[i * 4 + 3]) continue;
+			sums[label[i] * 2] += i % 72;
+			sums[label[i] * 2 + 1]++;
+		}
+		return sums[3] ? sums[2] / sums[3] - sums[0] / sums[1] : null;
+	};
+	const count = (only) =>
+		Array.from({ length: 300 }, (_, n) => aside(example(known, n, only))).filter(
+			(far) => far !== null && far < -1,
+		).length;
+	assert.equal(count("painted"), 0);
+	assert.ok(count("left") > 200, `${count("left")}`);
+	const some = count("");
+	assert.ok(some > 4 && some < 40, `${some}`);
+});
+
+test("the shadows of drawn things fall to all sides, but those of dark things only where the game has them", () => {
+	const { example } = createExamples([], 72);
+	const sides = { light: [0, 0], dark: [0, 0] };
+	for (let number = 0; number < 600; number++) {
+		const { rgba, label } = example([], number, "drawn");
+		const sums = [0, 0].map(() => ({ across: 0, count: 0, light: 0 }));
+		for (let i = 0; i < label.length; i++) {
+			if (!rgba[i * 4 + 3]) continue;
+			const one = sums[label[i]];
+			one.across += i % 72;
+			one.light += (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+			one.count++;
+		}
+		const [thing, shadow] = sums;
+		if (!shadow.count) continue;
+		const light = thing.light / thing.count;
+		if (light > 60) assert.ok(shadow.light / shadow.count < light * 0.8, `${number}: darker`);
+		const isLeft = shadow.across / shadow.count < thing.across / thing.count - 3;
+		sides[light > 50 ? "light" : "dark"][isLeft ? 1 : 0]++;
+	}
+	assert.ok(sides.light[1] > 30, `${sides.light}`);
+	assert.ok(sides.dark[1] < sides.dark[0] / 10, `${sides.dark}`); // what is seen of it may still lie to the left
 });

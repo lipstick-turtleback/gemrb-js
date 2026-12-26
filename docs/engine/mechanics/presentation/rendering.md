@@ -466,7 +466,10 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 
 - **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in `_blobs_/`. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
   or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
-- **Things drawn by the script** (owner request 2026-12-26). One example in ten is a thin dark cord, chain, spider, harp or handle with a painted shadow, of which the games have few and which the network got wrong most.
+- **Things drawn by the script** (owner request 2026-12-26). One example in five is drawn: cords, chains, spiders, harps, bows, black handles, dark round frames, coils of rope, handfuls of small
+  pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
+  place tells the two apart. The games have few of them, and the network got them wrong most.
+- **Shadows to the left.** One in fifteen falls to the left, as on three crystals of the game.
 
 **Three commands**, all of which need the player's own game:
 
