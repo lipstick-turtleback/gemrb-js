@@ -842,7 +842,7 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "ported",
-			"notes": "r1698: literal port of SDLAudioBackend / SDLSoundSourceHandle / SDLSoundBufferHandle / SDLSoundStreamSourceHandle against @grb/sdl's SDL_mixer (rule 23); replaces the r1625 boot stand-in createHostAudioBackend (deleted). Host limits: Feed parks the unfilled rest instead of blocking in SDL_Delay (resumed from MusicLoop.tick); no destructors (Stop/Mix_FreeChunk on last Holder). Audit: docs/engine/archive/audits/audit-platform-shims-2026-12-02.md.",
+			"notes": "r1698: literal port of SDLAudioBackend / SDLSoundSourceHandle / SDLSoundBufferHandle / SDLSoundStreamSourceHandle against @gemrb-js/sdl's SDL_mixer (rule 23); replaces the r1625 boot stand-in createHostAudioBackend (deleted). Host limits: Feed parks the unfilled rest instead of blocking in SDL_Delay (resumed from MusicLoop.tick); no destructors (Stop/Mix_FreeChunk on last Holder). Audit: docs/engine/archive/audits/audit-platform-shims-2026-12-02.md.",
 			"tests": [
 				"packages/engine/test/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"

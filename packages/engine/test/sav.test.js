@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { BinaryFormatError, GEM_ERROR, UnsupportedFormatError } from "../src/core/errors.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";

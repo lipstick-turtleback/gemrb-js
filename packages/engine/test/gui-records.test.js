@@ -632,9 +632,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} records show exceptional strength and spell learning from the tables`, {
 		skip: process.env[env] !== "1",
 	}, async (t) => {
-		const { bootEngine } = await import("@grb/engine");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine } = await import("@gemrb-js/engine");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
@@ -676,9 +676,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} records show Wisdom bonus slots by spell level`, {
 		skip: process.env[env] !== "1",
 	}, async () => {
-		const { bootEngine } = await import("@grb/engine");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine } = await import("@gemrb-js/engine");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
@@ -710,10 +710,12 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} Records Kit Info shows the class description`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
+		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import(
+			"@gemrb-js/engine"
+		);
 		const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -776,10 +778,10 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		viewAddAlias,
 		WindowFlags,
 		WindowPosition,
-	} = await import("@grb/engine");
-	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	} = await import("@gemrb-js/engine");
+	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

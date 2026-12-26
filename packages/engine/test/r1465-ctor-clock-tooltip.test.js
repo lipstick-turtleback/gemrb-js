@@ -24,7 +24,7 @@ import {
 	setGameFeatures,
 	setGuiDictionary,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -196,8 +196,8 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} boot derives the tick rate and tooltip delay from the dictionary`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const gamePath = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

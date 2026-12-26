@@ -263,12 +263,12 @@ test("script exploration actions update the masks and the real timer refreshes t
 test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseWed } = await import("@grb/engine");
+	const { parseWed } = await import("@gemrb-js/engine");
 	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),

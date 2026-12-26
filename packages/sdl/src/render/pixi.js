@@ -1,4 +1,4 @@
-// PixiJS v8 render backend for @grb/sdl — the SDL renderer on Pixi's WebGL renderer.
+// PixiJS v8 render backend for @gemrb-js/sdl — the SDL renderer on Pixi's WebGL renderer.
 //
 // Pixi owns the GL context, the textures (BufferImageSource / ImageSource, NEAREST,
 // non-premultiplied) and the render targets (RenderTexture). Every SDL draw becomes a
@@ -53,7 +53,7 @@ void main() {
 }`;
 
 /**
- * Create the Pixi backend. `PIXI` is the pixi.js module (injected so @grb/sdl has no
+ * Create the Pixi backend. `PIXI` is the pixi.js module (injected so @gemrb-js/sdl has no
  * hard dependency); the renderer is created here, so this is async.
  * @param {typeof import("pixi.js")} PIXI
  * @param {{ canvas: HTMLCanvasElement, width: number, height: number,

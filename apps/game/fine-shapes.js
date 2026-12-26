@@ -4,7 +4,7 @@
 // The engine still decides what is drawn, where, when and in which colour. This only replaces how the
 // driver fills the pixels of an ellipse (SDLVideo.cpp:394-398) and of a polygon (SDL20Video.cpp:701-730).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { BlitFlags, GameControl } from "@grb/engine";
+import { BlitFlags, GameControl } from "@gemrb-js/engine";
 
 /** Half the width of a line, in game pixels, where it is solid and where it has faded out: as much
  * colour in all as the driver's line of one pixel. */

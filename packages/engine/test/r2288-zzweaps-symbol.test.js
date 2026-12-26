@@ -21,8 +21,8 @@ const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local 
 
 test("IWD:EE boot resolves zzweaps race rows through RACE.IDS", { skip }, async (t) => {
 	const { bootEngine, resetCommonTables } = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { existsSync } = await import("node:fs");
 	if (!existsSync(`${path}chitin.key`)) return t.skip("no IWD:EE install");
 	t.after(() => resetCommonTables());

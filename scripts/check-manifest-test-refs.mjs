@@ -244,7 +244,7 @@ export const OWNERSHIP = { depth: 6, budget: 4000 };
 
 /**
  * The ownership measurement, report-only: for every listed test, does an import chain reach the
- * record's `target`? Relative specifiers, the workspace map (`@grb/engine` → `packages/engine`
+ * record's `target`? Relative specifiers, the workspace map (`@gemrb-js/engine` → `packages/engine`
  * `exports`) and re-exports are followed to `depth` hops; a file is read once, its specifiers
  * are parsed once, and the whole walk stops after `budget` files so a pathological graph cannot
  * turn the gate into a memory hog (rule 21). `budgetHit` is printed, never swallowed.
@@ -276,7 +276,7 @@ export function ownership(records, options = {}) {
 			texts.set(path, text);
 			return text;
 		});
-	// The workspace map: 85 test files import `@grb/<pkg>` rather than a relative path.
+	// The workspace map: 85 test files import `@gemrb-js/<pkg>` rather than a relative path.
 	const workspaces = new Map();
 	const packages = join(root, "packages");
 	if (existsSync(packages)) {
@@ -291,7 +291,8 @@ export function ownership(records, options = {}) {
 				workspaces.set(pkg.name, { dir: join(packages, dir), exports: pkg.exports ?? {} });
 		}
 	}
-	const specifier = /(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']((?:\.|@grb\/)[^"']+)["']/gu;
+	const specifier =
+		/(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']((?:\.|@gemrb-js\/)[^"']+)["']/gu;
 	const edges = new Map();
 	const resolved = new Map();
 	const firstFile = (candidates) =>
@@ -318,7 +319,7 @@ export function ownership(records, options = {}) {
 		return firstFile([full, `${full}.js`, join(full, "index.js")]);
 	};
 	const resolveSpec = (from, spec) => {
-		if (spec.startsWith("@grb/")) return resolveBare(spec);
+		if (spec.startsWith("@gemrb-js/")) return resolveBare(spec);
 		const key = `${from}\u0000${spec}`;
 		if (resolved.has(key)) return resolved.get(key);
 		const target = resolve(dirname(from), spec);

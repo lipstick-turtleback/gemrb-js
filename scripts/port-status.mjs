@@ -253,7 +253,7 @@ const WAVE_NAMES = {
 };
 
 // ---------------------------------------------------------------------------
-// Live opcode census — @grb/engine: the faithful 1:1 FXOpcodes port (the single
+// Live opcode census — @gemrb-js/engine: the faithful 1:1 FXOpcodes port (the single
 // live behavioral layer). Counted by binding buildFxOpcodes() against the real
 // bg2 effects.ids and tallying how many of the 324 opcodes resolve to a handler.
 // @grb/sim was archived to _archive_/sim and the whole _archive_ tree was deleted
@@ -277,7 +277,7 @@ const idsTotal = idsMap ? idsMap.size : null;
 
 let engineLine = "engine opcode census unavailable";
 try {
-	const { OpcodeRegistry, buildFxOpcodes } = await import("@grb/engine");
+	const { OpcodeRegistry, buildFxOpcodes } = await import("@gemrb-js/engine");
 	const reg = new OpcodeRegistry();
 	reg.registerOpcodes(buildFxOpcodes());
 	if (idsMap) reg.init(idsMap);
@@ -293,7 +293,7 @@ try {
 // @grb/sim is archived (hints-only); no live census. The faithful engine above
 // is the single behavioral layer now.
 const simLine =
-	"retired — superseded by the faithful `@grb/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.";
+	"retired — superseded by the faithful `@gemrb-js/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.";
 
 // ---------------------------------------------------------------------------
 // Hygiene: curated entries pointing at missing files
@@ -565,7 +565,7 @@ if (methodRows.length) {
 }
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
-L.push(`- **Faithful engine** (\`@grb/engine\`): ${engineLine}`);
+L.push(`- **Faithful engine** (\`@gemrb-js/engine\`): ${engineLine}`);
 L.push(`- **Legacy sim:** ${simLine}`);
 L.push(``);
 L.push(`Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).`);
@@ -667,7 +667,7 @@ L.push(
 L.push(``);
 if (archivedSimEntries) {
 	L.push(
-		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`, deleted after commit \`26dbfabf\`), re-mapped to \`@grb/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
+		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`, deleted after commit \`26dbfabf\`), re-mapped to \`@gemrb-js/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
 	);
 	L.push(``);
 }

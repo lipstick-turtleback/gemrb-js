@@ -23,8 +23,8 @@ const path = decodeURIComponent(
 test("an engine-built area and its actors get the services their rules use", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 }, async (t) => {
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	let clock = 0;
 	let step = 0;
 	const eng = await bootEngine({

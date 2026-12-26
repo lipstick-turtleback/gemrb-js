@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Region, Size } from "../src/core/Region.js";
 import { BufferFormat } from "../src/core/Video/Video.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";

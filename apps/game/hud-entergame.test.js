@@ -29,7 +29,7 @@ import {
 	SLOT,
 	Sprite2D,
 	viewAddAlias,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import {
 	getNextScript,
 	getQuitFlag,
@@ -60,8 +60,8 @@ const quiet = {
 test("first map load after the HUD panes appends the load hint to MsgSys", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);
@@ -132,11 +132,11 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 test("BG2:EE HUD uses original CHU windows through screen input", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createSDL } = await import("@grb/sdl");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { createSDL } = await import("@gemrb-js/sdl");
 	const { SDL20VideoDriver, loadGameFonts, extToType, setVideoDriver } = await import(
-		"@grb/engine"
+		"@gemrb-js/engine"
 	);
 	const { Verbal } = await import("../../packages/engine/src/core/Scriptable/Actor.js");
 	const { encodePng } = await import(

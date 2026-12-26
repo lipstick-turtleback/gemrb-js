@@ -19,9 +19,9 @@ const GAME = decodeURIComponent(
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to boot against retail BG2:EE data";
 
 async function bootEE() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { composeAreaView } = await import("@grb/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { composeAreaView } = await import("@gemrb-js/engine");
 	const logs = [];
 	const fmt = (f, a) => {
 		let i = 0;

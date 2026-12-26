@@ -26,8 +26,8 @@ const GAME = decodeURIComponent(
 );
 
 test("a kitted fighter levels up the same through the facade and the pages", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const { getKitRow, initActorTables } = await import("../src/core/CharGen.js");

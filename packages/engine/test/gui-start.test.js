@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { bootEngine, CHUImporter, WindowManager } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine, CHUImporter, WindowManager } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";

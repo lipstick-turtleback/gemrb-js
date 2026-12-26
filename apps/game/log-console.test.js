@@ -11,7 +11,7 @@ import {
 	Region,
 	setDebugMode,
 	TextContainer,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import {
 	createLogControl,
 	DEFAULT_LOG_CONFIG,

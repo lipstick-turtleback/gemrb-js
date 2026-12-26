@@ -40,7 +40,7 @@ function trailerAt(bytes, at, sum) {
 }
 
 /**
- * @implements {import("@grb/engine").CompressionService}
+ * @implements {import("@gemrb-js/engine").CompressionService}
  */
 export const webCompression = {
 	inflateSync(bytes) {

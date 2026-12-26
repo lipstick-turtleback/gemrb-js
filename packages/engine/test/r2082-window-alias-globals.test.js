@@ -21,7 +21,7 @@ import {
 	parseChu,
 	TextArea,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Region } from "../src/core/Region.js";
 import { optBuddyLabel, optHelpText } from "../src/GUIScripts/GUIOPTControls.js";
@@ -36,8 +36,8 @@ const PACK = "GUIW13";
 
 /** Boots BG2:EE, mounts GUIW13's four HUD windows and registers their aliases. */
 async function hud() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

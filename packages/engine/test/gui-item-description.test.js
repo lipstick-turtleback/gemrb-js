@@ -665,8 +665,8 @@ for (const [install, flag] of [
 		skip: process.env[flag] !== "1",
 	}, async (t) => {
 		const { bootEngine } = await import("../src/boot.js");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,

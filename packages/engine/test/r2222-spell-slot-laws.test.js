@@ -27,8 +27,8 @@ const GAME = decodeURIComponent(
 );
 
 test("the page's slot delta is what the facade grants", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const { initActorTables, setupSpellSlots } = await import("../src/core/CharGen.js");

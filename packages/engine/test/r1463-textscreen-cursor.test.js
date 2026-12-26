@@ -106,8 +106,8 @@ test("a frame's EF_TEXTSCREEN reaches the host WindowManager's cursor feedback (
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { WindowManager } = await import("../src/core/GUI/WindowManager.js");
 	const quiet = {
 		warning() {},

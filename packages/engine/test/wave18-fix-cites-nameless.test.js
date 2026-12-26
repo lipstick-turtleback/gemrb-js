@@ -19,7 +19,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
@@ -119,7 +119,7 @@ function escapePasses({ SDL, video, seen }) {
 	return seen.some((event) => event.type === EventType.KeyDown && event.keycode === GEM_KEY.ESCAPE);
 }
 
-// SDL2's SDLK_ESCAPE is 27 in both the real headers and the @grb/sdl shim.
+// SDL2's SDLK_ESCAPE is 27 in both the real headers and the @gemrb-js/sdl shim.
 const SDLK_ESCAPE = 27;
 
 test("a running movie is what lets the key through a live cutscene (SDLVideo.cpp:135)", () => {

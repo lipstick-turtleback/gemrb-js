@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	parseChitinKey,
 	splitLocator,

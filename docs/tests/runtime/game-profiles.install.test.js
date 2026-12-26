@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { readEngineMode } from "../../../packages/engine/src/core/Resources/game-sources.js";
 import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
 import { parseChitinKey } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";

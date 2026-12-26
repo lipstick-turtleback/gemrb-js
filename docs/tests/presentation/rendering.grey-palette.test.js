@@ -17,7 +17,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Palette } from "../../../packages/engine/src/core/Palette.js";
 import { Point, Region } from "../../../packages/engine/src/core/Region.js";
 import { Color } from "../../../packages/engine/src/core/RGBAColor.js";

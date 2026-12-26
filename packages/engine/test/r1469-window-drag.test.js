@@ -21,7 +21,7 @@ import {
 	View,
 	WindowFlags,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 function makeWindow(flags = 0) {
 	const manager = new WindowManager();

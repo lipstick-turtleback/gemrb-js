@@ -2,7 +2,7 @@
 // Host chrome only. It shows what the host tells it and never touches engine state (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { LOG_LEVEL, mainLogger } from "@grb/engine";
+import { LOG_LEVEL, mainLogger } from "@gemrb-js/engine";
 
 const byId = (id) => document.getElementById(id);
 

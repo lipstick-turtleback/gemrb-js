@@ -14,7 +14,7 @@
 // packages/engine/test/r1680-wave10-uicore.test.js, so it is not duplicated here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { DebugMode, getDebugModes, setDebugMode } from "../../../packages/engine/src/core/Debug.js";
 import { View } from "../../../packages/engine/src/core/GUI/View.js";
 import { Window } from "../../../packages/engine/src/core/GUI/Window.js";

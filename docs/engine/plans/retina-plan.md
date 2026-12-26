@@ -22,7 +22,7 @@ shrinking it again. The plan does not do that. It draws letters at 2× and shows
 
 The engine's frame stays 1366×768. Layout, clicks, tooltips, line breaks, saves and every ported number keep
 their units, and `plugins/SDLVideo` stays a literal port (AGENTS.md rules 13 and 23). Density is a property of
-[`@grb/sdl`](../../../packages/sdl/src/render/webgl.js) alone, as a high-DPI window is in SDL itself:
+[`@gemrb-js/sdl`](../../../packages/sdl/src/render/webgl.js) alone, as a high-DPI window is in SDL itself:
 
 - A texture has a size (what the engine asked for) and a density (how many real pixels stand behind each).
   Copies already address a texture by fractions of its size, so a dense texture needs no change at the caller.

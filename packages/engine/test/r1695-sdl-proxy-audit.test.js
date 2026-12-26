@@ -1,10 +1,10 @@
-// audit-sdl-proxy-2026-12-02: the engine's SDL driver runs unchanged on @grb/sdl —
+// audit-sdl-proxy-2026-12-02: the engine's SDL driver runs unchanged on @gemrb-js/sdl —
 // Init's gamepad block (SDL20Video.cpp:88–110) and the ScaleQuality hint
 // (SDL20Video.cpp:111) now read core->config like upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 

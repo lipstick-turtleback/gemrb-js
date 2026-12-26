@@ -20,7 +20,7 @@ const GAME = decodeURIComponent(
 );
 
 async function entries(bif, sig) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const fs = new NodeFilesystem(GAME);
 	const file = await fs.open(`data/${bif}`);
 	const ar = await openBifArchive(file);
@@ -42,8 +42,8 @@ const SIG = {
 test("the host can put the message window's font over heads; without a choice it is FLOATTXT", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	for (const [OverheadFont, used] of [
 		["NORMAL", "NORMAL"],
@@ -64,8 +64,8 @@ test("the host can put the message window's font over heads; without a choice it
 test("EE overhead font draws black outline and white ink from the authored BAM palette", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { PrintColors } = await import("../src/core/GUI/TextSystem/Font.js");
 	const { ColorBlack, ColorWhite } = await import("../src/core/RGBAColor.js");
@@ -136,8 +136,8 @@ test("EE MOS V2 resolves compressed pages through the game resource search path"
 	const { createGameSources, createWindowFromChu, extToType, parseChu } = await import(
 		"../src/index.js"
 	);
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME),
 		{ gamePath: GAME },
@@ -171,8 +171,8 @@ test("EE MOS V2 resolves compressed pages through the game resource search path"
 test("EE BAM factories decode PVRZ frames and preserve empty FLT slots", { skip }, async () => {
 	const { createResourceCache } = await import("../src/boot.js");
 	const { createGameSources } = await import("../src/index.js");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME),
 		{ gamePath: GAME },
@@ -206,8 +206,8 @@ test("EE options sliders resolve both knob sprites and their track from the inst
 	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
 		"../src/index.js"
 	);
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME),
 		{ gamePath: GAME },
@@ -242,8 +242,8 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
 		"../src/index.js"
 	);
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME),
 		{ gamePath: GAME },
@@ -337,8 +337,8 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		updateActorDescription,
 	} = await import("../src/index.js");
 	const { TLKImporter } = await import("../src/plugins/TLKImporter/TLKImporter.js");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(GAME);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: GAME }, { compression });
 	const cache = createResourceCache(scheduler, { compression });
@@ -474,8 +474,8 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	skip,
 }, async () => {
 	const { bootEngine, composeAreaView, extToType } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const seen = [];
 	const rec =
 		(lvl) =>
@@ -620,8 +620,8 @@ test("EE area container items resolve their actual weight and release cache refe
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const logger = {
 		warning() {},
 		error() {},
@@ -661,8 +661,8 @@ test("EE area container items resolve their actual weight and release cache refe
 test("EE doors toggle the shared WED wall polygons", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { WF } = await import("../src/core/Polygon.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const logger = {
 		warning() {},
 		error() {},
@@ -714,7 +714,7 @@ test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic
 	const { parseAre, parseAreEntities, serializeAre } = await import(
 		"../src/plugins/AREImporter/AREFormat.js"
 	);
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const fs = new NodeFilesystem(GAME);
 	const bif = await openBifArchive(await fs.open("data/25Areas.bif"));
 	const J = (x) => JSON.stringify(x, (_k, v) => (v instanceof Uint8Array ? Array.from(v) : v));
@@ -754,8 +754,8 @@ test("EE OH8100 loads all five lounge guards, one of them a record of size 0 (AR
 	skip,
 }, async () => {
 	const { bootEngine, composeAreaView } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const errors = [];
 	const logger = {
 		warning() {},
@@ -793,8 +793,8 @@ test("EE boot prefetches every IDS table named by action/trigger signatures (GTI
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const quiet = {
 		warning() {},
 		error() {},
@@ -819,8 +819,8 @@ test("script runtime message seams are wired by boot (DisplayMsgCentered, Displa
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const quiet = {
 		warning() {},
 		error() {},
@@ -872,9 +872,9 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { createSDL } = await import("@grb/sdl");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { createSDL } = await import("@gemrb-js/sdl");
 	const played = [];
 	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
 	const audio = createSDL();
@@ -913,9 +913,9 @@ test("DisplayStringCoreVC (GSUtils.cpp:434–466): strref → console text; no s
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { createSDL } = await import("@grb/sdl");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { createSDL } = await import("@gemrb-js/sdl");
 	const played = [];
 	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
 	const audio = createSDL();
@@ -968,8 +968,8 @@ test("tables absent from the install fall back to the vendored unhardcoded set, 
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const warnings = [];
 	const logger = {
 		warning: (_o, _f, ...a) => warnings.push(a.join()),
@@ -996,8 +996,8 @@ test("script runtime setPause (TextScreen/PauseGame) drives the engine pause wit
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const quiet = {
 		warning() {},
 		error() {},
@@ -1027,8 +1027,8 @@ test("AR0602 prefetches the 2DA named by TakeItemListPartyNum (IMPORT01–03) so
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -1063,8 +1063,8 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	// left out; before r1510 every page failed with "unsupported file format" and the floor
 	// composed completely blank.
 	const { bootEngine, composeAreaView } = await import("../src/index.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const seen = [];
 	const logger = {
 		warning: (owner, fmt, ...args) => seen.push(`WARN [${owner}] ${logFormat(fmt, ...args)}`),
@@ -1105,8 +1105,8 @@ test("WORLD.CHU decodes: the one 36-byte name-prefixed window pack in the instal
 	// table seek past EOF (18 error lines), which is exactly what happened before round 1511.
 	const { bootEngine } = await import("../src/index.js");
 	const { parseChu } = await import("../src/plugins/CHUImporter/CHUImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -1145,8 +1145,8 @@ test("compressed MOS backgrounds open with no CompressionService passed (MOSImpo
 	// so no authored GUI background could be read that way.
 	const { bootEngine } = await import("../src/index.js");
 	const { parseMos } = await import("../src/plugins/MOSImporter/MOSImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -1177,8 +1177,8 @@ test("a shipped BAM with FLT holes decodes its real frames and reports the holes
 	// with holes can still be built and drawn (round 1513).
 	const { bootEngine } = await import("../src/index.js");
 	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

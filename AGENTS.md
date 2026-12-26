@@ -30,7 +30,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   demo are compatibility references. The engine stays generic (rule 15).
 - **Platform code is a closed, thin layer.** Only video, audio, input,
   filesystem and time are platform-specific, implemented by
-  `@grb/platform-node` / `@grb/platform-web` and the `@grb/sdl` proxy against
+  `@gemrb-js/platform-node` / `@gemrb-js/platform-web` and the `@gemrb-js/sdl` proxy against
   the engine's contracts (rules 4, 14, 23).
 
 ### Reference sources
@@ -86,7 +86,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 4. **One self-contained, platform-free engine.** `packages/engine` must not
    import `node:*` or browser APIs, and must not grow a sibling "core" package
    or a duplicate of an engine module. Platform code lives only in
-   `@grb/platform-node` / `@grb/platform-web` / `@grb/sdl`, injected through the
+   `@gemrb-js/platform-node` / `@gemrb-js/platform-web` / `@gemrb-js/sdl`, injected through the
    engine's contracts. (`npm run check:purity` enforces this and rule 14.)
 
 5. **Engine is model, host is view.** Hosts render engine state
@@ -186,7 +186,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       `WindowManager::DrawCursor` (`:499–527`), not a `title=` attribute or a
       host-painted arrow. A stand-in hides engine bugs behind host behaviour.
     - Where a platform boundary is genuinely unavoidable (rendering, input,
-      filesystem, time), the difference lives in `@grb/platform-*`, `@grb/sdl`
+      filesystem, time), the difference lives in `@gemrb-js/platform-*`, `@gemrb-js/sdl`
       or a one-line host seam — never inside `packages/engine/src/core/**` —
       cited and recorded in `decisions.md` the same session.
     - Port order when a stand-in exists: port upstream's mechanism → make it
@@ -324,9 +324,9 @@ Rules are numbered for citation and the numbers never change. By theme:
 23. **The SDL proxy supplies the I/O; the ported driver stays untouched.**
     (owner directive, 2026-12-02) The engine's `plugins/SDLVideo/*` stays a
     literal port of GemRB's SDL driver, and
-    [`@grb/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every
+    [`@gemrb-js/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every
     input and output capability** the driver calls, with SDL's semantics,
-    quirks included. The web adapters (`@grb/platform-web/sdl-*`) feed it.
+    quirks included. The web adapters (`@gemrb-js/platform-web/sdl-*`) feed it.
     - When the driver and the browser disagree, change the proxy, never the
       driver — no `?.` guards, host branches or "JS-friendly" rewrites.
     - Emulate SDL's data shapes, not just its names: `SDL_Event` is a
@@ -375,7 +375,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 
 The target is the ported engine drawing its own GUI, exactly as upstream does:
 `WindowManager::DrawWindows` / `DrawMouse` / `DrawCursor` / `DrawTooltip`, CHU
-windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
+windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/sdl`
 → the host canvas). The engine already draws the cursor and tooltips this way.
 
 - **Engine-drawn:** world raster (WED/TIS/MOS backgrounds, BAM sprites,
@@ -406,15 +406,15 @@ windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
 - **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** `@grb/engine`, `@grb/sdl`, `@grb/platform-node`,
-  `@grb/platform-web`, `apps/cli`.
+- **Workspaces:** `@gemrb-js/engine`, `@gemrb-js/sdl`, `@gemrb-js/platform-node`,
+  `@gemrb-js/platform-web`, `apps/cli`.
 
 ## Repo layout
 
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
-packages/sdl             @grb/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
+packages/sdl             @gemrb-js/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream, SDL feeds)
 apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages

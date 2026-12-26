@@ -25,8 +25,8 @@ const GAME = decodeURIComponent(
 );
 
 test("a multiclass party member carries one level stat per class", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const quiet = () => {};
@@ -54,8 +54,8 @@ test("a multiclass party member carries one level stat per class", { skip }, asy
 });
 
 test("saves, THAC0 and lore agree between the page path and the facade", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const quiet = () => {};

@@ -12,7 +12,7 @@ ported driver does not have, and the senders that are there follow `SDL_mouse.c`
 GemRB draws through `plugins/SDLVideo`, which calls libSDL2. The engine ports that
 plugin mechanically (`packages/engine/src/plugins/SDLVideo/`) and receives the SDL2 API
 as one injected namespace object (`plugins/SDLVideo/SDL.js`, `setSDL`). The platform
-supplies the API: `packages/sdl` (`@grb/sdl`). C++ calls stay as `SDL.SDL_RenderCopyEx(…)`
+supplies the API: `packages/sdl` (`@gemrb-js/sdl`). C++ calls stay as `SDL.SDL_RenderCopyEx(…)`
 in the same order with the same arguments, so drawing behaviour comes from the copied
 code, not from a hand-written driver.
 
@@ -20,7 +20,7 @@ code, not from a hand-written driver.
 engine Video (core/Video/Video.js)
   └─ SDLVideoDriver  (SDLVideo.cpp)          ← mechanical port
       └─ SDL20VideoDriver (SDL20Video.cpp)    ← mechanical port, OPENGL_BACKEND=None
-          └─ SDL API object  (@grb/sdl)       ← platform: SDL_render.c semantics
+          └─ SDL API object  (@gemrb-js/sdl)       ← platform: SDL_render.c semantics
               ├─ render/webgl.js     (raw WebGL2, browser default)
               ├─ render/pixi.js      (PixiJS v8 WebGL2, opt-in `&sdl=pixi`)
               └─ render/software.js  (CPU, Node + tests — the reference)
@@ -67,7 +67,7 @@ for the GL sources). So the default build compiles the `#else` of every
   colour key and render flags). Font glyph sprites became real `Sprite2D`s with the RGBA
   format they hold (`Font.cpp:128–133` passes a format to `CreateSprite`).
 - `SDL_Delay` is a no-op; `SDL_PollEvent` drains the queue the platform fills
-  (`@grb/platform-web/sdl-input`).
+  (`@gemrb-js/platform-web/sdl-input`).
 
 ## Input
 
@@ -195,7 +195,7 @@ SDL behaviour the input path keeps (round r1330):
   `log` installs a `console.error` hook rather than clearing the hook (rule 12).
 - Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
   with "Event queue is full", logged once per full episode.
-- The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
+- The clipboard: `@gemrb-js/sdl` keeps a mirror of the system clipboard that the host feeds
   from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
   over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
   `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `sdl-input.js`
@@ -321,7 +321,7 @@ by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` an
 
 ## Audio (r1698)
 
-`plugins/SDLAudio` calls SDL2 and SDL_mixer as upstream does. `@grb/sdl` keeps these
+`plugins/SDLAudio` calls SDL2 and SDL_mixer as upstream does. `@gemrb-js/sdl` keeps these
 SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
 
 | Law                                                                                                                                           | Source            | Why GemRB depends on it                                                                                       |

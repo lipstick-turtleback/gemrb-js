@@ -13,8 +13,8 @@ const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x]
 test("every demo area writes to CachePath and re-imports to the same state", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { putArea } = await import("../src/plugins/AREImporter/AREImporter.js");
@@ -68,8 +68,8 @@ test("every demo area writes to CachePath and re-imports to the same state", {
 test("BG2:EE re-enters an evicted area with its local state", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to check BG2:EE",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const root = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,

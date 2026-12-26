@@ -152,7 +152,7 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   (`AudioBackend.h:17`); SDL ring capacity = `audioChannels * minQueueSize`
   (`SDLAudio.cpp:366–368`), `Feed` blocks with `SDL_Delay(5)` until there is room
   (`:247–252`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
-  same `audioChannels * minQueueSize` ring (`@grb/sdl`'s `Mix_*` feeds it), and
+  same `audioChannels * minQueueSize` ring (`@gemrb-js/sdl`'s `Mix_*` feeds it), and
   `createStreamable(config, minQueueSize)` passes the size through. The web
   device pulls those bytes synchronously from the mixer, so the host never
   blocks a game frame.
@@ -162,7 +162,7 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
 - **Speed of music:** Port deviation (rule 25; MUSICSPEED-1): `Feed` takes every piece for 22050 Hz (`SDLAudio.cpp:233`), so those 86 played at half
   their speed, an octave too low: all of the Black Pits, the themes of Neera, Rasaad and Hexxat, and the music of the areas that were added. The port
   converts from the rate of the piece, and one `SDL_AudioStream` for all chunks leaves no seam between them.
-- **In-between samples:** SDL makes them with a windowed-sinc filter (`SDL_audiocvt.c`); `@grb/sdl` drew straight lines, which adds false high
+- **In-between samples:** SDL makes them with a windowed-sinc filter (`SDL_audiocvt.c`); `@gemrb-js/sdl` drew straight lines, which adds false high
   tones and dulls the true ones. It now has such a filter too: 12 samples to each side, a Kaiser window, 0.94 of the band (RESAMPLE-1). It costs 2.5 ms
   for a second of sound.
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
@@ -189,7 +189,7 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
   (`SDLAudio.cpp:23–34`), re-applied on config/position/listener changes
   (`:153–158, :409–418`). Port: the same formula in `SDLAudio.js`
   (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
-  `@grb/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
+  `@gemrb-js/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
   (SDL sets absolute pan/distance per call), which matters because SDL_mixer
   drops effects when a channel restarts.
 
@@ -220,7 +220,7 @@ It is recorded here so nobody re-plans the same items.
   `createMusicStream` / `fadeOut`. Neither file exists: the driver is the ported
   `plugins/SDLAudio/SDLAudio.js` and the web-side code is the _device_
   (`packages/platform-web/src/sdl-audio.js`), with the mixer laws living in
-  `@grb/sdl`. Mixer behaviour the plan wanted to add per host is therefore
+  `@gemrb-js/sdl`. Mixer behaviour the plan wanted to add per host is therefore
   already covered once, for both hosts, in `packages/sdl/src/SDL_mixer.js`.
 - The plan's `packages/engine/test/r1625-audio-polish.test.js` **was** written: it pins
   A9 and A8 (the two unsigned wraps, the `fmt` zero-fill), and its driver-seam pins
@@ -248,7 +248,7 @@ It is recorded here so nobody re-plans the same items.
   (r1187). Decode is synchronous and in-engine, on the thread that asks for samples:
   upstream decodes on its audio thread, the port on the calling frame. There is no async
   host decode. Port deviation (rule 25; GRADUAL-1): a sound longer than about a quarter of a second is decoded and converted a tenth of a second
-  at a time (`plugins/SDLAudio/GradualSound.js`), when the mixer is about to play that part (`Mix_Chunk.fill` in `@grb/sdl`). As a whole the chant of a
+  at a time (`plugins/SDLAudio/GradualSound.js`), when the mixer is about to play that part (`Mix_Chunk.fill` in `@gemrb-js/sdl`). As a whole the chant of a
   spell took up to 17 ms, more than a frame. One `SDL_AudioStream` converts all parts, so the result is the same.
 
 ## Records voice picker

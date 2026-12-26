@@ -8,7 +8,7 @@ import {
 	GEM_MB,
 	IE_SPELL_TYPE_WIZARD,
 	openInventoryWindow,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
 import { getCurrentContainer, getUseContainer } from "../packages/engine/src/core/Interface.js";
 import { SLOT } from "../packages/engine/src/core/Inventory.js";

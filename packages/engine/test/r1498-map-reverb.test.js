@@ -133,8 +133,8 @@ test("boot wires createMapReverb, so a real area carries its profile", {
 	skip: process.env.GRB_TEST_DATA !== "1" && "set GRB_TEST_DATA=1 to use the demo",
 }, async () => {
 	const path = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

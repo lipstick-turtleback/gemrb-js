@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { GameData } from "../src/core/GameData.js";
 import { compressSave, savedExtension, writeWorldMap } from "../src/core/Interface.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";

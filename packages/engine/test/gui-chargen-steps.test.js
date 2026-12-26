@@ -12,9 +12,9 @@ import {
 	extToType,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";

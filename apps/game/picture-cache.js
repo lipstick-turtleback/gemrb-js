@@ -1,6 +1,6 @@
 // One RAM budget for ready host pictures. Each kind has its own keys and counters.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 
 export const DEFAULT_PICTURE_BYTES = 512_000_000;
 /** For computers with little memory. */

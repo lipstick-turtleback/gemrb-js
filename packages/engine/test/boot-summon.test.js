@@ -24,8 +24,8 @@ const quiet = {
 
 const clock = { now: 0 };
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -74,8 +74,8 @@ test("fx_puppet_master (Project Image) puts a working illusionary copy on the ma
 test("fx_summon_creature on a PC adds a controlled summon to the map (op 0x43)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

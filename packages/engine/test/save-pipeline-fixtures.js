@@ -104,8 +104,8 @@ export function testTimedInventoryRoundTrip({ edition, data, flag, ee }) {
 	test(`${edition} resolves timed GAM and SAV inventories against their respective load clocks`, {
 		skip: process.env[flag] !== "1" && `set ${flag}=1 to check ${edition}`,
 	}, async (t) => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { bootEngine, CREItem, IE, Inventory } = await import("../src/index.js");
 		const gamePath = decodeURIComponent(
 			new URL(`../../../_blobs_/${data}`, import.meta.url).pathname,

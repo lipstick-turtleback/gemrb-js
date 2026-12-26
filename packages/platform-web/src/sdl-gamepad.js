@@ -1,4 +1,4 @@
-// Browser gamepads → @grb/sdl joysticks and game controllers, the job of SDL's Emscripten
+// Browser gamepads → @gemrb-js/sdl joysticks and game controllers, the job of SDL's Emscripten
 // joystick backend (SDL_sysjoystick.c for emscripten) plus SDL_gamecontroller.c with the
 // browser's "standard" mapping. It runs inside SDL_PumpEvents (createSDL `pumpEvents`),
 // like SDL_JoystickUpdate, so GemRB's Init block and ProcessControllerEvent

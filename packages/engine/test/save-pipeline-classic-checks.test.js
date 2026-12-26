@@ -11,8 +11,8 @@ const skip =
 const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x] : x));
 
 test("demo stores and the world map survive load + write", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
 	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");
@@ -55,8 +55,8 @@ test("demo stores and the world map survive load + write", { skip }, async () =>
 });
 
 test("SetWorldmap changes the world map written by the next save", { skip }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { BitOp } = await import("../src/core/globals.js");
 	const { WMP_ENTRY } = await import("../src/core/WorldMap.js");
@@ -86,8 +86,8 @@ test("SetWorldmap changes the world map written by the next save", { skip }, asy
 });
 
 test("a refused save shows CanSave's reason in the message window", { skip }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const root = mountGame(t);
 	const eng = await bootEngine({
@@ -118,8 +118,8 @@ test("a refused save shows CanSave's reason in the message window", { skip }, as
 test("a creature's death leaves the game savable (BG2 CREs have an empty KillVar)", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IF } = await import("../src/core/Scriptable/Scriptable.js");
 	const root = mountGame(t);

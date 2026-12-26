@@ -51,7 +51,7 @@ import {
 	TYPE_BY_EXT,
 	talkBackgroundNames,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 // Engine log projection (docs/engine/mechanics/runtime/logging.md): every engine and host
 // line is a LogEvent in mainLogger; `window.__grbLog` filters categories/levels
@@ -148,27 +148,27 @@ mountPopover("settings-toggle", "settings-menu");
 mountPopover("game-toggle", "game-menu");
 mountRangeReadouts();
 
-import { blockCache } from "@grb/platform-web/block-cache";
-import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
-import { createSDLAudio } from "@grb/platform-web/sdl-audio";
-import { createSDLInput } from "@grb/platform-web/sdl-input";
-import { createSDL } from "@grb/sdl";
+import { blockCache } from "@gemrb-js/platform-web/block-cache";
+import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
+import { createSDLAudio } from "@gemrb-js/platform-web/sdl-audio";
+import { createSDLInput } from "@gemrb-js/platform-web/sdl-input";
+import { createSDL } from "@gemrb-js/sdl";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
 
-import { createWebFilms } from "@grb/platform-web/area-film";
-import { webCompression } from "@grb/platform-web/compression";
-import { WebFilesystem } from "@grb/platform-web/filesystem";
-import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
-import { createTimeService } from "@grb/platform-web/time";
+import { createWebFilms } from "@gemrb-js/platform-web/area-film";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { WebFilesystem } from "@gemrb-js/platform-web/filesystem";
+import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
+import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
+import { createTimeService } from "@gemrb-js/platform-web/time";
 import {
 	canHoldEscape,
 	createWebMovieFactory,
 	fitCanvasToStage,
 	setCanvasFullscreen,
-} from "@grb/platform-web/video";
+} from "@gemrb-js/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
@@ -249,7 +249,7 @@ window.__grbParts = { Button, Font, Label, Point };
 globalThis.__grbTakeDice?.(seedInstance);
 const canvas = document.getElementById("view");
 // The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
-// (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
+// (plugins/SDLVideo/SDL20Video.js) on @gemrb-js/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
 // renderer under the same SDL API, `&sdl=software` the software one). It is created at the
 // start of boot(), before anything could take a 2d context on the canvas. The older
 // canvas-2D and Pixi drivers are retired (audit-host-input-drivers HIN-2, rule 13).
@@ -418,7 +418,7 @@ const READY_FIGHT_MS = 700; // the most a fight's files may hold up entering a p
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const time = createTimeService();
 
-/** Audio output: SDL2 + SDL_mixer (@grb/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
+/** Audio output: SDL2 + SDL_mixer (@gemrb-js/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
  * driver (rule 23). The AudioContext may start suspended until a user gesture; resume it on
  * the first pointer or key input. */
 /** The page's one SDL library (rule 23): SDLAudio and SDLVideo link the same instance, as
@@ -556,7 +556,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// when its video driver cannot start (Interface::Init returns GEM_ERROR); so does boot,
 	// through reportBootFailure (rule 12).
 	if (!video) {
-		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
+		const { createSDLVideo } = await import("@gemrb-js/platform-web/sdl-video");
 		// The frame is the video mode; CoreSettings defaults stand in for
 		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 		video = await createSDLVideo(canvas, {
@@ -1045,7 +1045,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// driver gets the one EventMgr before the first frame, so the start menu, campaign menus
 	// and chargen read input through SDLVideoDriver::PollEvents/ProcessEvent exactly like the
 	// HUD later does (audit-host-input-drivers HIN-1). sdl-input.js turns DOM events into
-	// SDL events on @grb/sdl.
+	// SDL events on @gemrb-js/sdl.
 	createSDLInput(video.SDL, canvas, { signal: keyboard.signal });
 	// the driver's `core->` seam (SDLVideo.js header)
 	video.core = {
@@ -1346,7 +1346,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// This host keeps NO fog layer and caches nothing; the only fog fact it owns is the
 	// missing-FOGOWAR report below (rule 12), so a hard-cell fallback is never silent.
 	//
-	// The engine's Video over the viewport canvas (the SDL driver, @grb/platform-web/sdl-video).
+	// The engine's Video over the viewport canvas (the SDL driver, @gemrb-js/platform-web/sdl-video).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
@@ -2144,7 +2144,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		(opening && enemiesNear()) || pendingLoads.size > 0 || swapping || manualSavePending;
 	window.__grbControl = gc; // debug handle
 
-	// Input is SDL's alone (audit-host-input-drivers HIN-2): sdl-input.js feeds @grb/sdl and
+	// Input is SDL's alone (audit-host-input-drivers HIN-2): sdl-input.js feeds @gemrb-js/sdl and
 	// the driver's PollEvents/ProcessEvent dispatch to the one EventMgr set at boot. The host
 	// only tracks whether the pointer is over the canvas, for GameControl's world gate.
 	gc.setPointerOverWorld(false);

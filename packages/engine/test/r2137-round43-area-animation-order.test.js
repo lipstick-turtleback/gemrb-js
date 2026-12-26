@@ -130,8 +130,8 @@ function makeLogger(errors) {
 }
 
 async function bootEE(root, errors) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -163,7 +163,7 @@ test("r2137 EE: the loaded AR0602 order is Map::AddAnimation over the file order
 		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
 			symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
 

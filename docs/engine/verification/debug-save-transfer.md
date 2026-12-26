@@ -34,7 +34,7 @@ debug-export.json                                        # when, where, and ever
 That is exactly the directory layout `mechanics/persistence/save-files.md` describes
 (`SaveGameIterator.cpp:387–450`, `Interface.cpp:3895–3948`), so `unzip` + NearInfinity reads it
 with no further tooling. The container itself comes from `fflate` through
-`@grb/platform-web/zip` — the library the zlib compression seam already uses — not from a
+`@gemrb-js/platform-web/zip` — the library the zlib compression seam already uses — not from a
 hand-rolled writer.
 
 ## How it works

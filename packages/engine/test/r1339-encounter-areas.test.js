@@ -24,8 +24,8 @@ function mountGame(t, gamePath) {
 }
 
 async function bootWithMap(t, dir, master, wmp) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { getWorldMap } = await import("../src/core/Interface.js");
 	const gamePath = decodeURIComponent(new URL(`../../../_blobs_/${dir}`, import.meta.url).pathname);

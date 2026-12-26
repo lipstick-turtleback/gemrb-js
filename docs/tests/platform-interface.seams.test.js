@@ -19,7 +19,7 @@
 //  - §filesystem / §compression: the write seam the page calls optional is implemented by both
 //    shipped filesystems (`VFS.cpp:439–496`, `:637–655`), and both codecs expose
 //    `inflateSync` plus `inflateSyncInfo` (`ZLibManager.cpp:67–68`).
-//  - The export map: the page names `@grb/platform-web/…` subpaths as the seam, so a renamed
+//  - The export map: the page names `@gemrb-js/platform-web/…` subpaths as the seam, so a renamed
 //    subpath is a broken boundary, not a refactor.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ import { createSDLVideo } from "../../packages/platform-web/src/sdl-video.js";
 import { createTimeService } from "../../packages/platform-web/src/time.js";
 import { createSDL } from "../../packages/sdl/src/index.js";
 
-/** The SDL2 subset the page says `@grb/sdl` owns, on a bare instance. */
+/** The SDL2 subset the page says `@gemrb-js/sdl` owns, on a bare instance. */
 const SDL_CAPABILITIES = [
 	"SDL_PollEvent",
 	"SDL_PushEvent",
@@ -117,6 +117,6 @@ test("the platform-web export map still carries every subpath the page names", (
 		"./block-cache",
 		"./compression",
 	]) {
-		assert.ok(pkg.exports[sub], `@grb/platform-web${sub.slice(1)} is not exported`);
+		assert.ok(pkg.exports[sub], `@gemrb-js/platform-web${sub.slice(1)} is not exported`);
 	}
 });

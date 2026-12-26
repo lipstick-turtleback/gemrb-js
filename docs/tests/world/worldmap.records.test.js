@@ -17,8 +17,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { WMP_ENTRY, WMPDirection } from "../../../packages/engine/src/core/WorldMap.js";
 import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
 import {

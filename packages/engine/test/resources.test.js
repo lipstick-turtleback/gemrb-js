@@ -21,7 +21,7 @@ const demoPath = (p) => path.join(DEMO.pathname, p);
  */
 
 async function demoSources() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const fs = new NodeFilesystem(DEMO.pathname);
 	return createGameSources(fs, { gamePath: DEMO.pathname });
 }
@@ -45,7 +45,7 @@ test("loose override files resolve through the scheduler", async () => {
 
 	// dialog.tlk lives at the game root (GemRB loads the TLK directly from
 	// the install path, not through the KEY) — verify direct open works.
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const file = await new NodeFilesystem(DEMO.pathname).open("DIALOG.TLK");
 	assert.ok(file.size > 1000, "dialog.tlk opens case-insensitively from root");
 	await file.close();

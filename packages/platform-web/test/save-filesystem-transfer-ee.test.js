@@ -7,8 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, PixelFormat, Region, Sprite2D, setVideoDriver, Video } from "@grb/engine";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine, PixelFormat, Region, Sprite2D, setVideoDriver, Video } from "@gemrb-js/engine";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { buildSaveBundle, planSaveImport, readSaveBundle } from "../../../apps/game/save-bundle.js";
 import { webCompression } from "../src/compression.js";
 import { SaveFilesystem } from "../src/save-filesystem.js";

@@ -9,7 +9,7 @@
 // apps/cli/index.js drives it, paints the palette colours at the tile positions.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Region } from "../src/core/Region.js";
 import { createTilesetLoader } from "../src/core/Resources/tilesets.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";

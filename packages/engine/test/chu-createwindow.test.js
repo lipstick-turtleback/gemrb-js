@@ -535,8 +535,8 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { ControlType } = await import("../src/core/GUI/Control.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},

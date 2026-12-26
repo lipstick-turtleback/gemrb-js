@@ -9,7 +9,7 @@ import * as esbuild from "esbuild";
 test("a bundle that boots the engine keeps the three movie players (WEB-PLAYERS-1)", async () => {
 	const out = await esbuild.build({
 		stdin: {
-			contents: 'import { bootEngine } from "@grb/engine"; bootEngine();',
+			contents: 'import { bootEngine } from "@gemrb-js/engine"; bootEngine();',
 			resolveDir: resolve(import.meta.dirname, "..", "apps", "game"),
 		},
 		bundle: true,

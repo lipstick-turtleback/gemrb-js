@@ -8,7 +8,7 @@
 // WillDraw pushed that buffer last and it is the one being darkened.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
 import { Point, Region } from "../../../packages/engine/src/core/Region.js";
 import { Color } from "../../../packages/engine/src/core/RGBAColor.js";

@@ -12,7 +12,7 @@ import {
 	LOG_LEVEL,
 	learnPriestSpells,
 	mainLogger,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 const WIZARD = 1; // IE_SPELL_TYPE_WIZARD
 const PRIEST = 0; // IE_SPELL_TYPE_PRIEST

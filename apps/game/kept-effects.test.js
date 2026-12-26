@@ -7,10 +7,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { IE } from "@grb/engine";
-import { createEffect } from "@grb/engine/core/Effect.js";
-import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
-import { applyEffect, applySpell } from "@grb/engine/core/Interface.js";
+import { IE } from "@gemrb-js/engine";
+import { createEffect } from "@gemrb-js/engine/core/Effect.js";
+import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
+import { applyEffect, applySpell } from "@gemrb-js/engine/core/Interface.js";
 import { setPlayerStat } from "../../packages/engine/src/GUIScripts/CharGenCommon.js";
 import { giveEquipment } from "../../packages/engine/src/GUIScripts/CharGenEnd.js";
 import {

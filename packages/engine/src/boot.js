@@ -1655,7 +1655,7 @@ export function logStoreSession(logger, ref, session) {
 
 /**
  * Read one music file through the filesystem adapter. The adapter contract throws ENOENT
- * (`@grb/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
+ * (`@gemrb-js/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
  * an exception that aborts the track load (r1739, wave-13 S1-20; rule 12).
  * @returns {Uint8Array|null} the file's bytes, or null when it could not be read
  */
@@ -3137,7 +3137,7 @@ export async function bootEngine({
 		};
 	};
 	// Interface::InitAudio (Interface.cpp:1095–1105). The host links SDL2 + SDL_mixer
-	// (`audio` is an @grb/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
+	// (`audio` is an @gemrb-js/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
 	// the driver (plugins/SDLAudio/SDLAudio.js). Upstream throws when the driver fails to
 	// load or init; the headless harness runs without one and says so (rule 12).
 	let audioBackend = null;

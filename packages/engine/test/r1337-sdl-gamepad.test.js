@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import * as SDLConsts from "@grb/sdl";
-import { createSDL, makeSDLEvent } from "@grb/sdl";
+import * as SDLConsts from "@gemrb-js/sdl";
+import { createSDL, makeSDLEvent } from "@gemrb-js/sdl";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { DPadSoftKeyboard } from "../src/plugins/SDLVideo/DPadSoftKeyboard.js";
 import { GamepadControl } from "../src/plugins/SDLVideo/GamepadControl.js";

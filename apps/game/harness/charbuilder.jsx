@@ -2,9 +2,9 @@
 // inspect the derived stats the engine computes (the interim stand-in for full char-gen).
 // ?game=/game. SPDX-License-Identifier: GPL-2.0-or-later
 
-import { bootEngine, IE } from "@grb/engine";
-import { webCompression } from "@grb/platform-web/compression";
-import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
+import { bootEngine, IE } from "@gemrb-js/engine";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 

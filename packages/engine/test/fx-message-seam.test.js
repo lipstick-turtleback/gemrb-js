@@ -28,8 +28,8 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
 async function bootWithPc() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

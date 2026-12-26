@@ -44,7 +44,7 @@ export function resRef(name) {
 	return bytes;
 }
 
-/** @returns {import("@grb/engine").RandomAccessFile} */
+/** @returns {import("@gemrb-js/engine").RandomAccessFile} */
 export function memoryRandomAccess(name, bytes) {
 	return {
 		name,

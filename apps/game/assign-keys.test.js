@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, isBindableKey, KEY_TABS, keySetting } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine, isBindableKey, KEY_TABS, keySetting } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { resolveGUIScriptFunction } from "../../packages/engine/src/boot.js";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE";

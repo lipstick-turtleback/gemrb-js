@@ -3,7 +3,7 @@
 // the game no frame time and goes with every filter, or none. "Overlay" blending is what film does too:
 // it shows most in the middle tones and leaves black and white alone.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 import { bindSwitch } from "./page-chrome.js";
 
 /** One tile of noise, in real pixels. The stage is covered with it, and every step moves it. */

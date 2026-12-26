@@ -44,8 +44,8 @@ const RENAMED = [
 test("every svc.<name> (or svcInner./svc2.) a GUI script reads exists on the boot facade", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({
@@ -92,8 +92,8 @@ test("every svc.<name> (or svcInner./svc2.) a GUI script reads exists on the boo
 test("the console and ini stands the scripts read carry the boot's own values", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({
@@ -139,8 +139,8 @@ test("the console and ini stands the scripts read carry the boot's own values", 
 });
 
 test("the upstream spellings behind the r2067–r2070 renames stay bound", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

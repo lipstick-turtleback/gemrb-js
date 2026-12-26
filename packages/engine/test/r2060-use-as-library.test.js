@@ -148,8 +148,8 @@ test("a real boot's actor and map bags carry the flag too", {
 }, async () => {
 	// The three bags are built as separate literals in boot.js, which is how the flag grew five
 	// homes; a real boot proves the actor-facing ones (Inventory.svc reads them) and the map one.
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(DEMO),
 		compression: nodeCompression,

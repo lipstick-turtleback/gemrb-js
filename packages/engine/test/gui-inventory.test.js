@@ -160,8 +160,8 @@ test("store-backed bags retain stock on refusal and transfer equipment without c
 const enabled = process.env.GRB_TEST_DATA === "1";
 
 async function bootInventory(install) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 	);
@@ -892,7 +892,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 		WindowPosition,
 		createWindowFromChu,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1170,7 +1170,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1379,7 +1379,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1542,7 +1542,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1711,7 +1711,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });

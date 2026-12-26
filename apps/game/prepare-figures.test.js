@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
 import { colorsWith, figures } from "./prepare-figures.js";
 
 const color = (place, gradient) => ({ Opcode: 7, Parameter1: gradient, Parameter2: place });

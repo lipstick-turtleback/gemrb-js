@@ -2,7 +2,7 @@
 // frame loop, sound and picture of the old engine, and the next game starts as on a first visit.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 
 /** What the old page leaves for the new one. It is read once; `index.html` looks at it too. */
 export const RESTART_KEY = "grb.restart";

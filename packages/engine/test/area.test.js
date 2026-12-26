@@ -138,7 +138,7 @@ test("ARE AR0100: header resolves its WED", () => {
 });
 
 test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
@@ -170,7 +170,7 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 });
 
 test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
@@ -199,8 +199,8 @@ const realDisc = process.env.GRB_TEST_DATA === "1";
 test("composeAreaView AR0602: every ARE door finds WED art with open variants", {
 	skip: realDisc ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const filesystem = new NodeFilesystem(GAME_PATH);
 	const { scheduler } = await createGameSources(
 		filesystem,
@@ -293,7 +293,7 @@ test("ARE AR0100: entity sections decode with verified strides", () => {
 });
 
 test("composeAreaView night mode: day-only areas stay day; extended-night swaps in the N tilemap/tileset with day fallback", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 	const asked = [];

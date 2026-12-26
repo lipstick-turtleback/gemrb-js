@@ -155,7 +155,7 @@ not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202â€
 and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478â€“485`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations
 grey. The port shades a 32-bit sprite while it is drawn, as the GL build does: the driver sets
-the shade of its texture (`SDL_SetTextureShade`, a host seam of `@grb/sdl`), and each backend's
+the shade of its texture (`SDL_SetTextureShade`, a host seam of `@gemrb-js/sdl`), and each backend's
 shader applies the whole numbers above to the texel, before the tint. The GL build tints first
 and averages in floats. All 65,536 colours of a check on the graphics card came out as
 `Pixels.h` has them. Until 2026-12-25 every tile in view got a grey copy at each pause, which

@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,

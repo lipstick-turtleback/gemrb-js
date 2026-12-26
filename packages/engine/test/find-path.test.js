@@ -384,9 +384,9 @@ test("routes from the original AR0601 entrance to its authored travel region", {
 }, async () => {
 	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),

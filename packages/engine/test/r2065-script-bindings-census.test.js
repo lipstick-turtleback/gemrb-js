@@ -33,8 +33,8 @@ const GAME = decodeURIComponent(
  * supersede both log at that level, so a warning/error-only capture would silently
  * "pass" the synonym clause below. */
 async function bootCapture() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const lines = [];
 	const record =

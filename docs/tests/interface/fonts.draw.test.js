@@ -11,7 +11,7 @@
 // tints are the renderer's own arithmetic.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Font, PrintColors } from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
 import { Palette } from "../../../packages/engine/src/core/Palette.js";
 import { Point, Region } from "../../../packages/engine/src/core/Region.js";

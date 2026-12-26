@@ -1,7 +1,7 @@
 // "Your finer pictures": everything the browser keeps, with names and sizes (owner request 2026-12-25;
 // docs/engine/mechanics/presentation/rendering.md § Kept between visits). Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { GROUPS, search, totals } from "./picture-shelf.js";

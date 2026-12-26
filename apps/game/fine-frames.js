@@ -1,7 +1,7 @@
 // Pictures of the windows at twice the size, made once and kept (owner request 2026-12-23;
 // docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { decodeRLEData, PixelFormat, Region } from "@grb/engine";
+import { decodeRLEData, PixelFormat, Region } from "@gemrb-js/engine";
 import { enlarge } from "./enlarge.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createPicturePool } from "./picture-cache.js";

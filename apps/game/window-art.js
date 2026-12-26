@@ -3,7 +3,7 @@
 // as it is: this wraps the one call that draws them (Video::BlitSprite, Video.cpp:178-202). The original
 // shows until its enlarged twin is there. Letters, creatures and the world are drawn by other calls.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { blitInk, ICON_BUTTON, iconLine } from "./icon-line.js";

@@ -18,7 +18,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GFFlags } from "@grb/engine";
+import { GFFlags } from "@gemrb-js/engine";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 export const GALLERY = join(repo, "_engine_gallery_");

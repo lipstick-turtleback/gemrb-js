@@ -2,7 +2,7 @@
 // Button::DrawSelf through the real video seam — the pin ledger row BTNPIC-1 was archived
 // without, for docs/engine/mechanics/interface/control-drawing.md §"Button::DrawSelf".
 //
-// The engine composes into @grb/sdl's software renderer (SDL20VideoDriver over createSDL(),
+// The engine composes into @gemrb-js/sdl's software renderer (SDL20VideoDriver over createSDL(),
 // the headless path of packages/engine/test/sdl20-video.test.js), so every assertion is a
 // framebuffer pixel, not a recorded call. That differs from the clipping test, which pins the
 // blit *arguments* (`both blits at the same point`) — true even when the pixels land apart,
@@ -11,7 +11,7 @@
 // picture 152–182, picture list 199–222, label 224, borders 226–236.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import {
 	Button,
 	ButtonFlags,

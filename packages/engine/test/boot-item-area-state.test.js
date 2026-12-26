@@ -23,8 +23,8 @@ test("DisableSpriteDither reaches the maps through core->DitherSprites (Interfac
 test("SetWorldmap swaps the world map and keeps area status (Interface.cpp:2624–2650)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

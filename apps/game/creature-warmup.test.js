@@ -2,7 +2,7 @@
 // The movements of a fight read in idle time (docs/engine/mechanics/presentation/rendering.md § First blows).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { IE, SClassID, Stance, WeaponType } from "@grb/engine";
+import { IE, SClassID, Stance, WeaponType } from "@gemrb-js/engine";
 import {
 	FIRST_MOVES,
 	fightersNear,

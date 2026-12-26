@@ -1,4 +1,4 @@
-// r1698: the browser audio output for @grb/sdl (ScriptProcessorNode pull, SDL2 Emscripten backend).
+// r1698: the browser audio output for @gemrb-js/sdl (ScriptProcessorNode pull, SDL2 Emscripten backend).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

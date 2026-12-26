@@ -16,9 +16,9 @@ const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pa
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 test("every flagged area-extension PRO decodes; real fields pin the layout", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, parseChitinKey, TYPE_BY_EXT } = await import("@grb/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { createGameSources, parseChitinKey, TYPE_BY_EXT } = await import("@gemrb-js/engine");
 	const { parsePro, PRO_AREA_EXTENSION, PRO_EXTENSION_SIZE } = await import(
 		"../src/plugins/PROImporter/PROImporter.js"
 	);

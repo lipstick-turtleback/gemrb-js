@@ -16,8 +16,8 @@ import {
 	Region,
 	Sprite2D,
 	setGameControl,
-} from "@grb/engine";
-import { COPY_STYLE } from "@grb/sdl/webgl";
+} from "@gemrb-js/engine";
+import { COPY_STYLE } from "@gemrb-js/sdl/webgl";
 import {
 	bindCreatureEdges,
 	createGlows,

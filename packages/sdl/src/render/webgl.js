@@ -1,4 +1,4 @@
-// WebGL2 render backend for @grb/sdl — the GPU path, mirroring what SDL's GLES2
+// WebGL2 render backend for @gemrb-js/sdl — the GPU path, mirroring what SDL's GLES2
 // renderer (SDL_render_gles2.c) does with the same state: RGBA8 non-premultiplied
 // textures with NEAREST sampling (SDL_HINT_RENDER_SCALE_QUALITY "0"), one framebuffer
 // object per SDL_TEXTUREACCESS_TARGET texture, vertex colour = draw colour or texture

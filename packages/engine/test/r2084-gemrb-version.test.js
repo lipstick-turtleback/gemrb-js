@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { Window, WindowManager } from "@grb/engine";
+import { Window, WindowManager } from "@gemrb-js/engine";
 import {
 	GEMRB_STRING,
 	GEMRB_VERSION,
@@ -54,8 +54,8 @@ test("VER-4: every package carries the version the game shows (VERNAME-1)", () =
 test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

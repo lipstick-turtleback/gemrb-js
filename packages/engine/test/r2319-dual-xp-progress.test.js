@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { bootEngine } from "@gemrb-js/engine";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
@@ -23,8 +23,8 @@ for (const install of [
 			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
 			!existsSync(path + "chitin.key"),
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

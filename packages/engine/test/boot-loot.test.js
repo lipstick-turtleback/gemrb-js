@@ -4,7 +4,7 @@
 // resref overload → Map.AddItemToLocation/GetPile, Actor.cpp:5808, Inventory.cpp:842).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView, Point } from "@grb/engine";
+import { composeAreaView, Point } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { consolidateLoot } from "../src/plugins/GUIScript/GUIScript.js";
 
@@ -13,8 +13,8 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 
 async function bootLootArena() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

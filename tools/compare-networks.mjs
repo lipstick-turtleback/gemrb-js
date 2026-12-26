@@ -13,8 +13,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { getPaperdollImages, parseBamSync, parseMosSync, SClassID } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { getPaperdollImages, parseBamSync, parseMosSync, SClassID } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { toRGBA } from "../apps/game/fine-frames.js";

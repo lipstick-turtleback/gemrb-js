@@ -8,7 +8,7 @@
 // QF_ENTERGAME reaches the host enterGame seam (Interface.cpp:852–884), and resolves with
 // the protagonist it was given.
 
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 
 /**
  * Run the campaign menus until the scripts enter, fail, or quit the game.
@@ -31,7 +31,7 @@ export async function runCharGenScreen(
 
 	// Input arrives the upstream way: boot gave the SDL driver this same EventMgr
 	// (Interface.cpp:1086–1092), and `video.swapBuffers()` below runs PollEvents/ProcessEvent
-	// on what sdl-input.js fed @grb/sdl (audit-host-input-drivers HIN-1). No host listeners.
+	// on what sdl-input.js fed @gemrb-js/sdl (audit-host-input-drivers HIN-1). No host listeners.
 	const listeners = new AbortController();
 	const { signal } = listeners;
 

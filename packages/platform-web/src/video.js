@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { MoviePlayer } from "@grb/engine";
+import { MoviePlayer } from "@gemrb-js/engine";
 
 /**
  * Fit a fixed game video mode into the stage without changing its backing surface, which has `density`

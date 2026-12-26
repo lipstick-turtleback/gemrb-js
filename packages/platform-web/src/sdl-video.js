@@ -1,5 +1,5 @@
 // SDL video for the browser: GemRB's own SDL 2 driver (the engine's mechanical port of
-// plugins/SDLVideo/SDL20Video.cpp) running on @grb/sdl — by default on its own raw
+// plugins/SDLVideo/SDL20Video.cpp) running on @gemrb-js/sdl — by default on its own raw
 // WebGL2 renderer (render/webgl.js, SDL's GLES2 renderer rules), or on the PixiJS
 // renderer (`backend: "pixi"`, kept only as an opt-in comparison). This module
 // is only wiring — every drawing decision is the engine's SDL20VideoDriver; the
@@ -19,10 +19,10 @@
 //   PollEvents/ProcessEvent runs inside SwapBuffers (r1328).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { SDL20VideoDriver } from "@grb/engine";
-import { createSDL, setDensePixels } from "@grb/sdl";
-import { createPixiBackend } from "@grb/sdl/pixi";
-import { createWebGLBackend } from "@grb/sdl/webgl";
+import { SDL20VideoDriver } from "@gemrb-js/engine";
+import { createSDL, setDensePixels } from "@gemrb-js/sdl";
+import { createPixiBackend } from "@gemrb-js/sdl/pixi";
+import { createWebGLBackend } from "@gemrb-js/sdl/webgl";
 import { loadFontFace } from "./font-face.js";
 import { createGamepadPump } from "./sdl-gamepad.js";
 import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";

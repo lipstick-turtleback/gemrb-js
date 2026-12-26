@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseVar, VAR_RECORD_SIZE } from "@grb/engine";
+import { parseVar, VAR_RECORD_SIZE } from "@gemrb-js/engine";
 
 function buildVar() {
 	const buf = new Uint8Array(2 * VAR_RECORD_SIZE);

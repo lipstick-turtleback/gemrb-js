@@ -8,7 +8,7 @@ import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { composeAreaView, IE_ANI, IF } from "@grb/engine";
+import { composeAreaView, IE_ANI, IF } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -54,8 +54,8 @@ function dialogWindowStack(eng) {
 }
 
 async function bootArena(classId = 2) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -330,8 +330,8 @@ test("AR0602 proximity region runs its authored entry script", {
 test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const root = mkdtempSync(join(tmpdir(), "grb-opening-save-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	for (const name of readdirSync(GAME))
@@ -551,8 +551,8 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeMap)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -831,9 +831,9 @@ test("END-TO-END: authored creature AI attacks the party uncommanded (real disc)
 test("script PlaySound reaches the audio seam; a missing sound warns like ResourceManager (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createSDL } = await import("@grb/sdl");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { createSDL } = await import("@gemrb-js/sdl");
 	const played = [];
 	const warnings = [];
 	const logger = { ...quiet, warning: (...args) => warnings.push(args) };

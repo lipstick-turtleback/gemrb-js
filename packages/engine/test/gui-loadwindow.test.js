@@ -352,8 +352,8 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 
 test("the authored GUIW packs really carry the Container window 8", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {

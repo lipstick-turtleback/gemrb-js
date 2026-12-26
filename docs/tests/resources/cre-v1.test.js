@@ -285,7 +285,7 @@ test("unsupported CRE signatures are refused instead of half-decoded", () => {
 test("the BG2 demo's 3155 CREs: every record parses and only three lose a padded space", {
 	skip: process.env.GRB_TEST_DATA !== "1" ? "set GRB_TEST_DATA=1 for the classic BG2 demo" : false,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { openBifArchive } = await import(
 		"../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js"
 	);

@@ -81,7 +81,7 @@ import {
 	WindowFlags,
 	WindowManager,
 	WindowPosition,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 /**
  * The game's video mode (owner decision, 2026-12-23). GemRB takes it from GemRB.cfg Width/Height

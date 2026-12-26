@@ -2,7 +2,7 @@
 // wears (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md § Outlines and glow). Always there:
 // the switch is for creatures in the world. The ported engine stays as it is: this wraps Button::DrawSelf (Button.cpp:134-241).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { ButtonFlags } from "@grb/engine";
+import { ButtonFlags } from "@gemrb-js/engine";
 
 const FIGURE = ButtonFlags.PICTURE | ButtonFlags.BG1_PAPERDOLL; // Button_SetPLT, GUIScript.cpp:3432-3499
 

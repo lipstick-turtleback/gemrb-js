@@ -1,4 +1,4 @@
-// Software render backend for @grb/sdl — a CPU rasterizer with the same arithmetic as
+// Software render backend for @gemrb-js/sdl — a CPU rasterizer with the same arithmetic as
 // SDL's GLES2 renderer on a GPU: non-premultiplied RGBA8 targets, texel × mod in
 // normalized floats, blendFuncSeparate/blendEquationSeparate semantics, unorm8
 // round-to-nearest on store, nearest sampling at pixel centres, scissor clip.

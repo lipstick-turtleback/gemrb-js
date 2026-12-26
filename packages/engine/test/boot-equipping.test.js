@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { roll as interfaceRoll } from "../src/core/Interface.js";
 import { IW_NO_EQUIPPED } from "../src/core/Inventory.js";
@@ -15,8 +15,8 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

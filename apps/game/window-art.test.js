@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
 import { createDoubler, isOpaque, join, layerSource, opacity, spread } from "./doubler.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { LAYERS } from "./shaders/cnn-x2-ul.js";

@@ -1,5 +1,5 @@
 {
-	"name": "@grb/training",
+	"name": "@gemrb-js/training",
 	"version": "1.0.0",
 	"private": true,
 	"description": "Teaches the small networks of the game, from the player's own game files",

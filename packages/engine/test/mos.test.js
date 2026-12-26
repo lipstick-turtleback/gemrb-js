@@ -260,8 +260,8 @@ test("MOS-1: BG2:EE's area map OH8100 is torchlit, not blue", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${bg2eePath}chitin.key`),
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(bg2eePath),
 		compression: nodeCompression,

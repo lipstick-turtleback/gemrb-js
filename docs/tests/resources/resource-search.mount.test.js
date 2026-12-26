@@ -12,7 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { initializeSearchPath } from "../../../packages/engine/src/core/Interface.js";
 import { ResourceManager } from "../../../packages/engine/src/core/ResourceManager.js";
 import {

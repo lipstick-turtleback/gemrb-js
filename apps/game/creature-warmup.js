@@ -1,7 +1,7 @@
 // The movements of the party and of the enemies nearby, read while the game has time to spare, so that the
 // first blow of a fight does not wait for them (docs/engine/mechanics/presentation/rendering.md § First blows).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { IE, SClassID, Stance, WeaponType } from "@grb/engine";
+import { IE, SClassID, Stance, WeaponType } from "@gemrb-js/engine";
 
 /** What the first moments of a fight need, then what a blow or a spell leads to, then the rest. */
 export const FIRST_MOVES = [

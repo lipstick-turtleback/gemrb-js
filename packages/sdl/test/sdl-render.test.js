@@ -1,4 +1,4 @@
-// @grb/sdl renderer laws (SDL_render.c semantics) on the software backend: blend-mode
+// @gemrb-js/sdl renderer laws (SDL_render.c semantics) on the software backend: blend-mode
 // arithmetic incl. composed modes, render-target view switching, clear vs clip,
 // Bresenham lines with shared joints, flips/scaling, surface → texture conversion,
 // logical-size letterbox and pixel readback formats.

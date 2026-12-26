@@ -38,7 +38,7 @@ test("IWE-6: every IWD:EE pictures row + the L suffix is a BMP in the retail key
 }, async (t) => {
 	const { existsSync } = await import("node:fs");
 	if (!existsSync(`${IWDEE}/chitin.key`)) return t.skip("no local IWD:EE install");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { parseChitinKey } = await import("../src/index.js");
 	const key = await parseChitinKey(await new NodeFilesystem(IWDEE).open("chitin.key"));
 	const bmps = new Set(

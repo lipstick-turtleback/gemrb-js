@@ -3,9 +3,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, getScriptingView, IE, loadCommonTables, resetCommonTables } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import {
+	bootEngine,
+	getScriptingView,
+	IE,
+	loadCommonTables,
+	resetCommonTables,
+} from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { loadHudWindows, prepareHudWindowManager } from "./gui-window.js";
 import { createRandomHero } from "./random-hero.js";
 

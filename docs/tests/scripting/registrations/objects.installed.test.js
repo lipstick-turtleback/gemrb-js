@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { initializeIEScript } from "../../../../packages/engine/src/core/GameScript/ScriptTables.js";
 import { Table } from "../../../../packages/engine/src/core/Table.js";
 import { RES } from "../../../../packages/engine/src/GUIScripts/ieRestype.js";

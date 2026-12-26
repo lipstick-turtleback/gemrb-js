@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
 import { parseItm } from "../../../packages/engine/src/plugins/ITMImporter/ITMImporter.js";
 import {

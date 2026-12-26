@@ -24,7 +24,7 @@ import {
 	parseChu,
 	Table,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { ColorWhite } from "../src/core/RGBAColor.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 
@@ -40,8 +40,8 @@ const SPONCAST = new Table("2DA V1.0\n*\n\t0\t1\n0\tSPPR103\tSPPR313\n1\tSPPR104
 const EMPTY = new Table("2DA V1.0\n*\n\tVALUE\nROW\t0\n");
 
 async function openClericBar() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

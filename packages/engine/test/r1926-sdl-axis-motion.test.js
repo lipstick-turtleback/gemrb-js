@@ -15,8 +15,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import * as SDLConsts from "@grb/sdl";
-import { createSDL } from "@grb/sdl";
+import * as SDLConsts from "@gemrb-js/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { setSDL } from "../src/plugins/SDLVideo/SDL.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";

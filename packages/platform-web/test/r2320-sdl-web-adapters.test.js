@@ -1,11 +1,11 @@
-// r2320 — the web adapters feeding @grb/sdl through its senders
+// r2320 — the web adapters feeding @gemrb-js/sdl through its senders
 // (audit-sdl-web-adapters-2026-12-12.md): mouse (SWA-3), keyboard sides/repeat (SWA-4),
 // mouse and window focus (SWA-5), text (SWA-6), the audio node bound (SWA-7) and the
 // refresh-rate log (SWA-8).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { createSDLAudio } from "../src/sdl-audio.js";
 import { createSDLInput, keyText } from "../src/sdl-input.js";
 import { measureRefreshRate } from "../src/sdl-video.js";

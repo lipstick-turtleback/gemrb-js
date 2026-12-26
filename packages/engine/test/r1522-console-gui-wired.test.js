@@ -28,8 +28,8 @@ test("r1522: Console is part of the RunFunction registry", () => {
 });
 
 test("r1522: a booted engine loads the Console script", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -44,8 +44,8 @@ test("r1522: a booted engine loads the Console script", { skip }, async () => {
 });
 
 test("r1522: the GemRB.LoadWindow seam — host seam wins, a managerless boot logs and returns null", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const logs = [];
 	const logger = {

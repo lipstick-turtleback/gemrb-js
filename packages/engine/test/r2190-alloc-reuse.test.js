@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Bitmap } from "../src/core/Bitmap.js";
 import { FogDirection, FogPoint, FogRenderer } from "../src/core/FogRenderer.js";
 import { AreaMap } from "../src/core/Map.js";

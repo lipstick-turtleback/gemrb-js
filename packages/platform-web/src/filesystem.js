@@ -2,7 +2,7 @@
 /**
  * Browser GameFilesystem host adapter over the File System Access API.
  *
- * Mirrors `@grb/platform-node/filesystem` semantics exactly:
+ * Mirrors `@gemrb-js/platform-node/filesystem` semantics exactly:
  * - case-insensitive path resolution with cached directory listings,
  * - positional random access via `File.prototype.slice` + arrayBuffer,
  * - `open` rejects with `err.code === "ENOENT"` for missing paths.
@@ -12,12 +12,12 @@
  * @module filesystem
  */
 
-import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
+import { normalizeGamePath, splitGamePath } from "@gemrb-js/engine/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
 import { consoleLog } from "./console-log.js";
 
 /**
- * @implements {import("@grb/engine").RandomAccessFile}
+ * @implements {import("@gemrb-js/engine").RandomAccessFile}
  */
 class WebRandomAccessFile {
 	/** @param {FileSystemFileHandle} handle */
@@ -60,7 +60,7 @@ class WebRandomAccessFile {
 }
 
 /**
- * @implements {import("@grb/engine").GameFilesystem}
+ * @implements {import("@gemrb-js/engine").GameFilesystem}
  */
 export class WebFilesystem {
 	/**

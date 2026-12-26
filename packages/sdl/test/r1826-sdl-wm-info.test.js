@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createSDL, SDL_SYSWM_KMSDRM, SDL_SYSWM_UNKNOWN } from "@grb/sdl";
+import { createSDL, SDL_SYSWM_KMSDRM, SDL_SYSWM_UNKNOWN } from "@gemrb-js/sdl";
 
 test("SDL_SYSWM_TYPE matches SDL's ABI enum (SDL_syswm.h:136–152)", () => {
 	// The enum keeps MIR for ABI compatibility, so KMSDRM is the thirteenth name, not the fifth.

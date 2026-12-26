@@ -5,7 +5,7 @@
  * contact sheet per pack, and a manifest of the imported geometry.
  *
  * Why: "the window looks right" is only checkable on the pixels the engine
- * produces. This tool renders with `SDL20VideoDriver` over `@grb/sdl`'s CPU
+ * produces. This tool renders with `SDL20VideoDriver` over `@gemrb-js/sdl`'s CPU
  * backend (the same driver the web host uses, minus the browser), driving
  * `WindowManager::DrawWindows` — the upstream composition law — for each record.
  *
@@ -25,7 +25,7 @@
  */
 
 import { resolve } from "node:path";
-import { CursorFeedback } from "@grb/engine/core/GUI/WindowManager.js";
+import { CursorFeedback } from "@gemrb-js/engine/core/GUI/WindowManager.js";
 import {
 	composeSheet,
 	drainDiagnostics,

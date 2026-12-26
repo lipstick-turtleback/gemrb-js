@@ -13,7 +13,7 @@ import {
 	LogCategory,
 	logLevelName,
 	setDebugMode,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 export const LOG_STORAGE_KEY = "grb.log.v1";
 const GUI_GEOMETRY = DebugMode.VIEWS | DebugMode.WINDOWS | DebugMode.TEXT;
@@ -50,7 +50,7 @@ function readStored(storage) {
 
 /**
  * Build the console control for `logger` (a createLogger instance).
- * @param {ReturnType<typeof import("@grb/engine").createLogger>} logger
+ * @param {ReturnType<typeof import("@gemrb-js/engine").createLogger>} logger
  * @param {{ storage?: Storage|null, urlLevel?: string|null, urlGeometry?: string|null,
  *   onGeometryChange?: () => void, out?: Console }} [opts]
  */

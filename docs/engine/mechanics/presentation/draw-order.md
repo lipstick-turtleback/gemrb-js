@@ -180,7 +180,7 @@ Magi was gone for half of the time, and for good when the game was paused then. 
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
-`@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls
+`@gemrb-js/platform-web/sdl-video`, GemRB's SDL driver on `@gemrb-js/sdl`). `apps/game` calls
 `gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1997`) — the whole
 control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —

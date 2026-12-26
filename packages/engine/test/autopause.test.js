@@ -10,8 +10,8 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("Autopause pauses only for flags in 'Auto Pause State' (real disc)", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { AUTOPAUSE } = await import("../src/core/Interface.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},
@@ -50,8 +50,8 @@ test("eng.togglePause is the unforced TogglePause: refused in a cutscene (real d
 	const { bootEngine } = await import("../src/boot.js");
 	const { ScreenFlags } = await import("../src/core/GUI/GameControl.js");
 	const { BitOp } = await import("../src/core/globals.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},

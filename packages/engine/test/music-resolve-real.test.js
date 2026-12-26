@@ -11,7 +11,7 @@ const ENABLED = process.env.GRB_TEST_EE === "1";
 test("BG2:EE playlists resolve every main-loop entry to a music file", {
 	skip: !ENABLED && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { MUSIC_SOUND_EXTS } = await import("../src/boot.js");
 	const root = new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url)
 		.pathname;

@@ -2,7 +2,7 @@
 // rendering.md § Outlines and glow). It follows the soft edge of the enlarged icon between the pixels, and fades out over
 // a pixel of the game, which also covers what an old shadow left behind.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { BlitFlags, Color, PixelFormat, Region } from "@grb/engine";
+import { BlitFlags, Color, PixelFormat, Region } from "@gemrb-js/engine";
 import { lineAround, outlineMargin, outlinePixels, silhouette } from "./outline.js";
 import { paintLine } from "./outline-card.js";
 

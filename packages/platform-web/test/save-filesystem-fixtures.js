@@ -54,7 +54,7 @@ export function testSaveRoundTrip({ label, flag, folder, enhancedEdition }) {
 	test(`${label} saves through the web filesystem and loads after a fresh boot`, {
 		skip: process.env[flag] !== "1" && `set ${flag}=1 to check against ${label}`,
 	}, async (t) => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const {
 			bindRecordsWindow,
 			bindSaveWindow,
@@ -71,7 +71,7 @@ export function testSaveRoundTrip({ label, flag, folder, enhancedEdition }) {
 			Sprite2D,
 			Video,
 			WindowManager,
-		} = await import("@grb/engine");
+		} = await import("@gemrb-js/engine");
 		const { ieStrRef } = await import("../../engine/src/core/ie_types.js");
 		const { Verbal } = await import("../../engine/src/core/Scriptable/Actor.js");
 		const { webCompression } = await import("../src/compression.js");

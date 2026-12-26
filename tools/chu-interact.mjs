@@ -23,7 +23,14 @@
 
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { ControlAction, ControlType, EventMgr, GEM_MB, Point, WindowAction } from "@grb/engine";
+import {
+	ControlAction,
+	ControlType,
+	EventMgr,
+	GEM_MB,
+	Point,
+	WindowAction,
+} from "@gemrb-js/engine";
 import {
 	listChuPacks,
 	makeWindow,

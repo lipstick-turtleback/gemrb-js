@@ -4,12 +4,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, resetCommonTables } from "@grb/engine";
-import { ScreenFlags } from "@grb/engine/core/GUI/GameControlDefs.js";
-import { destroyInterface } from "@grb/engine/core/Interface.js";
-import { getInstance, seedInstance } from "@grb/engine/core/RNG.js";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine, resetCommonTables } from "@gemrb-js/engine";
+import { ScreenFlags } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { destroyInterface } from "@gemrb-js/engine/core/Interface.js";
+import { getInstance, seedInstance } from "@gemrb-js/engine/core/RNG.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { devEntryRecipe } from "./dev-entry.js";
 
 const skip = process.env.GRB_TEST_EE === "1" ? false : "set GRB_TEST_EE=1 to check against BG2:EE";

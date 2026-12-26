@@ -8,9 +8,9 @@ import {
 	parseChu,
 	parseMosSync,
 	SClassID,
-} from "@grb/engine";
-import { webCompression } from "@grb/platform-web/compression";
-import { densePixelsOf } from "@grb/sdl";
+} from "@gemrb-js/engine";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { densePixelsOf } from "@gemrb-js/sdl";
 import { requestFor } from "./fine-frames.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { createPicturePool } from "./picture-cache.js";

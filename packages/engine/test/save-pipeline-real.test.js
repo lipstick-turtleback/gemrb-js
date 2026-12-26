@@ -14,8 +14,8 @@ const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x]
 test("a demo game saves, lists, loads and saves again with the running save's areas", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { ADIRF } = await import("../src/core/Map.js");
 	const { CT } = await import("../src/core/Scriptable/Scriptable.js");

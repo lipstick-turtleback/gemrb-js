@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { AudioPlaybackConfig } from "../src/core/Audio/PlaybackConfig.js";
 import { MapReverb } from "../src/core/MapReverb.js";
 import { Table } from "../src/index.js";

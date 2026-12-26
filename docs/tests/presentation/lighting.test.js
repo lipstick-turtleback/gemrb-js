@@ -18,7 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Animation } from "../../../packages/engine/src/core/Animation.js";
 import { Game } from "../../../packages/engine/src/core/Game.js";
 import { GFFlags } from "../../../packages/engine/src/core/globals.js";

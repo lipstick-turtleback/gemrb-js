@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../src/core/GUI/Control.js";
@@ -843,8 +843,8 @@ for (const [edition, install, env, gameType] of [
 	test(`boot ${edition} container access opens and closes the bound window through the game loop`, {
 		skip: process.env[env] === "1" ? false : `set ${env}=1 to use local game data`,
 	}, async (t) => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const GAME = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

@@ -32,7 +32,7 @@ needs the pixels and the input results, not a reading of the code.
 
 Both tools therefore drive the port's own path — `parseChu` →
 `createWindowFromChu` → `WindowManager::DrawWindows` → `SDL20VideoDriver` over
-`@grb/sdl`'s CPU backend — and add nothing to it. They are a host shell, the same
+`@gemrb-js/sdl`'s CPU backend — and add nothing to it. They are a host shell, the same
 role `apps/game` plays (rule 13: the engine owns the drawing; the host supplies
 video/input/filesystem/time only).
 

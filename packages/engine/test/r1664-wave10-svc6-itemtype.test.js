@@ -123,8 +123,8 @@ test("r1664: the real BG2:EE install resolves ITEMTYPE to the override matrix", 
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 for the real BG2:EE check",
 }, async () => {
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const gamePath = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

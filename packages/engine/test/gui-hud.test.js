@@ -35,7 +35,7 @@ import {
 	toggleMenuWindow,
 	ViewFlags,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
 import { getGuiScriptEngine, updateTimers } from "../src/core/Interface.js";
@@ -85,8 +85,8 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW menu and portrait panes bind, dispatch and refresh`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -584,8 +584,8 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW action bar binds the class row and dispatches actions`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -806,8 +806,8 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW message window appends, resizes and minimizes panes`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

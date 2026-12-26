@@ -12,7 +12,7 @@ only that boundary (AGENTS.md rules 4, 13, 14, 23).
 ┌──────────────────────────────────────────────────────────────────────┐
 │ Host: apps/game (browser), apps/cli + tests (Node), a native host later │  ← swaps per device
 ├──────────────────────────────────────────────────────────────────────┤
-│ Platform: @grb/platform-web · @grb/platform-node · @grb/sdl (libSDL2)    │  ← the only seam
+│ Platform: @gemrb-js/platform-web · @gemrb-js/platform-node · @gemrb-js/sdl (libSDL2)    │  ← the only seam
 │   files · zlib · clock · SDL video/audio/input/events · pathfinder slots │
 ├──────────────────────────────────────────────────────────────────────┤
 │ packages/engine: GemRB core/ + plugins/ (incl. SDLVideo, SDLAudio)      │  ← portable, no I/O
@@ -24,9 +24,9 @@ GemRB, it reaches the machine in two ways:
 
 - **The SDL library.** Drawing, sound, mouse, keyboard, touch, gamepads, clipboard and the
   window are GemRB's own SDL drivers (`plugins/SDLVideo`, `plugins/SDLAudio`), calling an
-  injected SDL2 API object the way upstream links libSDL2. `@grb/sdl` is that library: one
+  injected SDL2 API object the way upstream links libSDL2. `@gemrb-js/sdl` is that library: one
   instance per page (`createSDL()`), fed by the browser adapters
-  (`@grb/platform-web/sdl-*`) or run without hooks under Node. See
+  (`@gemrb-js/platform-web/sdl-*`) or run without hooks under Node. See
   [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
 - **`PlatformServices`** (`core/Resources/contracts.js`): what upstream takes from the C
   library and the OS directly — the file seam, zlib, a clock.
@@ -132,18 +132,18 @@ only the native half as `services`:
 **The SDL driver (2026-11-28; the only driver since r2324).** The native half is GemRB's own driver:
 `plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
 that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
-supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
+supplies that object: `@gemrb-js/sdl` (`createSDL()`) implements the SDL2 subset the plugin
 uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer
 (`createSDLVideo(canvas, { backend: "pixi" })`) and a software renderer (Node, tests). The
 software one is the headless reference, pinned by `packages/sdl/test/sdl-render.test.js`;
 **no committed test compares the three renderers' output** — that needs a GL context, so it
 is a browser check, not a CI one. Hosts build the driver
-with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`).
+with `@gemrb-js/platform-web/sdl-video` (`createSDLVideo(canvas)`).
 With this path the platform boundary is the SDL API itself. See
 [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
 
 **Proxy contract (AGENTS.md rule 23).** On the SDL path, the driver code is GemRB's and is
-not edited for the web. `@grb/sdl` owns every input and output capability the driver
+not edited for the web. `@gemrb-js/sdl` owns every input and output capability the driver
 uses, and it emulates SDL2's semantics and data shapes, including the `SDL_Event` union.
 The browser adapters feed it: video, mouse, keyboard, clipboard, touch, gamepad and
 window state. A missing behaviour is fixed in the proxy, never in the driver.
@@ -156,20 +156,20 @@ host-written input path of their own, were retired in r2324
 
 `openAreaFilm(ref) → { read(moving) → { width, height, pixels } | null, close() } | null`: a repeating WBM film of an area. `read` gives each new
 picture once, as RGBA, and lets the film stand while `moving` is false. A host without a decoder leaves it out, and such water stays dry. The browser's is
-`@grb/platform-web/area-film`. See [map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1).
+`@gemrb-js/platform-web/area-film`. See [map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1).
 
 ### audio
 
 **SDL path (r1698, rule 23).** The audio boundary is SDL2 + SDL_mixer, as in GemRB. The
-host passes an `@grb/sdl` API object as `bootEngine({ audio })`, and the engine's
+host passes an `@gemrb-js/sdl` API object as `bootEngine({ audio })`, and the engine's
 `plugins/SDLAudio` (a literal port of `SDLAudio.cpp`, `ChannelManager.cpp`, `RingBuffer.h`)
-is the `AudioBackend` driver. `@grb/sdl` supplies the device (`SDL_OpenAudioDevice`,
+is the `AudioBackend` driver. `@gemrb-js/sdl` supplies the device (`SDL_OpenAudioDevice`,
 pull-driven), `SDL_AudioCVT` / `SDL_ConvertAudio`, `SDL_MixAudioFormat` and the `Mix_*`
 subset (channels, fades, loops, `Mix_SetPosition`, `Mix_HookMusic`). The platform provides
 only the "audio hardware" through `SDL.setAudioHost({ sampleRate, channels, open(spec, pull),
 close() })`:
 
-- Browser: `@grb/platform-web/sdl-audio` (`createSDLAudio()`) — a Web Audio context at
+- Browser: `@gemrb-js/platform-web/sdl-audio` (`createSDLAudio()`) — a Web Audio context at
   22050 Hz and a `ScriptProcessorNode` that pulls the device on the page thread (SDL2's
   Emscripten backend), the 25% host output gain, and `resume()` after a user gesture.
 - Node / tests: no host = SDL's dummy driver; `SDL.audioDevicePull(id, len)` drives it.
@@ -180,8 +180,8 @@ boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and 
 
 ### input
 
-Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM events into
-`@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
+Input is SDL's: the browser adapter `@gemrb-js/platform-web/sdl-input` turns DOM events into
+`@gemrb-js/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
 `plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does: the
 driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
 `plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
@@ -194,10 +194,10 @@ translation of the retired drivers (r2324) are gone.
 
 ### time
 
-`TimeService` (`createTimeService()` in `@grb/platform-web/time`): `now()` monotonic
+`TimeService` (`createTimeService()` in `@gemrb-js/platform-web/time`): `now()` monotonic
 milliseconds, `schedule(cb, ms)` / `cancel(id)`. The host drives the tick loop with it;
 tests drive the engine tick by tick instead. Inside the engine, time is SDL's
-(`SDL_GetTicks`, which `@grb/sdl` takes from an injectable `now`).
+(`SDL_GetTicks`, which `@gemrb-js/sdl` takes from an injectable `now`).
 
 ### pathfinding workers (optional)
 
@@ -211,10 +211,10 @@ supplies its own monotonic clock to the route solver. The scheduler owns
 priority, cancellation, expiration, and result publication.
 
 Node provides `createPathFinderWorker` from
-`@grb/platform-node/pathfinder-worker`. Browser hosts can call
-`pathFinderWorkerFactory(workerURL)` from `@grb/platform-web/pathfinder-worker`
+`@gemrb-js/platform-node/pathfinder-worker`. Browser hosts can call
+`pathFinderWorkerFactory(workerURL)` from `@gemrb-js/platform-web/pathfinder-worker`
 with the absolute or page-relative URL of a module bundle made from
-`@grb/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's
+`@gemrb-js/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's
 bundler emits one from that entry, which imports the same engine worker). Both sides use the
 same portable route solver.
 Call `scheduler.stop()` when the host tears down the game. A host without a

@@ -15,7 +15,7 @@ import {
 	parseGam,
 	resetCommonTables,
 	serializeGam,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import {
 	destroyInterface,
 	getNextScript,
@@ -25,11 +25,11 @@ import {
 	QuitFlags,
 	setNextScript,
 	setWorldMapNames,
-} from "@grb/engine/core/Interface.js";
-import { addLogWriter, removeLogWriter } from "@grb/engine/core/Logging/Logging.js";
-import { GAMVersion } from "@grb/engine/core/versions.js";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine/core/Interface.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/engine/core/Logging/Logging.js";
+import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { runCharGenScreen } from "./chargen-screen.js";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
 

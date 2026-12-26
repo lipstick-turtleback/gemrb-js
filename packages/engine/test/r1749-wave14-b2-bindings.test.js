@@ -74,8 +74,8 @@ test("r1749/S6-02: the 67 engine-facing aliases point at a boot seam, not at not
 });
 
 test("r1749/S5-03: the booted facade answers all 278 upstream names", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

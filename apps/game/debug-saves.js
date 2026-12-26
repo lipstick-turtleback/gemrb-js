@@ -4,12 +4,21 @@
 // The writer is the engine's own (SaveGameIterator.cpp:387–450) and a save made here is opened by
 // the ordinary load path, so a test that starts from one also tests saving and loading.
 
-import { BitOp, ControlStatus, GEM_OK, IE, IF, LOG_LEVEL, mainLogger, Point } from "@grb/engine";
-import { createEffect } from "@grb/engine/core/Effect.js";
-import { EffectQueue } from "@grb/engine/core/EffectQueue.js";
-import { applyEffect } from "@grb/engine/core/Interface.js";
-import { SLOT } from "@grb/engine/core/Inventory.js";
-import { IE_ANI } from "@grb/engine/core/Scriptable/Movable.js";
+import {
+	BitOp,
+	ControlStatus,
+	GEM_OK,
+	IE,
+	IF,
+	LOG_LEVEL,
+	mainLogger,
+	Point,
+} from "@gemrb-js/engine";
+import { createEffect } from "@gemrb-js/engine/core/Effect.js";
+import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
+import { applyEffect } from "@gemrb-js/engine/core/Interface.js";
+import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
+import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
 import { FIGHT_ID, randomFight } from "./random-fights.js";

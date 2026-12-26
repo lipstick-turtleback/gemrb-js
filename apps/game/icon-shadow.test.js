@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ButtonFlags, Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { ButtonFlags, Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
 import { createIconShadows, findShadow, plausible } from "./icon-shadow.js";
 import { contentName, installWindowArt } from "./window-art.js";
 

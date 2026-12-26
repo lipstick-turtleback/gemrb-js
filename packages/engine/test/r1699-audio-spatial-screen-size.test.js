@@ -9,7 +9,7 @@
 // silent while streamed music and the non-spatial dialog/GUI presets played.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { bootEngine } from "../src/boot.js";
 import { AudioPreset, AudioSettings, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";

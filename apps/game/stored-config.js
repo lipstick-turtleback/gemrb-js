@@ -3,7 +3,7 @@
 // the next start (Interface.cpp:432–447, 2384–2425); a page may not write into the game folder, so
 // the same text is kept in browser storage and handed to bootEngine as `config.iniText`.
 
-import { AUTOPAUSE, mainLogger, UNHARDCODED_SHARED } from "@grb/engine";
+import { AUTOPAUSE, mainLogger, UNHARDCODED_SHARED } from "@gemrb-js/engine";
 
 const CONFIG_KEY = "grb.config.ini";
 /** The key used before the whole file was kept: a JSON object with about 30 of the settings. */

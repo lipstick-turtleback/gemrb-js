@@ -255,8 +255,8 @@ test("row 11: a GUIW10 pane on the classic demo falls back to the GUIW08 backgro
 test("V12-7: the booted engine wires PSTOpcodes' core seams (no () => 0 fallbacks)", {
 	skip: process.env.GRB_TEST_EE === "1" ? false : "set GRB_TEST_EE=1 to boot the BG2:EE disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { Color } = await import("../src/core/RGBAColor.js");
 	const GAME = decodeURIComponent(

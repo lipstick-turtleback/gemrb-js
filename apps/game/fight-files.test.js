@@ -2,7 +2,7 @@
 // Effects and sounds of a fight read in idle time (docs/engine/mechanics/presentation/rendering.md § First blows).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SClassID } from "@grb/engine";
+import { SClassID } from "@gemrb-js/engine";
 import { createFightFiles, talkFiles } from "./fight-files.js";
 
 const { IE_BAM_CLASS_ID: BAM, IE_VVC_CLASS_ID: VVC, IE_WAV_CLASS_ID: WAV } = SClassID;

@@ -23,14 +23,14 @@ import {
 	extToType,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { UAW } from "../src/includes/ie_action.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
 async function openBar() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);
@@ -208,7 +208,7 @@ test("the extra action levels build a spell row and publish Type", async () => {
 
 test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache updates", async () => {
 	const { openAbilitiesWindow } = await import("../src/GUIScripts/InventoryCommon.js");
-	const { Button, ButtonState } = await import("@grb/engine");
+	const { Button, ButtonState } = await import("@gemrb-js/engine");
 	const controls = new Map();
 	const make = (id) => {
 		const control = new Button({ x: 0, y: 0, w: 1, h: 1 });
@@ -265,8 +265,8 @@ test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache u
 	};
 	openAbilitiesWindow(svc, pc, { ItemResRef: "SW1H01", Header: 0 }, 1);
 	// Pick ability #2, then Done (control 7).
-	controls.get(2).performAction((await import("@grb/engine")).ControlAction.Click);
-	controls.get(7).performAction((await import("@grb/engine")).ControlAction.Click);
+	controls.get(2).performAction((await import("@gemrb-js/engine")).ControlAction.Click);
+	controls.get(7).performAction((await import("@gemrb-js/engine")).ControlAction.Click);
 	assert.equal(closed, true, "Done closes the dialog");
 	// SetupQuickItemSlot (GUIScript.cpp:10914–10917) updates the header, slot, then cache.
 	assert.deepEqual(writes, [["setEquipped", 0, 1], ["quickSlot", 0, 1, 1], ["cacheAllWeaponInfo"]]);

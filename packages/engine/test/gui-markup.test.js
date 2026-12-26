@@ -11,7 +11,7 @@ import {
 	parseColor,
 	TextArea,
 	TextAreaFlags,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
 import { Region } from "../src/core/Region.js";

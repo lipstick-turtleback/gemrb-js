@@ -14,7 +14,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindMessageWindow, createWindowFromChu, extToType, parseChu } from "@grb/engine";
+import { bindMessageWindow, createWindowFromChu, extToType, parseChu } from "@gemrb-js/engine";
 import { RES } from "../src/GUIScripts/ieRestype.js";
 import { viewSetBackground } from "../src/plugins/GUIScript/GUIScript.js";
 
@@ -28,8 +28,8 @@ const GAME = decodeURIComponent(
 const BG = { small: "guwbtp29", medium: "guiwdmb9", large: "guwbtp39" };
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	return bootEngine({

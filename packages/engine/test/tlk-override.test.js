@@ -2,8 +2,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { bootEngine } from "../src/boot.js";
 import { BinaryFormatError } from "../src/core/errors.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";

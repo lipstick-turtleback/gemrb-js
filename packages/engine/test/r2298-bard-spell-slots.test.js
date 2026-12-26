@@ -59,8 +59,8 @@ const GAME = decodeURIComponent(
 );
 
 test("a created BG2:EE bard gets MXSPLBRD's slots for its level", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/index.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

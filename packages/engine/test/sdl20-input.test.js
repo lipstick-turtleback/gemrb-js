@@ -1,10 +1,10 @@
 // SDLVideoDriver::ProcessEvent (SDLVideo.cpp:149–258) + SDL20VideoDriver::ProcessEvent
-// (SDL20Video.cpp:829–1018): SDL events queued on the @grb/sdl API become EventMgr
+// (SDL20Video.cpp:829–1018): SDL events queued on the @gemrb-js/sdl API become EventMgr
 // events through PollEvents, exactly as libSDL2 input does upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { EventType, GEM_KEY, GEM_MB, GEM_MOD, gemFunctionX } from "../src/core/GUI/EventMgr.js";
 import { ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { setMouseScrollSpeed, setUpdateScripts } from "../src/core/Interface.js";

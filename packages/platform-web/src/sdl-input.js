@@ -1,6 +1,6 @@
 // Browser input → SDL events, the job SDL's own video backend does for a native window
 // (SDL_cocoaevents.m / SDL_x11events.c / SDL_emscriptenevents.c): host keyboard, mouse,
-// wheel and window enter/leave become SDL_Event objects in @grb/sdl's queue, and
+// wheel and window enter/leave become SDL_Event objects in @gemrb-js/sdl's queue, and
 // SDL_GetModState follows the host modifier keys. GemRB's SDLVideoDriver::PollEvents →
 // ProcessEvent (engine plugins/SDLVideo) turns them into EventMgr events, exactly as
 // upstream does with libSDL2.
@@ -27,7 +27,7 @@
 // - the clipboard: a browser reveals clipboard text only in the paste event that FOLLOWS
 //   the Ctrl+V keydown, while GemRB reads SDL_GetClipboardText ON that keydown
 //   (SDL20Video.cpp:1015–1027). So the Ctrl+V keydown is held until its paste event has
-//   filled @grb/sdl's clipboard mirror (or the task ends without one), then delivered:
+//   filled @gemrb-js/sdl's clipboard mirror (or the task ends without one), then delivered:
 //   the driver's own paste branch runs, as on desktop SDL. Host deviation (macOS):
 //   GemRB only tests KMOD_CTRL, but a Mac browser fires paste for Cmd+V, never for
 //   Ctrl+V — so there Cmd+V is delivered as that same Ctrl+V keydown (GUI bits → LCTRL)
@@ -37,7 +37,7 @@
 //   SDL_SendMouseWheel (a trackpad's many small deltas no longer each scroll a notch);
 // - only DOM buttons 0–2 exist (Emscripten_HandleMouseButton ignores the others);
 // - touch is SDL touch (Emscripten_HandleTouch): device 1, finger = pointer id, x/y
-//   normalized to the canvas, pressure 1. @grb/sdl's SDL_SendTouch then emulates the
+//   normalized to the canvas, pressure 1. @gemrb-js/sdl's SDL_SendTouch then emulates the
 //   first finger as a mouse with which = SDL_TOUCH_MOUSEID (GemRB drops those and reads
 //   the fingers, SDL20Video.cpp:986). The browser's own compatibility mouse events for a
 //   touch are cancelled, as the Emscripten backend cancels them.

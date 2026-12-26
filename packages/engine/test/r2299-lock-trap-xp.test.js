@@ -16,8 +16,8 @@ const GAME = decodeURIComponent(
 test("picking a door lock and disarming a container trap share the XPBONUS reward", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine, IE, Point } = await import("../src/index.js");
 	const errors = [];
 	const quiet = () => {};

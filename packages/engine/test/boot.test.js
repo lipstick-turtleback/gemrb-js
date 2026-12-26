@@ -14,7 +14,7 @@ import {
 	ScriptableType,
 	ScriptRuntime,
 	TYPE_BY_EXT,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import {
 	bootEngine,
 	createGameDataServices,
@@ -1094,8 +1094,8 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1123,8 +1123,8 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 test("boot installs BALDUR as the global script and the game loop executes its authored response", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const warnings = [];
 	const eng = await bootEngine({
@@ -1162,8 +1162,8 @@ test("boot installs BALDUR as the global script and the game loop executes its a
 test("new campaign loads the demo GAM roster before entering AR0602", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1193,8 +1193,8 @@ test("new campaign loads the demo GAM roster before entering AR0602", {
 test("campaign loading rejects missing or invalid required resources before changing world state", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1230,8 +1230,8 @@ test("campaign loading rejects missing or invalid required resources before chan
 test("bootEngine loads a real area with actors (AR0601)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1296,8 +1296,8 @@ test("bootEngine loads a real area with actors (AR0601)", {
 test("AR0603 loads its authored CRE records and initializes their area links", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1333,8 +1333,8 @@ test("AR0603 loads its authored CRE records and initializes their area links", {
 test("createPartyMember spawns a controllable PC with a derived walk speed (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1370,8 +1370,8 @@ test("createPartyMember spawns a controllable PC with a derived walk speed (real
 test("loadCampaignTemplate loads the WMP worldmap (Interface::LoadGame)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1398,8 +1398,8 @@ test("loadCampaignTemplate loads the WMP worldmap (Interface::LoadGame)", {
 test("script runtime drives the ported GameControl (LockScroll, MoveViewPoint, Formation, zoom)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1438,8 +1438,8 @@ test("script runtime drives the ported GameControl (LockScroll, MoveViewPoint, F
 test("script runtime exposes the Interface seams (worldmap, calendar, roll, applySpell)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1482,8 +1482,8 @@ test("script runtime exposes the Interface seams (worldmap, calendar, roll, appl
 test("slot layout comes from slottype.2da; inventory moves follow slot type, usability and hand rules", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1535,8 +1535,8 @@ test("slot layout comes from slottype.2da; inventory moves follow slot type, usa
 test("memorize / unmemorize respect the slot count of the spell level", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1567,8 +1567,8 @@ test("memorize / unmemorize respect the slot count of the spell level", {
 test("store session: buy, sell, identify, rooms and rollback against a real store", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1602,8 +1602,8 @@ test("store session: buy, sell, identify, rooms and rollback against a real stor
 test("combat details report: AC/to-hit breakdown and weapon damage range", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1641,8 +1641,8 @@ test("combat details report: AC/to-hit breakdown and weapon damage range", {
 test("pause freezes scripts (soft pause refused in cutscenes) and formations select presets", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1671,8 +1671,8 @@ test("pause freezes scripts (soft pause refused in cutscenes) and formations sel
 test("moving part of a stack splits it; the rest stays and a refused split restores the stack", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1704,8 +1704,8 @@ test("moving part of a stack splits it; the rest stays and a refused split resto
 test("stopParty clears queued actions of the selected PCs but not during cutscenes", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1729,10 +1729,10 @@ test("stopParty clears queued actions of the selected PCs but not during cutscen
 test("restParty reports a reason when resting is refused and rests when allowed", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
-	const { composeAreaView } = await import("@grb/engine");
+	const { composeAreaView } = await import("@gemrb-js/engine");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -1763,8 +1763,8 @@ test("restParty reports a reason when resting is refused and rests when allowed"
 test("levelUp applies the levels the XP allows: HP for gained levels, refuses without XP", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { getNextLevelExp } = await import("../src/core/CharGen.js");
 	const eng = await bootEngine({
@@ -1798,8 +1798,8 @@ test("levelUp applies the levels the XP allows: HP for gained levels, refuses wi
 test("THAC0 and saves read the table column for the level (level 1 = first column, not the second)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -1819,8 +1819,8 @@ test("THAC0 and saves read the table column for the level (level 1 = first colum
 test("multiclass level-up splits XP and HP across the classes and levels each class independently", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { getNextLevelExp } = await import("../src/core/CharGen.js");
 	const eng = await bootEngine({
@@ -1853,8 +1853,8 @@ test("multiclass level-up splits XP and HP across the classes and levels each cl
 test("dual-classed level-up advances only the new class with the full XP and gives no HP until it passes the old class", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { getNextLevelExp } = await import("../src/core/CharGen.js");
 	const eng = await bootEngine({
@@ -1889,8 +1889,8 @@ test("dual-classed level-up advances only the new class with the full XP and giv
 test("dual-classing moves the old class to the inactive level and starts the new class at level 1", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

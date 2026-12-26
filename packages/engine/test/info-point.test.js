@@ -433,8 +433,8 @@ test("mounts the original BG2 demo ARE regions as direct engine scriptables", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const { scheduler } = await createGameSources(new NodeFilesystem(gamePath), { gamePath });
 	const bytes = await scheduler.getBytes("AR0601", TYPE_BY_EXT.are);

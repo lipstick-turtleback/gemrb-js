@@ -19,7 +19,7 @@
 // `planSaveImport` accepts that layout, the same layout without the leading `save/`, and a
 // ZIP of a slot's *contents* (flat file names at the root).
 
-import { packZip, unpackZip } from "@grb/platform-web/zip";
+import { packZip, unpackZip } from "@gemrb-js/platform-web/zip";
 
 /** Marker in `debug-export.json`; a bundle without it is still importable. */
 export const BUNDLE_FORMAT = "grb-debug-save";

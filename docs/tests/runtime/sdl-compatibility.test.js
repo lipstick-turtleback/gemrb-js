@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // docs/engine/mechanics/runtime/sdl-compatibility.md — rule 23's two checkable claims:
-// "@grb/sdl supplies every input and output capability the driver calls" (a closure over the
+// "@gemrb-js/sdl supplies every input and output capability the driver calls" (a closure over the
 // ported driver's own source, not over a hand-kept list) and "createSDL() without hooks keeps
 // Node runs working" (SDL's dummy driver: no window host, no audio host, no logger).
 // The proxy's own error/log/union laws are already pinned under packages/sdl/test.

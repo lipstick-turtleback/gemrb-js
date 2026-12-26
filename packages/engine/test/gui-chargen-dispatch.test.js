@@ -12,9 +12,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import {
+	bootEngine,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	WindowManager,
+} from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { bootEngine } from "@gemrb-js/engine";
 import { enterGame } from "../../packages/engine/src/GUIScripts/pst/Game.js";
 import { resetPstMessageWindow } from "../../packages/engine/src/GUIScripts/pst/MessageWindow.js";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
@@ -29,8 +29,8 @@ test("PSTEE-26: the host keeps the HUD pst/MessageWindow.OnLoad laid out", {
 		(process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`)) &&
 		"needs GRB_TEST_EE=1 and the PST:EE install",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

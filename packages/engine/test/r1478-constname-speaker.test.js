@@ -138,8 +138,8 @@ const skip =
 
 test("a booted engine has no arg-dropping displayConstantString(Name) seam", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({

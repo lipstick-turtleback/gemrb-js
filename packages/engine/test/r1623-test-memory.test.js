@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync } from "node:zlib";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { bootEngine } from "../src/boot.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";

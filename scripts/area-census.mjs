@@ -13,9 +13,9 @@
 // fields, so it is the slow pass and stays opt-in).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { bootEngine } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { bootEngine } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { TYPE_BY_EXT } from "../packages/engine/src/core/Resources/resource-types.js";
 import {
 	AREA_TYPE,

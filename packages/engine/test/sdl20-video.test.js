@@ -1,10 +1,10 @@
 // SDL20VideoDriver (plugins/SDLVideo/SDL20Video.cpp, non-GL branch) + SDLVideoDriver
 // (SDLVideo.cpp) + SDLTextureSprite2D (SDLSurfaceSprite2D.cpp), driven headlessly over
-// @grb/sdl's software renderer: the mechanical port must produce upstream's pixels.
+// @gemrb-js/sdl's software renderer: the mechanical port must produce upstream's pixels.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";

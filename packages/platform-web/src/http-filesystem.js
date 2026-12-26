@@ -12,7 +12,7 @@
 // travel as an x-user-defined string (each char's low byte is one byte). Reads go through the
 // shared block cache (block-cache.js): one request per 1 MiB block of an original file.
 
-import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
+import { normalizeGamePath, splitGamePath } from "@gemrb-js/engine/core/Resources/game-path.js";
 import { blockCache } from "./block-cache.js";
 
 const inWorker =
@@ -86,7 +86,7 @@ class HttpSyncFile {
 }
 
 /**
- * @implements {import("@grb/engine").GameFilesystem}
+ * @implements {import("@gemrb-js/engine").GameFilesystem}
  */
 export class HttpFilesystem {
 	/** @param {string} baseUrl e.g. "/game" (same-origin) or an absolute URL */
@@ -150,7 +150,7 @@ export class HttpFilesystem {
 
 	/**
 	 * @param {string} relPosix
-	 * @returns {Promise<import("@grb/engine").RandomAccessFile>}
+	 * @returns {Promise<import("@gemrb-js/engine").RandomAccessFile>}
 	 */
 	async open(relPosix) {
 		// Large files (BIFs, 100+ MB): ranged reads instead of holding the whole archive.

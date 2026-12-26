@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { GameData } from "../../../packages/engine/src/core/GameData.js";
 import { GFFlags } from "../../../packages/engine/src/core/globals.js";
 import { Table } from "../../../packages/engine/src/core/Table.js";

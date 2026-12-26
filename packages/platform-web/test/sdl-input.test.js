@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { createSDLInput, wheelSteps } from "../src/sdl-input.js";
 
 test("wheel deltas scale like SDL's web backend: 100 px / 3 lines a step, page = 80", () => {

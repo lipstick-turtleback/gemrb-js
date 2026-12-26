@@ -15,8 +15,8 @@ test("BehindWall: wall geometry loads and occlusion query runs", { skip }, async
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
 	const { parseWed } = await import("../src/plugins/WEDImporter/WEDImporter.js");
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},

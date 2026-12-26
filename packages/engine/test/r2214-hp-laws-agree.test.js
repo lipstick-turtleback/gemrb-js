@@ -25,8 +25,8 @@ const GAME = decodeURIComponent(
 );
 
 test("the GUI and facade HP paths agree on retail data", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const { seedInstance } = await import("../src/core/RNG.js");

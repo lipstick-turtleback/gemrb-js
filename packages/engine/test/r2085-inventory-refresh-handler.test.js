@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { onDropItemToPC, setInventoryRefreshHandler } from "@grb/engine";
+import { onDropItemToPC, setInventoryRefreshHandler } from "@gemrb-js/engine";
 
 /** The smallest service bag OnDropItemToPC reads (InventoryCommon.py:161–171). */
 function facade({ partySize = 1 } = {}) {

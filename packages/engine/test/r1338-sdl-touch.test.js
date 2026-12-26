@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createSDL, makeSDLEvent } from "@grb/sdl";
+import { createSDL, makeSDLEvent } from "@gemrb-js/sdl";
 import { EventMgr, EventType, fingerState } from "../src/core/GUI/EventMgr.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 import { GetModState } from "../src/plugins/SDLVideo/SDLVideo.js";

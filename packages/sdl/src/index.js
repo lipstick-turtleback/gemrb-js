@@ -1,4 +1,4 @@
-// @grb/sdl — the SDL2 API subset GemRB's plugins/SDLVideo calls, in JavaScript, so the
+// @gemrb-js/sdl — the SDL2 API subset GemRB's plugins/SDLVideo calls, in JavaScript, so the
 // driver ports 1:1 into packages/engine/src/plugins/SDLVideo: the engine is handed one
 // `SDL` namespace object (createSDL) the same way GemRB links libSDL2, and calls
 // SDL_CreateTexture / SDL_RenderCopyEx / SDL_ComposeCustomBlendMode … verbatim.

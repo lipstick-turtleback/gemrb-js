@@ -1,7 +1,7 @@
 // The shadows of items and of the figure in the inventory (owner request 2026-12-25; docs/engine/mechanics/presentation/
 // rendering.md § Soft shadows). They are a part of the pictures: black, solid or half transparent, with stepped edges.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { PixelFormat, Region } from "@grb/engine";
+import { PixelFormat, Region } from "@gemrb-js/engine";
 import { toRGBA } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createPicturePool } from "./picture-cache.js";

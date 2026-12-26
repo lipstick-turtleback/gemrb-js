@@ -325,10 +325,10 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-			"@grb/engine"
+			"@gemrb-js/engine"
 		);
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -510,12 +510,12 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-			"@grb/engine"
+			"@gemrb-js/engine"
 		);
 		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
 		const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -638,13 +638,13 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-			"@grb/engine"
+			"@gemrb-js/engine"
 		);
 		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
 		const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
 		const { IE_SPELL_TYPE_PRIEST } = await import("../src/core/Spellbook.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
@@ -723,12 +723,12 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
 	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-		"@grb/engine"
+		"@gemrb-js/engine"
 	);
 	const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
 	const { IE_SPELL_TYPE_WIZARD, LSR_OK } = await import("../src/core/Spellbook.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);
@@ -1022,10 +1022,10 @@ test("every level-up of a session deletes the Character Generation title", {
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
-		"@grb/engine"
+		"@gemrb-js/engine"
 	);
 	resetCommonTables();
 	t.after(resetCommonTables);

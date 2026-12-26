@@ -16,7 +16,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { bootEngine } from "@gemrb-js/engine";
 import { BitOp } from "../src/core/globals.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 

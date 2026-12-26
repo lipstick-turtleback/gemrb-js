@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { bootEngine } from "../src/boot.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";

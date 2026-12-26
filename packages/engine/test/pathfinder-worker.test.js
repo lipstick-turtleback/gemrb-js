@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
+import { createPathFinderWorker as createNodeWorker } from "@gemrb-js/platform-node/pathfinder-worker";
 import { PF } from "../src/core/PathFinder.js";
 import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";

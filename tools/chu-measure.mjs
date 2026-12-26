@@ -2,7 +2,7 @@
 // Measure every element of a window as it is drawn: text that does not fit, elements that leave
 // the window, buttons whose picture and frame differ, and buttons that cover each other. It reads
 // the engine's own drawing (Font::Print returns how many letters it placed), so nothing is guessed.
-import { Button, Font, Label, Point } from "@grb/engine";
+import { Button, Font, Label, Point } from "@gemrb-js/engine";
 
 /**
  * Watch the engine's classes and return the measuring function. It stands on its own, so that the

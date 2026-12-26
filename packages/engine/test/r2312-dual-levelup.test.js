@@ -2,7 +2,13 @@
 // LevelUp.py:244–256, LUCommon.py:352–356, LUProfsSelection.py:176–241.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
+import {
+	bootEngine,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	WindowManager,
+} from "@gemrb-js/engine";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -18,8 +24,8 @@ for (const [install, flag] of [
 	test(`Dual level-up and kit limits in ${install}`, {
 		skip: process.env[flag] !== "1",
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

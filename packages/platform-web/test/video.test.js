@@ -279,7 +279,7 @@ test("the browser movie player is a MoviePlayer: IsPlaying tracks playback (Movi
 		new AbortController().signal,
 		() => 50,
 	)("INTRO");
-	const { MoviePlayer } = await import("@grb/engine");
+	const { MoviePlayer } = await import("@gemrb-js/engine");
 	assert.ok(player instanceof MoviePlayer, "the codec seam is the ported class, not a bare object");
 	assert.equal(player.isPlayingNow(), false); // MoviePlayer.h:68
 	const playback = player.play();

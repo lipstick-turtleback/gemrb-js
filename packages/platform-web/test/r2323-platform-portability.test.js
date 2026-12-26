@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync } from "node:zlib"; // fixtures and the Node reference only
 
-import { nodeCompression } from "@grb/platform-node/compression";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { adler32, webCompression } from "../src/compression.js";
 
 const enc = (s) => new TextEncoder().encode(s);

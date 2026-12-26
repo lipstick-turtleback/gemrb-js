@@ -5,7 +5,7 @@
 // read from the resource cache), so effects/spells/creatures resolve even though nothing preloaded them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { mainLogger } from "@grb/engine";
+import { mainLogger } from "@gemrb-js/engine";
 
 /** @type {Array<{ group: string, label: string, action: string }>} {x}/{y} = a point beside the actor. */
 export const LAB_PRESETS = [

@@ -2,7 +2,7 @@
 // Ground targeting and inventory lookup on the classic BG2 demo.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "@grb/engine";
+import { Point } from "@gemrb-js/engine";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
 import { getOrient } from "../src/core/Orientation.js";
 import { bootItemArena, ENABLED } from "./helpers/boot-item-arena.js";

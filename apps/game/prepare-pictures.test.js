@@ -2,7 +2,7 @@
 // "Prepare pictures" on the title page (docs/engine/mechanics/presentation/rendering.md § Prepared before the game).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
+import { Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
 import { createFineFrames } from "./fine-frames.js";
 import { asShown, shareOf, summary, timeLeft } from "./prepare-dialog.js";
 import { createAsk } from "./prepare-game.js";

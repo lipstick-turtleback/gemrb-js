@@ -2,7 +2,7 @@
 // (the parsed tree the ported DialogHandler will walk). ?game=/game.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { createTlkStringCache, extToType, parseDlg, TLKImporter } from "@grb/engine";
+import { createTlkStringCache, extToType, parseDlg, TLKImporter } from "@gemrb-js/engine";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { mountGame } from "./common.js";

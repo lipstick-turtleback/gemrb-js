@@ -64,8 +64,8 @@ function makeRoot(t) {
 }
 
 async function bootEE(root, errors) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -121,7 +121,7 @@ test("r2136 EE: a save carries PORTRTn.bmp when a video driver exists (the brows
 
 	// what was written is the portrait, at its own size (the oracle keeps the true size, :426–431)
 	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const imp = new BMPImporter({ compression: nodeCompression });
 	assert.ok(
 		imp.import({ name: "PORTRT0", bytes: new Uint8Array(readFileSync(join(slotPath, written))) }),

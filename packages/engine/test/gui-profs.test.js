@@ -9,9 +9,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} proficiency allocation spends/refunds points and saves`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { bootEngine, setupProfsSelection } = await import("@grb/engine");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine, setupProfsSelection } = await import("@gemrb-js/engine");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

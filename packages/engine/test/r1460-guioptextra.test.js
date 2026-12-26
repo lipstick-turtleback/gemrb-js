@@ -38,7 +38,7 @@ import {
 	Table,
 	UNHARDCODED_SHARED,
 	Window,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 /** A font stub with the metrics seam the TextContainer layout calls (lesson 24,
  * r1208; same shape as gui-textedit.test.js): 6px per character, and every

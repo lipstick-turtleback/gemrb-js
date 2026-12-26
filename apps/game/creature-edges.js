@@ -15,8 +15,8 @@ import {
 	PixelFormat,
 	Region,
 	Sprite2D,
-} from "@grb/engine";
-import { COPY_STYLE } from "@grb/sdl/webgl";
+} from "@gemrb-js/engine";
+import { COPY_STYLE } from "@gemrb-js/sdl/webgl";
 import { installButtonOutline } from "./button-outline.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { blitInk, ITEM_LINE, lineOfIcon, SPELL_LINE } from "./icon-line.js";

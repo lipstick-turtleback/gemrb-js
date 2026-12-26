@@ -12,8 +12,8 @@ test("parseChu: GUIINV/GUIMG/GUIPR windows + controls", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseChu } = await import("../src/plugins/CHUImporter/CHUImporter.js");
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},

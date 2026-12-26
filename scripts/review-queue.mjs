@@ -3,7 +3,7 @@
 // ranked by how often real game scripts (compiled BCS in the key) use them.
 // node scripts/review-queue.mjs [gameRoot] [top=40]
 import { readFileSync } from "node:fs";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	decryptIfEncrypted,
 	openBifArchive,

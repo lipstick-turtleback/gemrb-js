@@ -15,7 +15,7 @@
 // reports is injected (`log`, `setStatus`), so the whole flow is pinned headlessly in
 // `debug-save-transfer.test.js`.
 
-import { GEM_OK, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { GEM_OK, LOG_LEVEL, mainLogger } from "@gemrb-js/engine";
 import { buildSaveBundle, planSaveImport, readSaveBundle } from "./save-bundle.js";
 
 /** A ZIP the browser can hand to the OS "save as" dialog or to the download shelf. */

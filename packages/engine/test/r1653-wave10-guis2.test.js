@@ -31,7 +31,7 @@ import {
 	WindowFlags,
 	WindowManager,
 	WindowPosition,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { SLOT } from "../src/core/Inventory.js";
 import { Table } from "../src/core/Table.js";
 import {
@@ -59,9 +59,9 @@ const quiet = {
 test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { bootEngine } = await import("@grb/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { bootEngine } = await import("@gemrb-js/engine");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

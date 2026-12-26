@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { Session } from "node:inspector/promises";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { GemPolygon } from "../src/core/Polygon.js";
 import { Point, Region, Size } from "../src/core/Region.js";
 import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";

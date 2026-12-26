@@ -79,8 +79,8 @@ test("the BG2:EE install ships no fonts.2da; the engine's table is GemRB's unhar
 test("a BG2:EE boot resolves the table into BAM fonts with the authored BACKGRND and the ini defaults", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../../../packages/engine/src/boot.js");
 	const { getButtonFont, getFont, getTextFont } = await import(
 		"../../../packages/engine/src/core/Interface.js"

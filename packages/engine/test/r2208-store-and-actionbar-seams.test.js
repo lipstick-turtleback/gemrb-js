@@ -22,8 +22,8 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: ()
 
 async function bootEE() {
 	const { bootEngine } = await import("../src/boot.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const GAME = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

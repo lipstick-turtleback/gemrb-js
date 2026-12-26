@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BlitFlags, Color, GameControl, GemPolygon, Point, Region } from "@grb/engine";
+import { BlitFlags, Color, GameControl, GemPolygon, Point, Region } from "@gemrb-js/engine";
 import { arc, inside, installFineShapes, outline } from "./fine-shapes.js";
 
 const box = (xy) => {

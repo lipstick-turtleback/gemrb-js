@@ -21,7 +21,7 @@ const GAME = decodeURIComponent(
 );
 
 async function engineLuaText() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const fs = new NodeFilesystem(GAME);
 	if (!fs.existsSync("engine.lua")) return null;
 	const file = fs.openSync("engine.lua");
@@ -60,7 +60,7 @@ const CONFIG = Object.freeze({
 test("the home arm mounts the five profile sources named by the install's engine.lua", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const text = await engineLuaText();
 	assert.ok(text, "the EE install carries an engine.lua (:226–229)");
 	const profileName = readEngineName(text);
@@ -135,7 +135,7 @@ test("the home arm mounts the five profile sources named by the install's engine
 test("without a profile folder nothing mounts and GameProfile stays unset (:252)", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const text = await engineLuaText();
 	const profileRoot = mkdtempSync(join(tmpdir(), "grb-uprofile-empty-"));
 	t.after(() => rmSync(profileRoot, { recursive: true, force: true }));

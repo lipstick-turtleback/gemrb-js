@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keyIndexView } from "@grb/engine/core/Resources/game-sources.js";
+import { keyIndexView } from "@gemrb-js/engine/core/Resources/game-sources.js";
 import { listAreaRefs } from "./area-list.js";
 
 const entry = (resRef, type) => ({ resRef, type });

@@ -104,7 +104,7 @@ test("r1520: the spellbook icon's last character becomes 'c' with SpellBookIconH
 test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
 	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
 	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");

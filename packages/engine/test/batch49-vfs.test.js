@@ -1,6 +1,6 @@
 // Batch 49 VFS path helpers (round 425, partial): PathAppend/PathJoin/
 // PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath. The filesystem
-// operations are the platform seam (@grb/platform-* adapters).
+// operations are the platform seam (@gemrb-js/platform-* adapters).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

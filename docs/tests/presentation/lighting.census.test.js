@@ -15,8 +15,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { AREA_TYPE } from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
 import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
 import {

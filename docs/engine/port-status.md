@@ -124,8 +124,8 @@ Every upstream method name of the class-based partial files, resolved against th
 
 ### Effect-queue opcode census (live)
 
-- **Faithful engine** (`@grb/engine`): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
-- **Legacy sim:** retired — superseded by the faithful `@grb/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.
+- **Faithful engine** (`@gemrb-js/engine`): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
+- **Legacy sim:** retired — superseded by the faithful `@gemrb-js/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.
 
 Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).
 
@@ -353,7 +353,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 6 | `core/Scriptable/Actor.cpp` | 119 | 11,904 | 99% | 2 | Bulk mechanical translation complete (r1604's own note: 'ALL methods now have bodies … unverified'). Not… |
 | 7 | `core/GameScript/GameScript.h` | 116 | 1,456 | 92% | 4 | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS… |
 | 8 | `core/GameData.h` | 114 | 271 | 58% | 1 | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36… |
-| 9 | `plugins/SDLVideo/SDL20Video.cpp` | 112 | 1,121 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +… |
+| 9 | `plugins/SDLVideo/SDL20Video.cpp` | 112 | 1,121 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software +… |
 | 10 | `core/GUI/GameControl.h` | 104 | 259 | 60% | 7 | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +… |
 | 11 | `core/Projectile.h` | 92 | 458 | 80% | 6 | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +… |
 | 12 | `core/PathFinder.h` | 91 | 455 | 80% | 8 | PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into… |
@@ -361,7 +361,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 14 | `core/System/VFS.h` | 86 | 192 | 55% | 8 | COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator,… |
 | 15 | `core/Game.h` | 61 | 507 | 88% | 5 | COMPLETE on the engine side: all inline accessors ported (GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/… |
 | 16 | `core/EffectQueue.h` | 50 | 387 | 87% | 1 | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved… |
-| 17 | `plugins/SDLVideo/SDLVideo.cpp` | 50 | 498 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +… |
+| 17 | `plugins/SDLVideo/SDLVideo.cpp` | 50 | 498 | 90% | 7 | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software +… |
 | 18 | `core/Interface.cpp` | 43 | 4,291 | 99% | 5 | Central hub implementations distributed across engine modules: HasFeature (GFFlags),… |
 | 19 | `core/Spellbook.h` | 37 | 249 | 85% | 1 | data structures + constants + page/slot bookkeeping + resref & spellid queries +… |
 | 20 | `core/Map.cpp` | 35 | 3,517 | 99% | 5 | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +… |
@@ -370,7 +370,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 450 source→target mappings: 325 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
-> 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
+> 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@gemrb-js/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ### Open verification findings
 

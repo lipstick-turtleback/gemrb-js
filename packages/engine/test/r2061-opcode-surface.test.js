@@ -62,8 +62,8 @@ test("every effects.ids symbol in a real BG2:EE install resolves to a handler", 
 	// the registry cannot resolve — the effect then does nothing at all (EffectQueue::ApplyEffect
 	// looks the handler up by name).
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const quiet = {
 		warning() {},
 		debug() {},

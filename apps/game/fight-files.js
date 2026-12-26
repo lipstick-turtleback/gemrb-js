@@ -3,7 +3,7 @@
 // Pictures go to the engine's store of them, where the first use looks. Of sounds only the bytes are read, into the
 // page's bounded read cache: the engine keeps 40 sounds at a time, and these would push out what is playing.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { DAMAGE, IE, resolveSpellNameFromNumber, SClassID } from "@grb/engine";
+import { DAMAGE, IE, resolveSpellNameFromNumber, SClassID } from "@gemrb-js/engine";
 
 /** Effects that show a picture or play a sound, by their numbers in BG2:EE: PlaySound, VisualSpellHit, PlayVisualEffect. */
 const SOUND = 174;

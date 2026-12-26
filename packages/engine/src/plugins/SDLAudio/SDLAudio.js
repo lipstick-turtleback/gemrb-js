@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // Literal port of plugins/SDLAudio/SDLAudio.{h,cpp} (r1698) against an injected SDL +
-// SDL_mixer API (`@grb/sdl`), the way upstream links libSDL2 and libSDL2_mixer (AGENTS.md
+// SDL_mixer API (`@gemrb-js/sdl`), the way upstream links libSDL2 and libSDL2_mixer (AGENTS.md
 // rule 23). Every channel, fade, loop, volume, position and stream decision is made here
 // or in SDL_mixer, as upstream does.
 //
@@ -483,7 +483,7 @@ export class SDLAudioBackend extends AudioBackend {
 	/** @type {EchoBus | null} Port addition (ECHO-1) */
 	static echo = null;
 
-	/** @param {any} sdl the SDL + SDL_mixer API (`@grb/sdl` createSDL) */
+	/** @param {any} sdl the SDL + SDL_mixer API (`@gemrb-js/sdl` createSDL) */
 	constructor(sdl) {
 		super();
 		SDL = sdl;

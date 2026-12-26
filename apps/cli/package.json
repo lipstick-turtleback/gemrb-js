@@ -1,5 +1,5 @@
 {
-	"name": "@grb/cli",
+	"name": "@gemrb-js/cli",
 	"version": "1.0.0",
 	"description": "GemRB.js developer CLI (inspect)",
 	"type": "module",
@@ -8,8 +8,8 @@
 		"grb": "./index.js"
 	},
 	"dependencies": {
-		"@grb/engine": "*",
-		"@grb/platform-node": "*",
-		"@grb/sdl": "*"
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/sdl": "*"
 	}
 }

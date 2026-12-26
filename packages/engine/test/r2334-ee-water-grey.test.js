@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { Animation } from "../src/core/Animation.js";
 import { Point, Region, Size } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";

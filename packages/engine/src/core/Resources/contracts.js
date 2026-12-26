@@ -92,7 +92,7 @@
  * @typedef {Object} PlatformServices
  * What a host supplies besides the SDL library: the file seam, zlib and a clock.
  * Drawing, sound and input are GemRB's own SDL drivers (`plugins/SDLVideo`,
- * `plugins/SDLAudio`) over the injected SDL2 API (`@grb/sdl`), so they are not listed
+ * `plugins/SDLAudio`) over the injected SDL2 API (`@gemrb-js/sdl`), so they are not listed
  * here. See docs/engine/platform-interface.md.
  * @property {GameFilesystem} filesystem
  * @property {CompressionService} compression

@@ -292,11 +292,11 @@ for (const [edition, install, env] of [
 			extToType,
 			openRaceWindow: publicOpen,
 			parseChu,
-		} = await import("@grb/engine");
+		} = await import("@gemrb-js/engine");
 		assert.equal(publicOpen, openRaceWindow);
 		const { loadCommonTables: loadRealTables } = await import("../src/GUIScripts/CommonTables.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

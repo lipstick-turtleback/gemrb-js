@@ -262,8 +262,8 @@ function makeLogger(errors) {
 }
 
 async function bootEE(root, errors) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -294,7 +294,7 @@ function mephitCount(map) {
 async function savedAreSize(root, slotName) {
 	const { readFileSync } = await import("node:fs");
 	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const dir = readdirSync(join(root, "save")).find((d) => d.endsWith(`-${slotName}`));
 	assert.ok(dir, `save folder of ${slotName}`);
 	const bytes = new Uint8Array(readFileSync(join(root, "save", dir, "BALDUR.sav")));

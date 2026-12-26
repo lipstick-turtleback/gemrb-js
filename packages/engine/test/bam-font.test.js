@@ -21,8 +21,8 @@ test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
 	const { loadBamFont } = await import("../src/plugins/BAMImporter/BAMFontManager.js");
 	const { extToType } = await import("../src/core/Resources/resource-types.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const quiet = {
 		warning() {},
@@ -160,8 +160,8 @@ test("BG2:EE: a dash and an accented letter use the glyph the font has (FONTDASH
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = decodeURIComponent(
 		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 	);

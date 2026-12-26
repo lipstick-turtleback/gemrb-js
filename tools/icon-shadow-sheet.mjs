@@ -13,8 +13,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { parseBamSync, SClassID } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { parseBamSync, SClassID } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { toRGBA } from "../apps/game/fine-frames.js";
 import { findShadow } from "../apps/game/icon-shadow.js";
 import { SLOTS } from "../apps/game/prepare-game.js";

@@ -51,7 +51,7 @@ import {
 	Point,
 	Region,
 	WindowFlags,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
 import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
 import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
@@ -118,7 +118,9 @@ engine.game.selectPCSingle(pc.InParty);
 
 // The spellbook panels need a caster with real SPL resources, so the party also
 // holds a mage and a cleric; the panel list selects the right one per window.
-const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import("@grb/engine");
+const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import(
+	"@gemrb-js/engine"
+);
 const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
 for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
 	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_WIZARD));

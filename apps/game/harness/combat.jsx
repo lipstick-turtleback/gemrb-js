@@ -3,9 +3,9 @@
 // the real game's background scripts/ticks. For debugging the hit chain in isolation.
 // ?game=/game. SPDX-License-Identifier: GPL-2.0-or-later
 
-import { bootEngine, composeAreaView } from "@grb/engine";
-import { webCompression } from "@grb/platform-web/compression";
-import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
+import { bootEngine, composeAreaView } from "@gemrb-js/engine";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 

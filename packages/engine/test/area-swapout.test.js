@@ -2,7 +2,7 @@
 // Game::DelMap → LoadMap keeps persisted ARE state across an unload.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { Game } from "../src/core/Game.js";
 import { swapoutArea } from "../src/core/Interface.js";
 import { AreaMap } from "../src/core/Map.js";

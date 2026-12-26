@@ -583,7 +583,7 @@ export function loadAreaSearchmap({
  * allocated palette — all 256 entries white — so every pixel maps to its nearest entry,
  * index 0. The heightmap reader then takes that entry's red, 255, for every covered
  * cell (AREImporter.cpp:255–257). `test/r2286-heightmap-8bit.test.js` checks this
- * against the `@grb/sdl` proxy's own SDL_ConvertSurfaceFormat.
+ * against the `@gemrb-js/sdl` proxy's own SDL_ConvertSurfaceFormat.
  * @param {{width:number,height:number,indices?:Uint8Array,palette?:any}} image
  */
 export function loadImageAs8bit(image) {

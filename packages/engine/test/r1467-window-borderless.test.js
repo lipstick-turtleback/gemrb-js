@@ -16,7 +16,7 @@ import {
 	Window,
 	WindowFlags,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 const AREA = { getScriptRef: () => "AR0602" };
 
@@ -50,8 +50,8 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} boot makes the in-game windows frameless once the area loads`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const gamePath = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);

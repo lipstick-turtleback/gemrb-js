@@ -28,8 +28,8 @@ const GAME = decodeURIComponent(
 );
 
 test("the facade's level-up writes what the page functions write", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const { initActorTables } = await import("../src/core/CharGen.js");
@@ -127,8 +127,8 @@ test("the facade's level-up writes what the page functions write", { skip }, asy
 test("a dual class holds HP until it passes the old level, then uses the new class's die", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const { initActorTables } = await import("../src/core/CharGen.js");

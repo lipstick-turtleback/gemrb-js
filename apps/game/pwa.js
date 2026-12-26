@@ -1,6 +1,6 @@
 // Installation belongs to the page. It never opens a folder or restarts the engine.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { LOG_LEVEL, mainLogger } from "@grb/engine";
+import { LOG_LEVEL, mainLogger } from "@gemrb-js/engine";
 
 function warning(message, error) {
 	mainLogger.event(LOG_LEVEL.WARNING, "Host", { error: String(error) }, "{}", message);

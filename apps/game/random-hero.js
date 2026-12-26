@@ -21,7 +21,7 @@ import {
 	resetCharGenSkillPicks,
 	setCreatureStat,
 	tableGetValue,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
 
 const NAMES = [
 	"Abdel",

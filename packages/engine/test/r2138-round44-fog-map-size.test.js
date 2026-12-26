@@ -102,8 +102,8 @@ test("r2138 EE: every booted area's mask is WED cells x2 + 1", { skip }, async (
 		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
 			symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseAre } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { parseWed } = await import("../src/plugins/WEDImporter/WEDImporter.js");

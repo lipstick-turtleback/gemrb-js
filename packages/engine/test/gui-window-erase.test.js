@@ -13,7 +13,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSDL } from "@grb/sdl";
+import { createSDL } from "@gemrb-js/sdl";
 import { View } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -30,7 +30,7 @@ function flat(w, h, rgba) {
 	return new Sprite2D(new Region(0, 0, w, h), px, PixelFormat.rgba32Bit(), w * 4);
 }
 
-/** The real driver over @grb/sdl's software renderer, screen cleared to opaque blue. */
+/** The real driver over @gemrb-js/sdl's software renderer, screen cleared to opaque blue. */
 function driver(w, h) {
 	const SDL = createSDL({ now: () => 0, log: () => {} });
 	const video = new SDL20VideoDriver(SDL);

@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
 import { parseBamSync } from "../../../packages/engine/src/plugins/BAMImporter/BAMImporter.js";
 import {
