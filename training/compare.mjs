@@ -2,7 +2,7 @@
  * What a newly trained shadow finder changes on the real icons of the game, beside the one in the game. There is no known answer for
  * these, so look at the pictures before the new one goes in: each tile has the icon as it is, by the game's network, by the new one.
  *
- *   npm run shadows:compare -- [--finder FILE.bin] [--names IBOW26,OHDISMS] [--out DIR]
+ *   npm run compare -- [--finder FILE.bin] [--names IBOW26,OHDISMS] [--out DIR]
  *
  * It writes `most.png`, the icons with the most changed pixels, `more.png` and `less.png`, those where the new one takes the most
  * more and the most less for shadow, `new.png` and `gone.png`, where only the new or only the old one finds a shadow, and with
@@ -11,13 +11,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { openHarness, parseArgs } from "./chu-harness.mjs";
-import { answersOf } from "./finder-threads.mjs";
-import { itemIcons } from "./icon-shadow-sheet.mjs";
-import { SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
+import { parseArgs } from "../tools/chu-harness.mjs";
+import { itemIcons } from "../tools/icon-shadow-sheet.mjs";
+import { SIDE, sheetOf } from "./examples.mjs";
+import { DATA, IN_GAME, openGame } from "./places.mjs";
+import { answersOf } from "./threads.mjs";
 
 const SHOWN = 40;
-const IN_GAME = "apps/game/networks/shadow-finder.bin";
 
 const size = (mask) => mask?.reduce((sum, one) => sum + one, 0) ?? 0;
 
@@ -56,10 +56,10 @@ export function sortOut(rows, shown = SHOWN) {
 
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
-		finder: `${TRAINING}/shadow-finder.bin`,
-		out: `${TRAINING}/compare`,
+		finder: `${DATA}/shadow-finder.bin`,
+		out: `${DATA}/compare`,
 	});
-	const { engine } = await openHarness();
+	const { engine } = await openGame();
 	const icons = itemIcons(engine);
 	const start = performance.now();
 	const answers = await answersOf([IN_GAME, args.finder], icons);

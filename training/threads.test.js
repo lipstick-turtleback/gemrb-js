@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The networks of the shadow finder in threads (docs/engine/mechanics/presentation/rendering.md § The shadow finder).
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 import test from "node:test";
-import { answersOf, openFinder } from "./finder-threads.mjs";
-
-const NETWORK = resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin");
+import { openFinder } from "../tools/open-finder.mjs";
+import { IN_GAME } from "./places.mjs";
+import { answersOf } from "./threads.mjs";
 
 /** A bright box of `side` pixels with its black shadow at the lower right, or without. */
 const box = (side, shadow) => {
@@ -22,13 +21,13 @@ const box = (side, shadow) => {
 
 test("threads give each picture the answer it gets alone, in the same order", async () => {
 	const pictures = [box(8, true), box(8, false), box(10, true), box(12, true), box(14, false)];
-	const find = await openFinder(NETWORK);
+	const find = await openFinder(IN_GAME);
 	const alone = pictures.map((one) => find(one));
 	const size = (mask) => mask?.reduce((sum, one) => sum + one, 0) ?? 0;
 	assert.ok(size(alone[0]) && size(alone[2]) && size(alone[3]), "the shadows are found");
 	assert.equal(size(alone[1]) + size(alone[4]), 0);
 	assert.equal(new Set(alone.map(size)).size, 4, "the answers differ, so their order shows");
-	const answers = await answersOf([NETWORK, NETWORK], pictures, 2);
+	const answers = await answersOf([IN_GAME, IN_GAME], pictures, 2);
 	assert.deepEqual(
 		answers,
 		alone.map((mask) => [mask, mask]),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createExamples, newOnes } from "./shadow-examples.mjs";
+import { createExamples, newOnes } from "./examples.mjs";
 
 const SIDE = 40;
 /** A bright square whose own shadow the rules have marked, in the color `red`. */

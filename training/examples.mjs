@@ -1,5 +1,5 @@
 /**
- * The training set for the shadow finder (train-shadow-finder.mjs): pictures of items with a painted shadow, each with the right answer
+ * The training set for the shadow finder (train.mjs): pictures of items with a painted shadow, each with the right answer
  * for every pixel. Nobody marked the shadows of the game's icons by hand, so the answers cannot come from there. They are made instead:
  *
  *   1. Take the bright icons of the game. On a bright thing the rules of apps/game/icon-shadow.js find the black shadow well.
@@ -18,7 +18,7 @@
  *
  * What the rules overlook in step 2 is taught as a part of the thing: that is the weak spot, so look at the pictures.
  *
- *   npm run shadows:examples -- [--count 240] [--first 0] [--out DIR]
+ *   npm run examples -- [--count 240] [--first 0] [--out DIR]
  *
  * It writes `00000.png`, the picture, `00000-shadow.png`, the answer in white, and `examples.png` with all of them, as they are and
  * without the shadow. The same number always gives the same example, so the trainer makes them again and needs no files.
@@ -29,11 +29,10 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { findShadow } from "../apps/game/icon-shadow.js";
-import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
-import { GROUND, itemIcons, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
+import { encodePng, parseArgs } from "../tools/chu-harness.mjs";
+import { GROUND, itemIcons, slotSigns, spellIcons } from "../tools/icon-shadow-sheet.mjs";
+import { DATA, MORE_GAMES, openGame } from "./places.mjs";
 
-/** Where all that is only for training lies; it is not in git. */
-export const TRAINING = "_shadow_training_";
 /** Pixels of an example on each side; a multiple of 8, which the network needs. */
 export const SIDE = 72;
 
@@ -54,11 +53,6 @@ export const readPlain = (engine) => {
 	];
 };
 
-/**
- * More games to learn from, painted in the same style, each in a folder of its own. Others need a look first: do the rules find their
- * shadows? One that is not there is left out.
- */
-const MORE_GAMES = ["_blobs_/Icewind Dale Enhanced Edition"];
 /** Two pictures that differ by less, of 255, are one thing, perhaps in another color: found by looking at pairs of both games. */
 const ANOTHER = 8;
 const ACROSS = 12;
@@ -110,14 +104,14 @@ export function newOnes(more, icons) {
  * compared; what the others add is only learned from (`more`), never tested on.
  */
 export async function readGames(log = console.log) {
-	const { engine } = await openHarness();
+	const { engine } = await openGame();
 	let [icons, plain] = [readIcons(engine), readPlain(engine)];
 	for (const root of MORE_GAMES) {
 		if (!existsSync(resolve(root, "chitin.key"))) {
 			log(`without the icons of ${basename(root)}: it is not in ${root}`);
 			continue;
 		}
-		const other = (await openHarness({ root })).engine;
+		const other = (await openGame(root)).engine;
 		const added = (list) =>
 			list.map((icon) => ({ ...icon, name: `${basename(root)}/${icon.name}`, more: true }));
 		const things = added(newOnes(readIcons(other), icons));
@@ -601,7 +595,7 @@ async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		count: "240",
 		first: "0",
-		out: `${TRAINING}/examples`,
+		out: `${DATA}/examples`,
 	});
 	const { icons, plain } = await readGames();
 	const { known, kept, example } = createExamples(icons, SIDE, plain);

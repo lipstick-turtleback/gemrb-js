@@ -2,7 +2,7 @@
 // Which icons the comparison of two shadow finders shows (docs/engine/mechanics/presentation/rendering.md § The shadow finder).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { difference, sortOut } from "./compare-shadow-finders.mjs";
+import { difference, sortOut } from "./compare.mjs";
 
 const mask = (...marks) => Uint8Array.from(marks);
 

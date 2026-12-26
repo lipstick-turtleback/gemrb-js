@@ -1,11 +1,11 @@
 /**
- * How good is a trained shadow finder (train-shadow-finder.mjs)? It runs the code of the game, apps/game/shadow-network.js.
+ * How good is a trained shadow finder (train.mjs)? It runs the code of the game, apps/game/shadow-network.js.
  *
- *   npm run shadows:check -- [--finder FILE.bin] [--count 600] [--out DIR]
+ *   npm run check -- [--finder FILE.bin] [--count 600] [--out DIR]
  *
- * Without `--finder` it is the network in training (_shadow_training_/), beside the one of the game.
+ * Without `--finder` it is the network in training (_data_/), beside the one of the game.
  *
- * First on made-up examples (shadow-examples.mjs), where the answer is known for every pixel, from items the network never learned
+ * First on made-up examples (examples.mjs), where the answer is known for every pixel, from items the network never learned
  * from. "left" is the share of the shadow still there, "lost" the share of the thing taken away with it, "clean" the share of pictures
  * without a wrong pixel in a hundred. "drawn" are cords, bows, cloaks and more drawn by the script, "to the left" are shadows
  * that fall there; neither counts in "all". The rules of apps/game/icon-shadow.js do the same examples, for comparison.
@@ -17,12 +17,12 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "../apps/game/icon-shadow.js";
-import { openHarness, parseArgs } from "./chu-harness.mjs";
-import { answersOf } from "./finder-threads.mjs";
-import { slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
-import { createExamples, readIcons, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
+import { parseArgs } from "../tools/chu-harness.mjs";
+import { slotSigns, spellIcons } from "../tools/icon-shadow-sheet.mjs";
+import { createExamples, readIcons, SIDE, sheetOf } from "./examples.mjs";
+import { DATA, IN_GAME, openGame } from "./places.mjs";
+import { answersOf } from "./threads.mjs";
 
-const IN_GAME = "apps/game/networks/shadow-finder.bin";
 const APART = { drawn: ["drawn"], left: ["to the left"] };
 /** Black things, thin things, and a few easy ones that must not get worse. */
 export const HARD =
@@ -84,13 +84,13 @@ function tally() {
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		count: "600",
-		out: `${TRAINING}/check`,
+		out: `${DATA}/check`,
 	});
-	const trained = `${TRAINING}/shadow-finder.bin`;
+	const trained = `${DATA}/shadow-finder.bin`;
 	const path = args.finder ?? (existsSync(trained) ? trained : IN_GAME);
 	console.log(`network: ${path}${path === IN_GAME ? ", as in the game" : `; game: ${IN_GAME}`}`);
 	const networks = path === IN_GAME ? { network: path } : { network: path, game: IN_GAME };
-	const { engine } = await openHarness();
+	const { engine } = await openGame();
 	const pictures = readIcons(engine);
 	const { kept, example } = createExamples(pictures, SIDE);
 	const rows = new Map();

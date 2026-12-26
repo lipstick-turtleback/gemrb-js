@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import test from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { clock, linesOf, numbersOf, shareOf, startOf } from "./train-shadow-finder.mjs";
+import { markShadow, readFinder } from "../apps/game/shadow-network.js";
+import { IN_GAME } from "./places.mjs";
+import { clock, grow, linesOf, numbersOf, shareOf, startOf } from "./train.mjs";
 
-const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
-
-test("training goes on from the network in its folder, or else from the one in git, and never writes over another", () => {
+test("training goes on from the network in its folder, or else from the one of the game, and never writes over another", () => {
 	const holds = (...names) => {
 		const paths = names.map((name) => resolve("work", name));
 		return (path) => paths.includes(path);
@@ -19,7 +19,7 @@ test("training goes on from the network in its folder, or else from the one in g
 		startOf(undefined, "work", holds("shadow-finder.bin")),
 		resolve("work/shadow-finder.bin"),
 	);
-	assert.equal(startOf(undefined, "work", holds()), IN_GIT);
+	assert.equal(startOf(undefined, "work", holds()), IN_GAME);
 	assert.equal(startOf("nothing", "work", holds()), null);
 	assert.equal(startOf("other.bin", "work", holds()), resolve("other.bin"));
 	assert.equal(startOf("work/shadow-finder.bin", "work", both), resolve("work/shadow-finder.bin"));
@@ -27,14 +27,11 @@ test("training goes on from the network in its folder, or else from the one in g
 	assert.throws(() => startOf("other.bin", "work", both), /would be lost/);
 });
 
-test("the networks in git can be trained on: their size, and the numbers in the order of the layers", async () => {
-	for (const [path, size, count] of [
-		[IN_GIT, 2, 205_857],
-		[resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin"), 2, 205_857],
-	]) {
+test("the network of the game can be trained on: its size, and the numbers in the order of the layers", async () => {
+	for (const [path, widths, count] of [[IN_GAME, [24, 32, 48, 64], 205_857]]) {
 		const start = await numbersOf(path);
-		assert.equal(start.size, size);
-		assert.deepEqual(start.numbers[0].shape, [3, 3, 6, 12 * size]);
+		assert.deepEqual(start.widths, widths);
+		assert.deepEqual(start.numbers[0].shape, [3, 3, 6, widths[0]]);
 		assert.deepEqual(start.numbers.at(-1).shape, [1]);
 		for (const { shape, values } of start.numbers)
 			assert.equal(
@@ -61,7 +58,14 @@ test("the log lines up, and says when a better one is saved", () => {
 	);
 	assert.match(better, /^ +30 s +5 h 59 min +134 +0\.058 +0\.9180 +\+0\.0080 {2}✔ saved$/);
 	assert.match(worse, /0\.9000 +-0\.0100$/);
-	const start = { on: "webgl", numbers: 205_857, size: 2, learns: 1455, tests: 214, minutes: 360 };
+	const start = {
+		on: "webgl",
+		numbers: 205_857,
+		widths: [24, 32, 48, 64],
+		learns: 1455,
+		tests: 214,
+		minutes: 360,
+	};
 	const head = stripVTControlCharacters(linesOf({ ...start, best: 0.91 }))
 		.split("\n")
 		.at(-1);
@@ -98,4 +102,26 @@ test("the average forgets what a new network was at first, and later goes over 2
 	const late = averageAt(60_000);
 	assert.ok(late > 57_900 && late < 58_100, `2,000 behind: ${late}`);
 	assert.ok(averageAt(200, true) < 20, "going on, it stays near the good start");
+});
+
+test("a network that grows gives the same answers at first, and the game can read it", async () => {
+	const last = await numbersOf(IN_GAME);
+	const wide = grow(last, [24, 32, 64, 128]);
+	const fileOf = ({ numbers }) =>
+		globalThis.Float16Array.from(numbers.flatMap(({ values }) => [...values])).buffer;
+	const [small, large] = [last, wide].map((one) => readFinder(fileOf(one)));
+	assert.deepEqual(large.widths, [24, 32, 64, 128]);
+	assert.ok(fileOf(wide).byteLength > 1.9 * fileOf(last).byteLength);
+	// a bright box with its black shadow
+	const w = 32;
+	const rgba = new Uint8Array(w * w * 4);
+	for (let i = 0; i < w * w; i++) {
+		const [x, y] = [i % w, Math.floor(i / w)];
+		const inside = (from) => x >= from && x < from + 14 && y >= from && y < from + 14;
+		if (inside(4) || inside(9)) rgba.set(inside(4) ? [210, 160, 90, 255] : [0, 0, 0, 255], i * 4);
+	}
+	const mask = markShadow(small, rgba, w, w);
+	assert.ok(mask.includes(1));
+	assert.deepEqual(markShadow(large, rgba, w, w), mask);
+	assert.throws(() => grow(wide, [24, 32, 48, 64]), /cannot shrink/);
 });

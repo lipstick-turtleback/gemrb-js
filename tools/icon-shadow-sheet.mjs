@@ -20,7 +20,7 @@ import { findShadow } from "../apps/game/icon-shadow.js";
 import { SLOTS } from "../apps/game/prepare-game.js";
 import { contentName } from "../apps/game/window-art.js";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
-import { openFinder } from "./finder-threads.mjs";
+import { openFinder } from "./open-finder.mjs";
 
 const TILE = 68;
 const ZOOM = 2;

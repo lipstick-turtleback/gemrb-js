@@ -460,7 +460,7 @@ Also:
 The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
 It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is.
 
-**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`tools/shadow-examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
+**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`training/examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
 lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
 no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
 
@@ -473,17 +473,8 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 - **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`shareOf` in the trainer).
   It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
 
-**Four commands**, all of which need the player's own game:
-
-| Command                                | What it does                                                                                               |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm run shadows:examples`             | writes the training set as pictures, to look at; the trainer makes the same ones from a number             |
-| `npm run shadows:train -- --minutes N` | teaches a network further, or from nothing, and writes its numbers; may be stopped at any time             |
-| `npm run shadows:check`                | measures it on items it never learned from, beside the game's and the rules, and draws the hard real icons |
-| `npm run shadows:compare`              | shows what it would change on all real icons of the game: the most changed, and shadows won and lost       |
-
-All four work in `_shadow_training_/`, which also holds TensorFlow.js. The examples are made from the game's art, so that folder stays out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`). How it got
-better is in [`tools/shadow-finder/`](../../../../tools/shadow-finder/README.md); anyone with the game can train it further.
+**The training is a project of its own**, [`training/`](../../../../training/README.md), with its commands and the list of networks so far. Anyone with the game can train further. The examples are made from the game's art, so they stay out of git. The numbers
+of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`).
 
 After a night and two hours of training on an Apple M4, 600 made-up examples from items it never learned from:
 
@@ -510,7 +501,7 @@ All pictures of one item are either learned from or kept for the test. The last 
 
 Of 1,931 different icons 1,396 get a new shadow. Still wrong: two lyres with fewer strings, a necklace with a cut cord, a blue eye with a part of its shadow, and a few specks beside a lamp.
 
-`npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm run shadows:compare` what a new network changes; look at both after any change.
+`npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm --prefix training run compare` what a new network changes; look at both after any change.
 
 ### A thread of its own
 

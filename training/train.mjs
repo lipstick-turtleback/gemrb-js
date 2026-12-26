@@ -1,18 +1,20 @@
 /**
  * Teaches a small network which pixels of an item's picture are its painted shadow. The rules in apps/game/icon-shadow.js
- * cannot tell a black thing from its black shadow. The examples it learns from are made by shadow-examples.mjs, which says how.
+ * cannot tell a black thing from its black shadow. The examples it learns from are made by examples.mjs, which says how.
  *
- *   npm install --prefix _shadow_training_/tfjs --ignore-scripts @tensorflow/tfjs@4      once; it is not a part of this project
- *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--drawn 0.2] [--out DIR] [--runtime tf.min.js]
+ *   npm run setup      once: TensorFlow.js; the game does not need it
+ *   npm run train -- [--minutes 10] [--from FILE|nothing] [--widths 24,32,48,64] [--examples 60] [--drawn 0.2] [--out DIR] [--runtime tf.min.js]
  *
- * All it reads and writes is in _shadow_training_/, which is not in git. It goes on from the network there, or else from
- * tools/shadow-finder/size-2.bin, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
+ * All it reads and writes is in _data_/, which is not in git. It goes on from the network there, or else from
+ * the one of the game, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
  * `--minutes 60` is an hour, `--minutes 1440` a day (on a Mac put `caffeinate -i` before it, or the machine falls asleep).
  * What is scored and saved is the average of the numbers over the last 2,000 steps or so: it is better than any single step.
  * `--drawn` is the share of things drawn by the script.
- * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
+ * `--from nothing` starts anew. `--widths` says how many values the network keeps for a pixel at the picture's own size, at half of it, at a
+ * quarter and at an eighth. One that goes on may get wider: it grows (`grow`), and is at first as good as it was. The game knows the widths in
+ * `SHAPES` (apps/game/shadow-network.js).
  *
- * To use a new one, measure it (`npm run shadows:check`), copy it to apps/game/networks/shadow-finder.bin and give
+ * To use a new one, measure it (`npm run check`), copy it to apps/game/networks/shadow-finder.bin and give
  * the icons new versions in `PICTURE_VERSIONS` (apps/game/twin-store.js), so that pictures made with the old one are made again.
  *
  * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "score" is the share of
@@ -28,12 +30,13 @@ import { relative, resolve } from "node:path";
 import { styleText } from "node:util";
 import { chromium } from "playwright";
 import { readFinder } from "../apps/game/shadow-network.js";
-import { HARD, hardOnes } from "./check-shadow-finder.mjs";
-import { parseArgs } from "./chu-harness.mjs";
-import { createExamples, readGames, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
+import { parseArgs } from "../tools/chu-harness.mjs";
+import { HARD, hardOnes } from "./check.mjs";
+import { createExamples, readGames, SIDE, sheetOf } from "./examples.mjs";
+import { DATA, IN_GAME } from "./places.mjs";
 
-/** The latest one worth keeping. */
-const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
+/** Of a new network. */
+const WIDTHS = [24, 32, 48, 64];
 
 /**
  * How much the last `steps` count in the average of the numbers, which goes over 2,000 steps or so. A network that began at nothing
@@ -44,7 +47,7 @@ export function shareOf(steps, after) {
 }
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
-function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard }) {
+function lesson({ icons, plain, drawn, side, minutes, widths, from, shown, hard }) {
 	const tf = window.tf;
 	const unpack = ({ data, mask, ...icon }) => ({
 		...icon,
@@ -96,7 +99,6 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 		});
 	const build = () => {
 		const input = tf.input({ shape: [side, side, CHANNELS] });
-		const widths = [12, 16, 24, 32].map((width) => width * size);
 		const seen = [];
 		let at = input;
 		for (const [i, width] of widths.entries()) {
@@ -194,7 +196,7 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 		await window.tell({
 			on: tf.getBackend(),
 			numbers: model.countParams(),
-			size,
+			widths,
 			learns: known.length,
 			tests: kept.length,
 			best,
@@ -244,7 +246,8 @@ const examplesOf = ({ examples }) =>
 export async function numbersOf(path) {
 	if (path.endsWith(".json")) {
 		const { numbers } = JSON.parse(await readFile(path, "utf8"));
-		return { size: numbers[0].shape[3] / 12, numbers };
+		// the second layer of each size keeps as many values as it gets
+		return { widths: [0, 4, 8, 12].map((i) => numbers[i].shape[3]), numbers };
 	}
 	const file = new Uint8Array(await readFile(path));
 	const { widths, layers } = readFinder(file.buffer);
@@ -252,7 +255,58 @@ export async function numbersOf(path) {
 		{ shape: [3, 3, into, out], values: [...weights] },
 		{ shape: [out], values: [...bias] },
 	]);
-	return { size: widths[0] / 12, numbers };
+	return { widths, numbers };
+}
+
+/** What each layer gets, from below and from the way down apart, and what it gives. */
+function layersOf(widths) {
+	const down = widths.flatMap((width, i) => [
+		{ gets: [i ? widths[i - 1] : 6], gives: width },
+		{ gets: [width], gives: width },
+	]);
+	const up = widths
+		.slice(0, -1)
+		.map((width, i) => ({ gets: [widths[i + 1], width], gives: width }))
+		.reverse();
+	return [...down, ...up, { gets: [widths[0]], gives: 1 }];
+}
+
+/**
+ * The same network with more values in its layers. It gives the same answers at first: what was there does not listen to what is new.
+ * The new ones start by chance, as in a new network, and so have something to learn from.
+ */
+export function grow({ widths, numbers }, wider, chance = Math.random) {
+	if (widths.some((width, i) => width > wider[i]))
+		throw new Error(`a network of ${widths} cannot shrink to ${wider}`);
+	const [before, after] = [widths, wider].map(layersOf);
+	const sum = (list) => list.reduce((a, b) => a + b, 0);
+	const grown = after.flatMap(({ gets, gives }, n) => {
+		const into = sum(gets);
+		const old = before[n];
+		// where each value it got before is now
+		const place = old.gets.flatMap((count, part) =>
+			Array.from({ length: count }, (_, i) => sum(gets.slice(0, part)) + i),
+		);
+		const weights = new Float32Array(9 * into * gives);
+		const spread = Math.sqrt(2 / (9 * into));
+		const normal = () =>
+			spread * Math.sqrt(-2 * Math.log(1 - chance())) * Math.cos(2 * Math.PI * chance());
+		for (let at = 0; at < 9; at++) {
+			for (let i = 0; i < into; i++)
+				for (let o = old.gives; o < gives; o++) weights[(at * into + i) * gives + o] = normal();
+			for (const [i, now] of place.entries())
+				for (let o = 0; o < old.gives; o++)
+					weights[(at * into + now) * gives + o] =
+						numbers[2 * n].values[(at * place.length + i) * old.gives + o];
+		}
+		const bias = new Float32Array(gives);
+		bias.set(numbers[2 * n + 1].values);
+		return [
+			{ shape: [3, 3, into, gives], values: [...weights] },
+			{ shape: [gives], values: [...bias] },
+		];
+	});
+	return { widths: wider, numbers: grown };
 }
 
 /** In color on a terminal, plain in a file. */
@@ -276,7 +330,7 @@ export function linesOf(news, out) {
 	const { best } = news;
 	if (news.learns)
 		return [
-			row("network", `${count(news.numbers)} numbers, size ${news.size}, on ${news.on}`),
+			row("network", `${count(news.numbers)} numbers, ${news.widths.join("-")}, on ${news.on}`),
 			row(
 				"icons",
 				`learns from ${count(news.learns)}, tested on ${news.tests} it never learns from`,
@@ -291,7 +345,7 @@ export function linesOf(news, out) {
 			"",
 			paint("bold", `Done: best score ${best.toFixed(4)}, ${count(news.steps)} steps`),
 			row("saved in", near(resolve(out))),
-			row("measure it", "npm run shadows:check"),
+			row("measure it", "npm run check"),
 			row("go on", "the same command again"),
 			"",
 		].join("\n");
@@ -310,13 +364,13 @@ export function linesOf(news, out) {
 }
 
 /**
- * What to go on from: `from`, or else the network in the folder, or else the one in git. null for "nothing". A network in the folder is
+ * What to go on from: `from`, or else the network in the folder, or else the one of the game. null for "nothing". A network in the folder is
  * written over only by one that goes on from it.
  */
 export function startOf(from, out, exists = existsSync) {
 	const own = ["json", "bin"].map((type) => resolve(out, `shadow-finder.${type}`));
 	const last = own.find((path) => exists(path));
-	if (!from) return last ?? IN_GIT;
+	if (!from) return last ?? IN_GAME;
 	const start = from === "nothing" ? null : resolve(from);
 	if (last && !own.includes(start))
 		throw new Error(`${last} would be lost: move it away, or give another folder with --out`);
@@ -326,19 +380,20 @@ export function startOf(from, out, exists = existsSync) {
 async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		minutes: "10",
-		size: "1",
 		examples: "60",
 		drawn: "0.2",
-		out: TRAINING,
-		runtime: `${TRAINING}/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js`,
+		out: DATA,
+		runtime: `${DATA}/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js`,
 	});
 	const start = startOf(args.from, args.out);
 	console.log(paint("bold", "\nTraining the shadow finder"));
 	console.log(row("starts from", start ? near(start) : "nothing"));
 	const runtime = await readFile(args.runtime, "utf8").catch(() => {
-		throw new Error(`${args.runtime} is missing: see "npm install" at the top of this file`);
+		throw new Error(`${args.runtime} is missing: run "npm run setup" first`);
 	});
-	const from = start ? await numbersOf(start) : null;
+	const asked = args.widths?.split(",").map(Number);
+	const last = start ? await numbersOf(start) : null;
+	const from = last && asked ? grow(last, asked) : last;
 	const base64 = (bytes) => Buffer.from(bytes).toString("base64");
 	const games = await readGames((line) => console.log(row("games", line)));
 	const packed = ({ name, rgba, w, h, mask, more }) => ({
@@ -385,7 +440,7 @@ async function main() {
 			drawn: Number(args.drawn),
 			side: SIDE,
 			minutes,
-			size: from?.size ?? Number(args.size),
+			widths: from?.widths ?? asked ?? WIDTHS,
 			from: from?.numbers ?? null,
 			shown: Number(args.examples),
 			hard: HARD.map((ref) => `${ref}#0`),

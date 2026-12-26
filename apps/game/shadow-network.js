@@ -1,5 +1,5 @@
 // Which pixels of an item's picture are its painted shadow, by a small network of our own (owner request 2026-12-26;
-// docs/engine/mechanics/presentation/rendering.md § Soft shadows). tools/train-shadow-finder.mjs teaches it and writes its numbers. It runs on the
+// docs/engine/mechanics/presentation/rendering.md § Soft shadows). training/train.mjs teaches it and writes its numbers. It runs on the
 // processor, in the worker: one picture takes some milliseconds.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { fromHalf } from "./compact-network.js";
@@ -8,6 +8,11 @@ import { fromHalf } from "./compact-network.js";
 const CHANNELS = 6;
 /** Values a pixel at each size, the first at the picture's own and each next at half of that. */
 const WIDTHS = [12, 16, 24, 32];
+/** The networks there may be: up to four times as wide, or wider only where the picture is small, which costs little time. */
+const SHAPES = [
+	...[1, 2, 3, 4].map((size) => WIDTHS.map((width) => width * size)),
+	[24, 32, 64, 128],
+];
 /** The sides of a picture have to be a multiple of this. */
 const STEP = 2 ** (WIDTHS.length - 1);
 
@@ -29,13 +34,11 @@ const numbersOf = (layers) => layers.reduce((sum, { into, out }) => sum + (9 * i
 
 /**
  * @param {ArrayBuffer} file half floats: for each layer the weights [3][3][in][out], then a bias for each value that comes out.
- *   The network may be up to four times as wide as `WIDTHS`; its length says so.
+ *   Its length says which of `SHAPES` it has.
  */
 export function readFinder(file) {
 	const all = new Uint16Array(file);
-	const widths = [1, 2, 3, 4]
-		.map((size) => WIDTHS.map((width) => width * size))
-		.find((some) => numbersOf(layersOf(some)) === all.length);
+	const widths = SHAPES.find((some) => numbersOf(layersOf(some)) === all.length);
 	if (!widths) throw new Error(`a shadow finder cannot have ${all.length} numbers`);
 	let at = 0;
 	const take = (count) => {
