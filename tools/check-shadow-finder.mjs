@@ -7,7 +7,7 @@
  *
  * First on made-up examples (shadow-examples.mjs), where the answer is known for every pixel, from items the network never learned
  * from. "left" is the share of the shadow still there, "lost" the share of the thing taken away with it, "clean" the share of pictures
- * without a wrong pixel in a hundred. The rules of apps/game/icon-shadow.js do the same examples, for comparison.
+ * without a wrong pixel in a hundred. "thin, drawn" are cords, legs and strings drawn by the script; they do not count in "all". The rules of apps/game/icon-shadow.js do the same examples, for comparison.
  * Then on real icons, which have no answer: `hard.png` shows difficult ones as they are, by the rules, by the network. `spells.png` shows the
  * pictures of spells and the signs on empty slots it finds a shadow on: scrolls have one, stones do not. Look at both.
  */
@@ -98,11 +98,13 @@ async function main() {
 	};
 	const rows = new Map();
 	const start = performance.now();
-	for (let number = 0; number < Number(args.count); number++) {
-		const { rgba, label } = example(kept, number, true);
+	const count = Number(args.count);
+	for (let number = 0; number < 1.25 * count; number++) {
+		const isThin = number >= count; // apart, so that the other marks stay comparable
+		const { rgba, label } = example(kept, number, isThin ? "thin" : "painted");
 		for (const [way, mark] of Object.entries(ways)) {
 			const mask = mark(rgba);
-			for (const kind of ["all", kindOf(rgba, label)]) {
+			for (const kind of isThin ? ["thin, drawn"] : ["all", kindOf(rgba, label)]) {
 				const key = `${kind}, ${way}`;
 				if (!rows.has(key)) rows.set(key, tally());
 				rows.get(key).add(rgba, label, mask);

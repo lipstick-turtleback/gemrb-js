@@ -3,18 +3,20 @@
  * cannot tell a black thing from its black shadow. The examples it learns from are made by shadow-examples.mjs, which says how.
  *
  *   npm install --prefix _shadow_training_/tfjs --ignore-scripts @tensorflow/tfjs@4      once; it is not a part of this project
- *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--out DIR] [--runtime tf.min.js]
+ *   npm run shadows:train -- [--minutes 10] [--from FILE|nothing] [--size 1] [--examples 60] [--thin 0.1] [--out DIR] [--runtime tf.min.js]
  *
  * All it reads and writes is in _shadow_training_/, which is not in git. It goes on from the network there, or else from
  * tools/shadow-finder/size-2.bin, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
  * `--minutes 60` is an hour, `--minutes 1440` a day (on a Mac put `caffeinate -i` before it, or the machine falls asleep).
+ * `--thin` is the share of thin dark things drawn by the script.
  * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
  *
  * To use a new one, measure it (`npm run shadows:check`), copy it to apps/game/networks/shadow-finder.bin and give
  * the icons new names in `RECIPES` (apps/game/twin-store.js), so that pictures made with the old one are made again.
  *
  * How it knows what is right: each shadow was painted by a script, so the answer is known for every pixel. "score" is the share of
- * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight; 1 is perfect.
+ * the pixels marked by either the network or the answer that both marked, on items it never learned from, one in eight, and on drawn thin
+ * things; 1 is perfect. The same network has a lower one since those count, so compare only within a run.
  * No example is stored: each is made anew from its number, 16 for a step; `examples.png` has the first ones, with the shadow and without.
  * Real icons have no answers, so look at `shadow-finder.png`: hard ones as they are, by the rules, by the network, unchecked.
  */
@@ -26,21 +28,14 @@ import { styleText } from "node:util";
 import { chromium } from "playwright";
 import { readFinder } from "../apps/game/shadow-network.js";
 import { HARD, hardOnes } from "./check-shadow-finder.mjs";
-import { openHarness, parseArgs } from "./chu-harness.mjs";
-import {
-	createExamples,
-	readIcons,
-	readPlain,
-	SIDE,
-	sheetOf,
-	TRAINING,
-} from "./shadow-examples.mjs";
+import { parseArgs } from "./chu-harness.mjs";
+import { createExamples, readGames, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
 
 /** The latest one worth keeping. */
 const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
-function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
+function lesson({ icons, plain, thin, side, minutes, size, from, shown, hard }) {
 	const tf = window.tf;
 	const unpack = ({ data, mask, ...icon }) => ({
 		...icon,
@@ -48,7 +43,7 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 		mask: mask && Uint8Array.from(atob(mask), (c) => c.charCodeAt(0)),
 	});
 	const pool = icons.map(unpack);
-	const { known, kept, example } = window.createExamples(pool, side, spells.map(unpack));
+	const { known, kept, example } = window.createExamples(pool, side, plain.map(unpack), thin);
 	const real = pool.filter(({ name, w, h }) => hard.includes(name) && w <= side && h <= side);
 	const CHANNELS = 6;
 	/** What the network sees: is it there, its colors with the dark ones spread out, and how many pixels beside it have exactly its color. */
@@ -68,13 +63,13 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 				out[o + 5] = same / 9;
 			}
 	};
-	const batch = (from, first, count, painted) => {
+	const batch = (from, first, count, only) => {
 		const [x, y] = [
 			new Float32Array(count * side * side * CHANNELS),
 			new Float32Array(count * side * side),
 		];
 		for (let n = 0; n < count; n++) {
-			const { rgba, label } = example(from, first + n, painted);
+			const { rgba, label } = example(from, first + n, only);
 			look(rgba, side, side, x, n * side * side * CHANNELS, 0, 0);
 			y.set(label, n * side * side);
 		}
@@ -118,9 +113,9 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 				.neg();
 			return miss.mul(there).sum().div(there.sum());
 		});
-	/** The share of the pixels marked by either that both marked, over new examples from items never learned from. */
-	const score = async (count) => {
-		const [x, y] = batch(kept, 0, count, true);
+	/** How many pixels both marked, and how many either, over examples from items never learned from. */
+	const overlap = async (count, only) => {
+		const [x, y] = batch(kept, 0, count, only);
 		const p = tf.tidy(() =>
 			model
 				.predict(x)
@@ -135,7 +130,14 @@ function lesson({ icons, spells, side, minutes, size, from, shown, hard }) {
 			if (a[i] && b[i]) both++;
 			if (a[i] || b[i]) either++;
 		}
-		return both / either;
+		return { both, either };
+	};
+	/** The share of them that both marked, also on drawn things when it learns those: else what it learns of them would not be saved. */
+	const score = async (count) => {
+		const all = [await overlap(count, "painted")];
+		if (thin) all.push(await overlap(count / 4, "thin"));
+		const sum = (what) => all.reduce((total, one) => total + one[what], 0);
+		return sum("both") / sum("either");
 	};
 	/** Its answers for the hard real icons, its numbers, and a few of the examples. */
 	const marked = async () => {
@@ -301,6 +303,7 @@ async function main() {
 		minutes: "10",
 		size: "1",
 		examples: "60",
+		thin: "0.1",
 		out: TRAINING,
 		runtime: `${TRAINING}/tfjs/node_modules/@tensorflow/tfjs/dist/tf.min.js`,
 	});
@@ -311,17 +314,17 @@ async function main() {
 		throw new Error(`${args.runtime} is missing: see "npm install" at the top of this file`);
 	});
 	const from = start ? await numbersOf(start) : null;
-	const { engine } = await openHarness();
 	const base64 = (bytes) => Buffer.from(bytes).toString("base64");
-	const pictures = readIcons(engine);
-	const packed = ({ name, rgba, w, h, mask }) => ({
+	const games = await readGames((line) => console.log(row("games", line)));
+	const packed = ({ name, rgba, w, h, mask, more }) => ({
 		name,
+		more,
 		w,
 		h,
 		data: base64(rgba),
 		mask: mask && base64(mask),
 	});
-	const [icons, spells] = [pictures, readPlain(engine)].map((list) => list.map(packed));
+	const [icons, plain] = [games.icons, games.plain].map((list) => list.map(packed));
 	const browser = await chromium.launch({ channel: "chromium", args: ["--use-angle=metal"] });
 	try {
 		const page = await browser.newPage();
@@ -342,7 +345,7 @@ async function main() {
 			const by = new Map(made.names.map((name, i) => [name, bytesOf(made.masks[i])]));
 			await writeFile(
 				resolve(args.out, "shadow-finder.png"),
-				hardOnes(pictures, ({ name }) => by.get(name)),
+				hardOnes(games.icons, ({ name }) => by.get(name)),
 			);
 			await writeFile(resolve(args.out, "examples.png"), examplesOf(made));
 		};
@@ -351,7 +354,8 @@ async function main() {
 		const minutes = Number(args.minutes);
 		await page.evaluate(lesson, {
 			icons,
-			spells,
+			plain,
+			thin: Number(args.thin),
 			side: SIDE,
 			minutes,
 			size: from?.size ?? Number(args.size),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createExamples } from "./shadow-examples.mjs";
+import { createExamples, newOnes } from "./shadow-examples.mjs";
 
 const SIDE = 40;
 /** A bright square whose own shadow the rules have marked, in the color `red`. */
@@ -37,8 +37,8 @@ test("the same number gives the same example, and its answer is what was painted
 	const { known, example } = createExamples(icons, SIDE);
 	let shadows = 0;
 	for (let number = 0; number < 100; number++) {
-		const { rgba, label } = example(known, number, true);
-		assert.deepEqual(example(known, number, true), { rgba, label });
+		const { rgba, label } = example(known, number, "painted");
+		assert.deepEqual(example(known, number, "painted"), { rgba, label });
 		const first = label.indexOf(1);
 		if (first < 0) continue;
 		shadows++;
@@ -76,4 +76,41 @@ test("a thing that the rules cut in two is not taught", () => {
 	for (let i = 0; i < 144; i++) halberd.mask[i] = i % 12 === 5 ? 1 : 0;
 	const { known, kept } = createExamples([...icons, halberd], SIDE);
 	assert.equal(known.length + kept.length, 80);
+});
+
+test("another game adds only things the first does not have, and the test stays as it was", () => {
+	const square = icon("OTHER/SQUARE#0", 103); // as ITEM3, by three of 255 redder than ITEM0
+	const wide = { ...icon("OTHER/WIDE#0", 100), w: 24, h: 6 };
+	const green = icon("OTHER/GREEN#0", 10);
+	const again = { ...green, name: "OTHER/AGAIN#0" };
+	const names = newOnes([square, wide, green, again], icons).map(({ name }) => name);
+	assert.deepEqual(names, ["OTHER/WIDE#0", "OTHER/GREEN#0"], "a copy, and one that is there twice");
+	const more = Array.from({ length: 20 }, (_, i) => ({ ...icon(`OTHER/${i}#0`, i), more: true }));
+	const [first, both] = [createExamples(icons, SIDE), createExamples([...icons, ...more], SIDE)];
+	assert.deepEqual(both.kept, first.kept);
+	assert.equal(both.known.length, first.known.length + 20);
+	const one = first.example(first.kept, 5, "painted");
+	assert.deepEqual(both.example(both.kept, 5, "painted"), one);
+});
+
+test("one example in ten is a thin dark thing the script draws, or none", () => {
+	const side = 72;
+	const share = (thin) => {
+		const { known, example } = createExamples(icons, side, [], thin);
+		let drawn = 0;
+		for (let number = 0; number < 400; number++) {
+			const { rgba, label } = example(known, number);
+			const there = label.reduce((sum, v, i) => sum + (!v && rgba[i * 4 + 3] ? 1 : 0), 0);
+			if (there !== 120 && there !== 144) drawn++; // the squares are of that size
+		}
+		return drawn / 400;
+	};
+	const { example } = createExamples(icons, side);
+	for (let number = 0; number < 60; number++) {
+		const { rgba, label } = example([], number, "thin");
+		const count = rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v ? 1 : 0), 0);
+		assert.ok(count > 20, `${number}: ${count}`);
+		assert.deepEqual(example([], number, "thin"), { rgba, label });
+	}
+	assert.ok(share(0.1) - share(0) > 0.05 && share(0.1) - share(0) < 0.16);
 });

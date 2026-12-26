@@ -464,6 +464,10 @@ It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and
 lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
 no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
 
+- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in `_blobs_/`. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
+  or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
+- **Things drawn by the script** (owner request 2026-12-26). One example in ten is a thin dark cord, chain, spider, harp or handle with a painted shadow, of which the games have few and which the network got wrong most.
+
 **Three commands**, all of which need the player's own game:
 
 | Command                                | What it does                                                                                               |

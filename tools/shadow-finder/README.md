@@ -9,6 +9,8 @@ How it works: [The shadow finder](../../docs/engine/mechanics/presentation/rende
 | `size-2.bin` | 205,857 | 8 minutes, 2,026 steps        | 4.6%        | 2.1%       | no               |
 | `size-2.bin` | 205,857 | 28 minutes, about 6,700 steps | 3.2%        | 0.8%       | yes              |
 
+The training uses the icons of Baldur's Gate II and, if it is in `_blobs_/`, of Icewind Dale (Enhanced Editions).
+
 Go on training for six hours, and stop whenever you like (Ctrl+C). The same command goes on where it was:
 
 ```sh
