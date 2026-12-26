@@ -140,7 +140,7 @@ test("AddPathToSource merges into the first description match and adds no source
 	assert.equal(rm.searchPath[0].biffiles[0].path, untouched);
 });
 
-test("an empty language data directory merges nothing (KEYImporter.js:384–403 vs KEYImporter.cpp:170–195)", (t) => {
+test("an empty language data directory merges nothing (KEYImporter.js:385–404 vs KEYImporter.cpp:170–195)", (t) => {
 	// Upstream opens the enumeration with `do { … } while (++dirIt)`, so a directory with no `.bif`
 	// still runs the body once: GetName() returns "" for the null entry (core/System/VFS.cpp:706–710),
 	// checkName becomes "data/", and the resized comparison matches the first `data/…` KEY name —

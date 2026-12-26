@@ -861,6 +861,11 @@ export class Inventory {
 	/** RemoveItem(slot, count) (Inventory.cpp:530–555) — splits stacks. */
 	removeItem(slot, count = 0) {
 		if (slot >= this.Slots.length) invalidSlot(slot);
+		if (slot < 0) {
+			// as getSlotItem: InvalidSlot upstream, nothing here (INV-6)
+			Log(LogLevel.WARNING, "Inventory", "RemoveItem: negative slot {}", slot);
+			return null;
+		}
 		const item = this.Slots[slot];
 		if (!item) return null;
 		if (!count || !(item.Flags & IE_INV_ITEM.STACKED) || count >= item.Usages[0]) {
@@ -898,7 +903,8 @@ export class Inventory {
 
 	/** SetSlotItem (Inventory.cpp:586–601). */
 	setSlotItem(item, slot) {
-		if (slot >= this.Slots.length) invalidSlot(slot);
+		// the slot is unsigned upstream; an array would take -1 as a name, and the item would be lost (INV-6)
+		if (slot < 0 || slot >= this.Slots.length) invalidSlot(slot);
 		this.Slots[slot] = item;
 		this.calculateWeight();
 		// Update the action bar next time.

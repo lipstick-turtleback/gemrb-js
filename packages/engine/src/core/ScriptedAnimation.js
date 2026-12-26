@@ -664,7 +664,7 @@ export class ScriptedAnimation {
 
 	/**
 	 * Port addition (rule 12). Upstream's core->GetAudioPlayback() always exists and boot
-	 * always injects it (boot.js:1736). A harness without the seam plays nothing, the way
+	 * always injects it (boot.js:1737). A harness without the seam plays nothing, the way
 	 * AudioPlayback does with no driver, and says so once per animation instead of silently.
 	 */
 	#noAudioSeam() {

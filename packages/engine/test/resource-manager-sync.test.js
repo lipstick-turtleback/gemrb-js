@@ -10,6 +10,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { ResourceManager } from "../src/core/ResourceManager.js";
+import { ResourceBytes } from "../src/core/Resources/game-sources.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
@@ -21,16 +22,18 @@ const T2DA = SClassID.IE_2DA_CLASS_ID;
 const TBCS = SClassID.IE_BCS_CLASS_ID;
 const text = (s) => (s && s !== -1 ? new TextDecoder().decode(s.read(s.size)) : null);
 
-function bootFs(extraFiles = {}) {
-	const fs = new MemoryFilesystem();
-	const bif = buildBif({
+const bootArchive = () =>
+	buildBif({
 		files: [
 			{ locator: 0, type: T2DA, data: "2DA V1.0\nIMPORT01 from BIF" },
 			{ locator: 1, type: TBCS, data: "SC\nCUTSKIP2" },
 			{ locator: 2, type: T2DA, data: "2DA V1.0\nSHADOWED by override" },
 		],
 	});
-	fs.addFile("data/Test.bif", bif);
+
+function bootFs(extraFiles = {}) {
+	const fs = new MemoryFilesystem();
+	fs.addFile("data/Test.bif", bootArchive());
 	fs.addFile(
 		"chitin.key",
 		buildKey({
@@ -109,6 +112,55 @@ test("BIFC V1.0 archives decompress once into the CachePath (FileCache)", () => 
 	assert.match(text(rm.getResourceStream("ZTAB", T2DA, true)), /FROM BIFC/);
 	assert.ok(cacheDirectory.has(`${CachePath}/Comp.bif`));
 	assert.match(text(rm.getResourceStream("ZTAB", T2DA, true)), /FROM BIFC/); // served from cache
+});
+
+/** The hints that reach the platform: [file, offset, length]. */
+function listen(t) {
+	const hints = [];
+	const open = MemoryFilesystem.prototype.openSync;
+	t.after(() => {
+		MemoryFilesystem.prototype.openSync = open;
+	});
+	MemoryFilesystem.prototype.openSync = function (path) {
+		const file = open.call(this, path);
+		file.willNeed = (offset, length) => {
+			hints.push([path.toLowerCase(), offset, length]);
+			return Promise.resolve();
+		};
+		return file;
+	};
+	return hints;
+}
+
+test("READAHEAD-1: the hint for a resource names the very bytes that its first read takes", async (t) => {
+	const hints = listen(t);
+	const rm = bootFs();
+	const bytes = new ResourceBytes(rm);
+	await bytes.willNeed("import01", T2DA);
+	const [[path, offset, length]] = hints;
+	assert.match(path, /data\/test\.bif$/);
+	assert.equal(
+		new TextDecoder().decode(bootArchive().slice(offset, offset + length)),
+		"2DA V1.0\nIMPORT01 from BIF",
+	);
+	await bytes.willNeed("SHADOW", T2DA);
+	assert.match(
+		hints[1][0],
+		/override\/shadow\.2da$/,
+		"the source that would be read, not the archive",
+	);
+	assert.deepEqual(hints[1].slice(1), [0, "2DA V1.0\nSHADOW from override".length]);
+	assert.equal(bytes.willNeed("NOPE", T2DA), null);
+	assert.equal(bytes.willNeed("", T2DA), null);
+	assert.equal(bytes.willNeed("clastext", T2DA), null, "the port's own tables are in memory");
+	assert.equal(hints.length, 2);
+	assert.match(text(rm.getResourceStream("IMPORT01", T2DA, true)), /IMPORT01 from BIF/);
+});
+
+test("READAHEAD-1: a platform without the hint is left alone", () => {
+	const bytes = new ResourceBytes(bootFs());
+	assert.equal(bytes.willNeed("IMPORT01", T2DA), null);
+	assert.equal(bytes.willNeed("SHADOW", T2DA), null);
 });
 
 function u32(n) {

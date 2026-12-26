@@ -14,13 +14,14 @@
  * `#if __VERSION__ >= 130` branches (300 here) pick in/out/texture().
  *
  * @param {string} source raw .glsl text
+ * @param {string} [after] a fragment `main` that calls the source's own as `filterMain`, and may change its `FragColor`
  * @returns {{
  *   vertexSource: string,
  *   fragmentSource: string,
  *   params: Array<{ name: string, label: string, def: number, min: number, max: number, step: number }>,
  * }}
  */
-export function parseLibretroShader(source) {
+export function parseLibretroShader(source, after = "") {
 	if (typeof source !== "string" || !source.trim())
 		throw new Error("parseLibretroShader: empty shader source");
 	// Replace the desktop `#version` line; `#version 300 es` must be the very first line.
@@ -49,7 +50,7 @@ export function parseLibretroShader(source) {
 	const version = "#version 300 es\n";
 	return {
 		vertexSource: `${version}#define VERTEX\n${prelude}${stripped}`,
-		fragmentSource: `${version}${fragPrecision}#define FRAGMENT\n${prelude}${stripped}`,
+		fragmentSource: `${version}${fragPrecision}#define FRAGMENT\n${after && "#define main filterMain\n"}${prelude}${stripped}${after && `\n#undef main\n${after}`}`,
 		params,
 	};
 }

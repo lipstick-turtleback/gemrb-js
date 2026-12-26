@@ -41,3 +41,16 @@ test("a default cache keeps the documented 4096-entry cap", () => {
 		limit: 4096,
 	});
 });
+
+test("a voice line without words is no missing text; an entry with neither is (VOICELOG-1)", () => {
+	const bytes = buildTlk({
+		strings: [{ text: "zero" }, { text: "", flags: 2, sound: "RUFFIA06" }, { text: "" }],
+	});
+	const said = [];
+	const cache = createTlkStringCache(
+		{ openSync: (path) => memoryRandomAccess(path, bytes) },
+		{ logger: { warning: (_, line, strref) => said.push([line, strref]) } },
+	);
+	assert.deepEqual([1, 2].map(cache.getString), ["", ""]);
+	assert.deepEqual(said, [["missing text strref {} (dialog.tlk)", 2]]);
+});

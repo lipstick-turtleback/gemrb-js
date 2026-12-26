@@ -1797,7 +1797,7 @@ function configText(whitelist, dictionary) {
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6482/7296 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6483/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;
@@ -1815,7 +1815,7 @@ function configText(whitelist, dictionary) {
 
 /**
  * Port addition (CONFLIST-1): the text of `gem-<INIConfig>` as SaveConfig would leave it, without
- * writing. Upstream saves the file and reads it back; a browser host keeps its settings elsewhere.
+ * writing. Upstream saves the file and reads it back; a host may keep its settings elsewhere.
  * @returns {string | null} null when the whitelist is unavailable (logged)
  */
 export function currentConfigText({ dictionary = getGuiDictionary(), gamedata = null } = {}) {
@@ -5012,12 +5012,16 @@ export function mainLoopFrame(opts = {}) {
 	// HandleFlags pass clearing what it handled. A pass that changes neither flag would spin
 	// forever and freeze the host without a word, so the port stops after such a pass, logs
 	// it, and leaves the flags for the next frame. A pass that makes progress loops on as
-	// upstream does.
+	// upstream does. A page of the character creation with nothing to choose asks for the next script while it
+	// loads: the flag looks the same, but a step was made. A script that comes round again ends the frame.
+	const scripts = new Set();
 	while ((suspendedLoad || quitFlag) && quitFlag !== QuitFlags.KILL && !isLoadPending()) {
 		const before = quitFlag;
 		const beforeLoad = suspendedLoad;
+		if (before & QuitFlags.CHANGESCRIPT) scripts.add(nextScript);
 		handleFlags(opts.flagsSeams ?? {});
-		if (quitFlag === before && suspendedLoad === beforeLoad && !isLoadPending()) {
+		const another = quitFlag & QuitFlags.CHANGESCRIPT && !scripts.has(nextScript);
+		if (quitFlag === before && suspendedLoad === beforeLoad && !isLoadPending() && !another) {
 			Log(
 				LogLevel.ERROR,
 				"Core",

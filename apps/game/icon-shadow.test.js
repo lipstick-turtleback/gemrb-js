@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ButtonFlags, Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { installButtonOutline } from "./button-outline.js";
-import { createIconShadows, findShadow } from "./icon-shadow.js";
+import { createIconShadows, findShadow, plausible } from "./icon-shadow.js";
 import { contentName, installWindowArt } from "./window-art.js";
 
 const INK = {
@@ -59,12 +58,13 @@ test("half transparent black is always the shadow of a figure, however wide", ()
 });
 
 /** A driver that notes what is drawn, and a slot with this picture. */
-function stage({ rows = ITEM, iconScale = () => () => null } = {}) {
+function stage({ rows = ITEM, iconScale = () => () => null, find, budget } = {}) {
 	const drawn = [];
 	const made = [];
 	const video = {
 		density: 2,
 		blitSprite: (sprite) => drawn.push(sprite),
+		blitGameSprite: (sprite) => drawn.push(sprite),
 		swapBuffers() {},
 		spriteFit: (sprite) => sprite,
 		setDensePixels: (pixels, scale, dense) => made.push({ pixels, scale, dense }),
@@ -96,9 +96,126 @@ function stage({ rows = ITEM, iconScale = () => () => null } = {}) {
 			Uint8Array.from(rows.join(""), (c) => Object.keys(INK).indexOf(c)),
 			PixelFormat.paletted8Bit(palette, true, 0),
 		);
-	const shadows = createIconShadows(video, contentName);
+	const shadows = createIconShadows(video, contentName, undefined, budget, find);
 	return { video, drawn, made, Button, sprite, shadows, iconScale };
 }
+
+test("an item waits for the finder's answer, a figure does not, and the rules help when it cannot run", () => {
+	let [answer, times] = [null, 0];
+	const find = () => {
+		times++;
+		return () => answer;
+	};
+	const { sprite, shadows, made } = stage({ find });
+	const item = sprite();
+	assert.equal(shadows.of(item), undefined, "ask again");
+	assert.equal(shadows.turn(), true, "and draw again");
+	assert.equal(shadows.of(item), undefined);
+	assert.equal(times, 1);
+	answer = new Uint8Array(70);
+	for (const i of [16, 17, 26]) answer[i] = 1; // fewer than the rules would say
+	const { clean } = shadows.of(item);
+	assert.equal(clean.pixels[16 * 4 + 3], 0);
+	assert.equal(clean.pixels[27 * 4 + 3], 255);
+	assert.equal(made.length, 1);
+
+	const none = stage({ find: () => () => new Uint8Array(70) });
+	assert.equal(none.shadows.of(none.sprite()), null, "it has no shadow");
+	const broken = stage({ find: () => () => undefined });
+	assert.equal(broken.shadows.of(broken.sprite()).clean.pixels[17 * 4 + 3], 0, "by the rules");
+	const figure = stage({ rows: ["oo%%", "oo%%"], find: () => assert.fail("not asked") });
+	assert.ok(figure.shadows.of(figure.sprite()));
+	const large = stage({ rows: ["o".repeat(73)], find: () => assert.fail("not asked") });
+	assert.equal(large.shadows.of(large.sprite()), null);
+});
+
+test("more icons than are remembered do not push each other out while they wait", () => {
+	let [answer, times] = [null, 0];
+	const find = () => {
+		times++;
+		return () => answer;
+	};
+	const budget = { allows: () => true, run: (work) => work() };
+	const { sprite, shadows } = stage({ find, budget });
+	const many = Array.from({ length: 300 }, (_, n) => {
+		const one = sprite();
+		for (let bit = 0; bit < 9; bit++) if ((n >> bit) & 1) one.pixels[bit < 6 ? bit : bit + 4] = 2;
+		return one;
+	});
+	for (let round = 0; round < 3; round++)
+		for (const one of many) assert.equal(shadows.of(one), undefined);
+	assert.equal(times, 256, "each is asked for once, and the others wait for room");
+	answer = new Uint8Array(70);
+	for (const one of many) shadows.of(one);
+	assert.ok(many.every((one) => shadows.of(one) === null));
+	assert.equal(times, 300);
+});
+
+test("of what the network marks only that is taken which can be a shadow", () => {
+	const [w, h] = [20, 20];
+	const thing = [200, 180, 90, 255];
+	/** A square of `color`, in it a part of `inner`, and a shadow to its right of `shade`. */
+	const picture = (shade, inner, color = thing) => {
+		const rgba = new Uint8Array(w * h * 4);
+		const mask = new Uint8Array(w * h);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const [i, isShade] = [y * w + x, x > 15];
+				const isInner = x > 5 && x < 9 && y > 5 && y < 9;
+				rgba.set(isShade ? shade(i) : isInner ? inner : color, i * 4);
+				mask[i] = isShade || isInner ? 1 : 0;
+			}
+		return plausible(mask, rgba, w, h)?.reduce((a, b) => a + b) ?? null;
+	};
+	const black = () => [0, 0, 0, 255];
+	assert.equal(picture(black, [0, 0, 0, 255]), 89, "a shadow seen through a gap");
+	assert.equal(picture(black, [12, 12, 20, 255]), 80, "the black glass of a mirror is no gap");
+	assert.equal(
+		picture((i) => [i % 40, i % 37, i % 31, 255], thing),
+		null,
+		"a dark edge of many colors",
+	);
+	assert.equal(
+		picture(() => [80, 80, 80, 255], thing),
+		80,
+		"the gray shadow of a gem",
+	);
+	assert.equal(
+		picture(() => thing, thing),
+		null,
+		"a sign of one color",
+	);
+	const few = new Uint8Array(w * h).fill(1, 0, 9);
+	assert.equal(plausible(few, new Uint8Array(w * h * 4).fill(255), w, h), null, "a nibble");
+});
+
+test("a few dark specks left in the shadow go with it, and many are a dark thing that fell apart", () => {
+	const [w, h] = [40, 40];
+	const answer = (specks) => {
+		const rgba = new Uint8Array(w * h * 4);
+		const mask = new Uint8Array(w * h);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const i = y * w + x;
+				rgba.set(x < 25 ? [200, 180, 90, 255] : [0, 0, 0, 255], i * 4);
+				mask[i] = x < 25 ? 0 : 1;
+			}
+		for (let n = 0; n < specks; n++) mask[(2 + 3 * (n % 12)) * w + 27 + 3 * Math.floor(n / 12)] = 0;
+		return plausible(mask, rgba, w, h)?.reduce((a, b) => a + b) ?? null;
+	};
+	assert.equal(answer(0), 15 * h);
+	assert.equal(answer(8), 15 * h, "swept away, and the thing is whole");
+	assert.equal(answer(40), null, "too many to be specks");
+});
+
+test("a drawing with colors of its own keeps its ink, which is black and half transparent", () => {
+	const ink = Uint8Array.from({ length: 30 * 30 * 4 }, (_, i) =>
+		i % 4 === 3 ? (i >> 4) % 200 : 0,
+	);
+	assert.ok(findShadow(ink, 30, 30), "in a picture with a palette it would be a shadow");
+	const drawing = new Sprite2D(new Region(0, 0, 30, 30), ink, PixelFormat.rgba32Bit());
+	assert.equal(createIconShadows({}, contentName).of(drawing), null);
+});
 
 test("the thing keeps its place and colors, and the shadow comes back with soft edges", () => {
 	const { sprite, shadows, made } = stage();
@@ -143,13 +260,12 @@ test("a full bag is spread over a few drawn pictures", () => {
 	const budget = { allows: () => time, run: (work) => work() };
 	const shadows = createIconShadows(video, contentName, undefined, budget);
 	let again = 0;
-	const parts = { Button, iconScale: () => () => null, shadows };
-	const restore = installWindowArt(video, { art: false, icons: true }, () => again++, parts);
-	const slot = new Button(sprite());
 	const lined = [];
-	const line = { draw: () => lined.push(1) };
-	const lines = { thick: line, thin: line };
-	const stop = installButtonOutline({ outline: true }, lines, Button, shadows);
+	const line = () => lined.push(1);
+	const iconScale = (_, w, h) => () => new Uint8Array(w * h * 16).fill(255);
+	const parts = { Button, iconScale, shadows, line };
+	const restore = installWindowArt(video, { art: true }, () => again++, parts);
+	const slot = new Button(sprite());
 	time = false;
 	slot.drawSelf(video);
 	video.swapBuffers();
@@ -157,8 +273,29 @@ test("a full bag is spread over a few drawn pictures", () => {
 	time = true;
 	slot.drawSelf(video);
 	video.swapBuffers();
-	assert.deepEqual([drawn.length, lined.length, again], [3, 1, 1], "the shadow and the thing");
-	stop();
+	assert.deepEqual(
+		[drawn.length, lined.length, again],
+		[4, 0, 2],
+		"its shadow, its line and itself; the twin has arrived",
+	);
+	restore();
+});
+
+test("until its enlarged twin is there an item shows as it is, not with a hard edge where its shadow was", () => {
+	const { video, sprite, drawn, Button, shadows } = stage();
+	let twin = null;
+	const parts = { Button, iconScale: () => () => twin, shadows, line: () => {} };
+	const restore = installWindowArt(video, { art: true }, () => {}, parts);
+	const slot = new Button(sprite());
+	slot.drawSelf(video);
+	assert.deepEqual(drawn, [slot.picture]);
+	twin = new Uint8Array(10 * 7 * 16).fill(255);
+	slot.drawSelf(video);
+	video.swapBuffers();
+	drawn.length = 0;
+	slot.drawSelf(video);
+	assert.equal(drawn[0], shadows.of(slot.picture).soft);
+	assert.equal(drawn.length, 3);
 	restore();
 });
 
@@ -183,36 +320,111 @@ test("the soft shadow lies under the item, whose enlarged twin is made without i
 	const { video, drawn, Button, sprite, shadows } = stage();
 	const iconScale = (rgba, w, h) => {
 		asked.push(rgba);
-		return () => new Uint8Array(w * h * 16);
+		return () => new Uint8Array(w * h * 16).fill(255);
 	};
-	const choice = { art: false, icons: true };
-	const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows });
+	const choice = { art: true };
+	const lined = [];
+	const line = (icon) => lined.push(icon);
+	const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows, line });
 	const slot = new Button(sprite());
 	slot.drawSelf(video);
 	const { clean, soft } = shadows.of(slot.picture);
 	assert.equal(drawn[0], soft);
-	assert.equal(drawn.length, 2);
-	assert.notEqual(drawn[1], slot.picture);
+	assert.equal(drawn.length, 3, "its shadow, its line and itself");
+	const { Frame } = drawn[1];
+	assert.ok(Frame.x > 0 && Frame.w === clean.Frame.w + 2 * Frame.x, "a line on all sides");
+	assert.equal(drawn[2].line, drawn[1], "which belongs to the enlarged twin and goes with it");
+	assert.deepEqual(lined, []);
 	assert.deepEqual(asked, [clean.pixels], "no black in what the network sees");
 	drawn.length = 0;
-	choice.icons = false;
+	choice.art = false;
 	slot.drawSelf(video);
 	assert.deepEqual(drawn, [slot.picture], "the switch gives the original back");
+	assert.deepEqual(lined, [clean], "and it has a line too: around the item, not around its shadow");
 	restore();
+	const bare = { Button, iconScale, shadows, line: null };
+	const undo = installWindowArt(video, { art: true }, () => {}, bare);
+	const other = new Button(sprite());
+	drawn.length = 0;
+	other.drawSelf(video);
+	assert.equal(drawn.length, 2, "for pictures of the plain game there is none");
+	undo();
 });
 
-test("the dark line goes around the item, not around its shadow", () => {
-	const { video, Button, sprite, shadows } = stage();
-	const lined = [];
-	const line = { draw: (_p, _flags, parts) => lined.push(parts[0].first.currentFrame()) };
-	const restore = installButtonOutline(
-		{ outline: true },
-		{ thick: line, thin: line },
-		Button,
-		shadows,
-	);
-	const slot = new Button(sprite());
-	slot.drawSelf(video);
-	assert.deepEqual(lined, [shadows.of(slot.picture).clean]);
-	restore();
+/** A picture of a thing over its own shadow, which is thrown `by` to the right and down. */
+function thrown(rows, by, shadow, colors) {
+	const [w, h] = [rows[0].length + by[0], rows.length + by[1]];
+	const rgba = new Uint8Array(w * h * 4);
+	const own = new Uint8Array(w * h);
+	for (const [dx, dy, over] of [
+		[...by, false],
+		[0, 0, true],
+	])
+		rows.forEach((row, y) => {
+			[...row].forEach((c, x) => {
+				if (c === ".") return;
+				const at = (y + dy) * w + x + dx;
+				rgba.set([...(over ? colors(x, y) : shadow), 255], at * 4);
+				own[at] = over ? 1 : 0;
+			});
+		});
+	const expected = own.map((is, i) => (rgba[i * 4 + 3] && !is ? 1 : 0));
+	return { rgba, w, h, expected };
+}
+const RING = [
+	"..oooooo..",
+	".oooooooo.",
+	"ooo....ooo",
+	"oo......oo",
+	"oo......oo",
+	"ooo....ooo",
+	".oooooooo.",
+	"..oooooo..",
+];
+const gold = (x, y) => [180 + 4 * x, 150 + 5 * y, 40 + 3 * x];
+
+test("a shadow is the thing itself, moved, in any one dark color, also inside a ring", () => {
+	for (const color of [
+		[0, 0, 0],
+		[43, 22, 10],
+		[60, 60, 60],
+	]) {
+		const { rgba, w, h, expected } = thrown(RING, [4, 3], color, gold);
+		assert.deepEqual([...findShadow(rgba, w, h)], [...expected], String(color));
+	}
+});
+
+test("a lighter shadow has to be gray and flat, and a thing of one color has none", () => {
+	const light = thrown(RING, [4, 3], [100, 100, 105], gold);
+	assert.deepEqual([...findShadow(light.rgba, light.w, light.h)], [...light.expected]);
+	const blue = thrown(RING, [4, 3], [10, 100, 180], gold);
+	assert.equal(findShadow(blue.rgba, blue.w, blue.h), null, "that is a second thing");
+	assert.equal(findShadow(paint(Array(12).fill("+".repeat(12))), 12, 12), null);
+	assert.equal(findShadow(new Uint8Array(400), 10, 10), null, "an empty picture");
+});
+
+test("the dark side of a stone, in many colors, is not a shadow", () => {
+	const side = 24;
+	const rgba = new Uint8Array(side * side * 4);
+	for (let y = 0; y < side; y++)
+		for (let x = 0; x < side; x++) {
+			const lit = x + y < 34;
+			const n = (x * 7 + y * 13) % 23;
+			rgba.set(
+				lit ? [90 + n, 110 + n, 90] : [n % 9, (n * 5) % 24, (n * 3) % 19, 255],
+				(y * side + x) * 4,
+			);
+			rgba[(y * side + x) * 4 + 3] = 255;
+		}
+	assert.equal(findShadow(rgba, side, side), null);
+});
+
+test("a thin dark thing is not taken apart", () => {
+	const row = (end) => `${"o".repeat(12)}${end}`;
+	const arms = (tip) =>
+		Array(4)
+			.fill([row(`${"#".repeat(8)}${tip}`), row(".".repeat(9))])
+			.flat();
+	assert.equal(marked(arms("o")), null, "its hands would hang in the air");
+	assert.match(marked(arms(".")), /xxxx/);
 });

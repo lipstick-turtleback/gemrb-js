@@ -22,7 +22,7 @@ uniform vec2 TextureSize;
 uniform vec2 OutputSize;
 `;
 
-/** Catmull-Rom with nine linear taps, held between the four closest pixels: sharp, and no halos. */
+/** Catmull-Rom with five linear taps, its weak corners left out, held between the four closest pixels: sharp, and no halos. */
 const CUBIC = `
 vec3 cubic(sampler2D tex, vec2 at, vec2 size) {
 	vec2 p = at * size;
@@ -31,25 +31,22 @@ vec3 cubic(sampler2D tex, vec2 at, vec2 size) {
 	vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
 	vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
 	vec2 w3 = f * f * (-0.5 + 0.5 * f);
-	vec2 w2 = 1.0 - w0 - w1 - w3;
-	vec2 w12 = w1 + w2;
+	vec2 w12 = 1.0 - w0 - w3;
 	vec2 a = (c - 1.0) / size;
-	vec2 b = (c + w2 / w12) / size;
+	vec2 b = (c + (w12 - w1) / w12) / size;
 	vec2 d = (c + 2.0) / size;
-	vec3 sum = texture(tex, vec2(b.x, a.y)).rgb * w12.x * w0.y
-		+ texture(tex, vec2(a.x, b.y)).rgb * w0.x * w12.y
-		+ texture(tex, b).rgb * w12.x * w12.y
-		+ texture(tex, vec2(d.x, b.y)).rgb * w3.x * w12.y
-		+ texture(tex, vec2(b.x, d.y)).rgb * w12.x * w3.y
-		+ texture(tex, a).rgb * w0.x * w0.y
-		+ texture(tex, vec2(d.x, a.y)).rgb * w3.x * w0.y
-		+ texture(tex, vec2(a.x, d.y)).rgb * w0.x * w3.y
-		+ texture(tex, d).rgb * w3.x * w3.y;
-	vec3 p0 = texture(tex, c / size).rgb;
-	vec3 p1 = texture(tex, (c + vec2(1.0, 0.0)) / size).rgb;
-	vec3 p2 = texture(tex, (c + vec2(0.0, 1.0)) / size).rgb;
-	vec3 p3 = texture(tex, (c + 1.0) / size).rgb;
-	return clamp(sum, min(min(p0, p1), min(p2, p3)), max(max(p0, p1), max(p2, p3)));
+	vec4 sum = vec4(texture(tex, b).rgb, 1.0) * w12.x * w12.y
+		+ vec4(texture(tex, vec2(b.x, a.y)).rgb, 1.0) * w12.x * w0.y
+		+ vec4(texture(tex, vec2(a.x, b.y)).rgb, 1.0) * w0.x * w12.y
+		+ vec4(texture(tex, vec2(d.x, b.y)).rgb, 1.0) * w3.x * w12.y
+		+ vec4(texture(tex, vec2(b.x, d.y)).rgb, 1.0) * w12.x * w3.y;
+	ivec2 first = ivec2(c);
+	ivec2 last = textureSize(tex, 0) - 1;
+	vec3 p0 = texelFetch(tex, clamp(first, ivec2(0), last), 0).rgb;
+	vec3 p1 = texelFetch(tex, clamp(first + ivec2(1, 0), ivec2(0), last), 0).rgb;
+	vec3 p2 = texelFetch(tex, clamp(first + ivec2(0, 1), ivec2(0), last), 0).rgb;
+	vec3 p3 = texelFetch(tex, clamp(first + 1, ivec2(0), last), 0).rgb;
+	return clamp(sum.rgb / sum.a, min(min(p0, p1), min(p2, p3)), max(max(p0, p1), max(p2, p3)));
 }
 `;
 
@@ -74,26 +71,38 @@ void main() {
 #endif
 `;
 
-/** The filtered picture, with what has more detail than the game's pixels laid over it from `Fine`. */
-export const LAY_DETAIL = `${VERTEX}
-uniform sampler2D Fine;
-uniform sampler2D Gathered;
-${CUBIC}
+/** How much detail there is at each of the game's pixels or beside it: a filter carries a letter's color a pixel further. */
+export const SPREAD = `${VERTEX}
 void main() {
-	vec3 color = texture(Texture, uv).rgb;
-	vec2 step = 1.0 / vec2(textureSize(Gathered, 0));
-	float detail = texture(Gathered, uv).a;
-	// a filter carries a letter's colour a pixel further: that goes too
-	for (int i = 0; i < 4; i++)
-		detail = max(detail, texture(Gathered, uv + (vec2(i & 1, i >> 1) * 1.5 - 0.75) * step).a);
-	if (detail > 0.0) {
-		vec2 size = vec2(textureSize(Fine, 0));
-		vec3 fine = size == OutputSize ? texelFetch(Fine, ivec2(gl_FragCoord.xy), 0).rgb : cubic(Fine, uv, size);
-		color = mix(color, fine, detail);
-	}
-	FragColor = vec4(color, 1.0);
+	ivec2 p = ivec2(gl_FragCoord.xy);
+	ivec2 last = textureSize(Texture, 0) - 1;
+	float beside = 0.0;
+	for (int y = -1; y <= 1; y++)
+		for (int x = -1; x <= 1; x++)
+			beside = max(beside, texelFetch(Texture, clamp(p + ivec2(x, y), ivec2(0), last), 0).a);
+	FragColor = vec4(max(texelFetch(Texture, p, 0).a, 0.6 * beside));
 }
 #endif
+`;
+
+/**
+ * Goes behind a filter's last step, whose `main` is `filterMain` here: what has more detail than the game's pixels lies over
+ * the filtered picture. A step of its own for that took a quarter of all the time on a 4K screen.
+ */
+export const LAY_DETAIL = `
+uniform sampler2D Fine;
+uniform sampler2D Spread;
+uniform vec2 ShownSize;
+${CUBIC.replace("cubic", "between")} // the step before may have its own
+void main() {
+	vec2 at = gl_FragCoord.xy / ShownSize;
+	float detail = texture(Spread, at).a;
+	if (detail < 1.0) filterMain();
+	if (detail == 0.0) return;
+	vec2 size = vec2(textureSize(Fine, 0));
+	vec3 fine = size == ShownSize ? texelFetch(Fine, ivec2(gl_FragCoord.xy), 0).rgb : between(Fine, at, size);
+	FragColor = vec4(detail < 1.0 ? mix(FragColor.rgb, fine, detail) : fine, 1.0);
+}
 `;
 
 /** The beginning of a small network's step: `at` is a pixel of its input, y counted down as in training. */

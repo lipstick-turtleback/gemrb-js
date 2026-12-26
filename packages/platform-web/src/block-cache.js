@@ -21,6 +21,8 @@ class BlockCache {
 		this.bytes = 0;
 		/** @type {Map<string, {next: number, count: number}>} where a file read in order goes on; one entry per file */
 		this.ahead = new Map();
+		/** @type {Map<string, Promise<void>>} blocks on their way, by the same key */
+		this.coming = new Map();
 		/** reads = engine readSync calls; fetches = underlying blob/HTTP reads */
 		this.stats = { reads: 0, fetches: 0, fetchedBytes: 0 };
 	}
@@ -60,12 +62,19 @@ class BlockCache {
 				`short read on ${source}: block ${index} wanted ${end - start} bytes, got ${bytes?.length ?? 0}`,
 			);
 		}
+		this.#keep(source, index, count, bytes);
+		return bytes;
+	}
+
+	#keep(source, index, count, bytes) {
 		this.stats.fetches++;
 		this.stats.fetchedBytes += bytes.length;
 		for (let i = 0; i < count; i++) {
+			const key = `${source}:${index + i}`;
+			if (this.blocks.has(key)) continue; // a synchronous read was faster than the one in the background
 			// a copy of its own: a view would keep the whole request alive after its neighbours are gone
 			const block = count === 1 ? bytes : bytes.slice(i * BLOCK_SIZE, (i + 1) * BLOCK_SIZE);
-			this.blocks.set(`${source}:${index + i}`, block);
+			this.blocks.set(key, block);
 			this.bytes += block.length;
 		}
 		while (this.bytes > this.budget && this.blocks.size > 1) {
@@ -73,7 +82,43 @@ class BlockCache {
 			this.blocks.delete(oldKey);
 			this.bytes -= old.length;
 		}
-		return bytes;
+	}
+
+	/**
+	 * Bring the blocks of a range in without holding the page. A synchronous read that comes first reads for itself.
+	 * @param {(start: number, end: number) => Promise<Uint8Array>} fetchRange reads [start, end) in the background
+	 * @returns {Promise<void> | null} null when all of them are here
+	 */
+	fill(source, size, offset, length, fetchRange) {
+		const end = Math.min(offset + length, size);
+		if (end <= offset) return null;
+		const last = Math.floor((end - 1) / BLOCK_SIZE);
+		const key = (index) => `${source}:${index}`;
+		const missing = (index) => !this.blocks.has(key(index)) && !this.coming.has(key(index));
+		const waits = new Set();
+		for (let index = Math.floor(offset / BLOCK_SIZE); index <= last; index++) {
+			if (missing(index)) {
+				let count = 1;
+				while (index + count <= last && missing(index + count)) count++;
+				const [from, to] = [index * BLOCK_SIZE, Math.min(size, (index + count) * BLOCK_SIZE)];
+				const keys = Array.from({ length: count }, (_, i) => key(index + i));
+				const done = fetchRange(from, to)
+					.then((bytes) => {
+						if (bytes.length !== to - from)
+							throw new RangeError(
+								`short read on ${source}: wanted ${to - from}, got ${bytes.length}`,
+							);
+						this.#keep(source, index, count, bytes);
+					})
+					.finally(() => {
+						for (const name of keys) this.coming.delete(name);
+					});
+				for (const name of keys) this.coming.set(name, done);
+			}
+			const wait = this.coming.get(key(index));
+			if (wait) waits.add(wait);
+		}
+		return waits.size ? Promise.all(waits).then(() => {}) : null;
 	}
 
 	/**

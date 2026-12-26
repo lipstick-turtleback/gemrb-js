@@ -171,7 +171,6 @@
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEL'.",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEM'.",
-		"error: [boot:Core] Main: HandleFlags cleared nothing (QuitFlag 4); retrying next frame (×2)",
 		"warning: [other:CommonWindow] AddScrollbarProxy: window 6 has no control 99 sibling; attaching in front"
 	]
 }

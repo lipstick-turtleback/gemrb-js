@@ -102,6 +102,13 @@ test("Test_INIImporter.cpp:99 — GetKeyAsFloat is atof semantics", () => {
 	assert.equal(unit.getKeyAsFloat("SectionA", "intValue", 0.0), 1.0);
 });
 
+test("PRST-3: a float has the precision of C++'s float", () => {
+	const unit = parseIni("[a]\nwalkscale = 0.3333333333333333\nbig = 16777217\n", "a.ini");
+	assert.equal(unit.getKeyAsFloat("a", "big", 0), 16777216);
+	// CharAnimations.cpp:89–92: (int) (1000.0f / walkscale)
+	assert.equal(Math.trunc(1000 / unit.getKeyAsFloat("a", "walkscale", 1)), 2999);
+});
+
 test("Test_INIImporter.cpp:109 — GetKeyAsBool: true/false literals, else atoi != 0", () => {
 	const unit = ini();
 	assert.equal(unit.getKeyAsBool("SectionA", "trueValue", false), true);

@@ -187,7 +187,7 @@ export const CFGCache = {
 	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
 	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
 	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
-	// boot assembly calls per boot (boot.js:3556) — a second game type in the same process
+	// boot assembly calls per boot (boot.js:3557) — a second game type in the same process
 	// re-derives the tables instead of reusing the first game's. The field stays for upstream
 	// parity of the struct; nothing gates on it.
 	currentGameType: null,
@@ -3475,6 +3475,8 @@ export class Actor extends Movable {
 		const roll = ret;
 		const save = this.getStat(SAVING_THROWS[type]) | 0; // Actor.cpp:3316 — int save
 		ret = roll + save + modifier;
+		// Port deviation (UE-CB-4): upstream asserts that there is an effect (Actor.cpp:3319). A save without one is
+		// against 10 here.
 		const spellLevel = fx ? fx.SpellLevel | 0 : 0;
 		const saveBonus = fx ? fx.SavingThrowBonus | 0 : 0;
 		let saveDC = 10 + spellLevel + saveBonus;

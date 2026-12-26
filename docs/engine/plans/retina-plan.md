@@ -2,8 +2,9 @@
 
 Owner request (2026-12-23): draw at twice the pixel density, starting with text, without breaking the engine.
 
-Text, drawn shapes, window art, creatures and the filters are done. **Sharp text and lines**, **Finer windows and
-creatures** and **Finer icons and paperdolls** are separate switches in Settings, all on at first (2026-12-25). What is left: the map (step 4).
+Text, drawn shapes, window art and the filters are done. **Sharp text and lines** and **Finer windows, icons and
+paperdolls** are separate switches in Settings. Creatures keep their original frames: enlarged ones took too much memory
+and were removed on 2026-12-25. What is left: the map (step 4).
 
 ## What can get sharper, and what cannot
 
@@ -33,7 +34,7 @@ What assumes that a canvas pixel is a game pixel, and has to ask the video mode 
 places), `platform-web/src/sdl-input.js` (the pointer) and `shader-post.js` (the filter's source size).
 
 `setPixelDensity` changes the density of a running game: targets are made anew with their pictures, and textures with a
-dense twin are filled again. `?density=1|2`, `?fineart=0|1` and `?fineicons=0|1` set the switches
+dense twin are filled again. `?density=1|2` and `?fineart=0|1` set the switches
 for one visit.
 
 ## Steps
@@ -48,7 +49,7 @@ Each step lands alone, behind one setting that is **off by default**, and is com
    first, and the sheet's texture is made from it. Done when line breaks are identical and the letters are sharp.
 3. **The filters.** Done: a filter works on the game's own pixels, and letters and lines go back over its result
    ([how](../mechanics/presentation/rendering.md#host-post-processing-shader-chain)).
-4. **Window art, then creatures, then the map.** Window art is done, as **Finer windows and creatures**
+4. **Window art, then creatures, then the map.** Window art is done, as **Finer windows, icons and paperdolls**
    ([how](../mechanics/presentation/rendering.md#window-art)), and so are creatures
    ([how](../mechanics/presentation/rendering.md#creature-edges)). One kind at a time, from the least risky. Known traps: the
    edges between map tiles, transparent pixels bleeding their hidden color into a smoothed edge, and stencils,

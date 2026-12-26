@@ -194,8 +194,10 @@ export async function createSDLVideo(canvas, opts = {}) {
 		return SDL.setPixelDensity(detail.density);
 	};
 	// the engine offers its letters without a word on when; those follow the switch
-	video.setDensePixels = (pixels, d, dense, shown = () => sharp) =>
-		setDensePixels(pixels, d, dense, shown);
+	video.setDensePixels = (pixels, d, dense, shown = () => sharp, once = false) =>
+		setDensePixels(pixels, d, dense, shown, once);
+	/** Whether a denser twin may be a function that paints it on the graphics card. */
+	video.paintsPictures = kind === "webgl";
 	/** How the next pictures are drawn (COPY_STYLE); false where the renderer has no such styles. */
 	video.setCopyStyle = (style) => {
 		const { setCopyStyle } = video.renderer?.backend ?? {};

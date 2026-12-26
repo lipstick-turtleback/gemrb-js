@@ -1059,7 +1059,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
 	// them through DecompressStream → the ZLibManager plugin (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
 	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
-	// (game-sources.js:125), so composeAreaView must paint the authored floor with `compression`
+	// (game-sources.js:131), so composeAreaView must paint the authored floor with `compression`
 	// left out; before r1510 every page failed with "unsupported file format" and the floor
 	// composed completely blank.
 	const { bootEngine, composeAreaView } = await import("../src/index.js");

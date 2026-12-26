@@ -70,7 +70,7 @@ the grid they share with movement — the 16×12-px navmap of
 [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
 `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
 arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
-(`apps/game/main.js:1887–1897`) is a debug opt-out that ORs the engine's own
+(`apps/game/main.js:1990–2000`) is a debug opt-out that ORs the engine's own
 `DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
 `core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
 afterwards — it never skips the renderer.
@@ -167,7 +167,7 @@ checks that mobile, living party members are in the area and within
 `MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
 (`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
-(`core/Map.js:1206`) and `Map.addActor` (`:1272`), preserving inventory and
+(`core/Map.js:1204`) and `Map.addActor` (`:1272`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,

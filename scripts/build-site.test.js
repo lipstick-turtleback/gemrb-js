@@ -5,7 +5,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { gameOptions, SITE_FILES, SITE_SCRIPTS, siteOptions, siteWorker } from "./build-web.mjs";
+import {
+	gameOptions,
+	SITE_EXTRAS,
+	SITE_FILES,
+	SITE_SCRIPTS,
+	siteOptions,
+	siteWorker,
+} from "./build-web.mjs";
 
 const GAME = join(import.meta.dirname, "..", "apps", "game");
 const read = (file) => readFileSync(join(GAME, file), "utf8");
@@ -20,14 +27,19 @@ test("the site holds what its page and styles refer to", () => {
 	].map((m) => m[1]);
 	assert.ok(refs.length >= 4, "the references were found");
 	assert.deepEqual(new Set(refs), new Set([...SITE_FILES.slice(1), "dist/main.js"]));
-	for (const file of SITE_FILES) assert.ok(existsSync(join(GAME, file)), file);
+	for (const file of [...SITE_FILES, ...SITE_EXTRAS]) assert.ok(existsSync(join(GAME, file)), file);
+	// the worker asks for exactly these networks, and only when it needs them
+	const networks = SITE_EXTRAS.filter((file) => file.endsWith(".bin"));
+	const asked = [...read("scale-worker.js").matchAll(/loadNumbers\("([^"]+)"\)/g)];
+	assert.deepEqual(asked.map(([, name]) => `networks/${name}.bin`).sort(), networks.sort());
+	for (const network of networks) assert.ok(!siteWorker(() => "").includes(network));
 });
 
 test("the site's script is the game page alone, without the development reload", () => {
 	const options = siteOptions("/out");
 	assert.deepEqual(
 		options.entryPoints,
-		["main.js", "scale-worker.js", "outline-worker.js"].map((name) => join(GAME, name)),
+		["main.js", "scale-worker.js"].map((name) => join(GAME, name)),
 	);
 	assert.equal(options.sourcemap, false);
 	assert.equal(options.define.__GRB_DEV__, "false");

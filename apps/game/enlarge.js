@@ -1,5 +1,5 @@
 // Pictures at twice the size by the xBR rules, which need no graphics card (owner request 2026-12-23;
-// docs/engine/mechanics/presentation/rendering.md § Creature edges).
+// docs/engine/mechanics/presentation/rendering.md § Outlines and glow).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 const PAD = 2;
@@ -21,11 +21,8 @@ const same = (a, b) => far(a, b) < 15 * 48;
 /** 1 for the same colour, 0 from twice the distance that still counts as the same. */
 const near = (a, b) => (A[a] === A[b] ? Math.max(0, 1 - far(a, b) / (30 * 48)) : 0);
 
-/**
- * Read `rgba` with a border of two pixels, so that no neighbour has to be checked for. It is clear, but a
- * `piece` goes on there like its edge: a dragon is drawn in several, and any that ended would leave a gap.
- */
-function measure(rgba, w, h, piece) {
+/** Read `rgba` with a clear border of two pixels, so that no neighbour has to be checked for. */
+function measure(rgba, w, h) {
 	const W = w + 2 * PAD;
 	const size = W * (h + 2 * PAD);
 	if (size > room) {
@@ -45,16 +42,6 @@ function measure(rgba, w, h, piece) {
 			U[o] = -0.169 * r - 0.331 * g + 0.5 * b;
 			V[o] = 0.5 * r - 0.419 * g - 0.081 * b;
 			A[o] = rgba[i * 4 + 3];
-		}
-	}
-	for (const plane of piece ? [all, Y, U, V, A] : []) {
-		for (let y = PAD; y < h + PAD; y++) {
-			plane.fill(plane[y * W + PAD], y * W, y * W + PAD);
-			plane.fill(plane[(y + 1) * W - PAD - 1], (y + 1) * W - PAD, (y + 1) * W);
-		}
-		for (let k = 0; k < PAD; k++) {
-			plane.copyWithin(k * W, PAD * W, (PAD + 1) * W);
-			plane.copyWithin((h + PAD + k) * W, (h + PAD - 1) * W, (h + PAD) * W);
 		}
 	}
 	return W;
@@ -107,10 +94,9 @@ function shade(out, at, rgba, [w, h, W], e, f, g, i) {
  * Transparency counts as a colour, so the outline follows the same rules. Between colours that are
  * alike there is no edge to follow, only shading to continue.
  * @param {Uint8Array} rgba clear pixels are all zero
- * @param {boolean} [piece] the picture goes on past its border
  */
-export function enlarge(rgba, w, h, piece = false) {
-	const W = measure(rgba, w, h, piece);
+export function enlarge(rgba, w, h) {
+	const W = measure(rgba, w, h);
 	const dims = [w, h, W];
 	const out = new Uint8Array(w * h * 16);
 	const whole = new Uint32Array(out.buffer);

@@ -624,3 +624,62 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   What they are comes from the game: `GUIHELP.CHU` labels the book with the arrow "Quick Save", and its manual describes both. Quick Save leaves an open screen first, as Rest does.
 - **2026-12-25: items and the paperdoll have soft shadows (SOFTSHADOW-1).** Owner's idea. The shadow is cut out of the picture first, so the network enlarges a clean one, and
   the blur is a picture of its own that can change without enlarging anything again. It comes with the switch for finer icons, not with one more.
+- **2026-12-25: a pause no longer holds up the picture (SHADEDRAW-1, TWICESENT-1).** The grey of a pause is made by the shader, as in GemRB's GL build, and not by a second
+  copy of every tile. The shade is a property of the texture in `@grb/sdl`, so the driver keeps its one path for all backends. The order stays as it was, shade before tint, so no
+  approved picture changes. A new texture also counts as up to date: each picture went to the graphics card twice.
+- **2026-12-25: an enlarged picture is kept once, on the graphics card (TWINCOPY-1).** The page kept its own copy only for the moment when the density changes, and no enlarged
+  picture is drawn at density 1. The limit of 512 MB stays, and now it is what the pictures really take.
+- **2026-12-25: fifteen small open findings settled.** Eleven were fixed or turned out to be fixed or wrong, and four stay as they are, for a reason now written down: a table that ends
+  before its column names has none (TBLR-4), a 3rd edition save without an effect is against 10 (UE-CB-4), two script actions are the port's own (UE-SCR-4), and a player's own journal
+  entry can be deleted (LANEA-F2), which is a TODO upstream.
+- **2026-12-25: a fight's files come in the background, and the clock waits for the first of them (READAHEAD-1, FIGHTHOLD-1).** On request for speed. Enemies that attack as a save opens
+  left no idle moment to read in. The clock now stands still for up to 0.7 seconds, only with enemies near, and the platform may be told which bytes come next. The engine still reads
+  at first use (rule 11): the hint brings nothing into the engine, only into the platform's memory. Conversations are foreseen too ([First blows](mechanics/presentation/rendering.md#first-blows)).
+- **2026-12-25: archives are copied into the browser one at a time (COPYQUEUE-1).** All at once they took every connection the browser gives a server, and the game's own reads waited behind them.
+- **2026-12-25: reading ahead rolls no dice (READDICE-1).** The release pictures showed it: the same scene fell out differently when more was read. What only looks may not change what happens, so these pictures
+  were drawn again once.
+- **2026-12-25: `grb-tmp/` holds output only.** Owner directive: anything there can be deleted at any moment, and a helper the checks used was. The run of all checks (`npm run check:all`), the mover of line cites
+  (`npm run cites:shift`) and the probes of a playing game (`npm run probe`) are tracked now, and the release check draws two games at once and can go on after a stop (`--jobs`, `--since`).
+- **2026-12-25: the pictures used most can be enlarged before the game begins.** Owner request, for slow computers. Windows, buttons and icons only: the owner left out paperdolls, armor and creatures, which have no
+  full set. The kept pictures may take 512 MB in all now, the size the owner chose for them, and are packed 39% smaller ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
+- **2026-12-25: finer windows belong to finer icons and paperdolls, and finer creatures are off at first.** Owner directive: windows, icons and paperdolls are good for everyone and cost little, and most players do not need the
+  creatures. The switch for icons takes the windows in and keeps what the player chose for it (`grb.fineIcons`); the creatures have a new one (`grb.fineCreatures`), so nobody starts with them on.
+- **2026-12-25: a reload shows the welcome screen.** Owner directive: the game starts when the player starts it. Only a page that the game itself sent into a moment, or a link that names one, goes there at once
+  ([one page, one engine](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)).
+- **2026-12-25: an item's shadow is found by its shape.** Owner request, so that the soft shadow never lies over a rest of the old one. A shadow is the item moved to the right and down in one dark
+  color, which also finds brown and gray ones, and 180 more than looking for black. When the result does not look like a shadow the picture stays whole: a nibbled item is worse than an old shadow.
+- **2026-12-25: enlarged pictures are written by 16, and read one by one.** Owner's question. Measured in the browser: batches take 40% off the writing, packs no more than that, and packs make opening a bag four
+  times slower. The preparation as a whole is no faster, about 80 seconds, because the network takes most of it.
+- **2026-12-25: creatures are drawn from their original frames only.** Owner directive. The switch **Finer creatures**, its network path, its store and its look ahead are removed. There are far more of these
+  frames than of all other art. The black line stays, because it hides the uneven edge at no such cost.
+- **2026-12-25: the graphics card makes the outlines when they are first shown.** Owner request: fast, and without a large cache. The same rules as before in four small passes, at most 1 of 255 different; 0.08 ms a line in
+  place of 0.5 ms in a worker. This replaces the worker, its queue and its database (OUTLINECPU-1), and the opacity textures (OUTLINERAM-1): there is no second copy to save any more.
+- **2026-12-25: icons and paperdolls always have their line, and that of an icon follows its enlarged edge.** Owner directive. The switch **Outlines** is for the animated frames in the world. Four widths were compared on 16 real
+  icons; the one chosen is dark for one pixel and fades over the next, which also covers what an old shadow left behind. It is made with the twin, so the browser stores nothing more and nothing has to be prepared again.
+- **2026-12-25: a filter's last pass lays the letters down itself.** Owner request, to make the filter faster at 4K. One pass less and one place for the detail in place of five samples a pixel: Snapdragon GSR 2.9 to 2.3 ms a picture at
+  3840×2160, FSR 4.4 to 3.7, 5xBRZ 7.0 to 6.4, CNN-3D 3.9 to 3.0 (Apple M4). At most 0.4% of the pixels differ by more than 8 of 255, all at the edges of letters.
+- **2026-12-25: the page's own dialogs are made with Preact.** Owner's question. It was in the harness pages already, is small, and needs no build step but the esbuild there is. It draws only what lies around the
+  game: first the preparation wizard and the viewer of kept pictures. The engine stays free of it (rule 14).
+- **2026-12-25: weapons, shields and helmets on the figure are prepared, bodies are not.** Owner request, as a third batch. Only items that color all they show look the same on everyone, 380 of 819; the rest would need a picture
+  for each choice of colors ([Prepared before the game](mechanics/presentation/rendering.md#prepared-before-the-game)).
+- **2026-12-25: a picture with all colors has no shadow to cut out (INKSHADOW-1).** The viewer showed drawings of items as scraps of ink. Half transparent black is a shadow only where a palette makes it.
+- **2026-12-25: today's network stays for windows; a stronger one could only serve icons.** Owner's question about a slower, better quality. Three were compared on the game's own art: all lose the texture of windows or add
+  grain, and take 4 to 60 times as long. One of them, Real-ESRGAN `general-x4v3`, draws icons more clearly ([Stronger networks](mechanics/presentation/rendering.md#stronger-networks-compared)).
+- **2026-12-25: Real-ESRGAN `general-x4v3` becomes the "Super" quality of icons and equipment, windows keep Anime4K.** The owner's choice from the comparison. It is only for pictures prepared before the game: a large icon would hold up play. Its
+  numbers (BSD-3-Clause, 2.4 MB) are in the repository with their license, like the shaders of others, and run on a shader of our own, so no runtime of 28 MB is needed. Pictures stay at twice the size, because that is what
+  the game draws; three times would take more than twice the storage. One quality is kept for each picture, so the choice costs no more room ([Super quality](mechanics/presentation/rendering.md#super-quality)).
+- **2026-12-25: the edges of icons and equipment are drawn, not enlarged.** The owner saw stair steps in both networks. The shape is on or off at each pixel, and no network of the four compared smooths that. A blurred shape with
+  the right height for its edge does, and saves half of the network's work ([Smooth edges](mechanics/presentation/rendering.md#smooth-edges)). Pictures kept before are deleted and made again.
+- **2026-12-26: a small network of our own finds the shadows of icons.** The owner asked to leave them on, or to solve it. The rules damaged dark things (SHADOWCUT-1), and no ready network does this. The examples are made from the
+  player's own game, so only the scripts and the numbers are in git, no art. TensorFlow.js trains it and is not a part of the project. Its answer is checked, and a doubtful one leaves the icon as it is ([The shadow finder](mechanics/presentation/rendering.md#the-shadow-finder)).
+- **2026-12-26: the preparation counts cost and looks for shadows ahead.** Each kind had counted the same, so the wizard said 15 minutes for a job of three. Things are now weighed by measured time. The shadow finder had held up
+  the worker that enlarges, one icon after the other: workers of its own took Fast from 132 to 82 seconds. That also showed that more than 256 waiting icons pushed each other out and were asked for without end (ASKLOOP-1, fixed).
+- **2026-12-26: networks in training are kept in git, what trains them is not.** Owner request. A larger shadow finder lies in `tools/shadow-finder/`, numbers only, until it is better than the one in the game. After eight minutes
+  it leaves less of the shadows (4.6% against 7.0%) but takes more of the things (2.1% against 1.3%). TensorFlow.js and all pictures made from the game's art are in `_shadow_training_/`, out of git.
+- **2026-12-26: the larger shadow finder is in the game.** After about half an hour of training it leaves 3.2% of the shadows (the first one 7.0%) and takes 0.8% of the things (1.3%); an icon takes 16 ms, before 8. On all 1,931
+  icons 13 that had been clean kept their shadow, since specks left in it were counted as pieces of the thing. They are now swept away first, and 5 icons are left that do. Kept pictures of icons are made again.
+- **2026-12-26: the shadow finder learns from two games and from things drawn by a script.** Owner requests. Icewind Dale adds 368 new icons to learn from; copies and look-alike scrolls are left out, and the test stays the same.
+  Two trainings of four minutes from the same network, with and without the drawn thin things: on ordinary items both leave about 2.9% of the shadows and take 0.8% of the things; on thin ones 28% and 4%, without them 44% and 10%.
+  Among real icons a necklace and a rope are now whole. So they stay, one example in ten, and count in the score. An unrelated art pack is not needed for now: what is wrong is about thin dark things, not a lack of pictures.
+- **2026-12-26: the shadow finder after a night of training.** The owner trained it on both games and the drawn thin things. It leaves 1.7% of the shadows and takes 0.4% of the things, half of what it did before; on thin things 7.6%
+  and 2.0%, before 43% and 9%. Real icons agree: gems, beans and a black stone that had lost pieces are whole again. Kept pictures of icons are made again.

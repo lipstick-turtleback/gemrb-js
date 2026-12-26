@@ -15,7 +15,7 @@ import esbuild from "esbuild";
 const ROOT = resolve(import.meta.dirname, "..");
 const GAME = join(ROOT, "apps", "game");
 /** The scripts of the game page: its own, and the workers for enlarged pictures and outlines. */
-const PAGE_SCRIPTS = ["main.js", "scale-worker.js", "outline-worker.js"];
+const PAGE_SCRIPTS = ["main.js", "scale-worker.js"];
 export const SITE_SCRIPTS = PAGE_SCRIPTS.map((name) => `dist/${name}`);
 
 /** @param {{ dev?: boolean }} [opts] */
@@ -72,6 +72,12 @@ export const SITE_FILES = [
 	"apple-touch-icon.png",
 	...icons.map((icon) => icon.src.slice(2)),
 ];
+/** Fetched only when the player asks for super quality, so not a part of what works without a network connection. */
+export const SITE_EXTRAS = [
+	"networks/real-esrgan-general-x4v3.bin",
+	"networks/shadow-finder.bin",
+	"networks/LICENSE.txt",
+];
 
 /** A new worker and cache for any change to the page, its bundle or the worker itself. */
 export function siteWorker(read) {
@@ -89,7 +95,7 @@ export async function buildSite() {
 	const out = join(ROOT, "dist", "site");
 	rmSync(out, { recursive: true, force: true });
 	await esbuild.build(siteOptions(out));
-	for (const file of SITE_FILES) cpSync(join(GAME, file), join(out, file));
+	for (const file of [...SITE_FILES, ...SITE_EXTRAS]) cpSync(join(GAME, file), join(out, file));
 	writeFileSync(
 		join(out, "sw.js"),
 		siteWorker((file) => readFileSync(join(out, file))),

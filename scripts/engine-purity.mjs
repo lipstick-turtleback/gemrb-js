@@ -99,6 +99,8 @@ const PROSE = [
 	[/\bCSS\b/g, "CSS"],
 	[/\bnavigator\b/gi, "the browsing context"],
 	[/\bBlob\b/g, "a blob"],
+	[/\bperformance\.now\b/g, "the host's clock"],
+	[/\bprocess\??\.env\b/g, "the host's environment"],
 	// Only the browser *call* form is vocabulary; `Timer.setInterval` and the engine's own
 	// software `RgbaCanvas` surface are legitimate engine names (r1702 J2).
 	[/(?:window|globalThis)\.(?:setTimeout|setInterval)/, "a host timer"],

@@ -138,7 +138,7 @@ the movie's file extension. `PLUGIN_RESOURCE(VLCPlayer, "mov")` and `"wbm"`
 (`plugins/BIKPlayer/BIKPlayer.cpp:1467`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
 ships Bink streams under the MVE extension (`packages/engine/src/plugins/BIKPlayer/BIKPlayer.js`
 records the reason from NearInfinity's `MveDecoder`), so the container is what tells the two decoders
-apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:338–344`) keeps
+apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:337–343`) keeps
 those **four** registrations and adds one: `"bik"` → `BIKPlayer`, the extension Bink files carry
 outside IWD2 — five rows in all (a marked port addition, pinned in
 `docs/tests/presentation/movies.player.test.js`).
@@ -188,12 +188,12 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6695–6734`): a `windowServices.playMovie` override wins; without a
+(`packages/engine/src/boot.js:6696–6735`): a `windowServices.playMovie` override wins; without a
 `makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending is
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
-wires that function into the script bindings and the game (`boot.js:5756`, `boot.js:5945`,
-`boot.js:7023`, `boot.js:7508`). The host supplies the factory: `apps/game/main.js:604` passes
+wires that function into the script bindings and the game (`boot.js:5757`, `boot.js:5946`,
+`boot.js:7024`, `boot.js:7509`). The host supplies the factory: `apps/game/main.js:680` passes
 `createWebMovieFactory(...)` from `@grb/platform-web/video` (`:144`), and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`platform-web/src/video.js:125–160`) which extends the ported `MoviePlayer` — so `isPlaying`,

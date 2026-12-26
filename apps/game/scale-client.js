@@ -18,19 +18,17 @@ export function createScaleClient(start = startWorker) {
 	let broken = false;
 	const fail = (why) => {
 		if (broken) return;
-		broken = true;
-		worker?.terminate();
-		for (const picture of asked.values()) picture.answer = undefined;
-		asked.clear();
+		client.close();
 		for (const log of logs.values()) log(`the worker that enlarges pictures stopped: ${why}`);
 	};
-	const heard = ({ data: { kind, log, id, out } }) => {
+	const heard = ({ data: { kind, log, id, out, kept } }) => {
 		if (log) return logs.get(kind)?.(log);
 		const picture = asked.get(id);
 		asked.delete(id);
 		if (picture) {
 			if (out) meter.finish(picture.start);
 			picture.answer = out;
+			picture.settle?.(kept && { ...kept, out });
 		}
 	};
 	const send = (message) => {
@@ -71,12 +69,32 @@ export function createScaleClient(start = startWorker) {
 			finish.ready = () => picture.answer != null;
 			return finish;
 		};
+		/** Have it made and written for later, under the name `about`, by the slower network for the quality "super". @returns {Promise<{size: number, fresh: boolean, out?: Uint8Array}|undefined>} */
+		scale.keep = ({ show, about, quality }, ...args) =>
+			new Promise((settle) => {
+				const id = nextId++;
+				asked.set(id, { answer: null, start: meter.start(asked.size + 1), settle });
+				if (!send({ kind, id, args, keep: true, show, about, quality })) {
+					asked.delete(id);
+					settle(undefined);
+				}
+			});
 		/** Get it ready before the first picture. @returns {true} no need to ask again */
 		scale.prepare = () => {
 			send({ kind, prepare: true });
 			return true;
 		};
 		return scale;
+	};
+	/** Not needed any more: what it still works on is never answered. */
+	client.close = () => {
+		broken = true;
+		worker?.terminate();
+		for (const picture of asked.values()) {
+			picture.answer = undefined;
+			picture.settle?.(undefined);
+		}
+		asked.clear();
 	};
 	client.stats = () => meter.stats(worker, broken, nextId, asked.size);
 	return client;

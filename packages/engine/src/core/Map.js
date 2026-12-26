@@ -1026,8 +1026,6 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	/** DeleteActor (Map.cpp:1773–1795). Roster demotion and spatial cleanup use services. */
-
 	/** Movement phase (Map.cpp:530–563). WalkTo, DoStep, and effect application are separate ports. */
 	#updateMovement(actor, time, game, control) {
 		if (actor.getRandomBackoff()) {
@@ -2200,9 +2198,6 @@ export class AreaMap extends Scriptable {
 		}
 		return itemcount;
 	}
-
-	// DeleteActor lives as the public method near HasActor (Map.cpp:2578–2586,
-	// canonical r1182); the round-650 duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
 	displayTrackString(target) {

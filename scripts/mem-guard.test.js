@@ -83,16 +83,10 @@ test("4 GiB is the hard ceiling — the guard refuses to be told otherwise", () 
 });
 
 test("a ceiling may still be lowered (probes need small ones)", () => {
-	const { code, stderr } = guard([
-		"--limit",
-		"512M",
-		"--label",
-		"pin",
-		"--",
-		NODE,
-		"-e",
-		"process.exit(0)",
-	]);
+	const { code, stderr } = guard(
+		["--limit", "512M", "--label", "pin", "--", NODE, "-e", "process.exit(0)"],
+		{ ...process.env, GRB_MEM_GUARD_LOG: "1" },
+	);
 	assert.equal(code, 0);
 	assert.match(stderr, /ceiling 512\.00MiB/);
 });
@@ -115,11 +109,7 @@ test("guard passes the child's exit code through untouched", () => {
 		"process.exit(3)",
 	]);
 	assert.equal(code, 3);
-	assert.match(
-		stderr,
-		/RSS watchdog ceiling|MemoryMax=/,
-		"the guard announces which mechanism enforces the ceiling",
-	);
+	assert.equal(stderr, "", "nobody has to read about a guard that had nothing to do");
 });
 
 test("guard kills the whole tree on a ceiling breach and exits 137", () => {
@@ -137,8 +127,10 @@ test("guard kills the whole tree on a ceiling breach and exits 137", () => {
 		HOG,
 	]);
 	assert.equal(code, 137, "breach must exit with the cgroup OOM/SIGKILL status");
-	assert.match(stderr, /LIMIT EXCEEDED/);
-	assert.match(stderr, /ceiling 200\.00MiB/);
+	assert.match(
+		stderr,
+		/^\nStopped: pin used [\d.]+ [MG]B of memory and may use 200 MB; most of it, [\d.]+ [MG]B, was in process \d+\.\n$/,
+	);
 });
 
 test("guard kills worker-shaped grandchildren too, leaving no survivors", () => {
@@ -169,7 +161,10 @@ test("guard cleans up same-group workers after the leader exits", {
 	const command = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e","setTimeout(()=>{},3000)"],{stdio:"ignore"}).unref();`;
 	const { code, stderr } = guard(["--", NODE, "-e", command]);
 	assert.equal(code, 70);
-	assert.match(stderr, /leader exited with workers still running/);
+	assert.match(
+		stderr,
+		/^\nStopped: run ended but left programs running, which were closed too\.\n$/,
+	);
 });
 
 test("the RSS guard stops a stalled command at its wall-clock deadline", {
@@ -180,7 +175,7 @@ test("the RSS guard stops a stalled command at its wall-clock deadline", {
 		GRB_MEM_GUARD_MAX_MS: "100",
 	});
 	assert.equal(code, 124);
-	assert.match(stderr, /no exit reported within 100ms/);
+	assert.match(stderr, /^\nStopped: run took longer than 0\.1 seconds\.\n$/);
 });
 
 test("a nested guard cannot hide its subtree from the outer guard", () => {
@@ -199,5 +194,5 @@ test("a nested guard cannot hide its subtree from the outer guard", () => {
 		nestedGuardSource(),
 	]);
 	assert.equal(code, 137, `expected the outer guard to kill the nested tree; stderr: ${stderr}`);
-	assert.match(stderr, /LIMIT EXCEEDED/);
+	assert.match(stderr, /Stopped: pin used .* may use 250 MB/);
 });

@@ -63,9 +63,9 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
 | Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:989`        |
-| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8599`      |
-| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8617–8619` |
-| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8452,8433` |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8601`      |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8619–8621` |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8454,8435` |
 | Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:816,862`    |
 | Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:669`        |
 | Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1038`       |
@@ -126,7 +126,7 @@ wall clock instead of 3 (an 8-hour rest 40 min instead of 20). The boot now hand
 itself, which is why every clock test that hard-codes `ticksPerSec: 15` never saw it. Pinned by
 `r2102-round12-pins.test.js`.
 
-**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:4135`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:4137`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
 
@@ -188,7 +188,7 @@ hence the alpha at a given wall-clock instant, comes from the driver's sample
 receives). Out of range — a reverse ramp overshot by a multi-tick `count` — the port stores
 the signed value in `fadeColor.a`, while upstream converts the `double` to an `unsigned
 char`, a conversion C++ leaves undefined; the SDL seam's `a & 0xff`
-(`packages/sdl/src/SDL_render.js:484`) is what turns −153 into 103, so there is no portable
+(`packages/sdl/src/SDL_render.js:487`) is what turns −153 into 103, so there is no portable
 law to pin there, only the port's own.
 
 ### Executable clock model

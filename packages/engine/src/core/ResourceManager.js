@@ -99,6 +99,12 @@ export class ResourceManager {
 		return false;
 	}
 
+	/** Port addition (READAHEAD-1): a hint that this resource will be read soon; it is found as GetResourceStream does. */
+	willNeed(resRef, type) {
+		const source = this.searchPath.find((src) => src.hasResource(resRef, type));
+		return source?.willNeed?.(resRef, type) ?? null;
+	}
+
 	/** GetResourceStream (ResourceManager.cpp:166–183). */
 	getResourceStream(resRef, type, silent = false) {
 		if (!resRef) return null;

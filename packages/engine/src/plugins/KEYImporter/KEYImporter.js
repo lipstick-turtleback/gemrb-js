@@ -18,6 +18,7 @@ import { FileStream } from "../../core/Streams/FileStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { ExtFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator, fileExists, PathDelimiter, pathJoin } from "../../core/System/VFS.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { BIFImporter } from "../BIFImporter/BIFImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
@@ -413,6 +414,22 @@ export class KEYImporter extends ResourceSource {
 		if (type === 0) return null;
 		const resLocator = this.resources.get(keyMapKey(resname, type));
 		if (resLocator === undefined) return null;
+		const ret = this.#archiveOf(resLocator)?.getStream(resLocator, type);
+		if (ret) {
+			ret.filename = `${resname}.${typeExt(type)}`.toLowerCase();
+			return ret;
+		}
+		return null;
+	}
+
+	/** Port addition (READAHEAD-1): the hint for the file GetStream would open. Tiles are read page by page, not whole. */
+	willNeed(resname, type) {
+		const resLocator = this.resources.get(keyMapKey(resname, type));
+		if (resLocator === undefined || type === SClassID.IE_TIS_CLASS_ID) return null;
+		return this.#archiveOf(resLocator)?.willNeed(resLocator) ?? null;
+	}
+
+	#archiveOf(resLocator) {
 		const bifnum = (resLocator & 0xfff00000) >>> 20;
 		// supports BIFF-less, KEY'd games (demo)
 		if (bifnum >= this.biffiles.length) return null;
@@ -431,12 +448,7 @@ export class KEYImporter extends ResourceSource {
 			}
 			bif.archive = ai;
 		}
-		const ret = bif.archive.getStream(resLocator, type);
-		if (ret) {
-			ret.filename = `${resname}.${typeExt(type)}`.toLowerCase();
-			return ret;
-		}
-		return null;
+		return bif.archive;
 	}
 
 	/** GetResource (KEYImporter.cpp:252–262) — word masking is the bcs==bs synonym hack. */

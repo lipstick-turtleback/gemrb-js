@@ -1,43 +1,39 @@
-// Doubles window art and creature frames with a small neural network on a canvas of its own, a step at a
+// Doubles window art with a small neural network on a canvas of its own, a step at a
 // time, so that the game keeps its pace (owner request 2026-12-24;
 // docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import { LAYERS } from "./shaders/cnn-x2-ul.js";
+import { isHard, smoothEdge } from "./smooth-edge.js";
 
 /** How far a network looks to each side: a pixel for each layer, and one for the smooth ground. */
-export const REACH = LAYERS.length + 1;
+const REACH = LAYERS.length + 1;
 /** Pixels the graphics card takes through one layer for one drawn picture: a whole window takes eight of them. */
 const PIXELS_A_PICTURE = 350_000;
 
 /**
- * A frame's colours on an opaque ground with `border` more pixels around, the colours of its rim
- * carried outwards, so that the shader never mixes in the black behind clear pixels.
+ * A picture's colours on an opaque ground, those of its rim carried outwards as far as the network looks, so that the shader never mixes in the black behind clear pixels.
  */
-export function spread(rgba, w, h, border = REACH, rounds = REACH) {
-	const W = w + 2 * border;
-	const H = h + 2 * border;
-	const out = new Uint8Array(W * H * 4);
-	const ring = new Uint8Array(W * H); // 1 in the figure, then the round that filled the pixel
-	for (let y = 0; y < h; y++)
-		for (let x = 0; x < w; x++) {
-			const i = (y * w + x) * 4;
-			if (!rgba[i + 3]) continue;
-			const o = (y + border) * W + x + border;
-			ring[o] = 1;
-			for (let c = 0; c < 3; c++) out[o * 4 + c] = rgba[i + c];
-		}
-	for (let round = 1; round <= rounds; round++)
-		for (let y = 0; y < H; y++)
-			for (let x = 0; x < W; x++) {
-				const o = y * W + x;
+export function spread(rgba, w, h, reach = REACH) {
+	const out = new Uint8Array(w * h * 4);
+	const ring = new Uint8Array(w * h); // 1 in the figure, then the round that filled the pixel
+	for (let o = 0; o < ring.length; o++) {
+		if (!rgba[o * 4 + 3]) continue;
+		ring[o] = 1;
+		for (let c = o * 4; c < o * 4 + 3; c++) out[c] = rgba[c];
+	}
+	for (let round = 1; round <= reach; round++)
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const o = y * w + x;
 				if (ring[o]) continue;
 				let r = 0;
 				let g = 0;
 				let b = 0;
 				let n = 0;
-				for (let yy = Math.max(0, y - 1); yy <= Math.min(H - 1, y + 1); yy++)
-					for (let xx = Math.max(0, x - 1); xx <= Math.min(W - 1, x + 1); xx++) {
-						const q = yy * W + xx;
+				for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++)
+					for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+						const q = yy * w + xx;
 						if (!ring[q] || ring[q] > round) continue;
 						r += out[q * 4];
 						g += out[q * 4 + 1];
@@ -51,7 +47,7 @@ export function spread(rgba, w, h, border = REACH, rounds = REACH) {
 				out[o * 4 + 2] = b / n;
 			}
 	for (let i = 3; i < out.length; i += 4) out[i] = 255;
-	return { pixels: out, w: W, h: H };
+	return out;
 }
 
 const VERTEX = `#version 300 es
@@ -293,10 +289,11 @@ export function opacity(rgba) {
 	return out;
 }
 
-/** The enlarged colours with the enlarged opacity. */
+/** The enlarged colours with the enlarged opacity: a picture of it, or one value for each pixel. */
 export function join(colours, mask) {
+	const step = mask.length / colours.length;
 	for (let i = 0; i < colours.length; i += 4) {
-		const a = mask[i];
+		const a = mask[i * step];
 		// near both ends there is only the network's own ripple
 		if (a < 8) colours.fill(0, i, i + 4);
 		else colours[i + 3] = a > 247 ? 255 : a;
@@ -308,10 +305,16 @@ export function join(colours, mask) {
  * The answer starts a picture and gives a function to ask for it, which goes on with the work as far as
  * this drawn picture's share allows. When the network cannot run, `log` hears why, once.
  * @param {{picture: number}} clock a number that is new for each drawn picture (createFrameBudget)
- * @param {{create?: Function}} [parts]
- * @returns {(rgba: Uint8Array, w: number, h: number) => () => Uint8Array|null|undefined} null: later; undefined: never
+ * @param {{create?: Function, reach?: number, times?: number, pixels?: number}} [network] another one: how to start it, how far it
+ *   looks, how much larger its pictures are, and its pixels for one drawn picture
+ * @returns {(rgba: Uint8Array, w: number, h: number, smooth?: boolean) => () => Uint8Array|null|undefined} null: later; undefined: never;
+ *   `smooth`: a hard edge becomes a smooth line (smooth-edge.js)
  */
-export function createDoubler(log, clock, { create = createRunner } = {}) {
+export function createDoubler(
+	log,
+	clock,
+	{ create = createRunner, reach = REACH, times = 2, pixels: share = PIXELS_A_PICTURE } = {},
+) {
 	let runner = null;
 	let broken = false;
 	let picture = -1;
@@ -327,17 +330,20 @@ export function createDoubler(log, clock, { create = createRunner } = {}) {
 		}
 	};
 	const may = (pixels) => {
-		if (clock.picture !== picture) [picture, left] = [clock.picture, PIXELS_A_PICTURE];
-		if (left < PIXELS_A_PICTURE && left < pixels) return false; // one that is larger goes alone
+		if (clock.picture !== picture) [picture, left] = [clock.picture, share];
+		if (left < share && left < pixels) return false; // one that is larger goes alone
 		left -= pixels;
 		return true;
 	};
-	const double = (rgba, w, h) => {
+	const double = (rgba, w, h, smooth = false) => {
+		const line = smooth && !isOpaque(rgba) && isHard(rgba);
 		const jobs = attempt(() => {
 			runner ??= create(LAYERS);
 			if (isOpaque(rgba)) return [runner.begin(rgba, w, h)];
-			const ground = spread(rgba, w, h, 0).pixels;
-			return [ground, opacity(rgba)].map((pixels) => runner.begin(pixels, w, h));
+			const ground = spread(rgba, w, h, reach);
+			return (line ? [ground] : [ground, opacity(rgba)]).map((pixels) =>
+				runner.begin(pixels, w, h),
+			);
 		});
 		/** Is every step of it done? */
 		const work = () => {
@@ -345,6 +351,7 @@ export function createDoubler(log, clock, { create = createRunner } = {}) {
 			// bound: each step takes the job one of its few layers further
 			for (const job of jobs)
 				while (!job.drawn) {
+					if (job.waiting) return false; // for others to go with it
 					if (!may(job.pixels)) return false;
 					job.step();
 				}
@@ -359,6 +366,7 @@ export function createDoubler(log, clock, { create = createRunner } = {}) {
 					done[i] ??= job.result();
 					if (!done[i]) return null;
 				}
+				if (line) return join(done[0], smoothEdge(rgba, w, h, times));
 				return jobs.length === 1 ? done[0] : join(done[0], done[1]);
 			});
 	};
@@ -368,5 +376,6 @@ export function createDoubler(log, clock, { create = createRunner } = {}) {
 			runner ??= create(LAYERS);
 			return runner.ready();
 		}) !== false;
+	double.times = times;
 	return double;
 }

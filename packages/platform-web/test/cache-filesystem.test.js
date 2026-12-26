@@ -225,6 +225,40 @@ test("sync reads: OPFS hits come from the prepareSync index; misses read the sou
 	}
 });
 
+test("COPYQUEUE-1: background copies go one at a time, and a failed one does not stop the next", async () => {
+	const root = fakeDir();
+	const files = { "a.bif": 1, "b.bif": 2, "c.bif": 3 };
+	const inner = innerFs({});
+	const [opened, logged] = [[], []];
+	const waiting = new Map();
+	inner.openSync = (rel) => ({ name: rel, size: 1, readSync: () => Uint8Array.of(files[rel]) });
+	inner.open = (rel) => {
+		opened.push(rel);
+		return new Promise((resolve, reject) => waiting.set(rel, { resolve, reject }));
+	};
+	const fs = new CachedFilesystem(inner, {
+		namespace: "q",
+		root: async () => root,
+		log: (level, text) => logged.push([level, text]),
+	});
+	await fs.prepareSync();
+	const turn = () => new Promise(setImmediate);
+	for (const name of ["a.bif", "b.bif", "c.bif", "a.bif"]) fs.openSync(name);
+	await turn();
+	assert.deepEqual(opened, ["a.bif"], "the others wait for it");
+	waiting.get("a.bif").reject(new Error("no connection"));
+	await turn();
+	assert.deepEqual(opened, ["a.bif", "b.bif"]);
+	waiting.get("b.bif").resolve({ size: 1, read: async () => Uint8Array.of(2) });
+	for (let i = 0; i < 50 && opened.length < 3; i++) await turn();
+	waiting.get("c.bif").resolve({ size: 1, read: async () => Uint8Array.of(3) });
+	await fs.settle();
+	assert.deepEqual([fs.stats.storedFiles, fs.inflight.size], [2, 0]);
+	assert.ok(
+		logged.some(([level, text]) => level === "warning" && /a\.bif.*no connection/.test(text)),
+	);
+});
+
 test("importAll copies the whole install once; ImportedFilesystem then boots from OPFS alone", async () => {
 	const restore = installBlobXhr();
 	try {

@@ -29,6 +29,8 @@ e2e/artifacts/
 test-results/
 playwright-report/
 /grb-tmp
+# What trains the shadow finder: pictures made from the game's art, TensorFlow.js and the network at work (tools/shadow-finder/)
+/_shadow_training_/
 .npm-cache/
 probe-*.png
 /.claude

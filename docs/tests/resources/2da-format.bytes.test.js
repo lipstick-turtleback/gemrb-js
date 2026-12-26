@@ -69,14 +69,12 @@ test("the split limit is max(1, N−1): one label keeps a remainder cell, no lab
 	assert.equal(one.columnCount(0), 2, "limit 1 → two cells");
 	assert.deepEqual(one.rowValues[0], ["1", "2 3"], "the remainder keeps its inner space");
 
-	// N = 0 (a blank column line) is the page's named divergence: C++ computes max(1, 0−1) = 1
-	// after the size_t wrap to SIZE_MAX, so the oracle stores all three cells; the port computes
-	// max(1, −1) = 1 and keeps two. Malformed-input only — no indexed table has an empty column
-	// line (0 of 1 951).
+	// N = 0 (a blank column line): 0 − 1 wraps to SIZE_MAX in C++, so there is no limit (TBLR-3).
+	// No indexed table has an empty column line (0 of 1 951).
 	const none = parse(bytes(["2DA V1.0", "9", "", "x 1 2 3"].join("\n"), "\n"));
-	assert.deepEqual([none.columnCountHeader, none.columnCount(0)], [0, 2], "port: limit one");
-	assert.deepEqual(none.rowValues[0], ["1", "2 3"]);
-	assert.equal(none.queryField(0, 2), "9", "past the row: the default");
+	assert.deepEqual([none.columnCountHeader, none.columnCount(0)], [0, 3], "no limit");
+	assert.deepEqual(none.rowValues[0], ["1", "2", "3"]);
+	assert.equal(none.queryField(0, 3), "9", "past the row: the default");
 });
 
 test("malformed files parse without throwing: bad signature, NUL byte, truncated column line", () => {

@@ -126,6 +126,9 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm run test:data                   # the full suite plus the demo checks
    ```
 
+   `npm run check:all` does the first three in one go, side by side, and first moves the `File.js:NN` cites of
+   edited files (`npm run cites:shift`). `npm run test:files -- <file>…` runs single test files with the same guard.
+
    - **Every ported piece of GemRB functionality gets a unit test** pinning
      its behavior (owner principle, round 275): a port increment is not done
      until its law is exercised headlessly.
@@ -216,8 +219,9 @@ Rules are numbered for citation and the numbers never change. By theme:
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
     `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
     (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
-    tooling; promote a probe deliberately or leave it in `grb-tmp/`, and
-    delete stale items when they stop mattering.
+    tooling. Anything in `grb-tmp/` can be deleted at any moment (owner directive, 2026-12-25): a script
+    that is used a second time, and every draft of a feature, belongs in its tracked place, and nothing tracked may need a file from
+    there.
 
 17. **Lessons-learned loop.** (owner directive, 2026-11-25) Before porting or
     UI work, consult [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)
@@ -289,8 +293,8 @@ Rules are numbered for citation and the numbers never change. By theme:
     - **macOS / no user systemd** (this checkout's default): runs the job as a
       detached process group, sums tree RSS from `ps` (first sample at 60 ms,
       then every 250 ms, tightening to 40 ms past 60% of the ceiling), and on
-      breach logs the top 5 pids and
-      `SIGKILL`s the group (exit **137**). A refused process snapshot exits
+      breach `SIGKILL`s the group (exit **137**) and says so in one sentence. It is silent otherwise;
+      `GRB_MEM_GUARD_LOG=1` adds the ceiling, the peak and the top 5 pids. A refused process snapshot exits
       **70** before launch.
     - **Ceilings:** **4 GB** for the tree on top of the rule-19 1 GB heap per
       process; `--test-concurrency=4` (owner directive, 2026-12-01). **4 GB is
@@ -394,8 +398,9 @@ windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
   Chromium-first, ESM.
 - **Language:** plain JS ES2022 + JSDoc; Biome for lint+format (tabs, double
   quotes — `biome.json`), Prettier for Markdown.
-- **Web host:** `apps/game` — plain-canvas, engine-driven, no component
-  framework (Preact only in its harness pages). Bundled by esbuild
+- **Web host:** `apps/game` — plain-canvas, engine-driven. Preact draws its
+  harness pages and the page's own dialogs around the game (`.jsx`; so far the
+  preparation wizard and the picture viewer), never the game. Bundled by esbuild
   (`npm run build:web` → `scripts/build-web.mjs`); it has no `package.json`,
   so it is not a workspace.
 - **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
@@ -422,6 +427,7 @@ _engine_gallery_         pictures of this engine running, and the scenes that re
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
 _release_pictures_       expected drawings of 156 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
+_shadow_training_        what trains the shadow finder of icons — gitignored (tools/shadow-finder/)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
@@ -447,8 +453,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:556`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:563`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:632`,
+`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:639`).
 
 ## Doc map
 

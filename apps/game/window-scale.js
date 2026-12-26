@@ -1,7 +1,7 @@
 // How window art and icons are enlarged (owner requests 2026-12-24 and 2026-12-25; docs/engine/mechanics/presentation/
 // rendering.md § Window art). Runs in the worker (scale-worker.js).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { createTwinStore, openDisk, remembering } from "./twin-store.js";
+import { createTwinStore, fingerprint, openDisk, RECIPES, remembering } from "./twin-store.js";
 
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
 
@@ -36,28 +36,56 @@ export function shrink(rgba, w, h, W, H) {
 	return out;
 }
 
-/** `double` for pictures that were shrunk to fit their slot too: `W`x`H` is made from all of the original. */
-export function fitting(double) {
+/** Pictures whose enlarged original is still at hand, and the pixels of the largest: 16 MB at four times the size. */
+const RECENT = 32;
+const SMALL = 8192;
+
+/**
+ * `double`, or a network for `double.times` the size, for pictures that were shrunk to fit their slot too: `W`x`H` is made from all of the
+ * original. `smooth` is createDoubler's.
+ */
+export function fitting(double, smooth = false) {
+	const { times = 2 } = double;
+	const recent = new Map(); // pictures by name, the newest last
+	/** An icon is asked for in the sizes of all slots, one after the other: the network works once for them. */
+	const once = (rgba, w, h) => {
+		if (w * h > SMALL) return double(rgba, w, h, smooth);
+		const name = `${w},${h},${fingerprint(rgba)}`;
+		const finish = recent.get(name) ?? double(rgba, w, h, smooth);
+		recent.delete(name);
+		recent.set(name, finish);
+		if (recent.size > RECENT) recent.delete(recent.keys().next().value);
+		return finish;
+	};
 	return (rgba, w, h, W = 2 * w, H = 2 * h) => {
 		if (W <= w && H <= h) return () => shrink(rgba, w, h, W, H);
-		const finish = double(rgba, w, h);
+		const finish = once(rgba, w, h);
 		return () => {
-			const twice = finish();
-			return twice && shrink(twice, 2 * w, 2 * h, W, H);
+			const large = finish();
+			return large && shrink(large, times * w, times * h, W, H);
 		};
 	};
 }
 
 /**
  * By the network, with a memory in the browser.
- * @param {string} name of the kind, for the log and the browser's database
+ * @param {"windows"|"icons"} name of the kind, for the log and the browser's database
  * @param {Function} double createDoubler's
  * @param {number} limit bytes in the browser, packed
+ * @param {{ better?: Function, smooth?: boolean }} [more] `better`: a slower one, for what is prepared before the game; `smooth`: hard
+ *   edges become smooth lines, which is not for windows, whose corners have to meet
  */
-export function createWindowScale(name, log, double, limit) {
+export function createWindowScale(name, log, double, limit, { better, smooth = false } = {}) {
 	const forgets = (why) => log(`enlarged ${name} are not kept in the browser: ${why}`);
 	const store = createTwinStore(() => openDisk(`grb-twins-${name}`), limit, forgets);
-	const scale = remembering(fitting(double), "2", store);
+	const recipes = RECIPES[name];
+	store.opened.then(() => store.only(Object.values(recipes)));
+	const scale = remembering(
+		fitting(double, smooth),
+		recipes.fast,
+		store,
+		better && { scale: fitting(better, smooth), recipe: recipes.super },
+	);
 	scale.prepare = double.prepare;
 	return scale;
 }

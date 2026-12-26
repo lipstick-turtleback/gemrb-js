@@ -23,15 +23,16 @@
 	</head>
 	<body data-phase="welcome">
 		<script>
-			// A page that opens a game by itself starts on the loading screen, not the welcome one.
-			// After a quit it waits for "Continue" (restart.js).
+			// A page that opens a game by itself starts on the loading screen, not the welcome one. After a quit
+			// or a reload it waits for "Continue" (restart.js, opensItself).
 			let left = null;
 			try {
 				left = sessionStorage.getItem("grb.restart");
 			} catch (error) {
 				console.warn("No session storage:", error.message);
 			}
-			if (/[?&](game|imported|save)=/.test(location.search) && !left?.includes('"welcome"'))
+			const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
+			if (left ? left.includes('"game"') : !reloaded && /[?&](game|imported|save)=/.test(location.search))
 				document.body.dataset.phase = "loading";
 		</script>
 		<svg width="0" height="0" class="symbols" aria-hidden="true">
@@ -93,14 +94,13 @@
 						</div>
 						<details>
 							<summary>GUI tweaks</summary>
-							<label class="dd-check" title="A thin dark line around people and monsters, paperdolls and items. Hold Tab to see who is friend and who is foe"><span>Outlines<small>Creatures, paperdolls and icons</small></span><input type="checkbox" id="outlines" checked></label>
+							<label class="dd-check" title="A thin dark line around people and monsters. Hold Tab to see who is friend and who is foe. Items and spells always have theirs"><span>Outlines<small>People and monsters</small></span><input type="checkbox" id="outlines" checked></label>
 							<label class="dd-check" title="The coloured circles on the ground under people and monsters"><span>Foot circles</span><input type="checkbox" id="creature-circles"></label>
 							<label class="dd-check" title="Fine noise that moves over the picture, as on old film"><span>Film grain</span><input type="checkbox" id="film-grain" checked></label>
 						</details>
 						<h3>Advanced</h3>
 						<label class="dd-check" title="Letters, circles and outlines drawn at the sharpness of your screen"><span>Sharp text and lines<small>Crisper on Retina</small></span><input type="checkbox" id="sharp-text" checked></label>
-						<label class="dd-check" title="Frames, buttons and portraits, and every movement of people and monsters, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows and creatures<small>Drawn twice as large, uses more memory</small></span><input type="checkbox" id="fine-art" checked></label>
-						<label class="dd-check" title="Items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer icons and paperdolls<small>Also drawn twice as large</small></span><input type="checkbox" id="fine-icons" checked></label>
+						<label class="dd-check" title="Frames, buttons, portraits, items, spells and the figure in the inventory with all it wears, enlarged once by a neural network and kept in the browser. The original shows until that is done"><span>Finer windows, icons and paperdolls<small>Drawn twice as large</small></span><input type="checkbox" id="fine-art" checked></label>
 						<label class="dd-check"><span>Debug tools<small>For testing: scenes, save files and the log</small></span><input type="checkbox" id="debug-tools"></label>
 					</div>
 				</div>
@@ -123,6 +123,8 @@
 						<button id="start-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose game folder</span></button>
 					</div>
 					<p class="notice">This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
+					<button id="prepare" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg><span><span class="lbl">Prepare finer pictures first</span><small>Good for slow computers. Windows, buttons and icons are enlarged once and kept in this browser</small></span></button>
+					<button id="pictures" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span><span class="lbl">See your finer pictures</span><small></small></span></button>
 					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded.</p>
 					<details>
 						<summary>Trouble opening the folder?</summary>
@@ -154,6 +156,8 @@
 					</nav>
 				</footer>
 			</div>
+			<dialog id="prepare-dialog" class="pictures" aria-labelledby="prepare-title"></dialog>
+			<dialog id="pictures-dialog" class="pictures wide" aria-labelledby="pictures-title"></dialog>
 			<aside id="debug-drawer" aria-label="Debug tools" hidden>
 				<div class="dd-head">
 					<strong>Debug</strong>

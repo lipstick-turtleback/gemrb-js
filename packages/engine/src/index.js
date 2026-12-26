@@ -74,6 +74,7 @@ export {
 	CharAnimations,
 	CycleOffset,
 	CyclePrefix,
+	getPaperdollImages,
 	PaletteType,
 	PSTCode,
 	RangedType,
@@ -1324,7 +1325,12 @@ export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
 export { getNextLevelExp } from "./GUIScripts/LUCommon.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
-export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
+export {
+	bindMessageWindow,
+	GS,
+	talkBackgroundNames,
+	toggleMenuWindow,
+} from "./GUIScripts/MessageWindow.js";
 export { colorStatsFromPortrait, saveStats } from "./GUIScripts/PaperDoll.js";
 export {
 	openReformPartyWindow,
@@ -1374,7 +1380,7 @@ export {
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { loadBamFont } from "./plugins/BAMImporter/BAMFontManager.js";
-export { Bam, parseBam } from "./plugins/BAMImporter/BAMImporter.js";
+export { Bam, parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 export {
 	BIF_ENTRY_INDEX_MASK,
 	BifArchive,
@@ -1442,7 +1448,7 @@ export {
 	splitLocator,
 	splitResourceId,
 } from "./plugins/KEYImporter/KEYImporter.js";
-export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
+export { Mos, parseMos, parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 export { FrameResult, MVEPlayer } from "./plugins/MVEPlayer/MVEPlayer.js";
 export {

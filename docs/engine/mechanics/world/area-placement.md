@@ -96,7 +96,7 @@ companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scri
 Explicit `?area=` and Debug › World area previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `Map.resolveEntrance` (`core/Map.js:1171`, called by
+travel continues through `Map.resolveEntrance` (`core/Map.js:1169`, called by
 `moveToNewArea` at `:1204`) and keeps the offset.
 
 ## Live area transfer and return trips
@@ -258,11 +258,11 @@ well, which attaches only roster actors that are on no map. Pinned by
 NPC level replacement stays a fresh-load step (`loading` is false here), and
 persistent quick-slot initialization remains outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:734`)
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:814`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
 `:1894`, reached from the per-tick check at `:2039–2041`). During asynchronous
 loading the source remains current and the session clock holds. The party
-moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1206`)
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1204`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1272`)
 places the actor on the destination map. The host keeps the `Game`, clock, RNG,
 dialog and combat hooks, inventory, queued engine actions and global state. The

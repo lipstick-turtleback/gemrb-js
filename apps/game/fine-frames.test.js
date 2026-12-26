@@ -39,18 +39,6 @@ test("a staircase becomes a slope, in the figure's colour alone", () => {
 	assert.ok(partly.length >= 6, "the steps are half covered now");
 });
 
-test("two pieces of a large creature meet without a gap", () => {
-	const rows = ["....", "..##", "####", "####", "####", ".###"];
-	const fine = enlarge(paint(rows), 4, 6, true);
-	for (let y = 2; y < 12; y++)
-		assert.deepEqual(pixel(fine, 8, 7, y), INK["#"], `the right border is whole at ${y}`);
-	for (let x = 3; x < 8; x++) assert.equal(pixel(fine, 8, x, 11)[3], 255, `and the lower at ${x}`);
-	assert.ok(
-		pixel(enlarge(paint(rows), 4, 6), 8, 7, 2)[3] < 255,
-		"a whole figure ends at its border",
-	);
-});
-
 test("shading flows without bands, and stops at an edge", () => {
 	const ramp = new Uint8Array(6 * 3 * 4);
 	for (let i = 0; i < 18; i++)
@@ -158,20 +146,4 @@ test("the game never waits for the graphics card: a frame is drawn as it is unti
 	assert.equal(card.begun, 1, "asked for once");
 	card.busy = false;
 	assert.ok(fine.of(frame, palette));
-});
-
-test("a coming frame is there when its turn comes, and only spare time is spent on it", () => {
-	const { palette, clock, card, sprite, fine } = stage(1000);
-	const [next, later, now] = [sprite(), sprite(), sprite()];
-	card.busy = true;
-	assert.equal(fine.prepare(next, palette), true);
-	card.busy = false;
-	clock.time += 17;
-	assert.ok(fine.of(next, palette));
-	assert.equal(card.begun, 1);
-	clock.time += 17;
-	clock.step = 3;
-	assert.equal(fine.prepare(later, palette), true);
-	assert.equal(fine.prepare(now, palette), false, "ask again later");
-	assert.ok(fine.of(now, palette), "what is shown now goes first");
 });

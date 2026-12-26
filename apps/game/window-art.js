@@ -6,15 +6,14 @@
 import { decodeRLEData, mainLogger, PixelFormat, Region, Sprite2D } from "@grb/engine";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
+import { blitInk, ICON_BUTTON, iconLine } from "./icon-line.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { createWorkerScale } from "./scale-client.js";
 
 /** Larger pictures, such as the map of the world, stay as they are. */
-const LARGEST = 1_200_000;
-/** The picture on a button of at most this size is an icon; portraits have taller ones. */
-export const ICON_BUTTON = 80;
+export const LARGEST = 1_200_000;
 /** Pixels of the largest part of a figure; those of the game have about 20,000. */
-const LARGEST_JOINED = 200_000;
+export const LARGEST_JOINED = 200_000;
 /** A number for what a sprite shows: a window that is opened again reads its art anew. */
 export function contentName({ pixels, Frame: { w, h } }) {
 	const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
@@ -72,6 +71,7 @@ export function joinHalves(first, second) {
  */
 function watchIcons(video, Button, shadows) {
 	const icons = new WeakSet();
+	const singles = new WeakSet(); // those in a slot, and not a part of a figure
 	const wholes = new WeakMap(); // the first half of a figure's part → both
 	const seconds = new WeakMap(); // the other half → the first
 	const { spriteFit } = video;
@@ -90,7 +90,10 @@ function watchIcons(video, Button, shadows) {
 	};
 	Button.prototype.setPicture = function (picture) {
 		setPicture.call(this, picture);
-		if (small(this)) note(this.picture);
+		if (!small(this) || !this.picture) return;
+		note(this.picture);
+		singles.add(this.picture);
+		singles.add(shadows.originalOf(this.picture) ?? this.picture);
 	};
 	Button.prototype.stackPicture = function (picture) {
 		const before = this.pictureList?.at(-1);
@@ -107,6 +110,7 @@ function watchIcons(video, Button, shadows) {
 	};
 	return {
 		has: (sprite) => icons.has(sprite),
+		isSingle: (sprite) => singles.has(sprite),
 		wholeOf: (sprite) => wholes.get(sprite),
 		firstOf: (sprite) => seconds.get(sprite),
 		restore() {
@@ -117,12 +121,13 @@ function watchIcons(video, Button, shadows) {
 }
 
 /**
- * Draw window art from enlarged twins from now on, as long as the switches say so.
+ * Draw window art from enlarged twins from now on, as long as the switch says so.
  * @param {object} video the engine's driver
- * @param {{art: boolean, icons: boolean}} choice bindDetail's, read at every draw, so the switches work at once
+ * @param {{art: boolean}} choice bindDetail's, read at every draw, so the switch works at once
  * @param {() => void} arrived windows keep their picture until something in them changes: draw them again
- * @param {{Button: Function, scale?: Function, iconScale?: Function, caches?: object, pool?: object,
- *   shadows?: object}} parts
+ * @param {{Button: Function, line?: ((sprite: object, p: object, flags: number) => void) | null, scale?: Function, iconScale?: Function, caches?: object, pool?: object,
+ *   shadows?: object, WindowManager?: Function}} parts the engine's classes, what is shared with other parts,
+ *   and `line` for icons without a twin (createIconLines); null for no lines at all
  * @returns {() => void} puts the engine's own methods back
  */
 export function installWindowArt(video, choice, arrived, parts) {
@@ -130,8 +135,9 @@ export function installWindowArt(video, choice, arrived, parts) {
 	const log = (why) => mainLogger.warning("WindowArt", "{}", why);
 	const shadows = parts.shadows ?? createIconShadows(video, contentName, parts.pool, budget);
 	const icons = watchIcons(video, parts.Button, shadows);
-	/** One of the two kinds: its twins, and whether its switch is on. */
-	const kind = (wanted, make) => {
+	const wanted = () => choice.art && video.density > 1;
+	/** The twins of one of the two kinds. */
+	const kind = (make, lineOf) => {
 		let scale = null;
 		let prepared = false;
 		const twins = createFineFrames(video, {
@@ -140,31 +146,28 @@ export function installWindowArt(video, choice, arrived, parts) {
 			pool: parts.pool,
 			nameOf: contentName,
 			originalOf: shadows.originalOf,
+			lineOf,
 			arrived,
 		});
 		return {
 			stats: twins.stats,
-			wanted: () => wanted() && video.density > 1,
 			of(sprite) {
 				scale ??= make();
 				return twins.of(sprite, sprite.getPalette?.());
 			},
 			/** Once for each drawn picture. */
 			turn() {
-				if (!this.wanted()) return twins.size ? twins.clear() : undefined;
+				if (!wanted()) return twins.size ? twins.clear() : undefined;
 				scale ??= make();
 				prepared ||= scale.prepare?.() ?? true;
 				twins.collect();
 			},
 		};
 	};
-	const windows = kind(
-		() => choice.art,
-		() => parts.scale ?? createWorkerScale("windows", log),
-	);
+	const windows = kind(() => parts.scale ?? createWorkerScale("windows", log));
 	const small = kind(
-		() => choice.icons,
 		() => parts.iconScale ?? createWorkerScale("icons", log),
+		(sprite, dense) => iconLine(video, sprite, dense),
 	);
 	if (parts.caches)
 		Object.assign(parts.caches, {
@@ -172,10 +175,15 @@ export function installWindowArt(video, choice, arrived, parts) {
 			icons: small.stats,
 			shadows: shadows.stats,
 		});
-	const twinOf = (sprite) => {
-		if (icons.has(sprite)) return small.wanted() ? small.of(sprite) : null;
+	const twinOf = (sprite, isIcon = icons.has(sprite)) => {
+		if (isIcon) return wanted() ? small.of(sprite) : null;
 		const { w, h } = sprite.Frame;
-		return windows.wanted() && w * h <= LARGEST ? windows.of(sprite) : null;
+		return wanted() && w * h <= LARGEST ? windows.of(sprite) : null;
+	};
+	/** The dark line of an icon lies under it: over it, it would take width from thin shafts and hilts. */
+	const lineUnder = (icon, twin, p, _clip, flags = 0) => {
+		if (twin?.line) blitInk(video, twin.line, p, flags, [0, 0, 0], 255);
+		else parts.line?.(icon, p, flags);
 	};
 	const blit = video.blitSprite;
 	const swap = video.swapBuffers;
@@ -188,17 +196,31 @@ export function installWindowArt(video, choice, arrived, parts) {
 		if (first) return blit.call(this, sprite, ...rest); // the whole is not there yet
 		const whole = icons.wholeOf(sprite);
 		const shown = whole ?? sprite;
-		const parted = icons.has(shown) && small.wanted() ? shadows.of(shown) : null;
-		if (parted) {
-			if (whole) drawnWhole = sprite;
-			blit.call(this, parted.soft, ...rest);
-			return blit.call(this, small.of(parted.clean) ?? parted.clean, ...rest);
-		}
+		const single = icons.isSingle(sprite);
+		const parted = single || (icons.has(shown) && wanted()) ? shadows.of(shown) : null;
 		if (parted === undefined) return blit.call(this, sprite, ...rest); // no time left in this picture
-		const twin = twinOf(shown);
+		const twin = twinOf(parted?.clean ?? shown, icons.has(shown));
+		// At its own size a cut edge is hard, so the original stays until the twin is there, whose edge is soft.
+		if (parted && twin) blit.call(this, parted.soft, ...rest);
+		if (single && parts.line !== null) lineUnder(parted?.clean ?? shown, twin, ...rest);
 		if (whole && twin) drawnWhole = sprite;
 		return blit.call(this, twin ?? sprite, ...rest);
 	};
+	// A cursor that is gray over a disabled button goes past the call above (WindowManager.cpp:522-524).
+	const manager = parts.WindowManager?.prototype;
+	const { drawCursor } = manager ?? {};
+	const { blitGameSprite } = video;
+	if (manager)
+		manager.drawCursor = function (...args) {
+			video.blitGameSprite = function (sprite, ...rest) {
+				return blitGameSprite.call(this, twinOf(sprite) ?? sprite, ...rest);
+			};
+			try {
+				return drawCursor.apply(this, args);
+			} finally {
+				video.blitGameSprite = blitGameSprite;
+			}
+		};
 	video.swapBuffers = function (...args) {
 		windows.turn();
 		small.turn();
@@ -208,6 +230,7 @@ export function installWindowArt(video, choice, arrived, parts) {
 	return () => {
 		video.blitSprite = blit;
 		video.swapBuffers = swap;
+		if (manager) manager.drawCursor = drawCursor;
 		icons.restore();
 	};
 }

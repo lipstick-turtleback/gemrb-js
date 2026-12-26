@@ -55,18 +55,32 @@ test("GREY-1: a 32-bit sprite greys with ShaderGreyscale, and recovers its colou
 	// Pixels.h ShaderGreyscale: (200>>2)+(100>>2)+(40>>2) = 50+25+10 = 85
 	assert.deepEqual(pixel(1, 1), [85, 85, 85]);
 	video.blitGameSprite(spr, new Point(0, 0), F.NONE);
-	assert.deepEqual(pixel(1, 1), [200, 100, 40], "the twin is dropped; the plain texture draws");
-	assert.equal(
-		SDLTextureSprite2D.forSprite(spr).shadedTexture,
-		null,
-		"no twin kept after the effect",
-	);
+	assert.deepEqual(pixel(1, 1), [200, 100, 40]);
 	video.blitGameSprite(spr, new Point(0, 0), F.SEPIA);
 	assert.deepEqual(pixel(1, 1), [106, 85, 53], "ShaderSepia: avg+21, avg, avg−32");
-	const twin = SDLTextureSprite2D.forSprite(spr);
-	twin.onSurfaceUpdate();
+	SDLTextureSprite2D.forSprite(spr).onSurfaceUpdate();
 	video.blitGameSprite(spr, new Point(0, 0), F.SEPIA);
 	assert.deepEqual(pixel(1, 1), [106, 85, 53], "drawn again: red and blue keep their places");
+});
+
+test("SHADEDRAW-1, TWICESENT-1: neither a second draw nor a pause sends a picture to the graphics card again", () => {
+	const { video, pixel } = driver(4, 4);
+	const spr = rgba(2, 2, () => [200, 100, 40, 255]);
+	video.blitGameSprite(spr, new Point(0, 0), F.NONE);
+	const { textures, backend } = video.renderer;
+	const before = textures.size;
+	let uploads = 0;
+	const { updateTexture } = backend;
+	backend.updateTexture = (...args) => {
+		uploads++;
+		updateTexture(...args);
+	};
+	for (const flag of [F.GREY, F.NONE, F.SEPIA, F.GREY]) {
+		video.blitGameSprite(spr, new Point(0, 0), flag);
+		video.blitGameSprite(spr, new Point(2, 0), flag);
+	}
+	assert.deepEqual(pixel(3, 1), [85, 85, 85]);
+	assert.deepEqual([textures.size, uploads], [before, 0]);
 });
 
 test("GREY-1: transparent pixels stay transparent under GREY with BLENDED", () => {

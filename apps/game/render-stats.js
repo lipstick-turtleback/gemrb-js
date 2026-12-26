@@ -82,7 +82,10 @@ export function createRenderStats(video, caches, workers, pool) {
 			}),
 		);
 		if (print) {
-			console.info("Rendering • ready RGBA arrays only, GPU memory excluded", memory);
+			console.info(
+				"Rendering • ready pictures, with their enlarged twins on the graphics card",
+				memory,
+			);
 			console.table(table(ram));
 			console.info("Workers • queue and round trips since launch");
 			console.table(tasks);
@@ -145,32 +148,30 @@ export function renderSummary({ memory, ram, tasks, disk }, previous, seconds, {
 			`Breakdown  update ${time(update)} · world ${time(world)} · UI ${time(ui)} · post ${time(post)} ms`,
 		);
 	}
-	for (const [name, kind, keys] of [
-		["Enlarger", "art", ["creatures", "windows", "icons"]],
-		["Outlines", "outlines", ["outlines", "thickLines", "thinLines"]],
-	]) {
-		const worker = tasks[kind];
+	const between = (all) => {
+		const keys = all.filter((key) => ram[key]); // without lines there are none of theirs
 		const caches = keys.map((key) => ram[key]);
 		const before = previous && keys.map((key) => previous.ram[key]);
 		const delta = (key) => sumOf(caches, key) - (before ? sumOf(before, key) : 0);
 		const calls = delta("hits") + delta("misses");
 		const hits = calls ? `${((100 * delta("hits")) / calls).toFixed(1)}% hits` : "idle";
-		const rate = previous
-			? `${Math.round((worker.completed - previous.tasks[kind].completed) / seconds)} done/s`
-			: "– done/s";
-		const pending = worker.state === "stopped" ? "stopped" : `${worker.pending} pending`;
-		const ready = `${sumOf(caches, "items")} cached (${amount(sumOf(caches, "bytes"))} MB)`;
 		const evicted = previous ? `${Math.round(delta("evictions") / seconds)} evict/s` : "– evict/s";
-		rows.push(`${name.padEnd(11)}${pending} · ${rate} · ${ready} · ${hits} · ${evicted}`);
-	}
+		return `${sumOf(caches, "items")} cached (${amount(sumOf(caches, "bytes"))} MB) · ${hits} · ${evicted}`;
+	};
+	const { art } = tasks;
+	const rate = previous
+		? `${Math.round((art.completed - previous.tasks.art.completed) / seconds)} done/s`
+		: "– done/s";
+	const pending = art.state === "stopped" ? "stopped" : `${art.pending} pending`;
+	rows.push(`Enlarger   ${pending} · ${rate} · ${between(["windows", "icons"])}`);
+	rows.push(`Outlines   ${between(["outlines", "figureLines", "itemLines", "spellLines"])}`);
 	const stores = Object.values(disk);
 	const heap =
 		memory.estimatedHeapMB === null ? "" : ` · heap ~${Math.round(memory.estimatedHeapMB)} MB`;
 	const saved = stores.length
 		? `${sumOf(stores, "items")} saved (${amount(sumOf(stores, "bytes"))} MB)`
 		: "—";
-	const pickup =
-		ram.creatures.awaitingPickup + ram.windows.awaitingPickup + ram.icons.awaitingPickup;
+	const pickup = ram.windows.awaitingPickup + ram.icons.awaitingPickup;
 	rows.push(
 		`Memory     pictures ${memory.pictureMB.toFixed(1)}/${memory.pictureLimitMB} MB${heap} · disk ${saved}`,
 	);

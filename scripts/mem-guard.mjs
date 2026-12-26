@@ -24,6 +24,9 @@
  *   64      usage error, or a --limit above the 4 GiB hard ceiling
  *   70      the guard could not start the child or enforce the ceiling
  *
+ * It says nothing while all goes well, and one sentence when it stops something. GRB_MEM_GUARD_LOG=1 also tells the ceiling, the peak
+ * and the processes.
+ *
  * Escape hatch (logged, never silent — rule 12): GRB_MEM_GUARD=off. It exists for a
  * debugged single run; it never becomes how a commit is verified.
  *
@@ -47,6 +50,14 @@ const DEFAULT_MAX_MS = 6 * 60 * 60 * 1000; // hard stop if the child never repor
 const WORKER_EXIT_GRACE_MS = 100;
 
 const log = (line) => process.stderr.write(`mem-guard: ${line}\n`);
+/** What nobody has to know while all goes well: said only with GRB_MEM_GUARD_LOG=1 (owner request 2026-12-26). */
+const detail = (line) => process.env.GRB_MEM_GUARD_LOG === "1" && log(line);
+/** Why it stopped, in one sentence for people. */
+const say = (sentence) => process.stderr.write(`\n${sentence}\n`);
+const size = (bytes) =>
+	bytes < 1024 ** 3
+		? `${Math.round(bytes / 1024 ** 2)} MB`
+		: `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 /** Parse "4G", "512M", "1024", "1.5G" into bytes. Returns null when invalid. */
 export function parseLimitBytes(text) {
@@ -136,7 +147,7 @@ function systemdUserAvailable() {
 /* ──────────────────────────── cgroup path (Linux) ──────────────────────────── */
 
 function runUnderSystemd({ command, limit, label }) {
-	log(
+	detail(
 		`${label}: MemoryMax=${limit}B MemorySwapMax=0 OOMPolicy=kill (systemd --user --scope) — ` +
 			`hard ceiling ${formatBytes(HARD_CEILING_BYTES)}`,
 	);
@@ -242,7 +253,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		log(`${label}: cannot enforce RSS ceiling, command did not start (${err.message})`);
 		process.exit(70);
 	}
-	log(
+	detail(
 		`${label}: RSS watchdog ceiling ${formatBytes(limit)} (no cgroup on ${process.platform}) — ` +
 			`whole descendant tree SIGKILLed on breach, sampling every ${interval}ms`,
 	);
@@ -258,7 +269,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		if (timer) clearTimeout(timer);
 		if (hardStop) clearTimeout(hardStop);
 		if (peak > 0)
-			log(`${label}: peak tree RSS ${formatBytes(peak)} (ceiling ${formatBytes(limit)})`);
+			detail(`${label}: peak tree RSS ${formatBytes(peak)} (ceiling ${formatBytes(limit)})`);
 		process.exit(code);
 	};
 
@@ -282,7 +293,8 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 					log(`${label}: SIGKILL of group ${child.pid} failed: ${err.message}`);
 			}
 		}
-		log(`!! ${label}: ${reason}. Successful SIGKILL calls: ${signaled} (group ${child.pid})`);
+		say(`Stopped: ${reason}.`);
+		detail(`${label}: successful SIGKILL calls: ${signaled} (group ${child.pid})`);
 		finish(exitCode);
 	};
 
@@ -290,7 +302,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		try {
 			return sampleTree(child.pid, true);
 		} catch (err) {
-			killTree(`RSS sampling failed: ${err.message}`, 70);
+			killTree(`the memory of ${label} could not be measured (${err.message})`, 70);
 			return [];
 		}
 	};
@@ -303,7 +315,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 	child.on("exit", (code, signal) => {
 		const finishChild = () => {
 			if (signal) {
-				log(`${label}: child terminated by ${signal}`);
+				say(`Stopped: ${label} was ended by ${signal}.`);
 				finish(128 + (osConstants.signals[signal] ?? 15));
 				return;
 			}
@@ -317,7 +329,8 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		}
 		setTimeout(() => {
 			const survivors = sampleChild();
-			if (survivors.length) killTree("leader exited with workers still running", 70, survivors);
+			if (survivors.length)
+				killTree(`${label} ended but left programs running, which were closed too`, 70, survivors);
 			else finishChild();
 		}, WORKER_EXIT_GRACE_MS);
 	});
@@ -325,7 +338,11 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 	// Forward terminal signals to the whole tree so Ctrl-C cannot orphan test workers.
 	for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 		process.on(sig, () =>
-			killTree(`received ${sig}`, 128 + osConstants.signals[sig], sampleChild()),
+			killTree(
+				sig === "SIGINT" ? `${label}, by Ctrl+C` : `${label}, by ${sig}`,
+				128 + osConstants.signals[sig],
+				sampleChild(),
+			),
 		);
 	}
 
@@ -352,11 +369,13 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 					.slice(0, 5)
 					.map(([pid, rss]) => `pid ${pid}=${formatBytes(rss)}`)
 					.join(", ");
-				log(
-					`${label}: tree RSS ${formatBytes(total)} > ceiling ${formatBytes(limit)} ` +
-						`(${rows.length} procs; top: ${worst})`,
+				detail(`${label}: ${rows.length} processes; largest: ${worst}`);
+				const [pid, most] = rows.reduce((a, b) => (b[1] > a[1] ? b : a));
+				killTree(
+					`${label} used ${size(total)} of memory and may use ${size(limit)}; most of it, ${size(most)}, was in process ${pid}`,
+					137,
+					rows,
 				);
-				killTree("LIMIT EXCEEDED (RSS ceiling breach)", 137, rows);
 				return;
 			}
 			if (total >= limit * FAST_AT) next = fastInterval;
@@ -372,7 +391,7 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 	const maxMs = Number(process.env.GRB_MEM_GUARD_MAX_MS ?? DEFAULT_MAX_MS);
 	if (Number.isFinite(maxMs) && maxMs > 0) {
 		hardStop = setTimeout(
-			() => killTree(`no exit reported within ${maxMs}ms`, 124, sampleChild()),
+			() => killTree(`${label} took longer than ${maxMs / 1000} seconds`, 124, sampleChild()),
 			maxMs,
 		);
 	}

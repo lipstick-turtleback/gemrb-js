@@ -33,23 +33,6 @@
 	"windows": [12, 1, 0, 9, 3],
 	"issues": [
 		{
-			"window": "GUIW10 12",
-			"kind": "covers another",
-			"id": 1,
-			"type": "TextArea",
-			"frame": {
-				"x": 13,
-				"y": 9,
-				"w": 790,
-				"h": 275
-			},
-			"other": 2,
-			"by": {
-				"w": 16,
-				"h": 271
-			}
-		},
-		{
 			"window": "GUIW10 1",
 			"kind": "picture and frame differ",
 			"id": 6,

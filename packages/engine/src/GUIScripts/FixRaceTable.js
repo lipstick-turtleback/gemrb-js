@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/Main.py — `Init`'s classic-BG2 startup repairs. Only
 // `FixRaceTable` lives here: `Init`'s other two duties are folded already (the SBGLOB
 // scrollbar template is `GUIScripts/GUIClasses.js`'s `createScrollbarTemplate`, peeked at
-// boot.js:1975–1981, and the stdio wrapper is the port's logger, rule 14).
+// boot.js:1976–1982, and the stdio wrapper is the port's logger, rule 14).
 //
 // Main.py:52–56 — "tobex invented racetext, but then the ees used it too and changed the
 // layout ... we assume that anyone with tobex installed wants to play with GemRB, so move

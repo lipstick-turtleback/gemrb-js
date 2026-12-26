@@ -87,6 +87,7 @@ export function createMeasure({ Button, Font, Label, Point }) {
 		const buttons = all.filter((c) => clickable(c) && c.frame.w > 0 && c.frame.h > 0);
 		for (const [i, a] of buttons.entries())
 			for (const b of buttons.slice(i + 1)) {
+				if (a.scrollview && /ScrollBar$/.test(b.constructor.name)) continue; // a text area holds its own bar
 				const o = overlap(a.frame, b.frame);
 				if (o.w > TOUCH && o.h > TOUCH) add("covers another", a, { other: b.controlId, by: o });
 			}

@@ -94,21 +94,21 @@ test("a texture shows the denser twin of its pixels, also after a refresh throug
 	assert.equal(last("texImage2D").at(-1), dense);
 });
 
-test("a black picture may bring its opacity alone (OUTLINERAM-1)", () => {
-	const { SDL, r, last, calls } = setup(2);
-	const pixels = new Uint8Array(3 * 1 * 4);
-	const dense = new Uint8Array(6 * 2).fill(9); // rows of six bytes: not a multiple of four
-	setDensePixels(pixels, 2, dense);
+test("a denser twin may paint its texture itself, at the density there is", () => {
+	const { SDL, r, last } = setup(2);
 	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
-	calls.length = 0;
-	SDL.SDL_CreateTextureFromSurface(r, SDL.SDL_CreateRGBSurfaceFrom(pixels, 3, 1, 32, 12, ...masks));
-	const sent = last("texImage2D");
-	assert.deepEqual([sent[3], sent[4], sent[5], sent[7]], ["ALPHA", 6, 2, "ALPHA"]);
-	assert.equal(sent.at(-1), dense);
-	const rows = calls.filter(([name]) => name === "pixelStorei").map((call) => call[2]);
-	assert.deepEqual(rows, [1, 4], "and the next picture is read as ever");
-	assert.equal(SDL.SDL_RefreshDensity(r, 1), 0);
-	assert.equal(last("texImage2D")[3], "RGBA8", "the plain picture keeps its four channels");
+	const pixels = new Uint8Array(3 * 2 * 4);
+	const painted = [];
+	SDL.setDensePixels(pixels, 2, (gl, texture, density) => painted.push([texture, density]));
+	const surface = SDL.SDL_CreateRGBSurfaceFrom(pixels, 3, 2, 32, 12, ...masks);
+	const texture = SDL.SDL_CreateTextureFromSurface(r, surface);
+	const { tex } = texture.handle;
+	assert.deepEqual(painted, [[tex, 2]]);
+	SDL.SDL_RenderCopy(r, texture, null, { x: 0, y: 0, w: 3, h: 2 });
+	SDL.SDL_RenderFlush(r);
+	assert.ok(last("useProgram"), "whatever state it left behind, the renderer sets its own again");
+	SDL.SDL_RefreshDensity(r, 1);
+	assert.deepEqual(painted.at(-1), [tex, 1]);
 });
 
 test("averaging a repeated picture gives it back", () => {
@@ -138,15 +138,13 @@ test("a copy style is for loaded pictures, and a soft rim is not blended onto no
 	SDL.SDL_SetRenderTarget(r, scratch);
 	clear();
 	assert.equal(drawn(sprite)[1], "SRC_ALPHA", "without a style SDL's blending stays");
-	r.backend.setCopyStyle(COPY_STYLE.RIM);
+	r.backend.setCopyStyle(COPY_STYLE.SMOOTH);
 	clear();
-	assert.deepEqual(drawn(sprite), [COPY_STYLE.RIM, "ONE"]);
-	assert.deepEqual(drawn(sprite), [COPY_STYLE.RIM, "SRC_ALPHA"], "now something is there");
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.SMOOTH, "ONE"]);
+	assert.deepEqual(drawn(sprite), [COPY_STYLE.SMOOTH, "SRC_ALPHA"], "now something is there");
 	SDL.SDL_SetRenderTarget(r, null);
 	SDL.SDL_SetTextureBlendMode(scratch, SDL.SDL_BLENDMODE_BLEND);
 	assert.deepEqual(drawn(scratch), [COPY_STYLE.PLAIN, "SRC_ALPHA"], "a target is not a picture");
-	r.backend.setCopyStyle(COPY_STYLE.SMOOTH);
-	assert.deepEqual(drawn(sprite), [COPY_STYLE.SMOOTH, "SRC_ALPHA"]);
 });
 
 test("the density changes while running: targets keep their picture, twins appear and go", () => {
@@ -194,6 +192,26 @@ test("the density changes while running: targets keep their picture, twins appea
 	SDL.SDL_DestroyTexture(target);
 	uploads(2);
 	assert.equal(last("blitFramebuffer"), undefined, "a target that is gone is not made again");
+});
+
+test("TWINCOPY-1: a picture made for one texture is let go when the texture has it", () => {
+	const { SDL, r, calls } = setup(2);
+	const pixels = new Uint8Array(2 * 1 * 4).fill(5);
+	const dense = new Uint8Array(4 * 2 * 4).fill(9);
+	setDensePixels(pixels, 2, dense, () => true, true);
+	const masks = [0xff, 0xff00, 0xff0000, 0xff000000];
+	const surface = SDL.SDL_CreateRGBSurfaceFrom(pixels, 2, 1, 32, 8, ...masks);
+	assert.equal(densePixelsOf(pixels).pixels, dense, "kept until it is drawn");
+	const sent = () => calls.filter(([name]) => name === "texImage2D").map((c) => c.at(-1));
+	calls.length = 0;
+	const texture = SDL.SDL_CreateTextureFromSurface(r, surface);
+	assert.ok(sent().includes(dense));
+	assert.equal(densePixelsOf(pixels).pixels, null);
+	calls.length = 0;
+	for (const density of [1, 2]) assert.equal(SDL.setPixelDensity(density), true);
+	assert.equal(SDL.SDL_UpdateTexture(texture, null, pixels, 8), 0);
+	assert.deepEqual([sent(), texture.handle.density], [[], 2], "the texture keeps it");
+	assert.equal(SDL.SDL_CreateTextureFromSurface(r, surface).handle.density, 1);
 });
 
 // DENSEBLUR-1: GemRB asks for smooth scaling of every texture (ScaleQuality "best"), and with four

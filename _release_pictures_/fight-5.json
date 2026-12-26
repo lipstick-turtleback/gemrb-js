@@ -118,5 +118,8 @@
 			}
 		}
 	],
-	"log": ["warning: [resource:TLK] missing text strref 61906 (dialog.tlk)"]
+	"log": [
+		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!",
+		"warning: [resource:TLK] missing text strref 61906 (dialog.tlk)"
+	]
 }

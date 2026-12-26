@@ -14,6 +14,7 @@
 
 import { splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
+import { consoleLog } from "./console-log.js";
 
 const CHUNK = 8 * 1024 * 1024;
 // The storage quota (checked per file) is the real limit; EE's Patch24.bif alone is 576 MB.
@@ -51,9 +52,11 @@ export class CachedFilesystem {
 		this.estimate = options.estimate ?? (() => navigator.storage?.estimate?.() ?? {});
 		this.maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE;
 		this.background = options.background ?? true;
-		this.log = options.log ?? (() => {});
+		this.log = options.log ?? consoleLog;
 		/** @type {Map<string, Promise<void>>} in-flight stores by key */
 		this.inflight = new Map();
+		/** The last copy in the queue. One at a time: a browser gives a server six connections, and the game reads too. */
+		this.lastCopy = Promise.resolve();
 		this.stats = { hits: 0, misses: 0, storedFiles: 0, storedBytes: 0, skipped: 0 };
 		/** @type {Promise<FileSystemDirectoryHandle|null>|null} */
 		this._dir = null;
@@ -124,8 +127,8 @@ export class CachedFilesystem {
 		this.stats.misses++;
 		const file = this.inner.openSync(relPosix);
 		if (file.size <= this.maxFileBytes && !this.inflight.has(key)) {
-			const task = this.inner
-				.open(relPosix)
+			const task = this.lastCopy
+				.then(() => this.inner.open(relPosix))
 				.then((src) => this.#store(key, src))
 				.then(() => this.#indexStored(key))
 				.catch((err) =>
@@ -136,6 +139,7 @@ export class CachedFilesystem {
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
+			this.lastCopy = task;
 		} else if (file.size > this.maxFileBytes) {
 			this.stats.skipped++;
 		}
@@ -413,7 +417,7 @@ export class ImportedFilesystem {
 		// rule 12: readManifest reports a broken/truncated manifest through this hook.
 		// Leaving it unset made the *diagnostic* path throw (this.log is not a
 		// function) and hid the real cause (found-issues HOST-1).
-		this.log = options.log ?? (() => {});
+		this.log = options.log ?? consoleLog;
 	}
 
 	/**
@@ -424,7 +428,7 @@ export class ImportedFilesystem {
 	 * @param {{log?: (level: string, msg: string, data?: object) => void}} [options]
 	 */
 	static async list(root = () => navigator.storage.getDirectory(), options = {}) {
-		const log = options.log ?? (() => {});
+		const log = options.log ?? consoleLog;
 		const out = [];
 		try {
 			const top = await (await root()).getDirectoryHandle("grb-cache", { create: true });
@@ -545,7 +549,7 @@ export class ImportedFilesystem {
 	}
 }
 
-async function readManifest(dir, log = () => {}) {
+async function readManifest(dir, log = consoleLog) {
 	try {
 		const file = await (await dir.getFileHandle(IMPORT_MANIFEST)).getFile();
 		const m = JSON.parse(new TextDecoder().decode(await file.arrayBuffer()));

@@ -29,6 +29,7 @@ const SKIP = new Set([
 	"_blobs_",
 	"_refs_",
 	"grb-tmp",
+	"_shadow_training_",
 	"test-results",
 	"dist",
 	"coverage",

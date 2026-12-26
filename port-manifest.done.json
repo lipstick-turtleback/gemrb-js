@@ -5200,16 +5200,34 @@
 	},
 	"entries": [
 		{
-			"id": "host-outline-worker",
+			"id": "host-outlines",
 			"source": "Browser host outlines and renderer diagnostics",
-			"target": "apps/game/creature-edges.js + apps/game/outline-worker.js + apps/game/render-stats.js",
+			"target": "apps/game/creature-edges.js + apps/game/outline-card.js + apps/game/icon-line.js + apps/game/render-stats.js",
 			"status": "verified",
-			"notes": "OUTLINECPU-1. Creature and button lines share a dedicated worker and disk store. The host reports cache and worker statistics on demand.",
+			"notes": "OUTLINECPU-1. The graphics card makes the lines of creatures, paperdolls and icons when they are first shown. The host reports cache and worker statistics on demand.",
 			"tests": [
 				"apps/game/creature-edges.test.js",
 				"apps/game/twin-store.test.js",
 				"apps/game/scale-worker.test.js",
 				"scripts/build-site.test.js"
+			]
+		},
+		{
+			"id": "host-prepared-pictures",
+			"source": "Browser host preparation and viewer of enlarged pictures",
+			"target": "apps/game/prepare-pictures.js + apps/game/prepare-figures.js + apps/game/prepare-wizard.jsx + apps/game/compact-network.js + apps/game/smooth-edge.js + apps/game/shadow-network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"status": "verified",
+			"notes": "INKSHADOW-1, SHADOWCUT-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps. Icons and equipment may be made by a larger network, and have smooth edges. A small network finds the shadows of icons.",
+			"tests": [
+				"apps/game/prepare-pictures.test.js",
+				"apps/game/prepare-figures.test.js",
+				"apps/game/prepare-wizard.test.js",
+				"apps/game/picture-shelf.test.js",
+				"apps/game/compact-network.test.js",
+				"apps/game/smooth-edge.test.js",
+				"apps/game/shadow-network.test.js",
+				"tools/shadow-examples.test.js",
+				"apps/game/twin-store.test.js"
 			]
 		},
 		{
@@ -9148,7 +9166,7 @@
 				"packages/engine/test/pvrz.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:125) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
+			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:131) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
 			"spec": "docs/engine/mechanics/resources/bitmap-resources.md",
 			"round": 1510
 		},

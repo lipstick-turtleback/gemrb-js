@@ -308,8 +308,13 @@ mode the texture has. Only a scaled copy, as in a zoomed world, is smoothed (DEN
 `setPixelDensity` changes it in the middle of a game. Render targets are made anew with the picture they
 held, and every texture that has a dense twin is filled again: with the twin when the density is above 1 and
 the twin's own `shown` agrees, else with the plain pixels. Letters follow **Sharp text and lines** that way,
-while enlarged creature frames follow the density alone. `presented` counts the pictures shown, so that a
+while enlarged pictures show from the first upload at a density above 1 on: with `once`, `setDensePixels`
+lets go of the twin when the texture has it, and the density no longer changes that texture. `presented` counts the pictures shown, so that a
 filter does not work on the same one twice.
+
+`SDL_SetTextureShade` is another host seam: a texture that is drawn grey or brown, by the shader, in all three
+backends. The driver uses it for the grey of a pause
+([rendering.md](../presentation/rendering.md#grey-and-sepia-pause-time-stop-dreams)).
 
 The software and Pixi backends have density 1 only. Pinned
 by `packages/sdl/test/density.test.js`, `platform-web/test/font-face.test.js` and `sdl-input.test.js`.

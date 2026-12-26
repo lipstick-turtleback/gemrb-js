@@ -412,7 +412,7 @@ export const SND_SPEECH = 4;
 
 /** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
- * flags = 0)` (boot.js:6278), so a call site that stops after the channel
+ * flags = 0)` (boot.js:6279), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
  * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.

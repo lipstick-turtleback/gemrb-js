@@ -182,6 +182,9 @@ const intersect = (a, b) => {
 	return { x, y, w: Math.max(0, x2 - x), h: Math.max(0, y2 - y) };
 };
 
+/** What SDL_SetTextureShade does to a texture's colors. */
+export const TEXTURE_SHADE = Object.freeze({ NONE: 0, GREY: 1, SEPIA: 2 });
+
 /** SDL_Texture */
 export class SDL_Texture {
 	constructor(renderer, format, access, w, h) {
@@ -195,6 +198,7 @@ export class SDL_Texture {
 		this.g = 255;
 		this.b = 255;
 		this.a = 255;
+		this.shade = TEXTURE_SHADE.NONE;
 		this.scaleMode = scaleModeFromHint(renderer.window?.getHint?.("SDL_RENDER_SCALE_QUALITY"));
 		this.handle = renderer.backend.createTexture(
 			w,
@@ -306,10 +310,16 @@ export function SDL_CreateTexture(renderer, format, access, w, h) {
 }
 
 /** Fill a texture that has a twin with the picture that is to be seen now. */
-function showTwin({ handle, renderer, twin, plain }) {
+function showTwin(texture) {
+	const { handle, renderer, twin, plain } = texture;
+	if (!twin.pixels) return; // the texture alone has them
 	const { backend } = renderer;
-	if (backend.density > 1 && twin.shown()) backend.updateDense(handle, twin.density, twin.pixels);
-	else backend.updateDense(handle, 1, plain());
+	const dense = backend.density > 1 && twin.shown();
+	if (typeof twin.pixels === "function")
+		backend.updateDense(handle, dense ? twin.density : 1, twin.pixels);
+	else if (!dense) return backend.updateDense(handle, 1, plain());
+	else backend.updateDense(handle, twin.density, twin.pixels);
+	if (twin.once) twin.pixels = texture.plain = null;
 }
 
 /**
@@ -318,6 +328,11 @@ function showTwin({ handle, renderer, twin, plain }) {
  */
 function uploadDense(texture, pixels, plain) {
 	const twin = texture.renderer.backend.updateDense ? densePixelsOf(pixels) : null;
+	if (twin && !twin.pixels) {
+		if (texture.twin === twin) return true;
+		SDL_SetError("a second texture of a picture that was kept for one"); // it shows the plain one
+		return false;
+	}
 	texture.twin = twin;
 	texture.plain = twin && plain;
 	if (twin) showTwin(texture);
@@ -450,6 +465,19 @@ export function SDL_SetTextureColorMod(texture, r, g, b) {
 	texture.r = r & 0xff;
 	texture.g = g & 0xff;
 	texture.b = b & 0xff;
+	return 0;
+}
+
+/**
+ * Host seam (not SDL API): copies of `texture` are grey or brown from now on, as GemRB's GL build
+ * draws them (`u_greyMode`, BlitRGBA.glsl). The colour mod is applied to the shaded colour.
+ * @param {number} shade TEXTURE_SHADE
+ */
+export function SDL_SetTextureShade(texture, shade) {
+	if (!texture) return SDL_SetError("Invalid texture");
+	if (!(shade >= TEXTURE_SHADE.NONE && shade <= TEXTURE_SHADE.SEPIA))
+		return SDL_SetError(`Invalid texture shade ${shade}`);
+	texture.shade = shade;
 	return 0;
 }
 
@@ -738,6 +766,7 @@ export function SDL_RenderCopyEx(renderer, texture, srcrect, dstrect, angle, _ce
 		mod,
 		blendModeFactors(texture.blendMode),
 		renderer.pixelClip(),
+		texture.shade,
 	);
 	return 0;
 }

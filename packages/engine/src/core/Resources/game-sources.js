@@ -112,6 +112,12 @@ export class ResourceBytes {
 		return type === IE_2DA || type === IE_IDS ? decryptIfEncrypted(bytes) : bytes;
 	}
 
+	/** Port addition (READAHEAD-1): a hint to the platform. A promise while the bytes are on their way, else null. */
+	willNeed(resRef, type) {
+		const ref = normalize(resRef);
+		return ref ? this.rm.willNeed(ref, type) : null;
+	}
+
 	/** windows-1252 text ("" when missing). */
 	getTextSync(resRef, type) {
 		const bytes = this.getBytesSync(resRef, type);

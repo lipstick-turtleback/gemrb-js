@@ -21,6 +21,19 @@ void main() { FragColor = texture2D(decal, texCoord); }
 `;
 
 describe("parseLibretroShader", () => {
+	it("lets more follow a filter's own last step, in the same program", () => {
+		const { vertexSource, fragmentSource } = parseLibretroShader(
+			SAMPLE,
+			"void main() { filterMain(); }",
+		);
+		const at = (text) => fragmentSource.indexOf(text);
+		assert.ok(at("#define main filterMain") > 0, "the filter's main gets another name");
+		assert.ok(at("#define main filterMain") < at("#undef main"));
+		assert.ok(at("#undef main") < at("void main() { filterMain(); }"), "and ours is the program's");
+		assert.equal(vertexSource, parseLibretroShader(SAMPLE).vertexSource, "the corners stay");
+		assert.ok(!parseLibretroShader(SAMPLE).fragmentSource.includes("filterMain"));
+	});
+
 	it("retargets the source at GLSL ES 3.00 and defines VERTEX/FRAGMENT per stage", () => {
 		const parsed = parseLibretroShader(SAMPLE);
 		// `#version 300 es` must be the very first line of both stages; the desktop

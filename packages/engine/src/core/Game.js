@@ -396,7 +396,7 @@ export class Game extends Scriptable {
 		return this.pcs.filter(isAlive)[slot] ?? null;
 	}
 
-	/** GetPartySize (Game.cpp:510–523), GetNPC (Game.cpp:981–987). */
+	/** GetPartySize (Game.cpp:510–523). */
 	getPartySize(onlyAlive = false) {
 		return onlyAlive ? this.pcs.filter(isAlive).length : this.pcs.length;
 	}

@@ -8,13 +8,15 @@
 //   npm run release:check -- --list          what there is
 //   npm run release:check -- --report        compare again, without new pictures
 //   npm run release:check -- --url URL       with a server that is running
+//   npm run release:check -- --since TIME    leave out what was drawn after this moment, to go on after a stop
+//   npm run release:check -- --jobs N        games at once (2; three can pass the guard's 4 GB)
 //
 // Every picture goes into `_release_pictures_/` as soon as it is drawn, with the setup of its scene beside
 // it. The committed picture is the expected one: the check fails when a new one differs, git shows both,
 // and committing the new one approves it. `grb-tmp/release-check/index.html` has all of them on one page.
 // The scenes are in tools/release-scenes.mjs and the guide is docs/engine/verification/release-check.md.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -22,6 +24,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -132,6 +135,14 @@ export function writeList(readme, scenes) {
 /** Scenes that start from the same save, so that it is built once. */
 export const bySave = (scenes) => [...Map.groupBy(scenes, ({ save }) => save).values()];
 
+/** Work for several games at once: a save with many scenes is cut up, as building it once more costs less than waiting. */
+export const shares = (scenes, most = 5) =>
+	bySave(scenes).flatMap((group) =>
+		Array.from({ length: Math.ceil(group.length / most) }, (_, i) =>
+			group.slice(i * most, (i + 1) * most),
+		),
+	);
+
 async function openPage(chromium, profile, [width, height]) {
 	const context = await chromium.launchPersistentContext(profile, {
 		viewport: { width, height },
@@ -153,10 +164,10 @@ const address = (url, query) =>
 		shader: "off",
 		density: "1",
 		grain: "0",
+		iconlines: "0",
 		outline: "0",
 		circles: "1",
 		fineart: "0",
-		fineicons: "0",
 		...query,
 	})}`;
 
@@ -545,11 +556,12 @@ function tidy() {
 }
 
 async function main(argv) {
-	const options = ["--group", "--list", "--report", "--url"];
+	const valued = ["--url", "--since", "--jobs"];
+	const options = ["--group", "--list", "--report", ...valued];
 	const odd = argv.find((arg) => arg.startsWith("--") && !options.includes(arg));
 	if (odd) throw new Error(`release check: no option ${odd}, only ${options.join(", ")}`);
 	const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
-	const wanted = argv.filter((arg, i) => !arg.startsWith("--") && argv[i - 1] !== "--url");
+	const wanted = argv.filter((arg, i) => !arg.startsWith("--") && !valued.includes(argv[i - 1]));
 	const scenes = chooseScenes(wanted);
 	if (argv.includes("--list")) {
 		for (const { set, id, title } of scenes)
@@ -561,18 +573,33 @@ async function main(argv) {
 	if (!argv.includes("--report")) {
 		const server = option("--url") ? null : await serveGame();
 		try {
-			for (const group of bySave(scenes))
-				spawnSync(
-					process.execPath,
-					[
-						"--max-old-space-size=1024",
-						fileURLToPath(import.meta.url),
-						"--group",
-						...group.map(({ id }) => id),
-						...["--url", option("--url") ?? server.url],
-					],
-					{ cwd: repo, stdio: "inherit" },
-				);
+			const since = option("--since") === null ? null : Date.parse(option("--since"));
+			if (Number.isNaN(since))
+				throw new Error("release check: --since takes a time like 2026-12-25T19:43");
+			const drawn = ({ id }) => {
+				const picture = join(PICTURES, `${id}.webp`);
+				return since !== null && existsSync(picture) && statSync(picture).mtimeMs > since;
+			};
+			const waiting = shares(scenes.filter((scene) => !drawn(scene)));
+			const jobs = Math.max(1, Math.min(4, Number(option("--jobs") ?? 2) || 1));
+			const take = (group) =>
+				new Promise((done) => {
+					const args = ["--max-old-space-size=1024", fileURLToPath(import.meta.url), "--group"];
+					args.push(...group.map(({ id }) => id), "--url", option("--url") ?? server.url);
+					spawn(process.execPath, args, { cwd: repo, stdio: "inherit" })
+						.on("error", (error) => {
+							console.error(
+								`release check: ${group[0].id} and its group did not start: ${error.message}`,
+							);
+							done();
+						})
+						.on("close", done);
+				});
+			const worker = async () => {
+				// bound: each turn takes one group away
+				while (waiting.length) await take(waiting.shift());
+			};
+			await Promise.all(Array.from({ length: jobs }, worker));
 		} finally {
 			await server?.stop();
 		}

@@ -101,6 +101,19 @@ class Image {
 	}
 }
 
+/** `image` in the colours of a TEXTURE_SHADE (Pixels.h:127–145). */
+function shadedImage({ w, h, linear, px }, shade) {
+	const out = Object.assign(new Image(w, h), { linear });
+	for (let i = 0; i < px.length; i += 4) {
+		const avg = (px[i] >> 2) + (px[i + 1] >> 2) + (px[i + 2] >> 2);
+		out.px[i] = shade === 1 ? avg : avg + 21;
+		out.px[i + 1] = avg;
+		out.px[i + 2] = shade === 1 ? avg : Math.max(0, avg - 32);
+		out.px[i + 3] = px[i + 3];
+	}
+	return out;
+}
+
 /**
  * Create the software backend for a window of `w`×`h` output pixels.
  * @param {{w:number,h:number}} size
@@ -184,7 +197,8 @@ export function createSoftwareBackend(size) {
 				}
 			}
 		},
-		copy(img, _size, src, dst, flip, mod, bf, clip) {
+		copy(image, _size, src, dst, flip, mod, bf, clip, shade = 0) {
+			const img = shade ? shadedImage(image, shade) : image;
 			const cb = clipBox(clip);
 			const { xs, xe, ys, ye } = span(dst, cb);
 			const m = [mod.r / 255, mod.g / 255, mod.b / 255, mod.a / 255];

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@grb/engine";
-import { createDoubler, isOpaque, join, layerSource, opacity } from "./doubler.js";
+import { createDoubler, isOpaque, join, layerSource, opacity, spread } from "./doubler.js";
 import { createIconShadows } from "./icon-shadow.js";
 import { LAYERS } from "./shaders/cnn-x2-ul.js";
 import { contentName, installWindowArt, joinHalves } from "./window-art.js";
@@ -21,6 +21,7 @@ function stage() {
 	const video = {
 		density: 2,
 		blitSprite: (sprite, at) => drawn.push([sprite, at]),
+		blitGameSprite: (sprite, at) => drawn.push([sprite, at]),
 		swapBuffers: () => 7,
 		setDensePixels: () => {},
 		spriteFit: (sprite, w) =>
@@ -61,12 +62,19 @@ function stage() {
 			this.pictureList.push(picture);
 		}
 	}
-	const choice = { art: true, icons: false };
+	/** Its cursor over a disabled button. */
+	class WindowManager {
+		drawCursor(driver, sprite) {
+			driver.blitGameSprite(sprite, "cursor", "gray");
+		}
+	}
+	const choice = { art: true };
 	let arrived = 0;
 	const restore = installWindowArt(video, choice, () => arrived++, {
 		scale,
 		iconScale,
 		Button,
+		WindowManager,
 		// looking for shadows takes nothing from the time for twins here
 		shadows: createIconShadows(video, contentName, undefined, {
 			allows: () => true,
@@ -82,7 +90,19 @@ function stage() {
 		assert.equal(at, "here");
 		return shown === sprite ? "original" : "twin";
 	};
-	return { video, card, large, Button, choice, twins, show, restore, arrived: () => arrived };
+	return {
+		video,
+		card,
+		large,
+		drawn,
+		WindowManager,
+		Button,
+		choice,
+		twins,
+		show,
+		restore,
+		arrived: () => arrived,
+	};
 }
 
 test("the original shows until its twin is there, which asks for the windows to be drawn again", async () => {
@@ -159,26 +179,20 @@ test("the network has all its numbers, and its shaders are written from them", (
 	);
 });
 
-test("icons have a switch of their own", async () => {
+test("icons and portraits go to their own networks, and one switch is for both", async () => {
 	const { choice, card, large, Button, show, restore } = stage();
 	const icon = paint(32, 32, [90, 80, 70, 255]);
 	const face = paint(54, 84, [90, 80, 70, 255]);
 	new Button(52, 52).setPicture(icon);
 	new Button(64, 90).setPicture(face);
-	choice.art = false;
-	assert.equal(await show(icon), "original");
-	choice.icons = true;
-	assert.equal(await show(icon), "twin");
-	assert.equal(await show(face), "original", "a portrait");
-	assert.equal(await show(paint(32, 32, [1, 2, 3, 255])), "original", "a part of the window");
-	assert.deepEqual([large.begun, card.begun], [1, 0]);
-	choice.art = true;
 	card.ready = true;
+	assert.equal(await show(icon), "twin");
+	assert.deepEqual([large.begun, card.begun], [1, 0]);
 	assert.equal(await show(face), "twin");
 	assert.deepEqual([large.begun, card.begun], [1, 1]);
-	choice.icons = false;
-	assert.equal(await show(icon), "original", "the other switch leaves icons alone");
-	choice.icons = true;
+	choice.art = false;
+	assert.deepEqual([await show(icon), await show(face)], ["original", "original"]);
+	choice.art = true;
 	assert.equal(await show(icon), "twin");
 	const before = large.begun;
 	const stacked = paint(20, 20, [5, 5, 5, 255]);
@@ -189,8 +203,7 @@ test("icons have a switch of their own", async () => {
 });
 
 test("an icon that was shrunk to fit its slot is made from all of its original", async () => {
-	const { video, choice, card, large, Button, show } = stage();
-	choice.icons = true;
+	const { video, card, large, Button, show } = stage();
 	const original = paint(64, 64, [90, 80, 70, 255]);
 	const fitted = video.spriteFit(original, 47);
 	assert.equal(await show(fitted), "original");
@@ -232,7 +245,7 @@ test("a figure and what it wears count as icons, and both halves are enlarged as
 	doll.stackPicture(high);
 	choice.art = false;
 	assert.equal(await show(low), "original");
-	choice.icons = true;
+	choice.art = true;
 	assert.equal(await show(high), "original", "alone it shows as it is");
 	assert.equal(large.begun, 0);
 	assert.equal(await show(low), "twin");
@@ -257,9 +270,21 @@ test("a picture is enlarged first and then made to fit, or only made smaller", (
 	assert.equal(fitted.length, 12 * 10 * 4);
 	assert.ok(fitted.every((v) => v === 200));
 	assert.equal(fit(new Uint8Array(4), 1, 1)(), null, "not ready");
-	assert.equal(doubled, 3);
+	assert.equal(doubled, 2);
 	assert.equal(fit(art, 8, 8, 8, 6)().length, 8 * 6 * 4);
-	assert.equal(doubled, 3, "it has pixels enough");
+	assert.equal(
+		doubled,
+		2,
+		"one of them has pixels enough, and one picture is enlarged once for all sizes",
+	);
+	const four = Object.assign((_rgba, w, h) => () => new Uint8Array(w * h * 64).fill(90), {
+		times: 4,
+	});
+	assert.equal(
+		fitting(four)(art, 8, 8)().length,
+		16 * 16 * 4,
+		"also from a network for four times",
+	);
 });
 
 test("shrinking mixes light, and clear pixels have no colour", () => {
@@ -356,10 +381,55 @@ test("what shows through is enlarged as a picture of its own", () => {
 	assert.deepEqual([...joined], [0, 0, 0, 0, 50, 50, 50, 99, 50, 50, 50, 255]);
 });
 
+test("the ground around a figure has the figure's colours, not black", () => {
+	const at = (rgba, w, h, x, y) => [
+		...spread(rgba, w, h)
+			.subarray((y * w + x) * 4)
+			.subarray(0, 4),
+	];
+	const RED = [200, 40, 30, 255];
+	const dot = new Uint8Array(40 * 40 * 4);
+	dot.set(RED, (20 * 40 + 20) * 4);
+	for (const [x, y] of [
+		[20, 20],
+		[19, 20],
+		[12, 20],
+		[24, 24],
+	])
+		assert.deepEqual(at(dot, 40, 40, x, y), RED);
+	assert.deepEqual(
+		at(dot, 40, 40, 0, 20),
+		[0, 0, 0, 255],
+		"as far as the network looks, no further",
+	);
+	const two = new Uint8Array(12);
+	two.set([200, 0, 0, 255], 0);
+	two.set([0, 0, 100, 255], 8);
+	assert.deepEqual(at(two, 3, 1, 1, 0), [100, 0, 50, 255], "two colours meet halfway");
+});
+
 test("without a graphics card for it the art stays as it is, and it is said once", () => {
 	const { scale, said } = doubler(true);
 	const art = new Uint8Array(16).fill(255);
 	assert.equal(scale(art, 2, 2)(), undefined);
 	assert.equal(scale(art, 2, 2)(), undefined);
 	assert.deepEqual(said, ["no card"]);
+});
+
+test("the gray cursor over a disabled button is as fine as the others, and nothing else changes", async () => {
+	const { video, card, drawn, WindowManager, show, restore } = stage();
+	card.ready = true;
+	const cursor = paint(20, 10, [90, 80, 70, 255]);
+	const manager = new WindowManager();
+	manager.drawCursor(video, cursor);
+	await show(cursor);
+	manager.drawCursor(video, cursor);
+	const [shown, at] = drawn.at(-1);
+	assert.ok(shown !== cursor, "its twin");
+	assert.equal(at, "cursor");
+	video.blitGameSprite(cursor, "a creature");
+	assert.equal(drawn.at(-1)[0], cursor, "the world's own drawing goes on as it was");
+	restore();
+	manager.drawCursor(video, cursor);
+	assert.equal(drawn.at(-1)[0], cursor);
 });

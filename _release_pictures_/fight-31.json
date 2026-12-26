@@ -101,5 +101,5 @@
 			}
 		}
 	],
-	"log": []
+	"log": ["warning: [state:Actor] Unhandled SPL type 0, using average casting level!"]
 }

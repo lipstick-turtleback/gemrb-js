@@ -154,12 +154,21 @@ surface path with no shader, and that build does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),
 and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478–485`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations
-grey. The port's `SDLTextureSprite2D` draws a 32-bit sprite from a twin texture shaded
-with the same formula while the effect is on, and drops the twin as soon as the effect
-ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
+grey. The port shades a 32-bit sprite while it is drawn, as the GL build does: the driver sets
+the shade of its texture (`SDL_SetTextureShade`, a host seam of `@grb/sdl`), and each backend's
+shader applies the whole numbers above to the texel, before the tint. The GL build tints first
+and averages in floats. All 65,536 colours of a check on the graphics card came out as
+`Pixels.h` has them. Until 2026-12-25 every tile in view got a grey copy at each pause, which
+took 14 to 18 ms (SHADEDRAW-1). Alpha is kept, so transparent pixels stay transparent. Pinned by
 `packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
 [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
+
+**One upload for each picture (TWICESENT-1).** A texture is made from the pixels as they are, so it is not
+marked as changed. Upstream leaves the mark of a sprite that was shaded before its first draw
+(`SDLSurfaceSprite2D.cpp:205`, `:271`), and the port left it on every sprite, because the constructor of a
+JavaScript class reaches the method of its subclass. The second draw then sent the same pixels again. Moving the view
+over the Promenade sends 8.6 MB now, and sent 16.3 MB.
 
 ## Creature shadows
 
@@ -195,14 +204,8 @@ takes both numbers from the file. Birds and pets keep the table's size of 0 and 
 Outlines and a glow (owner request; not in GemRB). `apps/game/index.html` says how each switch starts; a
 switch the player has touched keeps the player's choice:
 
-- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line in three places (merged into one switch 2026-12-25):
-  - along the edge of every creature, the dead included, over the seam between the drawn frame and the ground;
-  - around the figure in the inventory and on the color pages with all it wears, but not around its shadow, made once for each
-    set of clothes;
-  - around items and spells in their slots (`apps/game/button-outline.js`). This line lies _under_ the icon. Over it, as on
-    creatures, it made the shaft of a halberd visibly thinner. It leaves out their [shadows](#soft-shadows). It hardly shows on the nearly black slots, and
-    clearly on the parchment of the spell books. Icons of at most 32 pixels, as spells are, have a line half as wide.
-- **Finer windows and creatures** (Settings, on at first) draws the frames of creatures at twice the size.
+- **Outlines** (Settings › GUI tweaks, on at first) draws a thin dark line along the edge of every creature, the dead included,
+  over the seam between the drawn frame and the ground.
 - **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
   enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
@@ -214,42 +217,22 @@ switch the player has touched keeps the player's choice:
 for the drawing layer (`packages/sdl/src/render/webgl.js`). The engine and its SDL driver are unchanged.
 Everything else on the screen is drawn as before.
 
-A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: finer creatures have a
-smooth rim of their own, and the outline covers the seam.
+A switch **Soft edges** smoothed the rims of creatures in the shader until 2026-12-25. The owner dropped it: the outline
+covers the seam.
 
-A dragon is drawn in several pieces that meet edge to edge. Where the frames of a creature meet and none overlap
-(`inPieces`), the xBR rules below let each piece go on past its border, or a line would show across the body.
+Paperdolls and icons always have a line; the switch is for the animated frames in the world (owner decision, 2026-12-25):
 
-Frames at twice the size, with **Finer windows and creatures** on (`apps/game/fine-frames.js`, `apps/game/neural-frames.js`):
+- **The figure** in the inventory and on the color pages has one around all it wears, but not around its shadow, made once for each
+  set of clothes (`apps/game/button-outline.js`).
+- **Items and spells** in their slots have one _under_ the icon (`apps/game/icon-line.js`, drawn by `window-art.js`). Over it, as on creatures, it
+  made the shaft of a halberd visibly thinner. It follows the soft edge of the enlarged icon between the pixels: dark for one pixel of the game, then fading out over
+  the next, 85% black. So it also covers the steps that an old [shadow](#soft-shadows) leaves beside thin things. Icons of at most 32 pixels, as spells are, have a thinner one.
+  It belongs to the enlarged twin and goes when that goes; until the twin is there, the line follows the icon's own pixels.
+- It hardly shows on the nearly black slots, and clearly on the parchment of the spell books.
+- `?iconlines=0` leaves both out, for pictures of the plain game (`npm run release:check`).
 
-- The switch (`apps/game/detail.js`) asks for two real pixels each way as **Sharp text and lines** does, and either one works
-  without the other and at once. Windows and creatures had a switch each until 2026-12-25; whoever had one of them off starts with
-  both off.
-- Each frame is enlarged once, shortly before it is first shown. The colors come from the network that also
-  enlarges the [window art](#window-art) (`apps/game/doubler.js`), on a canvas of its own.
-- The network knows no transparency. It gets the frame on an opaque ground, with the colors of the rim carried nine
-  pixels outwards, which is as far as it looks.
-- 180 real frames from six places were halved and enlarged again, and only the figures' own pixels compared. Plain
-  smoothing gave 24.65 dB and kept 46% of the fine detail, NNEDI3 25.38 dB and 56%, Anime4K CNN L 25.45 dB and 65%. So
-  Anime4K, a little crisper, replaced NNEDI3 (owner's idea, 2026-12-24).
-- Its largest network took the place of CNN L on 2026-12-25: closer to the original in three fights, 60 frames each (29.37 against
-  29.21 dB, 23.31 against 23.17, 23.53 against 23.41), at about the same time for a frame.
-- The outline comes from the xBR rules (Hyllian, 2011), which keep slopes straighter: where the pixels around a
-  corner form a slope, the corner takes the color from across it. Transparency counts as a color.
-- Where the shader cannot run, xBR does the colors as well, and the log says so once. Between colors that are
-  alike it lets the shading flow on instead of breaking into bands.
-- The result is a denser twin of the same sprite (`setDensePixels`, as for letters), so place, size, light, walls
-  and clicks stay the engine's.
-  The twin shows its own half clear rim (`COPY_STYLE.RIM`).
-- A twin has its owner's colors, so the same frame in other colors is another twin. The [picture cache](#rendering-statistics) holds the frames used most recently.
-- The game never waits for the graphics card: [a thread of its own](#a-thread-of-its-own) does. A frame is handed over, and its
-  result is taken in one to three drawn pictures later.
-- So the next two frames of each animation are begun ahead. The first frame of a new movement is drawn as it is
-  until its twin arrives, for about a twentieth of a second.
-- Taking in twins, making glows and sending outline masks share 5 ms of each drawn picture (`apps/game/frame-budget.js`), and work ahead may use
-  only the first half of it. What does not fit is drawn without and follows in the next pictures, so a crowd that
-  comes into view does not stop the game.
-- With one real pixel for each of the game's there is no room for a twin, and none is made.
+Creatures are drawn from their original frames. Until 2026-12-25 a switch **Finer creatures** drew them at twice the size. The owner dropped it: far
+more frames than all other art, too much memory for what it gives. The two browser databases it left are deleted (`forgetOldStores`).
 
 The glow is a picture, not a shader:
 
@@ -261,24 +244,24 @@ The glow is a picture, not a shader:
 - Behind the creature there is no light but for a rim of two pixels, where the soft edge needs it. Light under the
   whole body showed wherever the body is half transparent: behind a wall, on a ghost, and between a dragon's pieces.
 - It goes through the engine's own sprite call. Walls and fog hide it, and it fades with its creature.
-- Glows use four bytes per pixel in the shared picture cache.
+- Glows use four bytes per pixel in the shared picture cache. Making them may take 5 ms of each drawn picture (`apps/game/frame-budget.js`), and those of the
+  next two animation frames only the first half of that.
 - `COPY_STYLE.SMOOTH` enlarges it without steps.
 
-The outline is a picture too, made at twice the size:
+The outline is a picture too, made at twice the size by the graphics card at the moment it is first shown (`apps/game/outline-card.js`):
 
 - It goes around the same mask as the glow, so there is one line around body, weapon and helmet and none between them.
-- The mask is enlarged by the xBR rules above, which turns its steps into slopes. The line follows the distance to
-  that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
+- The mask is enlarged by the xBR rules (Hyllian, 2011), which turn its steps into slopes: where the pixels around a corner form a slope, the
+  corner is cut. The line follows the distance to that slope, not the pixels: one game pixel wide in all, its middle a quarter pixel outside, fading on both
   sides, 80% black at its darkest.
-- Creature, thick button and thin button lines have separate keys and share the picture budget.
+- Four small passes do it: double, find the edge, measure the distance, draw. The last one writes straight into the finished texture; copying the line there
+  took ten times as long as all four. A line of 80×100 pixels takes the game 0.005 ms and the card 0.08 ms (Apple M4). The same in a worker took 0.5 ms and
+  came one or two drawn pictures late, and needed a queue, a look at the coming frames and 32 MB in the browser. All of that is gone.
+- `apps/game/outline.js` holds the same rules in plain code, for the other renderers and for the tiles of the [preparation](#prepared-before-the-game). On 60 random
+  shapes the two differ by at most 1 of 255.
+- The last 64 MB of lines are kept, about 400 of a fighter, apart from the other pictures: a walk repeats its frames.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
-- The host stamps one mask per animation frame and asks for the next two frames as well. A dedicated worker
-  (`apps/game/outline-worker.js`) traces the line and returns both sizes. Only the fresh mask and the finished pixel
-  buffers change hands. The driver owns the sprites and the main thread keeps drawing while the line is pending.
-- At most 32 jobs are outstanding. Work ahead stops at 16 to leave room for visible frames. Repeated requests for
-  the same pending frame share one job. A button asks for a repaint on delivery or when a full queue has room.
-  If the worker fails, the host logs why and uses the same tracing code locally.
 - This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
   (`Button.cpp:149–182`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
@@ -291,17 +274,21 @@ deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:418–428` sets it for half-tr
 back, so after one of them all creatures behind walls were as transparent.
 
 Only the WebGL renderer has the styles. The others log that once and draw as usual.
-The [4K measurements](../../archive/audits/audit-outlines-2026-12-25.md) cover the draw cost, memory tradeoff and
-pixel comparison (OUTLINECPU-1).
+The [4K measurements](../../archive/audits/audit-outlines-2026-12-25.md) are of the worker before it (OUTLINECPU-1).
 
 ### Rendering statistics
 
 Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
 halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
-creature frames, outlines, glows, window art and icons. Both RGBA sizes cost 20 bytes per game pixel together. A line
-is black, so its doubled size is opacity alone and it costs 8 (OUTLINERAM-1). After half a minute of a fight with giants the 256 MB of
-that time had removed 225 lines and 333 creature frames; now 14 and 6, with three times as many creature frames kept (one run each).
-Disk caches and graphics memory are separate.
+glows, window art and icons. A picture and its enlarged twin cost 20 bytes per game pixel together. An icon
+costs 50, with its line. Disk caches are separate.
+
+**The twin lives on the graphics card alone (TWINCOPY-1).** Four of the 20 bytes are the picture in the page's memory, and
+16 are its twin. Once the texture has the twin, the page lets go of its copy (`once` of `setDensePixels`), so each picture
+costs what the limit counts. Before 2026-12-25 the copy stayed and the texture was not counted: a full cache of 512 MB
+took about 920 MB. After 25 seconds of the fights with the red dragon and at Saradush the copies held 37 and 51 MB, and
+hold 1 MB now. A twin that waits for its first draw still has its copy. Switching the finer pictures off and on makes
+nothing again: the textures keep their twins, and are not drawn while the switches are off.
 
 Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
 and works independently of **Frame rate counter**. Both share the same corner. While enabled, the overlay updates once
@@ -312,7 +299,7 @@ per second. An amber first line means at least one start-to-start interval excee
   same interval. Update includes host work before drawing, world includes scaling, UI includes presentation and post
   measures filter submission. Time between frames can include normal pacing, other tasks and graphics waits.
   This measurement cannot identify a GPU stall on its own.
-- The enlarger and outline rows show outstanding jobs, completions per second, ready pictures and their size, the
+- The enlarger's row shows outstanding jobs and completions per second. It and the row of outlines show ready pictures and their size, the
   hit percentage and evictions per second. A growing queue with few completions means pictures are arriving slowly.
   Frequent evictions with falling hit rates suggest the active set no longer fits. A finished enlargement waiting
   for the main thread's frame budget is shown separately. Rates start with the second sample.
@@ -322,8 +309,8 @@ per second. An amber first line means at least one start-to-start interval excee
 After the game opens, run `await __grbRenderStats()` in the developer console. Pass `false` to get the same
 snapshot without printing the tables. The command starts no workers and retains no history.
 
-- **RAM** counts ready picture buffers in decimal MB (bytes in the returned rows). It excludes pending work, driver
-  copies and GPU memory. The heap estimate, where available, comes from the browser and can overlap those totals.
+- **RAM** counts ready pictures in decimal MB (bytes in the returned rows), with their twins on the graphics card. It
+  excludes pending work and the textures of everything else. The heap estimate, where available, comes from the browser and can overlap those totals.
   Hits and misses count visible lookups, including misses while waiting. Work ahead can evict an older picture.
 - **Workers** shows jobs submitted, completed, failed and still outstanding, peak outstanding jobs, and mean round
   trip since launch. This includes queue time, storage and delivery. It does not measure CPU utilization.
@@ -332,8 +319,9 @@ snapshot without printing the tables. The command starts no workers and retains 
 
 ## Window art
 
-With **Finer windows and creatures** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
-windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor.
+With **Finer windows, icons and paperdolls** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
+windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor, also the gray one
+over a disabled button (`WindowManager.cpp:522–524`).
 
 - `apps/game/window-art.js` wraps `Video::BlitSprite` (`Video.cpp:178–202`), which draws all of these and nothing of
   the world. A sprite is replaced by an enlarged twin of the same place and size, so layout, clicks and clipping stay the
@@ -345,7 +333,7 @@ windows is drawn at twice its size: backgrounds, buttons, item and spell icons, 
   values, and a last one that looks back at five of them. One copy of it serves windows, icons and creatures (owner's idea,
   2026-12-25). It runs on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does
   not stop. Its results match the original program's to 1 of 255.
-- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, as for creatures.
+- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, or the shader would mix in the black behind clear pixels.
 - Window art shares the picture budget. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
 - A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
@@ -371,8 +359,7 @@ anything: the longest frames stayed as they were, and a new inventory is complet
 
 ### Icons
 
-**Finer icons and paperdolls** (Settings, on at first; owner request 2026-12-25; not in GemRB; `?fineicons=0`) draws item and spell icons
-at twice their size, with the same network. Without it icons stay as they are, whatever **Finer windows and creatures** says.
+The same switch draws item and spell icons at twice their size, with the same network (owner request 2026-12-25; not in GemRB).
 
 - An icon is the picture on a button of at most 80 by 80 pixels (`Button::SetPicture`, `Button.cpp:598–614`, and
   `StackPicture`, `:631–645`): inventory, shops, containers, spell books, quick slots, and the cursor that carries an item.
@@ -396,51 +383,185 @@ Measured on 25 item and 10 spell icons, halved and enlarged again:
 | Anime4K CNN L      | 27.68          | 15.06      | 83%         |
 | **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
 
+### Stronger networks, compared
+
+Three networks were tried for a "super quality" (owner request 2026-12-25; `npm run networks:compare`), on 15 pictures of the game, Apple M4 with WebGPU. Closeness is that of halved and enlarged pictures; it favors networks
+that invent nothing. The last column is the least time for all 8,900 pictures, 86 million pixels, most of them twice for their opacity.
+
+| Network                         | License      | File    | Closeness (dB) | A tile of 256×256 | Everything |
+| ------------------------------- | ------------ | ------- | -------------- | ----------------- | ---------- |
+| **Anime4K CNN UL**, used today  | MIT          | in code | **24.96**      | not measured      | 1.5 min    |
+| Real-ESRGAN `general-x4v3`      | BSD-3-Clause | 4.9 MB  | 22.35          | 0.15 s            | 6 min      |
+| `2xAoMR_mosr`, of game textures | CC-BY-4.0    | 17 MB   | 22.90          | 0.66 s            | 26 min     |
+| Real-ESRGAN `x4plus`            | BSD-3-Clause | 67 MB   | 22.15          | 2.2 s             | 87 min     |
+
+- On **windows** today's network is the best by eye too. Both Real-ESRGAN networks take the leather and stone for noise and smooth them away; `2xAoMR_mosr` covers them with grain.
+- On **icons** `general-x4v3` draws straighter edges and clearer shapes, most of all at three times the size, with a little more contrast than the original. `x4plus` is no better than it.
+- The common runtime for such networks, onnxruntime-web, adds 28 MB. `general-x4v3` is plain convolutions, so it runs without it, and is now the [super quality](#super-quality) of icons. The other two are not a part of the game.
+- [WebSR](https://github.com/sb2702/websr) (MIT) was looked at, not run. Its `realesrgan/x4v3` is this same network, and its `gan-s` and `gan-m` are taught by it. Its `cnn-l` has the design of today's network with five times the numbers (364 KB).
+
+Without `--models` the tool compares the game's own two, and `SW1H01@L` stands for what a figure holds.
+
+### Super quality
+
+The wizard of [prepared pictures](#prepared-before-the-game) offers two qualities for icons, weapons, shields and helmets (owner request 2026-12-25). **Fast** is the network that also works while playing. **Super** is Real-ESRGAN
+`general-x4v3` (`apps/game/compact-network.js`). Windows have Fast only, since Super smooths their leather and stone away.
+
+- **The numbers** are 2.4 MB of half floats in `apps/game/networks/`, with their license. `tools/pack-network.mjs` reads them from the ONNX file. The page fetches them from its own place, and only when Super is chosen.
+- **The shader** does one of 34 layers at a time: 64 values a pixel in 16 layers of a texture array, four of them written at once. On a picture of harsh noise it differs from onnxruntime by 0.4 of 255 on average and 3.3 at most.
+- **Small pictures go together.** Alone, one of 64×64 took 41 ms, most of it getting ready. Side by side on a sheet of about 100,000 pixels it takes 10 ms. Each looks no further than its own edges, so it comes out the same as alone.
+- **Four times is made smaller to twice**, since that is what the game draws. An icon for several sizes of slots goes through the network once.
+- **One of the two is kept** for each picture. Making the other one takes the first off the disk. The game shows the one that is there, and makes what is missing with Fast.
+- On an Apple M4 all icons and equipment, 7,238 pictures, took 2 minutes 50 seconds and 109 MB, and the dialog never waited 100 ms. In the inventory and the spell books only what has the wearer's colors is then made.
+- If the network cannot run, the wizard says that Fast works without it, and the log says why.
+
+### Smooth edges
+
+A picture with a palette is there or not at each pixel. The networks took the steps of that for a part of the drawing and kept them (owner's finding, 2026-12-25). So the shape of icons, weapons, shields and helmets no longer
+goes through a network; `apps/game/smooth-edge.js` draws it:
+
+1. The shape is blurred over one pixel, and its edge is where the blurred shape has half its height. On a slanted line that strays 0.22 of a pixel from the true one, where the steps stray over half a pixel.
+2. A thin line is low as a whole once blurred, so its edge is lower too, by a table for its width; a thin gap the same the other way round. Without this, strings vanish and rings close.
+3. Where that still loses a pixel that was drawn, such as fingers with gaps of one pixel, the edge comes from a blur half as wide.
+
+- Colors come from the network as before. Beyond the old steps they are those of the rim, carried outwards.
+- The dark line and the soft shadow follow the new shape by themselves.
+- The network works once for each picture, not twice. The edge of an icon of 64×64 takes about 1 ms, or 4 ms at four times the size.
+- Pictures that have soft edges of their own keep them, and go through the network with their opacity. So do windows and buttons, whose corners have to meet.
+- `npm run networks:compare -- --steps` shows both networks with and without it.
+
 ### Soft shadows
 
-The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer icons and paperdolls**
-draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game/icon-shadow.js`):
+The shadows of items and of the figure in the inventory are a part of their pictures, with stepped edges. **Finer windows, icons and
+paperdolls** draws them soft (owner's idea, 2026-12-25; not in GemRB; `apps/game/icon-shadow.js`):
 
 1. The shadow is found and cut out once, and the clean picture is kept.
 2. The clean picture is enlarged by the network and kept, in memory and [in the browser](#kept-between-visits).
 3. The shadow is blurred over 2 to 3 pixels at twice the size, kept as a picture of its own, and drawn under the thing.
 
-- The figure's shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`). That of an item is solid black. The light comes from
-  the upper left, so what is black and ends to the right or below within ten pixels is shadow, with the dark gray pixels on its rim.
-  Black robes, dark metal and the stones behind spells stay whole.
-- Checked by eye on all 1,190 different item pictures and 1,037 of spells and scrolls: 826 items have such a shadow. Those drawn in dark gray
-  or in a color of their own (potions, some rings and gems) are left as they are.
+Three ways find it, by the kind of picture:
+
+- **The figure's** shadow is half transparent, by its place in the palette (`Palette.cpp:78–83`).
+- **An icon's** shadow, up to 72 pixels wide and high, is found by [a small network of our own](#the-shadow-finder).
+- **Larger pictures**, and all of them where the network cannot run, go by rules (`findShadow`). An item's shadow is most often the item itself, moved to the right and down by up to 14 pixels and filled with one dark color. So
+  the rules try each distance. Where that finds nothing, what is black and ends to the right or below within ten pixels is shadow. Then the result is checked: nearly one color, not more than twice the item, no crumbs left.
+
+Also:
+
+- The drawings of item pages in the enhanced edition's own art have none. They have all colors and soft edges, and their ink is black and half transparent, so 481 of 884 lost some of it (INKSHADOW-1). Only pictures
+  with a palette are searched.
 - Beside the thing the shadow stays as dark as it was: the blur does not count the pixels under the thing. It gets three pixels more room on each side.
-- The dark line of an icon goes around the clean picture. It went around the shadow before.
-- One picture takes 1 to 2 ms, once. A bag full of new things is spread over a few drawn pictures; until then they show as they are.
+- The dark line of an icon goes around the clean picture.
+- A bag full of new things is spread over a few drawn pictures. Until its enlarged picture is there, an item shows as the game drew it, with its own shadow: cut at its own size it would have a hard edge (the owner's concern,
+  2026-12-26). The enlarged one has a [smooth edge](#smooth-edges) there too, drawn through the pixels and not around them.
+
+### The shadow finder
+
+The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
+It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is.
+
+**What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`tools/shadow-examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
+lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
+no shadow. Icons that fall apart when the rules cut them are left out, or their mistakes would be taught.
+
+- **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in `_blobs_/`. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
+  or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
+- **Things drawn by the script** (owner request 2026-12-26). One example in ten is a thin dark cord, chain, spider, harp or handle with a painted shadow, of which the games have few and which the network got wrong most.
+
+**Three commands**, all of which need the player's own game:
+
+| Command                                | What it does                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm run shadows:examples`             | writes the training set as pictures, to look at; the trainer makes the same ones from a number             |
+| `npm run shadows:train -- --minutes N` | teaches a network further, or from nothing, and writes its numbers; may be stopped at any time             |
+| `npm run shadows:check`                | measures it on items it never learned from, beside the game's and the rules, and draws the hard real icons |
+
+All three work in `_shadow_training_/`, which also holds TensorFlow.js. The examples are made from the game's art, so that folder stays out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`). How it got
+better is in [`tools/shadow-finder/`](../../../../tools/shadow-finder/README.md); anyone with the game can train it further.
+
+After a night of training on an Apple M4, 600 made-up examples from items it never learned from:
+
+| Things           | Shadow left, network | rules | Thing lost, network | rules |
+| ---------------- | -------------------- | ----- | ------------------- | ----- |
+| all              | 1.7%                 | 16.4% | 0.4%                | 7.4%  |
+| bright           | 1.0%                 | 11.3% | 0.2%                | 3.5%  |
+| dark             | 2.0%                 | 16.6% | 0.6%                | 9.3%  |
+| nearly black     | 2.5%                 | 25.7% | 0.5%                | 12.4% |
+| without a shadow | –                    | –     | 0.0%                | 6.4%  |
+| thin, drawn      | 7.6%                 | 39.9% | 2.0%                | 7.1%  |
+
+All pictures of one item are either learned from or kept for the test. The thin things are apart, not a part of "all".
+
+**Its answer is checked** before it is used (`plausible`), since some mistakes can be told:
+
+- A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
+- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 8 are still marked, some of them rightly.
+- A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
+- Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
+
+Of 1,931 different icons 1,397 get a new shadow. Still wrong: a bow without its string, a blue eye with a part of its shadow, and three crystals whose shadow falls to the left, which no example does.
+
+`npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow; look at it after any change.
 
 ### A thread of its own
 
-Creature frames, window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
-the ground under a figure, the xBR outline, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
+Window art and icons are enlarged in one worker (`apps/game/scale-worker.js`), with everything around the network:
+the ground under a figure, joining colors and opacity, and what is [kept in the browser](#kept-between-visits).
 
 - Reading a finished picture back is the reason (TWINWAIT-1). It asks the browser's graphics process, which first does all that is
   queued there, the game's own frame included. That held up the game for 7 to 16 ms even when the picture was long ready.
 - The page (`scale-client.js`) sends the pixels and asks the answer for a picture each time it draws; until then it shows the
   original. The worker (`scale-host.js`) looks every 4 ms at what is ready.
-- Without a worker creatures are enlarged by the xBR rules on the page, and windows and icons stay as they are. The log says why.
+- Without a worker windows and icons stay as they are. The log says why.
 - Longest frame when a window is opened for the first time (Apple M4, 2732×1608): inventory 165 to 77 ms, spell book 149 to 28 ms.
   In 40 seconds of the red dragon's fight, frames over 8 ms went from nine to one, and over 16 ms from three to none.
 
 ### Kept between visits
 
 The browser keeps enlarged pictures between visits (`apps/game/twin-store.js`, owner request 2026-12-25).
-Window art has up to 96 MB, icons 32 MB and creature frames 128 MB, each in its own database (`grb-twins-…`).
-Dark lines have another 32 MB in `grb-twins-outlines`. The worker keys them by the joined mask, dimensions,
-line settings and tracing version. Only the doubled opacity is stored. The worker makes the smaller
-RGBA picture from it with the same per-sample truncation as the original drawing pass, and the graphics card takes the opacity as it is.
+Window art has up to 256 MB, and icons with what figures wear 192 MB, each in its own database (`grb-twins-…`).
 
-- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, the number
-  given to `remembering` goes up, and older pictures are no longer found.
-- They are packed. The first minutes of a game took 10 MB for windows; 23 icons took 171 KB, and a creature frame takes 5 KB.
+- A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, `RECIPES`
+  in `twin-store.js` gets a new name for it, and older pictures are deleted when the game or the wizard next opens.
+- They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself
+  (`apps/game/pixel-planes.js`, the predictor of JPEG-LS): on eight large windows that saved 39% over packing alone, 18.8 MB in place of 30.6 MB.
+  Opening a frame of 200×200 takes 1 ms longer, in the worker. Pictures kept in the old way still open.
+- Up to 16 pictures are packed side by side and written in one go, so 8,600 pictures take about 540 writes. Each stays a record of its own: 2,048 records took 253 ms one by one and
+  148 ms by 16, and as packs of 16 no less (140 ms); but 60 icons out of packs took 8 to 10 ms to read, and 2 ms as single records.
+- Each has the name of its file, the name of the thing in the game, and its kind, for [the viewer](#seeing-the-kept-pictures). One made while playing gets them when it is prepared.
 - The pictures not used for longest go first. The day of the last use counts, so that looking does not write each time.
 - At most 200 pictures wait to be written. Any more are made again next time.
 - When the browser refuses, the log says so once and everything is made anew on each visit.
+
+### Prepared before the game
+
+The title page's "Prepare finer pictures first" enlarges what is used often before the game begins (`apps/game/prepare-pictures.js`,
+owner request 2026-12-25). It opens the game's files, but not the game. A wizard (`prepare-wizard.jsx`) goes through three pages: the player chooses the kinds and sees how much of each is there; then it shows how far each
+is, the time that is left and the last five pictures over their soft shadows; and at the end it offers the game and the kept pictures.
+
+- **Windows and buttons:** the backgrounds and buttons that the CHU files name, and what only the scripts name: the side buttons (`GUI…`), the boxes of numbers in the inventory, the page of keys, the sizes of the message window, the parts of the clock and the cursors. Left out are the pictures between
+  chapters, which show once each, and windows that do not open here.
+- **Item and spell icons:** in both sizes of slots, 47 and 37 pixels, the large ones of descriptions, empty slots and formations.
+- **Weapons, shields and helmets** on the figure of the inventory (`prepare-figures.js`), in all sizes and for both hands. An item colors the parts it names (opcode 7, `Actor.cpp:8083–8118`) and leaves the others to
+  its wearer. So each is made up for two wearers in different colors, and prepared if it looks the same on both: 380 items are, and 439 show a color of the wearer.
+- **Left out:** those 439, bodies, armor, people and monsters. Their colors belong to each character, so there is no full set. The figure's are made when first seen.
+
+Each picture gets the very name the game asks for later, because both take it from `requestFor` in `fine-frames.js`. Nothing is made twice, so it may be stopped and gone on
+with at any time. The worker writes a picture before it answers, so none is lost to the limit of 200 waiting ones, and only about 1.6 million pixels are under way at once.
+Up to four more workers look for [the shadows of icons](#the-shadow-finder) meanwhile, on up to 32 pictures ahead, and end with it.
+
+The bars and the time that is left count what things cost and not how many they are (`COST`): the background of a window takes 420 ms, an item 9 or, in Super, 44, and a spell 1 or 2.
+
+On an Apple M4 all pictures take 82 seconds in Fast. In Super the icons and equipment alone take 163. Together they are about 330 MB. The inventory, record, both spell books, journal, map and options then open in Full HD without one new window, button or icon; only portraits, bodies and what shows
+colors of its wearer are made (`npm run probe -- made full-packs`).
+
+### Seeing the kept pictures
+
+"See your finer pictures" on the title page, and the wizard's last page, open a viewer (`picture-viewer.jsx`, `picture-shelf.js`; owner request 2026-12-25) for all that the browser keeps, also what was made while playing. It finds a
+picture by the name of its thing or file, or by kind, and shows it large with its size. A picture is read when its tile comes into view, and 120 tiles are added at a time. "Delete all…" asks once more, then empties
+both databases.
+
+Both dialogs are made with Preact, as the first parts of the page outside of the game. The engine knows nothing of them.
 
 ### First opening
 
@@ -467,27 +588,45 @@ Port addition, host only (`apps/game/creature-warmup.js`, FIRSTBLOW-1). The engi
 first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
 file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
 
-- the party and the enemies within 1500 pixels, 24 creatures at most, looked for again every second;
-- what a fight needs, the most likely first: readiness of all, then attacks, wounds, deaths, steps, shots and spells;
+- the party and the enemies within 1500 pixels, looked for again every second. With enemies about, also those who stand between
+  them: soldiers, guards and allies. 24 creatures at most;
 - with the weapons, shields and helmets they carry. `CharAnimations` names the files itself, and nothing in a creature changes.
 
 Who dies drops the armor, so for deaths the body without it is read as well.
 
-After the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
+With the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
 
-- the swings of their weapons, what their shots show, the four kinds of blows on their armor, and their cries;
-- for each spell they can still cast: the casting voice and glow, the projectile with its trail, explosion and sounds, and the
-  pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect).
+- the swings of their weapons, what their shots show, the four kinds of blows on their armor and its clanking, their cries, and
+  their steps on the ground they stand on;
+- for each spell they can still cast, and each one their scripts force: the casting voice and glow, the projectile with its trail,
+  explosion and sounds, and the pictures and sounds its effects name (PlaySound, VisualSpellHit, PlayVisualEffect). A picture made
+  of several (`VEF`, `2DA`) brings all of them;
+- what somebody nearby would say (the text of the conversation, not its voices) and the art of the conversation window.
+
+The order is by urgency: conversations, then readiness, steps and attacks, blows, the spells of those who act by themselves,
+wounds and deaths, the party's spells, and standing about. What a piece leads to is done right after it.
 
 The engine names all of them by its own rules; a listener stands in for the player, so nothing is heard. Pictures go to the
 engine's store. Of sounds only the bytes are read ahead: the engine keeps 40 sounds, and these would push out others.
-Potions, scrolls, summoned creatures and spells cast by effects are not foreseen. With 25 seconds of pause before 20 seconds of
-the fight with giants, files read inside frames went from 27 (144 ms) to 1 (3 ms) and frames over 16 ms from 8 to 1, for 12 MB more
-memory (one run each).
+No die of the game is rolled either (READDICE-1): where the engine throws for one of two files, as for a turn of the head, both are read.
 
-Townspeople are left out. For the movements alone, in 20 seconds of a fight with giants, from 6 seconds after the
-save opened, reading animations inside frames went from 164 to 46 ms, and frames over 16 ms from 9 to 4 (one run each). A crowded town
-went from 75 to 51 ms and gained no smoother frames: there other work is slower.
+**Before the clock starts (FIGHTHOLD-1).** Enemies that see the party at once leave no idle moments. After a save opens or the party
+enters an area, and only if enemies are near, the clock stands still while the same work is done, for 0.7 seconds at most.
+
+**Files come in the background (READAHEAD-1).** Half of the work was waiting for bytes. The host now tells the engine which 48 files
+it wants next, the engine finds where they lie, and the platform brings those bytes into its memory, several at once
+([files](../../platform-interface.md#filesystem-synchronous--gemrbs-read-path)). It is a hint alone: whatever has not come is read at first use, as before.
+
+Longest frame, and frames over 16 ms, in the first 6 seconds of play right after a save opens (one or two runs each; "again" is a second
+visit, when the browser has its own copy of the archives):
+
+| Place                 | Before           | Now               | Now, again  |
+| --------------------- | ---------------- | ----------------- | ----------- |
+| Saradush, 24 fighters | 64–94 ms, 13     | 26–39 ms, 6 to 10 | 23 ms, 1    |
+| Red dragon, 4 seconds | 38–43 ms, 3 to 5 | 34 ms, 2          | 14 ms, none |
+
+Not foreseen: potions, scrolls, summoned creatures, spells cast by effects, the voices of a conversation, the shops searched by scripts,
+and the things a new game of Throne of Bhaal gives the party in its first moments.
 
 ## Fine circles and outlines
 
@@ -518,7 +657,8 @@ The browser lays a 256×256 tile of noise over the finished picture and moves it
 second.
 
 - Neither the engine nor the filters know of it, so it goes with every filter or none and takes no time from the
-  frame loop.
+  frame loop. Blending it in the filter's last pass instead was tried (2026-12-25): 2 points less of the graphics
+  card's time at 4K, which is within the measuring error, so it stays as it is.
 - The blending is `overlay`: strongest in the middle tones, nothing on black and white. Letters stay clean and the
   picture keeps its brightness.
 - One grain is one real pixel and shares some light with its neighbors. It strays from the middle gray by 9 of 255
@@ -543,7 +683,9 @@ stacked on top of it. The engine never sees it. The vendored libretro sources li
   times as long. So the blocks are averaged first (`GATHER`), and the filter works on 1366×768. Where the four pixels of a block
   differ there is finer detail, and the sharp picture goes back over the filtered one (`LAY_DETAIL`), one game
   pixel wider than the detail, because a filter carries a letter's color that far. Letters and
-  lines are therefore never filtered. The two CRT screens cover everything, as a screen does. A zoomed world has
+  lines are therefore never filtered. Where detail is, and how much, is found once for each game pixel (`SPREAD`), and
+  the filter's last pass lays it down itself (`filterMain` in `shader-lib.js`), so a pixel that is all detail is not
+  filtered at all. The two CRT screens cover everything, as a screen does. A zoomed world has
   no such blocks and shows as before.
 - **Nothing is drawn twice.** A picture the overlay already shows is skipped (`presented`), which on a 120 Hz screen
   is every second one.

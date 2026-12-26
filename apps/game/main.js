@@ -49,6 +49,8 @@ import {
 	setVideoDriver,
 	TargetMode,
 	TYPE_BY_EXT,
+	talkBackgroundNames,
+	WindowManager,
 } from "@grb/engine";
 
 // Engine log projection (docs/engine/mechanics/runtime/logging.md): every engine and host
@@ -92,7 +94,7 @@ function bindDebugSaves({ eng, saves, saveUnavailable, setStatus, runSave }) {
 	};
 	window.__grbSaves = {
 		list: () => SAVE_RECIPES.map(({ id, about }) => `${id}: ${about}`),
-		open: (id) => location.assign(address(id)),
+		open: (id) => goTo(address(id)),
 		capture,
 		snapshot: () => snapshotGame(eng),
 	};
@@ -170,8 +172,16 @@ import {
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { bindCreatureEdges } from "./creature-edges.js";
-import { fightersNear, movesOf, warmFights } from "./creature-warmup.js";
+import { bindCreatureEdges, createIconLines } from "./creature-edges.js";
+import {
+	FIRST_MOVES,
+	fightersNear,
+	LAST_MOVES,
+	movesOf,
+	NEXT_MOVES,
+	othersNear,
+	warmFights,
+} from "./creature-warmup.js";
 import { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import {
@@ -183,7 +193,7 @@ import {
 } from "./debug-saves.js";
 import { bindDetail } from "./detail.js";
 import { devEntryRecipe, markSavedCampaign, standApart } from "./dev-entry.js";
-import { createFightFiles } from "./fight-files.js";
+import { createFightFiles, talkFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { installFineShapes } from "./fine-shapes.js";
 import {
@@ -217,14 +227,21 @@ import {
 	showRefusal,
 } from "./page-chrome.js";
 import { createPicturePool, DEFAULT_PICTURE_BYTES, SMALL_PICTURE_BYTES } from "./picture-cache.js";
+import { openShelf, qualityOf, totals } from "./picture-shelf.js";
+import { openPictureViewer } from "./picture-viewer.jsx";
+import { count, megabytes } from "./prepare-dialog.js";
+import { prepareGame } from "./prepare-game.js";
+import { openPrepareWizard } from "./prepare-wizard.jsx";
 import { createRenderStats, frameTimings, renderSummary } from "./render-stats.js";
-import { noteRestart, restartAddress, takeRestart } from "./restart.js";
+import { noteRestart, opensItself, restartAddress, takeRestart } from "./restart.js";
+import { createWorkerScale } from "./scale-client.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { FIRST_SHADER, resolveShader, shaderRegistry } from "./shaders/index.js";
 import { FIRST_CONFIG, readStoredConfig, writeStoredConfig } from "./stored-config.js";
+import { forgetOldStores } from "./twin-store.js";
 import { contentName, installWindowArt } from "./window-art.js";
-import { artOfParty, warmWindows } from "./window-warmup.js";
+import { artOfParty, artOfWindow, warmWindows } from "./window-warmup.js";
 
 // The release check (tools/release-stage.mjs) takes the dice before anything rolls them, and
 // measures the parts of windows.
@@ -397,6 +414,7 @@ if (shaderEl) {
 bindFilmGrain(document.getElementById("stage"), new URLSearchParams(location.search));
 /** Opaque black for the replace-fill bases (host paint constants). */
 const MAX_FPS = 60; // the frame loop's cap, also GemRB's CapFPS
+const READY_FIGHT_MS = 700; // the most a fight's files may hold up entering a place
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const time = createTimeService();
 
@@ -452,6 +470,13 @@ let engineUsed = false;
 let startingOver = false;
 /** What the page before left: where to go, and the opening films seen. */
 const restarted = takeRestart();
+/** Whether this page goes into a game by itself, or waits on the welcome screen. */
+const opens = opensItself(restarted, location.search);
+/** Another moment of the game on a new page, which goes there by itself. */
+function goTo(address, how = "assign") {
+	noteRestart({ to: "game" });
+	location[how](address.toString());
+}
 
 /**
  * End the engine and begin again on a new page, so that nothing of it is left to act twice.
@@ -478,6 +503,39 @@ async function startOver(to, source, { label = "", again = false, quit = false }
 	location.replace(restartAddress(location.href, source, again));
 }
 
+/** Set by the title page's button: the next game that opens enlarges its pictures and does not begin. */
+let preparing = opens && new URLSearchParams(location.search).get("prepare") === "1";
+/** What the browser keeps already; null when it refuses. */
+const shelfOfPictures = () =>
+	openShelf().catch((error) => {
+		mainLogger.warning("Pictures", "The kept pictures cannot be read: {}", error?.message ?? error);
+		return null;
+	});
+async function showPictures() {
+	const shelf = await shelfOfPictures();
+	if (shelf) openPictureViewer(document.getElementById("pictures-dialog"), shelf);
+	else setStatus("The kept pictures cannot be read.");
+}
+async function preparePicturesOf(eng, label, source) {
+	const { kinds, run } = prepareGame(eng, video);
+	const entries = (await shelfOfPictures())?.entries ?? [];
+	const kept = totals(entries);
+	const wizard = openPrepareWizard(
+		document.getElementById("prepare-dialog"),
+		kinds.map((kind) => ({ ...kind, ready: kept.get(kind.id) })),
+		{
+			close: (play) => startOver(play ? "game" : "welcome", source, { label, quit: !play }),
+			look: showPictures,
+		},
+		{ quality: qualityOf(entries) },
+	);
+	const { end } = await run(await wizard.chosen, wizard).catch((error) => {
+		mainLogger.error("Prepare", "Preparing pictures failed: {}", error?.stack ?? error);
+		return { end: "failed" };
+	});
+	wizard.end(end);
+}
+
 async function boot(gameFilesystem, label, source = {}) {
 	if (engineUsed) return startOver("game", source, { label });
 	engineUsed = true;
@@ -486,6 +544,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard = keyboard;
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
 	let stopWarmup = () => {}; // the art of the windows and the movements of creatures, loaded in idle time
+	let readyFight = async () => {}; // the same for the first moments of a fight, while the clock stands still
+	let opening = true; // until the windows are open and that is done
+	const here = () => eng.game.getCurrentArea()?.actors ?? [];
+	const fighters = () => fightersNear(eng.game.pcs, here());
+	const enemiesNear = () => fighters().length > eng.game.pcs.length;
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	const videoMode = gameFrame(params.get("frame"));
@@ -508,18 +571,31 @@ async function boot(gameFilesystem, label, source = {}) {
 		const redraw = () => windowManager?.markAllDirty();
 		const caches = {};
 		const workers = {};
-		const shadows = createIconShadows(video, contentName, picturePool);
-		const stopEdges = bindCreatureEdges(video, params, detail, {
-			Button,
-			changed: redraw,
+		const shadows = createIconShadows(
+			video,
+			contentName,
+			picturePool,
+			undefined,
+			createWorkerScale("shadows", (why) => mainLogger.warning("IconShadows", "{}", why)),
+		);
+		// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
+		const lined = params.get("iconlines") !== "0";
+		const stopEdges = bindCreatureEdges(video, params, {
+			Button: lined ? Button : null,
 			caches,
-			workers,
 			pool: picturePool,
-			shadows,
 		});
 		keyboard.signal.addEventListener("abort", stopEdges, { once: true });
 		installFineShapes(video);
-		installWindowArt(video, detail, redraw, { Button, caches, pool: picturePool, shadows });
+		installWindowArt(video, detail, redraw, {
+			Button,
+			WindowManager,
+			line: lined ? createIconLines(video, caches) : null,
+			caches,
+			pool: picturePool,
+			shadows,
+		});
+		forgetOldStores((why) => mainLogger.warning("PictureStore", why));
 		window.__grbRenderStats = createRenderStats(video, caches, workers, picturePool);
 		console.info("SDL video driver active", video.getStats());
 	}
@@ -648,6 +724,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	// so a tool waiting on `__grbBoot` (scripts/shot.mjs) reported "boot never happened" on a
 	// perfectly healthy boot (r2208, R20-CO-04).
 	window.__grbBoot = eng;
+	if (preparing) {
+		preparing = false;
+		return preparePicturesOf(eng, label, source);
+	}
 	eng.dictionary.set("SeenIntroVideos", restarted.films); // no opening films again after a quit
 	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
 	// string that then reads like real (empty) game text.
@@ -690,7 +770,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.delete("hero");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areasEl.value);
-		location.assign(url.toString());
+		goTo(url);
 	};
 	// Skip the creation windows: a new campaign with a random hero (?hero=random).
 	const randomHeroButton = document.getElementById("random-hero");
@@ -699,7 +779,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const url = new URL(location.href);
 		for (const key of ["save", "debug", "area"]) url.searchParams.delete(key);
 		url.searchParams.set("hero", "random");
-		location.assign(url.toString());
+		goTo(url);
 	};
 	const getGameplayOption = (name) =>
 		name === "Difficulty Level"
@@ -1001,7 +1081,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.set("save", slot.getPath());
 		if (recipeWorldMap(findRecipe(scenario)) === "WORLDM25")
 			url.searchParams.set("saveWorldMap", "WORLDM25");
-		location.replace(url.toString());
+		goTo(url, "replace");
 		return;
 	}
 	const { debugMode, randomHero, pregame } = bootEntry({
@@ -1189,7 +1269,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areaName);
-		location.assign(url.toString());
+		goTo(url);
 	};
 	const campaignButton = document.getElementById("campaign");
 	campaignButton.hidden = !debugMode && !loadedCampaign;
@@ -1197,7 +1277,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const url = new URL(location.href);
 		for (const key of ["debug", "area", "save", "saveWorldMap", "hero"])
 			url.searchParams.delete(key);
-		location.assign(url.toString());
+		goTo(url);
 	}
 	campaignButton.onclick = returnToCampaign;
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
@@ -1684,11 +1764,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		// a browser without idle callbacks (Safari) loads all this when it is needed
 		const idle = window.requestIdleCallback?.bind(window) ?? (() => {});
 		const later = (callback, ms) => setTimeout(callback, ms);
+		const readChu = (ref) => {
+			const bytes = eng.scheduler.getBytesSync(ref, SClassID.IE_CHU_CLASS_ID);
+			return bytes ? parseChu(bytes, ref) : null;
+		};
 		const stopWindows = warmWindows({
-			readChu: (ref) => {
-				const bytes = eng.scheduler.getBytesSync(ref, SClassID.IE_CHU_CLASS_ID);
-				return bytes ? parseChu(bytes, ref) : null;
-			},
+			readChu,
 			loadBackground: eng.cache.peekMosSprite,
 			loadButton: eng.cache.peekBamFactory,
 			partyArt: () => {
@@ -1706,19 +1787,34 @@ async function boot(gameFilesystem, label, source = {}) {
 			later,
 			log: (text) => mainLogger.warning("GUI", "Window art not ready ahead: {}", text),
 		});
-		const fighters = () => fightersNear(eng.game.pcs, eng.game.getCurrentArea()?.actors ?? []);
+		const others = (actor) => !actor.InParty;
 		const loadMove = (ref) => eng.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
 		const files = createFightFiles({
 			gameData: eng.gameData,
 			projectile: (index) => eng.projectileServer.getProjectileByIndex(index),
 			read: (ref, type) => eng.scheduler.getBytesSync(ref, type),
 		});
-		const stopFights = warmFights({
+		const talkArt = {
+			backgrounds: talkBackgroundNames(hudPack, eng.isEE),
+			window: () => artOfWindow(readChu(hudPack), 9).buttons, // GUIWORLD.js, continueWindow
+			has: (ref, type) => eng.gameData.exists(ref, type, true),
+			read: (ref, type) => eng.scheduler.getBytesSync(ref, type),
+			loadBackground: eng.cache.peekMosSprite,
+			loadButton: eng.cache.peekBamFactory,
+		};
+		const fights = warmFights({
 			plans: [
-				() => movesOf(fighters(), loadMove),
+				() => talkFiles({ people: othersNear(eng.game.pcs, here()), ...talkArt }),
+				() => movesOf(fighters(), loadMove, FIRST_MOVES),
 				() => fighters().flatMap(files.blows),
-				() => fighters().flatMap(files.spells),
+				() => fighters().flatMap(files.steps),
+				// the others cast by themselves; what the party casts waits for a click
+				() => fighters().filter(others).flatMap(files.spells),
+				() => movesOf(fighters(), loadMove, NEXT_MOVES),
+				() => eng.game.pcs.flatMap(files.spells),
+				() => movesOf(fighters(), loadMove, LAST_MOVES),
 			],
+			willNeed: (ref, type) => eng.scheduler.willNeed(ref, type),
 			area: () => eng.game.getCurrentArea(),
 			idle,
 			later,
@@ -1726,7 +1822,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		stopWarmup = () => {
 			stopWindows();
-			stopFights();
+			fights.stop();
+		};
+		// a place without enemies is read in idle moments alone
+		readyFight = async () => {
+			if (enemiesNear()) await fights.hurry(READY_FIGHT_MS);
 		};
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
@@ -1738,9 +1838,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		} else {
 			mainLogger.warning("GUI", `Could not load authored bottom panel from ${pack}`);
 		}
-	})().catch((error) =>
-		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
-	);
+		await readyFight();
+	})()
+		.catch((error) => mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message))
+		.finally(() => {
+			opening = false;
+		});
 	// WindowManager::GetScreenshotPreview (WindowManager.cpp:757–762) captures the
 	// game window alone at one fifth the original dimensions — through the driver
 	// seam (SDL20Video.cpp:732–754), not a raw canvas read.
@@ -1820,7 +1923,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (getWorldMapNames()[0]?.toUpperCase() === "WORLDM25")
 			url.searchParams.set("saveWorldMap", "WORLDM25");
 		else url.searchParams.delete("saveWorldMap");
-		location.assign(url.toString());
+		goTo(url);
 		await new Promise(() => {}); // this page is over: nobody hears that the load is done
 	}
 	// "Load" in the game's own Options and after a death, too: a game loaded into this engine would stand
@@ -2037,7 +2140,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
 	// For the release check (tools/release-check.mjs): whether the game waits for files.
 	// `__grbControl` comes last: its arrival says that the game is ready.
-	window.__grbBusy = () => pendingLoads.size > 0 || swapping || manualSavePending;
+	window.__grbBusy = () =>
+		(opening && enemiesNear()) || pendingLoads.size > 0 || swapping || manualSavePending;
 	window.__grbControl = gc; // debug handle
 
 	// Input is SDL's alone (audit-host-input-drivers HIN-2): sdl-input.js feeds @grb/sdl and
@@ -2105,6 +2209,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
 			await showPlace();
+			await readyFight();
 		} finally {
 			swapping = false;
 		}
@@ -2275,7 +2380,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// GUISAVE.py:31–93 and GUILOAD.py:22–67 leave simulation pause to the underlying top window, and
 		// a confirmed load waits for this loop's next timer (GUILOAD.py:113, LOADFREEZE-1).
 		// The host suspends the clock during resource loading and the save write.
-		if (pendingLoads.size || swapping || manualSavePending) {
+		if ((opening && enemiesNear()) || pendingLoads.size || swapping || manualSavePending) {
 			suspendClock();
 			drawWorld();
 			return;
@@ -2420,8 +2525,11 @@ async function offerImported() {
 	for (const button of [playImportedButton, playCopyButton]) {
 		button.hidden = false;
 		button.title = `${latest.label}: ${about}`;
-		button.onclick = () =>
-			launch(latest.label, () => openImported(latest), { imported: latest.namespace });
+		button.onclick = () => {
+			const source = { imported: latest.namespace };
+			if (!opens) history.replaceState(null, "", restartAddress(location.href, source));
+			return launch(latest.label, () => openImported(latest), source);
+		};
 	}
 }
 const openImported = (copy) =>
@@ -2438,6 +2546,7 @@ async function launch(label, open, source = {}) {
 	try {
 		await open();
 	} catch (error) {
+		preparing = false;
 		if (lastOpened === attempt) reportBootFailure(error, attempt.label);
 		else mainLogger.debug("Boot", "Closed game failed: {}", error?.message ?? error);
 	}
@@ -2464,6 +2573,31 @@ function offerResume(label, open, source) {
 	button.querySelector(".lbl").textContent = `Continue with ${gameName(label)}`;
 	button.onclick = () => launch(label, open, source);
 	button.hidden = false;
+	offerPrepare(label, open, source);
+}
+
+/** The button under the choices. The game played last is the one it is for; without any the player picks a folder. */
+const picturesButton = document.getElementById("pictures");
+picturesButton.onclick = showPictures;
+void shelfOfPictures().then((shelf) => {
+	if (!shelf?.entries.length) return;
+	const bytes = shelf.entries.reduce((sum, { size }) => sum + size, 0);
+	picturesButton.querySelector("small").textContent =
+		`${count(shelf.entries.length)} windows, icons and other art, ${megabytes(bytes)} in this browser`;
+	picturesButton.hidden = false;
+});
+const prepareButton = document.getElementById("prepare");
+prepareButton.hidden = !("showDirectoryPicker" in window);
+prepareButton.onclick = () => {
+	preparing = true;
+	return chooseGameFolder();
+};
+function offerPrepare(label, open, source) {
+	prepareButton.hidden = false;
+	prepareButton.onclick = () => {
+		preparing = true;
+		return launch(label, open, source);
+	};
 }
 
 async function chooseGameFolder() {
@@ -2477,10 +2611,13 @@ async function chooseGameFolder() {
 	try {
 		dir = await window.showDirectoryPicker({ id: "game", mode: "read" });
 	} catch (error) {
+		preparing = false;
 		if (error?.name === "AbortError") mainLogger.debug("Host", "folder picker closed");
 		else reportBootFailure(error);
 		return;
 	}
+	// a reloaded page still has the address of the game before
+	if (!opens) history.replaceState(null, "", restartAddress(location.href, {}));
 	await launch(dir.name, async () => {
 		// Remember the folder only if it holds a game. The failure is named, never fatal: it
 		// can be picked again.
@@ -2517,9 +2654,9 @@ offerImported().catch((err) =>
 		"imported-game offer failed",
 	),
 );
-/** Open the game now, or after a quit wait on the welcome screen for "Continue". */
+/** Open the game now, or wait on the welcome screen for "Continue". */
 function openOrOffer(label, open, source) {
-	if (restarted.to === "welcome") {
+	if (!opens) {
 		offerResume(label, open, source);
 		setPhase("welcome");
 		return;
@@ -2553,10 +2690,7 @@ if (imported) {
 	loadHandle()
 		.then(async (handle) => {
 			if (!handle) return setPhase("welcome");
-			if (
-				restarted.to !== "welcome" &&
-				(await handle.queryPermission({ mode: "read" })) === "granted"
-			)
+			if (opens && (await handle.queryPermission({ mode: "read" })) === "granted")
 				return launch(handle.name, () => openFolder(handle));
 			offerResume(handle.name, () => openFolder(handle));
 			setPhase("welcome");
