@@ -114,6 +114,17 @@ Options come after `--`: `node --run train -- --minutes 2`. To begin again from 
 `measure` and `compare` take the same `--size` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
 
+The pictures of both have a title, names, and a text that says what to look for. Those of `measure` are in `_output_/normal/measured/`:
+
+| Pictures     | What they show                                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0-marks`    | the table, with what each number means                                                                                                                   |
+| `1-made-…`   | the 30 worst mistakes on made examples of each kind: the example, the right answer, what the network says, and its wrong pixels in red and blue          |
+| `2-icons-…`  | real icons on which a mistake is likely: some that were hard before, those that fall into more pieces, those it is unsure of, and those unlike the rules |
+| `3-spells-…` | pictures of spells and signs; only scrolls have a shadow                                                                                                 |
+
+Begin with `1-made-…` to see which kind of thing needs more examples, and with `2-icons-…` to see whether the game would look better.
+
 ## What is where
 
 ```
@@ -128,7 +139,7 @@ _output_/    all that the other commands write, a folder for each network; not i
   normal/
     shadow-finder.bin   the best network so far, as the game reads it
     backup/             the network from before each training: 2026-12-26_17-35_score-0.9311.bin
-    measured/           hard-icons.png, spells-and-signs.png
+    measured/           0-marks.png, then the worst mistakes, real icons, and spells and signs
     compared/           most-changed.png and others
   large/                the same for the larger one
   examples/             mixed.png, recolored.png, drawn.png, threads.png, openwork.png, left.png

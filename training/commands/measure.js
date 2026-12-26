@@ -1,13 +1,15 @@
 /** `npm run measure`: how good is the network? README.md says what the numbers and the pictures mean. */
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { withShadow } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
+import { writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
-import { writeSheet } from "../reports/picture-sheet.js";
+import { madePages, marksPage, realPages } from "../reports/measured-pages.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from "../settings.js";
 
@@ -21,7 +23,10 @@ const GROUPS = {
 	openwork: ["openwork"],
 };
 
-/** Made-up examples from icons it never learned from: the right answer is known for every pixel. */
+/**
+ * Made-up examples from icons it never learned from: the right answer is known for every pixel. The last of `networks` is the one to measure.
+ * @returns {Promise<Record<string, string|null>>} pages with the marks and with the worst mistakes
+ */
 async function measureExamples(items, networks) {
 	const { toTest, example } = createExamples(items);
 	const kinds = Object.entries(COUNTS).flatMap(([kind, count]) => Array(count).fill(kind));
@@ -46,31 +51,23 @@ async function measureExamples(items, networks) {
 	}
 	const rows = [...table].sort(([a], [b]) => (a < b ? -1 : 1));
 	console.table(Object.fromEntries(rows.map(([name, marks]) => [name, marks.row()])));
+	const answered = examples.map((one, n) => ({ ...one, mask: answers[n].at(-1).mask }));
+	return {
+		"0-marks": marksPage(table, ["the rules", ...Object.keys(networks)]),
+		...madePages(answered),
+	};
 }
 
 /** Real icons have no known answer: one has to look, at those where a mistake is likely. */
-async function drawRealIcons(items, others, network, folder) {
+async function lookAtRealIcons(items, others, network) {
 	const all = [...items, ...others].filter(({ w, h }) => w <= SIDE && h <= SIDE);
 	const answers = await runNetworks([network], all);
 	const answered = all.map((icon, n) => ({ ...icon, rules: icon.mask, ...answers[n][0] }));
 	const isItem = new Set(items.map(({ name }) => name));
-	const sheets = {
-		"hard-icons": chooseHardIcons(answered.filter(({ name }) => isItem.has(name))),
-		"spells-and-signs": chooseSpellsAndSigns(answered.filter(({ name }) => !isItem.has(name))),
-	};
-	console.log("Look at these. Each icon: as it is, by the rules, by the network. From the top:");
-	for (const [name, groups] of Object.entries(sheets)) {
-		const path = resolve(folder, `${name}.png`);
-		await writeSheet(
-			path,
-			Object.values(groups).map((group) =>
-				group.map(({ rules, mask, ...icon }) => ({ ...icon, masks: [null, rules, mask] })),
-			),
-		);
-		console.log(`  ${shown(path)}`);
-		for (const [group, { length }] of Object.entries(groups))
-			console.log(`    ${String(length).padStart(3)} ${group}`);
-	}
+	return realPages({
+		...chooseHardIcons(answered.filter(({ name }) => isItem.has(name))),
+		...chooseSpellsAndSigns(answered.filter(({ name }) => !isItem.has(name))),
+	});
 }
 
 await run(async (argv) => {
@@ -82,10 +79,17 @@ await run(async (argv) => {
 	);
 	const [game] = await readIcons();
 	const items = withShadow(game.items);
-	await measureExamples(
+	const made = await measureExamples(
 		items,
 		isInGame ? { "in the game": IN_GAME } : { "in the game": IN_GAME, new: network },
 	);
 	const others = withShadow([...game.signs, ...game.spells]);
-	await drawRealIcons(items, others, network, filesOf(args).measured);
+	const real = await lookAtRealIcons(items, others, network);
+	const folder = filesOf(args).measured;
+	// their names until 2026-12-26
+	for (const old of ["hard-icons.png", "spells-and-signs.png"])
+		await rm(resolve(folder, old), { force: true });
+	console.log("Look at these; each says what it shows:");
+	for (const file of await writePages(folder, { ...made, ...real }))
+		console.log(`  ${shown(file)}`);
 });

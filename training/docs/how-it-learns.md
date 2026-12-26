@@ -24,6 +24,6 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 **Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`learning/pace.js`), and one can stop at any time and lose little.
 
 **Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
-first 50 of each kind and 46 that were hard before (`reports/hard-icons.js`). It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
+first 50 of each kind and 46 that were hard before (`reports/hard-icons.js`), each kind on a picture of its own with a text that says what to look for. It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
 
 The examples are made from the game's art, so they stay out of git. The numbers of the network have no picture in them.

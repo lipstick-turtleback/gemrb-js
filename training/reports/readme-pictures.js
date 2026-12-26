@@ -1,15 +1,11 @@
 /**
- * The two pictures of the README. Both show only things that the script draws, so no game art is in them. A browser page lays them out,
- * since that has letters.
+ * The two pictures of the README. Both show only things that the script draws, so no game art is in them.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
-import { chromium } from "playwright";
-import { encodePng } from "../../tools/chu-harness.mjs";
-import { GROUND } from "../../tools/icon-shadow-sheet.mjs";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { IN_GAME } from "../settings.js";
+import { pixelImage, writePages } from "./labeled-pictures.js";
 import { runNetworks } from "./run-networks.js";
 
 /** Chosen since the difference is easy to see: the example, its name, and what the rules do to it. */
@@ -65,18 +61,6 @@ const DRAWN = [
 	},
 ];
 
-const STYLE = `
-	body { margin: 0; background: #fff; color: #1f2328; font: 17px/1.3 system-ui, sans-serif; }
-	main { display: inline-grid; gap: 8px; padding: 16px; align-items: center; }
-	img { display: block; image-rendering: pixelated; border-radius: 6px; }
-	b { font-size: 20px; }
-	h2 { grid-column: 1 / -1; margin: 14px 0 0; font-size: 21px; }
-	figure { margin: 0; text-align: center; }
-	.pair { display: flex; gap: 3px; }
-	.top { text-align: center; }
-	.bad { color: #b42318; } .good { color: #18794e; }
-	small { color: #59636e; font-size: 15px; }`;
-
 /** The middle of a thing with its shadow, so that the thing stays at its place when the shadow is gone. */
 function middleOf({ rgba }) {
 	const [xs, ys] = [[], []];
@@ -88,19 +72,15 @@ function middleOf({ rgba }) {
 	return [xs, ys].map((all) => Math.round((Math.min(...all) + Math.max(...all)) / 2));
 }
 
-/** An `img` of `size` pixels, each drawn `zoom` times as large, without those that `mask` marks. */
+/** The `size` pixels around the middle, each drawn `zoom` times as large, without those that `mask` marks. */
 function show(one, mask, size, zoom) {
 	const [left, top] = middleOf(one).map((at) => at - size / 2);
-	const rgba = new Uint8Array(size * size * 4);
-	for (let i = 0; i < size * size; i++) {
-		const [x, y] = [left + (i % size), top + Math.floor(i / size)];
-		const from = x >= 0 && y >= 0 && x < SIDE && y < SIDE ? y * SIDE + x : -1;
-		const isShown = from >= 0 && one.rgba[from * 4 + 3] >= 128 && !mask?.[from];
-		rgba.set(isShown ? one.rgba.subarray(from * 4, from * 4 + 3) : GROUND, i * 4);
-		rgba[i * 4 + 3] = 255;
-	}
-	const png = Buffer.from(encodePng(rgba, size, size)).toString("base64");
-	return `<img width="${size * zoom}" height="${size * zoom}" src="data:image/png;base64,${png}">`;
+	return pixelImage(size, size * zoom, (px, py) => {
+		const [x, y] = [left + px, top + py];
+		const i = y * SIDE + x;
+		const isThere = x >= 0 && y >= 0 && x < SIDE && y < SIDE && one.rgba[i * 4 + 3] >= 128;
+		return isThere && !mask?.[i] ? one.rgba.subarray(i * 4, i * 4 + 3) : null;
+	});
 }
 
 async function comparison(example) {
@@ -118,7 +98,7 @@ async function comparison(example) {
 		(mask, note = () => "") =>
 		(one, n) =>
 			`<figure>${show(one, mask(one, n), 64, 3)}${note(one)}</figure>`;
-	return `<main style="grid-template-columns: 170px repeat(4, auto)">
+	return `<div style="display: inline-grid; gap: 8px; align-items: center; grid-template-columns: 170px repeat(4, auto)">
 		<span></span>${things.map(({ name }) => `<b class="top">${name}</b>`).join("")}
 		${row(
 			"The icon",
@@ -141,7 +121,7 @@ async function comparison(example) {
 				() => '<span class="good">✓ whole, and no shadow</span>',
 			),
 		)}
-	</main>`;
+	</div>`;
 }
 
 function drawnThings(example) {
@@ -156,30 +136,14 @@ function drawnThings(example) {
 		({ kind, title, things }) =>
 			`<h2>${title}</h2>${heads}${Object.entries(things).map(pair(kind)).join("")}`,
 	);
-	return `<main style="grid-template-columns: repeat(4, auto); column-gap: 16px">${groups.join("")}</main>`;
+	return `<div style="display: inline-grid; gap: 8px 16px; align-items: center; grid-template-columns: repeat(4, auto)">${groups.join("")}</div>`;
 }
 
 /** @param {string} folder @returns {Promise<string[]>} the files */
 export async function drawReadmePictures(folder) {
 	const { example } = createExamples([]);
-	const pictures = {
-		"rules-and-network.png": await comparison(example),
-		"drawn-examples.png": drawnThings(example),
-	};
-	const browser = await chromium.launch();
-	try {
-		const page = await browser.newPage({
-			deviceScaleFactor: 2,
-			viewport: { width: 1400, height: 900 },
-		});
-		const files = [];
-		for (const [name, html] of Object.entries(pictures)) {
-			await page.setContent(`<style>${STYLE}</style>${html}`);
-			files.push(resolve(folder, name));
-			await page.locator("main").screenshot({ path: files.at(-1) });
-		}
-		return files;
-	} finally {
-		await browser.close();
-	}
+	return writePages(folder, {
+		"rules-and-network": await comparison(example),
+		"drawn-examples": drawnThings(example),
+	});
 }

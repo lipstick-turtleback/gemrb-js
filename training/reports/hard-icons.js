@@ -32,38 +32,80 @@ function disagreement({ rules, mask }) {
 
 const pixelsOf = (rgba) => rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v >= 128 ? 1 : 0), 0);
 
-/** Fills one group after the other, each icon into the first that wants it, those with the highest amount first. */
-function groupBy(icons, amounts) {
+/**
+ * Fills one group after the other, each icon into the first that wants it, those with the highest amount first.
+ * @param {Record<string, {title: string, text: string, amountOf: (icon: object) => number, noteOf?: (amount: number) => string}>} groups
+ */
+function fill(icons, groups) {
 	const taken = new Set(icons.filter(({ rgba }) => pixelsOf(rgba) < PIXELS));
 	return Object.fromEntries(
-		Object.entries(amounts).map(([name, amountOf]) => {
+		Object.entries(groups).map(([file, { title, text, amountOf, noteOf }]) => {
 			const group = icons
 				.filter((icon) => !taken.has(icon))
 				.map((icon) => ({ icon, amount: amountOf(icon) }))
 				.filter(({ amount }) => amount > 0)
 				.sort((a, b) => b.amount - a.amount)
-				.slice(0, MOST)
-				.map(({ icon }) => icon);
-			for (const icon of group) taken.add(icon);
-			return [name, group];
+				.slice(0, MOST);
+			for (const { icon } of group) taken.add(icon);
+			const chosen = group.map(({ icon, amount }) => ({ ...icon, note: noteOf?.(amount) }));
+			return [file, { title, text, icons: chosen }];
 		}),
 	);
 }
 
+const UNSURE = {
+	amountOf: ({ unsure }) => unsure,
+	noteOf: (amount) => `unsure of ${amount} pixels`,
+};
+
 /** @param {{name: string, w: number, h: number, rgba: Uint8Array, rules: Uint8Array|null, mask: Uint8Array|null, unsure: number}[]} icons */
 export const chooseHardIcons = (icons) =>
-	groupBy(icons, {
-		"that were hard before": ({ name }) => (KNOWN.has(name.replace("#0", "")) ? 1 : 0),
-		"that fall into more pieces: strings, chains and handles may be lost": piecesMore,
-		"on which the network is least sure": ({ unsure }) => unsure,
-		"on which it differs most from the rules": disagreement,
+	fill(icons, {
+		"2-icons-known": {
+			title: "Real icons that were hard before",
+			text: "Always the same ones: black things, strings and cords, and a few easy ones that must not get worse.",
+			amountOf: ({ name }) => (KNOWN.has(name.replace("#0", "")) ? 1 : 0),
+		},
+		"2-icons-in-pieces": {
+			title: "Real icons that fall into more pieces",
+			text: "Without its shadow the thing has more pieces than with it. Fine for a handful of seeds that only the shadow joined; a mistake when a string, a chain or a handle is gone.",
+			amountOf: piecesMore,
+			noteOf: (amount) => `${amount} more ${amount === 1 ? "piece" : "pieces"}`,
+		},
+		"2-icons-unsure": {
+			title: "Real icons on which the network is least sure",
+			text: "For many pixels it says neither a clear yes nor a clear no. Look for crumbs of shadow and for holes in the thing.",
+			...UNSURE,
+		},
+		"2-icons-unlike-rules": {
+			title: "Real icons on which network and rules differ most",
+			text: "One of the two is wrong. On dark things it is most often the rules; on bright ones look twice.",
+			amountOf: disagreement,
+			noteOf: (amount) => `${amount} pixels differ`,
+		},
 	});
 
 /** Stones and carved signs have no shadow, but dark edges that look like one; scrolls have one. */
 export const chooseSpellsAndSigns = (icons) =>
-	groupBy(icons, {
-		"with a shadow, by the network: right for scrolls only": ({ mask }) => (mask ? 1 : 0),
-		"with a shadow by the rules, but not by the network": ({ rules }) => (rules ? 1 : 0),
-		"on which the network is least sure": ({ unsure }) => unsure,
-		"others, all without a shadow": () => 1,
+	fill(icons, {
+		"3-spells-with-shadow": {
+			title: "Spells and signs on which the network finds a shadow",
+			text: "Right for scrolls only. The stones behind spells and the carved signs have dark edges, but no shadow.",
+			amountOf: ({ mask }) => (mask ? 1 : 0),
+		},
+		"3-spells-rules-only": {
+			title: "Spells and signs on which only the rules find a shadow",
+			text: "The network says there is none. That is right for all but scrolls.",
+			amountOf: ({ rules }) => (rules ? 1 : 0),
+		},
+		"3-spells-unsure": {
+			title: "Spells and signs on which the network is least sure",
+			text: "It takes nothing away here, but it was close to it.",
+			...UNSURE,
+		},
+		"3-spells-others": {
+			title: "Other spells and signs",
+			text: "Some of those on which it was sure: they have no shadow.",
+			amountOf: () => 1,
+		},
 	});
