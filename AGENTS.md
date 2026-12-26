@@ -421,13 +421,13 @@ apps/game                browser host: engine-driven canvas + minimal chrome; ha
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: test/memory guards, repo gates, ledger + report, build, dev server
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
+training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
 _gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
 _release_pictures_       expected drawings of 156 set-up moments (`npm run release:check`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
-_shadow_training_        what trains the shadow finder of icons — gitignored (tools/shadow-finder/)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```

@@ -11,7 +11,7 @@
 			"!**/.tmp",
 			"!test-results",
 			"!grb-tmp",
-			"!_shadow_training_",
+			"!training/output",
 			"!**/*.md"
 		]
 	},

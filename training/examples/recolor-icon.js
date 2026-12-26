@@ -1,0 +1,54 @@
+/** Makes a new thing out of an icon: without its shadow, moved, mirrored, in other colors, and most often darkened. */
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/** Black that belongs to the thing itself: a lining between two sides, as in an open cloak, and a line around it. */
+function addBlack(rgba, side, { chance, whole }) {
+	const there = (x, y) =>
+		x >= 0 && y >= 0 && x < side && y < side && rgba[(y * side + x) * 4 + 3] > 0;
+	const reach = (x, y, step, most) => {
+		let n = 1;
+		while (n <= most && !there(x + n * step, y)) n++;
+		return n;
+	};
+	const widest = chance(0.3) ? whole(3, 16) : 0;
+	const hasLine = chance(0.3);
+	const spots = [];
+	for (let y = 0; y < side; y++)
+		for (let x = 0; x < side; x++) {
+			if (there(x, y)) continue;
+			const isLining = widest && reach(x, y, -1, widest) + reach(x, y, 1, widest) <= widest;
+			const isBeside = there(x + 1, y) || there(x - 1, y) || there(x, y + 1) || there(x, y - 1);
+			if (isLining || (hasLine && isBeside)) spots.push((y * side + x) * 4);
+		}
+	const ink = chance(0.5) ? 0 : whole(0, 14);
+	for (const o of spots) rgba.set([ink, ink, ink, 255], o);
+}
+
+/** Paints it on `rgba`, an empty picture of `side` pixels. */
+export function recolorIcon(rgba, side, icon, random) {
+	const { between, chance, whole } = random;
+	const [w, h] = [Math.min(icon.w, side), Math.min(icon.h, side)];
+	const [left, top] = [whole(0, side - w), whole(0, side - h)];
+	const isMirrored = chance(0.5);
+	// most things are darkened, many to nearly black: those are what the rules get wrong
+	const light = chance(0.3) ? 1 : between(0.04, 1);
+	const gray = chance(0.5) ? between(0, 1) : 0;
+	const least = chance(0.5) ? whole(0, 12) : 0;
+	// and what is dark on them becomes pure black
+	const cut = chance(0.35) ? between(0, 90) : 0;
+	const tint = [between(0.7, 1.2), between(0.7, 1.2), between(0.7, 1.2)];
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const i = y * icon.w + (isMirrored ? w - 1 - x : x);
+			if (icon.rgba[i * 4 + 3] < 128 || icon.mask?.[i]) continue;
+			const color = icon.rgba.subarray(i * 4, i * 4 + 3);
+			const mean = (color[0] + color[1] + color[2]) / 3;
+			const o = ((y + top) * side + x + left) * 4;
+			for (let c = 0; c < 3; c++) {
+				const own = Math.max(0, color[c] * (1 - gray) + mean * gray - cut);
+				rgba[o + c] = Math.min(255, least + light * tint[c] * own);
+			}
+			rgba[o + 3] = 255;
+		}
+	addBlack(rgba, side, random);
+}

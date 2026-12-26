@@ -1,4 +1,4 @@
-shadow-finder.bin holds the numbers of a network of this project (tools/train-shadow-finder.mjs), GPL-2.0-or-later like the rest.
+shadow-finder.bin holds the numbers of a network of this project (training/), GPL-2.0-or-later like the rest.
 It has no pictures in it.
 
 real-esrgan-general-x4v3.bin holds the numbers of the network "realesr-general-x4v3" of Real-ESRGAN

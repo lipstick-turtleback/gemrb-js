@@ -5226,7 +5226,7 @@
 				"apps/game/compact-network.test.js",
 				"apps/game/smooth-edge.test.js",
 				"apps/game/shadow-network.test.js",
-				"tools/shadow-examples.test.js",
+				"training/tests/examples.test.js",
 				"apps/game/twin-store.test.js"
 			]
 		},

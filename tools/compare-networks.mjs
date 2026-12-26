@@ -21,7 +21,7 @@ import { toRGBA } from "../apps/game/fine-frames.js";
 import { findShadow } from "../apps/game/icon-shadow.js";
 import { figures } from "../apps/game/prepare-figures.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
-import { openFinder } from "./icon-shadow-sheet.mjs";
+import { openFinder } from "./open-finder.mjs";
 
 /** Windows, buttons, small and large icons, drawings of items, a scroll and a figure's sword. */
 const PICTURES =

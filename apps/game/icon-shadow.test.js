@@ -189,6 +189,36 @@ test("of what the network marks only that is taken which can be a shadow", () =>
 	assert.equal(plausible(few, new Uint8Array(w * h * 4).fill(255), w, h), null, "a nibble");
 });
 
+test("a bow keeps its colored string, and a shadow its rim, also a colored one that the thing does not touch", () => {
+	const [w, h] = [40, 40];
+	/** A bright bar at the left, black shadow beside it, and in that a line of `color` from column `from` on. */
+	const answer = (color, from, length = 12) => {
+		const rgba = new Uint8Array(w * h * 4);
+		const mask = new Uint8Array(w * h);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < 34; x++) {
+				const i = y * w + x;
+				rgba.set(x < 20 ? [200, 180, 90, 255] : [0, 0, 0, 255], i * 4);
+				mask[i] = x < 20 ? 0 : 1;
+			}
+		const line = Array.from({ length }, (_, n) => (5 + n) * w + from + n);
+		for (const i of line) rgba.set([...color, 255], i * 4);
+		const found = plausible(mask, rgba, w, h);
+		assert.equal(
+			found.reduce((a, b) => a + b),
+			14 * h - line.filter((i) => !found[i]).length,
+			"nothing else changes",
+		);
+		return line.filter((i) => !found[i]).length;
+	};
+	const brown = [80, 47, 36];
+	assert.equal(answer(brown, 20), 12, "the string is a part of the bow");
+	assert.equal(answer([54, 54, 54], 20), 0, "gray");
+	assert.equal(answer([14, 4, 0], 20), 0, "nearly black");
+	assert.equal(answer(brown, 22), 0, "it touches only the shadow");
+	assert.equal(answer(brown, 20, 5), 0, "too short to tell");
+});
+
 test("a few dark specks left in the shadow go with it, and many are a dark thing that fell apart", () => {
 	const [w, h] = [40, 40];
 	const answer = (specks) => {

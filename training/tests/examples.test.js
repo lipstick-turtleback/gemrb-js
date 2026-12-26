@@ -1,0 +1,169 @@
+// The training set of the shadow finder (rendering.md § Soft shadows).
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { newOnes } from "../examples/collect-icons.js";
+import { createExamples } from "../examples/make-example.js";
+
+const SIDE = 40;
+/** A bright square whose own shadow the rules have marked, in the color `red`. */
+const icon = (name, red, light = 200) => {
+	const [w, h] = [12, 12];
+	const rgba = new Uint8Array(w * h * 4);
+	const mask = new Uint8Array(w * h);
+	for (let i = 0; i < w * h; i++) {
+		const shadow = i % w > 9;
+		mask[i] = shadow ? 1 : 0;
+		rgba.set(shadow ? [0, 0, 0, 255] : [red, light, light, 255], i * 4);
+	}
+	return { name, w, h, rgba, mask };
+};
+const icons = Array.from({ length: 40 }, (_, i) => [
+	icon(`ITEM${i}#0`, 100 + i),
+	icon(`ITEM${i}#1`, 200 - i),
+]).flat();
+
+test("all pictures of an item, and those that look the same, are either learned from or kept for the test", () => {
+	const same = { ...icon("OTHER#0", 100), name: "OTHER#0" };
+	const dark = icon("DARK#0", 10, 10);
+	const { toLearn, toTest } = createExamples([...icons, same, dark]);
+	const names = (list) => new Set(list.map(({ name }) => name.split("#")[0]));
+	assert.equal(toLearn.length + toTest.length, 81, "the dark one is not used");
+	assert.ok(toTest.length >= 8);
+	for (const name of names(toTest)) assert.ok(!names(toLearn).has(name), name);
+	assert.equal(names(toTest).has("ITEM0"), names(toTest).has("OTHER"));
+});
+
+test("the same number gives the same example, and its answer is what was painted below the thing", () => {
+	const { toLearn, example } = createExamples(icons, { side: SIDE });
+	let shadows = 0;
+	for (let number = 0; number < 100; number++) {
+		const { rgba, label } = example(toLearn, number, "recolored");
+		assert.deepEqual(example(toLearn, number, "recolored"), { rgba, label });
+		const first = label.indexOf(1);
+		if (first < 0) continue;
+		shadows++;
+		const there = (i) => rgba[i * 4 + 3] === 255;
+		let thing = 0;
+		for (let i = 0; i < label.length; i++) {
+			if (label[i]) assert.ok(there(i), "it can be seen");
+			else if (there(i)) thing++;
+		}
+		assert.ok(thing >= 120, `the thing is whole: ${thing}`); // 10 x 12 without its old shadow
+	}
+	assert.ok(shadows > 60 && shadows < 95, `one in five has none: ${shadows}`);
+});
+
+test("some examples are pictures as they are: a stone without a shadow, a bright icon with the one the rules found", () => {
+	const stone = icon("STONE", 7, 9);
+	const { toLearn, example } = createExamples(icons, {
+		plain: [{ ...stone, mask: null }],
+		side: SIDE,
+	});
+	let [stones, real] = [0, 0];
+	for (let number = 0; number < 200; number++) {
+		const { rgba, label } = example(toLearn, number);
+		const size = label.reduce((a, b) => a + b);
+		const count = rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v ? 1 : 0), 0);
+		const isStone = rgba.some((v, i) => i % 4 === 0 && v === 7 && rgba[i + 1] === 9);
+		if (isStone && count === 144) {
+			assert.equal(size, 0);
+			stones++;
+		} else if (count === 144 && size === 24) real++;
+	}
+	assert.ok(stones > 10 && stones < 45, `${stones}`);
+	assert.ok(real > 10 && real < 60, `${real}`);
+});
+
+test("a thing that the rules cut in two is not taught", () => {
+	const halberd = icon("HALBERD#0", 220);
+	for (let i = 0; i < 144; i++) halberd.mask[i] = i % 12 === 5 ? 1 : 0;
+	const { toLearn, toTest } = createExamples([...icons, halberd]);
+	assert.equal(toLearn.length + toTest.length, 80);
+});
+
+test("another game adds only things the first does not have, and the test stays as it was", () => {
+	const square = icon("OTHER/SQUARE#0", 103); // as ITEM3, by three of 255 redder than ITEM0
+	const wide = { ...icon("OTHER/WIDE#0", 100), w: 24, h: 6 };
+	const green = icon("OTHER/GREEN#0", 10);
+	const again = { ...green, name: "OTHER/AGAIN#0" };
+	const names = newOnes([square, wide, green, again], icons).map(({ name }) => name);
+	assert.deepEqual(names, ["OTHER/WIDE#0", "OTHER/GREEN#0"], "a copy, and one that is there twice");
+	const more = Array.from({ length: 20 }, (_, i) => ({
+		...icon(`OTHER/${i}#0`, i),
+		onlyToLearn: true,
+	}));
+	const [first, both] = [icons, [...icons, ...more]].map((list) => createExamples(list));
+	assert.deepEqual(both.toTest, first.toTest);
+	assert.equal(both.toLearn.length, first.toLearn.length + 20);
+	const one = first.example(first.toTest, 5, "recolored");
+	assert.deepEqual(both.example(both.toTest, 5, "recolored"), one);
+});
+
+test("one example in five is a thing the script draws, or none", () => {
+	const side = 72;
+	const share = (drawn) => {
+		const { toLearn, example } = createExamples(icons, { drawn });
+		let count = 0;
+		for (let number = 0; number < 400; number++) {
+			const { rgba, label } = example(toLearn, number);
+			const there = label.reduce((sum, v, i) => sum + (!v && rgba[i * 4 + 3] ? 1 : 0), 0);
+			if (there !== 120 && there !== 144) count++; // the squares are of that size
+		}
+		return count / 400;
+	};
+	const { example } = createExamples(icons);
+	for (let number = 0; number < 60; number++) {
+		const { rgba, label } = example([], number, "drawn");
+		const count = rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v ? 1 : 0), 0);
+		assert.ok(count > 20, `${number}: ${count}`);
+		assert.deepEqual(example([], number, "drawn"), { rgba, label });
+	}
+	assert.ok(share(0.2) - share(0) > 0.12 && share(0.2) - share(0) < 0.28);
+});
+
+test("some shadows fall to the left, but never in the pictures of the test", () => {
+	const { toLearn, example } = createExamples(icons);
+	/** How far the middle of the shadow is to the right of the middle of the thing. */
+	const aside = ({ rgba, label }) => {
+		const sums = [0, 0, 0, 0];
+		for (let i = 0; i < label.length; i++) {
+			if (!rgba[i * 4 + 3]) continue;
+			sums[label[i] * 2] += i % 72;
+			sums[label[i] * 2 + 1]++;
+		}
+		return sums[3] ? sums[2] / sums[3] - sums[0] / sums[1] : null;
+	};
+	const count = (only) =>
+		Array.from({ length: 300 }, (_, n) => aside(example(toLearn, n, only))).filter(
+			(far) => far !== null && far < -1,
+		).length;
+	assert.equal(count("recolored"), 0);
+	assert.ok(count("left") > 200, `${count("left")}`);
+	const some = count("mixed");
+	assert.ok(some > 4 && some < 40, `${some}`);
+});
+
+test("the shadows of drawn things fall to all sides, but those of dark things only where the game has them", () => {
+	const { example } = createExamples([]);
+	const sides = { light: [0, 0], dark: [0, 0] };
+	for (let number = 0; number < 600; number++) {
+		const { rgba, label } = example([], number, "drawn");
+		const sums = [0, 0].map(() => ({ across: 0, count: 0, light: 0 }));
+		for (let i = 0; i < label.length; i++) {
+			if (!rgba[i * 4 + 3]) continue;
+			const one = sums[label[i]];
+			one.across += i % 72;
+			one.light += (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+			one.count++;
+		}
+		const [thing, shadow] = sums;
+		if (!shadow.count) continue;
+		const light = thing.light / thing.count;
+		if (light > 60) assert.ok(shadow.light / shadow.count < light * 0.8, `${number}: darker`);
+		const isLeft = shadow.across / shadow.count < thing.across / thing.count - 3;
+		sides[light > 50 ? "light" : "dark"][isLeft ? 1 : 0]++;
+	}
+	assert.ok(sides.light[1] > 30, `${sides.light}`);
+	assert.ok(sides.dark[1] < sides.dark[0] / 10, `${sides.dark}`); // what is seen of it may still lie to the left
+});

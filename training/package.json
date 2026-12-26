@@ -1,0 +1,17 @@
+{
+	"name": "@grb/training",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Teaches the small networks of the game, from the player's own game files",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 ../scripts/mem-guard.mjs --label train --limit 4G -- node --max-old-space-size=1024 commands/train.js",
+		"measure": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label measure --limit 4G -- node --max-old-space-size=1024 commands/measure.js",
+		"compare": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label compare --limit 4G -- node --max-old-space-size=1024 commands/compare.js",
+		"examples": "node --max-old-space-size=64 ../scripts/mem-guard.mjs --label examples --limit 4G -- node --max-old-space-size=1024 commands/examples.js"
+	},
+	"devDependencies": {
+		"@tensorflow/tfjs": "4.22.0"
+	}
+}
