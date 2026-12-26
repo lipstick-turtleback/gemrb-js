@@ -9,7 +9,10 @@ Run everything in this folder. Once:
 
 ```sh
 npm install
+node --run extract
 ```
+
+`extract` takes the icons out of the games in `_blobs_/`, in half a minute, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read.
 
 Then:
 
@@ -25,15 +28,16 @@ The training goes in rounds of 20 minutes. The score falls when a round begins a
 | --------------------------- | -------------------------------------------------------------------------- |
 | `--minutes 2`, `--hours 24` | trains for that long                                                       |
 | `--size large`              | trains the [larger network](#the-sizes)                                    |
-| `--folder try`              | works in `output/try/`, so that nothing you have is touched                |
+| `--folder try`              | works in `_output_/try/`, so that nothing you have is touched              |
 | `--new`                     | starts from nothing; only where there is no network yet, so none gets lost |
 
-Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder in `output/`.
+Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder of the network in `_output_/`.
 
 ## Look at the result
 
 | Command               | What it does                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run extract`  | takes the icons out of the games again                                                                                                      |
 | `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely |
 | `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                         |
 | `node --run examples` | draws some of what the network learns from; `--count 300` more of it                                                                        |
@@ -44,13 +48,14 @@ at most one wrong pixel in a hundred. Drawn things and shadows to the left are n
 ## What is where
 
 ```
-commands/    the four commands
-examples/    makes what the network learns from: make-example.js says how
+commands/    the five commands
+examples/    takes the icons out of the games (extract-icons.js) and makes what the network learns from: make-example.js says how
 learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
 reports/     measures and draws
 tests/
 settings.js  the folders, the games and the options
-output/      all that the commands write, a folder for each network; not in git
+_input_/     icons.bin, the icons of all games, which extract writes; not in git
+_output_/    all that the other commands write, a folder for each network; not in git
   normal/
     shadow-finder.bin   the best network so far, as the game reads it
     measured/           hard-icons.png, spells-and-signs.png
@@ -59,7 +64,8 @@ output/      all that the commands write, a folder for each network; not in git
   examples/             mixed.png, recolored.png, drawn.png, left.png
 ```
 
-The pictures are made from the games' art, so they stay out of git. The icons are those of Baldur's Gate II and, if it is in `_blobs_/`, of Icewind Dale (Enhanced Editions). From the project around it this folder uses the engine, which reads them, and the
+`icons.bin` and the pictures are the games' art, so they stay out of git. The icons are those of Baldur's Gate II and, if they are in `_blobs_/`, of Icewind Dale and Baldur's Gate (Enhanced Editions), the last with Siege of Dragonspear, which `extract` takes out of its zip.
+`icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
 game's code for shadows, so what is measured here is what the game shows.
 
 ## Into the game

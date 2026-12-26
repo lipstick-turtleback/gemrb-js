@@ -26,5 +26,5 @@ test("each size has its folder, and what is asked for has to be there", () => {
 	const [there, missing] = [() => true, () => false];
 	assert.equal(networkToMeasure({}, there), filesOf({}).network);
 	assert.equal(networkToMeasure({}, missing), IN_GAME);
-	assert.throws(() => networkToMeasure({ size: "large" }, missing), /no training\/output\/large/);
+	assert.throws(() => networkToMeasure({ size: "large" }, missing), /no training\/_output_\/large/);
 });

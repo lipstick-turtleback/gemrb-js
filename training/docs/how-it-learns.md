@@ -6,6 +6,9 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 
 - **More games** (owner request 2026-12-26). Icewind Dale's icons are painted the same way and join in when the game is in the folder of the games. Of its 1,019 icons 368 show something new; the others are Baldur's Gate's, some in another color,
   or scrolls that all look alike (`newOnes`). They are only learned from: the test keeps its 214 icons, so marks can be compared.
+- **Icons that never had a shadow** (owner request 2026-12-26). Baldur's Gate (Enhanced Edition) adds 484 of its 1,355 icons. Most are small, and 387 have no shadow at all, unlike those of Baldur's Gate II. They are the best to learn from: nothing has
+  to be cut off first, so the thing below the new shadow is exactly what the artist painted. One is left out, bracers with a pink shadow that the rules do not know (`WRONG`). Its
+  expansion, Siege of Dragonspear, adds 224 more, 107 of them without a shadow.
 - **Things drawn by the script** (owner request 2026-12-26). One example in five is drawn: cords, chains, spiders, harps, bows, black handles, dark round frames, coils of rope, handfuls of small
   pieces, cut gems with four to nine corners, flails, cloaks and twigs, in many colors. Their shadows fall to all sides, and some are gray, brown or blue, as those of gems. A dark one keeps its shadow at the lower right: only the
   place tells the two apart. The games have few of them, and the network got them wrong most.

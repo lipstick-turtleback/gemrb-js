@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
-import { openGame, readItems, readSpellsAndSigns } from "../examples/collect-icons.js";
+import { withShadow } from "../examples/collect-icons.js";
+import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
 import { createMarks, kindOf } from "../reports/marks.js";
@@ -40,8 +41,7 @@ async function measureExamples(items, networks) {
 }
 
 /** Real icons have no known answer: one has to look, at those where a mistake is likely. */
-async function drawRealIcons(engine, items, network, folder) {
-	const others = readSpellsAndSigns(engine);
+async function drawRealIcons(items, others, network, folder) {
 	const all = [...items, ...others].filter(({ w, h }) => w <= SIDE && h <= SIDE);
 	const answers = await runNetworks([network], all);
 	const answered = all.map((icon, n) => ({ ...icon, rules: icon.mask, ...answers[n][0] }));
@@ -72,11 +72,12 @@ await run(async (argv) => {
 	console.log(
 		isInGame ? "The network in the game" : `${shown(network)}, beside the one in the game`,
 	);
-	const engine = await openGame();
-	const items = readItems(engine);
+	const [game] = await readIcons();
+	const items = withShadow(game.items);
 	await measureExamples(
 		items,
 		isInGame ? { "in the game": IN_GAME } : { "in the game": IN_GAME, new: network },
 	);
-	await drawRealIcons(engine, items, network, filesOf(args).measured);
+	const others = withShadow([...game.signs, ...game.spells]);
+	await drawRealIcons(items, others, network, filesOf(args).measured);
 });

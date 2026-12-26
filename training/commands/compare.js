@@ -1,8 +1,7 @@
 /** `npm run compare`: what would the new network change on the real icons? Each tile: as it is, by the game's network, by the new one. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { resolve } from "node:path";
-import { itemIcons } from "../../tools/icon-shadow-sheet.mjs";
-import { openGame } from "../examples/collect-icons.js";
+import { readIcons } from "../examples/icon-file.js";
 import { SIDE } from "../examples/make-example.js";
 import { difference, sizeOf, sortChanges } from "../reports/changes.js";
 import { writeSheet } from "../reports/picture-sheet.js";
@@ -13,7 +12,7 @@ await run(async (argv) => {
 	const args = readArguments(argv, { size: undefined, folder: undefined, icons: undefined });
 	const network = networkToMeasure(args);
 	if (network === IN_GAME) throw new Error("there is no new network yet: run the training first");
-	const icons = itemIcons(await openGame());
+	const [{ items: icons }] = await readIcons();
 	const answers = await runNetworks([IN_GAME, network], icons);
 	const rows = icons.map((icon, n) => {
 		const [before, after] = answers[n].map(({ mask }) => mask);

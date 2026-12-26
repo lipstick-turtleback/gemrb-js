@@ -8,7 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 import { markShadow, readFinder, SIZES } from "@gemrb-js/shadow-finder/network";
 import { shareOf } from "../learning/average.js";
 import { growNetwork } from "../learning/grow-network.js";
-import { chooseStart, packNetwork, readNetwork, writeNetwork } from "../learning/network-file.js";
+import { chooseStart, packNetwork, readNetwork, writeWhole } from "../learning/network-file.js";
 import { countRounds, minutesOf, stepSize } from "../learning/pace.js";
 import { duration, endLines, scoreLine, startLines } from "../learning/progress.js";
 import { IN_GAME } from "../settings.js";
@@ -31,7 +31,7 @@ test("a network is written as it was read", async () => {
 	const folder = await mkdtemp(join(process.env.TMPDIR ?? "/tmp", "network-"));
 	try {
 		const path = join(folder, "a", "shadow-finder.bin");
-		await writeNetwork(path, bytes);
+		await writeWhole(path, bytes);
 		assert.deepEqual(await readdir(join(folder, "a")), ["shadow-finder.bin"]);
 		assert.deepEqual(await readFile(path), Buffer.from(bytes));
 	} finally {

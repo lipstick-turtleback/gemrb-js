@@ -6,6 +6,7 @@
 	"type": "module",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
+		"extract": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label extract --limit 4G -- node --max-old-space-size=1024 commands/extract.js",
 		"train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label train --limit 4G -- node --max-old-space-size=1024 commands/train.js",
 		"measure": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label measure --limit 4G -- node --max-old-space-size=1024 commands/measure.js",
 		"compare": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label compare --limit 4G -- node --max-old-space-size=1024 commands/compare.js",
@@ -16,6 +17,8 @@
 		"@gemrb-js/test-kit": "file:../packages/test-kit",
 		"@tensorflow/tfjs": "4.22.0",
 		"esbuild": "^0.28.2",
-		"playwright": "^1.65.1"
+		"fflate": "^0.8.4",
+		"playwright": "1.65.1",
+		"yauzl": "^3.4.0"
 	}
 }

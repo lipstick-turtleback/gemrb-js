@@ -12,7 +12,8 @@
 			"!test-results",
 			"!_tmp_",
 			"!grb-tmp",
-			"!training/output",
+			"!training/_input_",
+			"!training/_output_",
 			"!**/*.md"
 		]
 	},

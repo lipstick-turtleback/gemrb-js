@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { resolve } from "node:path";
 import { collectIcons } from "../examples/collect-icons.js";
+import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { writeSheet } from "../reports/picture-sheet.js";
 import { OUTPUT, readArguments, run, shown } from "../settings.js";
@@ -13,7 +14,7 @@ await run(async (argv) => {
 	const args = readArguments(argv, { count: "120" });
 	const count = Number(args.count);
 	if (!(count > 0 && count <= 600)) throw new Error("--count is a number from 1 to 600");
-	const { icons, plain } = await collectIcons();
+	const { icons, plain } = collectIcons(await readIcons());
 	const { toLearn, example } = createExamples(icons, { plain });
 	for (const kind of KINDS) {
 		const path = resolve(OUTPUT, "examples", `${kind}.png`);

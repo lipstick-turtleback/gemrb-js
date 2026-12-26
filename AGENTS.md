@@ -438,7 +438,7 @@ scripts                  permanent tooling: repo gates, ledger + report
 tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`)
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
-training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
+training                 a project of its own that teaches the shadow finder of icons; its _input_/ and _output_/ are gitignored (training/README.md)
 docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
 _tmp_                    throwaway artifacts — gitignored, never committed (rule 16)
 gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
