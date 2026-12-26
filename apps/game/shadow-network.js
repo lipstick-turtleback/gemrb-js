@@ -2,7 +2,7 @@
 // docs/engine/mechanics/presentation/rendering.md § Soft shadows). The project in training/ teaches it and writes its numbers. It runs on the
 // processor, in the worker: one picture takes some milliseconds.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { fromHalf } from "./compact-network.js";
+import { fromHalf } from "@gemrb-js/upscalers/half-float";
 
 /** What it sees of each pixel. */
 export const CHANNELS = 6;

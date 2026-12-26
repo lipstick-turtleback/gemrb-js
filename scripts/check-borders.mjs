@@ -31,6 +31,7 @@ export const MAY_USE = {
 	"platform-web": ["engine", "sdl"],
 	"screen-filters": [],
 	sdl: [],
+	upscalers: [],
 	"test-kit": [],
 };
 

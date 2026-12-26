@@ -1,6 +1,6 @@
 // Anime4K_Upscale_CNN_x2_UL of the Anime4K project: the largest of its networks, seven convolutions and a
-// last layer that looks back at five of them. Its numbers alone, in hundred-thousandths; doubler.js runs them.
-// SPDX-License-Identifier: GPL-2.0-or-later (project) — the network itself is MIT, see below.
+// last layer that looks back at five of them. Its numbers alone, in hundred-thousandths; anime4k.js runs them.
+// SPDX-License-Identifier: MIT
 //
 // Copyright (c) 2019-2021 bloc97 (https://github.com/bloc97/Anime4K), by way of
 // https://github.com/monyone/Anime4K.js. All rights reserved.

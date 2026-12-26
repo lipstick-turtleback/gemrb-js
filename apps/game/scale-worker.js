@@ -1,7 +1,6 @@
 // The worker that enlarges pictures (docs/engine/mechanics/presentation/rendering.md § A thread of its own).
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { createCompact, REACH, TIMES } from "./compact-network.js";
-import { createDoubler } from "./doubler.js";
+import { createUpscaler, realEsrgan } from "@gemrb-js/upscalers";
 import { createFrameBudget } from "./frame-budget.js";
 import { createScaleHost } from "./scale-host.js";
 import { createFinder } from "./shadow-network.js";
@@ -13,13 +12,13 @@ const WINDOWS_ON_DISK = 256_000_000;
 const ICONS_ON_DISK = 192_000_000; // with what figures wear
 
 /** One network for everything. The kind that asks first says so when it cannot run. */
-let doubler = null;
+let fast = null;
 const shared = (log) => {
-	doubler ??= createDoubler(
-		(why) => log(`the network cannot run, so pictures stay as they are: ${why}`),
-		createFrameBudget(),
-	);
-	return doubler;
+	fast ??= createUpscaler({
+		clock: createFrameBudget(),
+		log: (why) => log(`the network cannot run, so pictures stay as they are: ${why}`),
+	});
+	return fast;
 };
 /** The numbers of a network come from the page's own place, not from anywhere else. */
 const loadNumbers = async (name) => {
@@ -29,16 +28,11 @@ const loadNumbers = async (name) => {
 };
 /** The better one for icons, only when the wizard asks for it. */
 const better = (log) =>
-	createDoubler(
-		(why) => log(`the network for super quality cannot run: ${why}`),
-		createFrameBudget(),
-		{
-			create: () => createCompact(() => loadNumbers("real-esrgan-general-x4v3")),
-			reach: REACH,
-			times: TIMES,
-			pixels: 500_000, // no game runs meanwhile
-		},
-	);
+	createUpscaler({
+		network: realEsrgan({ load: () => loadNumbers("real-esrgan-general-x4v3") }),
+		clock: createFrameBudget(),
+		log: (why) => log(`the network for super quality cannot run: ${why}`),
+	});
 const host = createScaleHost(
 	{
 		windows: (log) => createWindowScale("windows", log, shared(log), WINDOWS_ON_DISK),

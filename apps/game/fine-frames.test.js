@@ -2,77 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
-import { enlarge } from "./enlarge.js";
+import { enlarge } from "@gemrb-js/upscalers";
 import { createFineFrames } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
-
-const INK = { ".": [0, 0, 0, 0], "#": [200, 40, 30, 255], o: [30, 60, 200, 255] };
-const paint = (rows) => Uint8Array.from([...rows.join("")].flatMap((c) => INK[c]));
-const pixel = (rgba, w, x, y) => [...rgba.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)];
-/** A square picture of `n`, a quarter turn to the right. */
-function turn(rgba, n) {
-	const out = new Uint8Array(rgba.length);
-	for (let y = 0; y < n; y++)
-		for (let x = 0; x < n; x++) out.set(pixel(rgba, n, x, y), (x * n + n - 1 - y) * 4);
-	return out;
-}
-
-test("straight edges and even areas stay exactly as they are", () => {
-	const rows = ["......", ".####.", ".####.", ".####.", ".####.", "......"];
-	const fine = enlarge(paint(rows), 6, 6);
-	for (let y = 0; y < 12; y++)
-		for (let x = 0; x < 12; x++) {
-			if ((x === 2 || x === 9) && (y === 2 || y === 9)) continue; // its corners are rounded
-			assert.deepEqual(pixel(fine, 12, x, y), INK[rows[y >> 1][x >> 1]], `${x},${y}`);
-		}
-});
-
-test("a staircase becomes a slope, in the figure's colour alone", () => {
-	const rows = Array.from({ length: 8 }, (_, y) => "#".repeat(y + 1).padEnd(8, "."));
-	const fine = enlarge(paint(rows), 8, 8);
-	const partly = [];
-	for (let i = 0; i < fine.length; i += 4) {
-		const [r, g, b, a] = fine.subarray(i, i + 4);
-		if (a) assert.deepEqual([r, g, b], INK["#"].slice(0, 3), "no black from the clear pixels");
-		if (a > 0 && a < 255) partly.push(i);
-	}
-	assert.ok(partly.length >= 6, "the steps are half covered now");
-});
-
-test("shading flows without bands, and stops at an edge", () => {
-	const ramp = new Uint8Array(6 * 3 * 4);
-	for (let i = 0; i < 18; i++)
-		ramp.set(i % 6 < 4 ? [100 + (i % 6) * 8, 100, 100, 255] : INK.o, i * 4);
-	const reds = Array.from({ length: 12 }, (_, x) => pixel(enlarge(ramp, 6, 3), 12, x, 3)[0]);
-	assert.deepEqual(reds.slice(8), [30, 30, 30, 30], "the other side of the edge is untouched");
-	for (let x = 2; x < 7; x++) {
-		assert.ok(reds[x] > reds[x - 1], "each pixel goes on from the last");
-		assert.ok(reds[x] - reds[x - 1] < 8, "in smaller steps than the original's");
-	}
-	assert.ok(reds[7] >= 120, "and nothing of the edge's far side gets in");
-});
-
-test("every direction follows the same rule", () => {
-	const rows = [
-		".....oo.",
-		"..##ooo.",
-		".###oo..",
-		".######.",
-		"..#oo###",
-		"...oo##.",
-		"..o.##..",
-		"........",
-	];
-	const picture = paint(rows);
-	assert.deepEqual(enlarge(turn(picture, 8), 8, 8), turn(enlarge(picture, 8, 8), 16));
-});
-
-test("a small picture after a large one is not disturbed by it", () => {
-	const small = paint(["#o", "o#"]);
-	const before = enlarge(small, 2, 2);
-	enlarge(paint(Array(20).fill("o#".repeat(10))), 20, 20);
-	assert.deepEqual(enlarge(small, 2, 2), before);
-});
 
 /** While `card.busy`, the graphics card has nothing ready. Each frame takes `clock.step` ms. */
 function stage(keptPixels) {

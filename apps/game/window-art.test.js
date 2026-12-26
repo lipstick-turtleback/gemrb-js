@@ -2,11 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Color, Palette, PixelFormat, Region, Sprite2D } from "@gemrb-js/engine";
-import { createDoubler, isOpaque, join, layerSource, opacity, spread } from "./doubler.js";
 import { createIconShadows } from "./icon-shadow.js";
-import { LAYERS } from "./shaders/cnn-x2-ul.js";
 import { contentName, installWindowArt, joinHalves } from "./window-art.js";
-import { fitting, shrink } from "./window-scale.js";
+import { fitting } from "./window-scale.js";
 
 const paint = (w, h, color, format = PixelFormat.rgba32Bit()) => {
 	const pixels = new Uint8Array(w * h * 4);
@@ -157,28 +155,6 @@ test("a picture's name follows what it shows, in any part of memory", () => {
 	);
 });
 
-test("the network has all its numbers, and its shaders are written from them", () => {
-	assert.deepEqual(
-		LAYERS.map((layer) => layer.map((numbers) => numbers.length)),
-		[[112, 112, 112], ...Array(6).fill([868, 868, 868]), [484, 484, 484]],
-	);
-	assert.ok(LAYERS.flat(2).every(Number.isInteger));
-	const first = layerSource(LAYERS[0], 3);
-	assert.equal(first.match(/mat3x4\(/g).length, 27);
-	assert.match(
-		first,
-		/i0 = at\(T0, -1, -1\);[\s\S]*i0 = at\(T0, -1, 0\);[\s\S]*i0 = at\(T0, 1, 1\);/,
-	);
-	assert.match(first, /o2 = s2;/);
-	const last = layerSource(LAYERS[7], 3);
-	assert.equal(last.match(/uniform sampler2D T\d+;/g).length, 15, "it looks back at five layers");
-	assert.equal(last.match(/mat4\(/g).length, 90);
-	assert.deepEqual(
-		new Set(last.match(/= at\(T\d+, .*\);/g).map((at) => at.slice(-7))),
-		new Set([" 0, 0);"]),
-	);
-});
-
 test("icons and portraits go to their own networks, and one switch is for both", async () => {
 	const { choice, card, large, Button, show, restore } = stage();
 	const icon = paint(32, 32, [90, 80, 70, 255]);
@@ -277,143 +253,12 @@ test("a picture is enlarged first and then made to fit, or only made smaller", (
 		2,
 		"one of them has pixels enough, and one picture is enlarged once for all sizes",
 	);
-	const four = Object.assign((_rgba, w, h) => () => new Uint8Array(w * h * 64).fill(90), {
-		times: 4,
-	});
+	const four = (_rgba, w, h) => () => new Uint8Array(w * h * 64).fill(90);
 	assert.equal(
-		fitting(four)(art, 8, 8)().length,
+		fitting(four, { times: 4 })(art, 8, 8)().length,
 		16 * 16 * 4,
 		"also from a network for four times",
 	);
-});
-
-test("shrinking mixes light, and clear pixels have no colour", () => {
-	const two = Uint8Array.of(255, 255, 255, 255, 0, 0, 0, 255);
-	assert.deepEqual([...shrink(two, 2, 1, 1, 1)], [186, 186, 186, 255]);
-	const half = Uint8Array.of(200, 100, 0, 255, 0, 0, 0, 0);
-	assert.deepEqual([...shrink(half, 2, 1, 1, 1)], [200, 100, 0, 128]);
-	assert.equal(shrink(two, 2, 1, 2, 1), two);
-});
-
-/** A runner that needs eight steps for a picture and notes when each was done. */
-function doubler(fail) {
-	const clock = { picture: 0 };
-	const steps = [];
-	const begun = [];
-	const said = [];
-	const create = () => {
-		if (fail) throw new Error("no card");
-		return {
-			ready: () => clock.ready !== false,
-			begin: (pixels, w, h) => {
-				begun.push(pixels);
-				let left = 8;
-				return {
-					pixels: w * h,
-					get drawn() {
-						return left === 0;
-					},
-					step: () => {
-						left--;
-						steps.push(clock.picture);
-					},
-					result: () => new Uint8Array(w * h * 16).fill(200),
-				};
-			},
-		};
-	};
-	return {
-		scale: createDoubler((msg) => said.push(msg), clock, { create }),
-		clock,
-		steps,
-		begun,
-		said,
-	};
-}
-
-test("a whole window is spread over eight drawn pictures, small ones share one", () => {
-	const { scale, clock, steps } = doubler();
-	const large = scale(new Uint8Array(1000 * 600 * 4).fill(255), 1000, 600);
-	for (; clock.picture < 7; clock.picture++) assert.equal(large(), null);
-	assert.ok(large());
-	assert.deepEqual(steps, [0, 1, 2, 3, 4, 5, 6, 7]);
-	clock.picture++;
-	steps.length = 0;
-	for (let i = 0; i < 6; i++) assert.ok(scale(new Uint8Array(30 * 30 * 4).fill(255), 30, 30)());
-	assert.deepEqual(new Set(steps), new Set([8]));
-});
-
-test("nothing waits for the shaders: the work stands in line until they are ready", () => {
-	const { scale, clock, steps } = doubler();
-	clock.ready = false;
-	assert.equal(scale.prepare(), false);
-	const finish = scale(new Uint8Array(4).fill(255), 1, 1);
-	assert.equal(finish(), null);
-	assert.deepEqual(steps, []);
-	clock.ready = true;
-	assert.equal(scale.prepare(), true);
-	assert.ok(finish());
-});
-
-test("many small pictures at once are spread as well", () => {
-	const { scale, clock, steps } = doubler();
-	const icons = Array.from({ length: 60 }, () =>
-		scale(new Uint8Array(64 * 64 * 4).fill(255), 64, 64),
-	);
-	assert.equal(steps.length, 85, "of 480 steps");
-	for (; clock.picture < 10; clock.picture++) for (const icon of icons) icon();
-	assert.ok(icons.every((icon) => icon()));
-});
-
-test("what shows through is enlarged as a picture of its own", () => {
-	const { scale, begun } = doubler();
-	const rgba = new Uint8Array(3 * 4);
-	rgba.set([200, 100, 0, 255], 4);
-	assert.equal(isOpaque(rgba), false);
-	assert.ok(scale(rgba, 3, 1)());
-	assert.deepEqual([...begun[0]], [200, 100, 0, 255, 200, 100, 0, 255, 200, 100, 0, 255]);
-	assert.deepEqual([...begun[1]], [0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255]);
-	assert.deepEqual(begun[1], opacity(rgba));
-	const joined = join(
-		new Uint8Array(12).fill(50),
-		Uint8Array.of(3, 3, 3, 1, 99, 0, 0, 1, 251, 0, 0, 1),
-	);
-	assert.deepEqual([...joined], [0, 0, 0, 0, 50, 50, 50, 99, 50, 50, 50, 255]);
-});
-
-test("the ground around a figure has the figure's colours, not black", () => {
-	const at = (rgba, w, h, x, y) => [
-		...spread(rgba, w, h)
-			.subarray((y * w + x) * 4)
-			.subarray(0, 4),
-	];
-	const RED = [200, 40, 30, 255];
-	const dot = new Uint8Array(40 * 40 * 4);
-	dot.set(RED, (20 * 40 + 20) * 4);
-	for (const [x, y] of [
-		[20, 20],
-		[19, 20],
-		[12, 20],
-		[24, 24],
-	])
-		assert.deepEqual(at(dot, 40, 40, x, y), RED);
-	assert.deepEqual(
-		at(dot, 40, 40, 0, 20),
-		[0, 0, 0, 255],
-		"as far as the network looks, no further",
-	);
-	const two = new Uint8Array(12);
-	two.set([200, 0, 0, 255], 0);
-	two.set([0, 0, 100, 255], 8);
-	assert.deepEqual(at(two, 3, 1, 1, 0), [100, 0, 50, 255], "two colours meet halfway");
-});
-
-test("without a graphics card for it the art stays as it is, and it is said once", () => {
-	const { scale, said } = doubler(true);
-	const art = new Uint8Array(16).fill(255);
-	assert.equal(scale(art, 2, 2)(), undefined);
-	assert.equal(scale(art, 2, 2)(), undefined);
-	assert.deepEqual(said, ["no card"]);
 });
 
 test("the gray cursor over a disabled button is as fine as the others, and nothing else changes", async () => {

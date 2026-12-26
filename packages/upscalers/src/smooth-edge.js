@@ -1,7 +1,7 @@
-// The edge of an enlarged icon as a smooth line (owner request 2026-12-25; docs/engine/mechanics/presentation/rendering.md §
-// Smooth edges). A picture with a palette is there or not at each pixel, and a network takes the steps of that for a part of the drawing.
-// So the shape is blurred over about one pixel, and its edge drawn anew where the blurred shape has the height of an edge.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// The edge of an enlarged picture as a smooth line (docs/how-it-works.md). A picture with a palette is there or not at each pixel, and a
+// network takes the steps of that for a part of the drawing. So the shape is blurred over about one pixel, and its edge drawn anew where
+// the blurred shape has the height of an edge.
+// SPDX-License-Identifier: MIT
 
 /** The blurs, in pixels of the original. The first is enough for steps of two or three; the second, for what the first one loses, keeps every pixel. */
 const BLURS = [1, 0.55];

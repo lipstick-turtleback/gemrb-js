@@ -1,8 +1,7 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDoubler } from "./doubler.js";
-import { isHard, smoothEdge } from "./smooth-edge.js";
+import { anime4k, createUpscaler, isHard, smoothEdge } from "@gemrb-js/upscalers";
 
 /** A picture that is there where `inside(x, y)` says so. */
 function shape(w, h, inside) {
@@ -121,17 +120,21 @@ test("only a hard edge is drawn anew, and the network then works once and not tw
 			};
 		},
 	});
-	const double = createDoubler(assert.fail, { picture: 0 }, { create });
+	const { start } = createUpscaler({
+		network: { ...anime4k, create },
+		clock: { picture: 0 },
+		log: assert.fail,
+	});
 	const art = shape(8, 8, (x, y) => x + y < 8);
-	const out = double(art, 8, 8, true)();
+	const out = start(art, 8, 8, true)();
 	assert.equal(begun.length, 1);
 	const cover = smoothEdge(art, 8, 8, 2);
 	assert.deepEqual([out[3], out[out.length - 1]], [255, 0]);
 	const soft = cover.findIndex((v) => v > 20 && v < 235);
 	assert.deepEqual([...out.subarray(soft * 4, soft * 4 + 4)], [90, 90, 90, cover[soft]]);
-	double(art, 8, 8)();
+	start(art, 8, 8)();
 	assert.equal(begun.length, 3, "a window's art still goes through it with its opacity");
 	art[3] = 100;
-	double(art, 8, 8, true)();
+	start(art, 8, 8, true)();
 	assert.equal(begun.length, 5, "and so does a soft edge");
 });

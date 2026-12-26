@@ -329,31 +329,15 @@ over a disabled button (`WindowManager.cpp:522–524`).
 - The original is drawn at once. Its twin follows, and the windows are then drawn again. A window's art arrives 0.4 to 0.7
   seconds after it is first opened. Opened again, it is there at once: twins are found by what the picture shows, since a
   window reads its art anew each time.
-- The network is `Anime4K_Upscale_CNN_x2_UL`, the largest of its family (`apps/game/shaders/cnn-x2-ul.js`): seven layers of twelve
-  values, and a last one that looks back at five of them. One copy of it serves windows, icons and creatures (owner's idea,
-  2026-12-25). It runs on a canvas of its own, one layer of a whole window for each drawn picture (`doubler.js`), so the game does
-  not stop. Its results match the original program's to 1 of 255.
-- What shows through is enlarged as a second, gray picture. The colors get the rim carried outwards first, or the shader would mix in the black behind clear pixels.
+- The network is the largest of Anime4K, from [`@gemrb-js/upscalers`](../../../../packages/upscalers/README.md). One copy of it serves windows, icons and creatures (owner's idea,
+  2026-12-25). It does one layer of a whole window for each drawn picture, so the game does not stop.
 - Window art shares the picture budget. Pictures over 1.2 million pixels, such as the map of the world, stay as they are.
 - Without a graphics card for it the art stays as it is, and the log says so once.
 - A picture that was shrunk to fit its slot, as most item icons are (64 pixels to 47), gets its twin from the whole original
   (`fitting`). So the detail that the slot had no room for comes back: belt holes, rivets, buckles.
-- The shaders are prepared while the game runs. Asking for them at once held the page for up to 1.2 seconds the first time;
-  now no step takes longer than 6 ms, and pictures stand in line until the shaders are there.
+- The shaders are prepared while the game runs, and pictures stand in line until they are there.
 
-The networks were compared on four real windows, halved and enlarged again. Higher is closer to the original; an edge error is
-better when lower:
-
-| Network                      | Closeness (dB) | Edge error | Verdict                                                 |
-| ---------------------------- | -------------- | ---------- | ------------------------------------------------------- |
-| plain smoothing              | 27.51          | 11.89      |                                                         |
-| ESRGAN medium (photos)       | 28.01          | 11.70      | soft, and runs out of graphics memory on a whole window |
-| Anime4K GAN M                | 28.06          | 13.46      | sharp, but adds colored specks                          |
-| Anime4K 3D (the live filter) | 28.67          | 11.29      | good                                                    |
-| Anime4K CNN M                | 29.05          | 11.15      | good                                                    |
-| Anime4K CNN L                | 29.25          | 10.79      | smooth curves, the grain of the stone stays             |
-| **Anime4K CNN UL**           | **29.44**      | **10.48**  | the same look, a little closer                          |
-
+[Which networks were compared, and how close they come](../../../../packages/upscalers/docs/how-it-works.md#measured) is in the package. On windows the largest of Anime4K was the best of seven.
 CNN L was used at first, as UL is four times the work. In a [thread of its own](#a-thread-of-its-own) that no longer costs the game
 anything: the longest frames stayed as they were, and a new inventory is complete after 0.7 seconds instead of 0.5.
 
@@ -370,46 +354,20 @@ The same switch draws item and spell icons at twice their size, with the same ne
   one by one, they left a step in the shading where they meet, across a shield for example.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
   (85 to 100 ms). All of it happens in [a thread of its own](#a-thread-of-its-own).
-- Its results match the original program's to 1 of 255.
-
-Measured on 25 item and 10 spell icons, halved and enlarged again:
-
-| Network            | Closeness (dB) | Edge error | Detail kept |
-| ------------------ | -------------- | ---------- | ----------- |
-| plain smoothing    | 25.79          | 16.29      | 55%         |
-| ESRGAN medium      | 26.30          | 16.29      | 66%         |
-| ESRGAN thick       | 26.69          | 15.40      | 65%         |
-| Anime4K GAN M      | 26.91          | 16.83      | 104%        |
-| Anime4K CNN L      | 27.68          | 15.06      | 83%         |
-| **Anime4K CNN UL** | **28.15**      | **13.91**  | 84%         |
 
 ### Stronger networks, compared
 
-Three networks were tried for a "super quality" (owner request 2026-12-25; `npm run networks:compare`), on 15 pictures of the game, Apple M4 with WebGPU. Closeness is that of halved and enlarged pictures; it favors networks
-that invent nothing. The last column is the least time for all 8,900 pictures, 86 million pixels, most of them twice for their opacity.
-
-| Network                         | License      | File    | Closeness (dB) | A tile of 256×256 | Everything |
-| ------------------------------- | ------------ | ------- | -------------- | ----------------- | ---------- |
-| **Anime4K CNN UL**, used today  | MIT          | in code | **24.96**      | not measured      | 1.5 min    |
-| Real-ESRGAN `general-x4v3`      | BSD-3-Clause | 4.9 MB  | 22.35          | 0.15 s            | 6 min      |
-| `2xAoMR_mosr`, of game textures | CC-BY-4.0    | 17 MB   | 22.90          | 0.66 s            | 26 min     |
-| Real-ESRGAN `x4plus`            | BSD-3-Clause | 67 MB   | 22.15          | 2.2 s             | 87 min     |
-
-- On **windows** today's network is the best by eye too. Both Real-ESRGAN networks take the leather and stone for noise and smooth them away; `2xAoMR_mosr` covers them with grain.
-- On **icons** `general-x4v3` draws straighter edges and clearer shapes, most of all at three times the size, with a little more contrast than the original. `x4plus` is no better than it.
-- The common runtime for such networks, onnxruntime-web, adds 28 MB. `general-x4v3` is plain convolutions, so it runs without it, and is now the [super quality](#super-quality) of icons. The other two are not a part of the game.
-- [WebSR](https://github.com/sb2702/websr) (MIT) was looked at, not run. Its `realesrgan/x4v3` is this same network, and its `gan-s` and `gan-m` are taught by it. Its `cnn-l` has the design of today's network with five times the numbers (364 KB).
+Three stronger networks were tried for a "super quality" (owner request 2026-12-25; `npm run networks:compare`). [The numbers](../../../../packages/upscalers/docs/how-it-works.md#measured) are in the package.
+On windows the fast one is the best by eye too. On icons Real-ESRGAN's `general-x4v3` is clearer, so it became the [super quality](#super-quality). The other two are not a part of the game.
 
 Without `--models` the tool compares the game's own two, and `SW1H01@L` stands for what a figure holds.
 
 ### Super quality
 
 The wizard of [prepared pictures](#prepared-before-the-game) offers two qualities for icons, weapons, shields and helmets (owner request 2026-12-25). **Fast** is the network that also works while playing. **Super** is Real-ESRGAN
-`general-x4v3` (`apps/game/compact-network.js`). Windows have Fast only, since Super smooths their leather and stone away.
+`general-x4v3` (`packages/upscalers/src/real-esrgan.js`). Windows have Fast only, since Super smooths their leather and stone away.
 
-- **The numbers** are 2.4 MB of half floats in `apps/game/networks/`, with their license. `tools/pack-network.mjs` reads them from the ONNX file. The page fetches them from its own place, and only when Super is chosen.
-- **The shader** does one of 34 layers at a time: 64 values a pixel in 16 layers of a texture array, four of them written at once. On a picture of harsh noise it differs from onnxruntime by 0.4 of 255 on average and 3.3 at most.
-- **Small pictures go together.** Alone, one of 64×64 took 41 ms, most of it getting ready. Side by side on a sheet of about 100,000 pixels it takes 10 ms. Each looks no further than its own edges, so it comes out the same as alone.
+- The page fetches its numbers (2.4 MB) from its own place, and only when Super is chosen. They are in the package, with their license.
 - **Four times is made smaller to twice**, since that is what the game draws. An icon for several sizes of slots goes through the network once.
 - **One of the two is kept** for each picture. Making the other one takes the first off the disk. The game shows the one that is there, and makes what is missing with Fast.
 - On an Apple M4 all icons and equipment, 7,238 pictures, took 2 minutes 50 seconds and 109 MB, and the dialog never waited 100 ms. In the inventory and the spell books only what has the wearer's colors is then made.
@@ -417,16 +375,10 @@ The wizard of [prepared pictures](#prepared-before-the-game) offers two qualitie
 
 ### Smooth edges
 
-A picture with a palette is there or not at each pixel. The networks took the steps of that for a part of the drawing and kept them (owner's finding, 2026-12-25). So the shape of icons, weapons, shields and helmets no longer
-goes through a network; `apps/game/smooth-edge.js` draws it:
+A picture with a palette is there or not at each pixel, and the networks kept the steps of that (owner's finding, 2026-12-25). So the shape of icons, weapons, shields and helmets no longer
+goes through a network. [`smooth-edge.js`](../../../../packages/upscalers/docs/how-it-works.md#smooth-edges) draws it as a smooth line, which also takes half of the network's work away.
 
-1. The shape is blurred over one pixel, and its edge is where the blurred shape has half its height. On a slanted line that strays 0.22 of a pixel from the true one, where the steps stray over half a pixel.
-2. A thin line is low as a whole once blurred, so its edge is lower too, by a table for its width; a thin gap the same the other way round. Without this, strings vanish and rings close.
-3. Where that still loses a pixel that was drawn, such as fingers with gaps of one pixel, the edge comes from a blur half as wide.
-
-- Colors come from the network as before. Beyond the old steps they are those of the rim, carried outwards.
 - The dark line and the soft shadow follow the new shape by themselves.
-- The network works once for each picture, not twice. The edge of an icon of 64×64 takes about 1 ms, or 4 ms at four times the size.
 - Pictures that have soft edges of their own keep them, and go through the network with their opacity. So do windows and buttons, whose corners have to meet.
 - `npm run networks:compare -- --steps` shows both networks with and without it.
 

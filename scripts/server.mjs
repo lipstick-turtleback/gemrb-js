@@ -14,7 +14,7 @@ import { readdir, stat } from "node:fs/promises";
 import http from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import esbuild from "esbuild";
-import { buildSite, gameOptions, SITE_FILES, SITE_SCRIPTS } from "./build-web.mjs";
+import { buildSite, gameOptions, SITE_EXTRAS, SITE_FILES, SITE_SCRIPTS } from "./build-web.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const HOST = join(ROOT, "apps", "game");
@@ -222,7 +222,8 @@ const server = http.createServer((req, res) => {
 
 		// Everything else is the boot host (apps/game); "/" -> index.html.
 		const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-		const abs = await resolveCase(HOST, rel);
+		const extra = SITE_EXTRAS.get(rel); // of another package
+		const abs = extra ? join(ROOT, extra) : await resolveCase(HOST, rel);
 		if (!abs) {
 			res.writeHead(404).end();
 			return;

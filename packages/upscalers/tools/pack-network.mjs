@@ -1,12 +1,12 @@
 /**
  * Packs a "Compact" network of Real-ESRGAN (SRVGGNetCompact: 3x3 convolutions with a PReLU after each) from an ONNX file
- * into the numbers alone, as half floats, for apps/game/compact-network.js.
+ * into the numbers alone, as half floats, for src/real-esrgan.js.
  *
- *   node tools/pack-network.mjs realesr-general-x4v3.onnx apps/game/networks/real-esrgan-general-x4v3.bin
+ *   npm run pack -- realesr-general-x4v3.onnx networks/real-esrgan-general-x4v3.bin
  *
  * For each layer, in order: the weights [out][in][3][3], one bias for each output and, but for the last layer, one slope.
  */
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** The fields of one protobuf message: `[number, value]`, a view for those with a length. */

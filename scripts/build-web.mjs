@@ -71,12 +71,18 @@ export const SITE_FILES = [
 	"apple-touch-icon.png",
 	...icons.map((icon) => icon.src.slice(2)),
 ];
-/** Fetched only when the player asks for super quality, so not a part of what works without a network connection. */
-export const SITE_EXTRAS = [
-	"networks/real-esrgan-general-x4v3.bin",
-	"networks/shadow-finder.bin",
-	"networks/LICENSE.txt",
-];
+/**
+ * Fetched only when they are needed, so not a part of what works without a network connection: the numbers of the networks, by address.
+ * They belong to packages; the addresses never change, since installed pages ask for them.
+ */
+export const SITE_EXTRAS = new Map([
+	[
+		"networks/real-esrgan-general-x4v3.bin",
+		"packages/upscalers/networks/real-esrgan-general-x4v3.bin",
+	],
+	["networks/LICENSE.txt", "packages/upscalers/networks/LICENSE.txt"],
+	["networks/shadow-finder.bin", "apps/game/networks/shadow-finder.bin"],
+]);
 
 /** A new worker and cache for any change to the page, its bundle or the worker itself. */
 export function siteWorker(read) {
@@ -94,7 +100,8 @@ export async function buildSite() {
 	const out = join(ROOT, "dist", "site");
 	rmSync(out, { recursive: true, force: true });
 	await esbuild.build(siteOptions(out));
-	for (const file of [...SITE_FILES, ...SITE_EXTRAS]) cpSync(join(GAME, file), join(out, file));
+	for (const file of SITE_FILES) cpSync(join(GAME, file), join(out, file));
+	for (const [address, file] of SITE_EXTRAS) cpSync(join(ROOT, file), join(out, address));
 	writeFileSync(
 		join(out, "sw.js"),
 		siteWorker((file) => readFileSync(join(out, file))),

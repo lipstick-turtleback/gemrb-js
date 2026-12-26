@@ -1,15 +1,18 @@
-// The slower, better network for icons: Real-ESRGAN's "general-x4v3", at four times the size (owner request 2026-12-25;
-// docs/engine/mechanics/presentation/rendering.md § Super quality). 34 layers of 3x3 convolutions with 64 values a pixel, as one small
-// shader; the numbers of each layer are given to it as uniforms. They are in networks/, packed by tools/pack-network.mjs.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Real-ESRGAN's "general-x4v3", which draws at four times the size: 34 layers of 3x3 convolutions with 64 values a pixel, as one
+// small shader. The numbers of each layer are given to it as uniforms. They are in networks/, packed by tools/pack-network.mjs.
+// SPDX-License-Identifier: MIT
+
+import { buildProgram, checkProgram, HEAD, openCard, readBack } from "./graphics-card.js";
+import { fromHalf } from "./half-float.js";
+import { gatherOnSheets } from "./sheets.js";
 
 const WIDTH = 64; // values a pixel between the layers
 const LAYERS = 34;
-export const TIMES = 4;
+const TIMES = 4;
 /** Textures of four values that one drawing writes; every graphics card can do four. */
 const AT_ONCE = 4;
 /** How far it looks to each side. Beyond the picture its last pixels go on. */
-export const REACH = LAYERS;
+const REACH = LAYERS;
 /** Values that go into a layer and come out of it. */
 const widthOf = (layer) => [
 	layer === 0 ? 3 : WIDTH,
@@ -56,26 +59,6 @@ export function layersOf(file) {
 	return layers;
 }
 
-/** Half floats by hand: Float16Array is too new for some browsers. */
-export function fromHalf(bits) {
-	const sign = bits & 0x8000 ? -1 : 1;
-	const [exponent, part] = [(bits >> 10) & 31, bits & 1023];
-	if (exponent === 0) return sign * part * 2 ** -24;
-	return sign * (1 + part / 1024) * 2 ** (exponent - 15);
-}
-
-const VERTEX = `#version 300 es
-void main() {
-	gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0);
-}
-`;
-const HEAD = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-precision highp sampler2DArray;
-`;
-
 /** Four times four values from all of the layer before, at nine pixels. */
 export function layerSource(first) {
 	const reads = first ? 1 : WIDTH / 4;
@@ -115,54 +98,17 @@ void main() {
 }
 `;
 
-/** Pixels across a sheet of pictures, unless one is wider, and the pixels of a sheet that takes no more. */
-const ACROSS = 512;
-const SHEET = 100_000;
-
-/** Lay pictures side by side, in rows. @returns {{w: number, h: number, add: Function}} `add` gives the place of one, or null: full */
-export function createSheet(across = ACROSS, full = SHEET) {
-	let [x, y, row, used] = [0, 0, 0, 0];
-	return {
-		w: 0,
-		h: 0,
-		add(w, h) {
-			if (used && (used + w * h > full || w > Math.max(across, this.w))) return null;
-			if (x && x + w > across) [x, y, row] = [0, y + row, 0];
-			const place = { x, y, w, h };
-			x += w;
-			row = Math.max(row, h);
-			used += w * h;
-			this.w = Math.max(this.w, x);
-			this.h = Math.max(this.h, y + row);
-			return place;
-		},
-	};
-}
-
 /**
  * Enlarges a sheet of pictures at a time, since for a small one alone the graphics card mostly gets ready: `begin` gives
- * a job with `step()` and `result()`.
+ * a job with `step()` and `result()` (sheets.js puts them together).
  * @param {Float32Array[][]} network layersOf
  */
-export function createCompactRunner(network) {
-	const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { antialias: false, depth: false });
-	if (!gl) throw new Error("no WebGL 2 context");
-	if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("no pictures of real numbers");
-	const part = (made, kind, source) => {
-		const shader = gl.createShader(kind);
-		gl.shaderSource(shader, source);
-		gl.compileShader(shader);
-		gl.attachShader(made, shader);
-		return shader;
-	};
+export function createSheetRunner(network) {
+	const gl = openCard();
 	const program = (source) => {
-		const made = gl.createProgram();
-		const shaders = [part(made, gl.VERTEX_SHADER, VERTEX), part(made, gl.FRAGMENT_SHADER, source)];
-		gl.linkProgram(made);
-		if (!gl.getProgramParameter(made, gl.LINK_STATUS)) {
-			const why = [gl.getProgramInfoLog(made), ...shaders.map((one) => gl.getShaderInfoLog(one))];
-			throw new Error(`a shader did not work: ${why.filter(Boolean).join("; ")}`);
-		}
+		const built = buildProgram(gl, source);
+		checkProgram(gl, built);
+		const { made } = built;
 		gl.useProgram(made);
 		for (const unit of [0, 1]) gl.uniform1i(gl.getUniformLocation(made, `T${unit}`), unit);
 		for (let i = 0; i < AT_ONCE; i++) {
@@ -218,7 +164,6 @@ export function createCompactRunner(network) {
 				gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, w, h, WIDTH / 4),
 			),
 		);
-		const bytes = w * h * TIMES * TIMES * 4;
 		let layer = 0;
 		let reading = null;
 		const drawTo = (outputs) =>
@@ -271,124 +216,32 @@ export function createCompactRunner(network) {
 				gl.viewport(0, 0, W, H);
 				gl.useProgram(last);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
-				const buffer = gl.createBuffer();
-				gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-				gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
-				gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-				gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-				reading = { buffer, fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) };
-				gl.flush();
+				reading = readBack(gl, W, H);
 				clear();
 				for (const one of [done, picture, ...sets]) gl.deleteTexture(one);
 			},
 			/** All of the sheet, or null while the graphics card is at it. */
-			result() {
-				if (gl.isContextLost()) throw new Error("WebGL: the context was lost");
-				const state = gl.clientWaitSync(reading.fence, 0, 0);
-				if (state === gl.TIMEOUT_EXPIRED) return null;
-				gl.deleteSync(reading.fence);
-				if (state === gl.WAIT_FAILED) throw new Error("WebGL: waiting for a picture failed");
-				const out = new Uint8Array(bytes);
-				gl.bindBuffer(gl.PIXEL_PACK_BUFFER, reading.buffer);
-				gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out);
-				gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-				gl.deleteBuffer(reading.buffer);
-				const error = gl.getError();
-				if (error) throw new Error(`WebGL: ${error}`);
-				return out;
-			},
+			result: () => reading(),
 		};
 	};
 	return { begin };
 }
 
-/** Milliseconds that a sheet waits for more pictures. */
-const GATHER = 8;
-
-/** One picture out of an enlarged sheet. */
-function cut(sheet, across, { x, y, w, h }) {
-	const [W, row] = [w * TIMES * 4, across * TIMES * 4];
-	const out = new Uint8Array(W * h * TIMES);
-	for (let line = 0; line < h * TIMES; line++) {
-		const from = (y * TIMES + line) * row + x * TIMES * 4;
-		out.set(sheet.subarray(from, from + W), line * W);
-	}
-	return out;
-}
+/** The numbers from the package's own folder, for a program that is not bundled. */
+const fetchNumbers = async () => {
+	const answer = await fetch(new URL("../networks/real-esrgan-general-x4v3.bin", import.meta.url));
+	if (!answer.ok) throw new Error(`the numbers of the network: ${answer.status}`);
+	return answer.arrayBuffer();
+};
 
 /**
- * The runner for doubler.js. Its numbers have to be loaded first, and pictures are gathered on a sheet; one begins, and takes room on the
- * graphics card, when its first layer is drawn, and none while another is under way.
- * @param {() => Promise<ArrayBuffer>} load
+ * Slower, and clearer on icons and other small drawings.
+ * @param {{ load?: () => Promise<ArrayBuffer>, pixels?: number }} [options] `load`: where its numbers come from
+ * @returns {import("./upscaler.js").Network}
  */
-export function createCompact(
-	load,
-	{ create = (file) => createCompactRunner(layersOf(file)), now = () => performance.now() } = {},
-) {
-	let runner = null;
-	let failure = null;
-	load()
-		.then((file) => {
-			runner = create(file);
-		})
-		.catch((error) => {
-			failure = error;
-		});
-	let open = null; // the sheet that still takes pictures
-	const under = new Set(); // sheets begun and not yet back
-	/** Fetch what is drawn. Its owner may not ask yet: the opacity of a large picture lies on the next sheet, which waits for this one. */
-	const busy = () => {
-		for (const sheet of under) if (sheet.job.drawn) sheet.result();
-		return under.size > 0;
-	};
-	const startSheet = () => {
-		const sheet = { place: createSheet(), pictures: [], since: now(), job: null, out: null };
-		sheet.step = () => {
-			if (!sheet.job) {
-				if (open === sheet) open = null;
-				under.add(sheet);
-				sheet.job = runner.begin(sheet.pictures, sheet.place.w, sheet.place.h);
-			}
-			sheet.job.step();
-		};
-		sheet.result = () => {
-			sheet.out ??= sheet.job.result();
-			if (sheet.out) under.delete(sheet);
-			return sheet.out;
-		};
-		return sheet;
-	};
-	return {
-		ready() {
-			if (failure) throw failure;
-			return runner !== null;
-		},
-		begin(rgba, w, h) {
-			let place = open?.place.add(w, h);
-			if (!place) {
-				open = startSheet(); // the one before is full, and begins when it is asked for
-				place = open.place.add(w, h);
-			}
-			const sheet = open;
-			sheet.pictures.push({ rgba, ...place });
-			return {
-				/** Work is shared: a step is one layer of all pictures on the sheet. */
-				get pixels() {
-					return sheet.place.w * sheet.place.h;
-				},
-				get waiting() {
-					if (sheet.job) return false;
-					return busy() || (sheet === open && now() - sheet.since < GATHER);
-				},
-				get drawn() {
-					return sheet.job?.drawn ?? false;
-				},
-				step: sheet.step,
-				result() {
-					const all = sheet.result();
-					return all && cut(all, sheet.place.w, place);
-				},
-			};
-		},
-	};
-}
+export const realEsrgan = ({ load = fetchNumbers, pixels = 500_000 } = {}) => ({
+	times: TIMES,
+	reach: REACH,
+	pixels,
+	create: () => gatherOnSheets(async () => createSheetRunner(layersOf(await load())), TIMES),
+});

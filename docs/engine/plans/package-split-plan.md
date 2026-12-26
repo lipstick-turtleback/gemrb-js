@@ -5,7 +5,7 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 and 2 are done. The numbers here were measured
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 3 are done. The numbers here were measured
 before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
@@ -194,7 +194,7 @@ What to check before a license changes:
 
 | Where                      | What is in it from others                                                                                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `upscalers`                | Anime4K's numbers (MIT) and Real-ESRGAN's (BSD-3-Clause): both notices stay. `enlarge` follows Hyllian's xBR rules: confirm that it was written from the rules or from his MIT code                                                                                      |
+| `upscalers`                | Anime4K's numbers (MIT) and Real-ESRGAN's (BSD-3-Clause): both notices stay. `enlarge` follows Hyllian's xBR rules and was written anew from them (decision of 2026-12-24)                                                                                               |
 | `screen-filters`           | Most shaders are MIT, BSD-3-Clause or public domain, and keep their notices. `crt-aperture` is GPL: its file stays so, or it leaves the package                                                                                                                          |
 | `sdl`                      | It follows SDL's C files closely and names them. SDL has the zlib license, which asks for its notice where code was carried over; there is none today                                                                                                                    |
 | The page, platforms, tools | Some files name lines of GemRB in their comments. To describe what GemRB does is fine; a file that carries over its code stays GPL. Look first at `gui-window` (115 such lines), `main` (90), the file reader of `platform-node` (18) and `video` of `platform-web` (17) |

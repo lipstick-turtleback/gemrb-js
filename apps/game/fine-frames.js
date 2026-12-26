@@ -2,7 +2,7 @@
 // docs/engine/mechanics/presentation/rendering.md § Window art).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { decodeRLEData, PixelFormat, Region } from "@gemrb-js/engine";
-import { enlarge } from "./enlarge.js";
+import { enlarge } from "@gemrb-js/upscalers";
 import { createFrameBudget } from "./frame-budget.js";
 import { createPicturePool } from "./picture-cache.js";
 

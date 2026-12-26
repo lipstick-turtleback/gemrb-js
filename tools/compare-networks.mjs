@@ -1,6 +1,6 @@
 /**
  * Compares networks that enlarge pictures, on the game's own art: how they look, how close they come to art that was
- * halved first, and how long they take. The first two are always the game's own, Fast (apps/game/doubler.js) and Super (compact-network.js).
+ * halved first, and how long they take. The first two are always the game's own (packages/upscalers), Fast (anime4k.js) and Super (real-esrgan.js).
  *
  *   npm run networks:compare -- [--pictures INVSTATS,ISW1H01#0,…] [--times 3] [--out DIR] [--steps] [--runtime DIR --models a.onnx,b.onnx]
  *
@@ -86,20 +86,18 @@ function readPicture(engine, name, find) {
 
 /** What runs in the page. */
 const PAGE = `
-import { createDoubler, isOpaque, join, opacity, spread } from "./doubler.js";
+import { createUpscaler, isOpaque, join, opacity, realEsrgan, shrink, spread } from "@gemrb-js/upscalers";
 import { asShown } from "./prepare-dialog.js";
-import { shrink } from "./window-scale.js";
 window.asShown = asShown;
-import { createCompact, REACH, TIMES } from "./compact-network.js";
 const [TILE, EDGE] = [256, 16];
 const later = () => new Promise((done) => setTimeout(done));
 
 window.tiles = 0;
 const runs = (network, smooth) => {
 	const clock = { picture: 0 };
-	const double = createDoubler((why) => { throw new Error(why); }, clock, network);
+	const { start } = createUpscaler({ network, clock, log: (why) => { throw new Error(why); } });
 	const once = async (rgba, w, h) => {
-		const finish = double(rgba, w, h, smooth);
+		const finish = start(rgba, w, h, smooth);
 		for (let i = 0; i < 1e5; i++) {
 			clock.picture++;
 			const out = finish();
@@ -114,8 +112,8 @@ const runs = (network, smooth) => {
 window.own = {
 	async Super(smooth) {
 		const numbers = await (await fetch("/super.bin")).arrayBuffer();
-		const once = runs({ create: () => createCompact(async () => numbers), reach: REACH, times: TIMES, pixels: 1e6 }, smooth);
-		return async (rgba, w, h, times = 2) => shrink(await once(rgba, w, h), TIMES * w, TIMES * h, times * w, times * h);
+		const once = runs(realEsrgan({ load: async () => numbers, pixels: 1e6 }), smooth);
+		return async (rgba, w, h, times = 2) => shrink(await once(rgba, w, h), 4 * w, 4 * h, times * w, times * h);
 	},
 	async Fast(smooth) {
 	const once = runs(undefined, smooth);
@@ -187,7 +185,10 @@ window.closeness = async (double, { rgba, w, h }) => {
 window.ready = true;
 `;
 
-const SUPER = resolve(import.meta.dirname, "../apps/game/networks/real-esrgan-general-x4v3.bin");
+const SUPER = resolve(
+	import.meta.dirname,
+	"../packages/upscalers/networks/real-esrgan-general-x4v3.bin",
+);
 const toBase64 = (bytes) => Buffer.from(bytes).toString("base64");
 
 /** Runs in the page: all pictures but windows on one sheet, cut to what they show, two or three groups across. */

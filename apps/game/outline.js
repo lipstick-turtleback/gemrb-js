@@ -1,7 +1,7 @@
 // Dark lines around silhouettes, for renderers that cannot make them on the graphics card (outline-card.js) and for the
 // preparation's own pictures.
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { enlarge } from "./enlarge.js";
+import { enlarge } from "@gemrb-js/upscalers";
 
 /** Doubled pixels from the edge to where a line has ended. */
 export const reach = (line) => Math.ceil(line.middle + line.width / 2 + line.soft) + 1;

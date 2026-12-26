@@ -1,14 +1,15 @@
 // The larger network: its numbers, its shader, and many pictures drawn as one.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
-import { readOnnx } from "../../tools/pack-network.mjs";
-import { createCompact, createSheet, fromHalf, layerSource, layersOf } from "./compact-network.js";
-import { createDoubler } from "./doubler.js";
+import { createUpscaler, realEsrgan } from "@gemrb-js/upscalers";
+import { fromHalf } from "@gemrb-js/upscalers/half-float";
+import { layerSource, layersOf } from "../src/real-esrgan.js";
+import { createSheet, gatherOnSheets } from "../src/sheets.js";
+import { readOnnx } from "../tools/pack-network.mjs";
 
-const FILE = join(import.meta.dirname, "networks", "real-esrgan-general-x4v3.bin");
+const FILE = new URL("../networks/real-esrgan-general-x4v3.bin", import.meta.url);
 
 test("half floats are read by hand", () => {
 	const half = Uint16Array.of(0x3c00, 0xc000, 0x3555, 1, 0x0400, 0, 0x7bff);
@@ -96,21 +97,22 @@ function runner() {
 test("small pictures wait a moment and are drawn as one, and each gets its own part", async () => {
 	const made = runner();
 	let clock = 0;
-	const compact = createCompact(async () => new ArrayBuffer(0), {
-		create: () => made,
-		now: () => clock,
-	});
-	assert.equal(compact.ready(), false, "its numbers are on their way");
+	const sheets = gatherOnSheets(
+		async () => made,
+		4,
+		() => clock,
+	);
+	assert.equal(sheets.ready(), false, "its numbers are on their way");
 	await new Promise((done) => setTimeout(done));
-	assert.equal(compact.ready(), true);
+	assert.equal(sheets.ready(), true);
 	const red = (w, h, from) =>
 		Uint8Array.from({ length: w * h * 4 }, (_, i) => (i % 4 ? 0 : from + (i >> 2)));
-	const jobs = [compact.begin(red(3, 2, 10), 3, 2), compact.begin(red(2, 4, 50), 2, 4)];
+	const jobs = [sheets.begin(red(3, 2, 10), 3, 2), sheets.begin(red(2, 4, 50), 2, 4)];
 	assert.equal(jobs[0].waiting, true);
 	clock = 9;
 	assert.equal(jobs[0].waiting, false);
 	jobs[0].step();
-	const later = compact.begin(red(1, 1, 90), 1, 1);
+	const later = sheets.begin(red(1, 1, 90), 1, 1);
 	clock = 99;
 	assert.equal(later.waiting, true, "one sheet at a time");
 	jobs[1].step();
@@ -129,9 +131,9 @@ test("small pictures wait a moment and are drawn as one, and each gets its own p
 });
 
 test("numbers that do not come are said, not waited for", async () => {
-	const compact = createCompact(() => Promise.reject(new Error("404")));
+	const sheets = realEsrgan({ load: () => Promise.reject(new Error("404")) }).create();
 	await new Promise((done) => setTimeout(done));
-	assert.throws(() => compact.ready(), /404/);
+	assert.throws(() => sheets.ready(), /404/);
 });
 
 test("the packing tool reads the numbers and the steps of an ONNX file", () => {
@@ -160,18 +162,17 @@ test("the packing tool reads the numbers and the steps of an ONNX file", () => {
 
 test("a picture with its colors on one sheet and its opacity on the next is finished", async () => {
 	const made = runner();
-	const compact = createCompact(async () => new ArrayBuffer(0), { create: () => made });
+	const sheets = gatherOnSheets(async () => made, 4);
 	await new Promise((done) => setTimeout(done));
 	const clock = { picture: 0 };
-	const double = createDoubler(assert.fail, clock, {
-		create: () => compact,
-		reach: 1,
-		times: 4,
-		pixels: 1e6,
+	const { start } = createUpscaler({
+		network: { create: () => sheets, reach: 1, times: 4, pixels: 1e6 },
+		clock,
+		log: assert.fail,
 	});
 	const [w, h] = [400, 300]; // more than a sheet takes
 	const art = new Uint8Array(w * h * 4).fill(100);
-	const finish = double(art, w, h);
+	const finish = start(art, w, h);
 	let out = null;
 	for (; clock.picture < 200 && !out; clock.picture++) {
 		out = finish();

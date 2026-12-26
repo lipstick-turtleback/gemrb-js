@@ -1,6 +1,6 @@
-// Pictures at twice the size by the xBR rules, which need no graphics card (owner request 2026-12-23;
-// docs/engine/mechanics/presentation/rendering.md § Outlines and glow).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Pictures at twice the size by the xBR rules (Hyllian, 2011), which need no graphics card. Written anew from the
+// published rules, with none of the usual code.
+// SPDX-License-Identifier: MIT
 
 const PAD = 2;
 let room = 0;
@@ -53,7 +53,7 @@ const placeOf = (o, w, h, W) => {
 	return (Math.min(h - 1, Math.max(0, ((o / W) | 0) - PAD)) * w + x) * 4;
 };
 
-/** Lay `share` of the colour `from` over the pixel `at` of `out`, each by what it covers. */
+/** Lay `share` of the color `from` over the pixel `at` of `out`, each by what it covers. */
 function mix(out, at, rgba, from, share) {
 	const a = from < 0 ? 0 : rgba[from + 3] * share;
 	const b = out[at + 3] * (1 - share);
@@ -90,8 +90,8 @@ function shade(out, at, rgba, [w, h, W], e, f, g, i) {
 
 /**
  * A picture at twice its size by the xBR rules (Hyllian, 2011): where the pixels around a corner
- * form a slope, the corner takes the colour from across it, more or less by how steep it is.
- * Transparency counts as a colour, so the outline follows the same rules. Between colours that are
+ * form a slope, the corner takes the color from across it, more or less by how steep it is.
+ * Transparency counts as a colour, so the outline follows the same rules. Between colors that are
  * alike there is no edge to follow, only shading to continue.
  * @param {Uint8Array} rgba clear pixels are all zero
  */

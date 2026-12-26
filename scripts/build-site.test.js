@@ -14,7 +14,8 @@ import {
 	siteWorker,
 } from "./build-web.mjs";
 
-const GAME = join(import.meta.dirname, "..", "apps", "game");
+const ROOT = join(import.meta.dirname, "..");
+const GAME = join(ROOT, "apps", "game");
 const read = (file) => readFileSync(join(GAME, file), "utf8");
 
 test("the site holds what its page and styles refer to", () => {
@@ -27,9 +28,10 @@ test("the site holds what its page and styles refer to", () => {
 	].map((m) => m[1]);
 	assert.ok(refs.length >= 4, "the references were found");
 	assert.deepEqual(new Set(refs), new Set([...SITE_FILES.slice(1), "dist/main.js"]));
-	for (const file of [...SITE_FILES, ...SITE_EXTRAS]) assert.ok(existsSync(join(GAME, file)), file);
+	for (const file of SITE_FILES) assert.ok(existsSync(join(GAME, file)), file);
+	for (const file of SITE_EXTRAS.values()) assert.ok(existsSync(join(ROOT, file)), file);
 	// the worker asks for exactly these networks, and only when it needs them
-	const networks = SITE_EXTRAS.filter((file) => file.endsWith(".bin"));
+	const networks = [...SITE_EXTRAS.keys()].filter((file) => file.endsWith(".bin"));
 	const asked = [...read("scale-worker.js").matchAll(/loadNumbers\("([^"]+)"\)/g)];
 	assert.deepEqual(asked.map(([, name]) => `networks/${name}.bin`).sort(), networks.sort());
 	for (const network of networks) assert.ok(!siteWorker(() => "").includes(network));

@@ -2,10 +2,10 @@
 // rendering.md § Soft shadows). They are a part of the pictures: black, solid or half transparent, with stepped edges.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { PixelFormat, Region } from "@gemrb-js/engine";
+import { shrink } from "@gemrb-js/upscalers";
 import { toRGBA } from "./fine-frames.js";
 import { createFrameBudget } from "./frame-budget.js";
 import { createPicturePool } from "./picture-cache.js";
-import { shrink } from "./window-scale.js";
 
 /** Red, green and blue together: the shadow is black, or nearly. */
 const BLACK = 30;

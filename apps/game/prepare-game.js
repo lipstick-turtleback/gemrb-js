@@ -51,7 +51,7 @@ export const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
 const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */
 const POOL_BYTES = 32_000_000;
-/** With the slower network: enough for two sheets (compact-network.js), one under way and one that fills. */
+/** With the slower network: enough for two sheets (sheets.js of the upscalers), one under way and one that fills. */
 const SUPER_AT_ONCE = { pictures: 64, pixels: 100_000 };
 /** Workers that look for the shadows of icons, at most: one takes about 20 ms for each of 1,900. */
 const FINDERS = 4;
