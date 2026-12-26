@@ -11,6 +11,7 @@ import { ControlAction } from "../src/core/GUI/Control.js";
 import {
 	EventFlags,
 	getAudioPlayback,
+	getAudioSettings,
 	getEventFlag,
 	getStrrefHandle,
 	setAudioPlayback,
@@ -282,6 +283,7 @@ test("PST scrolls refresh actions on success, consume only on attempted learning
 	});
 	const tlk = new TLKImporter({
 		getEntry: (ref) => ({ text: "s" + ref, flags: 3, soundRef: "V" + ref }),
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 	});
 	for (const [result, ref] of [
 		[LSR_OK, 35652],

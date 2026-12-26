@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 226        | 44    |
+| core    | 132        | 132    | 0      | 227        | 45    |
 | plugins | 70         | 70     | 0      | 89         | 7     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -69,6 +69,7 @@ _None._
 - `core/VarFile.js`
 - `core/Video/AreaView.js`
 - `core/Video/RgbaSurface.js`
+- `core/Video/VideoDriver.js`
 
 ## Plugins — missed GemRB .cpp
 

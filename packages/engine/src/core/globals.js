@@ -312,6 +312,55 @@ export function countBits(i, width = 32) {
 	return c;
 }
 
+// Four that upstream declares elsewhere. They live here because the readers of game files need them, and their own modules
+// (Core, GameData, Spellbook) are part of the running engine, which the readers must not load. Those modules offer them as before.
+
+/** ScriptableType (Scriptable.h:106–114). */
+export const ScriptableType = Object.freeze({
+	ST_ACTOR: 0,
+	ST_PROXIMITY: 1,
+	ST_TRIGGER: 2,
+	ST_TRAVEL: 3,
+	ST_DOOR: 4,
+	ST_CONTAINER: 5,
+	ST_AREA: 6,
+	ST_GLOBAL: 7,
+	ST_ANY: 8,
+});
+
+/** SpecialSpell flags (GameData.h:50–59). */
+export const SpecialSpell = Object.freeze({
+	Identify: 1,
+	Silence: 2,
+	Surge: 4,
+	Rest: 8,
+	HealAll: 16,
+	AreaTarget: 32,
+	DeadTarget: 64,
+	NoClone: 128,
+});
+
+// ieSpellType — "Keep these synchronized with GUIDefines.py" (Spellbook.h:48–54).
+export const IE_SPELL_TYPE_PRIEST = 0;
+export const IE_SPELL_TYPE_WIZARD = 1;
+export const IE_SPELL_TYPE_INNATE = 2;
+export const IE_SPELL_TYPE_SONG = 3; // not in spellbook
+export const NUM_SPELLTYPES = 3; // Spellbook.h:56
+
+/**
+ * Feet2Pixels (Core.cpp:175–181) — the BG2 iso ellipse: 16 px/foot horizontal,
+ * 12 vertical; radius at angle = sqrt(1/(cos²/16² + sin²/12²)) × feet.
+ * Float32 at each C++ float step (std::sin/cos/pow/sqrt on float_t).
+ * The Kjeron range notes (Core.cpp:148–173) are the law behind the constants:
+ * visual/script range 448h/336v = 28 feet; casting range 1 foot per unit.
+ */
+export function feet2Pixels(feet, angle) {
+	const sin2 = Math.fround(Math.fround(Math.fround(Math.sin(angle)) / 12) ** 2);
+	const cos2 = Math.fround(Math.fround(Math.fround(Math.cos(angle)) / 16) ** 2);
+	const r = Math.fround(Math.sqrt(Math.fround(1 / Math.fround(cos2 + sin2))));
+	return Math.fround(r * feet);
+}
+
 // Interface::GameFeatures (Interface.h:306) and its accessors (Interface.cpp:1387–1400).
 // Structural deviation (UE-UA-5, decisions.md Round 81): the bits live here beside GFFlags,
 // not in Interface.js, so the low-level modules Interface.js's own import graph loads

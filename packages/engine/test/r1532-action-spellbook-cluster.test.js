@@ -92,7 +92,7 @@ test("r1532: RemoveSpell type law — 2 removes from book+memorization, 1 memori
 	);
 
 	// no resref → int0 is the spell NUMBER (type*1000+id; types SPIT/SPPR/SPWI/SPIN/SPCL,
-	// Spell.js:90), type in int1: 2101 → SPWI101, type 2 → book+memorization remove
+	// Spell.js:94), type in int1: 2101 → SPWI101, type 2 → book+memorization remove
 	h.removespell(
 		actor,
 		act({ int0Parameter: 2101, int1Parameter: 2 }),

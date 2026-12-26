@@ -171,10 +171,10 @@ const REPAIRED = [
 		"core/Spellbook.h",
 		48,
 		"Keep these synchronized with GUIDefines.py",
-		"core/Spellbook.js",
+		"core/globals.js",
 		"Spellbook.h:48–54",
 	],
-	["S4-01", "core/Spellbook.h", 56, "NUM_SPELLTYPES 3", "core/Spellbook.js", "Spellbook.h:56"],
+	["S4-01", "core/Spellbook.h", 56, "NUM_SPELLTYPES 3", "core/globals.js", "Spellbook.h:56"],
 	[
 		"S4-01",
 		"core/Spellbook.h",

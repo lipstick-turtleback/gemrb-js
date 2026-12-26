@@ -187,7 +187,7 @@ export const CFGCache = {
 	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
 	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
 	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
-	// boot assembly calls per boot (boot.js:3557) — a second game type in the same process
+	// boot assembly calls per boot (boot.js:3558) — a second game type in the same process
 	// re-derives the tables instead of reusing the first game's. The field stays for upstream
 	// parity of the struct; nothing gates on it.
 	currentGameType: null,
@@ -724,7 +724,7 @@ const avPrefix = [];
 
 /** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2247–2270).
  * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
- * `core->TranslateStat` (`GameData.js:254`). */
+ * `core->TranslateStat` (`GameData.js:244`). */
 export function applyAvatarTables(tm, loadTable, translateStat) {
 	avBase = 0;
 	avPrefix.length = 0;

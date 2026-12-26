@@ -168,9 +168,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2705` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2706` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2673`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2674`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3444–3450`) is pinned by
@@ -343,7 +343,7 @@ inverted sheet too, growth rebuilding the sheet).
 - **video is a method parameter** (`print(rgn, string, alignment, colors,
 video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   `BlitSpriteRegion` — keeps the engine platform-free (rule 4); the caller
-  passes its Video (`Video.blitSpriteRegion`, `core/Video/Video.js:540–543`, the
+  passes its Video (`Video.blitSpriteRegion`, `core/Video/Video.js:529–532`, the
   ported `BlitSprite` signature, which subtracts `spr.Frame.x/y` from dst —
   hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor

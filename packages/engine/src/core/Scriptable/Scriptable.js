@@ -374,7 +374,7 @@ export class Scriptable {
 				if (time === undefined) {
 					// Rule 12: a silent 0 makes `TimerActive` true forever and `TimerExpired` never
 					// fire, so a hand-built Scriptable would look like a broken script (round-48
-					// GT48-2). The live boot always supplies one of the two (boot.js:5467,
+					// GT48-2). The live boot always supplies one of the two (boot.js:5468,
 					// AREImporter.js:241), so this line is the diagnostic for a missing seam.
 					if (!gameTimeFallbackWarned) {
 						gameTimeFallbackWarned = true;
@@ -645,7 +645,7 @@ export class Scriptable {
 			// Scriptable.cpp:337 narrows with `game->ControlStatus` and has no missing-game arm;
 			// the port's `game` is an injected seam, so a host that never installs it would run
 			// all eight slots for an in-party actor (measured 96 slot evaluations against the
-			// oracle's 12). Boot installs it (boot.js:3264/3369/3829), so this is a fail-open
+			// oracle's 12). Boot installs it (boot.js:3265/3369/3829), so this is a fail-open
 			// seam, not a live defect — and rule 12 wants it named rather than silent
 			// (AI23-F2). Logged once per actor: executeScript runs every tick.
 			if (this.InParty && !game && !this.loggedMissingGameSeam) {

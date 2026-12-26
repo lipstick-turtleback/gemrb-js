@@ -1,8 +1,8 @@
 // Wave 17 W17-S4-05 — `core->Time.defaultTicksPerSec` is a VALUE, not a call.
 //
 // Ten handler sites in the PST/IWD opcode plugins read it as a function while boot
-// supplied the number 15 (boot.js:2971, :3084, :5068 — `timeStruct.defaultTicksPerSec`,
-// Core.js:230). With the real builder ctx, convertTiming, Overlay and AreaEffect threw
+// supplied the number 15 (boot.js:2972, :3084, :5068 — `timeStruct.defaultTicksPerSec`,
+// Core.js:205). With the real builder ctx, convertTiming, Overlay and AreaEffect threw
 // `TypeError: ctx.defaultTicksPerSec is not a function`, and EffectQueue.applyEffect has
 // no try/catch (EffectQueue.js:1262), so a PST Overlay effect took the whole apply down.
 // The unit pins hid it by supplying `() => 15` themselves (batch57-pstopcodes.test.js:342,

@@ -14,8 +14,7 @@
 
 import { FX_TARGET } from "../../core/Effect.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { SpecialSpell } from "../../core/GameData.js";
-import { GFFlags } from "../../core/globals.js";
+import { GFFlags, SpecialSpell } from "../../core/globals.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -118,7 +117,7 @@ export function importSpell(parsed, gameData = null, options = {}) {
 	spl.PrimaryType = parsed.primaryType;
 	spl.SecondaryType = parsed.secondaryType;
 	// SPLImporter.cpp:136–152 — the simplified-duration pair: V2.0 reads the two bytes after
-	// the casting-feature count, V1 with SF_SIMPLIFIED_DURATION (0x40, Spell.js:45) reuses
+	// the casting-feature count, V1 with SF_SIMPLIFIED_DURATION (0x40, Spell.js:49) reuses
 	// unknown2/unknown3's low bytes (GemRB's stand-in for PST projectiles), else zero.
 	if (parsed.version === 20) {
 		spl.TimePerLevel = parsed.timePerLevel ?? 0;

@@ -130,16 +130,16 @@ open by design and one is gated:
 
 | #   | Divergence                                                                                                     | Status today                                                                                                                                 |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2918`); `r2282-dev-start.test.js`                    |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9055–9058`), and `clearNextScript` survives only for headless drivers (D5)   |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8769`) |
+| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2919`); `r2282-dev-start.test.js`                    |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9057–9060`), and `clearNextScript` survives only for headless drivers (D5)   |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8771`) |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9049` (`clearNextScript`, "hosts use armDevStart")                                                             |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9061`)                                           |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9051` (`clearNextScript`, "hosts use armDevStart")                                                             |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9063`)                                           |
 
 The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
-(`boot.js:8485`) refuses a session that already holds a game — "Save loading requires a fresh game"
-(`boot.js:8489–8490`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
+(`boot.js:8487`) refuses a session that already holds a game — "Save loading requires a fresh game"
+(`boot.js:8491–8492`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
 the flag pump drops the queued follow-up actions (`Interface.js:4061–4062`). In GemRB, `LoadGame` swaps the
 running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —

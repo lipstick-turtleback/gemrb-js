@@ -862,7 +862,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	};
 	const svc = {
 		gs: eng.guiScript,
-		// guiScriptSvc's getImage (boot.js:6269): MOS first, then the ImageMgr formats — the
+		// guiScriptSvc's getImage (boot.js:6271): MOS first, then the ImageMgr formats — the
 		// lookup SpriteFromPy uses for Button_SetPicture's resrefs.
 		getImage: (ref) =>
 			eng.cache.peekMosSprite(ref) ?? eng.cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,

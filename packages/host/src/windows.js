@@ -211,7 +211,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).
 		createTooltip: () => eng.createTooltip?.() ?? null,
 		// WindowManager::HotKey (WindowManager.cpp:318,323) — the video driver owns
-		// the fullscreen and input-grab toggles (Video.js:270,308).
+		// the fullscreen and input-grab toggles (Video.js:259,308).
 		toggleFullscreenMode: () => eng.video?.toggleFullscreenMode?.() ?? false,
 		toggleGrabInput: () => eng.video?.toggleGrabInput?.() ?? false,
 		// View::OnControllerButtonDown START → core->TogglePause() (View.cpp:854–857);

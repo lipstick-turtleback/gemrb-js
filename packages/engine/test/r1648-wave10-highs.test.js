@@ -15,6 +15,8 @@ import { setupHP } from "../src/core/CharGen.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import {
+	getAudioPlayback,
+	getAudioSettings,
 	getStrrefHandle,
 	setAudioPlayback,
 	setAudioSettings,
@@ -206,6 +208,7 @@ test("r1648 W10-SVC-1: no TLK at all is an ERROR (Interface.cpp:510–512 throws
 function tlkImporterWith(entry) {
 	return new TLKImporter({
 		getEntry: (ref) => (ref === 7 ? entry : null),
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 		getTokenDictionary: () => new Map(),
 	});
 }

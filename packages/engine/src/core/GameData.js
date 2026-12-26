@@ -35,7 +35,7 @@ import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
-import { GFFlags, strtounsigned, validUnsignedNumber } from "./globals.js";
+import { GFFlags, SpecialSpell, strtounsigned, validUnsignedNumber } from "./globals.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 
 /**
@@ -97,17 +97,7 @@ export const WSB = Object.freeze({
 	CriticalRoll: 7,
 	count: 8,
 });
-/** SpecialSpell flags (GameData.h:50–59). */
-export const SpecialSpell = Object.freeze({
-	Identify: 1,
-	Silence: 2,
-	Surge: 4,
-	Rest: 8,
-	HealAll: 16,
-	AreaTarget: 32,
-	DeadTarget: 64,
-	NoClone: 128,
-});
+export { SpecialSpell };
 
 const STYLE_NAMES = ["", "TWOHANDED", "SINGLEWEAPON", "SWORDANDSHIELD", "TWOWEAPON"];
 const BONUS_NAMES = [

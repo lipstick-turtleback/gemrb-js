@@ -15,7 +15,6 @@
 import { SFXChannel } from "../../core/Audio/AudioSettings.js";
 import { AudioPlaybackConfig } from "../../core/Audio/PlaybackConfig.js";
 import { BinaryFormatError } from "./../../core/errors.js";
-import { getAudioPlayback, getAudioSettings, setStrrefHandle } from "../../core/Interface.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -183,7 +182,8 @@ function findToken(tokens, name) {
  * synchronous `Tlk` above); the game state the tokens read is injected:
  *   loadTable, hasFeature, getSpeaker (dialoghandler->GetSpeaker), getGame,
  *   getFirstSelectedActor, getDictionary, getTokenDictionary, getCalendar, dayParts.
- * The string-sound playback remains a host audio seam.
+ * `audio` stands for what upstream asks `core` for when a string has a sound: getAudioSettings, getAudioPlayback and
+ * setStrrefHandle of Interface.js. Without it a string is only read.
  */
 export class TLKImporter {
 	constructor(services = {}) {
@@ -504,16 +504,18 @@ export class TLKImporter {
 		// one-shot handle is stored so PlayMovie can stop it
 		// (Interface.cpp:2133–2138). r1648 W10-PLG-1: this branch was missing,
 		// so every string-attached sound was silent.
-		if (type & TLK_FLAG_SOUND && flags & SF.SOUND && soundRef) {
+		const { audio } = this.services;
+		if (type & TLK_FLAG_SOUND && flags & SF.SOUND && soundRef && audio) {
 			const channel = soundRef.startsWith("ERROR") ? SFXChannel.NARRATOR : SFXChannel.DIALOG;
-			const config = getAudioSettings()?.configPresetDialog?.(channel) ?? new AudioPlaybackConfig();
-			const playback = getAudioPlayback();
+			const config =
+				audio.getAudioSettings()?.configPresetDialog?.(channel) ?? new AudioPlaybackConfig();
+			const playback = audio.getAudioPlayback();
 			if (flags & SF.SPEECH) {
 				// :405–412 — interrupt = (flags & ALLOW_ZERO) == 0
 				playback?.playSpeech?.(soundRef, config, (flags & SF.ALLOW_ZERO) === 0);
-				setStrrefHandle(null);
+				audio.setStrrefHandle(null);
 			} else {
-				setStrrefHandle(playback?.play?.(soundRef, config) ?? null); // :414
+				audio.setStrrefHandle(playback?.play?.(soundRef, config) ?? null); // :414
 			}
 		}
 		if (flags & SF.STRREFON) string = `${ref}: ${string}`;

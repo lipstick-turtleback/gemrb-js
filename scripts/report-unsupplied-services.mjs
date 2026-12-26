@@ -100,7 +100,7 @@ export function stripComments(text) {
  * Every `services.<name>` read, in every spelling the tree uses: `services.x`, `services?.x`,
  * `this.services.x`, `this.services?.x` (and the `game.services.x` bag, which matches on its
  * `services.` tail) plus the literal-key bracket form `services["x"]` the dot pattern cannot see.
- * A *dynamic* key (`this.services[name]`, Video.js:165) is not resolvable statically and is not
+ * A *dynamic* key (`this.services[name]`, Video.js:154) is not resolvable statically and is not
  * reported. Returns `[{ name, line }]`, 1-based lines.
  * @param {string} code comment-stripped source
  */

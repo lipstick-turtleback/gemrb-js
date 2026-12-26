@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SFXChannel } from "@gemrb-js/engine/core/Audio/AudioSettings.js";
 import {
+	getAudioPlayback,
+	getAudioSettings,
 	getStrrefHandle,
 	setAudioPlayback,
 	setAudioSettings,
@@ -126,12 +128,15 @@ test("audio obeys row flag 2, SOUND, ERROR naming, SPEECH and the stored handle"
 		playSpeech: (sound, config, interrupt) =>
 			calls.push(["speech", sound, config.channel, interrupt]),
 	});
-	const tlk = importer([
-		{ text: "zero", flags: 1 },
-		{ text: "voiced", flags: 1 | 2, soundRef: "ERROR01" },
-		{ text: "plain", flags: 1 | 2, soundRef: "GORION1" },
-		{ text: "silent", flags: 1, soundRef: "GORION1" },
-	]);
+	const tlk = importer(
+		[
+			{ text: "zero", flags: 1 },
+			{ text: "voiced", flags: 1 | 2, soundRef: "ERROR01" },
+			{ text: "plain", flags: 1 | 2, soundRef: "GORION1" },
+			{ text: "silent", flags: 1, soundRef: "GORION1" },
+		],
+		{ audio: { getAudioPlayback, getAudioSettings, setStrrefHandle } },
+	);
 	setStrrefHandle(null);
 	assert.equal(tlk.getString(3, F.SOUND), "silent", "row flag 2 clear");
 	assert.equal(tlk.getString(1, F.STRREFON), "1: voiced", "SOUND not requested");

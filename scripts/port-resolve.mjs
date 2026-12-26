@@ -83,7 +83,7 @@ export const FOLDED = {
 	"core/Interface.cpp:LoadGame":
 		"boot.js + SaveGameAREExtractor: the whole load path is the boot sequence — the two LoadProgress marks, the ARE extractor, the GAM/WMP importers and the ambient reset (Interface.cpp:2507–2621); the SAV/ARE extraction law lives in core/SaveGameAREExtractor.js",
 	"core/Interface.cpp:AbilityTables":
-		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:690, Interface.cpp:88–137)",
+		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:680, Interface.cpp:88–137)",
 	"core/Interface.cpp:GetGUIScriptEngine":
 		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1685, rule 14)",
 	"core/Interface.cpp:Main":

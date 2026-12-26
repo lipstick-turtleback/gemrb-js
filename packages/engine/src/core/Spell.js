@@ -22,11 +22,16 @@
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
-import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { makeDefaultEffectQueue } from "./EffectQueueFactory.js";
 import { angleFromPoints } from "./Geometry.js";
-import { GFFlags, strtounsigned } from "./globals.js";
+import {
+	feet2Pixels,
+	GFFlags,
+	IE_SPELL_TYPE_SONG,
+	ScriptableType,
+	strtounsigned,
+} from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -35,7 +40,6 @@ import { log as Log } from "./Logging/Logging.js";
 let presetTargetWarned = false;
 
 import { Point } from "./Region.js";
-import { IE_SPELL_TYPE_SONG } from "./Spellbook.js"; // Spellbook.h:53
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
 // colliding with Effect.js's SF save-flag registry (upstream uses SF_ for both).

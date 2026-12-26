@@ -259,6 +259,7 @@ import {
 	setSaveGameIterator,
 	setScrollCursorBam,
 	setSpellCore,
+	setStrrefHandle,
 	setTimerClock,
 	setTooltipBackground,
 	setTooltipFontResRef,
@@ -3903,7 +3904,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3700), so the seam resolves through the same
+		// is built after this factory (boot.js:3701), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -6243,6 +6244,7 @@ export async function bootEngine({
 		// which HasAltTLK() returns (:426–431); parseTlk has already read it in.
 		language: tlkLanguage(),
 		getEntry: tlkEntry,
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		hasFeature: hf,
@@ -9031,7 +9033,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2849`, `boot.js:3058`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2850`, `boot.js:3059`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

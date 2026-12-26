@@ -24,7 +24,7 @@ test("W15-06 clearing the cache directory resets the byte counter (Interface.cpp
 	assert.equal(cacheByteCount(), 8192, "two 4 KiB entries are counted");
 	assert.ok(cacheByteCount() < CACHE_BYTE_BUDGET);
 
-	cacheDirectory.clear(); // what bootEngine does on every reboot (boot.js:2118)
+	cacheDirectory.clear(); // what bootEngine does on every reboot (boot.js:2119)
 	assert.equal(cacheDirectory.size, 0);
 	assert.equal(
 		cacheByteCount(),

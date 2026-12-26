@@ -199,7 +199,7 @@ export class MVEPlayer extends MoviePlayer {
 	 * format's own probe does.
 	 *
 	 * @param {object|Uint8Array} stream a DataStream (read/seek), or a resource
-	 *   `{ name, bytes }` the plugin factory convention hands over (boot.js:1567)
+	 *   `{ name, bytes }` the plugin factory convention hands over (boot.js:1568)
 	 * @returns {boolean} true when the header and both setup chunks were read
 	 */
 	import(stream) {
@@ -798,7 +798,7 @@ export class MVEPlayer extends MoviePlayer {
 
 /**
  * Accept either a DataStream (upstream `Import(DataStream*)`) or the resource
- * record the plugin factory hands over (`{ name, bytes }`, boot.js:1567).
+ * record the plugin factory hands over (`{ name, bytes }`, boot.js:1568).
  *
  * @param {object|Uint8Array} stream
  * @returns {object|null} something with read/seek, or null (logged by the caller)

@@ -20,7 +20,7 @@ import { Color, ColorGreen } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
-import { VideoDriver } from "../../core/Video/Video.js";
+import { VideoDriver } from "../../core/Video/VideoDriver.js";
 
 // BMP decoder for game bitmaps (BI_RGB, 4/8/24/32 bpp).
 // Ported from GemRB plugins/BMPImporter/BMPImporter.cpp.
