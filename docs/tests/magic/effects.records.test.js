@@ -15,13 +15,13 @@ import {
 	needPrepare,
 	TimingType,
 	triggeredEffect,
-} from "../../../packages/engine/src/core/EffectQueue.js";
+} from "@gemrb-js/engine/core/EffectQueue.js";
 import {
 	CRE_EFFECT_V1_SIZE,
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
 	EFF_V2_FILE_SIZE,
-} from "../../../packages/engine/src/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
 
 const enc = new TextEncoder();
 const writeResRef = (view, bytes, at, text) => {

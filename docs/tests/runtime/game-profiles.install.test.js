@@ -8,18 +8,18 @@
 // Raw rows are the KEY header's resource count (offset 12, KEYImporter.cpp:107–110); the page
 // counts them "before filtering", so the count includes the empty sentinel row that the port's
 // table skips — the test asserts both numbers, which is exactly the one-row gap.
+
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { readEngineMode } from "@gemrb-js/engine/core/Resources/game-sources.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { readEngineMode } from "../../../packages/engine/src/core/Resources/game-sources.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { parseChitinKey } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
-const at = (dir) => fileURLToPath(new URL(dir, BLOBS));
+const at = (dir) => gameFolder(dir);
 const INSTALLS = [
 	["BG2 demo", "bg2-demo/game/"],
 	["BG:EE", "Baldur's Gate Enhanced Edition/"],

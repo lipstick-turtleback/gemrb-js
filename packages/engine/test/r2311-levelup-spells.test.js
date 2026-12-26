@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:458–498,603–701 — engine advancement through the same spell rules as Done.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
 	IE_SPELL_TYPE_PRIEST as priest,
@@ -20,9 +22,7 @@ for (const [install, flag] of [
 	}, async (t) => {
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

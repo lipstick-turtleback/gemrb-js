@@ -20,11 +20,11 @@ import {
 	moviePlayerTypeFor,
 	movieRefExtension,
 	registerMoviePlayerResource,
-} from "../../../packages/engine/src/core/MoviePlayer.js";
-import { MemoryStream } from "../../../packages/engine/src/core/Streams/MemoryStream.js";
-import { TypeID } from "../../../packages/engine/src/core/TypeID.js";
-import { BIKPlayer } from "../../../packages/engine/src/plugins/BIKPlayer/BIKPlayer.js";
-import { MVEPlayer } from "../../../packages/engine/src/plugins/MVEPlayer/MVEPlayer.js";
+} from "@gemrb-js/engine/core/MoviePlayer.js";
+import { MemoryStream } from "@gemrb-js/engine/core/Streams/MemoryStream.js";
+import { TypeID } from "@gemrb-js/engine/core/TypeID.js";
+import { BIKPlayer } from "@gemrb-js/engine/plugins/BIKPlayer/BIKPlayer.js";
+import { MVEPlayer } from "@gemrb-js/engine/plugins/MVEPlayer/MVEPlayer.js";
 
 /**
  * A `MoviePlayer` with an injected clock reading from `reads` in call order (an empty queue is

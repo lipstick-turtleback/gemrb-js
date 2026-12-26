@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
@@ -106,7 +107,7 @@ const REAL = {
 	pstee: "Planescape Torment Enhanced Edition",
 };
 for (const [type, folder] of Object.entries(REAL)) {
-	const path = decodeURIComponent(new URL(`../../../_blobs_/${folder}/`, import.meta.url).pathname);
+	const path = gameFolder(`${folder}/`);
 	test(`UE-UA-2: the real ${folder} install resolves to ${type} under auto`, {
 		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 	}, async () => {

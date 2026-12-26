@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:244–256, LUCommon.py:352–356, LUProfsSelection.py:176–241.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -9,6 +10,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -26,9 +28,7 @@ for (const [install, flag] of [
 	}, async (t) => {
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

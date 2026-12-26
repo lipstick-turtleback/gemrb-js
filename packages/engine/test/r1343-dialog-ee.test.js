@@ -5,6 +5,7 @@
 // and a clean DF_IN_DIALOG teardown. Mirrors boot-dialog.test.js (demo) with the EE
 // game folder.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -17,6 +18,7 @@ import {
 	Point,
 	ViewFlags,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { WindowPosition } from "../src/core/GUI/Window.js";
@@ -26,9 +28,7 @@ import { bindMessageWindow } from "../src/GUIScripts/MessageWindow.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 // rule-12 sweep: capture every ERROR line. Boot noise is filtered; the one
 // data-dependent line allowed is the Imoen10 DESTROYSELF on m05pcspy — the spy

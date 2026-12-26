@@ -6,7 +6,7 @@
 // and the PSTEE-2 `//` cut remain divergences.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const ids = (...lines) => parseIds(lines.join("\n"), "TEST");
 

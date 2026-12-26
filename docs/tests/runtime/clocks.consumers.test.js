@@ -10,8 +10,8 @@
 // not merely reading a consistent file.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TimeStruct } from "../../../packages/engine/src/core/Core.js";
-import { UNHARDCODED_BY_TYPE } from "../../../packages/engine/src/core/Resources/game-sources.js";
+import { TimeStruct } from "@gemrb-js/engine/core/Core.js";
+import { UNHARDCODED_BY_TYPE } from "@gemrb-js/engine/core/Resources/game-sources.js";
 import {
 	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
@@ -22,8 +22,8 @@ import {
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
-} from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
+} from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
 
 const PACKS = {
 	bg1: UNHARDCODED_BG1,

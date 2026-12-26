@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -27,6 +28,7 @@ import {
 	SFXChannel,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button, ButtonImage } from "../src/core/GUI/Button.js";
@@ -301,9 +303,7 @@ for (const [edition, install, env] of [
 	}, async () => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const logger = {
 			warning() {},
 			debug: (l, m) => console.warn("DBG D", l, m),
@@ -535,9 +535,7 @@ for (const [edition, install, env] of [
 		const { openFeedbackOptions } = await import("../src/GUIScripts/GUIOPT.js");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -602,9 +600,7 @@ for (const [edition, install, env] of [
 		const { CFGCache } = await import("../src/core/Scriptable/Actor.js");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -730,9 +726,7 @@ for (const [edition, install, env, isEE] of [
 		const { openVideoOptions } = await import("../src/GUIScripts/GUIOPT.js");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -821,9 +815,7 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	} = await import("../src/index.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning: (l, m) => console.warn("DBG W", l, m),
 		debug() {},

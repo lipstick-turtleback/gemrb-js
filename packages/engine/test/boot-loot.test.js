@@ -2,15 +2,17 @@
 // Boot loot-drop pins: a dying creature drops its droppable inventory + gold into
 // a ground pile (Actor.CheckOnDeath → DropItem("",0) → Inventory.DropItemAtLocation
 // resref overload → Map.AddItemToLocation/GetPile, Actor.cpp:5808, Inventory.cpp:842).
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView, Point } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { consolidateLoot } from "../src/plugins/GUIScript/GUIScript.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 async function bootLootArena() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

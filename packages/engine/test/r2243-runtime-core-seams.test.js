@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // CHU-96: GameScript bodies that reach `core->` services — PlayMovie, GetAmbientManager,
 // GetWindowManager — read them through seams the engine actually fills.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
@@ -61,9 +63,7 @@ test("CHU-96: a booted runtime carries core->PlayMovie and the ambient manager",
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

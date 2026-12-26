@@ -5,8 +5,6 @@
 // CanDetectTrap overrides.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setAudioPlayback } from "../../../packages/engine/src/core/Interface.js";
-import { Door } from "../../../packages/engine/src/core/Scriptable/Door.js";
 import {
 	Container,
 	DOOR_DETECTABLE,
@@ -16,7 +14,9 @@ import {
 	ScriptableType,
 	TRAP,
 	TRIGGER,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { setAudioPlayback } from "@gemrb-js/engine/core/Interface.js";
+import { Door } from "@gemrb-js/engine/core/Scriptable/Door.js";
 
 // defsounds.h:26–28, as Highlightable's own copies (Highlightable.cpp:261–291)
 const DS_FOUNDSECRET = 10;

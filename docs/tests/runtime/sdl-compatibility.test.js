@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { createSDL } from "../../../packages/sdl/src/index.js";
+import { createSDL } from "@gemrb-js/sdl";
 import { makeSDLEvent } from "../../../packages/sdl/src/SDL_event_union.js";
 
 const DRIVER_DIRS = ["plugins/SDLVideo", "plugins/SDLAudio"];

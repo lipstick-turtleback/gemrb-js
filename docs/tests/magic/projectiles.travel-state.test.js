@@ -18,14 +18,7 @@
 // so `UpdateSound`/`StopSound` are no-ops and the test is about the state machine.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	EffectQueue,
-	PEF,
-	Projectile,
-	ProjectileState,
-	PSF,
-	PTF,
-} from "../../../packages/engine/src/index.js";
+import { EffectQueue, PEF, Projectile, ProjectileState, PSF, PTF } from "@gemrb-js/engine";
 
 /** A projectile with a silent sound seam and recorder hooks. */
 function scene(extra = {}) {

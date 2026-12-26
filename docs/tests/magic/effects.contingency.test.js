@@ -11,9 +11,6 @@
 //     guard (:6729–6732), party-only dictionary + EF_SEQUENCER + LastSpellOnMe (:6735–6742).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TRIGGER } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { OpcodeParams, PI } from "../../../packages/engine/src/includes/opcode_params.js";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
 import {
 	Effect,
 	FX_RESULT,
@@ -21,8 +18,11 @@ import {
 	IE,
 	OpcodeRegistry,
 	ScriptableType,
-} from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+} from "@gemrb-js/engine";
+import { TRIGGER } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { OpcodeParams, PI } from "@gemrb-js/engine/includes/opcode_params.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 const COND = OpcodeParams;
 

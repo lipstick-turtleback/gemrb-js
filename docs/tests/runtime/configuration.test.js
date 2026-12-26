@@ -9,11 +9,8 @@
 // constructed CD candidates (`core/InterfaceConfig.cpp:42–73,154–216,306–352`).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	loadFromDictionary,
-	loadFromStream,
-} from "../../../packages/engine/src/core/InterfaceConfig.js";
-import { StringMap } from "../../../packages/engine/src/core/Strings/StringMap.js";
+import { loadFromDictionary, loadFromStream } from "@gemrb-js/engine/core/InterfaceConfig.js";
+import { StringMap } from "@gemrb-js/engine/core/Strings/StringMap.js";
 
 function cfgOf(values) {
 	const map = new StringMap();

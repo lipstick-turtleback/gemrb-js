@@ -7,10 +7,12 @@
 // that name. r1650 W10-OPC-5 was exactly that (PSTOpcodes exported, never registered); this file
 // pins both halves: the counts, and the "body ported but never wrapped into a descriptor" class.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { FX_RESULT } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
@@ -51,9 +53,7 @@ test("every ported IWD handler body is wrapped into a descriptor", () => {
 	}
 });
 
-const EE = fileURLToPath(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("every effects.ids symbol in a real BG2:EE install resolves to a handler", {
 	skip: existsSync(EE) ? false : "no BG2:EE data",

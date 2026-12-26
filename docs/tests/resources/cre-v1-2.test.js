@@ -4,9 +4,9 @@
 // PST:EE's four "CRE V1.1" creatures read through it (EE-RES-1, NearInfinity CreResource.java).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UnsupportedFormatError } from "../../../packages/engine/src/core/errors.js";
-import { CREVersion } from "../../../packages/engine/src/core/versions.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { UnsupportedFormatError } from "@gemrb-js/engine/core/errors.js";
+import { CREVersion } from "@gemrb-js/engine/core/versions.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import {
 	CRE_V1_1_PSTEE,
 	CRE_V1_2,
@@ -16,7 +16,7 @@ import {
 	importCreature,
 	parseCre,
 	serializeCre,
-} from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
+} from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 
 /** A V1.2 file with a sentinel in every PST-only field, at IESDP cre_v1.2 offsets. */
 function buildV12(signature = CRE_V1_2, slots = 46) {

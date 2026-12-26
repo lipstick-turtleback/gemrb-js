@@ -8,12 +8,12 @@
 // WillDraw pushed that buffer last and it is the one being darkened.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
+import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { createSDL } from "@gemrb-js/sdl";
-import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { BufferFormat } from "../../../packages/engine/src/core/Video/Video.js";
-import { SDL20VideoDriver } from "../../../packages/engine/src/plugins/SDLVideo/SDL20Video.js";
 
 const SIZE = [40, 30];
 

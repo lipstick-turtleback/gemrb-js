@@ -7,26 +7,21 @@
 // Every expectation is a literal read at the page's offset; strides are checked
 // by independent arithmetic (17 pages of 16 B and 2 items of 20 B land exactly
 // on the next section's offset), never by replaying the codec's own formulas.
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseCre, serializeCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseCre,
-	serializeCre,
-} from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const IE_CRE_CLASS_ID = 0x3f1;
-const ROOT = "../../../_blobs_/bg2-demo/game/";
+const ROOT = gameFolder("bg2-demo/game/");
 
 /** The demo's own CRE row, read through the real KEY and BIF readers. */
 async function demoCreature(resRef) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(ROOT, import.meta.url)));
+	const fs = new NodeFilesystem(ROOT);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const row = [...key.resources.values()].find(

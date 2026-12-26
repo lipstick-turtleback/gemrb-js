@@ -6,20 +6,16 @@
 // AR0700 and the classic demo's AR0700. The byte-exact offsets themselves are
 // pinned on synthetic buffers in are-entities.test.js; this file only re-measures
 // them against real data, so it also catches a re-pack that renumbers doors.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const BG2 = { hasFeature: () => false };
 
@@ -65,9 +61,7 @@ async function readArea(fs, resRef) {
 test("stock BG2:EE: 423 AREAV1.0 areas confirm every documented stride that they exercise", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("Baldur's Gate II Enhanced Edition/"));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const groups = new Map();
@@ -166,9 +160,7 @@ test("stock BG2:EE: 423 AREAV1.0 areas confirm every documented stride that they
 test("stock BG2:EE AR0700: 10 doors, one locked LINKED door, and every linkedInfo joining an info point", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("Baldur's Gate II Enhanced Edition/"));
 	const e = await readArea(fs, "AR0700");
 	assert.deepEqual(
 		e.doors.map((d) => [d.longName, d.flags, d.hp, d.lockDifficulty]),
@@ -266,9 +258,7 @@ test("the shipped ar0100.are: one Swirldoor with the documented region, sounds a
 test("the BG2 demo's AR0700: 8 doors, one LOCKED|LINKED target at lock 60", {
 	skip: process.env.GRB_TEST_DATA !== "1" ? "set GRB_TEST_DATA=1 for the classic BG2 demo" : false,
 }, async () => {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/bg2-demo/game/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("bg2-demo/game/"));
 	const e = await readArea(fs, "AR0700");
 	assert.deepEqual(
 		e.doors.map((d) => [d.longName, d.flags, d.hp, d.lockDifficulty]),

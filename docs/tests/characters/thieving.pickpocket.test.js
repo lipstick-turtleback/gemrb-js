@@ -10,13 +10,13 @@
 // Engine: `core/GameScript/ActionLinks.js`, the `pickpockets` action.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { ASI } from "../../../packages/engine/src/core/Inventory.js";
-import { TRIGGER } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { ASI } from "@gemrb-js/engine/core/Inventory.js";
+import { TRIGGER } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
 
 const PICKPOCKETS = actionLinksBatch.find(([name]) => name === "pickpockets");
 assert.ok(PICKPOCKETS, "the pickpockets action is registered");

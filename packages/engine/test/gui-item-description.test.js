@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { BitOp } from "../src/core/globals.js";
 import {
 	closeCurrentStore,
@@ -668,9 +670,7 @@ for (const [install, flag] of [
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

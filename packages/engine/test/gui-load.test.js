@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { updateTimers } from "../src/core/Interface.js";
 import { createLogger, mainLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
@@ -485,9 +486,7 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

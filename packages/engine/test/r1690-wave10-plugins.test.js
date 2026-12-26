@@ -251,8 +251,8 @@ test("W10-PLG-13b: an IWD1 ZZ* weapon gains its hardcoded bonuses", () => {
 
 test("W10-PLG-20: a swallowed probe miss reports through the host log hook", async () => {
 	// r1690 W10-PLG-20 (rule 12): these catches used to be bare. A miss is still a failure.
-	const { WebFilesystem } = await import("../../platform-web/src/filesystem.js");
-	const { ImportedFilesystem } = await import("../../platform-web/src/cache-filesystem.js");
+	const { WebFilesystem } = await import("@gemrb-js/platform-web/filesystem");
+	const { ImportedFilesystem } = await import("@gemrb-js/platform-web/cache-filesystem");
 	const lines = [];
 	const root = {
 		async getFileHandle() {

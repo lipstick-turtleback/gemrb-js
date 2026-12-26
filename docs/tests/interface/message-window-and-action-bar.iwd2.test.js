@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindActionsWindow } from "../../../packages/engine/src/GUIScripts/ActionsWindow.js";
+import { bindActionsWindow } from "@gemrb-js/engine/GUIScripts/ActionsWindow.js";
 
 /** A CHU window just real enough for `bindActionsWindow`: it records every control id it is
  * asked for and answers with a no-op control whose snapshot fields a refresh reads

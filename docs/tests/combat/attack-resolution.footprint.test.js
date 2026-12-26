@@ -8,11 +8,11 @@
 // reach sibling uses.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { attackCore } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
-import { Point } from "../../../packages/engine/src/core/Geometry.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IF } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { attackCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { Point } from "@gemrb-js/engine/core/Geometry.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 const pos = (x, y) => new Point(x, y);
 const mapWith = () => ({ isVisibleLOS: () => true, getScriptRef: () => "AR0602" });

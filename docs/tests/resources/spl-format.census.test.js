@@ -5,19 +5,16 @@
 // casting-feature references and ability-feature references. It also pins the IWD:EE-only
 // target-0 ability references, the three casting-time words with a high half, and the two
 // level-breakpoint lists, all of which the page states as measured facts.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { parseSpl } from "../../../packages/engine/src/plugins/SPLImporter/SPLImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const INSTALLS = {
 	demo: "bg2-demo/game/",
 	bg: "Baldur's Gate Enhanced Edition/",
@@ -28,7 +25,7 @@ const missing = Object.entries(INSTALLS).filter(
 	([, dir]) =>
 		// the demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1)
 		(dir.startsWith("bg2-demo/") && process.env.GRB_TEST_DATA !== "1") ||
-		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+		!existsSync(gameFolder(`${dir}chitin.key`)),
 );
 
 // The gemrb BIF lookup takes the first file-table entry whose locator low 14 bits match
@@ -57,7 +54,7 @@ async function directory(fs, name) {
 }
 
 async function census(dir) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(dir, BLOBS)));
+	const fs = new NodeFilesystem(gameFolder(dir));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const byArchive = new Map();

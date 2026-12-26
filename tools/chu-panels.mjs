@@ -2,55 +2,55 @@
 // Additional BG2:EE openers for tools/chu-live.mjs. Use the same GUI script
 // entry points as the runtime. Only the test inputs and host effects live here.
 
-import { ControlAction } from "../packages/engine/src/core/GUI/Control.js";
-import { displayOverview } from "../packages/engine/src/GUIScripts/CharGenCommon.js";
-import * as exportFile from "../packages/engine/src/GUIScripts/ExportFile.js";
-import * as gender from "../packages/engine/src/GUIScripts/GUICG1.js";
-import * as classPage from "../packages/engine/src/GUIScripts/GUICG2.js";
-import * as alignment from "../packages/engine/src/GUIScripts/GUICG3.js";
-import * as abilities from "../packages/engine/src/GUIScripts/GUICG4.js";
-import * as namePage from "../packages/engine/src/GUIScripts/GUICG5.js";
-import * as skills from "../packages/engine/src/GUIScripts/GUICG6.js";
-import * as spells from "../packages/engine/src/GUIScripts/GUICG7.js";
-import * as race from "../packages/engine/src/GUIScripts/GUICG8.js";
-import * as profs from "../packages/engine/src/GUIScripts/GUICG9.js";
-import * as multiClass from "../packages/engine/src/GUIScripts/GUICG10.js";
-import { onLoad as colors } from "../packages/engine/src/GUIScripts/GUICG13.js";
-import * as racialEnemy from "../packages/engine/src/GUIScripts/GUICG15.js";
-import { onLoad as voice } from "../packages/engine/src/GUIScripts/GUICG19.js";
-import * as kitPage from "../packages/engine/src/GUIScripts/GUICG22.js";
-import * as biographyPage from "../packages/engine/src/GUIScripts/GUICG23.js";
-import * as importPage from "../packages/engine/src/GUIScripts/GUICG24.js";
-import { addUserEntry, openJournalWindow } from "../packages/engine/src/GUIScripts/GUIJRNL.js";
-import { openLoadWindow } from "../packages/engine/src/GUIScripts/GUILOAD.js";
+import { ControlAction } from "@gemrb-js/engine/core/GUI/Control.js";
+import { displayOverview } from "@gemrb-js/engine/GUIScripts/CharGenCommon.js";
+import * as exportFile from "@gemrb-js/engine/GUIScripts/ExportFile.js";
+import * as gender from "@gemrb-js/engine/GUIScripts/GUICG1.js";
+import * as classPage from "@gemrb-js/engine/GUIScripts/GUICG2.js";
+import * as alignment from "@gemrb-js/engine/GUIScripts/GUICG3.js";
+import * as abilities from "@gemrb-js/engine/GUIScripts/GUICG4.js";
+import * as namePage from "@gemrb-js/engine/GUIScripts/GUICG5.js";
+import * as skills from "@gemrb-js/engine/GUIScripts/GUICG6.js";
+import * as spells from "@gemrb-js/engine/GUIScripts/GUICG7.js";
+import * as race from "@gemrb-js/engine/GUIScripts/GUICG8.js";
+import * as profs from "@gemrb-js/engine/GUIScripts/GUICG9.js";
+import * as multiClass from "@gemrb-js/engine/GUIScripts/GUICG10.js";
+import { onLoad as colors } from "@gemrb-js/engine/GUIScripts/GUICG13.js";
+import * as racialEnemy from "@gemrb-js/engine/GUIScripts/GUICG15.js";
+import { onLoad as voice } from "@gemrb-js/engine/GUIScripts/GUICG19.js";
+import * as kitPage from "@gemrb-js/engine/GUIScripts/GUICG22.js";
+import * as biographyPage from "@gemrb-js/engine/GUIScripts/GUICG23.js";
+import * as importPage from "@gemrb-js/engine/GUIScripts/GUICG24.js";
+import { addUserEntry, openJournalWindow } from "@gemrb-js/engine/GUIScripts/GUIJRNL.js";
+import { openLoadWindow } from "@gemrb-js/engine/GUIScripts/GUILOAD.js";
 import {
 	addNoteWindow,
 	openMapWindow,
 	openTravelMapWindow,
-} from "../packages/engine/src/GUIScripts/GUIMA.js";
-import * as wizard from "../packages/engine/src/GUIScripts/GUIMG.js";
-import { onLoad as movies } from "../packages/engine/src/GUIScripts/GUIMOVIE.js";
-import * as opt from "../packages/engine/src/GUIScripts/GUIOPT.js";
-import * as extra from "../packages/engine/src/GUIScripts/GUIOPTExtra.js";
+} from "@gemrb-js/engine/GUIScripts/GUIMA.js";
+import * as wizard from "@gemrb-js/engine/GUIScripts/GUIMG.js";
+import { onLoad as movies } from "@gemrb-js/engine/GUIScripts/GUIMOVIE.js";
+import * as opt from "@gemrb-js/engine/GUIScripts/GUIOPT.js";
+import * as extra from "@gemrb-js/engine/GUIScripts/GUIOPTExtra.js";
 import {
 	onLoad as face,
 	openPortraitWindow,
-} from "../packages/engine/src/GUIScripts/GUIPortraitCommon.js";
-import * as priest from "../packages/engine/src/GUIScripts/GUIPR.js";
-import { openKitInfoWindow, openRecordsWindow } from "../packages/engine/src/GUIScripts/GUIREC.js";
-import * as detail from "../packages/engine/src/GUIScripts/GUIRECCommon.js";
-import { openSaveWindow } from "../packages/engine/src/GUIScripts/GUISAVE.js";
-import { DeathWindowEnd } from "../packages/engine/src/GUIScripts/GUIWORLD.js";
-import * as importFile from "../packages/engine/src/GUIScripts/ImportFile.js";
-import { readItemWindow } from "../packages/engine/src/GUIScripts/InventoryCommon.js";
-import { openHLAWindow } from "../packages/engine/src/GUIScripts/LUHLASelection.js";
-import { openPaperDollWindow } from "../packages/engine/src/GUIScripts/PaperDoll.js";
-import { openReformPartyWindow } from "../packages/engine/src/GUIScripts/PartyReform.js";
-import { runStartEE, onLoad as start } from "../packages/engine/src/GUIScripts/Start.js";
-import { onLoad as menu } from "../packages/engine/src/GUIScripts/Start2.js";
-import { onLoad as startOptions } from "../packages/engine/src/GUIScripts/StartOpt.js";
-import { startTextScreen } from "../packages/engine/src/GUIScripts/TextScreen.js";
-import { IE } from "../packages/engine/src/includes/ie_stats.js";
+} from "@gemrb-js/engine/GUIScripts/GUIPortraitCommon.js";
+import * as priest from "@gemrb-js/engine/GUIScripts/GUIPR.js";
+import { openKitInfoWindow, openRecordsWindow } from "@gemrb-js/engine/GUIScripts/GUIREC.js";
+import * as detail from "@gemrb-js/engine/GUIScripts/GUIRECCommon.js";
+import { openSaveWindow } from "@gemrb-js/engine/GUIScripts/GUISAVE.js";
+import { DeathWindowEnd } from "@gemrb-js/engine/GUIScripts/GUIWORLD.js";
+import * as importFile from "@gemrb-js/engine/GUIScripts/ImportFile.js";
+import { readItemWindow } from "@gemrb-js/engine/GUIScripts/InventoryCommon.js";
+import { openHLAWindow } from "@gemrb-js/engine/GUIScripts/LUHLASelection.js";
+import { openPaperDollWindow } from "@gemrb-js/engine/GUIScripts/PaperDoll.js";
+import { openReformPartyWindow } from "@gemrb-js/engine/GUIScripts/PartyReform.js";
+import { runStartEE, onLoad as start } from "@gemrb-js/engine/GUIScripts/Start.js";
+import { onLoad as menu } from "@gemrb-js/engine/GUIScripts/Start2.js";
+import { onLoad as startOptions } from "@gemrb-js/engine/GUIScripts/StartOpt.js";
+import { startTextScreen } from "@gemrb-js/engine/GUIScripts/TextScreen.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 export function extendedPanels({ pc, mage, cleric, sorcerer, thief, ranger }, select) {
 	const press = (win, id) => {

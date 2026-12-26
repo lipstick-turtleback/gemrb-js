@@ -11,16 +11,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import {
-	AnimationObjectType,
-	AreaMap,
-	selectObject,
-} from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color, ColorGreen } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Selectable } from "../../../packages/engine/src/core/Scriptable/Selectable.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { AnimationObjectType, AreaMap, selectObject } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color, ColorGreen } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Selectable } from "@gemrb-js/engine/core/Scriptable/Selectable.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 /** A drawable stand-in carrying only the fields SelectObject reads. */
 const drawable = (y, height = 0) => ({ Pos: new Point(0, y), getHeight: () => height });

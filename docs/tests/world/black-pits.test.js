@@ -4,12 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, ProtagonistMode } from "../../../packages/engine/src/core/Game.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import {
-	blackPitsStartArea,
-	inBlackPits,
-} from "../../../packages/engine/src/GUIScripts/GameCheck.js";
+import { Game, ProtagonistMode } from "@gemrb-js/engine/core/Game.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { blackPitsStartArea, inBlackPits } from "@gemrb-js/engine/GUIScripts/GameCheck.js";
 
 const startbp = new Table("2DA V1.0\n*\nVALUE\nSTART_AREA oh8000\n");
 const svcWith = ({ area = "", capture = 0, table = startbp } = {}) => ({

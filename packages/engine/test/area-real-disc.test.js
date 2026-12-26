@@ -6,11 +6,13 @@
 //
 // Strides and cross-section references on original-engine AREs are the one
 // thing the synthetic fixtures cannot prove, so they get a dedicated test.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url);
+const GAME = gameFolder("bg2-demo/game/");
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 for (const [name, counts] of [
@@ -23,8 +25,8 @@ for (const [name, counts] of [
 		const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
 		const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 
-		const { scheduler } = await createGameSources(new NodeFilesystem(GAME.pathname), {
-			gamePath: GAME.pathname,
+		const { scheduler } = await createGameSources(new NodeFilesystem(GAME), {
+			gamePath: GAME,
 		});
 		const bytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 		const are = parseAre({ name: `${name}.ARE`, bytes });

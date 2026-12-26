@@ -22,10 +22,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { OpcodeRegistry } from "../../../packages/engine/src/core/OpcodeRegistry.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const ROOT = new URL("../../../", import.meta.url);
 

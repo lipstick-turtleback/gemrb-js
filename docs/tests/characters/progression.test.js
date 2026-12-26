@@ -4,8 +4,8 @@
 // SetReputation's clamp (Game.cpp:1391–1406) and IncrementChapter (Game.cpp:1378–1388).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, SX } from "../../../packages/engine/src/core/Game.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { Game, SX } from "@gemrb-js/engine/core/Game.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** Only the seams these four methods read; the arithmetic itself is the real one. */
 function fixture(overrides = {}) {

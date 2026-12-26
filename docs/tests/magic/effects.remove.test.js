@@ -20,7 +20,7 @@ import {
 	FX_DURATION,
 	FX_RESULT,
 	MAX_TIMING_MODE,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 /** An effect in one timing mode, with the override resolving to an opcode no record uses. */
 function mode(timingMode, opcode = 0) {

@@ -11,7 +11,7 @@
 // point — the page used to name members that do not exist.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
 
 // strrefs.h, counted from `Scattered = 0`.
 const THIEVING = {

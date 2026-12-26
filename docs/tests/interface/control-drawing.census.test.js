@@ -11,25 +11,21 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { Button } from "../../../packages/engine/src/core/GUI/Button.js";
-import { ControlType } from "../../../packages/engine/src/core/GUI/Control.js";
-import { GameControl } from "../../../packages/engine/src/core/GUI/GameControl.js";
-import { Label } from "../../../packages/engine/src/core/GUI/Label.js";
-import { MapControl } from "../../../packages/engine/src/core/GUI/MapControl.js";
-import { Progressbar } from "../../../packages/engine/src/core/GUI/Progressbar.js";
-import { ScrollBar } from "../../../packages/engine/src/core/GUI/ScrollBar.js";
-import { Slider } from "../../../packages/engine/src/core/GUI/Slider.js";
-import { TextArea } from "../../../packages/engine/src/core/GUI/TextArea.js";
-import { TextEdit } from "../../../packages/engine/src/core/GUI/TextEdit.js";
-import { WorldMapControl } from "../../../packages/engine/src/core/GUI/WorldMapControl.js";
-import { MapDebugFlags } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region, Size } from "../../../packages/engine/src/core/Region.js";
-import {
-	ColorBlack,
-	ColorGreen,
-	ColorGreenDark,
-} from "../../../packages/engine/src/core/RGBAColor.js";
-import { CHU_CONTROL } from "../../../packages/engine/src/plugins/CHUImporter/CHUImporter.js";
+import { Button } from "@gemrb-js/engine/core/GUI/Button.js";
+import { ControlType } from "@gemrb-js/engine/core/GUI/Control.js";
+import { GameControl } from "@gemrb-js/engine/core/GUI/GameControl.js";
+import { Label } from "@gemrb-js/engine/core/GUI/Label.js";
+import { MapControl } from "@gemrb-js/engine/core/GUI/MapControl.js";
+import { Progressbar } from "@gemrb-js/engine/core/GUI/Progressbar.js";
+import { ScrollBar } from "@gemrb-js/engine/core/GUI/ScrollBar.js";
+import { Slider } from "@gemrb-js/engine/core/GUI/Slider.js";
+import { TextArea } from "@gemrb-js/engine/core/GUI/TextArea.js";
+import { TextEdit } from "@gemrb-js/engine/core/GUI/TextEdit.js";
+import { WorldMapControl } from "@gemrb-js/engine/core/GUI/WorldMapControl.js";
+import { MapDebugFlags } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
+import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/engine/core/RGBAColor.js";
+import { CHU_CONTROL } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
 
 const ORACLE = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const CONTROL_H = new URL("core/GUI/Control.h", ORACLE);

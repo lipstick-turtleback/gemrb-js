@@ -9,8 +9,8 @@
 // or adds intoxication (negative rate); the port falls back to 25/hour (ledger PRST-6).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const game = () => ({ time: { hour_sec: 300 }, gameTime: 1000, services: {} });
 

@@ -6,8 +6,8 @@
 // agree. The oracle is Game.cpp:2465–2576; the port core/Game.js checkPartyBanter/checkBored.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_SHARED } from "../../../packages/engine/src/data/unhardcoded/shared.js";
-import { GA, Game, IE, Table } from "../../../packages/engine/src/index.js";
+import { GA, Game, IE, Table } from "@gemrb-js/engine";
+import { UNHARDCODED_SHARED } from "@gemrb-js/engine/data/unhardcoded/shared.js";
 
 /**
  * Four members on one map with the shared banttimg table. `randoms` is the complete expected

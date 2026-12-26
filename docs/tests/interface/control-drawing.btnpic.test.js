@@ -11,22 +11,17 @@
 // picture 152–182, picture list 199–222, label 224, borders 226–236.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Button, ButtonFlags, ButtonImage, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
+import { BitOp } from "@gemrb-js/engine/core/globals.js";
+import { Palette } from "@gemrb-js/engine/core/Palette.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
+import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
+import { parseBamSync } from "@gemrb-js/engine/plugins/BAMImporter/BAMImporter.js";
+import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { createSDL } from "@gemrb-js/sdl";
-import {
-	Button,
-	ButtonFlags,
-	ButtonImage,
-	ButtonState,
-} from "../../../packages/engine/src/core/GUI/Button.js";
-import { BitOp } from "../../../packages/engine/src/core/globals.js";
-import { Palette } from "../../../packages/engine/src/core/Palette.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Sprite2D } from "../../../packages/engine/src/core/Sprite2D.js";
-import { PixelFormat } from "../../../packages/engine/src/core/Video/Pixels.js";
-import { BufferFormat } from "../../../packages/engine/src/core/Video/Video.js";
-import { parseBamSync } from "../../../packages/engine/src/plugins/BAMImporter/BAMImporter.js";
-import { SDL20VideoDriver } from "../../../packages/engine/src/plugins/SDLVideo/SDL20Video.js";
 
 const SIZE = 40;
 const BLACK = [0, 0, 0];

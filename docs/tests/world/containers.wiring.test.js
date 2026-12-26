@@ -7,8 +7,8 @@
 // which is what the cursor calls at core/GUI/GameControl.js:2854.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { importArea } from "../../../packages/engine/src/plugins/AREImporter/AREImporter.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { importArea } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.js";
 
 // A right triangle inside a 40×40 box: the corner (125,125) is in the bbox and outside the
 // polygon, so it separates "bbox hit" from "polygon hit".

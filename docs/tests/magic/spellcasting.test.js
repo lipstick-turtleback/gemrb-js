@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	Effect,
-	EffectQueue,
-	IE,
-	Point,
-	SPLExtHeader,
-	Spell,
-} from "../../../packages/engine/src/index.js";
+import { Effect, EffectQueue, IE, Point, SPLExtHeader, Spell } from "@gemrb-js/engine";
 
 const hdr = (RequiredLevel, Range = 15, Target = 1) =>
 	Object.assign(new SPLExtHeader(), { RequiredLevel, Range, Target });

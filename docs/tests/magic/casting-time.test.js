@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	Actor,
-	EffectQueue,
-	IE,
-	SPL_FLAGS,
-	SPLExtHeader,
-	Spell,
-} from "../../../packages/engine/src/index.js";
+import { Actor, EffectQueue, IE, SPL_FLAGS, SPLExtHeader, Spell } from "@gemrb-js/engine";
 
 test("actor cast delay uses the active round and the signed dword including IWD:EE high words", () => {
 	const spl = new Spell();

@@ -10,14 +10,14 @@
 // final STATE_CHARMED + EA matrix (:1253–1258).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "../../../packages/engine/src/core/Effect.js";
-import { EffectQueue, FX_RESULT } from "../../../packages/engine/src/core/EffectQueue.js";
-import { OpcodeRegistry } from "../../../packages/engine/src/core/OpcodeRegistry.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IF } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { OpcodeParams } from "../../../packages/engine/src/includes/opcode_params.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { Effect } from "@gemrb-js/engine/core/Effect.js";
+import { EffectQueue, FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
+import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 const CHARM = 5; // effects.ids: State:Charmed / ControlCreature
 

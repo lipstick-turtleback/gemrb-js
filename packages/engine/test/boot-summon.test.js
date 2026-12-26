@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { bootEngine } from "../src/boot.js";
 import { FX_DURATION } from "../src/core/Effect.js";
@@ -26,7 +27,7 @@ const clock = { now: 0 };
 async function boot() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -76,7 +77,7 @@ test("fx_summon_creature on a PC adds a controlled summon to the map (op 0x43)",
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

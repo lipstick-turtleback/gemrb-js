@@ -6,14 +6,14 @@
 // pre-rest script walk (GUIScript.cpp:11536–11574).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GAME_TOB, Game, RestChecks } from "../../../packages/engine/src/core/Game.js";
-import { Inventory, ieInventoryType } from "../../../packages/engine/src/core/Inventory.js";
-import { IE_ITEM_RECHARGE, ITMExtHeader, Item } from "../../../packages/engine/src/core/Item.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { runRestScripts } from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { GAME_TOB, Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
+import { Inventory, ieInventoryType } from "@gemrb-js/engine/core/Inventory.js";
+import { IE_ITEM_RECHARGE, ITMExtHeader, Item } from "@gemrb-js/engine/core/Item.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { runRestScripts } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 
 /** Inventory.cpp:2070–2091 — one slot whose header declares `charges` and a recharge mask. */
 function makeInventory(slots, items) {

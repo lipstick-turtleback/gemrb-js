@@ -5,17 +5,13 @@
 // in attack-resolution.die.test.js. Literal vectors; the same seams boot injects.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	feet2Pixels,
-	ScriptableType,
-	withinPersonalRange,
-} from "../../../packages/engine/src/core/Core.js";
-import { attackCore } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
-import { Point } from "../../../packages/engine/src/core/Geometry.js";
-import { Actor, MOD_TYPE } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_ANI } from "../../../packages/engine/src/core/Scriptable/Movable.js";
-import { IF, TRIGGER } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { feet2Pixels, ScriptableType, withinPersonalRange } from "@gemrb-js/engine/core/Core.js";
+import { attackCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { Point } from "@gemrb-js/engine/core/Geometry.js";
+import { Actor, MOD_TYPE } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { IF, TRIGGER } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const pos = (x, y) => new Point(x, y);
 

@@ -3,9 +3,11 @@
 // the real demo disc — Imoen's authored tree opens, options filter by trigger,
 // replies/journal/transitions execute, and the conversation ends cleanly.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -35,7 +37,7 @@ function fakeWindowStack() {
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 async function bootDialogArena() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

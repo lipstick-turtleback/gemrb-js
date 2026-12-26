@@ -6,10 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	CHU_CONTROL,
-	parseChu,
-} from "../../../packages/engine/src/plugins/CHUImporter/CHUImporter.js";
+import { CHU_CONTROL, parseChu } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;

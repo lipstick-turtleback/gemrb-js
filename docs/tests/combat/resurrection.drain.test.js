@@ -7,12 +7,12 @@
 // hit-point write — so the two laws are independent and are pinned that way.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_ANI } from "../../../packages/engine/src/core/Scriptable/Movable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { PI } from "../../../packages/engine/src/includes/opcode_params.js";
-import { FX_RESULT, GFFlags, IF } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { FX_RESULT, GFFlags, IF } from "@gemrb-js/engine";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { PI } from "@gemrb-js/engine/includes/opcode_params.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 const OP = { LevelDrainModifier: 216, "Cure:LevelDrain": 224 };
 const resolveEffect = (ref) => (typeof ref === "number" ? ref : (OP[ref?.name ?? ref] ?? -1));

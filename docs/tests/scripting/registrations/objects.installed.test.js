@@ -9,37 +9,35 @@
 //    declaration arrays are alphabetical, so a name sorts before its own extensions.
 // B = BG:EE, S = BG2:EE, I = IWD:EE (`All` = all four, `EE` = the three EEs). The D (demo) limb
 // is not pinned: the demo ships as an ISO and has no unpacked chitin.key here.
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { initializeIEScript } from "@gemrb-js/engine/core/GameScript/ScriptTables.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { RES } from "@gemrb-js/engine/GUIScripts/ieRestype.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { initializeIEScript } from "../../../../packages/engine/src/core/GameScript/ScriptTables.js";
-import { Table } from "../../../../packages/engine/src/core/Table.js";
-import { RES } from "../../../../packages/engine/src/GUIScripts/ieRestype.js";
-import { openBifArchive } from "../../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import { parseIds } from "../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { mechanics } from "../../chapters.js";
 
 /** The three installed EE sets, by the letter the page's Base column uses. */
 const INSTALLS = [
-	["B", "../../../../_blobs_/Baldur's Gate Enhanced Edition/"],
-	["S", "../../../../_blobs_/Baldur's Gate II Enhanced Edition/"],
-	["I", "../../../../_blobs_/Icewind Dale Enhanced Edition/"],
+	["B", gameFolder("Baldur's Gate Enhanced Edition/")],
+	["S", gameFolder("Baldur's Gate II Enhanced Edition/")],
+	["I", gameFolder("Icewind Dale Enhanced Edition/")],
 ];
 
 /** An install that is not on this machine is left out, never failed. */
-const present = (root) => existsSync(fileURLToPath(new URL(`${root}chitin.key`, import.meta.url)));
+const present = (root) => existsSync(`${root}chitin.key`);
 const installed = INSTALLS.filter(([, root]) => present(root));
 const needsBG2EE = { skip: present(INSTALLS[1][1]) ? false : "BG2:EE is not installed" };
 
 /** One install's OBJECT.IDS text: KEY → BIFF entry, read lazily and closed again. */
 async function readObjectIds(root) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(root, import.meta.url)));
+	const fs = new NodeFilesystem(root);
 	const file = await fs.open("chitin.key");
 	const key = await parseChitinKey(file).finally(() => file.close());
 	const entry = key.lookup("OBJECT", RES.RES_IDS);

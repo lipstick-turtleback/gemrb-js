@@ -6,11 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-	AnimCode,
-	CharAnimations,
-	Stance,
-} from "../../../packages/engine/src/core/CharAnimations.js";
+import { AnimCode, CharAnimations, Stance } from "@gemrb-js/engine/core/CharAnimations.js";
 
 const P = CharAnimations.prototype;
 

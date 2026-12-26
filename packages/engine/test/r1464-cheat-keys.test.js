@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GameControl, ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { setConfig } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -359,7 +360,7 @@ test("ctrl-p flips both centering screen flags (:1026–1027)", (t) => {
 // boot service bag supplies the game/time the cheat keys read ---
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("the live GameControl runs the ported ctrl-key law, gated by config.CheatFlag (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",

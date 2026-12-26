@@ -16,14 +16,14 @@
 // BG2:EE for three fighter kits — the plain one (BERSERKER), the one whose hpclass row is shared with
 // the barbarian (DWARVEN_DEFENDER → HPBARB) and one with a to-hit/damage specialisation (KENSAI).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("a kitted fighter levels up the same through the facade and the pages", { skip }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

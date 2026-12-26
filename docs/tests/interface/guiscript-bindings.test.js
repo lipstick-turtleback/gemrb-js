@@ -22,7 +22,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PY_BINDINGS } from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { PY_BINDINGS } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { bindingArities } from "../../../scripts/check-script-call-arity.mjs";
 
 const FACADE_FILE = new URL("../../../packages/engine/src/boot.js", import.meta.url);

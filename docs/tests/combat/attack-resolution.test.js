@@ -4,17 +4,12 @@
 // literal vector written down in the chapter, not a replay of the port's formula.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bg2TimeStruct } from "../../../packages/engine/src/core/Core.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import {
-	Actor,
-	DR_IMMUNE,
-	UI_MISS,
-	UI_NOAURA,
-} from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IF } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { DAMAGE } from "../../../packages/engine/src/includes/damages.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { bg2TimeStruct } from "@gemrb-js/engine/core/Core.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Actor, DR_IMMUNE, UI_MISS, UI_NOAURA } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 // BG2:EE gametime.2da — ROUND_SECONDS 6 × 15 Hz = 90, ATTACK_ROUND 100.
 const TIME = bg2TimeStruct();

@@ -146,7 +146,7 @@ test("a running movie is what lets the key through a live cutscene (SDLVideo.cpp
 test("isPlaying is true only while the movie runs (MoviePlayer.cpp:68, :98)", async () => {
 	// The web player is the host's decoder for the ported state machine; `play()` is the port of
 	// MoviePlayer::Play, whose `isPlaying = true` is :68 and whose `Stop()` clear is :98.
-	const { createWebMovieFactory } = await import("../../platform-web/src/video.js");
+	const { createWebMovieFactory } = await import("@gemrb-js/platform-web/video");
 	const elements = [];
 	const ownerDocument = new EventTarget();
 	ownerDocument.createElement = () =>

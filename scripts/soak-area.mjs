@@ -2,19 +2,15 @@
 // Soak test: load areas from a real game folder, drop a level-7 party in, run N game ticks and
 // report every exception (unique by message + top stack frame) and logged ERROR.
 // node scripts/soak-area.mjs [AR0604,AR0300|all] [ticks=300] [gameRoot]
-import {
-	bootEngine,
-	composeAreaView,
-	IE,
-	Point,
-	parseChitinKey,
-} from "../packages/engine/src/index.js";
-import { nodeCompression } from "../packages/platform-node/src/compression.js";
-import { NodeFilesystem } from "../packages/platform-node/src/filesystem.js";
+
+import { bootEngine, composeAreaView, IE, Point, parseChitinKey } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const arg = process.argv[2] ?? "AR0604";
 const TICKS = Number(process.argv[3] ?? 300);
-const GAME = process.argv[4] ?? "_blobs_/Baldur's Gate II Enhanced Edition/";
+const GAME = process.argv[4] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
 const note = (kind, area, msg) => {
 	const k = `${kind} ${msg}`;

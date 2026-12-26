@@ -2,11 +2,8 @@
 // Spec: docs/engine/mechanics/scripting/action-queue.md
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	ACF_OVERRIDE,
-	AF_IWD2_OVERRIDE,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { Scriptable, ScriptableType, ScriptRuntime } from "../../../packages/engine/src/index.js";
+import { Scriptable, ScriptableType, ScriptRuntime } from "@gemrb-js/engine";
+import { ACF_OVERRIDE, AF_IWD2_OVERRIDE } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
 
 test("clear modes retain the protected suffix independently of current state", () => {
 	const runtime = new ScriptRuntime({ actionFlags: { 400: AF_IWD2_OVERRIDE } });

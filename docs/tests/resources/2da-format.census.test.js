@@ -6,19 +6,16 @@
 // and TBLR-4 reachability the page states as a total).
 // The walk reads BIF directories directly (first low-14-bit match, as BIFImporter.cpp:149–157
 // scans), decrypts the FF FF marker, and never opens a whole archive.
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { decryptIfEncrypted } from "@gemrb-js/engine/core/Streams/Encryption.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { decryptIfEncrypted } from "../../../packages/engine/src/core/Streams/Encryption.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { mechanics } from "../chapters.js";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const INSTALLS = [
 	["BG2 demo", "bg2-demo/game/"],
 	["BG:EE", "Baldur's Gate Enhanced Edition/"],
@@ -30,11 +27,11 @@ const missing = INSTALLS.filter(
 	([, dir]) =>
 		// the demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1)
 		(dir.startsWith("bg2-demo/") && process.env.GRB_TEST_DATA !== "1") ||
-		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+		!existsSync(gameFolder(`${dir}chitin.key`)),
 );
 
 async function census(dir) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(dir, BLOBS)));
+	const fs = new NodeFilesystem(gameFolder(dir));
 	const key = await parseChitinKey(await fs.open("chitin.key"));
 	const byArchive = new Map();
 	for (const row of key.resources.values()) {

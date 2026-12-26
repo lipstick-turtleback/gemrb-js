@@ -23,10 +23,10 @@ import {
 	gridRayCast,
 	isVisibleLOS,
 	PF,
-} from "../../../packages/engine/src/core/PathFinder.js";
-import { Point, SearchmapPoint } from "../../../packages/engine/src/core/Region.js";
-import { PATH_MAP_FLAGS as F } from "../../../packages/engine/src/core/Searchmap.js";
-import { makeTileProps } from "../../../packages/engine/src/plugins/AREImporter/AREImporter.js";
+} from "@gemrb-js/engine/core/PathFinder.js";
+import { Point, SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
+import { PATH_MAP_FLAGS as F } from "@gemrb-js/engine/core/Searchmap.js";
+import { makeTileProps } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.js";
 
 // Region.h SEARCHMAP_TILE_WIDTH/HEIGHT — the pixel ctor's own constants (PathFinder.h:373).
 const CELL_W = 16;

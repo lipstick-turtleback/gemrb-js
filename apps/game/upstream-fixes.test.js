@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { IE } from "@gemrb-js/engine";
-import { CREItem } from "../../packages/engine/src/core/Inventory.js";
+import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
 import { bootOnSaves } from "../../tools/debug-saves.mjs";
 import { buildMoment, findRecipe } from "./debug-saves.js";
 

@@ -26,7 +26,7 @@ import {
 	FX_DURATION,
 	FX_RESULT,
 	IE,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 const IDS = {
 	"Color:SetRGB": 8,

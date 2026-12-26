@@ -4,20 +4,18 @@
 //   GAMImporter.cpp:32–35/191–196  NPCSize / PCSize = 0x160 (GAMEV2.0).
 //   GAMImporter.cpp:336–348        per record: CRE location, resref, facing, area, position.
 // The install is `_blobs_/bg2-demo/game`, so the file skips without GRB_TEST_DATA=1.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import { parseGam } from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const DEMO = fileURLToPath(new URL("../../../_blobs_/bg2-demo/game/", import.meta.url));
+const DEMO = gameFolder("bg2-demo/game/");
 
 test("the demo BALDUR.GAM: GAMEV2.0, 22 nonparty records of 0x160, three of them in AR0602", async (t) => {
 	if (process.env.GRB_TEST_DATA !== "1" || !existsSync(DEMO)) {

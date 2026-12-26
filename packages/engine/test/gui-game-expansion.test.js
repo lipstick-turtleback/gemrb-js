@@ -5,6 +5,7 @@ import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ProtagonistMode } from "../src/core/Game.js";
 import {
 	EventFlags,
@@ -20,9 +21,7 @@ import { IE } from "../src/includes/ie_stats.js";
 
 async function loadGame(t) {
 	t.after(resetCommonTables);
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

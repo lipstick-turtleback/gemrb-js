@@ -17,7 +17,7 @@
 // docs/engine/mechanics/resources/resource-archives.md, not from the reader.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openBifArchive } from "../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
 
 /** The readers' whole file contract: name, size, ranged read, close. */
 class MemoryFile {

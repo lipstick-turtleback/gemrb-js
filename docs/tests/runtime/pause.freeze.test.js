@@ -5,8 +5,8 @@
 // map whose every update is counted: a paused frame must touch none of them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GlobalTimer } from "../../../packages/engine/src/core/GlobalTimer.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
+import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
 
 const harness = (clock) => {
 	const calls = [];

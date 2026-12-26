@@ -12,9 +12,9 @@
 // SaveVsSchoolModifier record.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/index.js";
+import { IE } from "@gemrb-js/engine";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 
 const third = (f) => f === GFFlags.RULES_3ED;
 

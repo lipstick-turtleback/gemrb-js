@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { createGameSources, decodeAcm, TYPE_BY_EXT } from "@gemrb-js/engine";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { BinaryFormatError } from "../src/core/errors.js";
 
 test("ACM decodes linear bands and carries inverse-transform history across blocks", () => {
@@ -40,7 +41,7 @@ test("ACM decodes linear bands and carries inverse-transform history across bloc
 test("BG2 WAVC spell sounds match GemRB's complete PCM output", {
 	skip: process.env.GRB_TEST_DATA !== "1" && "requires the BG2 demo disc",
 }, async () => {
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(new NodeFilesystem(gamePath), { gamePath });
 	// SHA-256 of signed 16-bit little-endian PCM from GemRB's original
 	// CValueUnpacker and CSubbandDecoder. No game bytes live in the fixture.

@@ -7,11 +7,11 @@
 // `Clipping` 0.25 must show its bottom 75% of rows inside the picture box.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Button, ButtonFlags } from "../../../packages/engine/src/core/GUI/Button.js";
-import { ViewFlags } from "../../../packages/engine/src/core/GUI/View.js";
-import { BitOp, GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+import { Button, ButtonFlags } from "@gemrb-js/engine/core/GUI/Button.js";
+import { ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
+import { BitOp, GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 const sprite = (w, h, x = 0, y = 0) => ({
 	Frame: { x, y, w, h },

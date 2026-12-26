@@ -6,13 +6,13 @@
 // Port: core/Game.js:783–802, core/GameScript/ActionLinks.js (setarearestflag, addareaflag).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game, RestChecks } from "../../../packages/engine/src/core/Game.js";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { AREA_TYPE } from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
+import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { AREA_TYPE } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 
 const AF_NOSAVE = 1; // Map.h:56
 const AF_TUTORIAL = 2; // Map.h:57

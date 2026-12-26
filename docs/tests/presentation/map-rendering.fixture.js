@@ -4,14 +4,14 @@
 // the one actor the painter pass draws. Not a test file (coverage.js only pairs
 // `*.test.js`), shared so the two chapter tests stay short.
 
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { ColorGreen } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Tile } from "../../../packages/engine/src/core/Tile.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { TileOverlay } from "../../../packages/engine/src/core/TileOverlay.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { ColorGreen } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Tile } from "@gemrb-js/engine/core/Tile.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
 
 /** An Animation stand-in that labels every frame it hands out (Animation.cpp:71). */
 export function tileAnim(name) {

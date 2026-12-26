@@ -11,6 +11,7 @@ import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
@@ -28,7 +29,7 @@ async function bootWithMap(t, dir, master, wmp) {
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { getWorldMap } = await import("../src/core/Interface.js");
-	const gamePath = decodeURIComponent(new URL(`../../../_blobs_/${dir}`, import.meta.url).pathname);
+	const gamePath = gameFolder(`${dir}`);
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(mountGame(t, gamePath)),
 		compression: nodeCompression,

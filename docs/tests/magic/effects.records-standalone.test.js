@@ -13,7 +13,7 @@ import {
 	EFF_V2_FILE_SIZE,
 	importEffect,
 	parseEff,
-} from "../../../packages/engine/src/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
 
 const enc = new TextEncoder();
 

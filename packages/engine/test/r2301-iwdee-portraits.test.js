@@ -8,8 +8,10 @@
  * set suffix, falling back to NOPORTLL) showed only the placeholder. The retail check
  * resolves every row + "L" in IWD:EE's key.
  */
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD,
@@ -29,9 +31,7 @@ test("IWE-6: the iwdee profile reads GemRB's iwd pictures.2da, not bg2ee's NPC l
 });
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
-const IWDEE = decodeURIComponent(
-	new URL("../../../_blobs_/Icewind Dale Enhanced Edition", import.meta.url).pathname,
-);
+const IWDEE = gameFolder("Icewind Dale Enhanced Edition");
 
 test("IWE-6: every IWD:EE pictures row + the L suffix is a BMP in the retail key", {
 	skip: ENABLED ? false : "set GRB_TEST_EE=1 to check against IWD:EE data",

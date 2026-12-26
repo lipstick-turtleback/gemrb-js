@@ -5,11 +5,11 @@
 // fallback. Fixtures are 2DA text, so every cell is visible here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData } from "../../../packages/engine/src/core/GameData.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { ColorRed } from "../../../packages/engine/src/core/RGBAColor.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GameData } from "@gemrb-js/engine/core/GameData.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { ColorRed } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const table = (text) => new Table(text);
 const gdWith = (tables, services = {}) =>

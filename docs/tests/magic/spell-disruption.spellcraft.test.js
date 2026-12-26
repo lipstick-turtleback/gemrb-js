@@ -13,9 +13,9 @@
 //            released once, whatever the outcome.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE, ScriptableType } from "../../../packages/engine/src/index.js";
+import { IE, ScriptableType } from "@gemrb-js/engine";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 const third = (f) => f === GFFlags.RULES_3ED;
 

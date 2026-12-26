@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { packZip } from "../../packages/platform-web/src/zip.js";
+import { packZip } from "@gemrb-js/platform-web/zip";
 import {
 	buildSaveBundle,
 	crc32,

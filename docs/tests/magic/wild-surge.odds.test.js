@@ -14,7 +14,7 @@
 //   surges = |{ r in 1..100 : gate && 0 < check < 100 }|
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, IE, Point, ScriptableType } from "../../../packages/engine/src/index.js";
+import { Actor, IE, Point, ScriptableType } from "@gemrb-js/engine";
 
 /** An actor wired for `checkWildSurge`; `rows` records every wildmag.2da index requested. */
 function caster({ roll, surgemod = 0, forcesurge = 0, level = 1 }) {

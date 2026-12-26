@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LUSkillsSelection.py:167–196,321–347,360–423. The last row must stay
 // attached to the same skill through scrolling, adjustment and Done.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
@@ -11,6 +12,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { Table } from "../src/core/Table.js";
@@ -26,9 +28,7 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	test(`Shadowdancer level-up scrolls through eligible skills in ${install}`, {
 		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(path + "chitin.key"),
 	}, async (t) => {

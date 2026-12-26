@@ -4,6 +4,9 @@
 	"description": "Browser host adapters for GemRB.js (File System Access filesystem, DecompressionStream compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project platform-web --only"
+	},
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
 		"./compression": "./src/compression.js",
@@ -30,5 +33,9 @@
 		"fflate": "^0.8.3",
 		"pixi.js": "8.23.0",
 		"@gemrb-js/sdl": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*"
 	}
 }

@@ -21,13 +21,14 @@
 // as the BG1:EE biography; the deviation is recorded (rule 25) and this test is its proof:
 // it fails if either install's data moves.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { defaultBiographyRef } from "../src/GUIScripts/GUIRECCommon.js";
 
-const blob = (name) =>
-	decodeURIComponent(new URL(`../../../_blobs_/${name}/`, import.meta.url).pathname);
+const blob = (name) => gameFolder(`${name}/`);
 
 /** A TLK reader for one install's `lang/en_US/dialog.tlk`, or null when absent. */
 async function tlkOf(name) {

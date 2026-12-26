@@ -591,7 +591,7 @@ census of opcode 173 is **exactly three records** — one in each of
 rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by the
 sim-era fixture recorded in [the item archive](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/item-sim-and-host-views.md).
 The live `itm-decode.test.js` covers the equipping-block decode and
-`boot-equipping.test.js:87–100` the real-disc equip → unequip queue. Opcode 25 and 11
+`boot-equipping.test.js:89–102` the real-disc equip → unequip queue. Opcode 25 and 11
 have zero users in the demo. `fxopcodes.test.js` covers the live port with
 synthetic effect records.
 

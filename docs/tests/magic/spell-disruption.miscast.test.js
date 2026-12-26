@@ -16,7 +16,7 @@
 // total to the equipment page. The arithmetic and the edition branch are this page's law.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, IE, OpcodeParams } from "../../../packages/engine/src/index.js";
+import { Actor, IE, OpcodeParams } from "@gemrb-js/engine";
 
 /** A real Actor with the three input seams replaced, and the two failure stats preset. */
 function scene({ mage = 0, priest = 0, deaf = false, dominated = false, third = false } = {}) {

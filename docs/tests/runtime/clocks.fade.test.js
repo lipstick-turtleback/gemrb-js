@@ -21,8 +21,8 @@
 //                            Update seeds from Time.fade_default (GlobalTimer.cpp:139–140).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GlobalTimer } from "../../../packages/engine/src/core/GlobalTimer.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
+import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
 import { SDL_SetRenderDrawColor } from "../../../packages/sdl/src/SDL_render.js";
 
 /** The engine's own fade state; every call below supplies the step count explicitly. */

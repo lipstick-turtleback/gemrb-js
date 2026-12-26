@@ -52,21 +52,18 @@ import {
 	Region,
 	WindowFlags,
 } from "@gemrb-js/engine";
-import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
-import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
-import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
-import { CREItem } from "../packages/engine/src/core/Inventory.js";
-import { ADIRF } from "../packages/engine/src/core/Map.js";
+import { createItemCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { getScriptingView } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
+import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
+import { ADIRF } from "@gemrb-js/engine/core/Map.js";
 // The spellbook openers are module-level in the GUI scripts, not re-exported by the
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
-import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
-import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
-import { openStoreService } from "../packages/engine/src/GUIScripts/GUISTORE.js";
-import { IE } from "../packages/engine/src/includes/ie_stats.js";
-import {
-	getContainerItem,
-	getSlotItem,
-} from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { openMageWindow } from "@gemrb-js/engine/GUIScripts/GUIMG.js";
+import { openPriestWindow } from "@gemrb-js/engine/GUIScripts/GUIPR.js";
+import { openStoreService } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { getContainerItem, getSlotItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
 import { measureWindow } from "./chu-measure.mjs";

@@ -16,10 +16,10 @@ import {
 	GEM_STREAM_START,
 	InvalidPos,
 	StreamError,
-} from "../../../packages/engine/src/core/Streams/DataStream.js";
-import { MemoryStream } from "../../../packages/engine/src/core/Streams/MemoryStream.js";
-import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+} from "@gemrb-js/engine/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/engine/core/Streams/MemoryStream.js";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const bytes = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const ascii = (array) => String.fromCharCode(...array);

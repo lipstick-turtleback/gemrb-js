@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { BinaryFormatError } from "../src/core/errors.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
@@ -302,7 +303,7 @@ test("An invalid combined offset or unterminated string cannot read past the TOH
 test("Boot mounts save strings through the live TLK and replaces them when loading another archive", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const root = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const root = gameFolder("bg2-demo/game/");
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,
@@ -381,7 +382,7 @@ for (const [edition, data, optIn] of [
 	test(`Loads party, saved map, and custom biography together on ${edition}`, {
 		skip: process.env[optIn] !== "1",
 	}, async () => {
-		const root = decodeURIComponent(new URL(`../../../_blobs_/${data}/`, import.meta.url).pathname);
+		const root = gameFolder(`${data}/`);
 		const boot = () =>
 			bootEngine({
 				filesystem: new NodeFilesystem(root),

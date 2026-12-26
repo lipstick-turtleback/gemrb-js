@@ -4,8 +4,8 @@
 //
 // A full run is ~900 test files, so a reporter that narrates passes is unreadable. This
 // one forwards only failures, the run summary, interrupted/coverage notices, error-level
-// diagnostics, and the memory lines that the per-test probe (scripts/test-memory-probe.mjs
-// via scripts/test-memory-policy.mjs) decides are *problems* — a test adding more than
+// diagnostics, and the memory lines that the per-test probe (packages/test-kit/src/memory-probe.js
+// via packages/test-kit/src/memory-policy.js) decides are *problems* — a test adding more than
 // 200 MB, a leak-tagged jump, or a per-file summary worth reading. A clean run prints
 // the totals line and nothing else.
 //

@@ -8,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { Matching } from "../../../packages/engine/src/core/GameScript/Matching.js";
-import { statTriggerLinks } from "../../../packages/engine/src/core/GameScript/StatTriggerLinks.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { Matching } from "@gemrb-js/engine/core/GameScript/Matching.js";
+import { statTriggerLinks } from "@gemrb-js/engine/core/GameScript/StatTriggerLinks.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const { ST_ACTOR } = ScriptableType;
 

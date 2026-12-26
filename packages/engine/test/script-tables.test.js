@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DebugMode, setDebugMode } from "../src/core/Debug.js";
 import {
 	AF_CHASE,
@@ -273,7 +274,7 @@ test("initializes against BG2 demo IDS and GemRB's shared override table", {
 	const { UNHARDCODED_SHARED } = await import("@gemrb-js/engine");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler, key } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

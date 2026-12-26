@@ -12,7 +12,7 @@ import {
 	parseAre,
 	parseAreEntities,
 	serializeAre,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
+} from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 
 const STRIDE = 228; // AREImporter.cpp:1696–1697, 2536–2555
 const POINTER_OFFSET = 0xc0; // the ARE header dword that holds the block address

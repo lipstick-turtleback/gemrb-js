@@ -22,6 +22,7 @@ import {
 	TextArea,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Region } from "../src/core/Region.js";
 import { optBuddyLabel, optHelpText } from "../src/GUIScripts/GUIOPTControls.js";
@@ -29,9 +30,7 @@ import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const PACK = "GUIW13";
 
 /** Boots BG2:EE, mounts GUIW13's four HUD windows and registers their aliases. */

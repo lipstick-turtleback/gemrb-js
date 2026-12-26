@@ -8,18 +8,16 @@
 //   rate is a table cell, not a constant: `RECOVERY_RATE 12` is data.
 // The demo half needs `_blobs_/bg2-demo/game` (GRB_TEST_DATA=1); the retail halves need their
 // installs. A missing install skips its own row rather than failing the file.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 /** The demo's shipped column, measured 2026-12-14; the retail installs print the same rows. */
 const INTOXICATION_RATE = [
@@ -27,15 +25,15 @@ const INTOXICATION_RATE = [
 ];
 
 const INSTALLS = [
-	["BG:EE", "_blobs_/Baldur's Gate Enhanced Edition"],
-	["BG2:EE", "_blobs_/Baldur's Gate II Enhanced Edition"],
-	["IWD:EE", "_blobs_/Icewind Dale Enhanced Edition"],
-	["BG2 demo", "_blobs_/bg2-demo/game"],
+	["BG:EE", gameFolder("Baldur's Gate Enhanced Edition")],
+	["BG2:EE", gameFolder("Baldur's Gate II Enhanced Edition")],
+	["IWD:EE", gameFolder("Icewind Dale Enhanced Edition")],
+	["BG2 demo", gameFolder("bg2-demo/game")],
 ];
 
 /** INTOXCON.2DA out of an install's KEY (2DA class id 0x03f4). */
 async function intoxcon(root) {
-	const fs = new NodeFilesystem(fileURLToPath(new URL(`../../../${root}/`, import.meta.url)));
+	const fs = new NodeFilesystem(`${root}/`);
 	const file = await fs.open("chitin.key");
 	const key = await parseChitinKey(file);
 	await file.close();
@@ -57,7 +55,7 @@ async function intoxcon(root) {
 }
 
 for (const [name, root] of INSTALLS) {
-	const path = fileURLToPath(new URL(`../../../${root}/chitin.key`, import.meta.url));
+	const path = `${root}/chitin.key`;
 	const demoOnly = root.includes("bg2-demo");
 	test(`${name}: INTOXCON has 25 rows, RECOVERY_RATE 12 on every row`, async (t) => {
 		if (!existsSync(path) || (demoOnly && process.env.GRB_TEST_DATA !== "1")) {

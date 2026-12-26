@@ -47,14 +47,15 @@ Check that `_refs_/gemrb-master/gemrb/core` exists. The extracted tree stays unt
 
 Each commercial installation directory should contain its own `chitin.key`. The upstream GemRB demo and the classic BG2 demo are separate datasets.
 
-| Command               | Scope                                                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:public` | Selected checks with tracked fixtures only.                                                                             |
-| `npm test`            | Full standard suite, including installed-game and reference checks. Use `npm run test:verbose` for individual results.  |
-| `npm run test:docs`   | Executable specification checks, including original game tables.                                                        |
-| `npm run check`       | Formatting, source references, coverage records, documentation and repository rules. Requires local reference material. |
-| `npm run test:demo`   | Classic BG2 demo checks when that installation is present.                                                              |
-| `npm run test:data`   | Standard suite plus classic demo checks.                                                                                |
+| Command                | Scope                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:public`  | Selected checks with tracked fixtures only.                                                                             |
+| `npm test`             | Full standard suite, including installed-game and reference checks. Use `npm run test:verbose` for individual results.  |
+| `npm run test:changed` | The tests of what changed since `main`, and of everything that uses it. Says what it skips.                             |
+| `npm run test:docs`    | Executable specification checks, including original game tables.                                                        |
+| `npm run check`        | Formatting, source references, coverage records, documentation and repository rules. Requires local reference material. |
+| `npm run test:demo`    | Classic BG2 demo checks when that installation is present.                                                              |
+| `npm run test:data`    | Standard suite plus classic demo checks.                                                                                |
 
 Setting `GRB_TEST_EE=0` alone does not remove every local file dependency from the full suite. Use the public command for a checkout without installs. Keep test runs under the repository memory guard. See [working rules](AGENTS.md) for the full maintainer workflow.
 

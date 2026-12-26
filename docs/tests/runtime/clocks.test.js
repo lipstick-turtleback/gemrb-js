@@ -10,15 +10,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TimeStruct } from "../../../packages/engine/src/core/Core.js";
-import { GlobalTimer } from "../../../packages/engine/src/core/GlobalTimer.js";
-import { DF_FREEZE_SCRIPTS } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { mainLoopFrame } from "../../../packages/engine/src/core/Interface.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
-import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
-import { UNHARDCODED_PST } from "../../../packages/engine/src/data/unhardcoded/pst.js";
+import { TimeStruct } from "@gemrb-js/engine/core/Core.js";
+import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
+import { DF_FREEZE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { mainLoopFrame } from "@gemrb-js/engine/core/Interface.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
+import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
 
 /** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:2994). */
 function timeFor(tables, key) {

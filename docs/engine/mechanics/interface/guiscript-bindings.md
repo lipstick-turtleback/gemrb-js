@@ -92,7 +92,7 @@ emits exactly one `ERROR` naming both the binding and the seam before returning 
 ## Check it
 
 ```sh
-npm run mem:guard -- --label docs-interface --limit 2G -- node --max-old-space-size=1024 --test --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --import ./scripts/test-assert-bounds.mjs docs/tests/interface/guiscript-bindings.test.js docs/tests/interface/guiscript-bindings.runtime.test.js
+npm run mem:guard -- --label docs-interface --limit 2G -- node --max-old-space-size=1024 --test --import ./packages/test-kit/src/env.js --import ./packages/test-kit/src/memory-probe.js --import ./packages/test-kit/src/assert-bounds.js docs/tests/interface/guiscript-bindings.test.js docs/tests/interface/guiscript-bindings.runtime.test.js
 ```
 
 The test parses both oracle tables from the closing `};`, so a moved table still parses; it

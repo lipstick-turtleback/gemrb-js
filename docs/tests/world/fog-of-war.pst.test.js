@@ -9,10 +9,10 @@
 // (interface-gemrbini.test.js); this pins what the fog pass then reads.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** Run `fn` with the module-level voodoo constant set to `value`, restoring it afterwards. */
 function withVoodoo(value, fn) {

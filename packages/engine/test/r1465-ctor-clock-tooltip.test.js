@@ -4,6 +4,7 @@
 // ApplyTooltipDelay from the `Tooltips` variable. Both were ported but nothing
 // called them, so the game clock kept the 15 tps default and the tooltip delay
 // stayed at WindowManager's 500 ms instead of the configured 1250 ms.
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -25,6 +26,7 @@ import {
 	setGuiDictionary,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -198,9 +200,7 @@ for (const [edition, install, env] of [
 	}, async () => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const gamePath = gameFolder(`${install}/`);
 		const logger = {
 			warning() {},
 			debug() {},

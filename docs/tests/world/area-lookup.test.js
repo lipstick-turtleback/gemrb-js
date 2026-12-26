@@ -8,11 +8,11 @@
 // ARE data; the rung order, the roster scopes, the selectors and the change form are here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 /** A door/info-point/container stand-in: the identity search only asks for this. */
 const entity = (id) => ({ getGlobalID: () => id });

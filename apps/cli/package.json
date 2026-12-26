@@ -4,6 +4,9 @@
 	"description": "GemRB.js developer CLI (inspect)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project cli --only"
+	},
 	"bin": {
 		"grb": "./index.js"
 	},
@@ -11,5 +14,8 @@
 		"@gemrb-js/engine": "*",
 		"@gemrb-js/platform-node": "*",
 		"@gemrb-js/sdl": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
 	}
 }

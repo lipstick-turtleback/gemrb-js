@@ -11,7 +11,7 @@ import {
 	jumpVerdict,
 	summaryWorthReporting,
 	thresholdsFromEnv,
-} from "./test-memory-policy.mjs";
+} from "../src/memory-policy.js";
 
 const MB = 1024 * 1024;
 

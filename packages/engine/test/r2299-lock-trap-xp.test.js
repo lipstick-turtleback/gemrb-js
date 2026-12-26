@@ -4,14 +4,14 @@
 // (Highlightable.cpp TryPickLock/TryDisarm), and containers reach displaymsg like every
 // Highlightable. The map services lacked getXPBonus/resetTargetMode (0 XP for every lock and
 // trap), and Map.addContainer built a bag without displaymsg (container messages dropped).
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("picking a door lock and disarming a container trap share the XPBONUS reward", {
 	skip,

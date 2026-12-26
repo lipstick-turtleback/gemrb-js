@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine, PixelFormat, Region, Sprite2D, setVideoDriver, Video } from "@gemrb-js/engine";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { buildSaveBundle, planSaveImport, readSaveBundle } from "../../../apps/game/save-bundle.js";
 import { webCompression } from "../src/compression.js";
 import { SaveFilesystem } from "../src/save-filesystem.js";
@@ -34,7 +35,7 @@ function createVideo() {
 test("a live BG2:EE debug export imports into a fresh save store and loads", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to check against BG2:EE",
 }, async (t) => {
-	const root = decodeURIComponent(new URL(`../../../_blobs_/${FOLDER}`, import.meta.url).pathname);
+	const root = gameFolder(`${FOLDER}`);
 	const base = new NodeFilesystem(root);
 	const { video, preview } = createVideo();
 	t.after(() => setVideoDriver(null));

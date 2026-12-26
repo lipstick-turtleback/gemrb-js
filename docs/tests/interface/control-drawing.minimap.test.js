@@ -7,14 +7,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MapControl, MapNoteState } from "../../../packages/engine/src/core/GUI/MapControl.js";
-import { MapDebugFlags } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region, Size } from "../../../packages/engine/src/core/Region.js";
-import {
-	ColorBlack,
-	ColorGreen,
-	ColorGreenDark,
-} from "../../../packages/engine/src/core/RGBAColor.js";
+import { MapControl, MapNoteState } from "@gemrb-js/engine/core/GUI/MapControl.js";
+import { MapDebugFlags } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
+import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/engine/core/RGBAColor.js";
 
 /** A video seam that records the calls a `DrawSelf` makes, in order. */
 function recordingVideo() {

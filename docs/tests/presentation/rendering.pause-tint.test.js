@@ -16,14 +16,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	DF_FREEZE_SCRIPTS,
-	DF_IN_DIALOG,
-} from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 const VIEW = new Region(0, 0, 640, 480);
 const fog = { drawFog() {} };

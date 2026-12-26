@@ -8,17 +8,13 @@
 // cells and the enum/column naming are pinned in stat-modifiers.bg2ee.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData, WS, WSB } from "../../../packages/engine/src/core/GameData.js";
-import { ITEM_AT } from "../../../packages/engine/src/core/Item.js";
-import {
-	Actor,
-	MAXIMUM_VALUES,
-	WEAPON,
-} from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { ArmorClass } from "../../../packages/engine/src/core/Scriptable/CombatInfo.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { DAMAGE } from "../../../packages/engine/src/includes/damages.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GameData, WS, WSB } from "@gemrb-js/engine/core/GameData.js";
+import { ITEM_AT } from "@gemrb-js/engine/core/Item.js";
+import { Actor, MAXIMUM_VALUES, WEAPON } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { ArmorClass } from "@gemrb-js/engine/core/Scriptable/CombatInfo.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const STYLBONU = `2DA V1.0
 0

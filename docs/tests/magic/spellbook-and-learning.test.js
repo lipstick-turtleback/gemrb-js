@@ -10,8 +10,9 @@
 //    message choice and the XP guard (Actor.cpp:6405–6477).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, Difficulty } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_SPL } from "../../../packages/engine/src/core/Spell.js";
+import { EFFECT_FLAGS, FX_RESULT, OpcodeRegistry } from "@gemrb-js/engine";
+import { Actor, Difficulty } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_SPL } from "@gemrb-js/engine/core/Spell.js";
 import {
 	LS_ADDXP,
 	LS_LEARN,
@@ -25,13 +26,12 @@ import {
 	LSR_LEVEL,
 	LSR_OK,
 	LSR_STAT,
-} from "../../../packages/engine/src/core/Spellbook.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
-import { EFFECT_FLAGS, FX_RESULT, OpcodeRegistry } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+} from "@gemrb-js/engine/core/Spellbook.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 /**
  * An actor with a book that records what it was asked to learn, and services that record the

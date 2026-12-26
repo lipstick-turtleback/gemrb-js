@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { SIZES } from "../apps/game/shadow-network.js";
 import { DEFAULT_GAME_ROOT, parseArgs } from "../tools/chu-harness.mjs";
 
@@ -15,9 +16,7 @@ export const FIRST_GAME = resolve(PROJECT, DEFAULT_GAME_ROOT);
  * More games to learn from, painted in the same style, each in a folder of its own. Others need a look first: do the rules find their
  * shadows? One that is not there is left out.
  */
-export const MORE_GAMES = ["_blobs_/Icewind Dale Enhanced Edition"].map((path) =>
-	resolve(PROJECT, path),
-);
+export const MORE_GAMES = [gameFolder("Icewind Dale Enhanced Edition")];
 
 /** How a path is shown: short where it can be. */
 export const shown = (path) => {

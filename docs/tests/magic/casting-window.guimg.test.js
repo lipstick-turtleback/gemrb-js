@@ -16,19 +16,16 @@
 // (`if not Exclusions: LoadExclusions()`), so every scene below shares ONE contingx fixture.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../../../packages/engine/src/core/Effect.js";
-import { ButtonState } from "../../../packages/engine/src/core/GUI/Button.js";
-import { ControlAction } from "../../../packages/engine/src/core/GUI/Control.js";
-import {
-	loadCommonTables,
-	resetCommonTables,
-} from "../../../packages/engine/src/GUIScripts/CommonTables.js";
+import { FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
+import { ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
+import { ControlAction } from "@gemrb-js/engine/core/GUI/Control.js";
+import { loadCommonTables, resetCommonTables } from "@gemrb-js/engine/GUIScripts/CommonTables.js";
 import {
 	contingencyCancel,
 	openContingenciesWindow,
 	openSequencerWindow,
-} from "../../../packages/engine/src/GUIScripts/GUIMG.js";
-import { getMemorizedSpells } from "../../../packages/engine/src/GUIScripts/Spellbook.js";
+} from "@gemrb-js/engine/GUIScripts/GUIMG.js";
+import { getMemorizedSpells } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
 
 /** The one contingx table: column 0 (spell level 1) excludes spwi999 then stops at the "*". */
 const CONTINGX = [["spwi999", "*", "spwi101"], ["spwi101"]];

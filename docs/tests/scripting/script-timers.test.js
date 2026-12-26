@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { variableTriggerLinks } from "../../../packages/engine/src/core/GameScript/VariableLinks.js";
-import { GFFlags, Scriptable, ScriptableType } from "../../../packages/engine/src/index.js";
+import { GFFlags, Scriptable, ScriptableType } from "@gemrb-js/engine";
+import { variableTriggerLinks } from "@gemrb-js/engine/core/GameScript/VariableLinks.js";
 import { runExample } from "../chapters.js";
 
 test("deadline predicates agree with the chapter across both clocks, wrap and invalid scope", () => {

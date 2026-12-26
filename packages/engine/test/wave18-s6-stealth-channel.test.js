@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 // The module-level keymap entries (unhardcoded/shared/keymap.2da rows
 // ActionsWindow.Action*Pressed); index.js exposes the window binder, not these.
@@ -32,9 +33,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 async function bootBar() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

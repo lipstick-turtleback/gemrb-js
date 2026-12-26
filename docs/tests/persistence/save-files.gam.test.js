@@ -6,11 +6,8 @@
 // order is GAMImporter.cpp:84–179 (PutHeader :765–850).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GAMVersion } from "../../../packages/engine/src/core/versions.js";
-import {
-	parseGam,
-	serializeGam,
-} from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
+import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
+import { parseGam, serializeGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
 
 const HEADER = 0xb4;
 const FAMILIAR_BLOCK = 9 * 8 + 4 + 324; // 9 resrefs + FamiliarsOffset2 + 324 pad = 400

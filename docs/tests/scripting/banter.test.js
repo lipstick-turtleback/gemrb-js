@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNHARDCODED_SHARED } from "../../../packages/engine/src/data/unhardcoded/shared.js";
-import { Actor, Game, IE, Table } from "../../../packages/engine/src/index.js";
+import { Actor, Game, IE, Table } from "@gemrb-js/engine";
+import { UNHARDCODED_SHARED } from "@gemrb-js/engine/data/unhardcoded/shared.js";
 
 function scene(values) {
 	const calls = [],

@@ -13,8 +13,8 @@
 // not read back from the implementation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, DAMAGE, IE } from "../../../packages/engine/src/index.js";
-import { importCreature } from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
+import { Actor, DAMAGE, IE } from "@gemrb-js/engine";
+import { importCreature } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 
 /** The smallest parsed-CRE shape the importer needs: one attack byte and nothing else. */
 const creature = (numAttacks) => ({ numAttacks });

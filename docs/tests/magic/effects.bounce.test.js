@@ -23,7 +23,7 @@ import {
 	FX_RESULT,
 	IE,
 	Projectile,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 const BNC_PROJECTILE = 1; // EffectQueue.h:49
 const MOD_BITOR = 9; // Actor.h:71

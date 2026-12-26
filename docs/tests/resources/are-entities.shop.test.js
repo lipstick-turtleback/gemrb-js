@@ -10,26 +10,19 @@
 // What this does not prove: the ARE reader is not the game's shop code, so a
 // passing run says the authored data is laid out as documented — not that
 // StartStore moves gold (that is the r1690 store test's job).
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import { parseCre } from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const BG2 = { hasFeature: () => false };
-const ROOT = fileURLToPath(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-);
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** Read one resource out of the mounted install's KEY, by class id and resref. */
 async function readResource(fs, key, classId, resRef) {

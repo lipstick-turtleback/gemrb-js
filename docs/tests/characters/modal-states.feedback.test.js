@@ -9,15 +9,7 @@
 // The Modal table is a two-row fixture; the law is which calls the branch makes.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	Actor,
-	EffectQueue,
-	FT,
-	GUIColors,
-	IE,
-	Modal,
-	STRING_FLAGS,
-} from "../../../packages/engine/src/index.js";
+import { Actor, EffectQueue, FT, GUIColors, IE, Modal, STRING_FLAGS } from "@gemrb-js/engine";
 
 const MODAL_STATES = [
 	null,

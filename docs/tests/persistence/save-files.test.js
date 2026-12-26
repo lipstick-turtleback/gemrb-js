@@ -6,11 +6,8 @@ import {
 	parseAre,
 	parseAreEntities,
 	serializeAre,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import {
-	parseGam,
-	serializeGam,
-} from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
+} from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { parseGam, serializeGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
 
 test("GAM and ARE use the same 84-byte records for five boundary words", () => {
 	const pairs = [0, 1, 0x7fffffff, 0x80000000, 0xffffffff].map((v, i) => [`KEY${i}`, v]);

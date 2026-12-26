@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // DualClass.py:126–146,236–238 — preserve equipment across a class change.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { dragItem, getDraggedItem, releaseDraggedItem } from "../src/core/Interface.js";
 import { CREItem, Inventory } from "../src/core/Inventory.js";
 import { Point } from "../src/core/Region.js";
@@ -17,9 +19,7 @@ for (const [install, areaName] of [
 	["Baldur's Gate Enhanced Edition", "AR2600"],
 	["Icewind Dale Enhanced Edition", "AR1000"],
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const classic = install === "bg2-demo/game";
 	test(`Dual-class equipment in ${install}`, {
 		skip:

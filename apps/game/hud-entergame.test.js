@@ -36,13 +36,14 @@ import {
 	QuitFlags,
 	setTimerClock,
 	updateTimers,
-} from "../../packages/engine/src/core/Interface.js";
-import { MemoryFilesystem } from "../../packages/engine/src/core/Resources/memory-fs.js";
-import { IF, SCR } from "../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { getSelectionChangeHandler } from "../../packages/engine/src/GUIScripts/GUICommonWindows.js";
-import { IE } from "../../packages/engine/src/includes/ie_stats.js";
-import { importCharacter } from "../../packages/engine/src/plugins/CREImporter/CREImporter.js";
-import { getEffects } from "../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/engine/core/Interface.js";
+import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { IF, SCR } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { getSelectionChangeHandler } from "@gemrb-js/engine/GUIScripts/GUICommonWindows.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { importCharacter } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { getEffects } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
 
 const STATE_DEAD = 0x800; // ie_stats.py STATE_DEAD
@@ -62,9 +63,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	let swaps = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
@@ -138,13 +137,9 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const { SDL20VideoDriver, loadGameFonts, extToType, setVideoDriver } = await import(
 		"@gemrb-js/engine"
 	);
-	const { Verbal } = await import("../../packages/engine/src/core/Scriptable/Actor.js");
-	const { encodePng } = await import(
-		"../../packages/engine/src/plugins/PNGImporter/PNGImporter.js"
-	);
-	const path = decodeURIComponent(
-		new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { Verbal } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
+	const { encodePng } = await import("@gemrb-js/engine/plugins/PNGImporter/PNGImporter.js");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	let now = 0;
 	const SDL = createSDL({ now: () => now, log: () => {} });
 	const video = new SDL20VideoDriver(SDL);

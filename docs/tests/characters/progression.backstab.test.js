@@ -7,9 +7,9 @@
 // (`THIEF`, 41 columns 0..40), so every expected number is a literal vector.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 // backstab.2da row 0 as BG2:EE ships it: 1,2,2,2,2,3,3,3,3,4,4,4,4,5 then 5s.
 const THIEF_ROW = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, ...new Array(27).fill(5)];

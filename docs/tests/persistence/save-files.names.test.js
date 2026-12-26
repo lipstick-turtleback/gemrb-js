@@ -2,10 +2,7 @@
 // docs/engine/mechanics/scripting/variables.md §"Crossing a save boundary" — the SVAR-2 / SVAR-3 pins.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	parseGam,
-	serializeGam,
-} from "../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js";
+import { parseGam, serializeGam } from "@gemrb-js/engine/plugins/GAMImporter/GAMImporter.js";
 
 const RECORD = 84;
 const view = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

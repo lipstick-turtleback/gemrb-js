@@ -2,20 +2,15 @@
 // Installed-data pins for docs/engine/mechanics/resources/cre-v1.md: the
 // whole stock BG2:EE CRE set, read through the real KEY/BIFF readers.
 // It walks every record (no sampling) but holds one archive open at a time.
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseCre, serializeCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseCre,
-	serializeCre,
-} from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const HEADER_SIZE = 0x2d4; // the fixed block ends where the first section starts
 const SECTIONS = [
@@ -48,9 +43,7 @@ function sectionsOf(bytes) {
 test("stock BG2:EE: every CRE V1.0 record lays its sections out contiguously and round-trips", {
 	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
 }, async () => {
-	const fs = new NodeFilesystem(
-		fileURLToPath(new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url)),
-	);
+	const fs = new NodeFilesystem(gameFolder("Baldur's Gate II Enhanced Edition/"));
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const groups = new Map();

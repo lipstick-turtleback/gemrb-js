@@ -15,8 +15,8 @@
 // The drawing itself stays a host-raster concern; this pins what the map hands over.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { Size } from "../../../packages/engine/src/core/Region.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { Size } from "@gemrb-js/engine/core/Region.js";
 
 const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800; // Map.h:243
 const DEBUG_SHOW_FOG_INVISIBLE = 0x1000; // Map.h:244

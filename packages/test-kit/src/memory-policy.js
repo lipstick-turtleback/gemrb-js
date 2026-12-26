@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * test-memory-policy.mjs — when does the suite say anything about memory? (AGENTS.md
+ * memory-policy.js — when does the suite say anything about memory? (AGENTS.md
  * rule 22: the run must prove it stayed under the ceiling; rule 12: a failure is never
  * silent.)
  *
- * The per-test memory accounting (scripts/test-memory-probe.mjs) exists to *name a
+ * The per-test memory accounting (packages/test-kit/src/memory-probe.js) exists to *name a
  * leak*, not to narrate the run: every test-file process reports its own numbers, so a
  * chatty policy means ~one line per test file even when nothing is wrong. The policy
  * below is therefore "quiet unless it matters": a per-test line only when one test adds
@@ -13,7 +13,7 @@
  * hid a leak-tagged test. A clean run prints nothing about memory at all.
  *
  * Kept as a pure module (no side effects, no node:test import) so the thresholds are
- * pinned by `scripts/test-memory-policy.test.js` instead of being verified by eyeballing
+ * pinned by `packages/test-kit/test/memory-policy.test.js` instead of being verified by eyeballing
  * a full-suite log.
  */
 
@@ -78,7 +78,7 @@ export const CEILING_MB = 3500;
  * In-process RSS ceiling for one test-file process (MB).
  * `GRB_TEST_MEM_HARD_MB` (default **1280**): the JS heap is capped at 1 GB by
  * `--max-old-space-size`, but Buffers/ArrayBuffers/native memory escape that cap —
- * so `scripts/test-memory-probe.mjs` also samples RSS from *inside* the process and
+ * so `packages/test-kit/src/memory-probe.js` also samples RSS from *inside* the process and
  * kills it at this ceiling. Clamped to [128, 4096]: a ceiling above the 4 GB tree
  * limit would never be the thing that stops the run, and a tiny one fails healthy
  * files. `0` disables it and must say so (rule 12).

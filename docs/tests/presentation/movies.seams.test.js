@@ -21,8 +21,8 @@ import {
 	MOVIE_PLAYER_PLUGINS,
 	MoviePlayer,
 	moviePlayerTypeFor,
-} from "../../../packages/engine/src/core/MoviePlayer.js";
-import { createWebMovieFactory } from "../../../packages/platform-web/src/video.js";
+} from "@gemrb-js/engine/core/MoviePlayer.js";
+import { createWebMovieFactory } from "@gemrb-js/platform-web/video";
 
 /** A canvas/document stub: enough for the factory, nothing that decodes. */
 function movieCanvas() {
@@ -96,8 +96,8 @@ test("the two halves do not cross: an MVE reaches the engine decoder, never the 
 	// Importing the two plugins is what registers their descriptors; the walk then hands a
 	// .mve to the native decoder first (MVEPlayer.cpp:447) and Bink is the fallback
 	// (BIKPlayer.cpp:1467) — MOVIE-1's reopen-and-retry law, observed from the dispatch side.
-	await import("../../../packages/engine/src/plugins/MVEPlayer/MVEPlayer.js");
-	await import("../../../packages/engine/src/plugins/BIKPlayer/BIKPlayer.js");
+	await import("@gemrb-js/engine/plugins/MVEPlayer/MVEPlayer.js");
+	await import("@gemrb-js/engine/plugins/BIKPlayer/BIKPlayer.js");
 	// A live descriptor claims `.mve` (not the name-only declaration fallback, whose
 	// `create` is null), so the engine, not the host, is what would open the stream. The
 	// class name it reports is the descriptor's resource type ("MoviePlayer"), which is why

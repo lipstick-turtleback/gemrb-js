@@ -2,12 +2,14 @@
 // Store soak: open every STO in a game's key as a transaction session; with a rich party buy every stock item,
 // sell back each pc inventory item, identify, steal, rent rooms, buy drinks/cures. Reports exceptions / ERRORs.
 // node scripts/soak-stores.mjs [prefix=all|STO0,BAL] [gameRoot]
-import { bootEngine, IE, Point, parseChitinKey } from "../packages/engine/src/index.js";
-import { nodeCompression } from "../packages/platform-node/src/compression.js";
-import { NodeFilesystem } from "../packages/platform-node/src/filesystem.js";
+
+import { bootEngine, IE, Point, parseChitinKey } from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const prefixes = (process.argv[2] ?? "all").split(",");
-const GAME = process.argv[3] ?? "_blobs_/Baldur's Gate II Enhanced Edition/";
+const GAME = process.argv[3] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
 let cur = "";
 const note = (kind, msg) => {

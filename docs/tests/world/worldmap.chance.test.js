@@ -18,17 +18,17 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GUIColors } from "../../../packages/engine/src/core/DisplayMessage.js";
-import { WorldMapControl } from "../../../packages/engine/src/core/GUI/WorldMapControl.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
+import { GUIColors } from "@gemrb-js/engine/core/DisplayMessage.js";
+import { WorldMapControl } from "@gemrb-js/engine/core/GUI/WorldMapControl.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
 import {
 	WMP_ENTRY,
 	WMPAreaEntry,
 	WMPAreaLink,
 	WMPDirection,
 	WorldMap,
-} from "../../../packages/engine/src/core/WorldMap.js";
-import { HCStrings } from "../../../packages/engine/src/includes/strrefs.js";
+} from "@gemrb-js/engine/core/WorldMap.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
 
 /** A scripted `rand(0, 99)`: records its bounds and answers the given draws in order. */
 function scriptedRand(...draws) {

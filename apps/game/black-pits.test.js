@@ -12,12 +12,11 @@ import { getInstance, seedInstance } from "@gemrb-js/engine/core/RNG.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { devEntryRecipe } from "./dev-entry.js";
 
 const skip = process.env.GRB_TEST_EE === "1" ? false : "set GRB_TEST_EE=1 to check against BG2:EE";
-const GAME = decodeURIComponent(
-	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const DEAD = IE.STATE_DEAD;
 

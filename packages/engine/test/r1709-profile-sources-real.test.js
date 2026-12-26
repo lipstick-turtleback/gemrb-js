@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { addGameOverrides, readEngineName } from "../src/core/Interface.js";
 import { ResourceManager } from "../src/core/ResourceManager.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
@@ -16,9 +17,7 @@ import { SClassID } from "../src/includes/SClassID.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 async function engineLuaText() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

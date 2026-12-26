@@ -9,8 +9,8 @@
 // (SetInterrupt) the page's cancellation table relies on.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionLinks } from "../../../packages/engine/src/core/GameScript/ScriptLinks.js";
-import { IF, Scriptable, ScriptableType } from "../../../packages/engine/src/index.js";
+import { IF, Scriptable, ScriptableType } from "@gemrb-js/engine";
+import { actionLinks } from "@gemrb-js/engine/core/GameScript/ScriptLinks.js";
 
 const handlers = new Map(actionLinks);
 

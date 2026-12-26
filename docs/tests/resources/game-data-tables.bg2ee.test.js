@@ -2,21 +2,19 @@
 // Installed-data pins for docs/engine/mechanics/resources/game-data-tables.md:
 // which of the tables the page names are game resources on stock BG2:EE, which
 // come from GemRB's own unhardcoded overlay, and what the laws answer on them.
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { GameData } from "@gemrb-js/engine/core/GameData.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { GameData } from "../../../packages/engine/src/core/GameData.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/index.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const ROOT = new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url);
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;
 
 /** Read one KEY resource's bytes without loading its archive. */
@@ -56,7 +54,7 @@ const dataWith = (gameTables, services = {}) =>
 test("stock BG2:EE ships splprot/monkfist but not fistweap, itemsnd, colors or itemuse", {
 	skip,
 }, async () => {
-	const fs = new NodeFilesystem(fileURLToPath(ROOT));
+	const fs = new NodeFilesystem(ROOT);
 	const opened = await fs.open("chitin.key");
 	const key = await parseChitinKey(opened).finally(() => opened.close());
 	const present = {};

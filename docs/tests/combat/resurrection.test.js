@@ -3,12 +3,12 @@
 // opcode table slot, and every state change of Actor::Resurrect (Actor.cpp:5455–5508).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EFFECT_FLAGS } from "../../../packages/engine/src/core/EffectQueue.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_ANI } from "../../../packages/engine/src/core/Scriptable/Movable.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { FX_RESULT, IF } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
+import { FX_RESULT, IF } from "@gemrb-js/engine";
+import { EFFECT_FLAGS } from "@gemrb-js/engine/core/EffectQueue.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
 
 /** The stat bag and seams Actor::Resurrect touches; nothing else is needed. */
 function corpse({ dead = true, morale = true } = {}) {

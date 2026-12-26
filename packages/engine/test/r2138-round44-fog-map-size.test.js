@@ -11,11 +11,13 @@
 // a row the oracle reports out of bounds, and AR0602's explored mask held 155 extra cells.
 // Measured: docs/engine/archive/audits/audit-round44-fog-map-size-2026-12-16.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { FogPoint } from "../src/core/FogRenderer.js";
 import { GFFlags } from "../src/core/globals.js";
 import { AreaMap } from "../src/core/Map.js";
@@ -24,9 +26,7 @@ import { overlayCellCounts } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 const overlay = (w, h) => ({ size: { w, h } });
 

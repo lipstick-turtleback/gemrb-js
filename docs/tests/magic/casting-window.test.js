@@ -15,8 +15,8 @@ import {
 	EffectQueue,
 	FX_DURATION,
 	OpcodeRegistry,
-} from "../../../packages/engine/src/index.js";
-import { countEffects } from "../../../packages/engine/src/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/engine";
+import { countEffects } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 
 /** A registry with the three opcodes the fixtures use. */
 function registry() {

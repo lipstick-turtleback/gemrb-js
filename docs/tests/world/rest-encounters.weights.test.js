@@ -6,13 +6,10 @@
 // (Map.cpp:2967, 2989). This file runs the loop on a record whose weight bytes are set.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../../../packages/engine/src/core/Game.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
+import { Game } from "@gemrb-js/engine/core/Game.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 
 const R = 320;
 const STRIDE = 228;

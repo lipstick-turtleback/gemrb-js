@@ -19,7 +19,7 @@ import {
 	FX_RESULT,
 	IE,
 	OpcodeRegistry,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 
 /** A registry bound to the opcodes this page owns. */
 function registry() {

@@ -7,13 +7,12 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
-import { enterGame } from "../../packages/engine/src/GUIScripts/pst/Game.js";
-import { resetPstMessageWindow } from "../../packages/engine/src/GUIScripts/pst/MessageWindow.js";
+import { enterGame } from "@gemrb-js/engine/GUIScripts/pst/Game.js";
+import { resetPstMessageWindow } from "@gemrb-js/engine/GUIScripts/pst/MessageWindow.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
 
-const path = decodeURIComponent(
-	new URL("../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 const quiet = {
 	warning() {},
 	debug() {},

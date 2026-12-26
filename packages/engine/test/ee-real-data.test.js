@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { logFormat } from "../src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../src/index.js";
 import { importCreature, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
@@ -15,9 +16,7 @@ import { parseSto } from "../src/plugins/STOImporter/STOImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 async function entries(bif, sig) {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
@@ -462,7 +461,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	// (core/GUI/ScrollBar.h declares no back-pointer). TextArea::SetScrollbar
 	// (TextArea.cpp:652–660) wires the bar into the TextArea's ScrollView, so that is
 	// the link to pin (and the operands stay scalars: comparing engine objects is what
-	// grew a test process past 1.2 GiB, see scripts/test-assert-bounds.mjs).
+	// grew a test process past 1.2 GiB, see packages/test-kit/src/assert-bounds.js).
 	assert.equal(biography.getControl(0).scrollview.vscroll, biography.getControl(1));
 	click(biography.getControl(2));
 	assert.equal(manager.getFocusWindow(), modal);

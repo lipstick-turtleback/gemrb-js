@@ -16,9 +16,9 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FogPoint } from "../../../packages/engine/src/core/FogRenderer.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { AreaMap } from "../../../packages/engine/src/core/Map.js";
+import { FogPoint } from "@gemrb-js/engine/core/FogRenderer.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { AreaMap } from "@gemrb-js/engine/core/Map.js";
 
 const bigFog = { hasFeature: () => false };
 const tileMap = { XCellCount: 10, YCellCount: 12 };

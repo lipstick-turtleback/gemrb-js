@@ -8,18 +8,18 @@
 // initialized (boot.js resolves it via TileMap→Container first).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Container } from "../../../packages/engine/src/core/Scriptable/Container.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Container } from "@gemrb-js/engine/core/Scriptable/Container.js";
 import {
 	DOOR_HIDDEN,
 	DOOR_LOCKED,
 	DOOR_OPEN,
 	Door,
 	DoorTrigger,
-} from "../../../packages/engine/src/core/Scriptable/Door.js";
-import { INFO_DOOR, TRIGGER } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
-import { PATH_MAP_FLAGS } from "../../../packages/engine/src/core/Searchmap.js";
-import { TileMap } from "../../../packages/engine/src/core/TileMap.js";
+} from "@gemrb-js/engine/core/Scriptable/Door.js";
+import { INFO_DOOR, TRIGGER } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "@gemrb-js/engine/core/Searchmap.js";
+import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 
 // TileProps.h:33–40 — IMPASSABLE is 0, so a cell painted "impassable" keeps PASSABLE.
 const PASSABLE = PATH_MAP_FLAGS.PASSABLE;

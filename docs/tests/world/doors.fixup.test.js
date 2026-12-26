@@ -22,7 +22,7 @@ import { describe, it } from "node:test";
 import {
 	getBlockedTile,
 	getChildBlockedStatusForBigSize,
-} from "../../../packages/engine/src/core/PathFinder.js";
+} from "@gemrb-js/engine/core/PathFinder.js";
 import {
 	DOOR_BROKEN,
 	DOOR_CANTCLOSE,
@@ -41,7 +41,7 @@ import {
 	DOOR_USEUPKEY,
 	DOOR_WARNINGINFOTEXT,
 	DOOR_WARNINGTEXTDISPLAYED,
-} from "../../../packages/engine/src/core/Scriptable/Door.js";
+} from "@gemrb-js/engine/core/Scriptable/Door.js";
 
 describe("doors.md §2 — the door bit words are Door.h:18–34", () => {
 	it("every bit has the header's value", () => {

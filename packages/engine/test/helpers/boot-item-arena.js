@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import { composeAreaView } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../../src/boot.js";
 import { setUpdateScripts } from "../../src/core/Interface.js";
 
@@ -12,7 +14,7 @@ export const quiet = {
 	getLevel: () => 0,
 };
 export const ENABLED = process.env.GRB_TEST_DATA === "1";
-export const GAME = new URL("../../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+export const GAME = gameFolder("bg2-demo/game/");
 
 export async function bootItemArena() {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

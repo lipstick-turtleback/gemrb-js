@@ -14,13 +14,9 @@ import {
 	Animation,
 	AnimationFlags,
 	setAnimationFreezeProbe,
-} from "../../../packages/engine/src/core/Animation.js";
-import { DF } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import {
-	gameLoop,
-	isFreezed,
-	setUpdateScripts,
-} from "../../../packages/engine/src/core/Interface.js";
+} from "@gemrb-js/engine/core/Animation.js";
+import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { gameLoop, isFreezed, setUpdateScripts } from "@gemrb-js/engine/core/Interface.js";
 
 /** One BAM frame: the constructor reads `Frame` to build the animation area. */
 const frame = () => ({ Frame: { x: 1, y: 1, w: 2, h: 2 } });

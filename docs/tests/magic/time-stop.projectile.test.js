@@ -15,7 +15,7 @@
 // is pinned by projectiles.motion.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Projectile, ProjectileState, PTF } from "../../../packages/engine/src/index.js";
+import { Projectile, ProjectileState, PTF } from "@gemrb-js/engine";
 
 /** A travelling projectile whose step is observable, plus the two gates as plain functions. */
 function scene({

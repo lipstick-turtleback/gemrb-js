@@ -3,20 +3,15 @@
 // level-20 caster at an adjacent creature and tick the engine; report exceptions and logged ERRORs per spell.
 // node scripts/soak-spells.mjs [prefix=all|SPWI,SPPR] [ticks=25] [gameRoot]
 
-import { resolveSpellNumber } from "../packages/engine/src/core/Spell.js";
-import {
-	bootEngine,
-	composeAreaView,
-	IE,
-	Point,
-	parseChitinKey,
-} from "../packages/engine/src/index.js";
-import { nodeCompression } from "../packages/platform-node/src/compression.js";
-import { NodeFilesystem } from "../packages/platform-node/src/filesystem.js";
+import { bootEngine, composeAreaView, IE, Point, parseChitinKey } from "@gemrb-js/engine";
+import { resolveSpellNumber } from "@gemrb-js/engine/core/Spell.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const prefixes = (process.argv[2] ?? "all").split(",");
 const TICKS = Number(process.argv[3] ?? 25);
-const GAME = process.argv[4] ?? "_blobs_/Baldur's Gate II Enhanced Edition/";
+const GAME = process.argv[4] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
 let cur = "";
 const note = (kind, msg) => {

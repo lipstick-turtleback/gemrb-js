@@ -15,8 +15,9 @@
 // IE_IWD2_SPELL_SHAPE 10 (Spellbook.h:33–43, Spellbook.h spell-type block).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE_SPL } from "../../../packages/engine/src/core/Spell.js";
+import { buildFxOpcodes, FX_RESULT } from "@gemrb-js/engine";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE_SPL } from "@gemrb-js/engine/core/Spell.js";
 import {
 	IE_IWD2_SPELL_INNATE,
 	IE_IWD2_SPELL_SHAPE,
@@ -26,8 +27,7 @@ import {
 	LSR_KNOWN,
 	LSR_OK,
 	Spellbook,
-} from "../../../packages/engine/src/core/Spellbook.js";
-import { buildFxOpcodes, FX_RESULT } from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine/core/Spellbook.js";
 
 const LS_MEMO_LITERAL = 8; // Spellbook.h:36
 const INNATE_TYPE = 2; // IE_SPELL_TYPE_INNATE

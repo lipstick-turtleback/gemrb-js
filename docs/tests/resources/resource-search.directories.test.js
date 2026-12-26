@@ -15,20 +15,20 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../../../packages/engine/src/core/Logging/Logging.js";
-import { ResourceDesc } from "../../../packages/engine/src/core/ResourceDesc.js";
-import { ResourceManager } from "../../../packages/engine/src/core/ResourceManager.js";
-import { ResourceSource, typeExt } from "../../../packages/engine/src/core/ResourceSource.js";
-import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import { CachedDirectoryImporter } from "../../../packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js";
+} from "@gemrb-js/engine/core/Logging/Logging.js";
+import { ResourceDesc } from "@gemrb-js/engine/core/ResourceDesc.js";
+import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
+import { ResourceSource, typeExt } from "@gemrb-js/engine/core/ResourceSource.js";
+import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { CachedDirectoryImporter } from "@gemrb-js/engine/plugins/DirectoryImporter/DirectoryImporter.js";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 const BAM = SClassID.IE_BAM_CLASS_ID;
 const SPL = SClassID.IE_SPL_CLASS_ID;

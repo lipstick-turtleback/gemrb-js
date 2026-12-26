@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // KIT-1/KIT-2/IDS-HIGH-1: a BG2 kit is found by its kitlist row (GUICommon.py:309), not by
 // testing bits as Actor.cpp:625–677 does, and everything that asks for a kit follows.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { buildClass2Kits, getClabForKitRow } from "../src/core/CharGen.js";
 import { GameData } from "../src/core/GameData.js";
 import { Table } from "../src/core/Table.js";
@@ -209,9 +211,7 @@ test("KIT-1: every kit of BG2:EE is found by the number the game stores for it",
 	const { createGameSources, extToType } = await import("../src/index.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(path),
 		{ gamePath: path },

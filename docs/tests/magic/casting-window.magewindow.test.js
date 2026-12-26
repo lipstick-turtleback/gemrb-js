@@ -20,17 +20,11 @@
 // or 27+, no PCStats), which is why the pc here carries an empty spellbook.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button, ButtonState } from "../../../packages/engine/src/core/GUI/Button.js";
-import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
-import { Region } from "../../../packages/engine/src/core/Region.js";
-import { initMageWindow } from "../../../packages/engine/src/GUIScripts/GUIMG.js";
-import {
-	Actor,
-	buildFxOpcodes,
-	Effect,
-	EffectQueue,
-	OpcodeRegistry,
-} from "../../../packages/engine/src/index.js";
+import { Actor, buildFxOpcodes, Effect, EffectQueue, OpcodeRegistry } from "@gemrb-js/engine";
+import { Button, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
+import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
+import { Region } from "@gemrb-js/engine/core/Region.js";
+import { initMageWindow } from "@gemrb-js/engine/GUIScripts/GUIMG.js";
 
 /** An actor whose queue holds [opcode, Parameter2] rows in the two counted effects. */
 function actorWith(rows) {

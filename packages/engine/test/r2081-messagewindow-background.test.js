@@ -15,14 +15,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bindMessageWindow, createWindowFromChu, extToType, parseChu } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { RES } from "../src/GUIScripts/ieRestype.js";
 import { viewSetBackground } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** MessageWindow.py:90–106 with pack "GUIW13" under IsAnyEE: the 1160-px mosaic names. */
 const BG = { small: "guwbtp29", medium: "guiwdmb9", large: "guwbtp39" };

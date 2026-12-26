@@ -10,9 +10,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Font } from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
-import { Tooltip, TooltipBackground } from "../../../packages/engine/src/core/GUI/Tooltip.js";
-import { Point, Region, Size } from "../../../packages/engine/src/core/Region.js";
+import { Font } from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
+import { Tooltip, TooltipBackground } from "@gemrb-js/engine/core/GUI/Tooltip.js";
+import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
 
 /** A sprite sheet stand-in: only the Frame geometry matters to the tooltip. */
 const sheet = (w, h) => ({

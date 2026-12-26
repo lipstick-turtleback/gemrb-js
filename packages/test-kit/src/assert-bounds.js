@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * test-assert-bounds.mjs — keep a *failing* assertion from eating the machine
+ * assert-bounds.js — keep a *failing* assertion from eating the machine
  * (AGENTS.md rule 22; measured 2026-12-08, the r2202 incident).
  *
  * What happened: one stale pin, `assert.equal(fallback.textarea, area)`, compared

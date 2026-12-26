@@ -4,9 +4,9 @@
 // reverse lookup and the alias row (Interface.cpp:2740–2811; Inventory.h:145–180).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SlotTable } from "../../../packages/engine/src/core/Interface.js";
-import { CREItem } from "../../../packages/engine/src/core/Inventory.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
+import { SlotTable } from "@gemrb-js/engine/core/Interface.js";
+import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
 
 // Three file rows whose names are slot numbers, plus a fourth whose name is past the
 // table (upstream skips it: `if (i >= SlotTypes) continue`, Interface.cpp:2737).

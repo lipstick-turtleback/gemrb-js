@@ -14,15 +14,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { bootEngine } from "@gemrb-js/engine";
-import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { TYPE_BY_EXT } from "../packages/engine/src/core/Resources/resource-types.js";
+import { TYPE_BY_EXT } from "@gemrb-js/engine/core/Resources/resource-types.js";
 import {
 	AREA_TYPE,
 	parseAre,
 	parseAreEntities,
-} from "../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { parseCre } from "../packages/engine/src/plugins/CREImporter/CREImporter.js";
+} from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { parseCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 // The set the catalogue documents (BG2:EE SoA): the starting dungeon, the Promenade
 // shops, the city streets and a few interiors.

@@ -3,12 +3,14 @@
 // items import, area script attachment, and authored creature AI that attacks the
 // party WITHOUT any host command (the interim retaliate-AI is not involved).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { composeAreaView, IE_ANI, IF } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -29,7 +31,7 @@ import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 /** Stand-in CHU window stack so GUIWORLD's Continue/End button (window 9)
  * exists in headless arenas (GUIWORLD.py:22–47 OpenDialogButton). */

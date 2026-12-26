@@ -8,11 +8,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Window } from "../../../packages/engine/src/core/GUI/Window.js";
-import { WindowManager } from "../../../packages/engine/src/core/GUI/WindowManager.js";
-import { Point, Region } from "../../../packages/engine/src/core/Region.js";
-import { Color } from "../../../packages/engine/src/core/RGBAColor.js";
-import { BlitFlags } from "../../../packages/engine/src/core/Sprite2D.js";
+import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
+import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
+import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 
 /** Recording video that keeps one ordered log of the calls a composition makes. */
 function recordingVideo(w = 100, h = 100) {

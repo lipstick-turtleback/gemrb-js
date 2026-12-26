@@ -6,14 +6,11 @@
 // (:577–580), and the arrow is not drawn while a hint with text is up (:493–495).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mousePos } from "../../../packages/engine/src/core/GUI/EventMgr.js";
-import { Font } from "../../../packages/engine/src/core/GUI/TextSystem/Font.js";
-import { Tooltip, TooltipBackground } from "../../../packages/engine/src/core/GUI/Tooltip.js";
-import {
-	CursorFeedback,
-	WindowManager,
-} from "../../../packages/engine/src/core/GUI/WindowManager.js";
-import { Point, Region, Size } from "../../../packages/engine/src/core/Region.js";
+import { mousePos } from "@gemrb-js/engine/core/GUI/EventMgr.js";
+import { Font } from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
+import { Tooltip, TooltipBackground } from "@gemrb-js/engine/core/GUI/Tooltip.js";
+import { CursorFeedback, WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
+import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
 
 const sheet = (w, h) => ({
 	Frame: { x: 0, y: 0, w, h },

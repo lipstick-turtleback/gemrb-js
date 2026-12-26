@@ -6,13 +6,9 @@
 // so every delta names the column that produced it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import {
-	Actor,
-	skillStatsTable,
-	stat2SkillMap,
-} from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { Actor, skillStatsTable, stat2SkillMap } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 
 const SKILLS = [
 	[1, IE.IE_PICKPOCKET],

@@ -7,8 +7,8 @@
 // implementation, and the die/modifier inputs are literals.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MOD_TYPE } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { Actor, Effect, EffectQueue, IE } from "../../../packages/engine/src/index.js";
+import { Actor, Effect, EffectQueue, IE } from "@gemrb-js/engine";
+import { MOD_TYPE } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 
 // Effect names are resolved by the real EffectQueue through this table; the
 // numbers are arbitrary on purpose (GemRB resolves by name, so a test that

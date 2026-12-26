@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Spec: docs/engine/mechanics/scripting/cutscenes.md
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { Actor, GameScript, ScriptRuntime } from "@gemrb-js/engine";
+import { bootEngine } from "@gemrb-js/engine/boot.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { bootEngine } from "../../../packages/engine/src/boot.js";
-import { Actor, GameScript, ScriptRuntime } from "../../../packages/engine/src/index.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const skip = process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false;
 
 test("stock BG2:EE opening uses both dispatch paths and a separate skip script", {
 	skip,
 }, async (t) => {
-	const root = fileURLToPath(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-	);
+	const root = gameFolder("Baldur's Gate II Enhanced Edition/");
 	assert.ok(existsSync(join(root, "chitin.key")), `BG2:EE chitin.key required under ${root}`);
 	const errors = [];
 	const logger = {

@@ -2,15 +2,13 @@
 // Review queue: action handlers still marked "unverified, mechanically translated" in ActionLinks.js,
 // ranked by how often real game scripts (compiled BCS in the key) use them.
 // node scripts/review-queue.mjs [gameRoot] [top=40]
-import { readFileSync } from "node:fs";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import {
-	decryptIfEncrypted,
-	openBifArchive,
-	parseChitinKey,
-} from "../packages/engine/src/index.js";
 
-const root = process.argv[2] ?? "_blobs_/Baldur's Gate II Enhanced Edition";
+import { readFileSync } from "node:fs";
+import { decryptIfEncrypted, openBifArchive, parseChitinKey } from "@gemrb-js/engine";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+
+const root = process.argv[2] ?? gameFolder("Baldur's Gate II Enhanced Edition");
 const top = Number(process.argv[3] ?? 40);
 const fs = new NodeFilesystem(root);
 const key = await parseChitinKey(await fs.open("chitin.key"));

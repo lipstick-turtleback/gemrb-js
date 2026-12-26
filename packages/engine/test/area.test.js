@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AreaMap } from "../src/core/Map.js";
 import { WF } from "../src/core/Polygon.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
@@ -193,7 +195,7 @@ test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", 
 	);
 });
 
-const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME_PATH = gameFolder("bg2-demo/game/");
 const realDisc = process.env.GRB_TEST_DATA === "1";
 
 test("composeAreaView AR0602: every ARE door finds WED art with open variants", {

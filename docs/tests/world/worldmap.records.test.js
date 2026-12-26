@@ -13,23 +13,21 @@
  * (`16 + 184 + areas × 240 + links × 216 === bytes.length`) is the independent check of the two
  * strides: it uses the file's own size, not the importer's constants.
  */
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { WMP_ENTRY, WMPDirection } from "@gemrb-js/engine/core/WorldMap.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseWmp } from "@gemrb-js/engine/plugins/WMPImporter/WMPImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { WMP_ENTRY, WMPDirection } from "../../../packages/engine/src/core/WorldMap.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
-import { parseWmp } from "../../../packages/engine/src/plugins/WMPImporter/WMPImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const INSTALLS = {
-	bg2ee: "../../../_blobs_/Baldur's Gate II Enhanced Edition/",
-	demo: "../../../_blobs_/bg2-demo/game/",
+	bg2ee: gameFolder("Baldur's Gate II Enhanced Edition/"),
+	demo: gameFolder("bg2-demo/game/"),
 };
 
 const dword = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -43,7 +41,7 @@ const resref = (b, o) => {
 };
 
 async function readWorldMap(dirRel) {
-	const dir = fileURLToPath(new URL(dirRel, import.meta.url));
+	const dir = dirRel;
 	if (!existsSync(`${dir}chitin.key`)) return null;
 	const fs = new NodeFilesystem(dir);
 	const handle = await fs.open("chitin.key");

@@ -11,14 +11,15 @@
 //     there — the port implements the remap in CREImporter.js:101–135.
 // The oracle checkout is read where the bitmap lives (skipped when absent); the
 // KEY rows and the ini come from files the tree always has.
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const BLOBS = new URL("../../../_blobs_/", import.meta.url);
-const blob = (rel) => fileURLToPath(new URL(rel, BLOBS));
+const blob = (rel) => gameFolder(rel);
 const REFS = new URL("../../../_refs_/", import.meta.url);
 const ref = (rel) => fileURLToPath(new URL(rel, REFS));
 

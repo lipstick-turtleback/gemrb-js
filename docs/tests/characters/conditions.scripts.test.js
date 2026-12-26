@@ -10,17 +10,17 @@
 // fxqueue are recorders, because the law is which actors the loop reaches.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { IE_ANI } from "../../../packages/engine/src/core/CharAnimations.js";
-import { Effect, FX_DURATION } from "../../../packages/engine/src/core/Effect.js";
-import { EffectQueue, FX_RESULT } from "../../../packages/engine/src/core/EffectQueue.js";
-import { OpcodeRegistry } from "../../../packages/engine/src/core/OpcodeRegistry.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
-import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
-import { OpcodeParams } from "../../../packages/engine/src/includes/opcode_params.js";
-import { AreaMap, Game, GFFlags, IE, IF, TileMap } from "../../../packages/engine/src/index.js";
-import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { AreaMap, Game, GFFlags, IE, IF, TileMap } from "@gemrb-js/engine";
+import { IE_ANI } from "@gemrb-js/engine/core/CharAnimations.js";
+import { Effect, FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
+import { EffectQueue, FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
+import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
+import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
+import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const IDS = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids");
 const op = (symbol) => IDS.symbolToValue.get(symbol.toUpperCase());

@@ -13,15 +13,15 @@ import {
 	IE_ANI,
 	MAX_ANIMS,
 	Stance,
-} from "../../../packages/engine/src/core/CharAnimations.js";
+} from "@gemrb-js/engine/core/CharAnimations.js";
 import {
 	clampToOrientation,
 	getOrient,
 	MAX_ORIENT,
 	Orient,
 	reflectOrientation,
-} from "../../../packages/engine/src/core/Orientation.js";
-import { Point } from "../../../packages/engine/src/core/Region.js";
+} from "@gemrb-js/engine/core/Orientation.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
 
 test("stance ids are CharAnimations.h:31–50 verbatim, and MAX_ANIMS counts them (CharAnimations.h:29)", () => {
 	// The literal oracle table; a renumbering anywhere fails here.

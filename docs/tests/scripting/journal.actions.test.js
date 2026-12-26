@@ -6,8 +6,8 @@
 // census-checks their names/flags, never what they write.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { journalActionLinks } from "../../../packages/engine/src/core/GameScript/JournalLinks.js";
-import { Journal, JournalSection } from "../../../packages/engine/src/core/Journal.js";
+import { journalActionLinks } from "@gemrb-js/engine/core/GameScript/JournalLinks.js";
+import { Journal, JournalSection } from "@gemrb-js/engine/core/Journal.js";
 
 const action = (int0, int1 = 0, int2 = 0) => ({
 	int0Parameter: int0,

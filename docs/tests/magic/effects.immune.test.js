@@ -26,8 +26,6 @@
 // other 17 `STI_*` arms — only the "anything" arm is driven, through the real `getSpellProt` service.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getTokenDictionary } from "../../../packages/engine/src/core/Interface.js";
-import { resRefEquals } from "../../../packages/engine/src/core/ie_types.js";
 import {
 	buildFxOpcodes,
 	Effect,
@@ -36,7 +34,9 @@ import {
 	FX_RESULT,
 	IE,
 	IMM,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { getTokenDictionary } from "@gemrb-js/engine/core/Interface.js";
+import { resRefEquals } from "@gemrb-js/engine/core/ie_types.js";
 
 // gemrb/unhardcoded/bg2ee/effects.ids:103,208,269,325,350 + the IWD-only names of the same family.
 const IDS = {

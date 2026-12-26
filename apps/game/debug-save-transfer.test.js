@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { packZip } from "../../packages/platform-web/src/zip.js";
+import { packZip } from "@gemrb-js/platform-web/zip";
 import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import { buildSaveBundle, readSaveBundle } from "./save-bundle.js";
 

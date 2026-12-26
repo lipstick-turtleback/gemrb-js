@@ -11,7 +11,7 @@
 // the second and third cases below measure; the first case is the refusal it is an exception to.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Spellbook } from "../../../packages/engine/src/core/Spellbook.js";
+import { Spellbook } from "@gemrb-js/engine/core/Spellbook.js";
 
 const WIZARD = 1; // IE_SPELL_TYPE_WIZARD (Spellbook.h:44)
 const INNATE = 2; // IE_SPELL_TYPE_INNATE (Spellbook.h:52)

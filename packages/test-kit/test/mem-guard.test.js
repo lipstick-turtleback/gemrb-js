@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * mem-guard.test.js — pins the rule-22 memory guard (scripts/mem-guard.mjs).
+ * mem-guard.test.js — pins the rule-22 memory guard (packages/test-kit/src/mem-guard.js).
  *
  * The guard is what makes `npm test` safe: **no Node process or tree may exceed
  * 4 GB of RAM**, and a breach must kill the whole tree loudly (exit 137) instead of
@@ -13,9 +13,9 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { formatBytes, HARD_CEILING_BYTES, parseLimitBytes } from "./mem-guard.mjs";
+import { formatBytes, HARD_CEILING_BYTES, parseLimitBytes } from "../src/mem-guard.js";
 
-const GUARD = fileURLToPath(new URL("./mem-guard.mjs", import.meta.url));
+const GUARD = fileURLToPath(new URL("../src/mem-guard.js", import.meta.url));
 const NODE = process.execPath;
 // Exercise RSS using retained Buffers. Even a disabled guard can only leave
 // 320 MiB of fixture allocations alive for five seconds.

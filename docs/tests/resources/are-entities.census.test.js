@@ -25,18 +25,15 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import {
 	AREA_TYPE,
 	parseAre,
 	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+} from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const ARE_TYPE = 0x3f2;
@@ -54,7 +51,7 @@ const TYPE_BITS = [
 
 /** Read one ARE out of an install's `chitin.key`, without a boot. */
 async function readArea(install, resref) {
-	const root = join(ROOT, "_blobs_", install);
+	const root = gameFolder(install);
 	const fsys = new NodeFilesystem(`${root}/`);
 	const keyFile = await fsys.open("chitin.key");
 	const key = await parseChitinKey(keyFile).finally(() => keyFile.close());
@@ -98,7 +95,7 @@ const BOUNDED = 4000; // rule 21: no unbounded reading, whatever the key says
 const BG2EE = "Baldur's Gate II Enhanced Edition";
 const BGEE = "Baldur's Gate Enhanced Edition";
 const IWDEE = "Icewind Dale Enhanced Edition";
-const have = (install) => existsSync(join(ROOT, "_blobs_", install, "chitin.key"));
+const have = (install) => existsSync(gameFolder(`${install}/chitin.key`));
 
 test("the BG2:EE census rows match the page cell for cell", { skip: !have(BG2EE) }, async () => {
 	const table = {

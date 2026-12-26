@@ -8,7 +8,7 @@
 // ie_stats.h:217, a real index).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { translateStat } from "../../../packages/engine/src/core/GameData.js";
+import { translateStat } from "@gemrb-js/engine/core/GameData.js";
 
 test("TranslateStat: a numeric cell wins, parsed base-zero", () => {
 	assert.equal(translateStat("42"), 42);

@@ -10,12 +10,12 @@
 //                           — the phase gate, with the area's initial update exempted.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../../../packages/engine/src/core/Core.js";
+import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
 import {
 	IF,
 	resetGlobalActorCounter,
 	Scriptable,
-} from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
+} from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 
 test("the constructor flag words match Scriptable.h", () => {
 	assert.deepEqual(

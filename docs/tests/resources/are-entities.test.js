@@ -10,11 +10,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import {
-	parseAre,
-	parseAreEntities,
-} from "../../../packages/engine/src/plugins/AREImporter/AREFormat.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 
 const BG2 = { hasFeature: () => false };
 

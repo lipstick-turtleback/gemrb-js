@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:458–483 and LUSkillsSelection.py:298–318,417–424.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
@@ -10,6 +11,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getNextLevelExp } from "../src/core/CharGen.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -24,9 +26,7 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const classic = install === "bg2-demo/game";
 	test(`Level-up grants and spell gain labels agree with game data in ${install}`, {
 		skip:

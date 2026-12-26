@@ -10,10 +10,10 @@ import {
 	AF_HAS_OBJECT,
 	TF_CONDITION,
 	TF_HAS_OBJECT,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { initializeIEScript } from "../../../packages/engine/src/core/GameScript/ScriptTables.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+} from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { initializeIEScript } from "@gemrb-js/engine/core/GameScript/ScriptTables.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 const LAYOUT = `2DA V1.0
 0

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 import { WallPolygon, WF } from "../src/core/Polygon.js";
 import { Point } from "../src/core/Region.js";
@@ -68,7 +69,7 @@ test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, 
 	const { buildWallPolygons } = await import("../src/plugins/WEDImporter/WEDImporter.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

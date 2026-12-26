@@ -11,14 +11,14 @@
 // index→stat vector, never the module's own SAVING_THROWS.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Actor, SAVING_THROWS } from "../../../packages/engine/src/core/Scriptable/Actor.js";
-import { IE } from "../../../packages/engine/src/includes/ie_stats.js";
-import { Effect, EffectQueue, FX_RESULT, IF } from "../../../packages/engine/src/index.js";
+import { Effect, EffectQueue, FX_RESULT, IF } from "@gemrb-js/engine";
+import { Actor, SAVING_THROWS } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import {
 	CRE_FIXED_SIZE,
 	importCreature,
 	parseCre,
-} from "../../../packages/engine/src/plugins/CREImporter/CREImporter.js";
+} from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 
 // Actor.cpp:3276 as ids: spell 13, breath 12, death 9, wands 10, poly 11.
 const INDEX_STAT = [13, 12, 9, 10, 11];

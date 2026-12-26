@@ -8,14 +8,14 @@
 // leaves a script that runs.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryStream, ParseBCS, ScriptRuntime } from "@gemrb-js/engine";
 import {
 	ACF_MISSING_OBJECT,
 	ACF_PRECOMPILED,
 	AF_HAS_OBJECT,
 	AF_SCRIPTLEVEL,
-} from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "../../../packages/engine/src/core/globals.js";
-import { MemoryStream, ParseBCS, ScriptRuntime } from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 
 const NULL_OBJECT = '0 0 0 0 0 0 0 0 0 0 0 0 ""OB';
 const object = (name) => `0 0 0 0 0 0 0 0 0 0 0 0 "${name}"OB`;

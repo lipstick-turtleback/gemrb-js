@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import report, { PROGRESS_EVERY, progressLine } from "./test-reporter.mjs";
+import report, { PROGRESS_EVERY, progressLine } from "../src/reporter.js";
 
 /** @param {string} type @param {object} data */
 const event = (type, data) => ({ type, data });

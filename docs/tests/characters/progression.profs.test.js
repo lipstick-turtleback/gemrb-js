@@ -4,23 +4,21 @@
 // level2 // RATE − level1 // RATE on level-up, so the shipped cells alone decide the ladder.
 // The formula itself is the engine's (port r1908-profs-offset.test.js); this file pins the
 // DATA — the cells the page quotes — and the literal sequences a reader would bet on.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
-import {
-	parseChitinKey,
-	splitLocator,
-} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const ROOT = "../../../_blobs_/Baldur's Gate II Enhanced Edition/";
+const ROOT = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip =
 	process.env.GRB_TEST_EE === "0"
 		? "BG2:EE explicitly disabled"
-		: !existsSync(fileURLToPath(new URL("chitin.key", new URL(ROOT, import.meta.url))))
+		: !existsSync(`${ROOT}chitin.key`)
 			? "BG2:EE install not present"
 			: false;
 
@@ -52,7 +50,7 @@ async function readEntry(fs, key, resRef) {
 let cache;
 const profs = () => {
 	cache ??= (async () => {
-		const fs = new NodeFilesystem(fileURLToPath(new URL(ROOT, import.meta.url)));
+		const fs = new NodeFilesystem(ROOT);
 		const opened = await fs.open("chitin.key");
 		const key = await parseChitinKey(opened).finally(() => opened.close());
 		const text = await readEntry(fs, key, "profs");

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DF_POSTPONE_SCRIPTS } from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import { GFFlags, Scriptable, ScriptableType } from "../../../packages/engine/src/index.js";
+import { GFFlags, Scriptable, ScriptableType } from "@gemrb-js/engine";
+import { DF_POSTPONE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
 
 test("the classic BG1 cutscene exception permits area and proximity slots only", () => {
 	const { ST_AREA, ST_PROXIMITY, ST_DOOR, ST_GLOBAL, ST_TRIGGER } = ScriptableType;

@@ -15,14 +15,7 @@
 // `spellcasting.cast.test.js`; this file pins only the split.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	Actor,
-	Effect,
-	EffectQueue,
-	IE,
-	SPLExtHeader,
-	Spell,
-} from "../../../packages/engine/src/index.js";
+import { Actor, Effect, EffectQueue, IE, SPLExtHeader, Spell } from "@gemrb-js/engine";
 
 const FEATURE_TARGET_UNKNOWN = 0; // FX_TARGET_UNKNOWN (FXOpcodes.h)
 

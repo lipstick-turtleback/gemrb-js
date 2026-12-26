@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * mem-watchdog.mjs — standing enforcer for AGENTS.md rule 22.
+ * mem-watchdog.js — standing enforcer for AGENTS.md rule 22.
  *
- * **No Node process may ever exceed 4 GB of RAM.** `mem-guard.mjs` enforces that on
+ * **No Node process may ever exceed 4 GB of RAM.** `mem-guard.js` enforces that on
  * runs we launch through it, but the guard cannot cover what it did not start: an
  * orphaned test worker, a raw `node --test`, a probe whose parent was killed, a
  * `timeout 60 node …` whose child outlives it. That is exactly how this repo
@@ -11,7 +11,7 @@
  * machine and SIGKILLs any that crosses the ceiling, then says so loudly (rule 12).
  *
  * Usage:
- *   node scripts/mem-watchdog.mjs [--limit 4G] [--interval 2000] [--global] [--once]
+ *   node packages/test-kit/src/mem-watchdog.js [--limit 4G] [--interval 2000] [--global] [--once]
  *
  *   --limit     ceiling; 4 GiB is the hard ceiling and can only be lowered.
  *   --interval  scan period in ms (default 2000).
@@ -35,14 +35,14 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatBytes, HARD_CEILING_BYTES, parseLimitBytes } from "./mem-guard.mjs";
+import { formatBytes, HARD_CEILING_BYTES, parseLimitBytes } from "./mem-guard.js";
 
 const log = (line) => process.stderr.write(`mem-watchdog: ${line}\n`);
-const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const REPO_ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
 function usage(problem) {
 	log(problem);
-	log("usage: mem-watchdog.mjs [--limit 4G] [--interval 2000] [--repo-only] [--pid PID] [--once]");
+	log("usage: mem-watchdog.js [--limit 4G] [--interval 2000] [--repo-only] [--pid PID] [--once]");
 	process.exit(64);
 }
 
@@ -101,7 +101,7 @@ function protectedPids(parentOf) {
 
 /** True when this command line belongs to a Node runtime we are responsible for. */
 export function isNodeProcess(command, global) {
-	if (!/(^|[/\s])node(\.exe)?(\s|$)/.test(command) && !command.includes("mem-guard.mjs"))
+	if (!/(^|[/\s])node(\.exe)?(\s|$)/.test(command) && !command.includes("mem-guard.js"))
 		return false;
 	if (global) return true;
 	// Match the checkout as a PATH PREFIX, not a substring: a substring test also fired for

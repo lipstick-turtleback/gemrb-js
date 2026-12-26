@@ -1,7 +1,9 @@
 // Saved CRE effects and spellbooks: pin the live import separately from byte codecs.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Effect, SF } from "../src/core/Effect.js";
 import { GameData } from "../src/core/GameData.js";
@@ -156,9 +158,7 @@ async function boot() {
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
-		filesystem: new NodeFilesystem(
-			new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname,
-		),
+		filesystem: new NodeFilesystem(gameFolder("bg2-demo/game/")),
 		compression: nodeCompression,
 		logger: quiet,
 		getMilliseconds: () => clock,

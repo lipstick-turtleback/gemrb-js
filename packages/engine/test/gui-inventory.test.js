@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { createItemCore } from "../src/core/GameScript/GSUtils.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
@@ -162,9 +164,7 @@ const enabled = process.env.GRB_TEST_DATA === "1";
 async function bootInventory(install) {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const logger = {
 		warning() {},
 		debug() {},

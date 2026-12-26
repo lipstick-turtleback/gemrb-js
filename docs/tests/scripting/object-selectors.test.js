@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TF_MISSING_OBJECT } from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
-import { idsLinks, objectLinks } from "../../../packages/engine/src/core/GameScript/ScriptLinks.js";
 import {
 	Actor,
 	GA,
@@ -14,7 +12,9 @@ import {
 	Scriptable,
 	ScriptableType,
 	Targets,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { TF_MISSING_OBJECT } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
+import { idsLinks, objectLinks } from "@gemrb-js/engine/core/GameScript/ScriptLinks.js";
 
 const ids = new Map(idsLinks),
 	links = new Map(objectLinks);

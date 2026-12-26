@@ -10,10 +10,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { actionLinksBatch } from "../../../packages/engine/src/core/GameScript/ActionLinks.js";
-import { variableActionLinks } from "../../../packages/engine/src/core/GameScript/VariableLinks.js";
-import { roll } from "../../../packages/engine/src/core/RNG.js";
-import { Scriptable, ScriptableType } from "../../../packages/engine/src/index.js";
+import { Scriptable, ScriptableType } from "@gemrb-js/engine";
+import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
+import { variableActionLinks } from "@gemrb-js/engine/core/GameScript/VariableLinks.js";
+import { roll } from "@gemrb-js/engine/core/RNG.js";
 
 const actions = new Map(actionLinksBatch);
 const timerActions = new Map(variableActionLinks);

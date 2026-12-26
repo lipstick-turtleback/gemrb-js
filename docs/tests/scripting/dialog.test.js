@@ -2,13 +2,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	DF_FREEZE_SCRIPTS,
-	DF_IN_DIALOG,
-	DF_OPENCONTINUEWINDOW,
-	DF_OPENENDWINDOW,
-	DF_TALKCOUNT,
-} from "../../../packages/engine/src/core/GUI/GameControlDefs.js";
-import {
 	Actor,
 	AreaMap,
 	Dialog,
@@ -18,11 +11,15 @@ import {
 	Region,
 	ScriptRuntime,
 	setBits,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
 import {
-	importDialog,
-	parseDlg,
-} from "../../../packages/engine/src/plugins/DLGImporter/DLGImporter.js";
+	DF_FREEZE_SCRIPTS,
+	DF_IN_DIALOG,
+	DF_OPENCONTINUEWINDOW,
+	DF_OPENENDWINDOW,
+	DF_TALKCOUNT,
+} from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { importDialog, parseDlg } from "@gemrb-js/engine/plugins/DLGImporter/DLGImporter.js";
 
 function header(flags, indices = []) {
 	const offset = flags === null ? 48 : 52;

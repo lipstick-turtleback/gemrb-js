@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import {
 	DEFAULT_PATH_COSTS,
@@ -276,7 +277,7 @@ test("AR0601SR (real disc) decodes to a 160×160 terrain grid", { skip }, async 
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
 	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const game = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(game),
 		{ gamePath: game },

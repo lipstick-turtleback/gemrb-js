@@ -4,8 +4,6 @@
 // ModalSpellSkillCheck's per-state gate, and the per-round ordering of UpdateModalState.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../../../packages/engine/src/core/Effect.js";
-import { Feat } from "../../../packages/engine/src/includes/ie_feats.js";
 import {
 	Actor,
 	Effect,
@@ -16,7 +14,9 @@ import {
 	IE,
 	Modal,
 	OpcodeParams,
-} from "../../../packages/engine/src/index.js";
+} from "@gemrb-js/engine";
+import { FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
+import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
 
 const fxOf = (fields) => Object.assign(new Effect(), fields);
 

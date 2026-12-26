@@ -20,6 +20,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import * as ActionsWindowModule from "../src/GUIScripts/ActionsWindow.js";
 
 // Every ActionsWindow FUNCTION column of unhardcoded/shared/keymap.2da:16–54.
@@ -76,9 +77,7 @@ test("an unbound ActionsWindow hotkey logs and refuses instead of throwing", () 
 test("the action hotkeys press the bound bar (BG2:EE GUIW)", async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

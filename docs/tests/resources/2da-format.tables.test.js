@@ -6,10 +6,10 @@
 // readers is pinned in 2da-format.streams.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { timeStructFrom2da } from "../../../packages/engine/src/core/Core.js";
-import { Table } from "../../../packages/engine/src/core/Table.js";
-import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { timeStructFrom2da } from "@gemrb-js/engine/core/Core.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 test("both text readers drop an empty final row and keep a label-only last row", () => {
 	// 2DAImporter.cpp:41–47,56–75 with ReadLine's Error terminator: a trailing newline is one

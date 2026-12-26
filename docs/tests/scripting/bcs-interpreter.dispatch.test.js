@@ -13,8 +13,8 @@
 // an empty name.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptRuntime } from "../../../packages/engine/src/index.js";
-import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
+import { ScriptRuntime } from "@gemrb-js/engine";
+import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
 
 /** A one-line ACTION.ids: the two ids every assertion below uses. */
 const actionSymbols = parseIds("174 EQUIPRANGED\n400 TALKTO\n", "ACTION.ids");
