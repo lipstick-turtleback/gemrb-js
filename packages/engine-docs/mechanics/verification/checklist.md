@@ -26,7 +26,7 @@ npm run test:files -- packages/engine-docs/test/<section>/<chapter>.test.js
 ```
 
 `env.js` imports the bounds and probe hooks itself, so a guarded run cannot forget
-them. The runner also loads `packages/engine/test/setup.js`, which fixes the dice; a `node --test` put together by
+them. The runner also loads `packages/formats/test/setup.js`, which fixes the dice; a `node --test` put together by
 hand misses it.
 
 ## Setup and evidence
