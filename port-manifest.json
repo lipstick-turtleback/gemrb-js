@@ -1121,12 +1121,12 @@
 			"round": 1826,
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch. 2026-12-02 SDL proxy audit: Init gamepad block (:88–110) and ScaleQuality from core->config (:111) ported; only the KMSDRM probe (:139–169) and BAKE_ICON stay omitted (audit-sdl-proxy-2026-12-02.md). · r1825 (§6 row 4 first slice): 16 stale cites re-pointed (families were shifted by constant offsets; --cite-outside is now 0), CalculateCustomFullscreen (:259–277) and the SetFullscreenMode custom-size branch (:1078–1104) ported and pinned (r1825-sdl20-fullscreen.test.js, 5 tests, mutation-checked three ways), SetWindowIcon folded to the host (BAKE_ICON's gemrb-icon.h is a configure-time asset) — 0 unresolved, 0 UNCITED, 43.5 % of a 61.9 % body-LOC ceiling; r1826 (§6 row 4 closed): the five SHALLOW rows were measurement, not gaps — a preprocessor directive counted as a branch and every #if USE_OPENGL_BACKEND arm counted as built (BUILD_DEFINES now decides the build: OPENGL None, TRACY off, BAKE_ICON on), and the KMSDRM probe is ported behind the proxy's new getWindowWMInfo host hook (SDL_SYSWM_KMSDRM = 13) — 0 flags, 0 unresolved, 0 stray cites, 47.9 % of a 50.2 % body-LOC ceiling (audit-sdl-drivers-2026-12-06.md §6–§8).",
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
-				"packages/engine/test/sdl20-input.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-input.test.js",
 				"packages/sdl/test/sdl-render.test.js",
-				"packages/engine/test/r1825-sdl20-fullscreen.test.js",
+				"tests/integration/sdl/r1825-sdl20-fullscreen.test.js",
 				"packages/sdl/test/r1826-sdl-wm-info.test.js",
-				"packages/engine/test/r1695-sdl-proxy-audit.test.js"
+				"tests/integration/sdl/r1695-sdl-proxy-audit.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
 			"depthPercent": 47.9,
@@ -1141,9 +1141,9 @@
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion. 2026-11-28 input: ProcessEvent, TranslateKeycode, BlocksEvents ported; pending: ProcessAxisMotion (gamepad). · r1825 (§6 row 4 first slice): four stale cites re-pointed (ConfigurePointer/CurrentRenderClip/DrawEllipseImp/DrawCircleImp, BlitSpriteClipped :406–483) and SetSurfacePalette folded to its port in SDLSurfaceSprite2D.js beside its only caller — 0 unresolved, 0 UNCITED, 0 stray cites, 58.2 % of a 67.3 % body-LOC ceiling; r1826: CreateSprite, SwapBuffers-family and DrawRawGeometry stopped reading SHALLOW once directives stopped counting as branches — 0 flags, 0 unresolved, 59.4 % of a 63.9 % body-LOC ceiling (audit-sdl-drivers-2026-12-06.md).",
 			"round": 1826,
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
-				"packages/engine/test/sdl20-input.test.js",
-				"packages/engine/test/r1825-sdl20-fullscreen.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-input.test.js",
+				"tests/integration/sdl/r1825-sdl20-fullscreen.test.js",
 				"packages/sdl/test/r1826-sdl-wm-info.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
@@ -1302,7 +1302,7 @@
 		},
 		{
 			"source": "no upstream equivalent — GemRB has no area picker (it loads whatever the game asks for and the importer throws, Map.cpp LoadMap); the census law is composeAreaView's own throw chain (world/area.js). Audit P10, documented host convenience",
-			"target": "REMOVED r1629 (w7 V6, rules 11/14): packages/engine/src/core/Video/AreaCensus.js deleted — dead host residue with no live consumer (the active host's picker is apps/game/area-list.js; only the archived _archive_/web-ui boot awaited loadableAreas). Tests areas-loadable*.test.js deleted with it",
+			"target": "REMOVED r1629 (w7 V6, rules 11/14): packages/engine/src/core/Video/AreaCensus.js deleted — dead host residue with no live consumer (the active host's picker is apps/game/boot/area-list.js; only the archived _archive_/web-ui boot awaited loadableAreas). Tests areas-loadable*.test.js deleted with it",
 			"status": "removed",
 			"tests": [],
 			"discEvidence": "BG2 demo: KEY names 358 ARE rows; the byte probe resolved 8 floors (AR0601–AR0607 + cave AR0714), 350 missing-archive, 0 runtime gaps (historical, pre-removal)",

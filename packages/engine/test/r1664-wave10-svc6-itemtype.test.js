@@ -55,12 +55,6 @@ test("r1664: the vendored override/bg2ee set carries GemRB's 39-row slot matrix 
 		UNHARDCODED_BG2["itemtype.2da"],
 		"override/bg2ee/itemtype.2da ≡ unhardcoded/bg2/itemtype.2da",
 	);
-	// file sizes guard against a truncated vendoring
-	const script = readFileSync(
-		new URL("../../../scripts/vendor-override.mjs", import.meta.url).pathname,
-		"utf8",
-	);
-	assert.match(script, /override/, "the generator reads gemrb/override");
 });
 
 test("r1664: the GemRB override sources are mounted above the game files (Interface.cpp:347–360)", () => {

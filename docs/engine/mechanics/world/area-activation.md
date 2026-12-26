@@ -201,9 +201,8 @@ regions. The law, now ported end to end:
    `selected[i]->UseExit(exitID)` for each selected actor, then commands movement
    to the click point (`GameControl.cpp:2378–2392`, `CommandSelectedMovement`
    :2402+ uses `CreateMovement`, which preserves `IF_USEEXIT`). Only
-   `Actor::MovementCommand` clears it (`UseExit(0)`, `Actor.cpp:11547`). The host
-   mirrors this: clicking an ST_TRAVEL region calls `pc.useExit(id)` on each
-   selected PC and walks them to it (`apps/game/main.js`).
+   `Actor::MovementCommand` clears it (`UseExit(0)`, `Actor.cpp:11547`). The port does
+   the same in its `GameControl.performSelectedAction`; the host takes no part in it.
 2. **`Map::UseExit` → `MoveToNewArea`.** `InfoPoint::CheckTravel` picks the travel
    mode (`InfoPoint.cpp`; `TRAVEL_PARTY` → `CT_WHOLE` when the party is near,
    else `CT_GO_CLOSER`). `Map::MoveToNewArea` (`Map.cpp:258–354`) resolves the

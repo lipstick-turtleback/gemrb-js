@@ -1,10 +1,27 @@
+# How the page works
+
+[`main.js`](../main.js) puts the parts together and then opens a game or waits on the welcome screen. [`@gemrb-js/host`](../../../packages/host/README.md) runs the game; the page adds what lies around it:
+
+| Folder      | What is in it                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `boot/`     | the choice of a game, its opening from the files to the first frame, and the way to a new page |
+| `chrome/`   | toolbar, status line, settings, zoom, volumes, filters, and the canvas with its finer pictures |
+| `saves/`    | saves in the browser's storage, and as files                                                   |
+| `pictures/` | the wizard that makes finer pictures ahead, and the viewer                                     |
+| `warmup/`   | what is read before it is needed                                                               |
+| `debug/`    | the debug tools                                                                                |
+| `harness/`  | pages that show one thing each, for tests by eye                                               |
+| `build/`    | bundles the page, for development and for a web host, and serves it on this computer           |
+
+A page has one engine in its life (ONEENGINE-1): the end of a game, a loaded save and another game each go to a new page (`boot/session.js`).
+
 # What the page does around the picture
 
 The engine draws the game. The page reads some files before they are needed, and may lay a filter and grain over the finished picture. Nothing here is in GemRB.
 
 ## First opening
 
-Port addition, host only (`apps/game/window-warmup.js`). The engine loads a window's art when the window
+Port addition, host only (`apps/game/warmup/window-warmup.js`). The engine loads a window's art when the window
 opens, as upstream does, and keeps it. In the browser the first opening waited for about 25 blocks of the game's
 files and their decoding. After a game has started, the host asks the same loaders for the art of the seven windows
 behind the keys, for the slot pictures and for the icons of what the party carries: one piece per idle moment, only when
@@ -23,7 +40,7 @@ The longest frame on the first press, in ms (Apple M4, 1366×768 at double densi
 
 ## First blows
 
-Port addition, host only (`apps/game/creature-warmup.js`, FIRSTBLOW-1). The engine reads a movement of a creature when it is
+Port addition, host only (`apps/game/warmup/creature-warmup.js`, FIRSTBLOW-1). The engine reads a movement of a creature when it is
 first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
 file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
 
@@ -33,7 +50,7 @@ file held a frame for up to 31 ms. The host now asks for these files in idle mom
 
 Who dies drops the armor, so for deaths the body without it is read as well.
 
-With the movements come the effects and sounds the same fighters are likely to need (`apps/game/fight-files.js`, FIRSTSPELL-1):
+With the movements come the effects and sounds the same fighters are likely to need (`apps/game/warmup/fight-files.js`, FIRSTSPELL-1):
 
 - the swings of their weapons, what their shots show, the four kinds of blows on their armor and its clanking, their cries, and
   their steps on the ground they stand on;
@@ -69,7 +86,7 @@ and the things a new game of Throne of Bhaal gives the party in its first moment
 
 ## Film grain
 
-A host switch, on at first (Settings › GUI tweaks; `?grain=0`; `apps/game/film-grain.js`; owner request 2026-12-24).
+A host switch, on at first (Settings › GUI tweaks; `?grain=0`; `apps/game/chrome/film-grain.js`; owner request 2026-12-24).
 The browser lays a 256×256 tile of noise over the finished picture and moves it to another place thirty times a
 second.
 
@@ -89,7 +106,7 @@ frame through the SDL proxy exactly as upstream does, and a filter of
 it. Both SDL renderers keep `preserveDrawingBuffer: true`, or there would be nothing to read.
 [How the filters work](../../../packages/screen-filters/docs/how-it-works.md) is in their package. The page adds:
 
-- **A filter of its own**, CRT · Aperture (`apps/game/filters`). Its shader is under the GPL, so it cannot be in the package.
+- **A filter of its own**, CRT · Aperture (`apps/game/chrome/filters`). Its shader is under the GPL, so it cannot be in the package.
 - **The game's pixels.** With one of the three finer switches on, each game pixel is a block of four. The page tells the filters
   (`density`), so those for pixel art work on 1366×768. A zoomed world has no such blocks and shows as before.
 - **Which pictures are new** (`presented`): one that is shown already is not filtered again, which on a 120 Hz screen is every second one.
@@ -99,7 +116,7 @@ it. Both SDL renderers keep `preserveDrawingBuffer: true`, or there would be not
 - **Every screen.** The splash, intro, start menu, character generation and loading screens are filtered as well as the world. The world's loop
   also calls `render()` right after `SwapBuffers`.
 
-Pinned by `apps/game/page-chrome.test.js` and the tests of the package.
+Pinned by `apps/game/chrome/page-chrome.test.js` and the tests of the package.
 
 **Why not render the world at 2× or 4× and downsample.** The art is 1:1 bitmaps (TIS/BAM/MOS) composited on a fixed 1366×768 frame
 (Video.cpp:54–69). Supersampling would repeat each source pixel, and downsampling gives back the same image, so there is nothing to gain.

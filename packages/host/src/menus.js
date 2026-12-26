@@ -12,19 +12,17 @@ import { mainLogger } from "@gemrb-js/engine";
 
 /**
  * Run the campaign menus until the scripts enter, fail, or quit the game.
- * @param {object} eng boot result
- * @param {object} video the engine Video over the canvas
- * @param {{manager: object, events: EventMgr}} prepared the shared CHU stack
+ * @param {{ eng: object, video: object, windows: { manager: object } }} mounted (`mountEngine`)
  * @param {{ saveConfig?: () => boolean, signal?: AbortSignal }} [options]
  * @returns {Promise<{pc: object|null, saved: boolean}|null>} EnterGame result, or null on quit
  */
-export async function runMenus(eng, video, prepared, { saveConfig, signal: bootSignal } = {}) {
-	const { manager } = prepared;
+export async function runMenus({ eng, video, windows }, { saveConfig, signal: bootSignal } = {}) {
+	const { manager } = windows;
 	eng.guiHooks.windowServices.saveConfig = saveConfig;
 
 	// Input arrives the upstream way: boot gave the SDL driver this same EventMgr
 	// (Interface.cpp:1086–1092), and `video.swapBuffers()` below runs PollEvents/ProcessEvent
-	// on what sdl-input.js fed @gemrb-js/sdl (audit-host-input-drivers HIN-1). No host listeners.
+	// on what createSDLInput fed @gemrb-js/sdl (audit-host-input-drivers HIN-1). No host listeners.
 	const listeners = new AbortController();
 	const { signal } = listeners;
 

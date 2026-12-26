@@ -94,7 +94,7 @@ wheel keeps its speed. The step also counts for a span of time rather than a dra
 ## The first settings of the page
 
 The engine's defaults are upstream's `defaults.ini`. The browser page lays its own choice over them for a
-visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/stored-config.js`, owner request, FIRSTSET-1):
+visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/boot/stored-config.js`, owner request, FIRSTSET-1):
 
 - **A pause** when an enemy appears, a trap is found, a member is seriously wounded or dies. In 20 seconds of
   two fights "attacked" would have stopped the game 14 and 28 times, "hit" 13 and 14, "end of round" 4 and 10,
@@ -219,7 +219,7 @@ setting once per key press, so its steps are shorter too.
 
 The dictionary used to be created with 64 already in it, and `InitializeVarsWithINI` skips a key that
 is there. So a stored choice was never read back. It starts empty now, as upstream's does. A browser
-text stored before this fix holds a 64 or a 0 that nobody chose: `apps/game/stored-config.js` drops
+text stored before this fix holds a 64 or a 0 that nobody chose: `apps/game/boot/stored-config.js` drops
 that line once, and marks the texts it writes from now on so that a chosen 0 stays.
 
 ## Infravision (INFRAOPT-1)
@@ -280,7 +280,7 @@ splits the two:
 - `getConfigText()` gives the text `SaveConfig` would write. "Hidden options" lists it, so every
   setting is there with its live value (CONFLIST-1; before, the value fields were blank and only the
   `inimeta.2da` rows were listed).
-- The browser keeps the same text in its storage (`apps/game/stored-config.js`) and hands it to
+- The browser keeps the same text in its storage (`apps/game/boot/stored-config.js`) and hands it to
   `bootEngine` as `config.iniText`, which `InitializeVarsWithINI` reads in place of the file
   (CONFSTORE-1). Before, about 30 settings were kept, and a change to Cheats, Maximum HP or HP Over
   Head was gone after a reload.

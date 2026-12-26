@@ -18,7 +18,7 @@
 //   3. a `rule 12:` marker comment stating why the failure cannot be reported here.
 //      Two sites need it, both because *they are the reporter*: `Strings/Format.js`
 //      (logging through the formatter would recurse into the formatter) and
-//      `apps/game/log-console.js` (the logger reading its own filter state out of
+//      `apps/game/debug/log-console.js` (the logger reading its own filter state out of
 //      `localStorage`, where a failure means "no persisted filter", not a lost game).
 //
 // The scan is one linear pass per file with comment/string masking and a brace-depth

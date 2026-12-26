@@ -154,7 +154,7 @@ export class HttpFilesystem {
 	 */
 	async open(relPosix) {
 		// Large files (BIFs, 100+ MB): ranged reads instead of holding the whole archive.
-		// Needs a server that answers `Range` (scripts/server.mjs does); falls through otherwise.
+		// Needs a server that answers `Range` (apps/game/build/server.mjs does); falls through otherwise.
 		if (!this.fileCache.has(this.#key(relPosix))) {
 			try {
 				const head = await fetchFile(this.#url(relPosix), { method: "HEAD" });

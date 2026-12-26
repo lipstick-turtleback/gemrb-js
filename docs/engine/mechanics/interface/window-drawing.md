@@ -92,7 +92,7 @@ previous frames" (reported from a live BG2:EE boot, 2026-12-15).
   accumulating whatever was drawn there earlier.
 - **Monitored:** moving `Window::DrawBackground` without keeping the clear
   re-opens the trail; the law is pinned by
-  [`gui-window-erase.test.js`](../../../../packages/engine/test/gui-window-erase.test.js)
+  [`gui-window-erase.test.js`](../../../../tests/integration/sdl/gui-window-erase.test.js)
   (a repaint equals a cold build of the same window, pixel for pixel; measured on
   the real pane: 0 differing pixels after, 103 823 before, max |Δ| 46 = the
   21 % residue of a 238-white glyph).

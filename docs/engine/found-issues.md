@@ -841,7 +841,7 @@ Three findings, all fixed in the round that found them, so their rows are in the
   function, and counted eleven timing modes where `Effect.h` defines twelve.
 - **`PLATSEAM-1`.** `platform-interface.md` still described world drawing as
   arriving "in milestones" for work finished rounds ago; the seam surface it
-  claims is now a test (`docs/tests/platform-interface.seams.test.js`).
+  claims is now a test (`tests/integration/platform-interface.seams.test.js`).
 
 ## 2026-12-15T02:15Z · Wave thirty-three — one paragraph drifted in two directions, and seven host comments described a renderer that is not there
 

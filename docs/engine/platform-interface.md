@@ -37,7 +37,7 @@ against each other by one conformance test
 `r2323-platform-portability.test.js`. The boundary's own surface — every capability the
 seams below claim, on a hook-less `createSDL()`, each adapter's factory, both codecs,
 both filesystems' write seam and the export map — is
-[the platform-interface seams test](../tests/platform-interface.seams.test.js).
+[the platform-interface seams test](../../tests/integration/platform-interface.seams.test.js).
 
 ## The seams
 

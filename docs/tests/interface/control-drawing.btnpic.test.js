@@ -3,7 +3,7 @@
 // without, for docs/engine/mechanics/interface/control-drawing.md §"Button::DrawSelf".
 //
 // The engine composes into @gemrb-js/sdl's software renderer (SDL20VideoDriver over createSDL(),
-// the headless path of packages/engine/test/sdl20-video.test.js), so every assertion is a
+// the headless path of tests/integration/sdl/sdl20-video.test.js), so every assertion is a
 // framebuffer pixel, not a recorded call. That differs from the clipping test, which pins the
 // blit *arguments* (`both blits at the same point`) — true even when the pixels land apart,
 // because Video::BlitSprite subtracts the sprite's own Frame.origin (Video.cpp:178–181).

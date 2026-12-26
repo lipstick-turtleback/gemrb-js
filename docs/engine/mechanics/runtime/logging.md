@@ -99,7 +99,7 @@ them. GUI layout and window overlays stay under explicit DebugMode control
 module default routes to `mainLogger`. `logTo(logger, level, owner, msg, data)`
 degrades gracefully to duck-typed test loggers.
 
-## Host projection (`apps/game/log-console.js`)
+## Host projection (`apps/game/debug/log-console.js`)
 
 `window.__grbLog` is the filter in the dev console. It is saved in
 `localStorage["grb.log.v1"]`, and `?grbLog=<level>` overrides the global level
@@ -182,7 +182,7 @@ threshold plus `off`/`inherit`/config round-trip, the bounded history and
 once-key cache, and the DebugMode table — including that creating a logger never
 touches those bits), `packages/engine/test/logging.test.js` (the same laws from
 the engine side plus the `Log()` bridge), `packages/engine/test/log-sites.test.js`
-(engine sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+(engine sites), and `apps/game/debug/log-console.test.js` (`__grbLog` persistence).
 
 What stays unpinned here: the **per-site census** in "What is logged where". That list is a
 map of call sites, not a law — any port edit can add or move one — so a test that enumerated
@@ -206,7 +206,7 @@ proof that nothing is swallowed:
   that cannot log through themselves (`Strings/Format.js:143` would recurse through the
   logger's own formatter; `Logging/Logging.js:57` **is** the logger) and three callers
   whose failure is already named, or is not one (`Strings/StringConversion.js:137` —
-  `unmappedEncodings` reports an unknown label once; `apps/game/log-console.js:44`, `:66`
+  `unmappedEncodings` reports an unknown label once; `apps/game/debug/log-console.js:44`, `:66`
   — a blocked `localStorage` means "no persisted filter"). It checks that the body **says
   something**, not that the message names what failed.
 - `scripts/check-refusal-logs.mjs` covers only `return GEM_ERROR` in

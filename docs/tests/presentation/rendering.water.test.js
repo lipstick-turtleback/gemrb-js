@@ -14,7 +14,7 @@
 // it is opaque. Both orders are measured on the same tile below.
 //
 // The 8-bit/classic branch is not re-pinned here: map-rendering.test.js pins its call list,
-// and packages/engine/test/r2334-ee-water-grey.test.js already pinned the compose's pixels
+// and tests/integration/sdl/r2334-ee-water-grey.test.js already pinned the compose's pixels
 // (terrain free of water, the hole blended, GREY on pause); this file adds the upstream
 // contrast and the branch predicate.
 

@@ -482,7 +482,7 @@ async function take(url, scene, out) {
 export async function serveGame() {
 	const port = await freePort();
 	const game = process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition");
-	const server = spawn(process.execPath, ["scripts/server.mjs", String(port)], {
+	const server = spawn(process.execPath, ["apps/game/build/server.mjs", String(port)], {
 		cwd: repo,
 		env: { ...process.env, GRB_DEV_GAME: game },
 		stdio: ["ignore", "ignore", "inherit"],

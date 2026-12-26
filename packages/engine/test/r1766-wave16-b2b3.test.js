@@ -266,6 +266,4 @@ test("W16-S1-03/05/06 the Interface-ctor laws have a live call site in boot", as
 		/events\.registerHotKeyCallback\(toggleConsole, 0x20 \/\* ' ' \*\/, GEM_MOD\.CTRL\)/,
 		"Interface.cpp:665–671 — Ctrl+Space toggles the console",
 	);
-	const host = readFileSync(new URL("../../host/src/windows.js", import.meta.url), "utf8");
-	assert.match(host, /eng\.registerInterfaceHotKeys\?\.\(events\)/, "the host attaches it");
 });

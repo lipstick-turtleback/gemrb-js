@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Host CHU plumbing: mounts the engine's `WindowManager`, loads the CHU pack (CHUImporter)
 // and carries the hook bag (`guiHooks.windowServices`). It draws nothing — the engine's
-// `drawWindows` paints every window and composites the stack in `apps/game/main.js`.
+// `drawWindows` paints every window and composites the stack in `./world-view.js`.
 
 import {
 	AudioPreset,

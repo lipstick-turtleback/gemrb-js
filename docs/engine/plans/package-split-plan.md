@@ -5,7 +5,7 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 6 are done. The numbers here were measured
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 7 are done. One known crossing is left, from the picture check to the page; it goes with step 8. The numbers here were measured
 before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
@@ -171,7 +171,7 @@ Each test goes with the file it tests. So do the tools: `pack-network` to `upsca
 | `shadow-network` takes `fromHalf` from `compact-network`        | A small file for half floats in `upscalers`; that is the arrow between the two      |
 | `creature-edges` binds a switch in the page's settings          | The package offers `setEnabled`; the page binds its own switch                      |
 | `prepare-game` imports the browser's compression                | The page passes it in                                                               |
-| `sdl-video` creates the engine's `SDL20VideoDriver`             | The page passes the driver class in, so `sdl` needs no engine                       |
+| `sdl-video` creates the engine's `SDL20VideoDriver`             | It is in `host`; `sdl` opens a canvas and knows no driver                           |
 | The worker fetches `../networks/<name>.bin`                     | The build and the dev server put both files at the same addresses as today          |
 | `docs/tests` has one page of tests for every platform at once   | `platform-interface.seams.test.js` goes to `integration`                            |
 | Training takes the icon list and a PNG writer out of `tools`    | Allowed for now: `training` is a tool itself and nothing depends on it              |

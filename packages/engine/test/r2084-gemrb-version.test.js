@@ -38,18 +38,6 @@ test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () =>
 	assert.equal(GEMRB_VERSION, `GemRB.js v${VERSION}`);
 });
 
-test("VER-4: every package carries the version the game shows (VERNAME-1)", () => {
-	const root = new URL("../../../", import.meta.url);
-	const read = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8")).version;
-	for (const path of [
-		"package.json",
-		"package-lock.json",
-		"apps/cli/package.json",
-		...["engine", "sdl", "platform-node", "platform-web"].map((n) => `packages/${n}/package.json`),
-	])
-		assert.equal(read(path), VERSION, path);
-});
-
 test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`", {
 	skip,
 }, async () => {

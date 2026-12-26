@@ -76,7 +76,7 @@ secondary-only hole in the next, an empty hole in the third
 
 The upstream column is the artefact: a 50 % water sheet over the whole square, so even
 opaque terrain reads half blue. Pinned by the pixel results of
-`packages/engine/test/r2334-ee-water-grey.test.js`, by `rendering.water.test.js` (every
+`tests/integration/sdl/r2334-ee-water-grey.test.js`, by `rendering.water.test.js` (every
 cell of the table above, the branch predicate — `format.Bpp > 1`, a slot-1 animation,
 `LAYERED_WATER_TILES` — and the three blits with their flags), and checked live in AR0300. Records: WATER-1,
 [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
@@ -160,7 +160,7 @@ shader applies the whole numbers above to the texel, before the tint. The GL bui
 and averages in floats. All 65,536 colours of a check on the graphics card came out as
 `Pixels.h` has them. Until 2026-12-25 every tile in view got a grey copy at each pause, which
 took 14 to 18 ms (SHADEDRAW-1). Alpha is kept, so transparent pixels stay transparent. Pinned by
-`packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
+`tests/integration/sdl/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
 [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-ee-water-grey-2026-12-12.md).
 

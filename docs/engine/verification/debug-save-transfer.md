@@ -21,7 +21,7 @@ NearInfinity, diff against another export, or hand back for a replay.
 
 ## What the file is
 
-`buildSaveBundle` (`apps/game/save-bundle.js`) wraps the captured slot in a ZIP, stored
+`buildSaveBundle` (`apps/game/saves/save-bundle.js`) wraps the captured slot in a ZIP, stored
 uncompressed so every unpacker and NearInfinity can read it directly:
 
 ```
@@ -39,7 +39,7 @@ hand-rolled writer.
 
 ## How it works
 
-- **Export** (`apps/game/debug-save-transfer.js` → `SaveFilesystem.captureSave`): the engine's
+- **Export** (`apps/game/saves/debug-save-transfer.js` → `SaveFilesystem.captureSave`): the engine's
   `saveGame` runs inside a throwaway save draft, so `#writeSlot` → `DoSaveGame` writes its GAM,
   SAV, portraits and preview as usual, and the draft is then **discarded** — browser storage
   keeps its previous revision and the exported slot never appears in the load window. The
@@ -75,15 +75,15 @@ slot (next free index if the name is taken), the page reloads onto it and the ga
 
 ## Pinned by
 
-- `apps/game/save-bundle.test.js` — the container: round trip, an outside `unzip` reading it,
+- `apps/game/saves/save-bundle.test.js` — the container: round trip, an outside `unzip` reading it,
   deflated folders from other tools, broken archives refused, an edited bundle reported, and the
   slot-folder planning (free, taken, hand-made name, flat contents, `__MACOSX` junk).
-- `apps/game/debug-save-transfer.test.js` — the flow: the engine writer is what captures, the
+- `apps/game/saves/debug-save-transfer.test.js` — the flow: the engine writer is what captures, the
   `CanSave` retry says so, a failed save writes no file, a bundle whose slot the engine will not
   list is reported instead of loaded, and two transfers never interleave.
 - `packages/platform-web/test/save-filesystem-transfer.test.js` — the storage seams: a capture
   publishes nothing, an import lands a listed slot that survives a fresh instance, and refusals
   (outside `save/`, existing slot, no bytes) leave the store untouched.
-- `apps/game/save-filesystem-transfer-ee.test.js` — the real thing: a live
+- `apps/game/saves/save-filesystem-transfer-ee.test.js` — the real thing: a live
   BG2:EE game is exported, the bundle is imported into a fresh store, and a fresh boot loads it
   with the exported party, area and gold intact (`GRB_TEST_EE=1`, on by default in `npm test`).

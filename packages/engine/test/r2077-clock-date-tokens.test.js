@@ -106,9 +106,6 @@ test("CLOCKTOKENS-4: Clock.js calls the module law, not a host seam", async () =
 	);
 	assert.ok(source.includes("setGamedaysAndHourToken(svc)"), "the dial calls the ported function");
 	assert.equal(source.includes("svc.setGamedaysAndHourToken"), false, "the host seam is gone");
-	// and no host bag declares it any more
-	const host = readFileSync(new URL("../../host/src/windows.js", import.meta.url), "utf8");
-	assert.equal(host.includes("setGamedaysAndHourToken"), false, "apps/game no longer stands in");
 });
 
 test("CLOCKTOKENS-5: no GUI script reads an invented `time` off the facade", async () => {

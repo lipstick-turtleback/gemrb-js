@@ -32,7 +32,7 @@ and balanced the item cache across eight repeated lookups.
 
 Live debug-party boots pass for the areas below. Each one loads, renders and runs its area
 script. Serve the install with `GRB_DEV_GAME=<IWD:EE root> npm run dev -- 8095` — the dev server takes
-the port as its first argument (`scripts/server.mjs:22`) and there is no launch entry in the tree —
+the port as its first argument (`apps/game/build/server.mjs`) and there is no launch entry in the tree —
 then open `http://127.0.0.1:8095/?game=/game&debug=1&area=<AREA>`. Since r2275 the install boots
 as `iwdee` (page title "Icewind Dale EE"); the list below was first checked as `bg2ee`. Details:
 [IWD:EE UI and area audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-iwdee-ui-areas-2026-12-11.md).

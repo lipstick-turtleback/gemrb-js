@@ -64,7 +64,11 @@ test("buildHostParty refuses without a START/STARTARE area", () => {
 });
 
 test("the browser leaves the campaign's message pane size to the engine (LOGOPEN-2)", () => {
-	for (const file of ["../../apps/game/main.js", "../../packages/scenarios/src/dev-entry.js"]) {
+	for (const file of [
+		"../../apps/game/boot/open-game.js",
+		"../../packages/host/src/game.js",
+		"../../packages/scenarios/src/dev-entry.js",
+	]) {
 		const source = readFileSync(new URL(file, import.meta.url), "utf8");
 		assert.ok(!/\bGS\.(?:DIALOGMASK|SMALLDIALOG|MEDIUMDIALOG|LARGEDIALOG)\b/.test(source), file);
 	}
@@ -119,7 +123,7 @@ test("BG2:EE pre-game stops and reports missing or unreadable saves", { skip }, 
 	const observeFailure = async () => {
 		const abort = new AbortController();
 		let outcome;
-		const entry = runMenus(eng, video, prepared, { signal: abort.signal }).then(
+		const entry = runMenus({ eng, video, windows: prepared }, { signal: abort.signal }).then(
 			(result) => {
 				outcome = { result };
 			},

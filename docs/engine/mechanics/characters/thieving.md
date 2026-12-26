@@ -433,17 +433,10 @@ already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 `Door#getCursor` (`core/Scriptable/Door.js:220`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
 `getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
 dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
-path (r1058). **Two links are still missing on the host side**: `GameControl` is not a
-`View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
-`Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
-default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
-the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:911`,
-`bottomPane = hudCanvas` at `:1606`, refreshed as `updateActionBar` at `:1513`) but the host
-routes no pointer events into the window manager, while the
-interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
-and spells only — no Thieving button. Wiring those two is the increment that makes thieving
-playable, and it belongs with moving the GUI onto the engine's own surface rather than
-patching the DOM.
+path (r1058). `GameControl` is a `View` of the game window (`Interface.cpp:878–882`, attached by
+`prepareHudWindowManager` in `packages/host/src/windows.js`), and the action bar takes the mouse
+through the same window manager, so both the cursor over the world and the Thieving button are the
+engine's own.
 
 ## Shop theft — `GUISTORE.py:537–632,1041–1051,1584–1641`
 

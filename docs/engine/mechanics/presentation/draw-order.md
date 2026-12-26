@@ -180,13 +180,13 @@ Magi was gone for half of the time, and for good when the game was paused then. 
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
-`@gemrb-js/host`, GemRB's SDL driver on `@gemrb-js/sdl`). `apps/game` calls
-`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1978`) — the whole
+`@gemrb-js/host`, GemRB's SDL driver on `@gemrb-js/sdl`). `@gemrb-js/host` calls
+`gc.drawSelf(video, screen, clip)` once per frame (`packages/host/src/world-view.js`) — the whole
 control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —
 into a driver buffer the size of the visible world rect, then scales that buffer onto the
 canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePercent`,
-`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1168–1185`),
+`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/chrome/zoom.js`),
 it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
@@ -202,7 +202,7 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 
 No interim drawing seams remain: actors draw through the engine since milestone 3 and
 terrain since milestone 4 (2026-11-20), and the overhead strings by the same `drawMap`
-pass (`apps/game/main.js:1998–2000` records the retired DOM label stand-in). The host
+pass. The host
 scales the world buffer and lets `WindowManager.drawWindows` composite the CHU windows
 into the same driver; it draws no world art and no text of its own.
 
@@ -281,7 +281,7 @@ scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2813`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
-retired (`apps/game/main.js:1998–2000`). Tab's HP-ratio/name fill is
+retired. Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:773–787`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6508`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
@@ -369,10 +369,10 @@ frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.
   viewport: the host sizes it to its canvas (`setFrameSize`) and scales the drawn world
   buffer by 100 / scale onto the canvas.
 
-Host mapping (`apps/game/main.js`): the host draws nothing of the world. It sets
-`gc.viewport` to the visible world rect (`:1720–1723`), calls `gc.drawSelf` into one
+Host mapping (`packages/host/src/world-view.js`): the host draws nothing of the world. It sets
+`gc.viewport` to the visible world rect, calls `gc.drawSelf` into one
 driver buffer, then blits that buffer onto the presentation target scaled by the engine's
-zoom (`:1752–1767`). The composed floor `composeAreaView` builds is **not** part of this
+zoom. The composed floor `composeAreaView` builds is **not** part of this
 path — the host asks it for records, walls and the searchmap only
 (`composeAreaView({ …, floor: false })`, `core/Video/AreaView.js:147–160`), and its
 `surface` is `null`. Initial character location for a new campaign comes from `startare`

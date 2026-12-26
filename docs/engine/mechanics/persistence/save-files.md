@@ -21,7 +21,7 @@ process because upstream is one Interface per process), so a second engine boote
 made the first engine's in-flight load throw `Cannot finish loading a save from a closed game
 session` (`SAVELOAD24-F3`). A boot closure is one Interface: it now carries its own `interfaceClosed`
 flag, refuses on that alone, and exposes a `close()` seam the host calls when it replaces the
-engine (`apps/game/main.js` `boot()`). The host re-boots the whole engine on every "Open", which is
+engine. The host then re-booted the whole engine on every "Open", which is
 the shape that made the process-wide comparison wrong in the first place.
 
 Round 24 measured the round trip itself and found it **clean**: 289 assertions, and a second load

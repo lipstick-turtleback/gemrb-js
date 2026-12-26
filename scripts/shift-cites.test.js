@@ -25,14 +25,14 @@ test("a line moves by what was added and removed before it", () => {
 test("only cites of that very file move, spans at both ends", () => {
 	const lost = [];
 	const move = (text, alone) =>
-		moveCites(text, "apps/game/main.js", mover(DIFF), { alone, lost: (cite) => lost.push(cite) });
+		moveCites(text, "apps/game/hall.js", mover(DIFF), { alone, lost: (cite) => lost.push(cite) });
 	assert.equal(
-		move("`main.js:11`, apps/game/main.js:9–12 and game/main.js:22-31"),
-		"`main.js:13`, apps/game/main.js:9–14 and game/main.js:23-32",
+		move("`hall.js:11`, apps/game/hall.js:9–12 and game/hall.js:22-31"),
+		"`hall.js:13`, apps/game/hall.js:9–14 and game/hall.js:23-32",
 	);
-	for (const other of ["cli/main.js:11", "domain.js:11", "main.js", "Main.js:11"])
+	for (const other of ["cli/hall.js:11", "dohall.js:11", "hall.js", "Hall.js:11"])
 		assert.equal(move(other), other);
-	assert.equal(move("main.js:11 game/main.js:11", false), "main.js:11 game/main.js:13");
-	assert.equal(move("main.js:20"), "main.js:20");
-	assert.deepEqual(lost, ["main.js:20"]);
+	assert.equal(move("hall.js:11 game/hall.js:11", false), "hall.js:11 game/hall.js:13");
+	assert.equal(move("hall.js:20"), "hall.js:20");
+	assert.deepEqual(lost, ["hall.js:20"]);
 });

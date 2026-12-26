@@ -27,7 +27,7 @@ It works with [`@gemrb-js/engine`](../engine) and its SDL driver. Any program wi
 | `src/preparing/` | `prepareGame` enlarges what is used often before a game begins                                                               |
 
 Whoever bundles it does two things: build `@gemrb-js/finer-pictures/worker` as `scale-worker.js` beside the script that uses the package, and serve the numbers of the networks from `networks/`, one
-folder up ([build-web.mjs](../../scripts/build-web.mjs) shows both).
+folder up ([build-web.mjs](../../apps/game/build/build-page.mjs) shows both).
 
 The names of the two stores in the browser and `PICTURE_VERSIONS` say which kept pictures are still good. Raise a version only when its pictures really change, or everybody makes theirs again.
 

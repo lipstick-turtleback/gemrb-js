@@ -409,9 +409,9 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 - **Web host:** `apps/game` — plain-canvas, engine-driven. Preact draws its
   harness pages and the page's own dialogs around the game (`.jsx`; so far the
   preparation wizard and the picture viewer), never the game. Bundled by esbuild
-  (`npm run build:web` → `scripts/build-web.mjs`); its
+  (`npm run build:web` → `apps/game/build/build-page.mjs`); its
   addresses stay the same, or installed pages lose what they keep.
-- **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
+- **Dev server:** `npm run dev` → `apps/game/build/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
 - **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `docs/tests`. What each may import is in rule 28.
@@ -427,14 +427,14 @@ packages/sdl             SDL 2 for programs translated to JavaScript, with a can
 packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
 packages/upscalers       enlarges pictures: xBR and two small networks; MIT, knows nothing of the engine
 packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
-packages/host            connects the engine to a web page
+packages/host            runs a game on a canvas: menus, windows, loop, drawing; no page of its own
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (files, saves, compression, time, movies)
 packages/scenarios       prepared moments of a game: parties, places, fights, heroes; for tests, pictures and the debug menu
-apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
+apps/game                the web page: main.js puts together boot/ chrome/ pictures/ saves/ warmup/ debug/; build/ bundles and serves it; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
-scripts                  permanent tooling: repo gates, ledger + report, build, dev server
-tests/integration        tests that need several packages at once, most of them on the real game
+scripts                  permanent tooling: repo gates, ledger + report
+tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
@@ -468,8 +468,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:613`,
-`packages/platform-web/src/movies.js:68`, `Start.js:98–105`, `main.js:620`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/boot/open-game.js`,
+`packages/platform-web/src/movies.js:68`, `Start.js:98–105`).
 
 ## Doc map
 

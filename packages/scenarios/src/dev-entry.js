@@ -4,7 +4,14 @@
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
 
-import { colorStatsFromPortrait, IE, LOG_LEVEL, mainLogger, saveStats } from "@gemrb-js/engine";
+import {
+	ADIRF,
+	colorStatsFromPortrait,
+	IE,
+	LOG_LEVEL,
+	mainLogger,
+	saveStats,
+} from "@gemrb-js/engine";
 import { trainMember } from "./debug-training.js";
 import { rollRandomHero } from "./random-hero.js";
 
@@ -25,6 +32,35 @@ export function standApart(pc, at, index) {
 	const [dx, dy, facing] = STANDING[index % STANDING.length];
 	pc.setPosition({ x: at.x + dx, y: at.y + dy }, true, 0);
 	pc.setOrientation(facing, false);
+}
+
+/** The place where a new campaign begins: START names the row of STARTARE for this game (Game.cpp:393–431). */
+export function startArea(eng) {
+	const row = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
+	return eng.cache.peekTable("STARTARE")?.getRow(row)?.[0];
+}
+
+/** Where a party stands that comes from nowhere. */
+function arrivalAt(eng, map) {
+	if (map.getScriptName().toUpperCase() !== startArea(eng)?.toUpperCase())
+		// Map::MoveToNewArea (Map.cpp:258–354): the first entrance there is. Without any, ADIRF_CENTER ("not in the
+		// original engine", Map.h:109) takes the middle.
+		return map.resolveEntrance(map.entrances?.[0]?.name ?? "", ADIRF.CENTER).pos;
+	const table = eng.cache.peekTable("STARTARE");
+	const [x, y] = ["START_XPOS", "START_YPOS"].map((row) =>
+		Number.parseInt(table.getRow(row)?.[0] ?? "0", 10),
+	);
+	const { XCellCount = 0, YCellCount = 0 } = map.tileMap ?? {};
+	return { x: x || XCellCount * 32, y: y || YCellCount * 32 };
+}
+
+/** Puts the party of the debug tools into a place that no story has brought it to. */
+export function arrangeDebugParty(eng, map) {
+	const at = arrivalAt(eng, map);
+	eng.game.pcs.forEach((pc, i) => {
+		map.addActor(pc, true);
+		standApart(pc, at, i);
+	});
 }
 
 /** Gold the `?debug=1` preview party starts with (host harness convenience, owner

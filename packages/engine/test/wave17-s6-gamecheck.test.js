@@ -88,7 +88,7 @@ test("W17-S6-10: HasMod answers from weidu.log through the wired reader (GameChe
 	);
 });
 
-test("W17-S6-10: a real boot wires readTextFile and the host asks the engine for the pack", () => {
+test("W17-S6-10: a real boot wires readTextFile, and the pack law asks through the facade", () => {
 	const boot = source("packages/engine/src/boot.js");
 	assert.match(
 		boot,
@@ -96,10 +96,8 @@ test("W17-S6-10: a real boot wires readTextFile and the host asks the engine for
 		"the GUI-script facade supplies the seam in a production boot",
 	);
 	assert.match(boot, /export function createLooseTextReader\(filesystem\)/);
-	// r2118 (WP28-1): the host no longer computes the pack at all — it asks the engine, whose own
-	// law (`GUICommon.windowPack`) reads the wide-screen answer from the facade.
-	const host = source("apps/game/main.js");
-	assert.match(host, /const hudPack = eng\.getWindowPack\(\);/, "the host asks the engine");
+	// r2118 (WP28-1): `GUICommon.windowPack` reads the wide-screen answer from the facade, and the
+	// host asks the engine for it (tests/integration/host-laws.test.js).
 	assert.match(
 		source("packages/engine/src/GUIScripts/GUICommon.js"),
 		/hasWideScreenMod: hasWideScreenMod\(svc\)/,

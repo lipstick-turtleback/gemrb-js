@@ -1,1 +1,1 @@
-["tools/release-check.mjs → apps/game/stored-config.js"]
+["tools/release-check.mjs → apps/game/boot/stored-config.js"]

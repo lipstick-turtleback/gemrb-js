@@ -731,7 +731,7 @@
 			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
 			"tests": [
 				"packages/engine/test/r1630-sound-format.test.js",
-				"packages/engine/test/r1698-sdl-audio.test.js"
+				"tests/integration/sdl/r1698-sdl-audio.test.js"
 			],
 			"round": 1698,
 			"notes": "r1630 header (Import: 'oggs' strnicmp, ov_info channels/rate, ov_pcm_total = last set granule, samples = frames*channels); r1698 read_samples / ReadSamplesIntoChannels over the libvorbisfile shim plugins/OGGReader/vorbisfile.js (synchronous pure-JS stb_vorbis, @modplayjs/stb-vorbis BSD-3). Registered for ogg AND wav/acm upstream (:161–166): BG2:EE sounds and music are Ogg inside .wav/.acm.",
@@ -746,7 +746,7 @@
 			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
 			"tests": [
 				"packages/engine/test/r1630-sound-format.test.js",
-				"packages/engine/test/r1698-sdl-audio.test.js"
+				"tests/integration/sdl/r1698-sdl-audio.test.js"
 			],
 			"round": 1698,
 			"notes": "r1630 header (Import: 'oggs' strnicmp, ov_info channels/rate, ov_pcm_total = last set granule, samples = frames*channels); r1698 read_samples / ReadSamplesIntoChannels over the libvorbisfile shim plugins/OGGReader/vorbisfile.js (synchronous pure-JS stb_vorbis, @modplayjs/stb-vorbis BSD-3). Registered for ogg AND wav/acm upstream (:161–166): BG2:EE sounds and music are Ogg inside .wav/.acm.",
@@ -801,7 +801,7 @@
 			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
 			"round": 1698,
 			"tests": [
-				"packages/engine/test/r1698-sdl-audio.test.js",
+				"tests/integration/sdl/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
 			],
 			"portPercent": 100
@@ -816,7 +816,7 @@
 			"round": 1698,
 			"notes": "r1698: static-only class ported with ChannelManager.cpp.",
 			"tests": [
-				"packages/engine/test/r1698-sdl-audio.test.js",
+				"tests/integration/sdl/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
 			],
 			"portPercent": 100
@@ -831,7 +831,7 @@
 			"target": "packages/engine/src/plugins/SDLAudio/RingBuffer.js",
 			"round": 1698,
 			"tests": [
-				"packages/engine/test/r1698-sdl-audio.test.js",
+				"tests/integration/sdl/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
 			],
 			"portPercent": 100
@@ -844,7 +844,7 @@
 			"status": "ported",
 			"notes": "r1698: literal port of SDLAudioBackend / SDLSoundSourceHandle / SDLSoundBufferHandle / SDLSoundStreamSourceHandle against @gemrb-js/sdl's SDL_mixer (rule 23); replaces the r1625 boot stand-in createHostAudioBackend (deleted). Host limits: Feed parks the unfilled rest instead of blocking in SDL_Delay (resumed from MusicLoop.tick); no destructors (Stop/Mix_FreeChunk on last Holder). Audit: docs/engine/archive/audits/audit-platform-shims-2026-12-02.md.",
 			"tests": [
-				"packages/engine/test/r1698-sdl-audio.test.js",
+				"tests/integration/sdl/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
@@ -861,7 +861,7 @@
 			"round": 1698,
 			"notes": "r1698: class shapes ported with SDLAudio.cpp (statics audioRate/audioFormat/audioChannels, MixCallbackState).",
 			"tests": [
-				"packages/engine/test/r1698-sdl-audio.test.js",
+				"tests/integration/sdl/r1698-sdl-audio.test.js",
 				"packages/sdl/test/r1698-sdl-audio-mixer.test.js"
 			],
 			"portPercent": 100

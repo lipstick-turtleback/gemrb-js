@@ -27,7 +27,7 @@ import {
 } from "@gemrb-js/engine";
 import { createSDLVideo } from "@gemrb-js/host";
 import { createSDLInput } from "@gemrb-js/sdl/web";
-import { redrawDebugGeometry } from "../log-console.js";
+import { redrawDebugGeometry } from "../debug/log-console.js";
 import { mountGame, webCompression } from "./common.js";
 
 const params = new URLSearchParams(location.search);

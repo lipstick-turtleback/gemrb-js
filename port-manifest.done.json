@@ -1899,7 +1899,7 @@
 			"target": "packages/engine/src/core/Light.js",
 			"tests": [
 				"packages/engine/test/batch12-light.test.js",
-				"packages/engine/test/sdl20-video.test.js"
+				"tests/integration/sdl/sdl20-video.test.js"
 			],
 			"round": 388,
 			"notes": "radial intensity buffer via PlotEllipse quadrants + light palette; CreateSprite/PixelFormat injected; rectangular-light constraint kept · r935: createLight passes PixelFormat.paletted8Bit (Light.cpp:63), not a {paletted} stand-in; the web driver read it as RGBA and ImageData threw.",
@@ -4807,7 +4807,7 @@
 			"status": "verified",
 			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
 			"tests": [
-				"packages/engine/test/r1337-sdl-gamepad.test.js"
+				"tests/integration/sdl/r1337-sdl-gamepad.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/DPadSoftKeyboard.js",
 			"portPercent": 100
@@ -4820,7 +4820,7 @@
 			"status": "verified",
 			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
 			"tests": [
-				"packages/engine/test/r1337-sdl-gamepad.test.js"
+				"tests/integration/sdl/r1337-sdl-gamepad.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/DPadSoftKeyboard.js",
 			"portPercent": 100
@@ -4833,7 +4833,7 @@
 			"status": "verified",
 			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
 			"tests": [
-				"packages/engine/test/r1337-sdl-gamepad.test.js"
+				"tests/integration/sdl/r1337-sdl-gamepad.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/GamepadControl.js",
 			"portPercent": 100
@@ -4846,7 +4846,7 @@
 			"status": "verified",
 			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
 			"tests": [
-				"packages/engine/test/r1337-sdl-gamepad.test.js"
+				"tests/integration/sdl/r1337-sdl-gamepad.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/GamepadControl.js",
 			"portPercent": 100
@@ -4924,7 +4924,7 @@
 			"wave": 7,
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay). · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
@@ -4938,7 +4938,7 @@
 			"wave": 7,
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/r1434-sdl-pixel-iterator.test.js"
+				"tests/integration/sdl/r1434-sdl-pixel-iterator.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator). r1434: verified — PixelFormatForSurface pinned (4 tests). Iterator wrapper/ColorFill/Blit/BlitBlendedRect/SurfaceRect are SDL12Video.cpp-only (SDL12Video.cpp:109,289-369), intentionally not ported in the SDL2-only compat layer; upstream assert(ncolors<=256) (SDLPixelIterator.h:18) is a logged rule-12 WARNING.",
 			"round": 1434,
@@ -4974,7 +4974,7 @@
 			"wave": 7,
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. SDL 2 branch incl. SDLTextureSprite2D; engine-made Sprite2D objects are adopted via SDLTextureSprite2D.forSprite (deviation recorded in the file header). · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
@@ -4988,7 +4988,7 @@
 			"wave": 7,
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. Class declarations. · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
@@ -5002,7 +5002,7 @@
 			"wave": 7,
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
+				"tests/integration/sdl/sdl20-video.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@gemrb-js/sdl, software + WebGL2 renderers); host option ?video=sdl. GetModState + the SDLVideoDriver class shape. · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
@@ -5209,20 +5209,20 @@
 				"packages/finer-pictures/test/creature-edges.test.js",
 				"packages/finer-pictures/test/twin-store.test.js",
 				"packages/finer-pictures/test/scale-worker.test.js",
-				"scripts/build-site.test.js"
+				"apps/game/build/build-page.test.js"
 			]
 		},
 		{
 			"id": "host-prepared-pictures",
 			"source": "Browser host preparation and viewer of enlarged pictures",
-			"target": "packages/finer-pictures/src/preparing/prepare-pictures.js + packages/finer-pictures/src/preparing/prepare-figures.js + apps/game/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + packages/shadow-finder/src/network.js + apps/game/picture-shelf.js + apps/game/picture-viewer.jsx",
+			"target": "packages/finer-pictures/src/preparing/prepare-pictures.js + packages/finer-pictures/src/preparing/prepare-figures.js + apps/game/pictures/prepare-wizard.jsx + packages/upscalers/src/real-esrgan.js + packages/upscalers/src/smooth-edge.js + packages/shadow-finder/src/network.js + apps/game/pictures/picture-shelf.js + apps/game/pictures/picture-viewer.jsx",
 			"status": "verified",
 			"notes": "INKSHADOW-1, SHADOWCUT-1. Windows, icons, weapons, shields and helmets may be enlarged before the game begins. The viewer shows and deletes what the browser keeps. Icons and equipment may be made by a larger network, and have smooth edges. A small network finds the shadows of icons.",
 			"tests": [
 				"packages/finer-pictures/test/prepare-pictures.test.js",
 				"packages/finer-pictures/test/prepare-figures.test.js",
-				"apps/game/prepare-wizard.test.js",
-				"apps/game/picture-shelf.test.js",
+				"apps/game/pictures/prepare-wizard.test.js",
+				"apps/game/pictures/picture-shelf.test.js",
 				"packages/upscalers/test/real-esrgan.test.js",
 				"packages/upscalers/test/smooth-edge.test.js",
 				"packages/shadow-finder/test/network.test.js",
@@ -5233,11 +5233,11 @@
 		{
 			"id": "host-filter-default",
 			"source": "Browser host filter preference",
-			"target": "packages/screen-filters/src/list.js + apps/game/filters/index.js + apps/game/main.js",
+			"target": "packages/screen-filters/src/list.js + apps/game/chrome/filters/index.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
 			"tests": [
-				"apps/game/page-chrome.test.js",
+				"apps/game/chrome/page-chrome.test.js",
 				"packages/screen-filters/test/filters.test.js",
 				"packages/screen-filters/test/chain.test.js"
 			]
@@ -5245,12 +5245,12 @@
 		{
 			"id": "host-installable-site",
 			"source": "Browser host installation and offline launch",
-			"target": "apps/game/pwa.js + apps/game/service-worker.js + scripts/build-web.mjs",
+			"target": "apps/game/chrome/pwa.js + apps/game/service-worker.js + apps/game/build/build-page.mjs",
 			"status": "verified",
 			"notes": "Installable launcher, scoped offline cache and deferred updates. The engine boot path is unchanged.",
 			"tests": [
-				"apps/game/pwa.test.js",
-				"scripts/build-site.test.js"
+				"apps/game/chrome/pwa.test.js",
+				"apps/game/build/build-page.test.js"
 			]
 		},
 		{
@@ -5405,7 +5405,7 @@
 			"notes": "SAVEAI-1, DIFFSTART-2, VEFSIG-1, LIGATURE-1, NOTETIME-1, JOURNALSAVE-1, SIEGESAVE-1",
 			"tests": [
 				"packages/scenarios/test/debug-saves.test.js",
-				"apps/game/stored-config.test.js",
+				"apps/game/boot/stored-config.test.js",
 				"packages/engine/test/r1641-levelup-hp.test.js",
 				"packages/engine/test/batch17-vefobject.test.js",
 				"packages/engine/test/gui-journal.test.js",
@@ -5470,12 +5470,12 @@
 		{
 			"id": "r2204-settings-and-page-polish",
 			"source": "GUIScripts/GUIOPTExtra.py:107-167",
-			"target": "apps/game/stored-config.js",
+			"target": "apps/game/boot/stored-config.js",
 			"status": "verified",
 			"round": 2204,
 			"notes": "Settings file kept whole in the browser (CONFSTORE-1, CONFLIST-1, DIFFSTART-1); dashes and quotes in BAM fonts (FONTDASH-1); radio, swatch, sorcerer page, note date and split word (RADIO-1, SWATCH-1, SORCBOOK-1, NOTEDATE-1, SPANWRAP-1).",
 			"tests": [
-				"apps/game/stored-config.test.js",
+				"apps/game/boot/stored-config.test.js",
 				"packages/engine/test/bam-font.test.js",
 				"packages/engine/test/gui-options.test.js"
 			]
@@ -5889,7 +5889,7 @@
 			"round": 2170,
 			"notes": "The host draws no world dim; the modal shadow is WindowManager::DrawWindows' alone (UE-PI-2).",
 			"tests": [
-				"apps/game/host-input-law.test.js"
+				"tests/integration/host-laws.test.js"
 			]
 		},
 		{
@@ -7645,7 +7645,7 @@
 				"packages/engine/test/gui-portrait-window.test.js",
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/gui-window-position.test.js",
-				"packages/engine/test/sdl20-video.test.js"
+				"tests/integration/sdl/sdl20-video.test.js"
 			]
 		},
 		{
@@ -7901,7 +7901,7 @@
 			"target": "apps/game/index.html (#areas) + main.js (dropdown + IndexedDB handle persistence) + sprites.js (listAreaRefs)",
 			"status": "verified",
 			"tests": [
-				"apps/game/area-list.test.js"
+				"apps/game/boot/area-list.test.js"
 			],
 			"notes": "r935 zone loader: #areas dropdown lists every ARE (listAreaRefs filters KEY keys by TYPE_BY_EXT.are=1010); onchange reloads with ?area= (clean re-boot, avoids duplicating per-boot listeners/RAF loop). Picked-folder handle persisted to IndexedDB + recovered with read-permission re-request. listAreaRefs pin + probe-areas.mjs (358 areas, AR0601 reload). r1471: dropped a test reference that no longer exists (scripts/probe-areas.mjs).",
 			"round": 935
@@ -8000,7 +8000,7 @@
 			"notes": "First milestone of moving world drawing into the engine (decisions.md 2026-11-19). The engine Video owns sprite-blit clipping and flag bookkeeping; the canvas driver mirrors the GL shader law (BlitRGBA.glsl) and SDL blend table. apps/game draws its fog layer through the engine FogRenderer + driver (the host's own fog subclass and fogowar decode are gone).",
 			"tests": [
 				"packages/engine/test/video-blit.test.js",
-				"packages/engine/test/sdl20-video.test.js"
+				"tests/integration/sdl/sdl20-video.test.js"
 			]
 		},
 		{
@@ -9116,7 +9116,7 @@
 			"tests": [
 				"packages/engine/test/upstream-core-pins.test.js",
 				"packages/engine/test/batch65-container.test.js",
-				"packages/engine/test/sdl20-video.test.js"
+				"tests/integration/sdl/sdl20-video.test.js"
 			],
 			"spec": "docs/engine/mechanics/world/movement-and-pathfinding.md",
 			"round": 1504

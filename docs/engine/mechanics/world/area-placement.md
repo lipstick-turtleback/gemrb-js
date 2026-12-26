@@ -258,9 +258,9 @@ well, which attaches only roster actors that are on no map. Pinned by
 NPC level replacement stays a fresh-load step (`loading` is false here), and
 persistent quick-slot initialization remains outside this slice.
 
-The browser stages the destination view (`prepareArea`, `apps/game/main.js:795`)
-and swaps it in only once the engine's current area changes (`swapToArea`,
-`:1894`, reached from the per-tick check at `:2039–2041`). During asynchronous
+The host reads the destination ahead (`createPlaces`, `packages/host/src/places.js`)
+and follows only once the engine's current area changes (`follow` in
+`packages/host/src/game.js`, reached from the check in every frame). During asynchronous
 loading the source remains current and the session clock holds. The party
 moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1204`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1272`)

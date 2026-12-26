@@ -413,7 +413,7 @@ Throne of Bhaal, so they cannot replace upstream's list of 388. They are not rea
 stone, upstream's list has a room, a cave, a crypt or a dungeon too, except for AR0700 and AR6000, which
 stay dry here.
 
-Pinned by `packages/engine/test/echo.test.js` and `r1497-area-reverb.test.js`.
+Pinned by `tests/integration/sdl/echo.test.js` and `r1497-area-reverb.test.js`.
 
 ## 7. The handle a sound returns (r2197)
 

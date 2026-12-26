@@ -11,6 +11,7 @@ export {
 	snapshotGame,
 } from "./debug-saves.js";
 export {
+	arrangeDebugParty,
 	buildHostParty,
 	createDebugMember,
 	DEBUG_PARTY,
@@ -19,6 +20,7 @@ export {
 	markSavedCampaign,
 	PROVISIONAL_FIGHTER,
 	standApart,
+	startArea,
 } from "./dev-entry.js";
 export { BANDS, FIGHT_ID, randomFight } from "./random-fights.js";
 export { createRandomHero, rollRandomHero } from "./random-hero.js";
