@@ -88,7 +88,7 @@ Then:
 node --run train
 ```
 
-It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. A Mac stays awake while it runs.
+It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
 
 The training goes in rounds of 20 minutes. The score falls when a round begins and is best when it ends. 1 is perfect.
 
@@ -127,6 +127,7 @@ _input_/     icons.bin, the icons of all games, which extract writes; not in git
 _output_/    all that the other commands write, a folder for each network; not in git
   normal/
     shadow-finder.bin   the best network so far, as the game reads it
+    backup/             the network from before each training: 2026-12-26_17-35_score-0.9311.bin
     measured/           hard-icons.png, spells-and-signs.png
     compared/           most-changed.png and others
   large/                the same for the larger one

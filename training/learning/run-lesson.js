@@ -21,7 +21,7 @@ async function bundleLesson() {
 
 /**
  * @param {object} given what `learn` in learning/lesson.js takes
- * @param {{save: (network: {layers: object[]}) => Promise<void>, tell: (news: object) => void, log: (line: string) => void}} hooks
+ * @param {{save: (network: {layers: object[]}) => Promise<void>, tell: (news: object) => void|Promise<void>, log: (line: string) => void}} hooks
  */
 export async function runLesson(given, { save, tell, log }) {
 	const content = await bundleLesson();

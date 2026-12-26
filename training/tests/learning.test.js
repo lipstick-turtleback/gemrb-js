@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // How the shadow finder is trained (training/docs/how-it-learns.md).
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, utimes } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { markShadow, readFinder, SIZES } from "@gemrb-js/shadow-finder/network";
 import { shareOf } from "../learning/average.js";
 import { growNetwork } from "../learning/grow-network.js";
-import { chooseStart, packNetwork, readNetwork, writeWhole } from "../learning/network-file.js";
+import {
+	backUp,
+	chooseStart,
+	packNetwork,
+	readNetwork,
+	writeWhole,
+} from "../learning/network-file.js";
 import { countRounds, minutesOf, stepSize } from "../learning/pace.js";
 import { duration, endLines, scoreLine, startLines } from "../learning/progress.js";
 import { IN_GAME } from "../settings.js";
@@ -21,6 +28,36 @@ test("training goes on from its own network, or else from the game's, and a new 
 	assert.equal(chooseStart("own.bin", false, missing), IN_GAME);
 	assert.equal(chooseStart("own.bin", true, missing), null);
 	assert.throws(() => chooseStart("own.bin", true, there), /would replace .*own\.bin/);
+});
+
+test("the network from before a training is kept, named by when it was saved and by its score", async () => {
+	const folder = await mkdtemp(join(tmpdir(), "shadow-"));
+	try {
+		const path = join(folder, "shadow-finder.bin");
+		assert.equal(await backUp(path, 0), null, "there is none yet");
+		for (const [byte, score] of [
+			[1, 0.93114],
+			[2, 0.95],
+		]) {
+			await writeWhole(path, new Uint8Array([byte]));
+			const saved = new Date(2026, 11, 26, 7, 35);
+			await utimes(path, saved, saved);
+			await backUp(path, score);
+		}
+		await writeWhole(path, new Uint8Array([9]));
+		const names = (await readdir(join(folder, "backup"))).sort();
+		assert.deepEqual(names, [
+			"2026-12-26_07-35_score-0.9311.bin",
+			"2026-12-26_07-35_score-0.9500.bin",
+		]);
+		const kept = await Promise.all(names.map((name) => readFile(join(folder, "backup", name))));
+		assert.deepEqual(
+			kept.map(([byte]) => byte),
+			[1, 2],
+		);
+	} finally {
+		await rm(folder, { recursive: true });
+	}
 });
 
 test("a network is written as it was read", async () => {
