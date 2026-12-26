@@ -120,7 +120,7 @@ test("the real table matches the real chain row by row, flags included", () => {
 	assert.equal(steps[0].file, "biome", "step 1 is the tool row");
 	assert.equal(steps[0].flags, "check .");
 	assert.equal(steps.at(-1).file, "check-borders.mjs");
-	assert.equal(steps.at(-1).flags, "");
+	assert.equal(steps.at(-1).flags, "--check");
 });
 
 test("a row that names a real file the chain does not run is a mismatch", () => {
