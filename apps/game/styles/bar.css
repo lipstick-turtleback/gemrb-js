@@ -1,0 +1,338 @@
+/* The bar at the top, its menus, and which part of the page shows in which phase.
+   `body[data-phase]` (chrome/page-chrome.js) is one of welcome, loading, menu, playing, error. GPL-2.0-or-later. */
+body {
+	margin: 0;
+	height: 100dvh;
+	display: grid;
+	/* the picture, and beside it the debug drawer when it is open */
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-rows: auto minmax(0, 1fr);
+	overflow: hidden;
+}
+.symbols {
+	position: absolute;
+}
+body:not([data-phase="menu"], [data-phase="playing"]) .in-game,
+body:not([data-phase="playing"]) :is(.while-playing, .field:has(#zoom)) {
+	display: none;
+}
+#empty > section {
+	display: none;
+}
+[data-phase="welcome"] #empty > .welcome,
+[data-phase="loading"] #empty > .loading,
+[data-phase="error"] #empty > .failure {
+	display: block;
+}
+/* The screen under the bar says it in full; the line stays for screen readers. */
+body:not([data-phase="menu"], [data-phase="playing"]) #status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* ───────────── top bar ───────────── */
+#topbar {
+	grid-column: 1 / -1;
+	position: relative;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	gap: 4px 10px;
+	min-height: var(--bar-h);
+	padding: 0 6px 0 12px;
+	background: var(--bar);
+	border-bottom: 1px solid var(--line);
+}
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--accent);
+}
+.brand svg {
+	width: 18px;
+	height: 18px;
+}
+h1 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: -0.2px;
+	white-space: nowrap;
+	color: var(--cream);
+}
+h1 span {
+	color: var(--accent);
+	font-weight: 500;
+}
+.toolbar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+/* A thin line between the name, the game's buttons and what the game says. */
+.toolbar.in-game {
+	padding: 0 8px;
+	border: solid var(--line);
+	border-width: 0 1px;
+}
+.tools {
+	margin-left: auto;
+}
+#install-app {
+	color: var(--accent);
+}
+#install-help:popover-open {
+	position: fixed;
+	inset: calc(var(--bar-h) + 6px) 10px auto auto;
+	margin: 0;
+}
+#install-help p {
+	margin: 8px 0 0;
+	font-size: 13px;
+}
+#offline-status {
+	margin-right: 10px;
+	color: var(--muted);
+	font-size: 12px;
+}
+body:not([data-phase="welcome"]) #offline-status,
+#offline-status:empty {
+	display: none;
+}
+.toolbar > button,
+.menu > button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: var(--bar-button);
+	padding: 0 9px;
+	font-weight: 500;
+	white-space: nowrap;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+	transition: background-color 0.12s;
+}
+.toolbar > button:hover:not(:disabled),
+.menu > button:hover {
+	background: var(--raised);
+}
+.toolbar > button:active:not(:disabled),
+.menu > button:active {
+	background: var(--active);
+}
+.toolbar button[aria-expanded="true"] {
+	color: var(--accent);
+	background: var(--raised);
+}
+#game-toggle {
+	gap: 2px;
+	padding-right: 5px;
+}
+#topbar :is(.toolbar > button, .menu > button) .ico {
+	width: 16px;
+	height: 16px;
+}
+
+#status {
+	flex: 1;
+	min-width: 0;
+	position: relative;
+	padding-left: 17px;
+	color: var(--muted);
+	font-size: 13px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+#status::before {
+	content: "";
+	position: absolute;
+	left: 1px;
+	top: 0.75em;
+	translate: 0 -50%;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+#status[data-tone="busy"]::before {
+	background: var(--warn);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+#status[data-tone="error"]::before {
+	background: var(--err);
+}
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+#status[data-tone="error"] {
+	color: var(--err);
+}
+/* A long error is read in full, on its own line. */
+#topbar:has(#status[data-tone="error"][data-long="true"]) {
+	flex-wrap: wrap;
+}
+#status[data-tone="error"][data-long="true"] {
+	order: 3;
+	flex-basis: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	max-height: 20dvh;
+	overflow-y: auto;
+}
+/* On a narrow window a short one needs that line too. */
+@media (max-width: 1100px) {
+	#topbar:has(#status[data-tone="error"]) {
+		flex-wrap: wrap;
+	}
+	#status[data-tone="error"] {
+		order: 3;
+		flex-basis: 100%;
+		white-space: normal;
+	}
+}
+#task-progress {
+	position: absolute;
+	inset: auto 0 -1px;
+	height: 2px;
+	border-radius: 0;
+}
+
+/* ───────────── menus ───────────── */
+/* Each opens under its own button. */
+.menu {
+	position: relative;
+}
+.popover {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	z-index: 30;
+	width: 330px;
+	max-width: calc(100vw - 20px);
+	max-height: calc(100dvh - 120px);
+	overflow: auto;
+	scrollbar-width: thin;
+	padding: 2px 16px;
+	background: var(--panel);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--large);
+	box-shadow: var(--shadow);
+}
+#install-help {
+	padding-block: 14px;
+}
+#install-help h3 {
+	margin: 0;
+	font-size: 13px;
+	color: var(--cream);
+}
+/* what the filter does, under its name */
+#filter-about {
+	margin: -4px 0 2px 68px;
+}
+.commands {
+	right: auto;
+	left: 0;
+	width: 320px;
+	padding: 6px;
+}
+.commands button {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+	padding: 9px 10px;
+	text-align: left;
+	font-weight: 500;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+}
+.commands .ico {
+	margin-top: 1px;
+	color: var(--accent);
+}
+.commands button:hover:not(:disabled) {
+	background: var(--hover);
+}
+.commands small {
+	display: block;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--muted);
+}
+
+/* ───────────── smaller windows ───────────── */
+/* Icons keep their accessible names when the words go. */
+@media (max-width: 860px) {
+	.tools .lbl {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+	:root {
+		--bar-h: 46px;
+		--bar-button: 40px;
+	}
+}
+@media (max-width: 640px) {
+	#offline-status {
+		margin-right: 0;
+	}
+	/* too narrow to hang under a button: the menus take the window's edges */
+	.menu {
+		position: static;
+	}
+	.popover {
+		top: 100%;
+		right: 10px;
+	}
+	.commands {
+		left: 10px;
+	}
+	[data-phase="menu"] h1,
+	[data-phase="playing"] h1,
+	.while-playing .lbl {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+/* On a phone what the game says gets a line of its own. */
+@media (max-width: 480px) {
+	#topbar {
+		flex-wrap: wrap;
+		padding-block: 4px;
+	}
+	#status {
+		order: 3;
+		flex-basis: 100%;
+	}
+	.toolbar.in-game {
+		border-right: 0;
+	}
+	#offline-status {
+		display: none;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#status::before {
+		animation: none !important;
+	}
+}

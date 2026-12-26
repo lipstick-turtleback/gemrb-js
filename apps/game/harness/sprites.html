@@ -1,19 +1,25 @@
 <!doctype html>
-<!-- Sprite/animation harness: ?game=/game, type a BAM resref. SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Sprites and animations, one thing alone, for tests by eye: ?game=/game. SPDX-License-Identifier: GPL-2.0-or-later -->
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>GemRB.js — sprite harness</title>
-		<style>
-			:root { color-scheme: dark; }
-			body { margin: 0; background: #101014; }
-			button, select { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
-			a { color: #8ab4ff; }
-		</style>
+		<title>GemRB.js — Sprites and animations</title>
+		<link rel="stylesheet" href="../styles/base.css" />
+		<link rel="stylesheet" href="./harness.css" />
 	</head>
 	<body>
-		<div id="app"></div>
+		<nav aria-label="Diagnostic pages">
+			<a href="./sprites.html" aria-current="page">Sprites and animations</a>
+			<a href="./icons.html">Item and spell icons</a>
+			<a href="./sound.html">Sound and music</a>
+			<a href="./inventory.html">Inventory</a>
+			<a href="./combat.html">Combat</a>
+			<a href="./dialog.html">Dialogue</a>
+			<a href="./charbuilder.html">Character builder</a>
+			<a href="./chu.html">Windows</a>
+		</nav>
+		<main id="app"></main>
 		<script type="module" src="../dist/harness/sprites.js"></script>
 	</body>
 </html>

@@ -16,20 +16,18 @@ import { createSDL } from "@gemrb-js/sdl";
 import { createSDLAudio } from "@gemrb-js/sdl/web";
 import { createGameChooser } from "./boot/choose-game.js";
 import { openGame } from "./boot/open-game.js";
-import {
-	mountDebugDrawer,
-	mountPopover,
-	mountRangeReadouts,
-	reportBootFailure,
-} from "./chrome/page-chrome.js";
+import { mountPopover, mountRangeReadouts } from "./chrome/controls.js";
+import { reportBootFailure } from "./chrome/page-chrome.js";
 import { offerInstall, prepareOffline } from "./chrome/pwa.js";
 import { createScreen } from "./chrome/screen.js";
+import { mountDebugDrawer } from "./debug/debug-drawer.js";
 import {
 	createLogControl,
 	mountDebugGeometry,
 	mountLogPanel,
 	redrawDebugGeometry,
 } from "./debug/log-console.js";
+import { mountLogView } from "./debug/log-view.js";
 import { offerPictures, preparePictures } from "./pictures/pictures.js";
 
 const byId = (id) => document.getElementById(id);
@@ -42,7 +40,7 @@ window.__grbBlockCache = blockCache; // the blocks read from the game's files: s
 
 /**
  * The log of the engine and the page (packages/engine-docs/mechanics/runtime/logging.md). `__grbLog` on the console and Debug tools ›
- * Log filter choose what is shown; `?grbLog=<level>` does it for one visit.
+ * Log choose what is shown; `?grbLog=<level>` does it for one visit.
  */
 function bindLog() {
 	const storage = () => {
@@ -61,6 +59,7 @@ function bindLog() {
 	});
 	window.__grbLog = control;
 	mountLogPanel(byId("log-filter-rows"), control, mainLogger);
+	mountLogView(mainLogger);
 	mountDebugGeometry(byId("debug-geometry"), control);
 }
 

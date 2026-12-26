@@ -178,6 +178,7 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 		services({
 			ask: (name) => [new Uint8Array(4), 1, 1, name],
 			shadowOf: (name) => `below ${name}`,
+			beforeOf: (name) => `before ${name}`,
 			keep: async (kind, [, , , name], { show, about }) => {
 				assert.ok(show);
 				assert.deepEqual(about, { name, title: null, kind });
@@ -203,10 +204,11 @@ test("it works through all kinds, counts them, and shows the last few", async ()
 	);
 	assert.deepEqual(
 		state.recent.map(({ name }) => name),
-		[..."ihgfe"],
+		[..."ihgfeca"].slice(0, RECENT),
 	);
 	assert.equal(state.recent.length, RECENT);
 	assert.equal(state.recent[0].shadow, "below i");
+	assert.equal(state.recent[0].before, "before i", "to compare with");
 	assert.equal(partOf(state), 1);
 });
 

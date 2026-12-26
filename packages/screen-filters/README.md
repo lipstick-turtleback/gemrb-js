@@ -31,7 +31,7 @@ parent has to be a positioned element (`position: relative`). A source with a We
 | `cnn-3d`                | A small network for 3D game art. The closest to the original | [Anime4K](https://github.com/bloc97/Anime4K)                                   | MIT           |
 | `5xbrz`                 | Smooth edges for pixel art                                   | Hyllian, by way of [libretro](https://github.com/libretro/glsl-shaders)        | MIT           |
 
-The list is `filters`, cheapest first. To carry only one of them, import it alone: `@gemrb-js/screen-filters/filters/gsr`.
+The list is `filters`, cheapest first. Each has a `label` and an `about`, one sentence for a menu. To carry only one of them, import it alone: `@gemrb-js/screen-filters/filters/gsr`.
 
 ## Trying, changing and adding
 

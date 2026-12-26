@@ -4,7 +4,7 @@
 // it shows most in the middle tones and leaves black and white alone.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@gemrb-js/engine";
-import { bindSwitch } from "./page-chrome.js";
+import { bindSwitch } from "./controls.js";
 
 /** One tile of noise, in real pixels. The stage is covered with it, and every step moves it. */
 export const TILE = 256;

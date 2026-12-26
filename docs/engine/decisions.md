@@ -368,3 +368,13 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   they are. The three `port-manifest` files are in `docs/engine/ledger`; only `scripts/manifest-io.mjs` knows their address, where five
   scripts and tests had it before. `_blobs_`, `_refs_` and `_tmp_` keep their names, against the first plan: the owner chose `_tmp_`,
   `_input_` and `_output_` for what is not part of the code, so an underscore now means local files that git ignores.
+
+- **2026-12-26 · The page around the game has a new face (owner request).** Only the host changed; the engine draws what it drew.
+  - **The debug drawer stands beside the picture** and no longer covers it: portraits and the action bar were hidden just when somebody tested them. It has four tabs, and
+    Log now shows the log itself, live, not only its filter. [Debug tools](../../apps/game/docs/how-it-works.md#debug-tools).
+  - **The wizard and the viewer of finer pictures are new.** Pictures lie on the brown of the game's inventory, the wizard compares a finer one with the game's own, and the viewer has
+    one tile for each thing. The brown is that of the panel behind the figure: the slots themselves are nearly black and would hide dark metal.
+    [Seeing the kept pictures](../../packages/finer-pictures/docs/how-it-works.md#seeing-the-kept-pictures).
+  - **Each filter says what it does** (`about`), in the settings and for any page that uses the package.
+  - `style.css` is six files in `styles/`; the harness pages share `base.css` with the page. The site and its offline copy hold all six.
+  - Found on the way and fixed: the welcome screen was wider than a phone, and the harness page of icons asked for item files instead of their pictures and hid that it found none.

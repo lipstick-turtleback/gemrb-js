@@ -65,9 +65,9 @@ function App() {
 	};
 	const stat = (k) => pc?.getStat(k) ?? 0;
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Char-builder harness</h1>
-			<div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+		<>
+			<h1>Character builder</h1>
+			<div class="line">
 				<select value={classId} onChange={(e) => setClassId(Number(e.target.value))}>
 					{CLASSES.map(([name, id]) => (
 						<option key={id} value={id}>
@@ -83,13 +83,6 @@ function App() {
 						max={20}
 						value={level}
 						onInput={(e) => setLevel(Number(e.target.value))}
-						style={{
-							width: 56,
-							background: "#181820",
-							color: "#e8e8f0",
-							border: "1px solid #3a3a4a",
-							padding: 4,
-						}}
 					/>
 				</label>
 				{ABILITIES.map((a) => (
@@ -101,23 +94,16 @@ function App() {
 							max={25}
 							value={abilities[a]}
 							onInput={(e) => setAbilities({ ...abilities, [a]: Number(e.target.value) })}
-							style={{
-								width: 52,
-								background: "#181820",
-								color: "#e8e8f0",
-								border: "1px solid #3a3a4a",
-								padding: 4,
-							}}
 						/>
 					</label>
 				))}
-				<button type="button" onClick={build} disabled={!eng}>
+				<button class="button" type="button" onClick={build} disabled={!eng}>
 					Build
 				</button>
 			</div>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
+			{err && <p class="error">{err}</p>}
 			{pc && (
-				<table style={{ marginTop: 12, fontSize: 13, borderCollapse: "collapse" }}>
+				<table>
 					<tbody>
 						{[
 							["HP", stat(IE.IE_HITPOINTS)],
@@ -130,14 +116,14 @@ function App() {
 							["XP", stat(IE.IE_XP)],
 						].map(([name, v]) => (
 							<tr key={name}>
-								<td style={{ padding: "3px 12px 3px 0", color: "#9a9ab0" }}>{name}</td>
+								<td>{name}</td>
 								<td>{v}</td>
 							</tr>
 						))}
 					</tbody>
 				</table>
 			)}
-		</div>
+		</>
 	);
 }
 

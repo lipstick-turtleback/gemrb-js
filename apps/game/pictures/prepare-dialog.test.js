@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shareOf, summary, timeLeft } from "./prepare-dialog.js";
+import { percent, shareOf, summary, timeLeft } from "./prepare-dialog.js";
 
 test("the time that is left is said in round numbers, and not before it can be known", () => {
 	const at = (seconds, part) => timeLeft(seconds * 1000, part);
@@ -23,4 +23,8 @@ test("the words count things, and the bar counts the time that they take", () =>
 	assert.equal(text, "1 of 1,501 done, 1,500 to go · 1 pictures, 2.5 MB");
 	assert.equal(shareOf({ done: 1, total: 4 }), 0.25, "without a known cost each counts the same");
 	assert.equal(shareOf({ done: 0, total: 0 }), 1);
+});
+
+test("a hundred percent is said only at the end", () => {
+	assert.deepEqual([0, 0.29, 0.999, 1].map(percent), ["0%", "29%", "99%", "100%"]);
 });

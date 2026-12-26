@@ -4,15 +4,14 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DEFAULT_FILTER, loadFilter } from "@gemrb-js/screen-filters";
+import { mountDebugDrawer } from "../debug/debug-drawer.js";
 import { fakePage, pageIds as ids } from "../testing/fake-page.js";
+import { bindSwitch, mountPopover } from "./controls.js";
 import { pageFilters } from "./filters/index.js";
 import {
-	bindSwitch,
 	explainFailure,
 	explainSaveRefusal,
 	gameName,
-	mountDebugDrawer,
-	mountPopover,
 	openRefusal,
 	PHASES,
 	placeStatus,
@@ -25,11 +24,11 @@ import {
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const html = read("index.html");
-const css = read("style.css");
+const page = new URL("../", import.meta.url);
+const css = globSync("styles/*.css", { cwd: page }).map(read).join("\n");
 
 test("ids are unique, and every id the host scripts look up is on the page", () => {
 	assert.equal(new Set(ids).size, ids.length, "no id is used twice");
-	const page = new URL("../", import.meta.url);
 	const files = globSync(["*.js", "{boot,chrome,debug,pictures,saves,warmup}/*.{js,jsx}"], {
 		cwd: page,
 	}).filter((file) => !file.endsWith(".test.js"));
@@ -50,7 +49,11 @@ test("ids are unique, and every id the host scripts look up is on the page", () 
 });
 
 test("every icon the page uses is drawn, and every drawn one is used", () => {
-	const used = new Set([...html.matchAll(/href="#(i-[\w-]+)"/g)].map((m) => m[1]));
+	const dialogs = globSync("pictures/*.jsx", { cwd: page }).map(read).join("\n");
+	const used = new Set([
+		...[...html.matchAll(/href="#(i-[\w-]+)"/g)].map((m) => m[1]),
+		...[...dialogs.matchAll(/<Icon name="([\w-]+)"/g)].map((m) => `i-${m[1]}`),
+	]);
 	const drawn = new Set([...html.matchAll(/<symbol id="(i-[\w-]+)"/g)].map((m) => m[1]));
 	assert.deepEqual([...used].sort(), [...drawn].sort());
 });
@@ -200,6 +203,20 @@ test("the debug drawer never keeps the game's keys after a mouse click", (t) => 
 	assert.equal(tick(0), null, "ticked with the keyboard: Tab goes on from there");
 });
 
+test("the debug drawer goes into the full screen with the picture, and comes back", (t) => {
+	const { get } = chromePage(t, "playing");
+	mountDebugDrawer();
+	const [drawer, stage] = [get("debug-drawer"), get("stage")];
+	const turn = (fullscreenElement) => {
+		Object.assign(document, { fullscreenElement });
+		document.dispatchEvent(new Event("fullscreenchange"));
+	};
+	turn(stage);
+	assert.equal(drawer.parent, stage, "nothing outside of it would be seen");
+	turn(null);
+	assert.equal(drawer.parent, document.body);
+});
+
 test("the status line names the place, and gives a tester the area's code too", (t) => {
 	const at = { place: "Temple District", area: "AR0900", label: "Saved campaign" };
 	assert.equal(placeStatus(at), "Temple District");
@@ -292,7 +309,7 @@ test("how creatures look is a setting, in a section closed at first, not a debug
 test("a first visit starts with the owner's settings", async () => {
 	const menu = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('id="fullscreen"'));
 	const on = [...menu.matchAll(/<input type="checkbox" id="([^"]+)" checked>/g)].map((m) => m[1]);
-	assert.deepEqual(on, ["outlines", "film-grain", "sharp-text", "fine-art"]);
+	assert.deepEqual(on, ["sharp-text", "fine-art", "outlines", "film-grain"]);
 	assert.deepEqual(
 		[...menu.matchAll(/type="range"[^>]* value="(\d+)"/g)].map((m) => m[1]),
 		["50", "50"],

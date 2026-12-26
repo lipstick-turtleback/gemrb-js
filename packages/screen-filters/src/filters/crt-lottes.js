@@ -6,6 +6,7 @@ import { LOTTES_ACROSS, LOTTES_DOWN } from "../glsl/crt-lottes.glsl.js";
 export default {
 	name: "crt-lottes",
 	label: "CRT · Lottes",
+	about: "An old tube screen with a soft glow",
 	url: "https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-lottes.glsl",
 	cost: 4.3,
 	passes: [

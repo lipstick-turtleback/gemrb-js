@@ -24,6 +24,7 @@ import sharpBilinear from "./filters/sharp-bilinear-simple.js";
  * @typedef {object} Filter
  * @property {string} [name]
  * @property {string} [label] for people
+ * @property {string} [about] what it does to the picture, in a few words
  * @property {string} [url] where it comes from
  * @property {number} [cost] milliseconds for one picture of 2732×1536 on an Apple M4
  * @property {Pass[]} passes

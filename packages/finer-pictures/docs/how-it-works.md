@@ -232,8 +232,12 @@ Window art has up to 256 MB, and icons with what figures wear 192 MB, each in it
 ## Prepared before the game
 
 The title page's "Prepare finer pictures first" enlarges what is used often before the game begins (`packages/finer-pictures/src/preparing/prepare-pictures.js`,
-owner request 2026-12-25). It opens the game's files, but not the game. A wizard (`prepare-wizard.jsx`) goes through three pages: the player chooses the kinds and sees how much of each is there; then it shows how far each
-is, the time that is left and the last five pictures over their soft shadows; and at the end it offers the game and the kept pictures.
+owner request 2026-12-25). It opens the game's files, but not the game. A wizard (`prepare-wizard.jsx`) goes through three pages (redrawn 2026-12-26, owner request):
+
+1. The player chooses the kinds and the quality. Each kind shows how much of it is there, and four samples of that.
+2. It shows how far each kind is and the time that is left. One picture is large, with the game's own on one side of a line that can be moved
+   (`Compare` in `dialog-parts.jsx`, from `beforeOf`); the six before it stand below. The large one changes every 3 seconds at most, and is never a speck of less than 24 pixels.
+3. It offers the game and the kept pictures.
 
 - **Windows and buttons:** the backgrounds and buttons that the CHU files name, and what only the scripts name: the side buttons (`GUI…`), the boxes of numbers in the inventory, the page of keys, the sizes of the message window, the parts of the clock and the cursors. Left out are the pictures between
   chapters, which show once each, and windows that do not open here.
@@ -253,15 +257,19 @@ colors of its wearer are made (`npm run probe -- made full-packs`).
 
 ## Seeing the kept pictures
 
-"See your finer pictures" on the title page, and the wizard's last page, open a viewer (`picture-viewer.jsx`, `picture-shelf.js`; owner request 2026-12-25) for all that the browser keeps, also what was made while playing. It finds a
-picture by the name of its thing or file, or by kind, and shows it large with its size. A picture is read when its tile comes into view, and 120 tiles are added at a time. "Delete all…" asks once more, then empties
+"See your finer pictures" on the title page, and the wizard's last page, open a viewer (`picture-viewer.jsx`, `picture-shelf.js`; owner request 2026-12-25) for all that the browser keeps, also what was made while playing. Settings has the same button, also during a game. It finds a
+picture by the name of its thing or file, or by kind. An item comes in several sizes and turns: they share one tile (`bundles`), which tells how many there are. A chosen one stands large beside the shelf, with its file, size, quality and its other sizes.
+A picture made while playing has no name, so its size stands there. A picture is read when its tile comes into view, and 120 tiles are added at a time. "Delete all…" asks once more, then empties
 both databases.
+
+**On parchment** (owner request 2026-12-26). Both dialogs lay the pictures on the brown that is behind the figure in the game's inventory (`--parchment` in `apps/game/styles/base.css`; measured there: `#806848`, lighter in the middle, `#5a4832` at the edge).
+The slots of the inventory themselves are nearly black (`#0e0b07`), which hides dark metal and the soft shadows.
 
 Both dialogs are made with Preact, as the first parts of the page outside of the game. The engine knows nothing of them.
 
 ## Rendering statistics
 
-Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → World, switching **512 MB picture cache** off
+Ready pictures share **512 MB** by default (owner decision, 2026-12-25). In Debug → Overlays, switching **512 MB picture cache** off
 halves that limit for computers with little memory. The setting persists and trims immediately. The least recently used picture goes first across
 glows, window art and icons. A picture and its enlarged twin cost 20 bytes per game pixel together. An icon
 costs 50, with its line. Disk caches are separate.
@@ -273,7 +281,7 @@ took about 920 MB. After 25 seconds of the fights with the red dragon and at Sar
 hold 1 MB now. A twin that waits for its first draw still has its copy. Switching the finer pictures off and on makes
 nothing again: the textures keep their twins, and are not drawn while the switches are off.
 
-Enable **Debug tools** in Settings, then **Debug → World → Overlays → Rendering stats**. The switch is saved locally
+Enable **Debug tools** in Settings, then **Debug → Overlays → Rendering stats**. The switch is saved locally
 and works independently of **Frame rate counter**. Both share the same corner. While enabled, the overlay updates once
 per second. An amber first line means at least one start-to-start interval exceeded 1.5 times the frame budget
 (25 ms at 60 fps).

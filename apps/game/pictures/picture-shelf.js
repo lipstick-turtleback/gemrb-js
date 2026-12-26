@@ -49,6 +49,37 @@ export async function openShelf(open = openDisk) {
 	};
 }
 
+/**
+ * One tile for each thing: an item comes in several sizes and turns, all of one name. Those without a name stand alone.
+ * @returns {{ label: string, entries: object[], cover: object }[]} in the order of `entries`; the largest is the cover
+ */
+export function bundles(entries) {
+	const all = new Map();
+	for (const entry of entries) {
+		const label = labelOf(entry);
+		const id = label ? `${entry.kind} ${label}` : `${entry.store} ${entry.key}`;
+		const bundle = all.get(id);
+		if (!bundle) all.set(id, { id, label, entries: [entry], cover: entry });
+		else {
+			bundle.entries.push(entry);
+			if (entry.w * entry.h > bundle.cover.w * bundle.cover.h) bundle.cover = entry;
+		}
+	}
+	return [...all.values()];
+}
+
+/** A few of one kind, from all over the shelf, to show what is meant; those with a name, if there are enough. */
+export function samplesOf(entries, kind, count) {
+	const all = bundles(entries.filter((entry) => entry.kind === kind));
+	const named = all.filter(({ label }) => label);
+	const from = named.length < count ? all : named;
+	const step = Math.max(1, Math.floor(from.length / count));
+	return from
+		.filter((_, i) => i % step === 0)
+		.slice(0, count)
+		.map(({ cover }) => cover);
+}
+
 /** How many of each kind, and their bytes. */
 export function totals(entries) {
 	const all = new Map(GROUPS.map(({ id }) => [id, { pictures: 0, bytes: 0 }]));

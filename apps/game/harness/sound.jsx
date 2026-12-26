@@ -44,48 +44,47 @@ function App() {
 	};
 
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Sound / music harness</h1>
-			<p style={{ color: "#9a9ab0", fontSize: 13 }}>
+		<>
+			<h1>Sound and music</h1>
+			<p class="note">
 				Plays raw game audio in isolation (engine audio proxy is a no-op seam for now).
 			</p>
-			<div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+			<div class="line">
 				<input
 					value={ref}
 					onInput={(e) => setRef(e.target.value)}
 					onKeyDown={(e) => e.key === "Enter" && play(ref)}
 					placeholder="sound resref"
-					style={{
-						background: "#181820",
-						color: "#e8e8f0",
-						border: "1px solid #3a3a4a",
-						padding: 6,
-						borderRadius: 6,
-					}}
 				/>
-				<button type="button" onClick={() => play(ref, "wav")} disabled={!scheduler}>
+				<button class="button" type="button" onClick={() => play(ref, "wav")} disabled={!scheduler}>
 					Play WAV
 				</button>
-				<button type="button" onClick={() => play(ref, "ogg")} disabled={!scheduler}>
+				<button class="button" type="button" onClick={() => play(ref, "ogg")} disabled={!scheduler}>
 					Play OGG
 				</button>
-				<button type="button" onClick={() => audioRef.current?.pause()}>
+				<button class="button" type="button" onClick={() => audioRef.current?.pause()}>
 					Stop
 				</button>
 			</div>
-			<div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+			<div class="line">
 				{SAMPLE_SOUNDS.map((s) => (
-					<button key={s} type="button" onClick={() => play(s)} disabled={!scheduler}>
+					<button
+						key={s}
+						class="button"
+						type="button"
+						onClick={() => play(s)}
+						disabled={!scheduler}
+					>
 						{s}
 					</button>
 				))}
 			</div>
-			{status && <p style={{ color: "#8ab4ff" }}>{status}</p>}
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
-			<audio ref={audioRef} controls style={{ marginTop: 12, width: 400 }}>
+			{status && <p class="said">{status}</p>}
+			{err && <p class="error">{err}</p>}
+			<audio ref={audioRef} controls>
 				<track kind="captions" />
 			</audio>
-		</div>
+		</>
 	);
 }
 

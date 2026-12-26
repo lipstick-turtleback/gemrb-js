@@ -88,23 +88,16 @@ function App() {
 
 	const c = bam?.cycles[cycle];
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Sprite / animation harness</h1>
-			<div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+		<>
+			<h1>Sprites and animations</h1>
+			<div class="line">
 				<input
 					value={resref}
 					onInput={(e) => setResref(e.target.value)}
 					onKeyDown={(e) => e.key === "Enter" && load()}
 					placeholder="BAM resref"
-					style={{
-						background: "#181820",
-						color: "#e8e8f0",
-						border: "1px solid #3a3a4a",
-						padding: 6,
-						borderRadius: 6,
-					}}
 				/>
-				<button type="button" onClick={load} disabled={!scheduler}>
+				<button class="button" type="button" onClick={load} disabled={!scheduler}>
 					Load
 				</button>
 				{bam && (
@@ -122,7 +115,7 @@ function App() {
 								</option>
 							))}
 						</select>
-						<button type="button" onClick={() => setPlaying(!playing)}>
+						<button class="button" type="button" onClick={() => setPlaying(!playing)}>
 							{playing ? "Pause" : "Play"}
 						</button>
 						<label>
@@ -138,22 +131,17 @@ function App() {
 					</>
 				)}
 			</div>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
+			{err && <p class="error">{err}</p>}
 			{bam && (
-				<p style={{ color: "#9a9ab0", fontSize: 13 }}>
+				<p class="note">
 					{bam.name}: {bam.cycles.length} cycles, {bam.logicalFrameCount ?? bam.frames.length}{" "}
 					frames
 					{c ? ` · cycle ${cycle}: ${c.framesCount} frames, frame ${frame}` : ""}
 					{bam.palette ? "" : " · (no embedded palette)"}
 				</p>
 			)}
-			<canvas
-				ref={canvasRef}
-				width={480}
-				height={360}
-				style={{ background: "#101014", border: "1px solid #2a2a34", imageRendering: "pixelated" }}
-			/>
-		</div>
+			<canvas ref={canvasRef} width={480} height={360} />
+		</>
 	);
 }
 

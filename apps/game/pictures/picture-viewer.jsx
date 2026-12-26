@@ -1,16 +1,18 @@
-// "Your finer pictures": everything the browser keeps, with names and sizes (owner request 2026-12-25;
-// packages/finer-pictures/docs/how-it-works.md § Kept between visits). Host chrome only (rule 5).
+// "Your finer pictures": everything the browser keeps, on shelves like the slots of the inventory (owner requests 2026-12-25 and
+// 2026-12-26; packages/finer-pictures/docs/how-it-works.md § Seeing the kept pictures). Host chrome only (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mainLogger } from "@gemrb-js/engine";
 import { asShown, isSuper } from "@gemrb-js/finer-pictures";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { GROUPS, search, totals } from "./picture-shelf.js";
+import { Head, Icon, Picture } from "./dialog-parts.jsx";
+import { bundles, GROUPS, search, totals } from "./picture-shelf.js";
 import { count, megabytes } from "./prepare-dialog.js";
-import { Picture } from "./prepare-wizard.jsx";
 
 /** Tiles added at a time. */
 const PAGE = 120;
+/** One made while playing knows no name: its size tells it from the next. */
+const nameOf = ({ label, cover }) => label || `${cover.w} × ${cover.h}`;
 const kilobytes = (bytes) => `${Math.max(1, Math.round(bytes / 1000)).toLocaleString("en-US")} KB`;
 
 /** Read when it comes into view. @returns the picture, null before that, or "gone" */
@@ -34,7 +36,8 @@ function useKept(shelf, entry, seen) {
 	return picture;
 }
 
-function Tile({ shelf, entry, look }) {
+/** A slot whose picture is read once it comes near the window. */
+function Slot({ shelf, entry, label }) {
 	const box = useRef(null);
 	const [seen, setSeen] = useState(false);
 	useEffect(() => {
@@ -50,39 +53,82 @@ function Tile({ shelf, entry, look }) {
 		return () => watch.disconnect();
 	}, []);
 	const picture = useKept(shelf, entry, seen);
-	const name = entry.title ?? entry.name ?? "Made while playing";
 	return (
-		<button type="button" class="tile" ref={box} onClick={() => look(entry)}>
-			<span class="stage">
-				{picture === "gone" ? "Gone" : <Picture picture={picture} label={name} />}
-			</span>
+		<span class="slot" ref={box}>
+			{picture === "gone" ? "Gone" : <Picture picture={picture} label={label} />}
+		</span>
+	);
+}
+
+function Tile({ shelf, bundle, chosen, look }) {
+	const { entries, cover } = bundle;
+	const name = nameOf(bundle);
+	return (
+		<button
+			type="button"
+			class="tile"
+			aria-pressed={chosen}
+			title={name}
+			onClick={() => look(bundle)}
+		>
+			<Slot shelf={shelf} entry={cover} label="" />
+			{entries.length > 1 && <span class="many">{entries.length}</span>}
 			<span class="name">{name}</span>
-			<small>
-				{entry.w} × {entry.h}
-			</small>
 		</button>
 	);
 }
 
-function Large({ shelf, entry, back }) {
+/** One thing beside the shelf: large, with its facts and its other sizes. */
+function Details({ shelf, bundle, close }) {
+	const { entries, cover } = bundle;
+	const name = nameOf(bundle);
+	const [entry, choose] = useState(cover);
 	const picture = useKept(shelf, entry, true);
 	const facts = [
-		entry.name && ["File", entry.name],
+		entry.name ? ["File", entry.name] : ["Made", "While playing"],
 		["Size", `${entry.w} × ${entry.h} pixels`],
 		["Takes", kilobytes(entry.size)],
 		["Quality", isSuper(entry) ? "Super" : "Fast"],
 		["Last used", new Date(entry.used).toLocaleDateString("en-US", { dateStyle: "medium" })],
 	].filter(Boolean);
 	return (
-		<>
-			<h2 id="pictures-title">{entry.title ?? entry.name ?? "Made while playing"}</h2>
-			<div class="large">
+		<aside class="details" aria-label={name}>
+			<header>
+				<h3>{name}</h3>
+				<button
+					type="button"
+					class="icon-button"
+					aria-label="Back to the shelf"
+					title="Back to the shelf"
+					onClick={close}
+				>
+					<Icon name="back" />
+				</button>
+			</header>
+			<div class="parchment">
 				{picture === "gone" ? (
 					"This picture is gone."
 				) : (
-					<Picture picture={picture} label="Enlarged" />
+					<Picture picture={picture} label={name} zoom={2} />
 				)}
 			</div>
+			{entries.length > 1 && (
+				<div class="variants">
+					{entries.map((one) => (
+						<button
+							type="button"
+							class="tile"
+							key={`${one.store} ${one.key}`}
+							aria-pressed={one === entry}
+							aria-label={`${one.w} × ${one.h} pixels`}
+							title={`${one.w} × ${one.h}`}
+							onClick={() => choose(one)}
+						>
+							<Slot shelf={shelf} entry={one} label="" />
+						</button>
+					))}
+				</div>
+			)}
 			<dl>
 				{facts.map(([what, value]) => (
 					<div key={what}>
@@ -91,12 +137,39 @@ function Large({ shelf, entry, back }) {
 					</div>
 				))}
 			</dl>
-			<div class="choices">
-				<button type="button" class="main" onClick={back}>
-					Back to all pictures
+		</aside>
+	);
+}
+
+function Foot({ shelf, cleared }) {
+	const [asking, ask] = useState(false);
+	const clear = () =>
+		shelf
+			.clear()
+			.catch((error) => mainLogger.error("Pictures", "They stay: {}", error.message))
+			.then(() => {
+				ask(false);
+				cleared();
+			});
+	if (!asking)
+		return (
+			<footer class="dialog-foot">
+				<p>The game makes a picture when it first shows it, and keeps it here.</p>
+				<button type="button" class="button" onClick={() => ask(true)}>
+					Delete all…
 				</button>
-			</div>
-		</>
+			</footer>
+		);
+	return (
+		<footer class="dialog-foot" role="alert">
+			<p>Delete all {count(shelf.entries.length)} pictures? The game can make them again.</p>
+			<button type="button" class="button" onClick={() => ask(false)}>
+				Keep them
+			</button>
+			<button type="button" class="button danger" onClick={clear}>
+				Delete
+			</button>
+		</footer>
 	);
 }
 
@@ -104,86 +177,85 @@ function Viewer({ shelf, close }) {
 	const [kind, setKind] = useState("");
 	const [query, setQuery] = useState("");
 	const [pages, setPages] = useState(1);
-	const [entry, look] = useState(null);
-	const [asking, ask] = useState(false);
+	const [chosen, look] = useState(null);
+	const [, redraw] = useState(0);
 	const { entries } = shelf;
-	const found = useMemo(() => search(entries, kind, query), [entries, entries.length, kind, query]);
+	const found = useMemo(
+		() => bundles(search(entries, kind, query)),
+		[entries, entries.length, kind, query],
+	);
 	const sums = useMemo(() => totals(entries), [entries, entries.length]);
 	const bytes = entries.reduce((sum, { size }) => sum + size, 0);
-	const choose = (id) => {
-		setKind(id);
+	const sift = (change) => {
+		change();
 		setPages(1);
 	};
-	const clear = () =>
-		shelf
-			.clear()
-			.catch((error) => mainLogger.error("Pictures", "They stay: {}", error.message))
-			.then(() => ask(false));
-	if (entry) return <Large shelf={shelf} entry={entry} back={() => look(null)} />;
-	const filters = [{ id: "", title: "All" }, ...GROUPS.filter(({ id }) => sums.get(id).pictures)];
+	const groups = [{ id: "", title: "All" }, ...GROUPS.filter(({ id }) => sums.get(id).pictures)];
 	return (
 		<>
-			<h2 id="pictures-title">Your finer pictures</h2>
-			<p>
+			<Head id="pictures-title" title="Your finer pictures" close={close}>
 				{entries.length
-					? `${count(entries.length)} pictures, ${megabytes(bytes)} in this browser.`
+					? `${count(entries.length)} pictures, ${megabytes(bytes)} in this browser`
 					: "There are none yet. Prepare them on the title page, or play: each is made when it first shows."}
-			</p>
+			</Head>
 			{entries.length > 0 && (
-				<div class="sieve">
-					<input
-						type="search"
-						placeholder="Search by name or file"
-						aria-label="Search by name or file"
-						value={query}
-						onInput={(event) => {
-							setQuery(event.currentTarget.value);
-							setPages(1);
+				<>
+					<div class="sieve">
+						<input
+							type="search"
+							placeholder="Search by name or file"
+							aria-label="Search by name or file"
+							value={query}
+							onInput={({ currentTarget }) => sift(() => setQuery(currentTarget.value))}
+						/>
+						<div class="tabs">
+							{groups.map(({ id, title }) => (
+								<button
+									type="button"
+									key={id}
+									aria-pressed={kind === id}
+									onClick={() => {
+										look(null);
+										sift(() => setKind(id));
+									}}
+								>
+									{title} <small>{count(id ? sums.get(id).pictures : entries.length)}</small>
+								</button>
+							))}
+						</div>
+					</div>
+					<div class="dialog-body shelf-and-details">
+						<div class="shelf" key={`${kind} ${query}`}>
+							{found.slice(0, pages * PAGE).map((bundle) => (
+								<Tile
+									key={bundle.id}
+									shelf={shelf}
+									bundle={bundle}
+									chosen={chosen?.id === bundle.id}
+									look={look}
+								/>
+							))}
+							{!found.length && <p>No picture has that name.</p>}
+							{found.length > pages * PAGE && (
+								<button type="button" class="button more" onClick={() => setPages(pages + 1)}>
+									Show more ({count(found.length - pages * PAGE)} left)
+								</button>
+							)}
+						</div>
+						{chosen && (
+							<Details key={chosen.id} shelf={shelf} bundle={chosen} close={() => look(null)} />
+						)}
+					</div>
+					<Foot
+						shelf={shelf}
+						cleared={() => {
+							look(null);
+							sift(() => setKind(""));
+							redraw((times) => times + 1); // the shelf is the same, only empty
 						}}
 					/>
-					{filters.map(({ id, title }) => (
-						<button type="button" key={id} aria-pressed={kind === id} onClick={() => choose(id)}>
-							{title}
-							<small>{count(id ? sums.get(id).pictures : entries.length)}</small>
-						</button>
-					))}
-				</div>
+				</>
 			)}
-			<div class="shelf">
-				{found.slice(0, pages * PAGE).map((one) => (
-					<Tile key={`${one.store} ${one.key}`} shelf={shelf} entry={one} look={look} />
-				))}
-				{!found.length && entries.length > 0 && <p>No picture has that name.</p>}
-				{found.length > pages * PAGE && (
-					<button type="button" class="more" onClick={() => setPages(pages + 1)}>
-						Show more ({count(found.length - pages * PAGE)} left)
-					</button>
-				)}
-			</div>
-			<div class="choices">
-				{asking ? (
-					<>
-						<span>Delete all {count(entries.length)} pictures? The game can make them again.</span>
-						<button type="button" onClick={() => ask(false)}>
-							Keep them
-						</button>
-						<button type="button" class="danger" onClick={clear}>
-							Delete
-						</button>
-					</>
-				) : (
-					<>
-						{entries.length > 0 && (
-							<button type="button" class="quiet-choice" onClick={() => ask(true)}>
-								Delete all…
-							</button>
-						)}
-						<button type="button" class="main" onClick={close}>
-							Close
-						</button>
-					</>
-				)}
-			</div>
 		</>
 	);
 }
@@ -191,9 +263,18 @@ function Viewer({ shelf, close }) {
 /**
  * @param {HTMLDialogElement} dialog of index.html
  * @param {Awaited<ReturnType<typeof import("./picture-shelf.js").openShelf>>} shelf
+ * @param {() => void} [closed]
  */
-export function openPictureViewer(dialog, shelf) {
-	dialog.onclose = () => render(null, dialog); // its pictures leave the memory
+export function openPictureViewer(dialog, shelf, closed = () => {}) {
+	dialog.onclose = () => {
+		render(null, dialog); // its pictures leave the memory
+		closed();
+	};
+	dialog.onclick = ({ target }) => {
+		if (target === dialog) dialog.close(); // beside it
+	};
+	// a game may run behind it, and listens to the keys of the whole page
+	dialog.onkeydown = (event) => event.stopPropagation();
 	render(<Viewer shelf={shelf} close={() => dialog.close()} />, dialog);
 	dialog.showModal();
 }

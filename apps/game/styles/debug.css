@@ -1,0 +1,182 @@
+/* The debug tools (debug/): a drawer beside the picture, over it where there is no room for both. GPL-2.0-or-later. */
+#debug-drawer {
+	grid-area: 2 / 2;
+	z-index: 15;
+	width: min(360px, 100vw);
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--panel);
+	border-left: 1px solid var(--line);
+}
+#stage:fullscreen > #debug-drawer {
+	position: absolute;
+	inset: 0 0 0 auto;
+	box-shadow: var(--shadow);
+}
+.dd-head {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 10px 10px 16px;
+	border-bottom: 1px solid var(--line);
+}
+.dd-head .tabs {
+	flex: 1;
+}
+.dd-pane {
+	flex: 1;
+	min-height: 0;
+	padding: 2px 16px 12px;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--line-strong) transparent;
+}
+.dd-pane .button {
+	padding-inline: 9px;
+}
+#lab-action {
+	font-family: var(--mono);
+	font-size: 12px;
+}
+.field:has(#areas:disabled) {
+	display: none;
+}
+#debug-scenes {
+	font-size: 13px;
+	color: var(--muted);
+}
+#debug-scenes summary {
+	padding: 6px 4px;
+	color: var(--text);
+	cursor: pointer;
+	border-radius: 6px;
+}
+#debug-scenes summary:hover {
+	background: var(--raised);
+}
+#debug-scenes summary small {
+	margin-left: 6px;
+	color: var(--muted);
+}
+#debug-scenes a {
+	display: block;
+	padding: 5px 8px 5px 20px;
+	border-radius: 6px;
+	color: var(--text);
+	text-decoration: none;
+}
+#debug-scenes :is(a:hover, a:focus-visible) {
+	background: var(--raised);
+}
+#debug-scenes a small {
+	display: block;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--muted);
+}
+#debug-scenes a small::first-letter {
+	text-transform: uppercase;
+}
+
+/* ───────────── the log ───────────── */
+.dd-log {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 12px;
+}
+.log-bar {
+	display: flex;
+	gap: 8px;
+}
+.log-bar input {
+	flex: 1;
+}
+#log-list {
+	flex: 1;
+	min-height: 0;
+	margin: 0 -16px;
+	padding: 0;
+	overflow: auto;
+	scrollbar-width: thin;
+	list-style: none;
+	font: 11.5px / 1.45 var(--mono);
+	background: var(--field);
+	border-block: 1px solid var(--line);
+}
+#log-list:empty {
+	display: none;
+}
+#log-list li {
+	padding: 4px 16px 4px 13px;
+	overflow-wrap: anywhere;
+	border-left: 3px solid transparent;
+}
+#log-list li + li {
+	border-top: 1px solid rgb(255 255 255 / 0.04);
+}
+#log-list time {
+	color: var(--muted);
+}
+#log-list b {
+	margin: 0 8px;
+	font-weight: 600;
+	color: var(--accent);
+}
+#log-list [data-level="warning"] {
+	border-left-color: var(--warn);
+	background: rgb(224 179 90 / 0.08);
+}
+#log-list :is([data-level="error"], [data-level="fatal"]) {
+	border-left-color: var(--err);
+	background: rgb(255 157 138 / 0.1);
+}
+#log-list summary {
+	width: fit-content;
+	color: var(--muted);
+}
+#log-list pre {
+	max-height: 200px;
+	margin: 4px 0;
+	overflow: auto;
+	white-space: pre-wrap;
+}
+.dd-log > details {
+	max-height: 60%;
+	overflow: auto;
+	scrollbar-width: thin;
+	padding: 4px 6px;
+	margin: 0 -6px;
+}
+/* One small list for each kind of message (log-console.js). */
+.log-filter {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px 14px;
+}
+.log-filter .log-row {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	color: var(--muted);
+}
+.log-filter select {
+	height: 28px;
+	padding: 0 4px;
+	font-size: 12.5px;
+}
+.log-filter button {
+	grid-column: 1 / -1;
+}
+
+@media (max-width: 960px) {
+	#debug-drawer {
+		grid-area: 2 / 1;
+		justify-self: end;
+		box-shadow: var(--shadow);
+	}
+}

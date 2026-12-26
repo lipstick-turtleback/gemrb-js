@@ -44,30 +44,23 @@ function App() {
 	};
 	const state = dlg?.states[stateIndex];
 	return (
-		<div style={{ padding: 16, fontFamily: "system-ui", color: "#d8d8e0" }}>
-			<h1 style={{ fontSize: 16 }}>Dialog harness</h1>
-			<div style={{ display: "flex", gap: 8 }}>
+		<>
+			<h1>Dialogue</h1>
+			<div class="line">
 				<input
 					value={ref}
 					onInput={(e) => setRef(e.target.value)}
 					onKeyDown={(e) => e.key === "Enter" && load()}
 					placeholder="DLG resref"
-					style={{
-						background: "#181820",
-						color: "#e8e8f0",
-						border: "1px solid #3a3a4a",
-						padding: 6,
-						borderRadius: 6,
-					}}
 				/>
-				<button type="button" onClick={() => load()} disabled={!scheduler}>
+				<button class="button" type="button" onClick={() => load()} disabled={!scheduler}>
 					Load
 				</button>
 			</div>
-			{err && <p style={{ color: "#ff8080" }}>{err}</p>}
+			{err && <p class="error">{err}</p>}
 			{state && (
-				<div style={{ marginTop: 12, fontSize: 12 }}>
-					<p style={{ color: "#9a9ab0" }}>
+				<div>
+					<p class="note">
 						{dlg.name}: {dlg.states.length} states, {dlg.transitions.length} transitions
 					</p>
 					<label>
@@ -90,6 +83,7 @@ function App() {
 							return (
 								<p key={j}>
 									<button
+										class="button"
 										type="button"
 										disabled={ends}
 										onClick={() =>
@@ -108,7 +102,7 @@ function App() {
 						})}
 				</div>
 			)}
-		</div>
+		</>
 	);
 }
 

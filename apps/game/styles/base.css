@@ -1,0 +1,356 @@
+/* What all pages share: colours, sizes and controls. The harness pages use this file too.
+   GPL-2.0-or-later. Dark only by design: a quiet frame for a dark game. */
+:root {
+	color-scheme: dark;
+	--night: #0a141c; /* the top of dusk.svg's sky */
+	--bar: #10191f;
+	--panel: #141e25;
+	--raised: #1b2830;
+	--hover: #243540;
+	--active: #2d414d;
+	--field: #0c1419;
+	--line: #263640;
+	--line-strong: #3a4e5a;
+	--text: #e8ecec;
+	--muted: #a3b3ba;
+	--cream: #fff1d6;
+	--accent: #edc68a;
+	--accent-hover: #ffdaa0;
+	--accent-ink: #1a1408;
+	--ok: #7fbf8a;
+	--warn: #e0b35a;
+	--err: #ff9d8a;
+	/* the inventory of the game, measured in its picture: the parchment behind the figure, and a slot's frame */
+	--parchment: radial-gradient(ellipse at 50% 55%, #a48a63, #806848 58%, #5a4832);
+	--slot-edge: #b59a6d;
+	--small: 6px;
+	--middle: 8px;
+	--large: 12px;
+	--bar-h: 36px;
+	--bar-button: 28px;
+	--shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	--display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+	font:
+		14px / 1.5 system-ui,
+		-apple-system,
+		"Segoe UI",
+		sans-serif;
+	color: var(--text);
+	background: var(--night);
+}
+* {
+	box-sizing: border-box;
+}
+[hidden] {
+	display: none !important;
+}
+fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-inline-size: 0;
+}
+code,
+pre {
+	font: 0.92em var(--mono);
+}
+small,
+.note {
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--muted);
+}
+.note {
+	margin: 0;
+}
+
+/* ───────────── buttons ───────────── */
+button,
+select,
+input {
+	font: inherit;
+	font-size: 13px;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+}
+:is(button, select, input):disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+:is(button, select, input, summary, a):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.ico {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 32px;
+	padding: 4px 12px;
+	font-weight: 500;
+	white-space: nowrap;
+	background: var(--raised);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--small);
+	transition: background-color 0.12s;
+}
+.button:hover:not(:disabled) {
+	background: var(--hover);
+}
+.button:active:not(:disabled) {
+	background: var(--active);
+}
+.button.large {
+	min-height: 40px;
+	padding: 6px 18px;
+	font-size: 14px;
+	font-weight: 600;
+	border-radius: var(--middle);
+}
+.button.primary {
+	font-weight: 600;
+	color: var(--accent-ink);
+	background: var(--accent);
+	border-color: transparent;
+}
+.button.primary:hover:not(:disabled) {
+	background: var(--accent-hover);
+}
+.button.danger {
+	color: #fff;
+	background: #8d2f2a;
+	border-color: #b0473f;
+}
+.button.danger:hover:not(:disabled) {
+	background: #a63a34;
+}
+/* Several side by side; the words decide how wide each is. */
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.buttons > :is(.button, input) {
+	flex: 1 1 auto;
+}
+.buttons > input {
+	width: 0;
+}
+.icon-button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	color: var(--muted);
+	background: transparent;
+	border: 0;
+	border-radius: var(--small);
+}
+.icon-button:hover {
+	color: var(--text);
+	background: var(--hover);
+}
+/* One of several: the parts of the debug drawer, the kinds of pictures. */
+.tabs {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--field);
+	border-radius: var(--middle);
+}
+.tabs button {
+	flex: 1 0 auto;
+	min-height: 28px;
+	padding: 0 10px;
+	font-weight: 500;
+	color: var(--muted);
+	white-space: nowrap;
+	background: transparent;
+	border: 0;
+	border-radius: var(--small);
+}
+.tabs button:hover {
+	color: var(--text);
+}
+.tabs button:is([aria-selected="true"], [aria-pressed="true"]) {
+	color: var(--cream);
+	background: var(--active);
+}
+
+/* ───────────── fields ───────────── */
+:is(select, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+	min-width: 0;
+	height: 32px;
+	padding: 0 9px;
+	color: var(--text);
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--small);
+}
+:is(select, input):hover:not(:disabled) {
+	border-color: var(--muted);
+}
+input::placeholder {
+	color: var(--muted);
+	opacity: 0.75;
+}
+input:is([type="range"], [type="checkbox"], [type="radio"]) {
+	margin: 0;
+	accent-color: var(--accent);
+}
+progress {
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 6px;
+	overflow: hidden;
+	background: var(--line);
+	border: 0;
+	border-radius: 3px;
+}
+progress::-webkit-progress-bar {
+	background: var(--line);
+}
+progress::-webkit-progress-value {
+	background: var(--accent);
+}
+progress::-moz-progress-bar {
+	background: var(--accent);
+}
+/* A name, its control, and perhaps a number. */
+.field {
+	display: grid;
+	grid-template-columns: 58px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	min-height: 34px;
+	font-size: 13px;
+}
+.field select {
+	grid-column: 2 / -1;
+}
+.field.wide {
+	grid-template-columns: auto minmax(0, 1fr);
+}
+.field output {
+	min-width: 38px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+}
+/* A setting with a switch at its end. */
+.switch {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 32px;
+	font-size: 13px;
+	cursor: pointer;
+}
+.switch:has(small) {
+	padding-block: 3px;
+}
+.switch small {
+	display: block;
+	line-height: 1.35;
+}
+.switch input {
+	appearance: none;
+	flex: none;
+	position: relative;
+	width: 34px;
+	height: 20px;
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: 999px;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+.switch input::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 12px;
+	height: 12px;
+	background: var(--muted);
+	border-radius: 50%;
+	transition: transform 0.15s;
+}
+.switch:hover input:not(:checked) {
+	border-color: var(--muted);
+}
+.switch input:checked {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+.switch input:checked::after {
+	background: var(--accent-ink);
+	transform: translateX(14px);
+}
+
+/* ───────────── parts of a menu or a drawer ───────────── */
+.cards > :is(section, details) {
+	padding: 12px 0 14px;
+	border-top: 1px solid var(--line);
+}
+.cards > section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.cards > :first-child {
+	border-top: 0;
+}
+.cards h3 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--cream);
+}
+.cards h3 small {
+	margin-left: 5px;
+}
+/* Something to open. */
+summary {
+	cursor: pointer;
+	border-radius: var(--small);
+}
+:is(.cards, .dd-log) > details > summary {
+	margin: -4px -6px;
+	padding: 4px 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--cream);
+}
+:is(.cards, .dd-log) > details > summary:hover {
+	background: var(--raised);
+}
+:is(.cards, .dd-log) > details[open] > summary {
+	margin-bottom: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		transition: none !important;
+	}
+}

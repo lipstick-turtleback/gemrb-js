@@ -6,6 +6,7 @@ import source from "../glsl/sharp-bilinear-simple.glsl.js";
 export default {
 	name: "sharp-bilinear-simple",
 	label: "Sharp bilinear",
+	about: "Even pixels and nothing added. The lightest",
 	url: "https://github.com/libretro/glsl-shaders/blob/master/interpolation/shaders/sharp-bilinear-simple.glsl",
 	cost: 2.3,
 	passes: [{ source, filter: "linear" }],

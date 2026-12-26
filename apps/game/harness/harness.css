@@ -1,0 +1,121 @@
+/* The diagnostic pages: one look for all, on the colours and controls of ../styles/base.css. GPL-2.0-or-later. */
+body {
+	margin: 0;
+}
+nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	padding: 6px 12px;
+	background: var(--bar);
+	border-bottom: 1px solid var(--line);
+}
+nav a {
+	padding: 3px 10px;
+	font-size: 13px;
+	color: var(--muted);
+	text-decoration: none;
+	border-radius: var(--small);
+}
+nav a:hover {
+	color: var(--text);
+	background: var(--raised);
+}
+nav a[aria-current] {
+	color: var(--cream);
+	background: var(--active);
+}
+main {
+	display: grid;
+	justify-items: start;
+	gap: 12px;
+	padding: 20px 22px;
+}
+h1 {
+	margin: 0;
+	font: 400 24px / 1.2 var(--display);
+	color: var(--cream);
+}
+p {
+	margin: 0;
+}
+.error {
+	color: var(--err);
+}
+.said {
+	color: var(--accent);
+}
+/* Controls beside each other. */
+.line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.line label {
+	font-size: 13px;
+	color: var(--muted);
+}
+input[type="number"] {
+	width: 64px;
+}
+canvas {
+	max-width: 100%;
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	image-rendering: pixelated;
+}
+textarea {
+	width: min(52rem, 100%);
+	padding: 8px 10px;
+	font: 13px / 1.5 var(--mono);
+	color: var(--text);
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--small);
+}
+output {
+	min-height: 1.5rem;
+}
+td {
+	padding: 3px 14px 3px 0;
+}
+td:first-child {
+	color: var(--muted);
+}
+/* What happened, the latest first. */
+.happened {
+	max-height: 240px;
+	overflow: auto;
+	font: 12px / 1.6 var(--mono);
+	color: var(--muted);
+}
+/* Things of the game as they lie in its inventory. */
+.things {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	max-width: 760px;
+}
+.thing {
+	width: 64px;
+	font-size: 10px;
+	text-align: center;
+	color: var(--muted);
+	overflow-wrap: anywhere;
+}
+.thing > div {
+	display: grid;
+	place-items: center;
+	width: 52px;
+	height: 52px;
+	margin: 0 auto 3px;
+	background: var(--parchment);
+	border: 1px solid var(--slot-edge);
+	border-radius: 3px;
+}
+.thing img {
+	max-width: 46px;
+	max-height: 46px;
+	image-rendering: pixelated;
+}

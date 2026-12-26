@@ -10,7 +10,7 @@ import {
 	SClassID,
 } from "@gemrb-js/engine";
 import { densePixelsOf } from "@gemrb-js/sdl";
-import { requestFor } from "../drawing/fine-frames.js";
+import { requestFor, toRGBA } from "../drawing/fine-frames.js";
 import { createIconShadows } from "../drawing/icon-shadow.js";
 import { createPicturePool } from "../drawing/picture-cache.js";
 import { contentName, LARGEST } from "../drawing/window-art.js";
@@ -174,7 +174,12 @@ export function createAsk(video, find = null) {
 		const { x, w, h } = soft.Frame;
 		return { rgba, w: 2 * w, h: 2 * h, rim: 2 * (x - sprite.Frame.x) };
 	};
-	return { ask, fit, ready, shadowOf };
+	/** What the game shows without the finer pictures. */
+	const beforeOf = (sprite) => {
+		const rgba = toRGBA(sprite, sprite.getPalette?.());
+		return rgba && { rgba, w: sprite.Frame.w, h: sprite.Frame.h };
+	};
+	return { ask, beforeOf, fit, ready, shadowOf };
 }
 
 /**
@@ -188,7 +193,7 @@ export function prepareGame(eng, video, { compression }) {
 	let finders = []; // workers of their own while it runs, asked in turn
 	let turn = 0;
 	const find = (...icon) => finders[turn++ % finders.length].find(...icon);
-	const { ask, fit, ready, shadowOf } = createAsk(video, find);
+	const { ask, beforeOf, fit, ready, shadowOf } = createAsk(video, find);
 	return {
 		kinds: picturesOf(eng, { fit, compression }),
 		/** @param {{quality?: "fast"|"super"}} how of all but the windows */
@@ -216,6 +221,7 @@ export function prepareGame(eng, video, { compression }) {
 				ask,
 				ready,
 				shadowOf,
+				beforeOf,
 				keep: (kind, request, how) =>
 					kind === "windows"
 						? scales.get(kind).keep(how, ...request)
