@@ -24,6 +24,8 @@ It goes on from the network it made before, or else from the one in the game. It
 
 The training goes in rounds of 20 minutes. The score falls when a round begins and is best when it ends. 1 is perfect.
 
+![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
+
 | Option                      | What it does                                                               |
 | --------------------------- | -------------------------------------------------------------------------- |
 | `--minutes 2`, `--hours 24` | trains for that long                                                       |
