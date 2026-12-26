@@ -3,11 +3,12 @@
 Networks that find the painted shadow on an icon. `size-2.bin` is the best one so far, and the game has the same. They hold only numbers, no pictures, and are GPL-2.0-or-later like the rest.
 How it works: [The shadow finder](../../docs/engine/mechanics/presentation/rendering.md#the-shadow-finder).
 
-| Network      | Numbers | Trained                       | Shadow left | Thing lost | In the game      |
-| ------------ | ------- | ----------------------------- | ----------- | ---------- | ---------------- |
-| the first    | 51,953  | 10 minutes, 3,629 steps       | 7.0%        | 1.3%       | until 2026-12-26 |
-| `size-2.bin` | 205,857 | 8 minutes, 2,026 steps        | 4.6%        | 2.1%       | no               |
-| `size-2.bin` | 205,857 | 28 minutes, about 6,700 steps | 3.2%        | 0.8%       | yes              |
+| Network      | Numbers | Trained                                       | Shadow left | Thing lost | In the game      |
+| ------------ | ------- | --------------------------------------------- | ----------- | ---------- | ---------------- |
+| the first    | 51,953  | 10 minutes, 3,629 steps                       | 7.0%        | 1.3%       | until 2026-12-26 |
+| `size-2.bin` | 205,857 | 8 minutes, 2,026 steps                        | 4.6%        | 2.1%       | no               |
+| `size-2.bin` | 205,857 | 28 minutes, about 6,700 steps                 | 3.2%        | 0.8%       | until 2026-12-26 |
+| `size-2.bin` | 205,857 | a night more, two games and drawn thin things | 1.7%        | 0.4%       | yes              |
 
 The training uses the icons of Baldur's Gate II and, if it is in `_blobs_/`, of Icewind Dale (Enhanced Editions).
 

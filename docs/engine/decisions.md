@@ -681,3 +681,5 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-26: the shadow finder learns from two games and from things drawn by a script.** Owner requests. Icewind Dale adds 368 new icons to learn from; copies and look-alike scrolls are left out, and the test stays the same.
   Two trainings of four minutes from the same network, with and without the drawn thin things: on ordinary items both leave about 2.9% of the shadows and take 0.8% of the things; on thin ones 28% and 4%, without them 44% and 10%.
   Among real icons a necklace and a rope are now whole. So they stay, one example in ten, and count in the score. An unrelated art pack is not needed for now: what is wrong is about thin dark things, not a lack of pictures.
+- **2026-12-26: the shadow finder after a night of training.** The owner trained it on both games and the drawn thin things. It leaves 1.7% of the shadows and takes 0.4% of the things, half of what it did before; on thin things 7.6%
+  and 2.0%, before 43% and 9%. Real icons agree: gems, beans and a black stone that had lost pieces are whole again. Kept pictures of icons are made again.

@@ -458,7 +458,7 @@ Also:
 ### The shadow finder
 
 The rules cannot tell a black thing from its black shadow: they cut handles off halberds and tore dark cloaks (SHADOWCUT-1). So a network finds the shadow of an icon (owner request 2026-12-26; `apps/game/shadow-network.js`).
-It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 16 ms for an icon, once in a visit. Until it answers the icon shows as it is.
+It says for each pixel whether it is shadow. It has 205,857 numbers, 412 KB, and works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is.
 
 **What it learns from.** Nobody marked the shadows of the game's icons, so the examples are made (`tools/shadow-examples.mjs`): a bright icon, whose shadow the rules find well, loses it, is darkened, tinted or given a black
 lining, and gets a new shadow the way the artists did it. The answer is then known for each pixel. One example in four is a picture as it is: a bright icon, a stone behind a spell or a carved sign, which have dark edges and
@@ -479,26 +479,27 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 All three work in `_shadow_training_/`, which also holds TensorFlow.js. The examples are made from the game's art, so that folder stays out of git. The numbers of the network have no picture in them and are a part of the project (`apps/game/networks/shadow-finder.bin`). How it got
 better is in [`tools/shadow-finder/`](../../../../tools/shadow-finder/README.md); anyone with the game can train it further.
 
-About half an hour of training on an Apple M4 (6,700 steps of 16 examples), then 600 made-up examples from items it never learned from:
+After a night of training on an Apple M4, 600 made-up examples from items it never learned from:
 
 | Things           | Shadow left, network | rules | Thing lost, network | rules |
 | ---------------- | -------------------- | ----- | ------------------- | ----- |
-| all              | 3.2%                 | 16.4% | 0.8%                | 7.4%  |
-| bright           | 2.3%                 | 11.3% | 0.5%                | 3.5%  |
-| dark             | 3.7%                 | 16.6% | 1.2%                | 9.3%  |
-| nearly black     | 4.1%                 | 25.7% | 1.2%                | 12.4% |
-| without a shadow | –                    | –     | 0.2%                | 6.4%  |
+| all              | 1.7%                 | 16.4% | 0.4%                | 7.4%  |
+| bright           | 1.0%                 | 11.3% | 0.2%                | 3.5%  |
+| dark             | 2.0%                 | 16.6% | 0.6%                | 9.3%  |
+| nearly black     | 2.5%                 | 25.7% | 0.5%                | 12.4% |
+| without a shadow | –                    | –     | 0.0%                | 6.4%  |
+| thin, drawn      | 7.6%                 | 39.9% | 2.0%                | 7.1%  |
 
-All pictures of one item are either learned from or kept for the test. Its mark was still rising at the end, so a longer training should give more.
+All pictures of one item are either learned from or kept for the test. The thin things are apart, not a part of "all".
 
 **Its answer is checked** before it is used (`plausible`), since some mistakes can be told:
 
 - A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
-- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 15 are still marked, some of them rightly.
+- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 8 are still marked, some of them rightly.
 - A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
 - Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
 
-Of 1,931 different icons 1,393 get a new shadow. In a few with thin black cords a part of the cord is still lost.
+Of 1,931 different icons 1,397 get a new shadow. Still wrong: a bow without its string, a blue eye with a part of its shadow, and three crystals whose shadow falls to the left, which no example does.
 
 `npm run icons:shadows -- --finder apps/game/networks/shadow-finder.bin` draws every icon with and without its shadow; look at it after any change.
 
